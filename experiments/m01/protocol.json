@@ -1,0 +1,15 @@
+{
+  "detector": {
+    "smooth": 1.0, "compression": 0.105, "transverse": 0.5,
+    "pad": 12, "min_seed": 45, "speed_fraction": 0.29, "min_lobe": 110, "balance": 0.48
+  },
+  "splits": {
+    "development": {"base_seed": 21000, "per_kind": 6},
+    "heldout": {"base_seed": 93000, "per_kind": 18}
+  },
+  "gate": {
+    "min_iou": 0.55, "max_angle_deg": 15.0, "max_offset_cells": 2.0,
+    "min_recovery_rate": 0.8, "max_control_rate": 0.1,
+    "controls": ["throughflow", "null", "shear"], "max_extra_sheet_detections": 2
+  }
+}
