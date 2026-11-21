@@ -1,6 +1,6 @@
 # Milestones
 
-All five milestones belong to STG-01. M01 is complete. M02–M05 are planned; their existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
+All five milestones belong to STG-01. M01 and M02 are complete. M03–M05 are planned; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
 
 ## M01 - Define and detect candidate gas patches
 
@@ -16,11 +16,11 @@ All five milestones belong to STG-01. M01 is complete. M02–M05 are planned; th
 
 ## M02 - Summarize primordial hydrogen chemistry and cooling
 
-**Stage:** STG-01 · **Status:** [Planned](status-M02.md)
+**Stage:** STG-01 · **Status:** [Complete](status-M02.md)
 
 **Acceptance:** Document what drives gas-phase H₂ formation in predominantly neutral gas, when molecular cooling competes successfully with compression and residence times, and how shocks, HD, and dissociating radiation can change the result. Define the temperature, chemistry, retention, and gravity measurements needed to distinguish a cold bound core from temporary compression. Keep protostar formation and stellar mass separate from the core outcome.
 
-**Evidence:** [Hydrogen and molecular cooling research note](../../docs/m02-hydrogen-cooling.md).
+**Evidence:** [Hydrogen and molecular cooling research note](../../docs/m02-hydrogen-cooling.md) [independent cold-core outcome](../../docs/m02-core-outcome.md), and [reduced one-zone results](../../experiments/m02/README.md).
 
 ## M03 - Summarize one-axis inflow and test the pancake definition
 

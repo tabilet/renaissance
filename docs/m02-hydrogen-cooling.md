@@ -4,6 +4,24 @@ The early gas is predominantly neutral hydrogen and helium. A small free-electro
 
 Measure the gas density, temperature, H₂ abundance, and, when available, electron abundance and heating and cooling rates. Compare formation and cooling times with gas residence, compression, and dynamical times. Use a cold, gravitationally bound gas core as the principal outcome, with a sensitivity analysis across independently specified criteria. A dense-core threshold in a simulation is distinct from a resolved protostar or a final Population III stellar mass.
 
-- [Hirasawa (1969)](https://doi.org/10.1143/PTP.42.523): gas-phase formation and the H⁻ channel.
-- [Susa et al. (1998)](https://doi.org/10.1143/PTP.100.63) and [Uehara & Inutsuka (2000)](https://pubmed.ncbi.nlm.nih.gov/10688760/): non-equilibrium chemistry in postshock primordial gas and possible H₂/HD cooling.
-- [Abel, Bryan & Norman (2002)](https://arxiv.org/abs/astro-ph/0112088) and [Yoshida, Omukai & Hernquist (2008)](https://arxiv.org/abs/0807.4928): collapse from a molecularly cooling cloud to much higher densities and, in the latter study, a protostellar seed.
+## Annotated literature for later stages and the paper
+
+Use this note as the source map for M02. Keep each reference next to the assumption, measurement, or comparison it supports. When a choice enters an experiment, record the source section, any adaptation, and the applicable units and regime. The wider literature on [sheet formation](m01-pancake-literature.md) and [the minihalo baseline](m04-minihalo-baseline.md) has separate notes.
+
+| Topic and primary reference | What it supports here | Scope to carry forward |
+|---|---|---|
+| Gas-phase pathways: [Hirasawa 1969](https://doi.org/10.1143/PTP.42.523) | Historical treatment of molecular hydrogen production and the H⁻ route. | Cite for the mechanism; use verified rates for calculations. |
+| Initial abundance: [Hirata & Padmanabhan 2006](https://arxiv.org/abs/astro-ph/0606437) | The diffuse post-recombination H₂ baseline depends on the recombination radiation field, including H⁻ photodetachment. | Distinguish unperturbed initial abundances from the abundance produced during compression. |
+| Postshock cooling: [Susa et al. 1998](https://doi.org/10.1143/PTP.100.63); [Uehara & Inutsuka 2000](https://pubmed.ncbi.nlm.nih.gov/10688760/) | Idealized shocked primordial gas can form molecules and cool; HD can contribute in suitable conditions. | Compare thermal histories for M03. A shocked or recombining parcel is a different initial state from the neutral baseline. |
+| Rate sensitivity: [Glover & Abel 2008](https://arxiv.org/abs/0803.1768) | Uncertain reactions and collisional cooling rates change H₂ and HD thermal histories. | Record rate/network versions and test sensitivities if a conclusion depends on them. |
+| Cooling and collapse in simulations: [Abel, Bryan & Norman 2002](https://arxiv.org/abs/astro-ph/0112088); [Yoshida, Omukai & Hernquist 2008](https://arxiv.org/abs/0807.4928) | Connects molecular cooling to dense collapse and, in the latter study, to a protostellar seed. | Cite as physical comparisons. Keep a resolved gas core, a protostellar seed, and a final stellar mass separate. |
+| Cold-gas proxy: [Schauer et al. 2019, §2.3](https://arxiv.org/html/1811.12920); [Schauer et al. 2021, §§2.3–2.4](https://arxiv.org/html/2008.05663) | A cold, dense molecular-gas screen: T ≤ 500 K, n ≥ 100 cm⁻³, and x(H₂) ≥ 10⁻⁴. The follow-up compared the screen with sinks in one representative minihalo run. Use the 2019 paper for the density units. | Candidate intermediate marker only. Record density and molecular abundance conventions. The sink rule also uses converging gas, so a sink flag alone would share a criterion with the inflow predictor. |
+| Chemistry fixture: [Smith et al. 2017, Grackle §7.1.5 and Fig. 4](https://arxiv.org/html/1610.09591) | Published temperature and H₂ reference curves for prescribed compression. | Use as a regression benchmark. The published example starts hot, precools the gas, and then imposes compression; a neutral high-redshift case requires separate initial conditions. |
+
+## M01 handoff and paper methods
+
+See the [independent cold-core outcome specification](m02-core-outcome.md) for operational definitions and the output contract.
+
+- **Intermediate measurement:** Measure cold, H₂-enriched gas separately from the early inflow signal. Use the Schauer cuts as a literature comparison rather than fixing our own universal cuts from a single halo study. Define x(H₂) as molecules per hydrogen nucleus if matching that convention; convert species mass densities before comparing.
+- **Primary outcome for the later 3D test:** Identify a resolved, connected cold gas core in later outputs, check gas self-binding against internal kinetic and thermal support in the core's rest frame, and check persistence across later snapshots. Track halo confinement and tides separately. Apply the same assessment to sheet and compact candidates and to controls. Keep sink or star labels as corroboration.
+- **Completed chemistry check:** [Reduced one-zone runs](../experiments/m02/README.md) compare initially neutral H/He parcels following the same compression and held dense for different durations, with H₂ cooling switched on and off. This isolates the thermal response to prescribed residence at high density. The code does not calculate gas retention or core binding. Dataset-specific thresholds remain open.

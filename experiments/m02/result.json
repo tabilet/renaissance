@@ -1,0 +1,319 @@
+{
+  "adiabatic_exact_T_K": 6463.30407009565,
+  "cases": [
+    {
+      "duration_Myr": 2.0,
+      "radiative_H2": false,
+      "steps": 1000,
+      "result": {
+        "T_K": 6463.304070080994,
+        "min_T_K": 300.0,
+        "x_e": 0.00012885118979844853,
+        "x_H2": 0.0013332859382179263,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 1.382345467191101e-12,
+        "pdv_work_erg_per_H": 1.3823454671911019e-12,
+        "radiated_erg_per_H": 0.0,
+        "energy_relative_residual": 5.843644632392337e-16,
+        "H2_cooling_time_Myr": null,
+        "proxy_first_cross_Myr": null,
+        "at_ramp_end": {
+          "T_K": 6463.304070080994,
+          "x_e": 0.00012885118979844853,
+          "x_H2": 0.0013332859382179263
+        }
+      },
+      "fine_mid_relative_delta": {
+        "T_K": 3.391243886427974e-11,
+        "x_e": 1.4699281264937494e-11,
+        "x_H2": 2.969719050038036e-11
+      },
+      "mid_coarse_relative_delta": {
+        "T_K": 5.397731494442197e-10,
+        "x_e": 2.3411230173719027e-10,
+        "x_H2": 4.720467467432996e-10
+      }
+    },
+    {
+      "duration_Myr": 2.0,
+      "radiative_H2": true,
+      "steps": 1000,
+      "result": {
+        "T_K": 601.5832878184831,
+        "min_T_K": 300.0,
+        "x_e": 8.643428528989684e-05,
+        "x_H2": 0.00044277633528829206,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 6.764103898754921e-14,
+        "pdv_work_erg_per_H": 6.58763274644751e-13,
+        "radiated_erg_per_H": 5.911222356572014e-13,
+        "energy_relative_residual": 4.598352690019409e-16,
+        "H2_cooling_time_Myr": 0.34968846485162514,
+        "proxy_first_cross_Myr": null,
+        "at_ramp_end": {
+          "T_K": 601.5832878184831,
+          "x_e": 8.643428528989684e-05,
+          "x_H2": 0.00044277633528829206
+        }
+      },
+      "fine_mid_relative_delta": {
+        "T_K": 5.824597773733396e-10,
+        "x_e": 1.3028784674153062e-10,
+        "x_H2": 1.190057510185119e-10
+      },
+      "mid_coarse_relative_delta": {
+        "T_K": 9.497678132850482e-09,
+        "x_e": 2.1420032918953804e-09,
+        "x_H2": 1.936919411842746e-09
+      }
+    },
+    {
+      "duration_Myr": 8.0,
+      "radiative_H2": false,
+      "steps": 1000,
+      "result": {
+        "T_K": 6463.304070080994,
+        "min_T_K": 300.0,
+        "x_e": 6.233029493567333e-05,
+        "x_H2": 0.002974997241034843,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 1.382345467191101e-12,
+        "pdv_work_erg_per_H": 1.3823454671911019e-12,
+        "radiated_erg_per_H": 0.0,
+        "energy_relative_residual": 5.843644632392337e-16,
+        "H2_cooling_time_Myr": null,
+        "proxy_first_cross_Myr": null,
+        "at_ramp_end": {
+          "T_K": 6463.304070080994,
+          "x_e": 6.233029493567333e-05,
+          "x_H2": 0.002974997241034843
+        }
+      },
+      "fine_mid_relative_delta": {
+        "T_K": 3.391243886427974e-11,
+        "x_e": 2.8621071165729334e-11,
+        "x_H2": 4.2198426775446956e-11
+      },
+      "mid_coarse_relative_delta": {
+        "T_K": 5.397731494442197e-10,
+        "x_e": 4.558463238969174e-10,
+        "x_H2": 6.713090154504373e-10
+      }
+    },
+    {
+      "duration_Myr": 8.0,
+      "radiative_H2": true,
+      "steps": 1000,
+      "result": {
+        "T_K": 299.8953050065455,
+        "min_T_K": 299.8953050065455,
+        "x_e": 2.1258669049489396e-05,
+        "x_H2": 0.0005370552125563559,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": -2.3481666326011808e-17,
+        "pdv_work_erg_per_H": 4.4668566959000924e-13,
+        "radiated_erg_per_H": 4.46709151256336e-13,
+        "energy_relative_residual": 1.5822809295268524e-15,
+        "H2_cooling_time_Myr": 1.5732866758319368,
+        "proxy_first_cross_Myr": 6.344,
+        "at_ramp_end": {
+          "T_K": 299.8953050065455,
+          "x_e": 2.1258669049489396e-05,
+          "x_H2": 0.0005370552125563559
+        }
+      },
+      "fine_mid_relative_delta": {
+        "T_K": 3.279723280913165e-10,
+        "x_e": 2.8980142094306964e-10,
+        "x_H2": 9.957827398194449e-11
+      },
+      "mid_coarse_relative_delta": {
+        "T_K": 5.338517239863707e-09,
+        "x_e": 4.666084892508084e-09,
+        "x_H2": 1.6149374281349448e-09
+      }
+    },
+    {
+      "duration_Myr": 24.0,
+      "radiative_H2": false,
+      "steps": 1000,
+      "result": {
+        "T_K": 6463.304070080994,
+        "min_T_K": 300.0,
+        "x_e": 2.622559527258765e-05,
+        "x_H2": 0.004213794279234371,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 1.382345467191101e-12,
+        "pdv_work_erg_per_H": 1.3823454671911019e-12,
+        "radiated_erg_per_H": 0.0,
+        "energy_relative_residual": 5.843644632392337e-16,
+        "H2_cooling_time_Myr": null,
+        "proxy_first_cross_Myr": null,
+        "at_ramp_end": {
+          "T_K": 6463.304070080994,
+          "x_e": 2.622559527258765e-05,
+          "x_H2": 0.004213794279234371
+        }
+      },
+      "fine_mid_relative_delta": {
+        "T_K": 3.391229814759801e-11,
+        "x_e": 2.4107964530444802e-11,
+        "x_H2": 5.1554760679850595e-11
+      },
+      "mid_coarse_relative_delta": {
+        "T_K": 5.397735715942648e-10,
+        "x_e": 3.8193410294345413e-10,
+        "x_H2": 8.218287296639591e-10
+      }
+    },
+    {
+      "duration_Myr": 24.0,
+      "radiative_H2": true,
+      "steps": 1000,
+      "result": {
+        "T_K": 195.98348699298504,
+        "min_T_K": 195.98348699298504,
+        "x_e": 5.591864619244221e-06,
+        "x_H2": 0.0005227618946005812,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": -2.3329492368592775e-14,
+        "pdv_work_erg_per_H": 3.2493620766559987e-13,
+        "radiated_erg_per_H": 3.482657000341924e-13,
+        "energy_relative_residual": 5.798687373369009e-16,
+        "H2_cooling_time_Myr": 5.306514417231079,
+        "proxy_first_cross_Myr": 18.288,
+        "at_ramp_end": {
+          "T_K": 195.98348699298504,
+          "x_e": 5.591864619244221e-06,
+          "x_H2": 0.0005227618946005812
+        }
+      },
+      "fine_mid_relative_delta": {
+        "T_K": 2.6013218053860113e-10,
+        "x_e": 7.473015492561453e-10,
+        "x_H2": 9.606279325951183e-11
+      },
+      "mid_coarse_relative_delta": {
+        "T_K": 4.2355703137597865e-09,
+        "x_e": 1.2115954191956689e-08,
+        "x_H2": 1.5567469891035609e-09
+      }
+    }
+  ],
+  "identical_2Myr_ramp_hold": [
+    {
+      "hold_Myr": 0.25,
+      "radiative_H2": false,
+      "steps_per_segment": 1000,
+      "result": {
+        "T_K": 6463.304070080994,
+        "min_T_K": 300.0,
+        "x_e": 0.0001157722172899679,
+        "x_H2": 0.0022625650275977984,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 1.382345467191101e-12,
+        "pdv_work_erg_per_H": 1.3823454671911019e-12,
+        "radiated_erg_per_H": 0.0,
+        "energy_relative_residual": 5.843644632392337e-16,
+        "H2_cooling_time_Myr": null,
+        "proxy_first_cross_Myr": null,
+        "at_ramp_end": {
+          "T_K": 6463.304070080994,
+          "x_e": 0.00012885118979844853,
+          "x_H2": 0.0013332859382179263
+        }
+      },
+      "fine_mid_max_relative_delta": 3.391243886427974e-11
+    },
+    {
+      "hold_Myr": 0.25,
+      "radiative_H2": true,
+      "steps_per_segment": 1000,
+      "result": {
+        "T_K": 388.9393960943006,
+        "min_T_K": 300.0,
+        "x_e": 5.691287878558634e-05,
+        "x_H2": 0.0005121299492180885,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 1.9947899640793593e-14,
+        "pdv_work_erg_per_H": 6.58763274644751e-13,
+        "radiated_erg_per_H": 6.388153750039571e-13,
+        "energy_relative_residual": 3.065568460012939e-16,
+        "H2_cooling_time_Myr": 0.8706639511643084,
+        "proxy_first_cross_Myr": 2.0795,
+        "at_ramp_end": {
+          "T_K": 601.5832878184831,
+          "x_e": 8.643428528989684e-05,
+          "x_H2": 0.00044277633528829206
+        }
+      },
+      "fine_mid_max_relative_delta": 2.2535043821606912e-10
+    },
+    {
+      "hold_Myr": 6.0,
+      "radiative_H2": false,
+      "steps_per_segment": 1000,
+      "result": {
+        "T_K": 6463.304070080994,
+        "min_T_K": 300.0,
+        "x_e": 3.471844146307385e-05,
+        "x_H2": 0.01260086159965796,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": 1.382345467191101e-12,
+        "pdv_work_erg_per_H": 1.3823454671911019e-12,
+        "radiated_erg_per_H": 0.0,
+        "energy_relative_residual": 5.843644632392337e-16,
+        "H2_cooling_time_Myr": null,
+        "proxy_first_cross_Myr": null,
+        "at_ramp_end": {
+          "T_K": 6463.304070080994,
+          "x_e": 0.00012885118979844853,
+          "x_H2": 0.0013332859382179263
+        }
+      },
+      "fine_mid_max_relative_delta": 4.3333320463147166e-11
+    },
+    {
+      "hold_Myr": 6.0,
+      "radiative_H2": true,
+      "steps_per_segment": 1000,
+      "result": {
+        "T_K": 128.25841356728452,
+        "min_T_K": 128.25841356728452,
+        "x_e": 3.4692601628688806e-06,
+        "x_H2": 0.0006500691914798749,
+        "n_H_cm3": 300.0,
+        "thermal_change_erg_per_H": -3.851930731211726e-14,
+        "pdv_work_erg_per_H": 6.58763274644751e-13,
+        "radiated_erg_per_H": 6.972825819568685e-13,
+        "energy_relative_residual": 2.8962202263797674e-16,
+        "H2_cooling_time_Myr": 20.552110380564265,
+        "proxy_first_cross_Myr": 2.084,
+        "at_ramp_end": {
+          "T_K": 601.5832878184831,
+          "x_e": 8.643428528989684e-05,
+          "x_H2": 0.00044277633528829206
+        }
+      },
+      "fine_mid_max_relative_delta": 1.107845702261537e-08
+    }
+  ],
+  "no_electrons_8Myr_control": {
+    "T_K": 2744.547872167737,
+    "min_T_K": 300.0,
+    "x_e": 0.0,
+    "x_H2": 2e-06,
+    "n_H_cm3": 300.0,
+    "thermal_change_erg_per_H": 5.482789153348253e-13,
+    "pdv_work_erg_per_H": 1.084222302639656e-12,
+    "radiated_erg_per_H": 5.359433873048311e-13,
+    "energy_relative_residual": 3.7252211330630977e-16,
+    "H2_cooling_time_Myr": 1.8531471676102447,
+    "proxy_first_cross_Myr": null,
+    "at_ramp_end": {
+      "T_K": 2744.547872167737,
+      "x_e": 0.0,
+      "x_H2": 2e-06
+    }
+  }
+}
