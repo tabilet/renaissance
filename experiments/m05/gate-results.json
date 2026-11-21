@@ -1,0 +1,123 @@
+{
+  "any_science_route_qualified": false,
+  "candidates": [
+    {
+      "id": "renaissance-rarepeak-lwb",
+      "kind": "target_simulation",
+      "eligible_for_science_gate": true,
+      "assessments_passed": 0,
+      "unmet": {
+        "raw_fields_read": "not_verified",
+        "coordinates_and_velocity": "not_verified",
+        "gravity_and_halos": "not_verified",
+        "thermochemistry": "not_verified",
+        "precursor_cadence": "not_verified",
+        "late_persistence_cadence": "not_verified",
+        "bound_core_resolution": "not_verified",
+        "tracking_and_coverage": "not_verified"
+      },
+      "decision": "no_go"
+    },
+    {
+      "id": "hirano-2026",
+      "kind": "target_simulation",
+      "eligible_for_science_gate": true,
+      "assessments_passed": 0,
+      "unmet": {
+        "raw_fields_read": "not_verified",
+        "coordinates_and_velocity": "not_verified",
+        "gravity_and_halos": "not_verified",
+        "thermochemistry": "not_verified",
+        "precursor_cadence": "not_verified",
+        "late_persistence_cadence": "not_verified",
+        "bound_core_resolution": "not_verified",
+        "tracking_and_coverage": "inadequate"
+      },
+      "decision": "no_go"
+    },
+    {
+      "id": "thesan-zoom",
+      "kind": "target_simulation",
+      "eligible_for_science_gate": true,
+      "assessments_passed": 0,
+      "unmet": {
+        "raw_fields_read": "not_verified",
+        "coordinates_and_velocity": "not_verified",
+        "gravity_and_halos": "not_verified",
+        "thermochemistry": "not_verified",
+        "precursor_cadence": "not_verified",
+        "late_persistence_cadence": "not_verified",
+        "bound_core_resolution": "not_verified",
+        "tracking_and_coverage": "not_verified"
+      },
+      "decision": "no_go"
+    },
+    {
+      "id": "thesan-1-summary",
+      "kind": "later_benchmark",
+      "eligible_for_science_gate": false,
+      "assessments_passed": 0,
+      "unmet": {
+        "raw_fields_read": "inadequate",
+        "coordinates_and_velocity": "inadequate",
+        "gravity_and_halos": "inadequate",
+        "thermochemistry": "inadequate",
+        "precursor_cadence": "inadequate",
+        "late_persistence_cadence": "inadequate",
+        "bound_core_resolution": "inadequate",
+        "tracking_and_coverage": "inadequate"
+      },
+      "decision": "no_go"
+    },
+    {
+      "id": "enzo-music-rerun-inputs",
+      "kind": "rerun_inputs",
+      "eligible_for_science_gate": false,
+      "assessments_passed": 0,
+      "unmet": {
+        "raw_fields_read": "not_verified",
+        "coordinates_and_velocity": "not_verified",
+        "gravity_and_halos": "not_verified",
+        "thermochemistry": "not_verified",
+        "precursor_cadence": "inadequate",
+        "late_persistence_cadence": "inadequate",
+        "bound_core_resolution": "not_verified",
+        "tracking_and_coverage": "inadequate"
+      },
+      "decision": "no_go"
+    },
+    {
+      "id": "lumina-summaries",
+      "kind": "later_benchmark",
+      "eligible_for_science_gate": false,
+      "assessments_passed": 0,
+      "unmet": {
+        "raw_fields_read": "inadequate",
+        "coordinates_and_velocity": "inadequate",
+        "gravity_and_halos": "inadequate",
+        "thermochemistry": "inadequate",
+        "precursor_cadence": "inadequate",
+        "late_persistence_cadence": "inadequate",
+        "bound_core_resolution": "inadequate",
+        "tracking_and_coverage": "inadequate"
+      },
+      "decision": "no_go"
+    },
+    {
+      "id": "yt-enzo-prefix",
+      "kind": "reader_fixture",
+      "eligible_for_science_gate": false,
+      "assessments_passed": 1,
+      "unmet": {
+        "coordinates_and_velocity": "not_verified",
+        "gravity_and_halos": "not_verified",
+        "thermochemistry": "inadequate",
+        "precursor_cadence": "inadequate",
+        "late_persistence_cadence": "inadequate",
+        "bound_core_resolution": "not_verified",
+        "tracking_and_coverage": "inadequate"
+      },
+      "decision": "no_go"
+    }
+  ]
+}

@@ -1,0 +1,722 @@
+{
+  "archive_url": "https://yt-project.org/data/enzo_tiny_cosmology.tar.gz",
+  "full_archive_bytes_from_http_content_range": 438589126,
+  "downloaded_prefix_bytes": 29360128,
+  "prefix_sha256": "33a5fbd095d5a0f0c332409cb1baf7b784ccf2c5b5e5bd4a877ae598c611f6b2",
+  "partial_tar_read_stop": "unexpected end of data",
+  "snapshots": {
+    "DD0015": {
+      "parameters": {
+        "CosmologyCurrentRedshift": 1.440047878975,
+        "CosmologyInitialRedshift": 50.0,
+        "CosmologyComovingBoxSize": 32.0,
+        "CosmologyHubbleConstantNow": 0.702,
+        "CosmologyOmegaMatterNow": 0.273,
+        "CosmologyOmegaLambdaNow": 0.727,
+        "ComovingCoordinates": 1.0,
+        "MultiSpecies": 0.0,
+        "StarParticleCreation": 1.0,
+        "StarParticleFeedback": 1.0
+      },
+      "cpu_files": {
+        "DD0015.cpu0000": {
+          "object_paths": 1157,
+          "sample_grid": "Grid00000001",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.015112037770450115,
+              "raw_max": 11.537424087524414
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.021752672269940376,
+              "raw_max": 0.029877295717597008
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.020203642547130585,
+              "raw_max": 0.023766623809933662
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.0216912142932415,
+              "raw_max": 0.02135898917913437
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 2818446.0
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        },
+        "DD0015.cpu0001": {
+          "object_paths": 653,
+          "sample_grid": "Grid00000002",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.014106705784797668,
+              "raw_max": 13.333110809326172
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.025516413152217865,
+              "raw_max": 0.03240270912647247
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.023406481370329857,
+              "raw_max": 0.021486951038241386
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.014890283346176147,
+              "raw_max": 0.02361345663666725
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 4563163.0
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        }
+      },
+      "hierarchy_referenced_cpu_files": [
+        "DD0015.cpu0000",
+        "DD0015.cpu0001"
+      ],
+      "hierarchy_grid_count": 86,
+      "all_hierarchy_referenced_cpu_files_read": true
+    },
+    "DD0020": {
+      "parameters": {
+        "CosmologyCurrentRedshift": 0.98870235716941,
+        "CosmologyInitialRedshift": 50.0,
+        "CosmologyComovingBoxSize": 32.0,
+        "CosmologyHubbleConstantNow": 0.702,
+        "CosmologyOmegaMatterNow": 0.273,
+        "CosmologyOmegaLambdaNow": 0.727,
+        "ComovingCoordinates": 1.0,
+        "MultiSpecies": 0.0,
+        "StarParticleCreation": 1.0,
+        "StarParticleFeedback": 1.0
+      },
+      "cpu_files": {
+        "DD0020.cpu0001": {
+          "object_paths": 968,
+          "sample_grid": "Grid00000002",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.011446650139987469,
+              "raw_max": 21.37400245666504
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.02934553287923336,
+              "raw_max": 0.03504406660795212
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.024104485288262367,
+              "raw_max": 0.02331443317234516
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.017233386635780334,
+              "raw_max": 0.024792715907096863
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 5925562.0
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        },
+        "DD0020.cpu0000": {
+          "object_paths": 1241,
+          "sample_grid": "Grid00000001",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.012198824435472488,
+              "raw_max": 13.871482849121094
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.024816658347845078,
+              "raw_max": 0.03191331773996353
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.02226690575480461,
+              "raw_max": 0.027165299281477928
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.024743100628256798,
+              "raw_max": 0.01778663881123066
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 5934711.5
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        }
+      },
+      "hierarchy_referenced_cpu_files": [
+        "DD0020.cpu0000",
+        "DD0020.cpu0001"
+      ],
+      "hierarchy_grid_count": 105,
+      "all_hierarchy_referenced_cpu_files_read": true
+    },
+    "DD0025": {
+      "parameters": {
+        "CosmologyCurrentRedshift": 0.68425184475466,
+        "CosmologyInitialRedshift": 50.0,
+        "CosmologyComovingBoxSize": 32.0,
+        "CosmologyHubbleConstantNow": 0.702,
+        "CosmologyOmegaMatterNow": 0.273,
+        "CosmologyOmegaLambdaNow": 0.727,
+        "ComovingCoordinates": 1.0,
+        "MultiSpecies": 0.0,
+        "StarParticleCreation": 1.0,
+        "StarParticleFeedback": 1.0
+      },
+      "cpu_files": {
+        "DD0025.cpu0001": {
+          "object_paths": 1220,
+          "sample_grid": "Grid00000002",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.009725878946483135,
+              "raw_max": 35.27564239501953
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.030590439215302467,
+              "raw_max": 0.03471839427947998
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.02513432875275612,
+              "raw_max": 0.026218336075544357
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.017535224556922913,
+              "raw_max": 0.02860921248793602
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 7051585.5
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        },
+        "DD0025.cpu0000": {
+          "object_paths": 1556,
+          "sample_grid": "Grid00000001",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.010392697528004646,
+              "raw_max": 22.081283569335938
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.02466444857418537,
+              "raw_max": 0.02968020737171173
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.02234506607055664,
+              "raw_max": 0.0243733748793602
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.023239869624376297,
+              "raw_max": 0.01786125637590885
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 6583210.0
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        }
+      },
+      "hierarchy_referenced_cpu_files": [
+        "DD0025.cpu0000",
+        "DD0025.cpu0001"
+      ],
+      "hierarchy_grid_count": 132,
+      "all_hierarchy_referenced_cpu_files_read": true
+    },
+    "DD0030": {
+      "parameters": {
+        "CosmologyCurrentRedshift": 0.45966304374501,
+        "CosmologyInitialRedshift": 50.0,
+        "CosmologyComovingBoxSize": 32.0,
+        "CosmologyHubbleConstantNow": 0.702,
+        "CosmologyOmegaMatterNow": 0.273,
+        "CosmologyOmegaLambdaNow": 0.727,
+        "ComovingCoordinates": 1.0,
+        "MultiSpecies": 0.0,
+        "StarParticleCreation": 1.0,
+        "StarParticleFeedback": 1.0
+      },
+      "cpu_files": {
+        "DD0030.cpu0001": {
+          "object_paths": 1514,
+          "sample_grid": "Grid00000002",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.008490621112287045,
+              "raw_max": 37.736820220947266
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.03207143023610115,
+              "raw_max": 0.03148014843463898
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.022036131471395493,
+              "raw_max": 0.024797527119517326
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.01910013146698475,
+              "raw_max": 0.02889944612979889
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 7808446.0
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        },
+        "DD0030.cpu0000": {
+          "object_paths": 1493,
+          "sample_grid": "Grid00000001",
+          "sample_fields": {
+            "Density": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 0.009158016182482243,
+              "raw_max": 22.58107566833496
+            },
+            "x-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.02665819600224495,
+              "raw_max": 0.027805697172880173
+            },
+            "y-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.0231474656611681,
+              "raw_max": 0.02549666538834572
+            },
+            "z-velocity": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": -0.024221600964665413,
+              "raw_max": 0.018702693283557892
+            },
+            "Temperature": {
+              "shape": [
+                16,
+                32,
+                32
+              ],
+              "all_finite": true,
+              "raw_min": 1.0,
+              "raw_max": 6741393.0
+            }
+          },
+          "available_field_names": [
+            "Dark_Matter_Density",
+            "Density",
+            "Metal_Density",
+            "Temperature",
+            "TotalEnergy",
+            "creation_time",
+            "dynamical_time",
+            "metallicity_fraction",
+            "particle_index",
+            "particle_mass",
+            "particle_position_x",
+            "particle_position_y",
+            "particle_position_z",
+            "particle_type",
+            "particle_velocity_x",
+            "particle_velocity_y",
+            "particle_velocity_z",
+            "x-velocity",
+            "y-velocity",
+            "z-velocity"
+          ]
+        }
+      },
+      "hierarchy_referenced_cpu_files": [
+        "DD0030.cpu0000",
+        "DD0030.cpu0001"
+      ],
+      "hierarchy_grid_count": 143,
+      "all_hierarchy_referenced_cpu_files_read": true
+    }
+  },
+  "classification": "actual late-time Enzo software fixture; not early scientific validation"
+}

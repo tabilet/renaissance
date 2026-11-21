@@ -1,6 +1,6 @@
 # Milestones
 
-All five milestones belong to STG-01. M01–M04 are complete. M05 is planned; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
+All five milestones belong to STG-01. M01–M05 are complete. M05 recorded a data no-go for the first-core pilot; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
 
 ## M01 - Define and detect candidate gas patches
 
@@ -40,10 +40,10 @@ All five milestones belong to STG-01. M01–M04 are complete. M05 is planned; ex
 
 ## M05 - Specify and qualify a real-data pilot
 
-**Stage:** STG-01 · **Status:** [Planned](status-M05.md)
+**Stage:** STG-01 · **Status:** [Complete: science no-go](status-M05.md)
 
 **Depends on:** M01–M04.
 
 **Acceptance:** Define the minimum pre-outcome 3D fields, sampling window, resolution, and coverage of comparably resolved core-forming and core-free regions. A candidate route is qualified only after inspecting real samples. If none qualifies, record a no-go and a constrained fallback; a software fixture cannot validate the research hypothesis. Keep Hirano outreach deferred until the patch examples clarify the request and Peter explicitly approves any contact.
 
-**Evidence:** [Protocol and current access checks](../../docs/m01-patch-comparison.md#initial-evidence-and-dataset-decisions).
+**Evidence:** [Updated data pilot and audit](../../docs/m05-data-pilot.md), [qualification checks](../../experiments/m05/requirements.json), and [route decisions](../../experiments/m05/gate-results.json).

@@ -4,7 +4,7 @@
 
 ## STG-01 - Literature review and data feasibility
 
-Develop and test an early gas-patch definition on synthetic fields, review primordial H₂ chemistry, compare pancake and compact inflow, summarize the conventional minihalo route, and specify a real-data pilot. [Stage 1 milestone plan](memory-bank/milestone.md). M01–M04 are complete; M05 is planned.
+Develop and test an early gas-patch definition on synthetic fields, review primordial H₂ chemistry, compare pancake and compact inflow, summarize the conventional minihalo route, and specify a real-data pilot. [Stage 1 milestone plan](memory-bank/milestone.md). M01–M05 are complete. M05 qualified a reader fixture only and recorded no-go for the real first-core comparison. STG-02 is ready for separate authorization; this update does not activate it.
 
 ## STG-02 - Linear baseline for neutral primordial gas
 

@@ -1,0 +1,278 @@
+{
+  "audit_date_utc": "2026-11-21",
+  "candidates": [
+    {
+      "id": "renaissance-rarepeak-lwb",
+      "kind": "target_simulation",
+      "source": "https://rensimlab.github.io/simulations/rarepeak_lwb.html",
+      "checks": {
+        "raw_fields_read": {
+          "state": "not_verified",
+          "evidence": "Only inventory opened; Jupyter and z=24 ASCII halo file returned HTTP 502. No gas snapshot read."
+        },
+        "coordinates_and_velocity": {
+          "state": "not_verified",
+          "evidence": "Raw density and velocity arrays, units and frame were not inspected."
+        },
+        "gravity_and_halos": {
+          "state": "not_verified",
+          "evidence": "Catalogues are advertised but the z=24 endpoint failed; no actual matter field read."
+        },
+        "thermochemistry": {
+          "state": "not_verified",
+          "evidence": "Thermochemistry arrays in the relevant arm were not read."
+        },
+        "precursor_cadence": {
+          "state": "not_verified",
+          "evidence": "z=24, 20, 18.5 are the first listed public full snapshots; no region or early tracking cadence verified."
+        },
+        "late_persistence_cadence": {
+          "state": "not_verified",
+          "evidence": "No matched later outputs read."
+        },
+        "bound_core_resolution": {
+          "state": "not_verified",
+          "evidence": "No resolved masses, sizes or binding inputs measured."
+        },
+        "tracking_and_coverage": {
+          "state": "not_verified",
+          "evidence": "No resolved matched control region or associations verified."
+        }
+      }
+    },
+    {
+      "id": "hirano-2026",
+      "kind": "target_simulation",
+      "source": "https://arxiv.org/html/2602.20690v2#S2",
+      "checks": {
+        "raw_fields_read": {
+          "state": "not_verified",
+          "evidence": "Publication and dense-cloud tables are not raw fields. No public raw sample verified."
+        },
+        "coordinates_and_velocity": {
+          "state": "not_verified",
+          "evidence": "Published radial accretion profiles are not precursor 3D gas arrays."
+        },
+        "gravity_and_halos": {
+          "state": "not_verified",
+          "evidence": "Paper describes selected host halos; raw matter arrays and common sampling coverage were not inspected."
+        },
+        "thermochemistry": {
+          "state": "not_verified",
+          "evidence": "Model chemistry is documented, but relevant raw fields and pre-threshold values were not inspected."
+        },
+        "precursor_cadence": {
+          "state": "not_verified",
+          "evidence": "Published high-cadence sequence begins at the first dense threshold crossing; earlier raw cadence is unknown."
+        },
+        "late_persistence_cadence": {
+          "state": "not_verified",
+          "evidence": "Later outputs are described; the published sequence alone cannot verify the M02 measurements."
+        },
+        "bound_core_resolution": {
+          "state": "not_verified",
+          "evidence": "Published density threshold and dense-cloud FoF labels are not independent gas binding assessments."
+        },
+        "tracking_and_coverage": {
+          "state": "inadequate",
+          "evidence": "The published selected-halo cloud sample is not a set of outcome-blind core-forming and core-free cutouts. Additional unpublished coverage remains unknown."
+        }
+      }
+    },
+    {
+      "id": "thesan-zoom",
+      "kind": "target_simulation",
+      "source": "https://www.thesan-project.com/thesan-zoom/data.html",
+      "checks": {
+        "raw_fields_read": {
+          "state": "not_verified",
+          "evidence": "Official project page describes raw release as forthcoming. No target data inspected."
+        },
+        "coordinates_and_velocity": {
+          "state": "not_verified",
+          "evidence": "Coordinates, velocities and units not inspected in available bytes."
+        },
+        "gravity_and_halos": {
+          "state": "not_verified",
+          "evidence": "Catalogue and matter products are listed for future release."
+        },
+        "thermochemistry": {
+          "state": "not_verified",
+          "evidence": "Pop III methods describe molecular chemistry; no actual H2 arrays inspected."
+        },
+        "precursor_cadence": {
+          "state": "not_verified",
+          "evidence": "No aligned usable precursor windows read."
+        },
+        "late_persistence_cadence": {
+          "state": "not_verified",
+          "evidence": "No aligned usable persistence windows read."
+        },
+        "bound_core_resolution": {
+          "state": "not_verified",
+          "evidence": "Reported minimum gas-cell mass alone does not verify the outcome resolution."
+        },
+        "tracking_and_coverage": {
+          "state": "not_verified",
+          "evidence": "Matched controls, boundaries and gas tracking not verified."
+        }
+      }
+    },
+    {
+      "id": "thesan-1-summary",
+      "kind": "later_benchmark",
+      "source": "https://www.thesan-project.com/thesan/quantities/reion_history_Thesan1.dat",
+      "checks": {
+        "raw_fields_read": {
+          "state": "inadequate",
+          "evidence": "Read actual public THESAN-1 aggregate time series. It contains redshift and volume-weighted ionization fractions only."
+        },
+        "coordinates_and_velocity": {
+          "state": "inadequate",
+          "evidence": "Aggregate, with no 3D components."
+        },
+        "gravity_and_halos": {
+          "state": "inadequate",
+          "evidence": "No halo or gravitational information in this product."
+        },
+        "thermochemistry": {
+          "state": "inadequate",
+          "evidence": "Global ionization fractions do not locate molecular or cold gas."
+        },
+        "precursor_cadence": {
+          "state": "inadequate",
+          "evidence": "No spatially linked precursor arrays in this product."
+        },
+        "late_persistence_cadence": {
+          "state": "inadequate",
+          "evidence": "No spatially linked later arrays."
+        },
+        "bound_core_resolution": {
+          "state": "inadequate",
+          "evidence": "No resolved gas element mass or binding inputs."
+        },
+        "tracking_and_coverage": {
+          "state": "inadequate",
+          "evidence": "No local region coverage or tracks; base raw products are a separate documented route."
+        }
+      }
+    },
+    {
+      "id": "enzo-music-rerun-inputs",
+      "kind": "rerun_inputs",
+      "source": "https://doi.org/10.5281/zenodo.5853118",
+      "checks": {
+        "raw_fields_read": {
+          "state": "not_verified",
+          "evidence": "Linked publication describes initial conditions / parameter files. No file inspected."
+        },
+        "coordinates_and_velocity": {
+          "state": "not_verified",
+          "evidence": "Input conventions would need verification before rerun. No early output sample confirmed."
+        },
+        "gravity_and_halos": {
+          "state": "not_verified",
+          "evidence": "No target-epoch catalogue or tide output inspected."
+        },
+        "thermochemistry": {
+          "state": "not_verified",
+          "evidence": "No later chemistry snapshots inspected."
+        },
+        "precursor_cadence": {
+          "state": "inadequate",
+          "evidence": "Setup inputs alone cannot provide the precursor time series."
+        },
+        "late_persistence_cadence": {
+          "state": "inadequate",
+          "evidence": "Setup inputs alone cannot provide late persistence."
+        },
+        "bound_core_resolution": {
+          "state": "not_verified",
+          "evidence": "Outcome resolution would depend on the actual rerun."
+        },
+        "tracking_and_coverage": {
+          "state": "inadequate",
+          "evidence": "No matched control time series delivered by these inputs."
+        }
+      }
+    },
+    {
+      "id": "lumina-summaries",
+      "kind": "later_benchmark",
+      "source": "https://lumina-simulation.com/data-access",
+      "checks": {
+        "raw_fields_read": {
+          "state": "inadequate",
+          "evidence": "Available aggregate reionization products are not raw first-core snapshots."
+        },
+        "coordinates_and_velocity": {
+          "state": "inadequate",
+          "evidence": "No local gas vectors in aggregate product."
+        },
+        "gravity_and_halos": {
+          "state": "inadequate",
+          "evidence": "No local gravitational environment in this product."
+        },
+        "thermochemistry": {
+          "state": "inadequate",
+          "evidence": "Global radiation histories do not supply the relevant local chemistry."
+        },
+        "precursor_cadence": {
+          "state": "inadequate",
+          "evidence": "No common local precursor window."
+        },
+        "late_persistence_cadence": {
+          "state": "inadequate",
+          "evidence": "No core tracking window."
+        },
+        "bound_core_resolution": {
+          "state": "inadequate",
+          "evidence": "Large-volume run is not designed for individual first cores."
+        },
+        "tracking_and_coverage": {
+          "state": "inadequate",
+          "evidence": "No resolvable core/control comparison in the available summaries."
+        }
+      }
+    },
+    {
+      "id": "yt-enzo-prefix",
+      "kind": "reader_fixture",
+      "source": "https://yt-project.org/data/enzo_tiny_cosmology.tar.gz",
+      "checks": {
+        "raw_fields_read": {
+          "state": "verified",
+          "evidence": "Actual HDF5 arrays sampled in two CPU chunks from each of four snapshots (DD0015, DD0020, DD0025, DD0030); provenance and SHA-256 in enzo-prefix-result.json."
+        },
+        "coordinates_and_velocity": {
+          "state": "not_verified",
+          "evidence": "Hierarchy, gas density and all three velocity components were read; the fixture inventory does not certify all physical unit/frame conversions for the science comparison."
+        },
+        "gravity_and_halos": {
+          "state": "not_verified",
+          "evidence": "A Dark_Matter_Density field name was inventoried; no verified halo catalogue or target-site gravity/tides."
+        },
+        "thermochemistry": {
+          "state": "inadequate",
+          "evidence": "Temperature arrays were read, but MultiSpecies=0 and no molecular H2 field found in the inspected chunks."
+        },
+        "precursor_cadence": {
+          "state": "inadequate",
+          "evidence": "Read redshifts are about 1.44, 0.99, 0.68 and 0.46; not a neutral primordial first-core precursor window."
+        },
+        "late_persistence_cadence": {
+          "state": "inadequate",
+          "evidence": "Several late-time outputs were readable, but no comparable first-core time window at the appropriate epoch."
+        },
+        "bound_core_resolution": {
+          "state": "not_verified",
+          "evidence": "Hierarchy was read; independent core resolution, self-binding and support were not assessed."
+        },
+        "tracking_and_coverage": {
+          "state": "inadequate",
+          "evidence": "No resolved primordial core/control sample and no first-core history in these four outputs."
+        }
+      }
+    }
+  ]
+}

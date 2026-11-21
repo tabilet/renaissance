@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "requirements": {
+    "raw_fields_read": "Read real files containing 3D arrays or particles, record snapshot IDs, shapes and provenance.",
+    "coordinates_and_velocity": "Grid or coordinates, gas density and three gas velocity components, with units, frame, and proper/comoving conventions.",
+    "gravity_and_halos": "Matter density/particles or suitable potential/tides with boundary conditions, and contemporary catalogue or a usable route to derive halo context.",
+    "thermochemistry": "Temperature or internal energy, and H2 or a documented equivalent cooling diagnostic; note optional electron/LW data.",
+    "precursor_cadence": "At least two distinct usable early frames preceding the endpoint, same volume aligned, with cadence relative to flow crossing times.",
+    "late_persistence_cadence": "At least two usable later frames in the same volume, with cadence and elapsed time suitable for M02 persistence.",
+    "bound_core_resolution": "Gas masses, proper relative motion and energies plus refinement metadata adequate for weighing gas self-gravity, support and spatial resolution.",
+    "tracking_and_coverage": "Verified history linking gas across frames by tracer IDs or validated fallback, covering a comparable core-forming and core-free region at matched resolution, without selecting only successful haloes."
+  },
+  "optional": [
+    "electron abundance and separate heating/cooling rates",
+    "local Lyman-Werner radiation and shielding data",
+    "dark matter velocity and cosmological streaming convention",
+    "reionization, sinks, and stellar diagnostics for secondary comparisons"
+  ]
+}
