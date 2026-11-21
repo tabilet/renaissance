@@ -1,6 +1,6 @@
 # Milestones
 
-All five milestones belong to STG-01. M01–M03 are complete. M04–M05 are planned; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
+All five milestones belong to STG-01. M01–M04 are complete. M05 is planned; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
 
 ## M01 - Define and detect candidate gas patches
 
@@ -32,11 +32,11 @@ All five milestones belong to STG-01. M01–M03 are complete. M04–M05 are plan
 
 ## M04 - Summarize the conventional dark-matter minihalo route
 
-**Stage:** STG-01 · **Status:** [Planned](status-M04.md)
+**Stage:** STG-01 · **Status:** [Complete](status-M04.md)
 
-**Acceptance:** Summarize how minihaloes gather primordial gas and how H₂ cooling allows the gas to collapse into a core. Record how redshift, streaming, and Lyman–Werner radiation affect cooling thresholds. Distinguish a halo, a gas clump, and an assigned stellar outcome. Specify a useful halo or density/tidal comparison without requiring a halo or peak to define our patches.
+**Acceptance:** Summarize how minihaloes gather primordial gas and how H₂ cooling allows the gas to collapse into a core. Record how redshift, streaming, and Lyman–Werner radiation affect cooling thresholds. Distinguish a halo, a gas clump, and an assigned stellar outcome. Define and exercise a common early sampling frame for density, tides, halo context and separate flow features. Preserve the independent M02 core endpoint and include regions outside catalogued halos and without gas peaks.
 
-**Evidence:** [Conventional minihalo research note](../../docs/m04-minihalo-baseline.md).
+**Evidence:** [Conventional minihalo research and comparison protocol](../../docs/m04-minihalo-baseline.md) and [synthetic feature assembly](../../experiments/m04/README.md).
 
 ## M05 - Specify and qualify a real-data pilot
 

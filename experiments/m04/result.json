@@ -1,0 +1,794 @@
+{
+  "grid": {
+    "periodic": true,
+    "cells_per_axis": 32,
+    "box_length": 6.283185307179586,
+    "contrast_mean_subtracted_for_poisson": true,
+    "dimensionless": true
+  },
+  "shared_apertures": [
+    {
+      "vertex": [
+        16,
+        16,
+        16
+      ],
+      "half_cells": 3
+    },
+    {
+      "vertex": [
+        0,
+        16,
+        16
+      ],
+      "half_cells": 3
+    }
+  ],
+  "scenarios": {
+    "sheet_at_density_ridge": {
+      "max_abs_analytic_hessian_error": 1.942890293094024e-16,
+      "apertures": [
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.3961570560806461,
+              "aperture_mean_contrast": 0.3569697147635918,
+              "aperture_rms_contrast": 0.3603281939320986,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": 0.3961570560806461,
+              "aperture_mean_contrast": 0.3569697147635918,
+              "aperture_rms_contrast": 0.3603281939320986,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                0.17848485738179592,
+                0.17848485738179592,
+                0.0
+              ],
+              [
+                0.17848485738179592,
+                0.17848485738179592,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": 0.35696971476359185,
+            "mean_hessian_eigenvalues": [
+              0.0,
+              0.0,
+              0.35696971476359185
+            ],
+            "traceless_hessian_eigenvalues": [
+              -0.11898990492119728,
+              -0.11898990492119726,
+              0.23797980984239459
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": 3.7015526741568667,
+            "gross_inward": 3.7015526741568667,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              -1.7734020742290129,
+              0.0,
+              1.850371707708594e-17
+            ],
+            "contracting_axes_range": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": -0.3961570560806461,
+              "aperture_mean_contrast": -0.3569697147635918,
+              "aperture_rms_contrast": 0.3603281939320986,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": -0.3961570560806461,
+              "aperture_mean_contrast": -0.3569697147635918,
+              "aperture_rms_contrast": 0.3603281939320986,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                -0.17848485738179598,
+                -0.17848485738179592,
+                0.0
+              ],
+              [
+                -0.17848485738179592,
+                -0.17848485738179592,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": -0.3569697147635919,
+            "mean_hessian_eigenvalues": [
+              -0.35696971476359185,
+              -1.3877787807814457e-17,
+              0.0
+            ],
+            "traceless_hessian_eigenvalues": [
+              -0.23797980984239459,
+              0.11898990492119726,
+              0.1189899049211973
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": -2.0978148072180707,
+            "gross_inward": 0.0,
+            "gross_outward": 2.0978148072180702,
+            "strain_eigenvalues": [
+              -6.1679056923619804e-18,
+              2.7755575615628914e-17,
+              1.7734020742290117
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "sheet_on_density_gradient": {
+      "max_abs_analytic_hessian_error": 1.942890293094024e-16,
+      "apertures": [
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.0,
+              "aperture_mean_contrast": 1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                0.39743474045768273,
+                0.39743474045768273,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": 0.0,
+              "aperture_mean_contrast": 1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                0.39743474045768273,
+                0.39743474045768273,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                2.569960705150825e-19,
+                1.1307827102663631e-17,
+                0.0
+              ],
+              [
+                1.1307827102663631e-17,
+                1.1307827102663631e-17,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": 1.1564823173178713e-17,
+            "mean_hessian_eigenvalues": [
+              -6.803182178069047e-18,
+              0.0,
+              1.8368005351247762e-17
+            ],
+            "traceless_hessian_eigenvalues": [
+              -1.0658123235795285e-17,
+              -3.8549410577262374e-18,
+              1.4513064293521522e-17
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": 2.8996837406874683,
+            "gross_inward": 2.8996837406874683,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              -1.7734020742290129,
+              0.0,
+              1.850371707708594e-17
+            ],
+            "contracting_axes_range": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": -8.673617379884035e-17,
+              "aperture_mean_contrast": -1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                -0.3974347404576824,
+                -0.3974347404576828,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": -8.673617379884035e-17,
+              "aperture_mean_contrast": -1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                -0.3974347404576824,
+                -0.3974347404576828,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                -1.7989724936055776e-18,
+                -2.05596856412066e-17,
+                0.0
+              ],
+              [
+                -2.05596856412066e-17,
+                1.02798428206033e-18,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": -7.709882115452476e-19,
+            "mean_hessian_eigenvalues": [
+              -2.0993710787914427e-17,
+              0.0,
+              2.022272257636918e-17
+            ],
+            "traceless_hessian_eigenvalues": [
+              -2.0736714717399346e-17,
+              2.569960705150825e-19,
+              2.0479718646884263e-17
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": -2.8996837406874683,
+            "gross_inward": 0.0,
+            "gross_outward": 2.8996837406874683,
+            "strain_eigenvalues": [
+              -6.1679056923619804e-18,
+              2.7755575615628914e-17,
+              1.7734020742290117
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "same_density_gradient_flow_off": {
+      "max_abs_analytic_hessian_error": 1.942890293094024e-16,
+      "apertures": [
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.0,
+              "aperture_mean_contrast": 1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                0.39743474045768273,
+                0.39743474045768273,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": 0.0,
+              "aperture_mean_contrast": 1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                0.39743474045768273,
+                0.39743474045768273,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                2.569960705150825e-19,
+                1.1307827102663631e-17,
+                0.0
+              ],
+              [
+                1.1307827102663631e-17,
+                1.1307827102663631e-17,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": 1.1564823173178713e-17,
+            "mean_hessian_eigenvalues": [
+              -6.803182178069047e-18,
+              0.0,
+              1.8368005351247762e-17
+            ],
+            "traceless_hessian_eigenvalues": [
+              -1.0658123235795285e-17,
+              -3.8549410577262374e-18,
+              1.4513064293521522e-17
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": 0.0,
+            "gross_inward": 0.0,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": -8.673617379884035e-17,
+              "aperture_mean_contrast": -1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                -0.3974347404576824,
+                -0.3974347404576828,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": -8.673617379884035e-17,
+              "aperture_mean_contrast": -1.644774851296528e-17,
+              "aperture_rms_contrast": 0.17367669002382558,
+              "center_contrast_gradient": [
+                -0.3974347404576824,
+                -0.3974347404576828,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                -1.7989724936055776e-18,
+                -2.05596856412066e-17,
+                0.0
+              ],
+              [
+                -2.05596856412066e-17,
+                1.02798428206033e-18,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": -7.709882115452476e-19,
+            "mean_hessian_eigenvalues": [
+              -2.0993710787914427e-17,
+              0.0,
+              2.022272257636918e-17
+            ],
+            "traceless_hessian_eigenvalues": [
+              -2.0736714717399346e-17,
+              2.569960705150825e-19,
+              2.0479718646884263e-17
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": 0.0,
+            "gross_inward": 0.0,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "flat_gas_nonzero_matter_tide_sheet": {
+      "max_abs_analytic_hessian_error": 1.942890293094024e-16,
+      "apertures": [
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.0,
+              "aperture_mean_contrast": 0.0,
+              "aperture_rms_contrast": 0.0,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": 0.3961570560806461,
+              "aperture_mean_contrast": 0.3569697147635918,
+              "aperture_rms_contrast": 0.3603281939320986,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                0.17848485738179592,
+                0.17848485738179592,
+                0.0
+              ],
+              [
+                0.17848485738179592,
+                0.17848485738179592,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": 0.35696971476359185,
+            "mean_hessian_eigenvalues": [
+              0.0,
+              0.0,
+              0.35696971476359185
+            ],
+            "traceless_hessian_eigenvalues": [
+              -0.11898990492119728,
+              -0.11898990492119726,
+              0.23797980984239459
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": 2.8996837406874683,
+            "gross_inward": 2.8996837406874683,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              -1.7734020742290129,
+              0.0,
+              1.850371707708594e-17
+            ],
+            "contracting_axes_range": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.0,
+              "aperture_mean_contrast": 0.0,
+              "aperture_rms_contrast": 0.0,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": -0.3961570560806461,
+              "aperture_mean_contrast": -0.3569697147635918,
+              "aperture_rms_contrast": 0.3603281939320986,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                -0.17848485738179598,
+                -0.17848485738179592,
+                0.0
+              ],
+              [
+                -0.17848485738179592,
+                -0.17848485738179592,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "mean_hessian_trace": -0.3569697147635919,
+            "mean_hessian_eigenvalues": [
+              -0.35696971476359185,
+              -1.3877787807814457e-17,
+              0.0
+            ],
+            "traceless_hessian_eigenvalues": [
+              -0.23797980984239459,
+              0.11898990492119726,
+              0.1189899049211973
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": false,
+            "nearest_halo_distance": null,
+            "nearest_halo_mass": null
+          },
+          "flow": {
+            "net_inward": -2.8996837406874687,
+            "gross_inward": 0.0,
+            "gross_outward": 2.8996837406874687,
+            "strain_eigenvalues": [
+              -6.1679056923619804e-18,
+              2.7755575615628914e-17,
+              1.7734020742290117
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "three_axis_density_peak_catalogue_halo_flow_off": {
+      "max_abs_analytic_hessian_error": 1.1102230246251565e-16,
+      "apertures": [
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.5971108360033182,
+              "aperture_mean_contrast": 0.5668092653505522,
+              "aperture_rms_contrast": 0.5670435004236118,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": 0.5971108360033182,
+              "aperture_mean_contrast": 0.5668092653505522,
+              "aperture_rms_contrast": 0.5670435004236118,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                0.18893642178351733,
+                2.900488673308219e-19,
+                -1.9487052720873767e-19
+              ],
+              [
+                2.900488673308219e-19,
+                0.1889364217835173,
+                -3.799341733910273e-20
+              ],
+              [
+                -1.9487052720873767e-19,
+                -3.799341733910273e-20,
+                0.18893642178351738
+              ]
+            ],
+            "mean_hessian_trace": 0.5668092653505521,
+            "mean_hessian_eigenvalues": [
+              0.18893642178351733,
+              0.18893642178351738,
+              0.1889364217835174
+            ],
+            "traceless_hessian_eigenvalues": [
+              -5.551419746887148e-17,
+              -2.7753231735198667e-17,
+              2.775627797281229e-17
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": true,
+            "nearest_halo_distance": 0.0,
+            "nearest_halo_mass": 100.0
+          },
+          "flow": {
+            "net_inward": 0.0,
+            "gross_inward": 0.0,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "density": {
+            "gas": {
+              "center_bracket_contrast": 0.19903694533443939,
+              "aperture_mean_contrast": 0.1889364217835174,
+              "aperture_rms_contrast": 0.18963796972597338,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "total_matter": {
+              "center_bracket_contrast": 0.19903694533443939,
+              "aperture_mean_contrast": 0.1889364217835174,
+              "aperture_rms_contrast": 0.18963796972597338,
+              "center_contrast_gradient": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "tide": {
+            "mean_hessian": [
+              [
+                -0.18893642178351733,
+                -1.738431402974538e-19,
+                2.556889603982447e-19
+              ],
+              [
+                -1.738431402974538e-19,
+                0.1889364217835173,
+                -1.7503809039999262e-20
+              ],
+              [
+                2.556889603982447e-19,
+                -1.7503809039999262e-20,
+                0.18893642178351738
+              ]
+            ],
+            "mean_hessian_trace": 0.18893642178351736,
+            "mean_hessian_eigenvalues": [
+              -0.18893642178351733,
+              0.18893642178351724,
+              0.18893642178351738
+            ],
+            "traceless_hessian_eigenvalues": [
+              -0.25191522904468977,
+              0.12595761452234486,
+              0.12595761452234497
+            ]
+          },
+          "halo": {
+            "catalogue_present": true,
+            "nearest_halo_exists": true,
+            "nearest_halo_distance": 0.09999999999999964,
+            "nearest_halo_mass": 20.0
+          },
+          "flow": {
+            "net_inward": 0.0,
+            "gross_inward": 0.0,
+            "gross_outward": 0.0,
+            "strain_eigenvalues": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "contracting_axes_range": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
