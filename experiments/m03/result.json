@@ -1,0 +1,665 @@
+{
+  "setup": {
+    "density": 2.0,
+    "cube_half_width": 1.5,
+    "matched_trace": -3.0,
+    "rotated_angles_rad": [
+      0.57,
+      0.91
+    ],
+    "dimensionless": true
+  },
+  "affine": [
+    {
+      "label": "sheet_aligned",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.0,
+      "analytic_strain_eigenvalues": [
+        -3.0,
+        0.0,
+        0.0
+      ],
+      "measured": {
+        "net_inward_flux": 162.0,
+        "gross_inward_flux": 162.0,
+        "gross_outward_flux": 0.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          81.0,
+          81.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -3.0,
+          0.0,
+          0.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -3.0,
+          0.0,
+          0.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -3.0,
+          0.0,
+          0.0
+        ],
+        "mean_3d_strain": [
+          [
+            -3.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "contracting_axes_min": 1,
+        "contracting_axes_max": 1
+      }
+    },
+    {
+      "label": "filament_aligned",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.0,
+      "analytic_strain_eigenvalues": [
+        -1.5,
+        -1.5,
+        0.0
+      ],
+      "measured": {
+        "net_inward_flux": 162.0,
+        "gross_inward_flux": 162.0,
+        "gross_outward_flux": 0.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          40.5,
+          40.5,
+          40.5,
+          40.5,
+          0.0,
+          0.0
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -1.5,
+          -1.5,
+          0.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -1.5,
+          -1.5,
+          0.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -1.5,
+          -1.5,
+          0.0
+        ],
+        "mean_3d_strain": [
+          [
+            -1.5,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.5,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "contracting_axes_min": 2,
+        "contracting_axes_max": 2
+      }
+    },
+    {
+      "label": "compact_aligned",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.0,
+      "analytic_strain_eigenvalues": [
+        -1.0,
+        -1.0,
+        -1.0
+      ],
+      "measured": {
+        "net_inward_flux": 162.0,
+        "gross_inward_flux": 162.0,
+        "gross_outward_flux": 0.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          27.0,
+          27.0,
+          27.0,
+          27.0,
+          27.0,
+          27.0
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "mean_3d_strain": [
+          [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        ],
+        "contracting_axes_min": 3,
+        "contracting_axes_max": 3
+      }
+    },
+    {
+      "label": "sheet_rotated",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.00000000000003,
+      "analytic_strain_eigenvalues": [
+        -3.0000000000000004,
+        -1.24720089795458e-16,
+        6.824822121816134e-16
+      ],
+      "measured": {
+        "net_inward_flux": 162.00000000000003,
+        "gross_inward_flux": 169.97948744941775,
+        "gross_outward_flux": 7.979487449417712,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          21.6263904111717,
+          21.626390411171702,
+          8.88500103509053,
+          8.88500103509053,
+          50.488608553737784,
+          50.48860855373778
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -3.0,
+          -3.468874574771531e-16,
+          4.551661977841916e-16
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -3.0000000000000036,
+          -2.8712061975820193e-15,
+          -9.770757706887553e-16
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -2.9999999999999973,
+          7.922520225974864e-16,
+          3.1956972436327525e-15
+        ],
+        "mean_3d_strain": [
+          [
+            -0.8009774226360366,
+            -0.513401338540292,
+            1.223840880964697
+          ],
+          [
+            -0.513401338540292,
+            -0.32907411241078754,
+            0.784443516996817
+          ],
+          [
+            1.223840880964697,
+            0.784443516996817,
+            -1.869948464953267
+          ]
+        ],
+        "contracting_axes_min": 1,
+        "contracting_axes_max": 1
+      }
+    },
+    {
+      "label": "filament_rotated",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.0,
+      "analytic_strain_eigenvalues": [
+        -1.5000000000000004,
+        -1.5,
+        -1.1102230246251526e-16
+      ],
+      "measured": {
+        "net_inward_flux": 162.0,
+        "gross_inward_flux": 162.0662522810904,
+        "gross_outward_flux": 0.06625228109038625,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          22.606906500429098,
+          22.60690650042909,
+          33.148789222702014,
+          33.14878922270202,
+          25.244304276868892,
+          25.24430427686889
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -1.5,
+          -1.5,
+          7.648199293938025e-17
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -1.5000000000000018,
+          -1.5000000000000004,
+          -1.1102230246251565e-15
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -1.4999999999999996,
+          -1.4999999999999982,
+          1.5820678100908512e-15
+        ],
+        "mean_3d_strain": [
+          [
+            -0.8372928333492377,
+            0.4247744528167778,
+            0.6119204404823485
+          ],
+          [
+            0.4247744528167778,
+            -1.2277329341741292,
+            0.3922217584984085
+          ],
+          [
+            0.6119204404823485,
+            0.3922217584984085,
+            -0.9349742324766335
+          ]
+        ],
+        "contracting_axes_min": 2,
+        "contracting_axes_max": 2
+      }
+    },
+    {
+      "label": "compact_rotated",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.0,
+      "analytic_strain_eigenvalues": [
+        -1.0000000000000002,
+        -1.0,
+        -1.0
+      ],
+      "measured": {
+        "net_inward_flux": 162.0,
+        "gross_inward_flux": 162.0,
+        "gross_outward_flux": 0.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          27.000000000000004,
+          27.000000000000004,
+          27.0,
+          27.0,
+          27.0,
+          27.0
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -1.0000000000000009,
+          -1.0000000000000002,
+          -1.0000000000000002
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -1.0,
+          -0.9999999999999998,
+          -0.9999999999999992
+        ],
+        "mean_3d_strain": [
+          [
+            -1.0,
+            -7.44485491773374e-18,
+            3.8742157630148443e-17
+          ],
+          [
+            -7.44485491773374e-18,
+            -1.0,
+            7.408714845317547e-18
+          ],
+          [
+            3.8742157630148443e-17,
+            7.408714845317547e-18,
+            -1.0
+          ]
+        ],
+        "contracting_axes_min": 3,
+        "contracting_axes_max": 3
+      }
+    },
+    {
+      "label": "uniform_throughflow_fixed_surface",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": -0.0,
+      "analytic_strain_eigenvalues": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured": {
+        "net_inward_flux": 0.0,
+        "gross_inward_flux": 31.5,
+        "gross_outward_flux": 31.5,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          18.0,
+          -18.0,
+          -9.0,
+          9.0,
+          4.5,
+          -4.5
+        ],
+        "mean_divergence": 0.0,
+        "mean_ordered_strain_eigenvalues": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_3d_strain": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "contracting_axes_min": 0,
+        "contracting_axes_max": 0
+      }
+    },
+    {
+      "label": "uniform_throughflow_translating_surface",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": -0.0,
+      "analytic_strain_eigenvalues": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured": {
+        "net_inward_flux": 0.0,
+        "gross_inward_flux": 0.0,
+        "gross_outward_flux": 0.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_divergence": 0.0,
+        "mean_ordered_strain_eigenvalues": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_3d_strain": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "contracting_axes_min": 0,
+        "contracting_axes_max": 0
+      }
+    },
+    {
+      "label": "compact_plus_gas_and_surface_translation",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 162.0,
+      "analytic_strain_eigenvalues": [
+        -1.0,
+        -1.0,
+        -1.0
+      ],
+      "measured": {
+        "net_inward_flux": 162.0,
+        "gross_inward_flux": 162.0,
+        "gross_outward_flux": 0.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          27.0,
+          27.0,
+          27.0,
+          27.0,
+          27.0,
+          27.0
+        ],
+        "mean_divergence": -3.0,
+        "mean_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        "mean_3d_strain": [
+          [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        ],
+        "contracting_axes_min": 3,
+        "contracting_axes_max": 3
+      }
+    },
+    {
+      "label": "simple_shear",
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": -0.0,
+      "analytic_strain_eigenvalues": [
+        -1.0,
+        0.0,
+        1.0
+      ],
+      "measured": {
+        "net_inward_flux": 0.0,
+        "gross_inward_flux": 27.0,
+        "gross_outward_flux": 27.0,
+        "inward_signed_faces_xmin_xmax_ymin_ymax_zmin_zmax": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_divergence": 0.0,
+        "mean_ordered_strain_eigenvalues": [
+          -1.0,
+          0.0,
+          1.0
+        ],
+        "min_ordered_strain_eigenvalues": [
+          -1.0,
+          0.0,
+          1.0
+        ],
+        "max_ordered_strain_eigenvalues": [
+          -1.0,
+          0.0,
+          1.0
+        ],
+        "mean_3d_strain": [
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "contracting_axes_min": 1,
+        "contracting_axes_max": 1
+      }
+    }
+  ],
+  "nonlinear_flux_convergence": [
+    {
+      "cells_per_axis": 8,
+      "analytic_net_inward_flux": 121.5,
+      "measured_net_inward_flux": 127.1953125,
+      "relative_flux_error": 0.046875
+    },
+    {
+      "cells_per_axis": 16,
+      "analytic_net_inward_flux": 121.5,
+      "measured_net_inward_flux": 122.923828125,
+      "relative_flux_error": 0.01171875
+    },
+    {
+      "cells_per_axis": 32,
+      "analytic_net_inward_flux": 121.5,
+      "measured_net_inward_flux": 121.85595703125,
+      "relative_flux_error": 0.0029296875
+    }
+  ],
+  "prescribed_tracer_check": {
+    "duration": 1.2,
+    "steps": 120,
+    "tracer_count": 6,
+    "controls": [
+      {
+        "label": "rotated_sheet",
+        "principal_RMS_stretch": [
+          0.027323723128076082,
+          1.0,
+          1.0000000000000002
+        ],
+        "RMS_volume_ratio": 0.02732372312807609,
+        "fixed_aperture_count": 6,
+        "translating_aperture_count": 6
+      },
+      {
+        "label": "rotated_filament",
+        "principal_RMS_stretch": [
+          0.16529888834868944,
+          0.1652988883486896,
+          1.0
+        ],
+        "RMS_volume_ratio": 0.027323722489312526,
+        "fixed_aperture_count": 6,
+        "translating_aperture_count": 6
+      },
+      {
+        "label": "compact",
+        "principal_RMS_stretch": [
+          0.30119421194257334,
+          0.30119421194257345,
+          0.30119421194257345
+        ],
+        "RMS_volume_ratio": 0.02732372245555823,
+        "fixed_aperture_count": 6,
+        "translating_aperture_count": 6
+      },
+      {
+        "label": "uniform_throughflow",
+        "principal_RMS_stretch": [
+          0.9999999999999932,
+          0.9999999999999977,
+          1.0000000000000002
+        ],
+        "RMS_volume_ratio": 0.9999999999999911,
+        "fixed_aperture_count": 5,
+        "translating_aperture_count": 6
+      }
+    ]
+  }
+}

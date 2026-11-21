@@ -19,7 +19,9 @@
 | [Uehara & Inutsuka (2000), Does Deuterium Enable the Formation of Primordial Brown Dwarfs?](https://pubmed.ncbi.nlm.nih.gov/10688760/) | Examines H₂ and HD chemistry in a shocked sheet and the evolution of a gravitational fragment. | The fragment evolution is idealized; it does not establish the frequency of the channel. |
 | [Hirano, Sullivan & Bromm (2018), First Star Formation in Ultra-light Particle Dark Matter Cosmology](https://arxiv.org/html/1706.00435#S3) | Figure 1 compares a compact CDM minihalo to a filament and a sheet in runs with suppressed small-scale matter power and matched initial phases. | The modified runs use different refinement and no subsequent wave dynamics. Their initial matter-spectrum changes differ from smoothing only the neutral gas while holding ΛCDM dark matter fixed. |
 
-## Implications for M01
+## Implications for M01 and M03
+
+See the [M03 geometry and physics handoff](m03-inflow-pancake.md) for the matched comparison and later simulation measurements.
 
 Use the classic pancake as a geometric comparison, not as a preferred outcome. Contrast one-axis and compact inflow at matched initial gas density, scale, and net inward flux. Follow the sheet’s lifetime, surface density, temperature, H₂ abundance, and cooling time relative to retention and compression; test whether a later gravitationally bound gas core forms. Include through-flow and sheet cases that remain core-free.
 

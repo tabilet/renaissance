@@ -1,6 +1,6 @@
 # Milestones
 
-All five milestones belong to STG-01. M01 and M02 are complete. M03–M05 are planned; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
+All five milestones belong to STG-01. M01–M03 are complete. M04–M05 are planned; existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
 
 ## M01 - Define and detect candidate gas patches
 
@@ -24,11 +24,11 @@ All five milestones belong to STG-01. M01 and M02 are complete. M03–M05 are pl
 
 ## M03 - Summarize one-axis inflow and test the pancake definition
 
-**Stage:** STG-01 · **Status:** [Planned](status-M03.md)
+**Stage:** STG-01 · **Status:** [Complete](status-M03.md)
 
-**Acceptance:** Compare a sheet-feeding volume with compact convergence and through-flow; distinguish the upstream neutral Jeans/filtering scale, the thickness of a cooled sheet, and its fragment spacing. Document how initial power, tides, and gas pressure affect the comparison. Specify the chain of observables from early two-sided inflow to H₂ cooling and bound fragmentation, with a clear distinction between kinematic examples and physical evidence.
+**Acceptance:** Benchmark 1-, 2-, and 3-axis convergence at matched density and net flux, plus throughflow, shear, frame shifts, and prescribed tracer motion; distinguish the upstream neutral Jeans/filtering scale, the thickness of a cooled sheet, and its fragment spacing. Document how initial power, tides, and gas pressure affect the comparison. Specify the chain of observables from early two-sided inflow to H₂ cooling and bound fragmentation, with a clear distinction between kinematic examples and physical evidence.
 
-**Evidence:** [Pancake and cooling literature](../../docs/m01-pancake-literature.md), retained at its original path.
+**Evidence:** [M03 geometry and physics handoff](../../docs/m03-inflow-pancake.md) [reproducible geometry benchmark](../../experiments/m03/README.md), and [pancake and cooling literature](../../docs/m01-pancake-literature.md).
 
 ## M04 - Summarize the conventional dark-matter minihalo route
 
