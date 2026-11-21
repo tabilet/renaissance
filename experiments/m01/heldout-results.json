@@ -1,0 +1,1063 @@
+{
+  "split": "heldout",
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "config_snapshot": {
+    "detector": {
+      "smooth": 1.0,
+      "compression": 0.105,
+      "transverse": 0.5,
+      "pad": 12,
+      "min_seed": 45,
+      "speed_fraction": 0.29,
+      "min_lobe": 110,
+      "balance": 0.48
+    },
+    "splits": {
+      "development": {
+        "base_seed": 21000,
+        "per_kind": 6
+      },
+      "heldout": {
+        "base_seed": 93000,
+        "per_kind": 18
+      }
+    },
+    "gate": {
+      "min_iou": 0.55,
+      "max_angle_deg": 15.0,
+      "max_offset_cells": 2.0,
+      "min_recovery_rate": 0.8,
+      "max_control_rate": 0.1,
+      "controls": [
+        "throughflow",
+        "null",
+        "shear"
+      ],
+      "max_extra_sheet_detections": 2
+    }
+  },
+  "gate_pass": true,
+  "recovery_rate": 1.0,
+  "control_rates": {
+    "throughflow": 0.0,
+    "null": 0.0,
+    "shear": 0.0,
+    "compact": 0.0
+  },
+  "stress_recovery_rate": 1.0,
+  "extra_sheet_detections": 0,
+  "cases": [
+    {
+      "kind": "sheet",
+      "seed": 93000,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.822138282148136,
+        "angle_deg": 0.13987541487570715,
+        "offset_cells": 0.028764462369279164
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93001,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8367676043719764,
+        "angle_deg": 0.254770025639132,
+        "offset_cells": 0.003370575384628114
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93002,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8367478625584772,
+        "angle_deg": 0.24005222035754165,
+        "offset_cells": 0.013449936595529545
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93003,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8297844024487623,
+        "angle_deg": 0.11399522319724419,
+        "offset_cells": 0.018686565721969573
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93004,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8469518260622424,
+        "angle_deg": 0.23957887043553094,
+        "offset_cells": 0.011679202957013959
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93005,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8615023474178404,
+        "angle_deg": 0.07188070896579499,
+        "offset_cells": 0.02976007667432085
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93006,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8610441767068273,
+        "angle_deg": 0.18686923173405218,
+        "offset_cells": 0.01245598108849832
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93007,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8780582024208087,
+        "angle_deg": 0.23941912065346918,
+        "offset_cells": 0.009598820321201474
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93008,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8796992481203008,
+        "angle_deg": 0.21024466076882992,
+        "offset_cells": 0.009332977939337133
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93009,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8583306683722418,
+        "angle_deg": 0.1372219579729477,
+        "offset_cells": 0.019515323671540578
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93010,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8547684548372306,
+        "angle_deg": 0.24269142227688265,
+        "offset_cells": 0.007345377279339935
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93011,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8524542124542125,
+        "angle_deg": 0.058136237266017875,
+        "offset_cells": 0.004974373728186865
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93012,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8389261744966443,
+        "angle_deg": 0.23270874004894782,
+        "offset_cells": 0.011557867973626793
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93013,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.850270131206586,
+        "angle_deg": 0.17171653128098768,
+        "offset_cells": 0.0015737727830403931
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93014,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8617170022371364,
+        "angle_deg": 0.22169437938161934,
+        "offset_cells": 0.006884486940086271
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93015,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8680053001732749,
+        "angle_deg": 0.15811729310364572,
+        "offset_cells": 0.0031158608959767917
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93016,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8247438928289992,
+        "angle_deg": 0.2844837197309153,
+        "offset_cells": 0.022270628614417635
+      }
+    },
+    {
+      "kind": "sheet",
+      "seed": 93017,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8709587900652144,
+        "angle_deg": 0.07248696027829597,
+        "offset_cells": 0.004614192109219951
+      }
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94000,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94001,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94002,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94003,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94004,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94005,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94006,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94007,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94008,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94009,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94010,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94011,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94012,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94013,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94014,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94015,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94016,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "throughflow",
+      "seed": 94017,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95000,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95001,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95002,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95003,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95004,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95005,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95006,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95007,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95008,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95009,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95010,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95011,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95012,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95013,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95014,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95015,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95016,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "null",
+      "seed": 95017,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96000,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96001,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96002,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96003,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96004,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96005,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96006,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96007,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96008,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96009,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96010,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96011,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96012,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96013,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96014,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96015,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96016,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "shear",
+      "seed": 96017,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97000,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97001,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97002,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97003,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97004,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97005,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97006,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97007,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97008,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97009,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97010,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97011,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97012,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97013,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97014,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97015,
+      "injected_peaks": 0,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97016,
+      "injected_peaks": 1,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "compact",
+      "seed": 97017,
+      "injected_peaks": 3,
+      "detections": 0,
+      "recovered": false,
+      "best": null
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98000,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8528567701539265,
+        "angle_deg": 1.3623378107137842,
+        "offset_cells": 0.5334674033997601
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98001,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8385345997286295,
+        "angle_deg": 1.3906181993415379,
+        "offset_cells": 0.48659652778502294
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98002,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8477124183006536,
+        "angle_deg": 2.0771911896849575,
+        "offset_cells": 0.4905343182461251
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98003,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.862109291941314,
+        "angle_deg": 0.3074053810080792,
+        "offset_cells": 0.4964059669324016
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98004,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8654713452865471,
+        "angle_deg": 2.592201162774018,
+        "offset_cells": 0.5294617635888125
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98005,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8036832412523021,
+        "angle_deg": 1.9215431779219008,
+        "offset_cells": 0.4169392957232446
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98006,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8058369098712447,
+        "angle_deg": 3.3392353816948,
+        "offset_cells": 0.4549019740670482
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98007,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.875032713949228,
+        "angle_deg": 0.956256487511339,
+        "offset_cells": 0.5225484439819185
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98008,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.7991803278688525,
+        "angle_deg": 1.32943570251302,
+        "offset_cells": 0.42988098648994594
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98009,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.809404110601804,
+        "angle_deg": 1.391179511058697,
+        "offset_cells": 0.4437349628992623
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98010,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8060743255989435,
+        "angle_deg": 1.3468108490232797,
+        "offset_cells": 0.4371908537358013
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98011,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8415308498253784,
+        "angle_deg": 1.2128855413231194,
+        "offset_cells": 0.5247398502054474
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98012,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.807896947633716,
+        "angle_deg": 1.4732340935876516,
+        "offset_cells": 0.4365916578573996
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98013,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.805545986910093,
+        "angle_deg": 4.215095289557938,
+        "offset_cells": 0.45080222706966966
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98014,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8316942961506041,
+        "angle_deg": 1.449426271208079,
+        "offset_cells": 0.47219671029345656
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98015,
+      "injected_peaks": 0,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8063552417164584,
+        "angle_deg": 2.0399379214935687,
+        "offset_cells": 0.4308765767807721
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98016,
+      "injected_peaks": 1,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.8525159051474841,
+        "angle_deg": 0.21049385443779495,
+        "offset_cells": 0.4955415787284818
+      }
+    },
+    {
+      "kind": "asymmetric_sheet",
+      "seed": 98017,
+      "injected_peaks": 3,
+      "detections": 1,
+      "recovered": true,
+      "best": {
+        "iou": 0.7941524421159372,
+        "angle_deg": 2.12682590483387,
+        "offset_cells": 0.46361827577810233
+      }
+    }
+  ]
+}

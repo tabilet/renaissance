@@ -11,7 +11,7 @@ This protocol preserves the combined research discussion that led to [the Stage 
 - **Protocol:** Specify geometry, scoring tolerance and search scales before examining held-out outputs. Use development cases to choose parameters and fresh held-out cases to measure performance. Generate candidates without density-peak seeds or truth coordinates. Record the predicted region and layer normal, and score center displacement, unsigned normal-angle error, intersection-over-union of feeding volumes, missed detections and false positives. Record parameters and seeds for reproducibility.
 - **Handoff:** A pass qualifies this detector for further patch comparisons, not a claim about physical collapse. M02 supplies chemistry and core diagnostics; M03 compares sheet-first and other inflow geometries; M04 supplies the conventional halo baseline; M05 checks data feasibility. STG-03 measures whether early flow improves prediction of cold bound cores against density and halo baselines with matched tidal and streaming controls where available.
 
-**Status:** Protocol drafted. The blind recovery run remains pending; the earlier analytic flux check is only a sign/convention check.
+**Status:** The [held-out benchmark](../experiments/m01/RESULTS.md) passed its synthetic recovery gate. The earlier analytic flux calculations remain separate sign/convention checks.
 
 ## Hypothesis and unit of comparison
 

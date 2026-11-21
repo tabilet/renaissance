@@ -1,10 +1,10 @@
 # Milestones
 
-All five milestones belong to STG-01. M01 is the only active milestone. M02–M05 are planned; their existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
+All five milestones belong to STG-01. M01 is complete. M02–M05 are planned; their existing literature and protocol notes are starting evidence, not acceptance. The five-stage roadmap is unchanged. The earlier combined M01 scope is split below; its research notes remain in `docs/`.
 
 ## M01 - Define and detect candidate gas patches
 
-**Stage:** STG-01 · **Status:** [Active](status-M01.md)
+**Stage:** STG-01 · **Status:** [Complete](status-M01.md)
 
 **Research context:** Can early gas motion identify regions that later feed cold, gravitationally bound cores? STG-03 tests that hypothesis with cosmological simulations. M01 establishes whether we can measure a candidate feeding region in 3D under controlled conditions.
 
@@ -12,7 +12,7 @@ All five milestones belong to STG-01. M01 is the only active milestone. M02–M0
 
 **Acceptance:** Freeze the test cases, scales, reference frame, scoring rules, and success thresholds before unblinding. Report location, orientation, volume overlap, missed detections, and false positives on throughflow and null controls. Record a go/no-go against those criteria, including any failure modes. Passing establishes recovery in the prescribed fields only.
 
-**Evidence:** [M01 benchmark scope](../../docs/m01-patch-comparison.md#m01-blind-synthetic-benchmark) and the broader comparison protocol.
+**Evidence:** [M01 benchmark scope](../../docs/m01-patch-comparison.md#m01-blind-synthetic-benchmark) and [held-out results](../../experiments/m01/RESULTS.md).
 
 ## M02 - Summarize primordial hydrogen chemistry and cooling
 
