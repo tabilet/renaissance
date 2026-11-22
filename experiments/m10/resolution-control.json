@@ -1,0 +1,503 @@
+{
+  "scope": "post-freeze resolution diagnostic on disclosed scenes; no tuning",
+  "comparisons": [
+    {
+      "n": 32,
+      "kind": "nested",
+      "truth": 3,
+      "raw_candidates": 3,
+      "unique_candidates": 3,
+      "scale_duplicates_suppressed": 0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "matches": [
+        {
+          "predicted": "0",
+          "truth": "knot",
+          "iou": 0.6842105263157895,
+          "predicted_axes": 3,
+          "truth_axes": 3,
+          "center_distance_scene_units": 0.013808743770479635
+        },
+        {
+          "predicted": "1",
+          "truth": "sheet",
+          "iou": 0.5396039603960396,
+          "predicted_axes": 1,
+          "truth_axes": 1,
+          "center_distance_scene_units": 0.011864485006176964
+        },
+        {
+          "predicted": "2",
+          "truth": "filament",
+          "iou": 0.7340425531914894,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.03027328929873481
+        }
+      ],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [
+        [
+          "filament",
+          "knot"
+        ],
+        [
+          "sheet",
+          "filament"
+        ]
+      ],
+      "predicted_nesting_edges": [
+        [
+          "1",
+          "2"
+        ],
+        [
+          "2",
+          "0"
+        ]
+      ],
+      "tp_nesting": 2,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [
+        {
+          "parent": "1",
+          "child": "2",
+          "added_axis_role": "in_sheet_cross_spine",
+          "added_axis": 1,
+          "two_face_inward_flux_by_epoch": [
+            [
+              0.06473974364737417,
+              0.06263994312329302
+            ],
+            [
+              0.058750445063803405,
+              0.0622336029153451
+            ],
+            [
+              0.058546738850945156,
+              0.06470563510936345
+            ]
+          ],
+          "both_faces_inward_all_epochs": true
+        },
+        {
+          "parent": "2",
+          "child": "0",
+          "added_axis_role": "along_parent_spine",
+          "added_axis": 2,
+          "two_face_inward_flux_by_epoch": [
+            [
+              0.009043940278618389,
+              0.019940177559700088
+            ],
+            [
+              0.009446427882875919,
+              0.021134764562488043
+            ],
+            [
+              0.00897480611481826,
+              0.019985859045547318
+            ]
+          ],
+          "both_faces_inward_all_epochs": true
+        }
+      ],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 32,
+      "kind": "disconnected_crossing",
+      "truth": 2,
+      "raw_candidates": 2,
+      "unique_candidates": 2,
+      "scale_duplicates_suppressed": 0,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "matches": [
+        {
+          "predicted": "0",
+          "truth": "track_b",
+          "iou": 0.6194029850746269,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.009054145123719609
+        },
+        {
+          "predicted": "1",
+          "truth": "track_a",
+          "iou": 0.6397058823529411,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.015844015527810982
+        }
+      ],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [],
+      "predicted_nesting_edges": [],
+      "tp_nesting": 0,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 32,
+      "kind": "density_peak",
+      "truth": 0,
+      "raw_candidates": 0,
+      "unique_candidates": 0,
+      "scale_duplicates_suppressed": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matches": [],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [],
+      "predicted_nesting_edges": [],
+      "tp_nesting": 0,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 40,
+      "kind": "nested",
+      "truth": 3,
+      "raw_candidates": 3,
+      "unique_candidates": 3,
+      "scale_duplicates_suppressed": 0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "matches": [
+        {
+          "predicted": "0",
+          "truth": "knot",
+          "iou": 0.6857142857142857,
+          "predicted_axes": 3,
+          "truth_axes": 3,
+          "center_distance_scene_units": 0.010687378384715734
+        },
+        {
+          "predicted": "1",
+          "truth": "sheet",
+          "iou": 0.5134615384615384,
+          "predicted_axes": 1,
+          "truth_axes": 1,
+          "center_distance_scene_units": 0.005141794330017229
+        },
+        {
+          "predicted": "2",
+          "truth": "filament",
+          "iou": 0.7687861271676301,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.012041245322414807
+        }
+      ],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [
+        [
+          "filament",
+          "knot"
+        ],
+        [
+          "sheet",
+          "filament"
+        ]
+      ],
+      "predicted_nesting_edges": [
+        [
+          "1",
+          "2"
+        ],
+        [
+          "2",
+          "0"
+        ]
+      ],
+      "tp_nesting": 2,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [
+        {
+          "parent": "1",
+          "child": "2",
+          "added_axis_role": "in_sheet_cross_spine",
+          "added_axis": 1,
+          "two_face_inward_flux_by_epoch": [
+            [
+              0.06400025909185889,
+              0.060089052470385956
+            ],
+            [
+              0.06548099642500027,
+              0.06116836553157202
+            ],
+            [
+              0.0641321089456596,
+              0.06716666142263784
+            ]
+          ],
+          "both_faces_inward_all_epochs": true
+        },
+        {
+          "parent": "2",
+          "child": "0",
+          "added_axis_role": "along_parent_spine",
+          "added_axis": 2,
+          "two_face_inward_flux_by_epoch": [
+            [
+              0.012674836672329359,
+              0.012430274511630899
+            ],
+            [
+              0.013076367820310974,
+              0.012443781201202831
+            ],
+            [
+              0.013288047256442143,
+              0.012524923669214795
+            ]
+          ],
+          "both_faces_inward_all_epochs": true
+        }
+      ],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 40,
+      "kind": "disconnected_crossing",
+      "truth": 2,
+      "raw_candidates": 2,
+      "unique_candidates": 2,
+      "scale_duplicates_suppressed": 0,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "matches": [
+        {
+          "predicted": "0",
+          "truth": "track_a",
+          "iou": 0.4404332129963899,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.017573818615916316
+        },
+        {
+          "predicted": "1",
+          "truth": "track_b",
+          "iou": 0.41901408450704225,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.024897059340573492
+        }
+      ],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [],
+      "predicted_nesting_edges": [],
+      "tp_nesting": 0,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 40,
+      "kind": "density_peak",
+      "truth": 0,
+      "raw_candidates": 0,
+      "unique_candidates": 0,
+      "scale_duplicates_suppressed": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matches": [],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [],
+      "predicted_nesting_edges": [],
+      "tp_nesting": 0,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 48,
+      "kind": "nested",
+      "truth": 3,
+      "raw_candidates": 3,
+      "unique_candidates": 3,
+      "scale_duplicates_suppressed": 0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "matches": [
+        {
+          "predicted": "0",
+          "truth": "knot",
+          "iou": 0.609375,
+          "predicted_axes": 3,
+          "truth_axes": 3,
+          "center_distance_scene_units": 0.007966949719504299
+        },
+        {
+          "predicted": "1",
+          "truth": "sheet",
+          "iou": 0.5053055250640321,
+          "predicted_axes": 1,
+          "truth_axes": 1,
+          "center_distance_scene_units": 0.005043303649235892
+        },
+        {
+          "predicted": "2",
+          "truth": "filament",
+          "iou": 0.732484076433121,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.013390732042485172
+        }
+      ],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [
+        [
+          "filament",
+          "knot"
+        ],
+        [
+          "sheet",
+          "filament"
+        ]
+      ],
+      "predicted_nesting_edges": [
+        [
+          "1",
+          "2"
+        ],
+        [
+          "2",
+          "0"
+        ]
+      ],
+      "tp_nesting": 2,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [
+        {
+          "parent": "1",
+          "child": "2",
+          "added_axis_role": "in_sheet_cross_spine",
+          "added_axis": 1,
+          "two_face_inward_flux_by_epoch": [
+            [
+              0.07043395634729888,
+              0.06091146268213546
+            ],
+            [
+              0.07036496346844391,
+              0.06130751898429735
+            ],
+            [
+              0.0715933991322704,
+              0.06237231719439835
+            ]
+          ],
+          "both_faces_inward_all_epochs": true
+        },
+        {
+          "parent": "2",
+          "child": "0",
+          "added_axis_role": "along_parent_spine",
+          "added_axis": 2,
+          "two_face_inward_flux_by_epoch": [
+            [
+              0.012277964381178673,
+              0.013449171551555363
+            ],
+            [
+              0.012178750810541693,
+              0.013620395659213401
+            ],
+            [
+              0.012335763058192228,
+              0.014373269933648599
+            ]
+          ],
+          "both_faces_inward_all_epochs": true
+        }
+      ],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 48,
+      "kind": "disconnected_crossing",
+      "truth": 2,
+      "raw_candidates": 2,
+      "unique_candidates": 2,
+      "scale_duplicates_suppressed": 0,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "matches": [
+        {
+          "predicted": "0",
+          "truth": "track_b",
+          "iou": 0.4896694214876033,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.021468681008627123
+        },
+        {
+          "predicted": "1",
+          "truth": "track_a",
+          "iou": 0.4928131416837782,
+          "predicted_axes": 2,
+          "truth_axes": 2,
+          "center_distance_scene_units": 0.005135879319596834
+        }
+      ],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [],
+      "predicted_nesting_edges": [],
+      "tp_nesting": 0,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [],
+      "nearest_same_axis_for_missed_truth": []
+    },
+    {
+      "n": 48,
+      "kind": "density_peak",
+      "truth": 0,
+      "raw_candidates": 0,
+      "unique_candidates": 0,
+      "scale_duplicates_suppressed": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matches": [],
+      "unmatched_candidates": [],
+      "unmatched_truth": [],
+      "truth_nesting_edges": [],
+      "predicted_nesting_edges": [],
+      "tp_nesting": 0,
+      "fp_nesting": 0,
+      "fn_nesting": 0,
+      "geometric_nesting_motion": [],
+      "nearest_same_axis_for_missed_truth": []
+    }
+  ]
+}

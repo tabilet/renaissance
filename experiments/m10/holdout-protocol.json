@@ -1,0 +1,147 @@
+{
+  "baseline_max_candidates": 30,
+  "baseline_radii_cells": [
+    2,
+    3,
+    5
+  ],
+  "baseline_radius_rule": "R=sqrt(5)*Gaussian sigma (match per-axis variance), nearest grid radius",
+  "baseline_setting_selection": "development object-count F1, ties favor higher quantile",
+  "baseline_settings": {
+    "density_spheres": {
+      "development": {
+        "0.9": {
+          "f1": 0.24615384615384617,
+          "fn": 0,
+          "fp": 49,
+          "tp": 8
+        },
+        "0.95": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.975": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.99": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.995": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.999": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        }
+      },
+      "quantile": 0.999
+    },
+    "local_tide_spheres": {
+      "development": {
+        "0.9": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.95": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.975": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.99": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.995": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        },
+        "0.999": {
+          "f1": 0.42105263157894735,
+          "fn": 0,
+          "fp": 22,
+          "tp": 8
+        }
+      },
+      "quantile": 0.999
+    }
+  },
+  "contrast_definition": "delta=scene density ratio minus one; report top decile of valid same-scene equal-volume spherical mean and absolute delta>=1 separately among true matches; neither is collapse",
+  "duplicate_iou_same_axis_count": 0.6,
+  "flow_config": {
+    "boundary_factors": [
+      0.85,
+      1.15
+    ],
+    "contraction_floor": 0.28,
+    "duplicate_iou": 0.23,
+    "elongated_axis_ratio": 1.55,
+    "expanding_fraction": 0.4,
+    "flux_face_grid": 7,
+    "flux_floor_fraction": 0.18,
+    "gradient_coherence": 0.7,
+    "min_support_volume": 0.003,
+    "minimum_face_coverage": 0.7,
+    "outgoing_fraction": 0.5,
+    "parent_extent_slack": 0.12,
+    "parent_orientation": 0.65,
+    "parent_overlap": 0.18,
+    "scales": [
+      0.045,
+      0.075,
+      0.115
+    ],
+    "time_center_fraction": 0.4,
+    "time_orientation": 0.72,
+    "vorticity_fraction": 1.2
+  },
+  "geometry": "common scene lattice/support; geometric overlap and exact categories",
+  "heldout_scenes_per_kind": 3,
+  "holdout_seed_manifest_sha256": "e8c773b5a6d90bd77ccee986b839dfbc3c1f9098cab9236b098c33044c2a680b",
+  "matched_iou_minimum": 0.25,
+  "nest_max_child_parent_size_ratio": 0.6,
+  "nest_min_containment": 0.8,
+  "retuning_after_holdout": false,
+  "source_sha256": {
+    "detect.py": "43518e33637f0e1fbc4f5ed2488507766244a058b4ce60808e5977788b305067",
+    "evaluate.py": "f0e42f4091870a85ada6f73b6588540980614e0d3d99cff2fb9cf4bc4edcb295",
+    "scenes.py": "d36033ac031c02338af758747edb2b4cbf4e2fb5f1ab91f105da4c0eb937a61a"
+  },
+  "taxonomy": [
+    "nested",
+    "sheet_only",
+    "disconnected_crossing",
+    "shear",
+    "throughflow",
+    "filament",
+    "knot",
+    "density_peak",
+    "transient"
+  ],
+  "tide_caveat": "Exploratory periodic inverse-Poisson Hessian proxy in a nonperiodic synthetic scene; boundary-sensitive and not a calibrated physical tidal comparator."
+}

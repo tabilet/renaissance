@@ -1,0 +1,117 @@
+{
+  "scope": "homogeneous Lagrangian parcel in imposed affine flow",
+  "delta_ln_a": 0.25,
+  "initial_contrast": 0.0,
+  "scenarios": {
+    "single_axis": {
+      "peculiar_compression_over_H": [
+        1.5,
+        0.0,
+        0.0
+      ],
+      "proper_strain_over_H": [
+        -0.5,
+        1.0,
+        1.0
+      ],
+      "proper_axes_over_initial": [
+        0.8824969025845953,
+        1.2840254166877414,
+        1.2840254166877414
+      ],
+      "proper_volume_over_initial": 1.454991414618201,
+      "rho_over_initial": 0.6872892787909723,
+      "relative_density_contrast": 0.4549914146182017,
+      "contracting_axes": 1,
+      "mass_over_initial": 1.0
+    },
+    "additional_cross_filament_contraction": {
+      "peculiar_compression_over_H": [
+        1.5,
+        1.25,
+        0.0
+      ],
+      "proper_strain_over_H": [
+        -0.5,
+        -0.25,
+        1.0
+      ],
+      "proper_axes_over_initial": [
+        0.8824969025845953,
+        0.9394130628134758,
+        1.2840254166877414
+      ],
+      "proper_volume_over_initial": 1.0644944589178593,
+      "rho_over_initial": 0.9394130628134759,
+      "relative_density_contrast": 0.9887374695822921,
+      "contracting_axes": 2,
+      "mass_over_initial": 1.0
+    },
+    "additional_along_spine_contraction": {
+      "peculiar_compression_over_H": [
+        1.5,
+        1.25,
+        1.1
+      ],
+      "proper_strain_over_H": [
+        -0.5,
+        -0.25,
+        -0.10000000000000009
+      ],
+      "proper_axes_over_initial": [
+        0.8824969025845953,
+        0.9394130628134758,
+        0.9753099120283326
+      ],
+      "proper_volume_over_initial": 0.8085603163214523,
+      "rho_over_initial": 1.236766113565285,
+      "relative_density_contrast": 1.6182338829637013,
+      "contracting_axes": 3,
+      "mass_over_initial": 1.0
+    },
+    "single_axis_matched_trace": {
+      "peculiar_compression_over_H": [
+        3.85,
+        0.0,
+        0.0
+      ],
+      "proper_strain_over_H": [
+        -2.85,
+        1.0,
+        1.0
+      ],
+      "proper_axes_over_initial": [
+        0.49041662207590614,
+        1.2840254166877414,
+        1.2840254166877414
+      ],
+      "proper_volume_over_initial": 0.8085603163214524,
+      "rho_over_initial": 1.2367661135652848,
+      "relative_density_contrast": 1.6182338829637009,
+      "contracting_axes": 1,
+      "mass_over_initial": 1.0
+    },
+    "throughflow_in_expanding_background": {
+      "peculiar_compression_over_H": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "proper_strain_over_H": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "proper_axes_over_initial": [
+        1.2840254166877414,
+        1.2840254166877414,
+        1.2840254166877414
+      ],
+      "proper_volume_over_initial": 2.1170000166126743,
+      "rho_over_initial": 0.4723665527410148,
+      "relative_density_contrast": 2.220446049250313e-16,
+      "contracting_axes": 0,
+      "mass_over_initial": 1.0
+    }
+  }
+}

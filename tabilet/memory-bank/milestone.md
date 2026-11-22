@@ -1,6 +1,6 @@
 # Milestones
 
-STG-02 is current. M01–M09 are complete; M10–M11 extend Stage 2 to structures within patches. Stage 3 begins with a physics study (M12); the M05 data no-go still applies to the later comparison (M13). The project retains five stages.
+STG-02 is current. M01–M10 are complete; M11 will test physical fragmentation and retention. Stage 3 begins with a physics study (M12); the M05 data no-go still applies to the later comparison (M13). The project retains five stages.
 
 ## STG-01 milestones
 
@@ -86,13 +86,15 @@ STG-02 is current. M01–M09 are complete; M10–M11 extend Stage 2 to structure
 
 ### M10 - Identify filaments within sheets and knots within filaments
 
-**Stage:** STG-02 · **Status:** Planned · **Depends on:** M03, M09.
+**Stage:** STG-02 · **Status:** [Complete](status-M10.md) · **Depends on:** M03, M09.
 
 **Question:** Can we distinguish a gas filament supplied by its parent sheet, and a compact knot supplied by that filament, from a projected crossing, shear, a density peak without inflow, or the same structure detected at several scales?
 
 **Scope:** Begin with local moving frames for the parent sheet and filament. Measure contraction normal to the sheet, in-plane contraction toward a filament spine, and convergence along a spine toward a compact knot. Record density contrasts for several matched boundaries, signed face and axial mass flux, connectivity, coherence over time, and parent-to-child gas association. Allow multiple children, no child, filaments without a sheet parent, and compact collapse outside filaments. Treat a geometric knot as a candidate until gravity and cooling are assessed.
 
 **Acceptance:** Freeze common search scales, overlap/identity rules, resolution, and noise/rotation tests before unblinding. Run controlled cases for a sheet without a filament, a true nested sheet–filament–knot configuration, a projected crossing, shear and pass-through, and independent compact convergence. Compare density-only, flow, tides and the M09 full-volume density control at matched support. Report missed detections, false positives, identity across scale, and sensitivity to the boundary and parent frame. Passing verifies a measurement, not the cosmic abundance of nested structures.
+
+**Evidence:** [Nested flow and high-contrast results](../../docs/m10-nested-patches.md).
 
 ### M11 - Test when a sheet-fed filament or knot can fragment
 

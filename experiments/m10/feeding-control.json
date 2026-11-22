@@ -1,0 +1,148 @@
+{
+  "scope": "unit-density affine controls in H-time units, not self-gravitating gas",
+  "halfwidths": [
+    0.2,
+    0.3,
+    0.5
+  ],
+  "cases": {
+    "single_axis": {
+      "sheet_normal": {
+        "inward_flux_per_area": [
+          0.1,
+          0.1
+        ],
+        "two_sided_inflow": true
+      },
+      "in_sheet_cross_spine": {
+        "inward_flux_per_area": [
+          -0.3,
+          -0.3
+        ],
+        "two_sided_inflow": false
+      },
+      "along_spine": {
+        "inward_flux_per_area": [
+          -0.5,
+          -0.5
+        ],
+        "two_sided_inflow": false
+      }
+    },
+    "additional_cross_filament_contraction": {
+      "sheet_normal": {
+        "inward_flux_per_area": [
+          0.1,
+          0.1
+        ],
+        "two_sided_inflow": true
+      },
+      "in_sheet_cross_spine": {
+        "inward_flux_per_area": [
+          0.075,
+          0.075
+        ],
+        "two_sided_inflow": true
+      },
+      "along_spine": {
+        "inward_flux_per_area": [
+          -0.5,
+          -0.5
+        ],
+        "two_sided_inflow": false
+      }
+    },
+    "additional_along_spine_contraction": {
+      "sheet_normal": {
+        "inward_flux_per_area": [
+          0.1,
+          0.1
+        ],
+        "two_sided_inflow": true
+      },
+      "in_sheet_cross_spine": {
+        "inward_flux_per_area": [
+          0.075,
+          0.075
+        ],
+        "two_sided_inflow": true
+      },
+      "along_spine": {
+        "inward_flux_per_area": [
+          0.050000000000000044,
+          0.050000000000000044
+        ],
+        "two_sided_inflow": true
+      }
+    },
+    "single_axis_matched_trace": {
+      "sheet_normal": {
+        "inward_flux_per_area": [
+          0.5700000000000001,
+          0.5700000000000001
+        ],
+        "two_sided_inflow": true
+      },
+      "in_sheet_cross_spine": {
+        "inward_flux_per_area": [
+          -0.3,
+          -0.3
+        ],
+        "two_sided_inflow": false
+      },
+      "along_spine": {
+        "inward_flux_per_area": [
+          -0.5,
+          -0.5
+        ],
+        "two_sided_inflow": false
+      }
+    },
+    "throughflow_in_expanding_background": {
+      "sheet_normal": {
+        "inward_flux_per_area": [
+          -0.2,
+          -0.2
+        ],
+        "two_sided_inflow": false
+      },
+      "in_sheet_cross_spine": {
+        "inward_flux_per_area": [
+          -0.3,
+          -0.3
+        ],
+        "two_sided_inflow": false
+      },
+      "along_spine": {
+        "inward_flux_per_area": [
+          -0.5,
+          -0.5
+        ],
+        "two_sided_inflow": false
+      }
+    },
+    "bulk_throughflow_along_spine": {
+      "sheet_normal": {
+        "inward_flux_per_area": [
+          0.0,
+          -0.0
+        ],
+        "two_sided_inflow": false
+      },
+      "in_sheet_cross_spine": {
+        "inward_flux_per_area": [
+          0.0,
+          -0.0
+        ],
+        "two_sided_inflow": false
+      },
+      "along_spine": {
+        "inward_flux_per_area": [
+          1.0,
+          -1.0
+        ],
+        "two_sided_inflow": false
+      }
+    }
+  }
+}
