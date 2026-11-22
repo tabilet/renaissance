@@ -114,11 +114,13 @@ No qualified cosmological simulation dataset is required for M12–M15. Start fr
 
 ### M12 - Quantify cooling in primordial gas
 
-**Stage:** STG-03 · **Status:** Planned · **Depends on:** M02, M11.
+**Stage:** STG-03 · **Status:** [Complete with reduced-model limits](status-M12.md) · **Depends on:** M02, M11.
 
 **Question:** Which neutral or partially ionized metal-free H/He histories cool enough, and fast enough, to lose significant thermal support while gas is still present?
 
 **Acceptance:** Compare net radiative cooling against compression and shock heating, with H₂ abundance evolved rather than fixed in the main calculation. Test dependence on residual ionization, density/temperature histories, dissociating radiation, shielding, and the CMB temperature where relevant. Evaluate HD only in its plausible regime. Benchmark adopted rate fits and their validity limits; report time to a declared cold molecular state and distinguish that from self-binding. Include a cooling failure and a short-residence control. Hand off thermal histories and uncertainties to M13.
+
+**Evidence:** [Primordial cooling results and limits](../../docs/m12-primordial-cooling.md).
 
 ### M13 - Distinguish a persistent bound core from cold or confined gas
 

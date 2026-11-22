@@ -1,0 +1,204 @@
+{
+  "scope": "fixed chemistry and density, optically thin, no heating; independent quadrature of energy loss",
+  "cooling_law": "M02 Galli\u2013Palla atomic-H collider with harmonic interpolation to LTE",
+  "records": [
+    {
+      "n_H_cm3": 30.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 500.0,
+      "z": 20,
+      "initial_local_cooling_myr": 4.136679879573142,
+      "final_local_cooling_myr": 20.065909619429096,
+      "trajectory_to_target_myr": 7.040033183267337,
+      "frozen_initial_rate_to_target_myr": 2.068339939786571
+    },
+    {
+      "n_H_cm3": 30.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 300.0,
+      "z": 20,
+      "initial_local_cooling_myr": 4.136679879573142,
+      "final_local_cooling_myr": 65.05198165745708,
+      "trajectory_to_target_myr": 26.397822036660486,
+      "frozen_initial_rate_to_target_myr": 2.8956759157011995
+    },
+    {
+      "n_H_cm3": 30.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 200.0,
+      "z": 20,
+      "initial_local_cooling_myr": 4.136679879573142,
+      "final_local_cooling_myr": 193.93073754379634,
+      "trajectory_to_target_myr": 73.35436174824119,
+      "frozen_initial_rate_to_target_myr": 3.3093439036585135
+    },
+    {
+      "n_H_cm3": 30.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 500.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.8279945323197775,
+      "final_local_cooling_myr": 4.0163189315921395,
+      "trajectory_to_target_myr": 1.4091158902074066,
+      "frozen_initial_rate_to_target_myr": 0.41399726615988874
+    },
+    {
+      "n_H_cm3": 30.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 300.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.8279945323197775,
+      "final_local_cooling_myr": 13.020473213226914,
+      "trajectory_to_target_myr": 5.2836820850295885,
+      "frozen_initial_rate_to_target_myr": 0.5795961726238442
+    },
+    {
+      "n_H_cm3": 30.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 200.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.8279945323197775,
+      "final_local_cooling_myr": 38.8160319682605,
+      "trajectory_to_target_myr": 14.682241099271982,
+      "frozen_initial_rate_to_target_myr": 0.662395625855822
+    },
+    {
+      "n_H_cm3": 300.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 500.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.43674535634585393,
+      "final_local_cooling_myr": 2.4414160733927956,
+      "trajectory_to_target_myr": 0.8079694038482319,
+      "frozen_initial_rate_to_target_myr": 0.21837267817292697
+    },
+    {
+      "n_H_cm3": 300.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 300.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.43674535634585393,
+      "final_local_cooling_myr": 8.43754084698209,
+      "trajectory_to_target_myr": 3.2636793127310875,
+      "frozen_initial_rate_to_target_myr": 0.30572174944209773
+    },
+    {
+      "n_H_cm3": 300.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 200.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.43674535634585393,
+      "final_local_cooling_myr": 26.03237295094008,
+      "trajectory_to_target_myr": 9.481884174619086,
+      "frozen_initial_rate_to_target_myr": 0.34939628507668313
+    },
+    {
+      "n_H_cm3": 300.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 500.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.08741492690968568,
+      "final_local_cooling_myr": 0.4885969154491911,
+      "trajectory_to_target_myr": 0.16170480612504035,
+      "frozen_initial_rate_to_target_myr": 0.04370746345484284
+    },
+    {
+      "n_H_cm3": 300.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 300.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.08741492690968568,
+      "final_local_cooling_myr": 1.6885158575699677,
+      "trajectory_to_target_myr": 0.6531476303159666,
+      "frozen_initial_rate_to_target_myr": 0.061190448836779966
+    },
+    {
+      "n_H_cm3": 300.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 200.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.08741492690968568,
+      "final_local_cooling_myr": 5.209463036138139,
+      "trajectory_to_target_myr": 1.8975137098861918,
+      "frozen_initial_rate_to_target_myr": 0.06993194152774854
+    },
+    {
+      "n_H_cm3": 3000.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 500.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.06675190402312503,
+      "final_local_cooling_myr": 0.6789667187891655,
+      "trajectory_to_target_myr": 0.1847630259063215,
+      "frozen_initial_rate_to_target_myr": 0.033375952011562515
+    },
+    {
+      "n_H_cm3": 3000.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 300.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.06675190402312503,
+      "final_local_cooling_myr": 2.776096765934591,
+      "trajectory_to_target_myr": 0.9502650403381466,
+      "frozen_initial_rate_to_target_myr": 0.046726332816187516
+    },
+    {
+      "n_H_cm3": 3000.0,
+      "x_H2": 0.0001,
+      "T_start_K": 1000.0,
+      "T_end_K": 200.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.06675190402312503,
+      "final_local_cooling_myr": 9.242536491654453,
+      "trajectory_to_target_myr": 3.0946364172568757,
+      "frozen_initial_rate_to_target_myr": 0.05340152321850002
+    },
+    {
+      "n_H_cm3": 3000.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 500.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.013356966368676497,
+      "final_local_cooling_myr": 0.13582471383489628,
+      "trajectory_to_target_myr": 0.03696369771680369,
+      "frozen_initial_rate_to_target_myr": 0.0066784831843382485
+    },
+    {
+      "n_H_cm3": 3000.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 300.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.013356966368676497,
+      "final_local_cooling_myr": 0.5553201220042733,
+      "trajectory_to_target_myr": 0.19009418484460427,
+      "frozen_initial_rate_to_target_myr": 0.009349876458073548
+    },
+    {
+      "n_H_cm3": 3000.0,
+      "x_H2": 0.0005,
+      "T_start_K": 1000.0,
+      "T_end_K": 200.0,
+      "z": 20,
+      "initial_local_cooling_myr": 0.013356966368676497,
+      "final_local_cooling_myr": 1.848806142925903,
+      "trajectory_to_target_myr": 0.6190409709476127,
+      "frozen_initial_rate_to_target_myr": 0.0106855730949412
+    }
+  ]
+}
