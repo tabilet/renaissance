@@ -1,6 +1,6 @@
 # Stage 4 readiness: Stage 2 audit follow-ups
 
-**Status:** Open. This checklist does not block the Stage 3 physics studies (M12–M15). M16's comparison of real simulation regions requires both this readiness work and the [independent M05 data qualification](status-M05.md). The two gates are separate. The 2026-11-22 audit reran 77 Stage 2 tests (93 project-wide at the time); the passing suite did not exercise the failure cases below.
+**Status:** Open. This checklist does not block the Stage 3 physics studies (M12–M14 and [S01–S04](stellar-milestones.md)). M16's comparison of real simulation regions requires both this readiness work and the [independent M05 data qualification](status-M05.md). The two gates are separate. The 2026-11-22 audit reran 77 Stage 2 tests (93 project-wide at the time); the passing suite did not exercise the failure cases below.
 
 ## Required for M16 before analysis
 

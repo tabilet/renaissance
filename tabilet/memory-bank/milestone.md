@@ -1,6 +1,6 @@
 # Milestones
 
-STG-02 is complete through M11. Stage 3 is the physics study (M12–M15); Stage 4 is the comparison (M16, formerly M13). The M05 data no-go still applies to that comparison. The project now has six stages.
+STG-02 is complete through M11. Stage 3 is the physics study (M12–M14 and [S01–S04](stellar-milestones.md)); Stage 4 is the comparison (M16, formerly M13). The M05 data no-go still applies to that comparison. The project now has six stages.
 
 ## STG-01 milestones
 
@@ -110,7 +110,7 @@ STG-02 is complete through M11. Stage 3 is the physics study (M12–M15); Stage 
 
 ## STG-03 milestones
 
-No qualified cosmological simulation dataset is required for M12–M15. Start from laboratory/theory rates, conservation laws, reduced calculations, and published model comparisons. Record what is measured, what is imposed, and what remains uncertain. A positive result at one milestone establishes only that milestone's endpoint.
+No qualified cosmological simulation dataset is required for M12–M14 or S01–S04. Start from laboratory/theory rates, conservation laws, reduced calculations, and published model comparisons. Record what is measured, what is imposed, and what remains uncertain. A positive result at one milestone establishes only that milestone's endpoint.
 
 **First-star baseline and cosmic clock.** For the pre-stellar calculation set incident stellar Lyman–Werner radiation and stellar H⁻ photodetachment to zero. Keep the CMB and residual electrons; retain the M12 irradiated runs as feedback controls for regions already reached by stellar radiation. Track time in proper Myr from an identified onset redshift to a specified evaluation redshift using the Stage 2 cosmology: Δt = ∫ from z_eval to z_onset of dz/[(1+z)H(z)]. The age at evaluation is an upper bound; the onset of sustained inflow and the gas residence time provide tighter constraints. Carry event times forward on the same clock so overlapping processes are not double counted. If a trajectory ends before an endpoint is resolved, report it as unresolved by the chosen deadline and distinguish it from demonstrable dispersal or failure.
 
@@ -142,17 +142,13 @@ No qualified cosmological simulation dataset is required for M12–M15. Start fr
 
 **Question:** What evidence distinguishes runaway gas contraction from a central object supported by pressure?
 
-**Acceptance:** Track the high-density equation of state and the ordering of chemistry and radiative transfer: three-body molecular formation, opacity and photon escape, H₂ dissociation, then the possible development of a hydrostatic protostellar seed. Document which regimes a reduced model can span and compare with a primary radiative-hydrodynamic model such as [Omukai & Nishi (1998)](https://arxiv.org/abs/astro-ph/9811308). Specify quantitative diagnostics for a pressure-supported centre, and flag unresolved collapse or sink-only outputs instead of labeling them protostars. Report dependence on angular momentum and assumed accretion as limitations or controlled variants. Hand off seed properties and uncertainty ranges to M15.
+**Acceptance:** Track the high-density equation of state and the ordering of chemistry and radiative transfer: three-body molecular formation, opacity and photon escape, H₂ dissociation, then the possible development of a hydrostatic protostellar seed. Document which regimes a reduced model can span and compare with a primary radiative-hydrodynamic model such as [Omukai & Nishi (1998)](https://arxiv.org/abs/astro-ph/9811308). Specify quantitative diagnostics for a pressure-supported centre, and flag unresolved collapse or sink-only outputs instead of labeling them protostars. Report dependence on angular momentum and assumed accretion as limitations or controlled variants. Hand off supported seed properties and uncertainty ranges to S01; distinguish them from conditional literature inputs.
 
-**Evidence:** [Primordial chemistry and spatial pressure-support tests](../../docs/m14-primordial-protostar.md). M15 can use literature seed scales in conditional controls; an M13-linked, project-calibrated seed remains open.
+**Evidence:** [Primordial chemistry and spatial pressure-support tests](../../docs/m14-primordial-protostar.md). S01 can use literature seed scales in conditional controls; an M13-linked, project-calibrated seed remains open.
 
 ### M15 - Test when accretion leads to sustained hydrogen burning
 
-**Stage:** STG-03 · **Status:** Planned · **Depends on:** M14.
-
-**Question:** Under which accretion and thermal histories does a primordial protostar reach sustained central hydrogen fusion, and what can limit growth before it does?
-
-**Acceptance:** Compare accretion and thermal-adjustment time scales using declared histories and appropriate metal-free stellar-structure references such as [Omukai & Palla (2003)](https://arxiv.org/abs/astro-ph/0302345). Distinguish luminosity powered by accretion or contraction, transient nuclear burning, and sustained hydrogen burning supported by the stellar structure/energy budget. State limitations from feedback and stellar microphysics. Deliver the final evidence map from cold gas to a star, including ambiguous outcomes. A model's star label does not turn a gas-core count into a measured stellar abundance.
+**Legacy pointer.** The planned work is tracked in [S01–S04](stellar-milestones.md). No separate M15 implementation or completion status applies.
 
 ## STG-04 milestones
 

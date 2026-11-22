@@ -1,6 +1,6 @@
 # Renaissance Research Stages
 
-**Current stage.** STG-02 is complete through M11. STG-03 cooling (M12) is complete within its reduced-model scope; binding (M13) is complete within its reduced-model scope; the M14 reduced checks are complete, with the physical M13-to-protostar transition unresolved. M15 is planned as a conditional stellar-evolution study. The data gate still blocks the simulation comparison in STG-04.
+**Current stage.** STG-02 is complete through M11. STG-03 cooling (M12) is complete within its reduced-model scope; binding (M13) is complete within its reduced-model scope; the M14 reduced checks are complete, with the physical M13-to-protostar transition unresolved. [S01–S04](memory-bank/stellar-milestones.md) are planned as a conditional stellar-evolution study; S01 is next and has not started. The data gate still blocks the simulation comparison in STG-04.
 
 ## STG-01 - Literature review and data feasibility
 
@@ -12,7 +12,7 @@ Evolve coupled baryon and cold dark matter perturbations with the thermal histor
 
 ## STG-03 - Establish the physics from primordial gas to the first stars
 
-Separate four questions: whether primordial H/He gas cools (M12), whether it remains gravitationally bound and contracts (M13), whether a bound core produces a hydrostatic protostar (M14), and whether the protostar reaches sustained hydrogen burning (M15). Require an explicit handoff and a failure or indeterminate state at each step. The sequence is a bookkeeping framework; cooling, compression, and binding can evolve together. This stage needs no qualified cosmological simulation dataset. [Stage 3 milestone plan](memory-bank/milestone.md#stg-03-milestones).
+Separate four questions: whether primordial H/He gas cools (M12), whether it remains gravitationally bound and contracts (M13), whether a bound core produces a hydrostatic protostar (M14), and whether the protostar reaches sustained hydrogen burning ([S01–S04](memory-bank/stellar-milestones.md), formerly M15). Require an explicit handoff and a failure or indeterminate state at each step. The sequence is a bookkeeping framework; cooling, compression, and binding can evolve together. This stage needs no qualified cosmological simulation dataset. [Stage 3 milestone plan](memory-bank/milestone.md#stg-03-milestones).
 
 Use zero external stellar UV for the pre-stellar baseline while keeping the CMB and residual ionization. Evaluate each endpoint against cosmic time available since the onset of the relevant patch history and against the gas residence time. M12's imposed times remain controlled experiments.
 
