@@ -1,0 +1,27 @@
+{
+  "solver": "CAMB 2.0.5",
+  "recombination": "Recfast",
+  "cosmology": {
+    "H0": 67.4,
+    "ombh2": 0.0224,
+    "omch2": 0.12,
+    "mnu": 0.0,
+    "nnu": 3.044,
+    "num_massive_neutrinos": 0,
+    "YHe": 0.245,
+    "TCMB": 2.7255
+  },
+  "A_s": 2.1e-09,
+  "n_s": 0.965,
+  "pivot_mpc": 0.05,
+  "newtonian_native_transfer_integral": 0.8228647221993676,
+  "camb_sigma8": 0.8227607222548646,
+  "fractional_difference": 0.00012640363314608827,
+  "k_support_mpc": [
+    0.0001,
+    10.0
+  ],
+  "samples": 201,
+  "z": 0,
+  "R_mpc": 11.869436201780415
+}

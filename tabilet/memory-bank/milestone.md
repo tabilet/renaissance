@@ -62,9 +62,11 @@ STG-02 is current. M01–M05 are complete. M05 recorded a data no-go for the fir
 
 ### M07 - Compute the coupled neutral-gas baseline
 
-**Stage:** STG-02 · **Status:** Planned · **Depends on:** M06.
+**Stage:** STG-02 · **Status:** [Complete with validation limits](status-M07.md) · **Depends on:** M06.
 
 **Acceptance:** Produce reproducible, signed and phase-coherent gas/CDM density and velocity transfers and gas thermal history from near recombination to roughly z=10. Verify units, gauge conversions, continuity limits and k/redshift/tolerance convergence. Compare to a reference under matched assumptions; report smoothed statistics on predeclared 10⁵–10⁷ M_sun scales.
+
+**Evidence:** [Coupled baseline and limits](../../docs/m07-coupled-baseline.md).
 
 ### M08 - Measure sensitivity to baryon gravity and thermal closure
 

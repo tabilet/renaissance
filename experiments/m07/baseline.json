@@ -1,0 +1,38 @@
+{
+  "A_s": 2.1e-09,
+  "boost": 1.15,
+  "camb": "2.0.5",
+  "camb_adiabatic_normalization": "native chi=-1; same common sign",
+  "cosmology": {
+    "H0": 67.4,
+    "TCMB": 2.7255,
+    "YHe": 0.245,
+    "mnu": 0,
+    "nnu": 3.044,
+    "num_massive_neutrinos": 0,
+    "ombh2": 0.0224,
+    "omch2": 0.12
+  },
+  "diagnostic_columns": true,
+  "gauge": "Newtonian",
+  "hierarchy_boost": 1.1,
+  "k_mpc": [
+    0.001,
+    800.0,
+    214
+  ],
+  "logarithmic_z_count": 144,
+  "n_s": 0.965,
+  "nonlinear": false,
+  "pivot_mpc_inv": 0.05,
+  "recombination": "Recfast",
+  "reionization": false,
+  "samples_per_decade": 36,
+  "thermal": true,
+  "tol_boost": 1.25,
+  "z": [
+    10.0,
+    1100.0,
+    162
+  ]
+}
