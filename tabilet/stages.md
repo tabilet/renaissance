@@ -1,18 +1,20 @@
 # Renaissance Research Stages
 
-**Current stage.** STG-02 controls complete; STG-03 awaits qualified first-core data.
+**Current stage.** STG-02, nested-structure extension (M10–M11). M06–M09 are complete.
 
 ## STG-01 - Literature review and data feasibility
 
 Develop and test an early gas-patch definition on synthetic fields, review primordial H₂ chemistry, compare pancake and compact inflow, summarize the conventional minihalo route, and specify a real-data pilot. [Stage 1 milestone plan](memory-bank/milestone.md#stg-01-milestones). M01–M05 are complete. M05 qualified a reader fixture only and recorded no-go for the real first-core comparison.
 
-## STG-02 - Linear baseline for neutral primordial gas
+## STG-02 - Linear baseline and nested structures in neutral primordial gas
 
-Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones). M06–M09 are complete. M08 supports retaining baryon perturbation gravity. M09 establishes the matched aperture, proper strain and full-density controls without claiming a cosmological sheet count.
+Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones). M06–M09 are complete. M08 supports retaining baryon perturbation gravity. M09 establishes the matched aperture, proper strain and full-density controls without claiming a cosmological sheet count. M10 tests how to identify filaments within sheets and knots within those filaments. M11 tests whether selected structures have time and physical conditions to fragment in controlled models. The hierarchy describes a candidate pathway; it does not require every first-star progenitor to pass through it.
 
-## STG-03 - Test patch definitions in simulations
+## STG-03 - Study primordial star formation, then test the patch hypothesis
 
-Identify candidate patches using early-time information only. Allow zero, one, or several gas density peaks per patch. Compare each definition with density, tides, and streaming controls on independent regions. Measure whether patches feed one bound cooling core, several, or none. Report a standalone result, including a null result if warranted.
+Begin with M12, a physics-first study of which predominantly neutral, metal-free H/He clouds can cool, remain bound, collapse into protostars, and eventually sustain hydrogen burning. This study can proceed without a qualified simulation dataset once Stage 2 is complete. It must distinguish a cooled condensation, a persistent gas-self-bound core, a protostar, and a star.
+
+M13 tests candidate patches using early-time information only, across independent regions, with density, halo, tide and streaming controls. Simulations are experiments under stated physical and numerical assumptions. Report how results change with resolution, chemistry, radiation and sink prescriptions when available, and label claims that depend on one model. The existing first-core data gate applies to M13; do not replace it with synthetic tests or published images. [Stage 3 milestone plan](memory-bank/milestone.md#stg-03-milestones).
 
 ## STG-04 - First sources and reionization recovery
 
