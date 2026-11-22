@@ -1,14 +1,14 @@
 # Renaissance Research Stages
 
-**Current stage.** STG-01
+**Current stage.** STG-02
 
 ## STG-01 - Literature review and data feasibility
 
-Develop and test an early gas-patch definition on synthetic fields, review primordial H₂ chemistry, compare pancake and compact inflow, summarize the conventional minihalo route, and specify a real-data pilot. [Stage 1 milestone plan](memory-bank/milestone.md). M01–M05 are complete. M05 qualified a reader fixture only and recorded no-go for the real first-core comparison. STG-02 is ready for separate authorization; this update does not activate it.
+Develop and test an early gas-patch definition on synthetic fields, review primordial H₂ chemistry, compare pancake and compact inflow, summarize the conventional minihalo route, and specify a real-data pilot. [Stage 1 milestone plan](memory-bank/milestone.md#stg-01-milestones). M01–M05 are complete. M05 qualified a reader fixture only and recorded no-go for the real first-core comparison.
 
 ## STG-02 - Linear baseline for neutral primordial gas
 
-Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate.
+Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones).
 
 ## STG-03 - Test patch definitions in simulations
 

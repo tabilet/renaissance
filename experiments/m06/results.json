@@ -1,0 +1,62 @@
+{
+  "eds": {
+    "compensated_constant": {
+      "continuity_residual": 0.0,
+      "euler_residual": 1.5404344466674045e-17,
+      "weighted_total_delta": 1.0269562977782698e-17
+    },
+    "compensated_relative_velocity": {
+      "continuity_residual": 8.333802162032729e-10,
+      "euler_residual": 1.6097952633522455e-09,
+      "weighted_total_delta": 2.2734287313865465e-17
+    },
+    "decaying": {
+      "continuity_residual": 2.2499557192958656e-08,
+      "euler_residual": 1.627210443858753e-09,
+      "weighted_total_delta": 6.0858061945018465
+    },
+    "growing": {
+      "continuity_residual": 1.99995048300039e-09,
+      "euler_residual": 8.420685260190908e-10,
+      "weighted_total_delta": 0.3
+    }
+  },
+  "pancake": {
+    "1.5": {
+      "exact_axial_over_H": -3.0000000000000013,
+      "peculiar_axial_over_H": -3.999999999666665,
+      "proper_axial_over_H": -2.999999999666665,
+      "proper_divergence_over_H": -0.9999999996666649
+    },
+    "1.6666666666666667": {
+      "exact_axial_over_H": -1.9999999999999982,
+      "peculiar_axial_over_H": -2.999999999799998,
+      "proper_axial_over_H": -1.999999999799998,
+      "proper_divergence_over_H": 2.0000201494951853e-10
+    },
+    "2": {
+      "exact_axial_over_H": -0.9999999999999997,
+      "peculiar_axial_over_H": -1.9999999998999995,
+      "proper_axial_over_H": -0.9999999998999995,
+      "proper_divergence_over_H": 1.0000000001000005
+    },
+    "20": {
+      "exact_axial_over_H": 0.8947368421052632,
+      "peculiar_axial_over_H": -0.10526315789279775,
+      "proper_axial_over_H": 0.8947368421072023,
+      "proper_divergence_over_H": 2.894736842107202
+    },
+    "3": {
+      "exact_axial_over_H": 0.0,
+      "peculiar_axial_over_H": -0.9999999999666666,
+      "proper_axial_over_H": 3.333345697933237e-11,
+      "proper_divergence_over_H": 2.0000000000333333
+    }
+  },
+  "sightline": {
+    "full_volume_fft_max_error": 8.881784197001252e-16,
+    "projected_correlation": 0.8574929257125442,
+    "projected_residual_variance": 0.28124999999999983,
+    "projected_slope": 0.6250000000000001
+  }
+}
