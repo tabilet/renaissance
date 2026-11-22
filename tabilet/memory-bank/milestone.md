@@ -70,9 +70,11 @@ STG-02 is current. M01–M05 are complete. M05 recorded a data no-go for the fir
 
 ### M08 - Measure sensitivity to baryon gravity and thermal closure
 
-**Stage:** STG-02 · **Status:** Planned · **Depends on:** M07.
+**Stage:** STG-02 · **Status:** [Complete](status-M08.md) · **Depends on:** M07.
 
 **Acceptance:** Hold background, initial fields and thermal closure fixed while dropping the baryon perturbation sourcing term after the matching epoch. Measure differences in both species' densities and convergence versus scale and redshift. Run thermal simplifications separately.
+
+**Evidence:** [Sensitivity results and limits](../../docs/m08-gravity-sensitivity.md).
 
 ### M09 - Establish the linear limits and hand off the full-density control
 

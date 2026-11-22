@@ -8,7 +8,7 @@ Develop and test an early gas-patch definition on synthetic fields, review primo
 
 ## STG-02 - Linear baseline for neutral primordial gas
 
-Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones). M06 and M07 are complete for the post-drag comparison. M08 will test baryon perturbation gravity separately.
+Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones). M06–M08 are complete. M08 found that removing the baryon perturbation from the gravity source materially suppresses both species’ linear growth and flow. M09 will establish the full-density control.
 
 ## STG-03 - Test patch definitions in simulations
 
