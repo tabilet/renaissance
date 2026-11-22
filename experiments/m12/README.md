@@ -17,3 +17,5 @@ python -m unittest discover -s experiments/m12
 - These calculations model thermodynamics and trace chemistry of prescribed gas parcels. A cold molecular state supplies inputs for the later gas-binding test; it is not a self-gravitating core label.
 
 Archived summary and histories: `cooling-results.json`, `cooling-cases.csv` and `cooling-histories.json.gz`. The summary records the history file hash; keep the same basename when comparing exact output bytes.
+
+**Known clock limitation (review of 2026-11-22; archived source unchanged).** `cooling_clock.clock` omits `final_local_cooling_myr` when `x_H2 = 0`, so the zero-H₂ record has fewer keys than the others. The archived reports never call the clock with zero H₂, so no recorded value is affected. The source is left as recorded in `cooling-results.json` and the history archive. Fix it (return `final_local_cooling_myr=None`) when M12 is next regenerated on its original toolchain.

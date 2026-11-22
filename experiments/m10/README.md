@@ -27,4 +27,6 @@ python -m experiments.m10.resolution_control \
 
 The original holdout protocol records calibration exclusively on the development set. A detector, generator, evaluator or seed-manifest hash change invalidates this holdout protocol. Regenerating the named output requires a fresh output path.
 
+**Known evaluator limitation (review of 2026-11-22; frozen source unchanged).** `evaluate.deduplicate` ranks candidates by a `score` field that native flow candidates do not carry (they carry `strength`), then breaks ties by the string form of their integer IDs, so `"10"` sorts before `"2"`. When two flow candidates are scoring duplicates, the surviving one is therefore chosen by ID text rather than strength. The archived holdout is unaffected: no flow duplicates were suppressed in any of its 27 scenes, and no scene produced more than three flow candidates. A future protocol should rank flow candidates by `strength` and break ties by numeric ID.
+
 Neither the held-out fixtures nor the affine controls estimate real first-star formation. Density amplitudes are prescribed. There is no independent hydrodynamic cooling, binding, or protostellar outcome in this milestone.
