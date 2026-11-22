@@ -1,0 +1,4143 @@
+{
+  "alternate_numerics": {
+    "max_step_myr": 0.16,
+    "rtol": 1e-07,
+    "samples_per_segment": 121
+  },
+  "cases": [
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 7.653212572100761,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.3300207337382927e-10,
+        "min_radius_pc": 7.653212572100761,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.983753470447276,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 1.1855320320634328,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.07462426538882738,
+              "end_myr": 0.27195336484951593,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            },
+            {
+              "accumulated_local_t_ff": 1.1855320320634328,
+              "end_myr": 8.0,
+              "start_myr": 3.780065567594632,
+              "threshold_crossing_myr": {
+                "0.25": 4.759236141540587,
+                "0.5": 5.7126916233059895,
+                "1.0": 7.442688416710759
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 2.1841372369005803,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 2.1841372369005803,
+              "end_myr": 8.0,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": 0.9127703519737971,
+                "0.5": 1.8452520785705049,
+                "1.0": 3.7855516645072935
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": 133.72813269763836,
+            "elapsed_myr": 4.759236141540587,
+            "redshift": 24.38327160606337
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": 133.72813269763836,
+            "elapsed_myr": 4.759236141540587,
+            "redshift": 24.38327160606337
+          }
+        },
+        "first_cold_bound_contracting_myr": 0.0,
+        "first_cold_bound_myr": 0.0,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": 0.0,
+        "incomplete_history_rows": 0,
+        "label": "persistent_contracting_core",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.983753470447276,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": true,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Isolated compact candidate: thermal and binding histories.",
+      "reference": null
+    },
+    {
+      "config": {
+        "T_initial_K": 650.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 12.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 3e-05,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 12.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 27.26953732686675,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 4.858175710483772e-11,
+        "min_radius_pc": 8.995992343651528,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.511740715984715,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_warm_start",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.06442376412197941,
+              "end_myr": 1.5715996361698579,
+              "start_myr": 1.2922085152134695,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 129.5356565437718,
+            "elapsed_myr": 0.5667599876740221,
+            "redshift": 24.924587993983327
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 130.26110507131125,
+            "elapsed_myr": 1.2922085152134695,
+            "redshift": 24.82885592957884
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 130.26110507131125,
+            "elapsed_myr": 1.2922085152134695,
+            "redshift": 24.82885592957884
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": 1.2922085152134695,
+        "first_cold_myr": 0.5667599876740221,
+        "first_gas_bound_myr": 1.2922085152134695,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 12.0,
+        "last_usable_redshift": 23.511740715984715,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Initially warm and gas-energy positive; test whether radiative loss precedes sustained binding.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 0.12,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 0.12,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 8.988922831496389,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.1548195927995168e-13,
+        "min_radius_pc": 8.988922831496389,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 24.983987212404035,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_deadline",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.03290355928239597,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.03290355928239597,
+              "end_myr": 0.12,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.03290355928239597,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.03290355928239597,
+              "end_myr": 0.12,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": 0.0,
+        "first_cold_bound_myr": 0.0,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": 0.0,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 0.12,
+        "last_usable_redshift": 24.983987212404035,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Same start; early evaluation censors the persistence window.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 24.9,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 0.7524448936195404,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 9.019685151797317,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.1351279322550005e-12,
+        "min_radius_pc": 8.984269450715328,
+        "reason": null,
+        "status": "evaluation_epoch",
+        "valid": true,
+        "z": 24.899999999999995,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_redshift_deadline",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": false,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.07459411053965406,
+              "end_myr": 0.2718417267364238,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.20631162094588806,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.20631162094588806,
+              "end_myr": 0.7524448936195404,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": 0.0,
+        "first_cold_bound_myr": 0.0,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": 0.0,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 0.7524448936195404,
+        "last_usable_redshift": 24.899999999999995,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "evaluation_epoch",
+        "stop_category": "redshift_deadline",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "End at a specified cosmological redshift rather than a fixed proper duration.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 40.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 7.876570778695771,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.0859318940355567e-10,
+        "min_radius_pc": 7.876570778695771,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 36.96485171371392,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_earlier",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 1.1328690478513976,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.07450811869894242,
+              "end_myr": 0.27153061955771024,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            },
+            {
+              "accumulated_local_t_ff": 1.1328690478513976,
+              "end_myr": 8.0,
+              "start_myr": 3.903056650195496,
+              "threshold_crossing_myr": {
+                "0.25": 4.886450891647979,
+                "0.5": 5.844822852561528,
+                "1.0": 7.589955115288495
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 2.1615730752732656,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 2.1615730752732656,
+              "end_myr": 8.0,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": 0.9127895261233749,
+                "0.5": 1.8455343319613202,
+                "1.0": 3.789688310136486
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 64.77407263546111,
+            "elapsed_myr": 0.0,
+            "redshift": 40.00000000000001
+          },
+          "cold": {
+            "cosmic_age_myr": 64.77407263546111,
+            "elapsed_myr": 0.0,
+            "redshift": 40.00000000000001
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 64.77407263546111,
+            "elapsed_myr": 0.0,
+            "redshift": 40.00000000000001
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 64.77407263546111,
+            "elapsed_myr": 0.0,
+            "redshift": 40.00000000000001
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": 69.66052352710909,
+            "elapsed_myr": 4.886450891647979,
+            "redshift": 38.07743060703659
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 64.77407263546111,
+            "elapsed_myr": 0.0,
+            "redshift": 40.00000000000001
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": 69.66052352710909,
+            "elapsed_myr": 4.886450891647979,
+            "redshift": 38.07743060703659
+          }
+        },
+        "first_cold_bound_contracting_myr": 0.0,
+        "first_cold_bound_myr": 0.0,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": 0.0,
+        "incomplete_history_rows": 0,
+        "label": "persistent_contracting_core",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 36.96485171371392,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": true,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Same proper history clock length and inputs; vary only the CMB history by starting earlier.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": true,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 7.6543123636758805,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.1344153841254558e-10,
+        "min_radius_pc": 7.6543123636758805,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.98375347044729,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_fixed_cmb",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 1.1853540000693237,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.07462424706832316,
+              "end_myr": 0.27195329815629915,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            },
+            {
+              "accumulated_local_t_ff": 1.1853540000693237,
+              "end_myr": 8.0,
+              "start_myr": 3.78041571496169,
+              "threshold_crossing_myr": {
+                "0.25": 4.759595413005614,
+                "0.5": 5.713065938096179,
+                "1.0": 7.4431427866902276
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 2.1840465367072914,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 2.1840465367072914,
+              "end_myr": 8.0,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": 0.9127703583971573,
+                "0.5": 1.8452522841118517,
+                "1.0": 3.7855583568022495
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": 133.7284919691034,
+            "elapsed_myr": 4.759595413005614,
+            "redshift": 24.38322642660928
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": 133.7284919691034,
+            "elapsed_myr": 4.759595413005614,
+            "redshift": 24.38322642660928
+          }
+        },
+        "first_cold_bound_contracting_myr": 0.0,
+        "first_cold_bound_myr": 0.0,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": 0.0,
+        "incomplete_history_rows": 0,
+        "label": "persistent_contracting_core",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.98375347044729,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": true,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Same start with the CMB temperature frozen at onset, as in M12.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 4.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 27.252017764412702,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.674257925638443e-10,
+        "min_radius_pc": 8.995727194773997,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.98375347044729,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_rotation",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": {
+          "endpoint_radius_over_release_radius": 3.0280019738236335,
+          "first_measured_myr": 4.647302904564316,
+          "radius_threshold_pc": 18.0
+        },
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": 133.6161994606621,
+            "elapsed_myr": 4.647302904564316,
+            "redshift": 24.397357352482757
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "dispersing",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.98375347044729,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Isolate the angular momentum support sensitivity.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 1.5,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 27.944355310050117,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.5051944488829608e-10,
+        "min_radius_pc": 8.99587666210252,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.983753470447304,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_turbulence",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": {
+          "endpoint_radius_over_release_radius": 3.104928367783346,
+          "first_measured_myr": 4.514522821576763,
+          "radius_threshold_pc": 18.0
+        },
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": 133.48341937767455,
+            "elapsed_myr": 4.514522821576763,
+            "redshift": 24.414091878146223
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "dispersing",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.983753470447304,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Isolate adiabatic nonthermal support sensitivity.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 350.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.12,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": 0.12,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 0.12,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 8.988922831496389,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.1548195927995168e-13,
+        "min_radius_pc": 8.988922831496389,
+        "reason": null,
+        "status": "residence_elapsed",
+        "valid": true,
+        "z": 24.983987212404035,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_residence",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.03290355928239597,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.03290355928239597,
+              "end_myr": 0.12,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.03290355928239597,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.03290355928239597,
+              "end_myr": 0.12,
+              "start_myr": 0.0,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": 0.0,
+        "first_cold_bound_myr": 0.0,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": 0.0,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 0.12,
+        "last_usable_redshift": 24.983987212404035,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "residence_elapsed",
+        "stop_category": "residence_deadline",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "The physical model is evaluated only while the patch is persistent.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 200.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 15000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": 7.0,
+        "radius_pc": 9.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0002,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 4.486449790837031,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 15000.0,
+        "final_radius_pc": 40.12209887456074,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.0012983038328103e-11,
+        "min_radius_pc": 9.0,
+        "reason": "temperature_lower_boundary",
+        "status": "model_domain_exit",
+        "valid": false,
+        "z": 24.417633511661606,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "compact_cold_expansion",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": {
+          "endpoint_radius_over_release_radius": 4.4580109860623045,
+          "first_measured_myr": 1.2845022222728428,
+          "radius_threshold_pc": 18.0
+        },
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": 130.2533987783706,
+            "elapsed_myr": 1.2845022222728428,
+            "redshift": 24.82986822368985
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": 0.0,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_model_limit",
+        "last_usable_elapsed_myr": 4.486449790837031,
+        "last_usable_redshift": 24.417633511661606,
+        "later_fate_after_model_exit_unknown": true,
+        "modeled_mass_at_last_sample_msun": 15000.0,
+        "modeled_mass_at_unforced_window_start_msun": 15000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": "temperature_lower_boundary",
+        "solver_status": "model_domain_exit",
+        "stop_category": "model_domain_exit",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "The cold molecular cut already passes; outward motion can carry gas away.",
+      "reference": "compact"
+    },
+    {
+      "config": {
+        "T_initial_K": 210.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 15291.130803071968,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 2800.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": 0.0,
+        "radius_pc": 6.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0002,
+        "xe_initial": 0.0,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 2800.0,
+        "final_radius_pc": 5.6410016438619675,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 5.1594999008009406e-12,
+        "min_radius_pc": 5.6410016438619675,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.9837534704473,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "pressure_kept",
+      "outcome": {
+        "at_end_all_forcing_off": false,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold": {
+            "cosmic_age_myr": 131.9592944981725,
+            "elapsed_myr": 2.990397942074734,
+            "redshift": 24.608177652238133
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": 2.990397942074734,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_no_unforced_window",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.9837534704473,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 2800.0,
+        "modeled_mass_at_unforced_window_start_msun": null,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": null
+      },
+      "purpose": "Cold positive gas energy; balance initial virial force with surface pressure.",
+      "reference": null
+    },
+    {
+      "config": {
+        "T_initial_K": 210.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 15291.130803071968,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 2800.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": 0.0,
+        "radius_pc": 6.0,
+        "release_myr": 2.0,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0002,
+        "xe_initial": 0.0,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 2800.0,
+        "final_radius_pc": 13.689833057262254,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 5.26539123502741e-10,
+        "min_radius_pc": 5.952393038759059,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.983753470447272,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "pressure_released",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": {
+          "endpoint_radius_over_release_radius": 2.2990481329270414,
+          "first_measured_myr": 7.004149377593361,
+          "radius_threshold_pc": 11.909131314995998
+        },
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 130.96889655609777,
+            "elapsed_myr": 2.0,
+            "redshift": 24.736302317737128
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": 135.97304593369114,
+            "elapsed_myr": 7.004149377593361,
+            "redshift": 24.10483907992078
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "dispersing",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.983753470447272,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 2800.0,
+        "modeled_mass_at_unforced_window_start_msun": 2800.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 2.0
+      },
+      "purpose": "Repeat the pressure fixture, releasing it at 2 proper Myr.",
+      "reference": "pressure_kept"
+    },
+    {
+      "config": {
+        "T_initial_K": 210.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.3826547224623965,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 2800.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": 0.0,
+        "radius_pc": 6.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0002,
+        "xe_initial": 0.0,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 2800.0,
+        "final_radius_pc": 5.505831921805365,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.391951306523833e-11,
+        "min_radius_pc": 5.505831921805365,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.983753470447294,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "host_kept",
+      "outcome": {
+        "at_end_all_forcing_off": false,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold": {
+            "cosmic_age_myr": 131.8758371040935,
+            "elapsed_myr": 2.906940547995736,
+            "redshift": 24.618912677215032
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": 2.906940547995736,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_no_unforced_window",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.983753470447294,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 2800.0,
+        "modeled_mass_at_unforced_window_start_msun": null,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": null
+      },
+      "purpose": "Identical parcel with an imposed harmonic host instead of surface pressure.",
+      "reference": null
+    },
+    {
+      "config": {
+        "T_initial_K": 210.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 8.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.3826547224623965,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 2800.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": 0.0,
+        "radius_pc": 6.0,
+        "release_myr": 2.0,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0002,
+        "xe_initial": 0.0,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 8.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 2800.0,
+        "final_radius_pc": 13.684300674601854,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 4.870618834363113e-10,
+        "min_radius_pc": 5.950769460162391,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.98375347044731,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "host_released",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": {
+          "endpoint_radius_over_release_radius": 2.2986530638409666,
+          "first_measured_myr": 7.004149377593361,
+          "radius_threshold_pc": 11.906364548755244
+        },
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 130.96889655609777,
+            "elapsed_myr": 2.0,
+            "redshift": 24.736302317737128
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": 135.97304593369114,
+            "elapsed_myr": 7.004149377593361,
+            "redshift": 24.10483907992078
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "dispersing",
+        "last_usable_elapsed_myr": 8.0,
+        "last_usable_redshift": 23.98375347044731,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 2800.0,
+        "modeled_mass_at_unforced_window_start_msun": 2800.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 2.0
+      },
+      "purpose": "Repeat the host fixture, releasing it at 2 proper Myr.",
+      "reference": "host_kept"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 1500.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 12.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 8.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 12.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 19000.00000000003,
+        "final_radius_pc": 10.85610907074093,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 2.918847201935103e-11,
+        "min_radius_pc": 10.85610907074093,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.51174071598472,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "sheet_supply",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.13531734313068544,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.13531734313068544,
+              "end_myr": 12.0,
+              "start_myr": 11.407349403680419,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.13531734313068544,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.13531734313068544,
+              "end_myr": 12.0,
+              "start_myr": 11.407349403680419,
+              "threshold_crossing_myr": {
+                "0.25": null,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 136.96889655609777,
+            "elapsed_myr": 8.0,
+            "redshift": 23.983753470447283
+          },
+          "cold": {
+            "cosmic_age_myr": 140.3762459597782,
+            "elapsed_myr": 11.407349403680419,
+            "redshift": 23.58026582547216
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 140.3762459597782,
+            "elapsed_myr": 11.407349403680419,
+            "redshift": 23.58026582547216
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 140.3762459597782,
+            "elapsed_myr": 11.407349403680419,
+            "redshift": 23.58026582547216
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 131.06237597528016,
+            "elapsed_myr": 2.0934794191823793,
+            "redshift": 24.724140574823778
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": 11.407349403680419,
+        "first_cold_bound_myr": 11.407349403680419,
+        "first_cold_myr": 11.407349403680419,
+        "first_gas_bound_myr": 2.0934794191823793,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 12.0,
+        "last_usable_redshift": 23.51174071598472,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 19000.00000000003,
+        "modeled_mass_at_unforced_window_start_msun": 19000.00000000003,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 8.0
+      },
+      "purpose": "Broad supply proxy: 12,000 solar masses over 8 Myr, then release.",
+      "reference": null
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 1500.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 16.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 8.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 16.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 19000.00000000003,
+        "final_radius_pc": 7.665574470575148,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.2911966626487405e-10,
+        "min_radius_pc": 7.665574470575148,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.061435867708184,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "sheet_later_deadline",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 1.2923911147062728,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 1.2923911147062728,
+              "end_myr": 16.0,
+              "start_myr": 11.407311014312382,
+              "threshold_crossing_myr": {
+                "0.25": 12.484375011358267,
+                "0.5": 13.478400297164258,
+                "1.0": 15.18564647783831
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 1.2923911147062728,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 1.2923911147062728,
+              "end_myr": 16.0,
+              "start_myr": 11.407311014312382,
+              "threshold_crossing_myr": {
+                "0.25": 12.484375011358267,
+                "0.5": 13.478400297164258,
+                "1.0": 15.18564647783831
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 136.96889655609777,
+            "elapsed_myr": 8.0,
+            "redshift": 23.983753470447283
+          },
+          "cold": {
+            "cosmic_age_myr": 140.37620757041014,
+            "elapsed_myr": 11.407311014312382,
+            "redshift": 23.580270279775775
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 140.37620757041014,
+            "elapsed_myr": 11.407311014312382,
+            "redshift": 23.580270279775775
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 140.37620757041014,
+            "elapsed_myr": 11.407311014312382,
+            "redshift": 23.580270279775775
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": 141.45327156745606,
+            "elapsed_myr": 12.484375011358267,
+            "redshift": 23.456088860276736
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 131.06237597528016,
+            "elapsed_myr": 2.0934794191823793,
+            "redshift": 24.724140574823778
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": 141.45327156745606,
+            "elapsed_myr": 12.484375011358267,
+            "redshift": 23.456088860276736
+          }
+        },
+        "first_cold_bound_contracting_myr": 11.407311014312382,
+        "first_cold_bound_myr": 11.407311014312382,
+        "first_cold_myr": 11.407311014312382,
+        "first_gas_bound_myr": 2.0934794191823793,
+        "incomplete_history_rows": 0,
+        "label": "persistent_contracting_core",
+        "last_usable_elapsed_myr": 16.0,
+        "last_usable_redshift": 23.061435867708184,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 19000.00000000003,
+        "modeled_mass_at_unforced_window_start_msun": 19000.00000000003,
+        "modeled_persistent_criterion_met_through_last_valid_time": true,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 8.0
+      },
+      "purpose": "Same feeding and release history; extend only the evaluation deadline.",
+      "reference": "sheet_supply"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 1500.0,
+        "cmb": true,
+        "cooling": false,
+        "duration_myr": 16.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 8.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 16.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 19000.00000000003,
+        "final_radius_pc": 17.52213770354732,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 2.716556327019769e-11,
+        "min_radius_pc": 10.911768438975677,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.061435867708184,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "sheet_adiabatic_control",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 136.96889655609777,
+            "elapsed_myr": 8.0,
+            "redshift": 23.983753470447283
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 131.97669249745232,
+            "elapsed_myr": 3.0077959413545483,
+            "redshift": 24.6059411866236
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": 3.0077959413545483,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 16.0,
+        "last_usable_redshift": 23.061435867708184,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 19000.00000000003,
+        "modeled_mass_at_unforced_window_start_msun": 19000.00000000003,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 8.0
+      },
+      "purpose": "The same 16 Myr case with net radiative energy exchange disabled; chemistry still evolves.",
+      "reference": "sheet_later_deadline"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 1500.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 16.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 8.0,
+        "xH2_initial": 2e-06,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 16.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 19000.000000000025,
+        "final_radius_pc": 15.02506393501465,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 2.8986131483114634e-11,
+        "min_radius_pc": 10.911614949687829,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.06143586770817,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "sheet_low_seed_H2",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 136.96889655609777,
+            "elapsed_myr": 8.0,
+            "redshift": 23.983753470447283
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 131.7439605169205,
+            "elapsed_myr": 2.7750639608227425,
+            "redshift": 24.63589879407478
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": 2.7750639608227425,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 16.0,
+        "last_usable_redshift": 23.06143586770817,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 19000.000000000025,
+        "modeled_mass_at_unforced_window_start_msun": 19000.000000000025,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 8.0
+      },
+      "purpose": "Use the M12 baseline initial H\u2082 fraction for the core; leave the incoming composition unchanged.",
+      "reference": "sheet_later_deadline"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 1500.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 16.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 1.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 16.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 8499.999999999993,
+        "final_radius_pc": 31.340390528388433,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.326454560780826e-10,
+        "min_radius_pc": 10.906603400217879,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.061435867708223,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "sheet_cut",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": {
+          "endpoint_radius_over_release_radius": 2.8718839748836578,
+          "first_measured_myr": 10.08713692946058,
+          "radius_threshold_pc": 21.825666219442628
+        },
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 129.96889655609777,
+            "elapsed_myr": 1.0,
+            "redshift": 24.86730992619097
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": 139.05603348555834,
+            "elapsed_myr": 10.08713692946058,
+            "redshift": 23.734654474869195
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "dispersing",
+        "last_usable_elapsed_myr": 16.0,
+        "last_usable_redshift": 23.061435867708223,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 8499.999999999993,
+        "modeled_mass_at_unforced_window_start_msun": 8499.999999999993,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 1.0
+      },
+      "purpose": "Identical broad supply up to 1 Myr, then remove it.",
+      "reference": "sheet_later_deadline"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 3000.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 12.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 4.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 9.583059450630037,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 18999.999999999993,
+        "final_radius_pc": 2.3974163506057495,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 4.022760331089959e-10,
+        "min_radius_pc": 2.3974163506057495,
+        "reason": "density_upper_boundary",
+        "status": "model_domain_exit",
+        "valid": false,
+        "z": 23.794245570061946,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "filament_supply",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 2.735713776375901,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 2.735713776375901,
+              "end_myr": 9.583059450630037,
+              "start_myr": 4.0,
+              "threshold_crossing_myr": {
+                "0.25": 4.918439190618164,
+                "0.5": 5.764347026452208,
+                "1.0": 7.210378665154272
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 2.735713776375901,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": true,
+            "1.0": true
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 2.735713776375901,
+              "end_myr": 9.583059450630037,
+              "start_myr": 4.0,
+              "threshold_crossing_myr": {
+                "0.25": 4.918439190618164,
+                "0.5": 5.764347026452208,
+                "1.0": 7.210378665154272
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 132.96889655609777,
+            "elapsed_myr": 4.0,
+            "redshift": 24.479199824076893
+          },
+          "cold": {
+            "cosmic_age_myr": 131.84496583852047,
+            "elapsed_myr": 2.876069282422696,
+            "redshift": 24.62288646655842
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 131.84496583852047,
+            "elapsed_myr": 2.876069282422696,
+            "redshift": 24.62288646655842
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 131.84496583852047,
+            "elapsed_myr": 2.876069282422696,
+            "redshift": 24.62288646655842
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": 133.88733574671593,
+            "elapsed_myr": 4.918439190618164,
+            "redshift": 24.363271049911265
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 130.1581042088565,
+            "elapsed_myr": 1.1892076527587332,
+            "redshift": 24.842394276070628
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": 133.88733574671593,
+            "elapsed_myr": 4.918439190618164,
+            "redshift": 24.363271049911265
+          }
+        },
+        "first_cold_bound_contracting_myr": 2.876069282422696,
+        "first_cold_bound_myr": 2.876069282422696,
+        "first_cold_myr": 2.876069282422696,
+        "first_gas_bound_myr": 1.1892076527587332,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_model_limit",
+        "last_usable_elapsed_myr": 9.583059450630037,
+        "last_usable_redshift": 23.794245570061946,
+        "later_fate_after_model_exit_unknown": true,
+        "modeled_mass_at_last_sample_msun": 18999.999999999993,
+        "modeled_mass_at_unforced_window_start_msun": 18999.999999999993,
+        "modeled_persistent_criterion_met_through_last_valid_time": true,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": "density_upper_boundary",
+        "solver_status": "model_domain_exit",
+        "stop_category": "model_domain_exit",
+        "unforced_window_from_myr": 4.0
+      },
+      "purpose": "Focused supply proxy: the same added mass over 4 Myr, then release.",
+      "reference": "sheet_supply"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 3000.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 12.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 1.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 12.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 10000.00000000002,
+        "final_radius_pc": 21.15162578929853,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 1.0473861771700268e-10,
+        "min_radius_pc": 10.75456767907598,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.51174071598467,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "filament_cut",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 129.96889655609777,
+            "elapsed_myr": 1.0,
+            "redshift": 24.86730992619097
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 130.9644805901928,
+            "elapsed_myr": 1.9955840340950355,
+            "redshift": 24.736877194338888
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": 1.9955840340950355,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 12.0,
+        "last_usable_redshift": 23.51174071598467,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 10000.00000000002,
+        "modeled_mass_at_unforced_window_start_msun": 10000.00000000002,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 1.0
+      },
+      "purpose": "Identical focused supply up to 1 Myr, then remove it.",
+      "reference": "filament_supply"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 3000.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 12.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 500.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 11.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 4.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 12.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 19000.000000000036,
+        "final_radius_pc": 15.506095392853235,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 3.487461713429145e-11,
+        "min_radius_pc": 10.843196982711639,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.51174071598468,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "filament_warm_supply",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 132.96889655609777,
+            "elapsed_myr": 4.0,
+            "redshift": 24.479199824076893
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 131.35996625524186,
+            "elapsed_myr": 2.3910696991440936,
+            "redshift": 24.685519465982114
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": 2.3910696991440936,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 12.0,
+        "last_usable_redshift": 23.51174071598468,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 19000.000000000036,
+        "modeled_mass_at_unforced_window_start_msun": 19000.000000000036,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 4.0
+      },
+      "purpose": "Same focused inlet mass/momentum, with warmer incoming gas.",
+      "reference": "filament_supply"
+    },
+    {
+      "config": {
+        "T_initial_K": 290.0,
+        "accretion_msun_per_myr": 3000.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 12.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": 160.0,
+        "incoming_radial_kms": -1.5,
+        "incoming_xH2": 0.0001,
+        "incoming_xe": 0.0002,
+        "mass_msun": 7000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": -0.25,
+        "radius_pc": 13.2,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": 4.0,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 12.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 19000.000000000022,
+        "final_radius_pc": 10.610061266867442,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 9.912296251888248e-11,
+        "min_radius_pc": 10.610061266867442,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 23.5117407159847,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "filament_larger_boundary",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": true,
+        "at_end_contracting": true,
+        "at_end_gas_bound": true,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.33777363784778663,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.33777363784778663,
+              "end_myr": 12.0,
+              "start_myr": 10.542792884163378,
+              "threshold_crossing_myr": {
+                "0.25": 11.631581357474982,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.33777363784778663,
+          "reached_before_endpoint": {
+            "0.25": true,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": true,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": [
+            {
+              "accumulated_local_t_ff": 0.33777363784778663,
+              "end_myr": 12.0,
+              "start_myr": 10.542792884163378,
+              "threshold_crossing_myr": {
+                "0.25": 11.631581357474982,
+                "0.5": null,
+                "1.0": null
+              }
+            }
+          ]
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 132.96889655609777,
+            "elapsed_myr": 4.0,
+            "redshift": 24.479199824076893
+          },
+          "cold": {
+            "cosmic_age_myr": 139.51168944026116,
+            "elapsed_myr": 10.542792884163378,
+            "redshift": 23.68109519967643
+          },
+          "cold_bound": {
+            "cosmic_age_myr": 139.51168944026116,
+            "elapsed_myr": 10.542792884163378,
+            "redshift": 23.68109519967643
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": 139.51168944026116,
+            "elapsed_myr": 10.542792884163378,
+            "redshift": 23.68109519967643
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": 140.60047791357275,
+            "elapsed_myr": 11.631581357474982,
+            "redshift": 23.554282705267454
+          },
+          "gas_bound": {
+            "cosmic_age_myr": 130.78826971702347,
+            "elapsed_myr": 1.819373160925702,
+            "redshift": 24.759842838825826
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": 140.60047791357275,
+            "elapsed_myr": 11.631581357474982,
+            "redshift": 23.554282705267454
+          }
+        },
+        "first_cold_bound_contracting_myr": 10.542792884163378,
+        "first_cold_bound_myr": 10.542792884163378,
+        "first_cold_myr": 10.542792884163378,
+        "first_gas_bound_myr": 1.819373160925702,
+        "incomplete_history_rows": 0,
+        "label": "persistent_contracting_core",
+        "last_usable_elapsed_myr": 12.0,
+        "last_usable_redshift": 23.5117407159847,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 19000.000000000022,
+        "modeled_mass_at_unforced_window_start_msun": 19000.000000000022,
+        "modeled_persistent_criterion_met_through_last_valid_time": true,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 4.0
+      },
+      "purpose": "Same nominal mass and input, 20% larger physical aperture; not a pure density or numerical-resolution test.",
+      "reference": "filament_supply"
+    },
+    {
+      "config": {
+        "T_initial_K": 300.0,
+        "accretion_msun_per_myr": 0.0,
+        "cmb": true,
+        "cooling": true,
+        "duration_myr": 30.0,
+        "external_pressure_over_kB_K_cm3": 0.0,
+        "fixed_cmb": false,
+        "host_omega_myr_inv": 0.0,
+        "incoming_T_K": null,
+        "incoming_radial_kms": 0.0,
+        "incoming_xH2": null,
+        "incoming_xe": null,
+        "mass_msun": 50000.0,
+        "max_step_myr": 0.08,
+        "radial_velocity_kms": 0.0,
+        "radius_pc": 60.0,
+        "release_myr": null,
+        "residence_myr": null,
+        "rotation_edge_kms": 0.0,
+        "rtol": 1e-09,
+        "samples_per_segment": 241,
+        "sigma_turb_kms": 0.0,
+        "supply_stop_myr": null,
+        "xH2_initial": 0.0005,
+        "xe_initial": 0.0002,
+        "z_floor": 3.0,
+        "z_start": 25.0
+      },
+      "dynamics": {
+        "elapsed_myr": 30.0,
+        "endpoint": "trajectory only; no bound-core endpoint assigned here",
+        "final_mass_msun": 50000.0,
+        "final_radius_pc": 95.51665269968913,
+        "mass_exchange_model": "specified accretion with conservative mixing; residence cutoff does not evolve parcel escape",
+        "max_energy_relative_residual": 4.9334066537203415e-12,
+        "min_radius_pc": 60.0,
+        "reason": null,
+        "status": "completed",
+        "valid": true,
+        "z": 21.635159864170284,
+        "z_reference_clock_model": "flat LCDM H0=67.4, omega_m h2=.1424, photons + N_eff=3.044 massless"
+      },
+      "name": "m11_jeans_missed_aperture",
+      "outcome": {
+        "at_end_all_forcing_off": true,
+        "at_end_cold": false,
+        "at_end_contracting": false,
+        "at_end_gas_bound": false,
+        "cold_bound_contracting_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "cold_bound_exposure": {
+          "at_end_contiguous_exposure_ff": 0.0,
+          "reached_before_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "sensitivity_at_endpoint": {
+            "0.25": false,
+            "0.5": false,
+            "1.0": false
+          },
+          "unforced_windows": []
+        },
+        "dispersal_control": null,
+        "event_cosmic_clock": {
+          "all_forcing_off": {
+            "cosmic_age_myr": 128.96889655609777,
+            "elapsed_myr": 0.0,
+            "redshift": 24.999999999999993
+          },
+          "cold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "cold_bound_contracting": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "first_unforced_persistent_threshold": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "gas_bound": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "operational_dispersal": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          },
+          "persisted_through_endpoint": {
+            "cosmic_age_myr": null,
+            "elapsed_myr": null,
+            "redshift": null
+          }
+        },
+        "first_cold_bound_contracting_myr": null,
+        "first_cold_bound_myr": null,
+        "first_cold_myr": null,
+        "first_gas_bound_myr": null,
+        "incomplete_history_rows": 0,
+        "label": "unresolved_by_deadline",
+        "last_usable_elapsed_myr": 30.0,
+        "last_usable_redshift": 21.635159864170284,
+        "later_fate_after_model_exit_unknown": false,
+        "modeled_mass_at_last_sample_msun": 50000.0,
+        "modeled_mass_at_unforced_window_start_msun": 50000.0,
+        "modeled_persistent_criterion_met_through_last_valid_time": false,
+        "retention_scope": "One-zone coherent shell. Accounting mass growth or fixed mass is not tracer overlap or a measured escape/retention fraction.",
+        "rule": {
+          "T_cold_max_K": 500.0,
+          "dispersal_additional_rules": "outward, unbound, and with all forcing off",
+          "dispersal_radius_multiple": 2.0,
+          "gas_only_E_lt_zero": true,
+          "min_accumulated_local_t_ff": 0.25,
+          "n_cold_min_cm3": 100.0,
+          "radial_velocity_lt_zero_for_main_positive": true,
+          "x_H2_min": 0.0001
+        },
+        "solver_reason": null,
+        "solver_status": "completed",
+        "stop_category": "requested_duration_completed",
+        "unforced_window_from_myr": 0.0
+      },
+      "purpose": "Re-use the 50,000 Msun, 60 proper pc, 300 K aperture from M11 as a single isolated sphere. No assumed mass funnel.",
+      "reference": null
+    }
+  ],
+  "history_sha256": "e87a7748afdff8652be8d77836118e2cce223b19f0ca853d3899eeff5d66fe6c",
+  "model": "M13 homologous, one-zone spherical core; imposed feeding/confinement",
+  "numerical_comparison": [
+    {
+      "alternate": "persistent_contracting_core",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 6.468581839058629e-07,
+      "name": "compact",
+      "primary": "persistent_contracting_core",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 2.7404571056877103e-08,
+      "name": "compact_warm_start",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 4.618527782440651e-14,
+      "name": "compact_deadline",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 4.192788338741593e-10,
+      "name": "compact_redshift_deadline",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "persistent_contracting_core",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 1.677901018126704e-08,
+      "name": "compact_earlier",
+      "primary": "persistent_contracting_core",
+      "same_label": true
+    },
+    {
+      "alternate": "persistent_contracting_core",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 6.426386871538625e-07,
+      "name": "compact_fixed_cmb",
+      "primary": "persistent_contracting_core",
+      "same_label": true
+    },
+    {
+      "alternate": "dispersing",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 4.292149569096182e-08,
+      "name": "compact_rotation",
+      "primary": "dispersing",
+      "same_label": true
+    },
+    {
+      "alternate": "dispersing",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 1.6276814562843356e-08,
+      "name": "compact_turbulence",
+      "primary": "dispersing",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 4.618527782440651e-14,
+      "name": "compact_residence",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_model_limit",
+      "delta_last_elapsed_myr": 3.397300218921373e-09,
+      "delta_last_radius_pc": 2.2905922492100217e-08,
+      "name": "compact_cold_expansion",
+      "primary": "unresolved_model_limit",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_no_unforced_window",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 7.891376441193643e-11,
+      "name": "pressure_kept",
+      "primary": "unresolved_no_unforced_window",
+      "same_label": true
+    },
+    {
+      "alternate": "dispersing",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 1.0220855273246343e-09,
+      "name": "pressure_released",
+      "primary": "dispersing",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_no_unforced_window",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 8.202150070246716e-11,
+      "name": "host_kept",
+      "primary": "unresolved_no_unforced_window",
+      "same_label": true
+    },
+    {
+      "alternate": "dispersing",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 9.833556191551907e-10,
+      "name": "host_released",
+      "primary": "dispersing",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 2.908677743107546e-10,
+      "name": "sheet_supply",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "persistent_contracting_core",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 7.29341920191473e-10,
+      "name": "sheet_later_deadline",
+      "primary": "persistent_contracting_core",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 6.401421615009895e-10,
+      "name": "sheet_adiabatic_control",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 7.074767438552954e-10,
+      "name": "sheet_low_seed_H2",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "dispersing",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 1.2957350747910823e-09,
+      "name": "sheet_cut",
+      "primary": "dispersing",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_model_limit",
+      "delta_last_elapsed_myr": 2.705943913383635e-09,
+      "delta_last_radius_pc": 1.3322676295501878e-15,
+      "name": "filament_supply",
+      "primary": "unresolved_model_limit",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 1.7540457974973833e-10,
+      "name": "filament_cut",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 3.1521157239922104e-08,
+      "name": "filament_warm_supply",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    },
+    {
+      "alternate": "persistent_contracting_core",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 8.642437876460463e-10,
+      "name": "filament_larger_boundary",
+      "primary": "persistent_contracting_core",
+      "same_label": true
+    },
+    {
+      "alternate": "unresolved_by_deadline",
+      "delta_last_elapsed_myr": 0.0,
+      "delta_last_radius_pc": 4.760636329592671e-12,
+      "name": "m11_jeans_missed_aperture",
+      "primary": "unresolved_by_deadline",
+      "same_label": true
+    }
+  ],
+  "numerics": {
+    "max_step_myr": 0.08,
+    "rtol": 1e-09,
+    "samples_per_segment": 241
+  }
+}

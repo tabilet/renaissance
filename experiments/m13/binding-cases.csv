@@ -1,0 +1,25 @@
+case,reference,endpoint,purpose
+compact,,persistent_contracting_core,Isolated compact candidate: thermal and binding histories.
+compact_warm_start,compact,unresolved_by_deadline,Initially warm and gas-energy positive; test whether radiative loss precedes sustained binding.
+compact_deadline,compact,unresolved_by_deadline,Same start; early evaluation censors the persistence window.
+compact_redshift_deadline,compact,unresolved_by_deadline,End at a specified cosmological redshift rather than a fixed proper duration.
+compact_earlier,compact,persistent_contracting_core,Same proper history clock length and inputs; vary only the CMB history by starting earlier.
+compact_fixed_cmb,compact,persistent_contracting_core,"Same start with the CMB temperature frozen at onset, as in M12."
+compact_rotation,compact,dispersing,Isolate the angular momentum support sensitivity.
+compact_turbulence,compact,dispersing,Isolate adiabatic nonthermal support sensitivity.
+compact_residence,compact,unresolved_by_deadline,The physical model is evaluated only while the patch is persistent.
+compact_cold_expansion,compact,unresolved_model_limit,The cold molecular cut already passes; outward motion can carry gas away.
+pressure_kept,,unresolved_no_unforced_window,Cold positive gas energy; balance initial virial force with surface pressure.
+pressure_released,pressure_kept,dispersing,"Repeat the pressure fixture, releasing it at 2 proper Myr."
+host_kept,,unresolved_no_unforced_window,Identical parcel with an imposed harmonic host instead of surface pressure.
+host_released,host_kept,dispersing,"Repeat the host fixture, releasing it at 2 proper Myr."
+sheet_supply,,unresolved_by_deadline,"Broad supply proxy: 12,000 solar masses over 8 Myr, then release."
+sheet_later_deadline,sheet_supply,persistent_contracting_core,Same feeding and release history; extend only the evaluation deadline.
+sheet_adiabatic_control,sheet_later_deadline,unresolved_by_deadline,The same 16 Myr case with net radiative energy exchange disabled; chemistry still evolves.
+sheet_low_seed_H2,sheet_later_deadline,unresolved_by_deadline,Use the M12 baseline initial H₂ fraction for the core; leave the incoming composition unchanged.
+sheet_cut,sheet_later_deadline,dispersing,"Identical broad supply up to 1 Myr, then remove it."
+filament_supply,sheet_supply,unresolved_model_limit,"Focused supply proxy: the same added mass over 4 Myr, then release."
+filament_cut,filament_supply,unresolved_by_deadline,"Identical focused supply up to 1 Myr, then remove it."
+filament_warm_supply,filament_supply,unresolved_by_deadline,"Same focused inlet mass/momentum, with warmer incoming gas."
+filament_larger_boundary,filament_supply,persistent_contracting_core,"Same nominal mass and input, 20% larger physical aperture; not a pure density or numerical-resolution test."
+m11_jeans_missed_aperture,,unresolved_by_deadline,"Re-use the 50,000 Msun, 60 proper pc, 300 K aperture from M11 as a single isolated sphere. No assumed mass funnel."

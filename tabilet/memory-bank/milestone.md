@@ -126,13 +126,15 @@ No qualified cosmological simulation dataset is required for M12–M15. Start fr
 
 ### M13 - Distinguish a persistent bound core from cold or confined gas
 
-**Stage:** STG-03 · **Status:** Planned · **Depends on:** M11, M12. This is the new binding milestone; the former simulation milestone M13 moved to M16.
+**Stage:** STG-03 · **Status:** [Complete within reduced-model limits](status-M13.md) · **Depends on:** M11, M12. The former simulation milestone M13 moved to M16.
 
 **Question:** When can a cooled condensation retain its own gas and continue contracting after inflow weakens? Which apparent condensations rely on a host potential or pressure for confinement?
 
 **Acceptance:** Compare thermal energy, relative motions including rotation and turbulence, gas self-gravity, and any surface, host or tidal terms. Keep gas-self-binding and external confinement separate. Test sensitivity to boundary, resolution, mass exchange and tracking interval. Require consistent binding and persistence, not an instantaneous density/velocity or negative-energy flag alone. Exercise unbound cold flow, transient compression, and bound compact cases alongside sheet-fed and filament-fed cases. Hand off a reproducible bound-core protocol and trajectories to M14 and M16.
 
 **Clock check before the binding handoff:** Anchor test trajectories in cosmic time and vary the assumed onset and available residence. Evaluate cooling and binding on the same history. Report the redshift/time of any persistent binding and whether it is reached before gas leaves or the stated evaluation epoch. Treat the M12 fixed-redshift CMB as a local control; use a varying CMB along a cosmological trajectory or quantify the fixed-redshift error before relying on that approximation.
+
+**Evidence:** [Primordial gas binding, matched interventions and cosmic time](../../docs/m13-primordial-binding.md).
 
 ### M14 - Follow a bound primordial core to a hydrostatic protostar
 
