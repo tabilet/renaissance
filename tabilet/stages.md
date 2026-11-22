@@ -16,7 +16,7 @@ Separate four questions: whether primordial H/He gas cools (M12), whether it rem
 
 ## STG-04 - Test patch-to-core predictions in qualified simulations
 
-Use M16 (formerly M13) to test early predictors against independent, later gas-core outcomes on the same regions. Compare spherical Jeans, nested flow, and their combination at matched follow-up budgets. Keep the Jeans-missed M11 case as a testable lead; audit dependence on initial power, gas thermal response, and numerical resolution separately. The M05 data gate remains in force. Simulations are controlled tests of specified models, not ground truth about nature. [Stage 4 milestone plan](memory-bank/milestone.md#stg-04-milestones).
+Use M16 (formerly M13) to test early predictors against independent, later gas-core outcomes on the same regions. Compare spherical Jeans, nested flow, and their combination at matched follow-up budgets. Keep the Jeans-missed M11 case as a testable lead; audit dependence on initial power, gas thermal response, and numerical resolution separately. The M05 data gate and [Stage 4 readiness checklist](memory-bank/stage-4-readiness.md) must be cleared before comparison. Simulations are controlled tests of specified models, not ground truth about nature. [Stage 4 milestone plan](memory-bank/milestone.md#stg-04-milestones).
 
 ## STG-05 - First sources and reionization recovery
 

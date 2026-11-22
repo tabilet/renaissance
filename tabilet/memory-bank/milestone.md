@@ -148,7 +148,7 @@ No qualified cosmological simulation dataset is required for M12–M15. Start fr
 
 ### M16 - Test patch-to-core predictions across simulation assumptions
 
-**Stage:** STG-04 · **Status:** Blocked pending the Stage 3 handoff and qualified first-core data. Formerly planned as M13 in Stage 3.
+**Stage:** STG-04 · **Status:** Blocked pending the Stage 3 handoff, the [Stage 4 readiness checklist](stage-4-readiness.md), and qualified first-core data. Formerly planned as M13 in Stage 3.
 
 **Scope:** Predeclare early candidate and late outcome windows. Find later cores independently of early geometry, motion or sink creation criteria; trace early gas to late cores across the same regions. Compare spherical Jeans, shape-aware density, nested flow and spherical-plus-nested selection at matched follow-up budgets, with common halo, tide and streaming controls. Preserve the M11 Jeans-missed example (early aperture about 0.40 of its spherical Jeans mass) as a separate hypothesis, not a rate estimate. Keep standard ΛCDM as the baseline; if suitable controlled model variants exist, compare changes in initial small-scale power at matched phases separately from changes in gas pressure/thermal history or measurement windows. Keep cores, protostars and sustained hydrogen-burning stars as distinct evidentiary claims.
 
