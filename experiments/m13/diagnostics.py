@@ -117,7 +117,7 @@ def _midpoint_x_for_exposure(g0, g1, dt, lo, hi, target):
     return min(hi, lo+dl)
 
 
-def _windows(rows, c, how, *, require_unforced=False):
+def _windows(rows, c, how, *, require_unforced=False, return_connected=False):
     marks = sorted(set((c.min_ff_exposure, *c.sensitivity_ff_exposures)))
     windows = []
     last_qual_interval = None
@@ -163,6 +163,9 @@ def _windows(rows, c, how, *, require_unforced=False):
         interval["accumulated_local_t_ff"] = previous+exposure
         interval["end_myr"] = h
         last_qual_interval = i
+    if return_connected:
+        final_pair = len(rows)-2
+        return windows, final_pair >= 0 and last_qual_interval == final_pair
     return windows
 
 
@@ -186,8 +189,10 @@ def _dispersal(rows, c):
     # excursion does not override a subsequent modeled central return.
     required_r = c.dispersal_radius_multiple*release["radius_pc"]
     end = rows[-1]
-    if len(rows[index:]) >= 2 and end["radius_pc"] >= required_r and end["E_self_erg"] >= 0. and end["radial_velocity_kms"] > 0.:
-        hits = [r for r in rows[index:] if r["radius_pc"] >= required_r and r["E_self_erg"] >= 0.
+    if (end["t_myr"] > release["t_myr"] and end["radius_pc"] >= required_r
+            and end["E_self_erg"] >= 0. and end["radial_velocity_kms"] > 0.):
+        hits = [r for r in rows[index:] if r["t_myr"] > release["t_myr"]
+                and r["radius_pc"] >= required_r and r["E_self_erg"] >= 0.
                 and r["radial_velocity_kms"] > 0.]
         return release, {"first_measured_myr": hits[0]["t_myr"], "radius_threshold_pc": required_r,
                          "endpoint_radius_over_release_radius": end["radius_pc"]/release["radius_pc"]}
@@ -229,8 +234,10 @@ def assess(solution, config=RetentionConfig()):
     marks = sorted(set((config.min_ff_exposure, *config.sensitivity_ff_exposures)))
     runs = {}
     for method in ("cold_bound","cold_bound_contracting"):
-        windows = _windows(rows,config,method,require_unforced=True)
-        at_end = (windows[-1] if windows and end and _unforced(end) and _point(end,config,method)
+        windows, connected = _windows(rows,config,method,require_unforced=True, return_connected=True)
+        # Timestamp equality alone can reconnect an older window across a
+        # forced or incomplete duplicate at the final time.
+        at_end = (windows[-1] if connected and windows and end and _unforced(end) and _point(end,config,method)
                   and abs(windows[-1]["end_myr"]-end["t_myr"]) < 1e-10 else None)
         runs[method] = {"unforced_windows": windows,
                         "at_end_contiguous_exposure_ff": (

@@ -80,5 +80,21 @@ class RetentionTests(unittest.TestCase):
         self.assertAlmostEqual(r["cold_bound_contracting_exposure"]["at_end_contiguous_exposure_ff"],.3)
 
 
+    def test_interrupted_duplicate_cannot_revive_persistence(self):
+        for interruption in (state(1., external_active=True), state(1., radius_pc=None)):
+            r=assess(solution([state(0.),state(1.),interruption,state(1.)]))
+            self.assertEqual(r["label"],"unresolved_no_unforced_window")
+            exp=r["cold_bound_contracting_exposure"]
+            self.assertEqual(exp["at_end_contiguous_exposure_ff"],0.)
+            self.assertTrue(exp["reached_before_endpoint"]["0.25"])
+
+    def test_same_time_radius_jump_is_not_dispersal(self):
+        def outward(t,r):
+            return state(t,radius_pc=r,radial_velocity_kms=1.,E_self_erg=1e40)
+        self.assertIsNone(assess(solution([outward(0.,5.),outward(0.,11.)]))["dispersal_control"])
+        followup=assess(solution([outward(0.,5.),outward(0.,11.),outward(.5,11.1)]))
+        self.assertEqual(followup["dispersal_control"]["first_measured_myr"],.5)
+
+
 if __name__ == "__main__":
     unittest.main()
