@@ -138,11 +138,13 @@ No qualified cosmological simulation dataset is required for M12–M15. Start fr
 
 ### M14 - Follow a bound primordial core to a hydrostatic protostar
 
-**Stage:** STG-03 · **Status:** Planned · **Depends on:** M13.
+**Stage:** STG-03 · **Status:** [Reduced-model checks complete; physical seed unresolved](status-M14.md) · **Depends on:** M13.
 
 **Question:** What evidence distinguishes runaway gas contraction from a central object supported by pressure?
 
 **Acceptance:** Track the high-density equation of state and the ordering of chemistry and radiative transfer: three-body molecular formation, opacity and photon escape, H₂ dissociation, then the possible development of a hydrostatic protostellar seed. Document which regimes a reduced model can span and compare with a primary radiative-hydrodynamic model such as [Omukai & Nishi (1998)](https://arxiv.org/abs/astro-ph/9811308). Specify quantitative diagnostics for a pressure-supported centre, and flag unresolved collapse or sink-only outputs instead of labeling them protostars. Report dependence on angular momentum and assumed accretion as limitations or controlled variants. Hand off seed properties and uncertainty ranges to M15.
+
+**Evidence:** [Primordial chemistry and spatial pressure-support tests](../../docs/m14-primordial-protostar.md). M15 can use literature seed scales in conditional controls; an M13-linked, project-calibrated seed remains open.
 
 ### M15 - Test when accretion leads to sustained hydrogen burning
 

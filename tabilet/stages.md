@@ -1,6 +1,6 @@
 # Renaissance Research Stages
 
-**Current stage.** STG-02 is complete through M11. STG-03 cooling (M12) is complete within its reduced-model scope; binding (M13) is complete within its reduced-model scope; the protostar study (M14) is next. The data gate still blocks the simulation comparison in STG-04.
+**Current stage.** STG-02 is complete through M11. STG-03 cooling (M12) is complete within its reduced-model scope; binding (M13) is complete within its reduced-model scope; the M14 reduced checks are complete, with the physical M13-to-protostar transition unresolved. M15 is planned as a conditional stellar-evolution study. The data gate still blocks the simulation comparison in STG-04.
 
 ## STG-01 - Literature review and data feasibility
 

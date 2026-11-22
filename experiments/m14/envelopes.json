@@ -1,0 +1,210 @@
+{
+  "boundary_reported": {
+    "E_self_erg": -3.420191492321945e+48,
+    "T_K": 344.7011740643366,
+    "cosmic_age_myr": 138.5519560067278,
+    "envelope_edge_mach_isothermal": 3.3800832996125023,
+    "external_active": false,
+    "gas_binding_ratio": 0.5573686520518186,
+    "mass_msun": 18999.999999999993,
+    "n_H_cm3": 10000.000000000002,
+    "neutral_isothermal_jeans_mass_msun": 2004.5806546386639,
+    "radial_velocity_kms": -5.141071560942112,
+    "radius_pc": 2.3974163506057495,
+    "supply_msun_per_myr": 0.0,
+    "t_ff_myr": 0.4459670172734779,
+    "t_myr": 9.583059450630037,
+    "x_H2": 0.000530975805725053,
+    "x_e": 2.1060340765388355e-06,
+    "z": 23.794245570061946
+  },
+  "last_strict_in_range": {
+    "E_self_erg": -3.323741036311738e+48,
+    "T_K": 336.9681351112952,
+    "cosmic_age_myr": 138.52878978494095,
+    "envelope_edge_mach_isothermal": 3.2786610146874735,
+    "external_active": false,
+    "gas_binding_ratio": 0.5484523464671341,
+    "mass_msun": 18999.999999999993,
+    "n_H_cm3": 8644.621952813988,
+    "neutral_isothermal_jeans_mass_msun": 2083.8652847980234,
+    "radial_velocity_kms": -4.930554893971328,
+    "radius_pc": 2.516680753258277,
+    "supply_msun_per_myr": 0.0,
+    "t_ff_myr": 0.47965584131142586,
+    "t_myr": 9.55989322884319,
+    "x_H2": 0.0005264852038341219,
+    "x_e": 2.2072365400254425e-06,
+    "z": 23.796992880479266
+  },
+  "m13_commit": "00473203096adc9c27380d1df98790aeebe2863b",
+  "matched_envelope_alternatives": [
+    {
+      "changed_inputs": {
+        "xH2_initial": 2e-06
+      },
+      "endpoint": "persistent_contracting_core",
+      "envelope_state": {
+        "E_self_erg": -2.307011608100778e+48,
+        "T_K": 297.2092868035158,
+        "cosmic_age_myr": 140.96889655609777,
+        "envelope_edge_mach_isothermal": 1.7967991496473503,
+        "external_active": false,
+        "gas_binding_ratio": 0.44640461836450235,
+        "mass_msun": 18999.999999999956,
+        "n_H_cm3": 1568.7263868496684,
+        "neutral_isothermal_jeans_mass_msun": 4052.092524714402,
+        "radial_velocity_kms": -2.537672571555297,
+        "radius_pc": 4.445231627938931,
+        "supply_msun_per_myr": 0.0,
+        "t_ff_myr": 1.1259760153210967,
+        "t_myr": 12.0,
+        "x_H2": 0.00033244937645637883,
+        "x_e": 3.2308097443663903e-06,
+        "z": 23.511740715984697
+      },
+      "name": "low_initial_H2",
+      "persistence_before_end": true
+    },
+    {
+      "changed_inputs": {
+        "incoming_xH2": 2e-06,
+        "xH2_initial": 2e-06
+      },
+      "endpoint": "persistent_contracting_core",
+      "envelope_state": {
+        "E_self_erg": -1.5138781317967135e+48,
+        "T_K": 260.65453259236335,
+        "cosmic_age_myr": 140.96889655609777,
+        "envelope_edge_mach_isothermal": 0.8497812457723223,
+        "external_active": false,
+        "gas_binding_ratio": 0.42838778304380243,
+        "mass_msun": 19000.000000000015,
+        "n_H_cm3": 402.6646248172488,
+        "neutral_isothermal_jeans_mass_msun": 6568.792969839897,
+        "radial_velocity_kms": -1.1239439330340641,
+        "radius_pc": 6.9945906630701895,
+        "supply_msun_per_myr": 0.0,
+        "t_ff_myr": 2.2224448962092995,
+        "t_myr": 12.0,
+        "x_H2": 0.00024842364979717256,
+        "x_e": 4.767510976869288e-06,
+        "z": 23.511740715984743
+      },
+      "name": "low_initial_and_incoming_H2",
+      "persistence_before_end": true
+    },
+    {
+      "changed_inputs": {
+        "sigma_turb_kms": 1.0
+      },
+      "endpoint": "unresolved_by_deadline",
+      "envelope_state": {
+        "E_self_erg": -7.060639064750501e+47,
+        "T_K": 114.67107958965067,
+        "cosmic_age_myr": 140.96889655609777,
+        "envelope_edge_mach_isothermal": 0.30430089078757766,
+        "external_active": false,
+        "gas_binding_ratio": 0.44351764985985326,
+        "mass_msun": 19000.000000000073,
+        "n_H_cm3": 44.27444112875889,
+        "neutral_isothermal_jeans_mass_msun": 5780.477284372645,
+        "radial_velocity_kms": 0.2669531432124095,
+        "radius_pc": 14.600209928566107,
+        "supply_msun_per_myr": 0.0,
+        "t_ff_myr": 6.702336008123265,
+        "t_myr": 12.0,
+        "x_H2": 0.0003900367896588929,
+        "x_e": 9.667183995396016e-06,
+        "z": 23.511740715984725
+      },
+      "name": "turbulent_support",
+      "persistence_before_end": false
+    },
+    {
+      "changed_inputs": {
+        "rotation_edge_kms": 1.0
+      },
+      "endpoint": "unresolved_model_limit",
+      "envelope_state": {
+        "E_self_erg": -3.392965207543105e+48,
+        "T_K": 341.63342508189066,
+        "cosmic_age_myr": 139.35566808116357,
+        "envelope_edge_mach_isothermal": 3.2933818646187296,
+        "external_active": false,
+        "gas_binding_ratio": 0.5608921995369015,
+        "mass_msun": 18999.999999999924,
+        "n_H_cm3": 10000.000000000053,
+        "neutral_isothermal_jeans_mass_msun": 1977.8799293980428,
+        "radial_velocity_kms": -4.986859489788851,
+        "radius_pc": 2.3974163506057424,
+        "supply_msun_per_myr": 0.0,
+        "t_ff_myr": 0.44596701727347665,
+        "t_myr": 10.386771525065797,
+        "x_H2": 0.0005291458240714336,
+        "x_e": 1.997499679429483e-06,
+        "z": 23.69940174843446
+      },
+      "name": "rotational_support",
+      "persistence_before_end": true
+    },
+    {
+      "changed_inputs": {
+        "incoming_T_K": 350.0
+      },
+      "endpoint": "persistent_contracting_core",
+      "envelope_state": {
+        "E_self_erg": -1.1177770673742367e+48,
+        "T_K": 188.27610352582082,
+        "cosmic_age_myr": 140.96889655609777,
+        "envelope_edge_mach_isothermal": 0.6010226580520235,
+        "external_active": false,
+        "gas_binding_ratio": 0.4072046444803573,
+        "mass_msun": 18999.999999999978,
+        "n_H_cm3": 145.32035372518902,
+        "neutral_isothermal_jeans_mass_msun": 6712.572206589377,
+        "radial_velocity_kms": -0.6756057080913437,
+        "radius_pc": 9.824293175539086,
+        "supply_msun_per_myr": 0.0,
+        "t_ff_myr": 3.699470063305395,
+        "t_myr": 12.0,
+        "x_H2": 0.0004651741449884608,
+        "x_e": 6.957281095888892e-06,
+        "z": 23.5117407159847
+      },
+      "name": "warmer_incoming_gas",
+      "persistence_before_end": true
+    },
+    {
+      "changed_inputs": {
+        "incoming_radial_kms": 0.0
+      },
+      "endpoint": "persistent_contracting_core",
+      "envelope_state": {
+        "E_self_erg": -1.0275038114030173e+48,
+        "T_K": 194.48064723042765,
+        "cosmic_age_myr": 140.96889655609777,
+        "envelope_edge_mach_isothermal": 0.7472770764850902,
+        "external_active": false,
+        "gas_binding_ratio": 0.4445343815637293,
+        "mass_msun": 18999.999999999978,
+        "n_H_cm3": 137.199969275488,
+        "neutral_isothermal_jeans_mass_msun": 7252.654190089716,
+        "radial_velocity_kms": -0.8537382117312322,
+        "radius_pc": 10.01441208333084,
+        "supply_msun_per_myr": 0.0,
+        "t_ff_myr": 3.807375696773864,
+        "t_myr": 12.0,
+        "x_H2": 0.0003765219082259753,
+        "x_e": 7.619880293351695e-06,
+        "z": 23.511740715984715
+      },
+      "name": "no_incoming_coherent_speed",
+      "persistence_before_end": true
+    }
+  ],
+  "nominal_endpoint": "unresolved_model_limit",
+  "persistence_met_in_range": true,
+  "scope": "M13 coherent envelope, not a measurement of core mass, radius, density profile, boundary flux or time remaining until hydrostatic support. These alternatives do not define starting radial profiles in the independent inner experiment.",
+  "source_history_sha256": "e87a7748afdff8652be8d77836118e2cce223b19f0ca853d3899eeff5d66fe6c"
+}
