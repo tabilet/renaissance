@@ -42,7 +42,8 @@ class Model:
     def __init__(self, archive, cosmology):
         all_k = np.asarray(archive["k_mpc"])
         all_z = np.asarray(archive["z"])
-        assert np.all(np.diff(all_k) > 0) and np.all(np.diff(all_z) > 0)
+        if not (np.all(np.diff(all_k) > 0) and np.all(np.diff(all_z) > 0)):
+            raise ValueError("M07 k and z grids must be strictly increasing")
         modes = all_k >= 1.
         times = all_z <= max(MATCH_Z)
         self.k = all_k[modes]

@@ -110,9 +110,14 @@ class CosmicClock:
             raise ValueError("elapsed proper time must be nonnegative")
         if elapsed_myr == 0.:
             return z
-        if elapsed_myr == self.elapsed_myr(z, 0.):
+        max_elapsed = self.elapsed_myr(z, 0.)
+        if elapsed_myr == max_elapsed:
             return 0.
-        return self.redshift_at_age_myr(initial+elapsed_myr)
+        if elapsed_myr > max_elapsed:
+            raise ValueError("elapsed proper time runs past today")
+        # age(z) and elapsed(z, 0) are separate quadratures; their sum may
+        # exceed today's age by rounding even for an admissible elapsed time.
+        return self.redshift_at_age_myr(min(initial+elapsed_myr, self.age_myr(0.)))
 
     def deadline(self, z_initial, z_deadline, *, elapsed_myr=None):
         """Annotate, but do not classify, a parcel history against a clock."""

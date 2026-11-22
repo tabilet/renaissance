@@ -67,6 +67,16 @@ class GravityTest(unittest.TestCase):
         D, V = analytic_source_only(x, initial[1], 0., FC)
         np.testing.assert_allclose(switched[:4], [D+initial[0]-initial[1], D, V, V], rtol=2e-12)
 
+    def test_unsorted_grids_rejected_without_assert(self):
+        if not BASELINE.is_file():
+            self.skipTest("M07 archive absent")
+        cosmology = json.loads(BASELINE.with_suffix(".json").read_text())["cosmology"]
+        with np.load(BASELINE) as archive:
+            arrays = {name: archive[name] for name in archive.files}
+        arrays["z"] = arrays["z"][::-1]
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            Model(arrays, cosmology)
+
     def test_initial_rhs_only_changes_one_source(self):
         if not BASELINE.is_file():
             self.skipTest("M07 archive absent")

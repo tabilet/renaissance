@@ -31,6 +31,7 @@ CIE_RHO0 = 3.3e-8
 CIE_A = .054  # erg cm^3 g^-2 s^-1 K^-4 in mass-specific law
 CIE_MIN_MOL_NUCLEUS_FRACTION = .5
 CIE_OMISSION_MAX_FRACTION_OF_WORK = .01
+X_H2_ATOL = 2e-11  # Radau absolute tolerance on x_H2 at the default rtol
 
 REFERENCES = {
     "H_three_body_and_Saha": "https://arxiv.org/html/1306.5163",
@@ -300,7 +301,7 @@ def run(config=Config()):
             events.append(too_slow)
             statuses.append("equilibrium_relaxation_too_slow")
         ans=solve_ivp(rhs,(left,xmax),initial,method="Radau",rtol=c.rtol,
-                 atol=np.array([2e-6,2e-11,.1,2e-6,2e-6,2e-6])*(c.rtol/2e-8),
+                 atol=np.array([2e-6,X_H2_ATOL,.1,2e-6,2e-6,2e-6])*(c.rtol/2e-8),
                  max_step=.16,dense_output=True,events=events)
         reason=next((name for name,e in zip(statuses,ans.t_events) if len(e)),None)
         return ans, reason if ans.success else "integration_unresolved"
@@ -345,12 +346,14 @@ def run(config=Config()):
         history_states.append((mode,values))
     out=[]
     e0=thermal_energy_over_kb(c.T_initial_K,c.xH2_initial)
+    # Solver absolute tolerance on x_H2; dense output may undershoot zero by that much.
+    x_undershoot=X_H2_ATOL*(c.rtol/2e-8)
     for ss,(mode,(T,x,time,comp,line,cie)) in zip(coords,history_states):
-        if not 0<=x<=.5+1e-9:
+        if not -x_undershoot<=x<=.5+1e-9:
             raise ValueError("evolved H₂ outside nuclei conservation")
         # Accept only microscopic solver interpolation overshoot and never
-        # publish negative atom fractions. In LTE keep the exact Saha atom.
-        x=min(x,.5)
+        # publish negative molecular or atom fractions. In LTE keep the exact Saha atom.
+        x=min(max(x,0.),.5)
         nH=n(ss)
         atom=_saha_fractions(nH,T)[2] if mode=="equilibrium" else 1-2*x
         dT,xp,tcomp,w,ll,cc,tff,r=_instant(c,nH,T,x,mode)

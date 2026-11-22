@@ -37,8 +37,12 @@ def _normalize(rows):
     seen_pairs = set()
     table = []
     for row in rows:
-        ident, group, variant = (str(row[k]) for k in ("id", "group", "variant"))
-        if not all((ident, group, variant)) or ident in seen_ids or (group, variant) in seen_pairs:
+        labels = [row[k] for k in ("id", "group", "variant")]
+        # Reject null or non-label values before str() turns null into "None".
+        if not all(type(v) is int or isinstance(v, str) and v for v in labels):
+            raise ValueError("case id, group and variant must be nonempty strings or integers")
+        ident, group, variant = map(str, labels)
+        if ident in seen_ids or (group, variant) in seen_pairs:
             raise ValueError("case IDs and material-group/variant pairs must be unique")
         seen_ids.add(ident)
         seen_pairs.add((group, variant))

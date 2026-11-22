@@ -3,6 +3,9 @@
 from dataclasses import replace
 import json
 import unittest
+from unittest.mock import patch
+
+from experiments.m14 import thermo
 
 from scipy.constants import electron_volt
 
@@ -117,6 +120,23 @@ class HighDensityThermo(unittest.TestCase):
         self.assertLess(abs(ans["equilibrium_handoff"]["total_energy_jump_erg_per_H"]),1e-24)
         self.assertGreater(ans["equilibrium_handoff"]["kinetic_chemical_relaxation_per_log_density"],999.)
         json.dumps(out,allow_nan=False)
+
+    def test_dense_output_undershoot_below_zero_is_clamped_like_overshoot(self):
+        real=thermo.solve_ivp
+        def undershooting(*args,**kwargs):
+            ans=real(*args,**kwargs)
+            sol=ans.sol
+            def shifted(t):
+                values=sol(t)
+                values[1]-=1e-13  # well inside the 2e-11 solver tolerance
+                return values
+            ans.sol=shifted
+            return ans
+        c=Config(xH2_initial=0.,samples=21)
+        with patch.object(thermo,"solve_ivp",undershooting):
+            out=run(c)
+        self.assertEqual(out["history"][0]["x_H2"],0.)
+        self.assertTrue(all(0.<=r["x_H2"]<=.5 for r in out["history"]))
 
     def test_domain_limits_are_distinct_from_seed(self):
         runhot=run(Config(n_end_cm3=1e12,T_initial_K=2000.,xH2_initial=0.,

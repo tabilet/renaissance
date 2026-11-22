@@ -108,6 +108,13 @@ class TestPairedM11(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot be negative"):
             build_report([row("a", False, .2, -.1, "no_core")])
 
+    def test_null_or_empty_labels_are_not_named_none(self):
+        for key in ("id", "group", "variant"):
+            for bad in (None, "", True, 1.5):
+                with self.subTest(key=key, bad=bad):
+                    with self.assertRaisesRegex(ValueError, "nonempty strings or integers"):
+                        build_report([{**row("a", False, .2, .8, "no_core"), key: bad}])
+
 
 if __name__ == "__main__":
     unittest.main()
