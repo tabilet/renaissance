@@ -8,20 +8,26 @@ from pathlib import Path
 from math import pi, sqrt
 
 from scipy.constants import G, k, m_p
-from experiments.m13.cases import registry
 from experiments.m13.diagnostics import assess
 from experiments.m13.dynamics import Config, evolve, MSUN_KG
-from experiments.m13.run import PRIMARY
-from experiments.m12.cooling import NMAX
+from experiments.m12.cooling import HE_H, NMAX
 
 HERE = Path(__file__).resolve().parents[1] / "m13"
+M13_COMMIT = "00473203096adc9c27380d1df98790aeebe2863b"
+M13_SUMMARY_SHA256 = "754885de330271fa63c1c10dd5ef12d50d1bad61319bb4aacacdf0ff32b2f715"
 FIELDS = ("t_myr","cosmic_age_myr","z","mass_msun","radius_pc","radial_velocity_kms",
           "n_H_cm3","T_K","x_e","x_H2","t_ff_myr","E_self_erg","gas_binding_ratio",
           "external_active","supply_msun_per_myr")
 
 
 def read_archive(directory=HERE):
-    summary = json.loads((directory/"binding-results.json").read_text())
+    # The summary contains the archived initial conditions and identifies
+    # the history digest; checking only that the two files agree does not
+    # establish which M13 result is in use.
+    raw_summary = (directory/"binding-results.json").read_bytes()
+    if hashlib.sha256(raw_summary).hexdigest() != M13_SUMMARY_SHA256:
+        raise ValueError("M13 summary hash mismatch for the declared source commit")
+    summary = json.loads(raw_summary)
     trajectory_file = (directory/"binding-histories.json.gz").read_bytes()
     digest = hashlib.sha256(trajectory_file).hexdigest()
     if digest != summary["history_sha256"]:
@@ -32,8 +38,9 @@ def read_archive(directory=HERE):
 def state(row):
     # Neutral H/He isothermal convention used only for a diagnostic scale.
     # Does not make the Jeans sphere a tracked mass or central enclosed mass.
-    mu = 1.332/1.083
-    density = row["n_H_cm3"]*1e6*1.332*m_p
+    mass_factor = 1+4*HE_H
+    mu = mass_factor/(1+HE_H)
+    density = row["n_H_cm3"]*1e6*mass_factor*m_p
     cs = sqrt(k*row["T_K"]/(mu*m_p))
     jeans_mass = pi**2.5*cs**3/(6*G**1.5*sqrt(density)*MSUN_KG)
     return {**{key: row[key] for key in FIELDS},
@@ -50,7 +57,7 @@ def create():
         raise ValueError("expected M13 density boundary outcome")
     if nominal["dynamics"]["reason"] != "density_upper_boundary":
         raise ValueError("expected M13 density boundary event")
-    cfg = Config(**(next(c for c in registry() if c.name == nominal["name"]).options | PRIMARY))
+    cfg = Config(**nominal["config"])
     alternatives = []
     for name, changes in (
         ("low_initial_H2",dict(xH2_initial=2e-6)),
@@ -66,8 +73,9 @@ def create():
                                  persistence_before_end=decision["modeled_persistent_criterion_met_through_last_valid_time"],
                                  envelope_state=state(soln["history"][-1])))
     return dict(
-        m13_commit="00473203096adc9c27380d1df98790aeebe2863b",
-        source_history_sha256=digest, boundary_reported=state(history[-1]),
+        m13_commit=M13_COMMIT, source_summary_sha256=M13_SUMMARY_SHA256,
+        source_history_sha256=digest, source_case_config=nominal["config"],
+        boundary_reported=state(history[-1]),
         last_strict_in_range=state(strict),
         nominal_endpoint=nominal["outcome"]["label"],
         persistence_met_in_range=nominal["outcome"]["modeled_persistent_criterion_met_through_last_valid_time"],

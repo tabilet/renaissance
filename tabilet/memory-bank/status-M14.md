@@ -9,3 +9,5 @@
 | Hand off to M15 | [x] | [Report and primary references](../../docs/m14-primordial-protostar.md) provide literature benchmark seeds for conditional use only. M14 does not supply a project-calibrated seed or accretion history. |
 
 The M13 duplicate-timestamp fix is included in the preceding commit. The canonical archived M13 results, cases and trajectories were reproduced byte for byte after that fix.
+
+The [deep review](review-M14.md) records the numerical guard fixes, provenance checks and remaining scientific limits.

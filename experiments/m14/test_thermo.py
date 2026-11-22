@@ -8,8 +8,9 @@ from scipy.constants import electron_volt
 
 from experiments.m14.thermo import (
     CIE_RHO0, E_DISS_ERG, LINE_RHO0, MASS_PER_H, Config, DISS_K,
-    _eq_match_temperature, _radiation, chemical_rates, equilibrium_H2,
-    forward_coefficient, partition, run, slab_escape, thermal_energy_over_kb,
+    _cie_margin, _eq_match_temperature, _radiation, _saha_fractions,
+    chemical_rates, equilibrium_H2, equilibrium_constant, forward_coefficient,
+    partition, run, slab_escape, thermal_energy_over_kb,
 )
 
 
@@ -22,6 +23,46 @@ class HighDensityThermo(unittest.TestCase):
             self.assertLess(x,.5)
             form,diss=chemical_rates(n,T,x)
             self.assertAlmostEqual(form/diss,1.,places=8)
+
+    def test_molecular_limit_preserves_nonnegative_saha_atoms_and_balance(self):
+        for T,n in ((300.01,1e14),(400.,1e18),(500.,1e18)):
+            _,_,atom,x=_saha_fractions(n,T)
+            self.assertGreater(atom,0.)
+            self.assertGreaterEqual(x,0.)
+            self.assertLessEqual(x,.5)
+            self.assertAlmostEqual(atom+2*x,1.,places=14)
+            form,diss=chemical_rates(n,T,x,atomic_fraction=atom)
+            self.assertGreater(diss,0.)
+            self.assertAlmostEqual(form/diss,1.,places=12)
+
+    def test_CIE_gate_stops_at_continuous_composition_boundary(self):
+        T=3200.
+        n=.2/equilibrium_constant(T)
+        c=Config(n_start_cm3=n,n_end_cm3=1.1*n,T_initial_K=T,xH2_initial=.25001,
+                 collapse_time_ff=.1,continuum_trapping=False,rate_multiplier=1e-6,samples=21)
+        self.assertAlmostEqual(_cie_margin(c,n,T,.25+1e-8),2e-8)
+        self.assertAlmostEqual(_cie_margin(c,n,T,.25-1e-8),-2e-8)
+        self.assertEqual(_cie_margin(c,n,T,.25),0.)
+        result=run(c)
+        self.assertEqual(result["summary"]["reason"],"CIE_composition_uncalibrated_and_may_matter")
+        self.assertGreater(result["summary"]["n_end_reached_cm3"],n)
+        self.assertAlmostEqual(result["history"][-1]["x_H2"],.25,places=10)
+
+    def test_invalid_CIE_handoff_returns_last_valid_unmatched_state(self):
+        T=3200.
+        n=.99/equilibrium_constant(T)
+        c=Config(n_start_cm3=n,n_end_cm3=1.2*n,T_initial_K=T,xH2_initial=.25001,
+                 collapse_time_ff=.1,continuum_trapping=False,samples=17)
+        out=run(c)
+        self.assertEqual(out["summary"]["status"],"domain_exit")
+        self.assertEqual(out["summary"]["reason"],"equilibrium_handoff_enters_uncalibrated_CIE_composition")
+        self.assertIsNone(out["summary"]["equilibrium_handoff"])
+        self.assertEqual(len(out["history"]),1)
+        self.assertEqual(out["history"][0]["x_H2"],c.xH2_initial)
+        self.assertEqual(out["summary"]["elapsed_yr"],0.)
+        invalid=run(replace(c,xH2_initial=.249))
+        self.assertEqual(invalid["summary"]["reason"],"CIE_composition_uncalibrated_and_may_matter")
+        self.assertEqual(len(invalid["history"]),1)
 
     def test_molecular_binding_and_energy_preserving_handoff(self):
         self.assertAlmostEqual(E_DISS_ERG/electron_volt/1e7,4.48,places=12)

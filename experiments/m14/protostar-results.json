@@ -447,6 +447,7 @@
               "min_outer_infall_mach": 5.5716488361721614
             }
           },
+          "density_limit_bracket": null,
           "first_supported_candidate": {
             "accumulated_sound_crossings": 1.0013751936616577,
             "core_mass": 0.06845205523657652,
@@ -474,10 +475,10 @@
             },
             "window_start": 0.9035953049672941
           },
-          "highest_density": 701.0826124740413,
+          "highest_density": 701.1022925674814,
           "outer_pressure": 0.0011851452073757744,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 0.00021410040970940014,
+          "smallest_shell_width": 0.0002140951185957765,
           "status": "completed",
           "steps": 9348,
           "support_candidate_confirmed": true,
@@ -739,6 +740,7 @@
               "min_outer_infall_mach": 4.946436639880719
             }
           },
+          "density_limit_bracket": null,
           "first_supported_candidate": {
             "accumulated_sound_crossings": 1.0011235745438702,
             "core_mass": 0.06845631518268955,
@@ -935,6 +937,7 @@
               "min_outer_infall_mach": 4.413094249831104
             }
           },
+          "density_limit_bracket": null,
           "first_supported_candidate": {
             "accumulated_sound_crossings": 1.0011955667370143,
             "core_mass": 0.1312225945489658,
@@ -962,10 +965,10 @@
             },
             "window_start": 1.1249749590258251
           },
-          "highest_density": 678.5452573610588,
+          "highest_density": 678.5592569159103,
           "outer_pressure": 0.0011986366313374278,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 0.0008770019439280005,
+          "smallest_shell_width": 0.0008769836096735317,
           "status": "completed",
           "steps": 2293,
           "support_candidate_confirmed": true,
@@ -1227,6 +1230,7 @@
               "min_outer_infall_mach": 5.814502654733518
             }
           },
+          "density_limit_bracket": null,
           "first_supported_candidate": {
             "accumulated_sound_crossings": 1.0010216164026726,
             "core_mass": 0.12668934616538863,
@@ -1254,10 +1258,10 @@
             },
             "window_start": 1.123915130629159
           },
-          "highest_density": 1601.1675940688037,
+          "highest_density": 1601.2185140528752,
           "outer_pressure": 0.0011896205030175416,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 0.0003462253261850186,
+          "smallest_shell_width": 0.00034621747349224477,
           "status": "completed",
           "steps": 5984,
           "support_candidate_confirmed": true,
@@ -1519,6 +1523,7 @@
               "min_outer_infall_mach": 5.408098117617909
             }
           },
+          "density_limit_bracket": null,
           "first_supported_candidate": {
             "accumulated_sound_crossings": 1.002798104260626,
             "core_mass": 0.07061493132281634,
@@ -1546,10 +1551,10 @@
             },
             "window_start": 0.9286645409852972
           },
-          "highest_density": 650.5328878882111,
+          "highest_density": 650.6196339310577,
           "outer_pressure": 0.0011896205030175416,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 0.00045149278898917733,
+          "smallest_shell_width": 0.0004514633272376181,
           "status": "completed",
           "steps": 4358,
           "support_candidate_confirmed": true,
@@ -1811,6 +1816,7 @@
               "min_outer_infall_mach": 4.540240216588217
             }
           },
+          "density_limit_bracket": null,
           "first_supported_candidate": {
             "accumulated_sound_crossings": 1.0024550626781632,
             "core_mass": 0.08157862945028098,
@@ -1838,10 +1844,10 @@
             },
             "window_start": 0.9428368498495356
           },
-          "highest_density": 697.0248784218239,
+          "highest_density": 697.0664830334586,
           "outer_pressure": 0.0011896205030175416,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 0.0004306638502821897,
+          "smallest_shell_width": 0.00043063821325891455,
           "status": "completed",
           "steps": 4638,
           "support_candidate_confirmed": true,
@@ -2073,15 +2079,19 @@
         ],
         "summary": {
           "best_contiguous_window": null,
+          "density_limit_bracket": [
+            0.8350567305504223,
+            0.8350567305504236
+          ],
           "first_supported_candidate": null,
-          "highest_density": 327181.2347824358,
+          "highest_density": 299999.9999991731,
           "outer_pressure": 0.0011896205030175416,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 7.558221475520171e-05,
+          "smallest_shell_width": 7.779923462842165e-05,
           "status": "density_limit_unresolved",
           "steps": 434,
           "support_candidate_confirmed": false,
-          "t_final": 0.8350944641631303,
+          "t_final": 0.8350567305504223,
           "total_mass": 0.32609184840269106
         }
       },
@@ -2501,15 +2511,19 @@
         ],
         "summary": {
           "best_contiguous_window": null,
+          "density_limit_bracket": [
+            0.830061361730305,
+            0.8300613617303064
+          ],
           "first_supported_candidate": null,
-          "highest_density": 312238.08094068797,
+          "highest_density": 299999.9999995989,
           "outer_pressure": 0.0011851452073757744,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 3.838569386385897e-05,
+          "smallest_shell_width": 3.890071646509674e-05,
           "status": "density_limit_unresolved",
           "steps": 810,
           "support_candidate_confirmed": false,
-          "t_final": 0.8300780609525822,
+          "t_final": 0.830061361730305,
           "total_mass": 0.3260855362332334
         }
       },
@@ -2641,15 +2655,19 @@
         ],
         "summary": {
           "best_contiguous_window": null,
+          "density_limit_bracket": [
+            0.8456735985184441,
+            0.8456735985184454
+          ],
           "first_supported_candidate": null,
-          "highest_density": 322436.2685353362,
+          "highest_density": 299999.9999997684,
           "outer_pressure": 0.0011986366313374278,
           "scope": "matched barotropic control; no physical protostar signature inferred",
-          "smallest_shell_width": 0.00015188516757744347,
+          "smallest_shell_width": 0.0001555808865683533,
           "status": "density_limit_unresolved",
           "steps": 249,
           "support_candidate_confirmed": false,
-          "t_final": 0.8457086867680774,
+          "t_final": 0.8456735985184441,
           "total_mass": 0.32611709710266745
         }
       }
@@ -2675,19 +2693,19 @@
         "summary": {
           "T_final_K": 4766.347983524174,
           "density_prescribed": true,
-          "elapsed_yr": 8919.308810842482,
+          "elapsed_yr": 8919.308810842487,
           "equilibrium_handoff": {
-            "T_K_after": 1835.6371864339967,
+            "T_K_after": 1835.6371864339958,
             "T_K_before": 1835.701553543355,
             "kinetic_chemical_relaxation_per_log_density": 999.9999999999935,
             "log_density_coord": 14.347415370186514,
             "n_H_cm3": 170217153972885.94,
-            "total_energy_jump_erg_per_H": 1.0045543604064733e-27,
-            "x_H2_after": 0.4744981589152641,
+            "total_energy_jump_erg_per_H": -1.0045543604064733e-27,
+            "x_H2_after": 0.47449815891526437,
             "x_H2_before": 0.47450010898231454
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 1.192274889119212e-08,
+          "max_thermal_energy_ledger_relative_residual": 1.1922748635773457e-08,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -2718,21 +2736,21 @@
           "xH2_initial": 0.002
         },
         "summary": {
-          "T_final_K": 1189.9840469552253,
+          "T_final_K": 1189.984046955225,
           "density_prescribed": true,
-          "elapsed_yr": 8918.982521862927,
+          "elapsed_yr": 8918.982521862934,
           "equilibrium_handoff": {
-            "T_K_after": 1824.0882320665232,
+            "T_K_after": 1824.0882320665228,
             "T_K_before": 1824.1354791317722,
             "kinetic_chemical_relaxation_per_log_density": 1000.0000000000006,
             "log_density_coord": 14.50488768346254,
             "n_H_cm3": 199247408534697.12,
-            "total_energy_jump_erg_per_H": 5.022771802032366e-28,
-            "x_H2_after": 0.47838861668577026,
+            "total_energy_jump_erg_per_H": 0.0,
+            "x_H2_after": 0.4783886166857703,
             "x_H2_before": 0.47839004607867563
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 4.161896464485139e-09,
+          "max_thermal_energy_ledger_relative_residual": 4.16189714469792e-09,
           "n_end_reached_cm3": 6.213374435682958e+16,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": "equilibrium_relaxation_too_slow",
@@ -2742,7 +2760,7 @@
             "multifrequency_transfer_limit": "https://academic.oup.com/mnras/article/444/2/1566/1749680"
           },
           "status": "domain_exit",
-          "xH2_final": 0.49999942701826383
+          "xH2_final": 0.4999994270182638
         }
       },
       "faster_compression": {
@@ -2763,21 +2781,21 @@
           "xH2_initial": 0.002
         },
         "summary": {
-          "T_final_K": 4014.0151081050144,
+          "T_final_K": 4014.0151081050094,
           "density_prescribed": true,
-          "elapsed_yr": 5351.585286502484,
+          "elapsed_yr": 5351.585286502483,
           "equilibrium_handoff": {
-            "T_K_after": 1897.1451791573766,
+            "T_K_after": 1897.1451791573768,
             "T_K_before": 1897.1858909419477,
             "kinetic_chemical_relaxation_per_log_density": 999.9999999999995,
             "log_density_coord": 14.123449876757116,
             "n_H_cm3": 136061842246370.19,
-            "total_energy_jump_erg_per_H": -1.5068315406097098e-27,
-            "x_H2_after": 0.45549194022876704,
+            "total_energy_jump_erg_per_H": -5.022771802032366e-28,
+            "x_H2_after": 0.4554919402287669,
             "x_H2_before": 0.45549318217736007
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 2.729809903943128e-09,
+          "max_thermal_energy_ledger_relative_residual": 2.729808641825423e-09,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -2787,7 +2805,7 @@
             "multifrequency_transfer_limit": "https://academic.oup.com/mnras/article/444/2/1566/1749680"
           },
           "status": "reached_requested_density",
-          "xH2_final": 0.2832528471469942
+          "xH2_final": 0.2832528471469955
         }
       },
       "faster_three_body": {
@@ -2808,21 +2826,21 @@
           "xH2_initial": 0.002
         },
         "summary": {
-          "T_final_K": 3600.903578334496,
+          "T_final_K": 3600.9035783344943,
           "density_prescribed": true,
-          "elapsed_yr": 8919.308810841982,
+          "elapsed_yr": 8919.30881084198,
           "equilibrium_handoff": {
             "T_K_after": 1776.9109556954527,
             "T_K_before": 1776.9662395014996,
-            "kinetic_chemical_relaxation_per_log_density": 999.9999999999955,
+            "kinetic_chemical_relaxation_per_log_density": 999.9999999999956,
             "log_density_coord": 14.283304376790861,
             "n_H_cm3": 159646820706299.97,
-            "total_energy_jump_erg_per_H": 5.022771802032366e-28,
-            "x_H2_after": 0.48345972855625824,
+            "total_energy_jump_erg_per_H": 0.0,
+            "x_H2_after": 0.48345972855625835,
             "x_H2_before": 0.48346139191545523
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 2.5038844812014256e-09,
+          "max_thermal_energy_ledger_relative_residual": 2.503884481201425e-09,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -2832,7 +2850,7 @@
             "multifrequency_transfer_limit": "https://academic.oup.com/mnras/article/444/2/1566/1749680"
           },
           "status": "reached_requested_density",
-          "xH2_final": 0.3810346555550541
+          "xH2_final": 0.38103465555505456
         }
       },
       "lines_artificially_thin": {
@@ -2855,19 +2873,19 @@
         "summary": {
           "T_final_K": 3081.3855047713446,
           "density_prescribed": true,
-          "elapsed_yr": 8919.30881083745,
+          "elapsed_yr": 8919.308810837445,
           "equilibrium_handoff": {
-            "T_K_after": 1361.2616994515768,
+            "T_K_after": 1361.2616994515765,
             "T_K_before": 1361.2630492210264,
             "kinetic_chemical_relaxation_per_log_density": 999.9999999999948,
             "log_density_coord": 19.814582668724515,
             "n_H_cm3": 4.0305462987428776e+16,
-            "total_energy_jump_erg_per_H": -5.022771802032366e-28,
-            "x_H2_after": 0.49998852478205214,
+            "total_energy_jump_erg_per_H": 0.0,
+            "x_H2_after": 0.4999885247820521,
             "x_H2_before": 0.49998856316696716
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 4.392044532518411e-10,
+          "max_thermal_energy_ledger_relative_residual": 4.3920482894137637e-10,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -2898,21 +2916,21 @@
           "xH2_initial": 0.002
         },
         "summary": {
-          "T_final_K": 3605.413354735345,
+          "T_final_K": 3605.413354735343,
           "density_prescribed": true,
-          "elapsed_yr": 8919.3088108261,
+          "elapsed_yr": 8919.308810826107,
           "equilibrium_handoff": {
-            "T_K_after": 1824.0882412953556,
-            "T_K_before": 1824.1354884289135,
-            "kinetic_chemical_relaxation_per_log_density": 1000.0000000000019,
-            "log_density_coord": 14.504887559272477,
-            "n_H_cm3": 199247383790150.5,
-            "total_energy_jump_erg_per_H": -1.5068315406097098e-27,
-            "x_H2_after": 0.4783886138289851,
+            "T_K_after": 1824.0882412953558,
+            "T_K_before": 1824.1354884289133,
+            "kinetic_chemical_relaxation_per_log_density": 999.999999999998,
+            "log_density_coord": 14.504887559272476,
+            "n_H_cm3": 199247383790150.16,
+            "total_energy_jump_erg_per_H": 0.0,
+            "x_H2_after": 0.47838861382898495,
             "x_H2_before": 0.4783900432239584
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 2.309322012175576e-09,
+          "max_thermal_energy_ledger_relative_residual": 2.309322400993838e-09,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -2922,7 +2940,7 @@
             "multifrequency_transfer_limit": "https://academic.oup.com/mnras/article/444/2/1566/1749680"
           },
           "status": "reached_requested_density",
-          "xH2_final": 0.3800948295478996
+          "xH2_final": 0.38009482954789986
         }
       },
       "slower_compression": {
@@ -2943,21 +2961,21 @@
           "xH2_initial": 0.002
         },
         "summary": {
-          "T_final_K": 3490.380069151926,
+          "T_final_K": 3490.3800691519255,
           "density_prescribed": true,
-          "elapsed_yr": 14270.894097328772,
+          "elapsed_yr": 14270.89409732876,
           "equilibrium_handoff": {
-            "T_K_after": 1753.939261913015,
+            "T_K_after": 1753.9392619130147,
             "T_K_before": 1753.977980617745,
-            "kinetic_chemical_relaxation_per_log_density": 999.9999999999974,
+            "kinetic_chemical_relaxation_per_log_density": 999.9999999999976,
             "log_density_coord": 14.826927901736179,
             "n_H_cm3": 274949523458770.0,
-            "total_energy_jump_erg_per_H": 5.022771802032366e-28,
-            "x_H2_after": 0.4895556092256363,
+            "total_energy_jump_erg_per_H": 0.0,
+            "x_H2_after": 0.48955560922563635,
             "x_H2_before": 0.4895567707014143
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 1.9404211444786e-09,
+          "max_thermal_energy_ledger_relative_residual": 1.94042141039595e-09,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -2967,7 +2985,7 @@
             "multifrequency_transfer_limit": "https://academic.oup.com/mnras/article/444/2/1566/1749680"
           },
           "status": "reached_requested_density",
-          "xH2_final": 0.4028608626511883
+          "xH2_final": 0.4028608626511885
         }
       },
       "slower_three_body": {
@@ -2988,21 +3006,21 @@
           "xH2_initial": 0.002
         },
         "summary": {
-          "T_final_K": 3613.8005633804346,
+          "T_final_K": 3613.800563380437,
           "density_prescribed": true,
-          "elapsed_yr": 8919.308810833938,
+          "elapsed_yr": 8919.308810833942,
           "equilibrium_handoff": {
             "T_K_after": 1874.3416158768243,
-            "T_K_before": 1874.3807720811137,
-            "kinetic_chemical_relaxation_per_log_density": 999.9999999999972,
-            "log_density_coord": 14.698750197874194,
-            "n_H_cm3": 241872281851588.44,
-            "total_energy_jump_erg_per_H": -1.6072869766503572e-26,
-            "x_H2_after": 0.4713220850258605,
+            "T_K_before": 1874.380772081114,
+            "kinetic_chemical_relaxation_per_log_density": 1000.0000000000014,
+            "log_density_coord": 14.698750197874196,
+            "n_H_cm3": 241872281851588.84,
+            "total_energy_jump_erg_per_H": -1.6575146946706808e-26,
+            "x_H2_after": 0.47132208502586054,
             "x_H2_before": 0.4713232762844722
           },
           "hydrostatic_seed_evaluated": false,
-          "max_thermal_energy_ledger_relative_residual": 3.994853983754602e-09,
+          "max_thermal_energy_ledger_relative_residual": 3.994854461647406e-09,
           "n_end_reached_cm3": 7.999999999999991e+18,
           "not_evaluated": "ionization, chemistry outside neutral model, full multifrequency transfer, momentum and hydrostatic support",
           "reason": null,
@@ -3012,11 +3030,330 @@
             "multifrequency_transfer_limit": "https://academic.oup.com/mnras/article/444/2/1566/1749680"
           },
           "status": "reached_requested_density",
-          "xH2_final": 0.37833716003444917
+          "xH2_final": 0.3783371600344488
         }
       }
     }
   },
-  "history_sha256": "0bafc2d7bec189167fef780d0710ae5ff6e7d52df54ccfa12366b02a16b9d0d5",
-  "interpretation": "Thermochemistry is a prescribed one-zone compression with no force test. The radial barotrope is an independently initialized, dimensionless dynamical support experiment, not a calibrated M13-to-first-star continuation. See envelopes.json for physical M13 outer conditions."
+  "history_sha256": "4738cfdc3f53ce0045f097e11366edf75f4e9f45a62b2027074baffb453fa6c7",
+  "interpretation": "Thermochemistry is a prescribed one-zone compression with no force test. The radial barotrope is an independently initialized, dimensionless dynamical support experiment, not a calibrated M13-to-first-star continuation. See envelopes.json for physical M13 outer conditions.",
+  "radial_summary_only_audit": {
+    "half_cfl": {
+      "config": {
+        "central_density": 1.0,
+        "cfl": 0.12,
+        "density_limit": 300000.0,
+        "flat_radius": 0.3,
+        "gamma_soft": 1.05,
+        "gamma_stiff": 1.75,
+        "initial_infall": 0.04,
+        "log_transition_width": 0.25,
+        "max_force_residual": 0.28,
+        "max_mach_inner": 0.25,
+        "max_retained_radius_spread": 0.2,
+        "max_steps": 100000,
+        "max_viscous_fraction_rms": 0.1,
+        "min_core_radius": 0.025,
+        "min_core_shells": 8,
+        "min_outer_infall_mach": 0.05,
+        "min_sound_crossings": 1.0,
+        "n_shells": 192,
+        "rho_stiff": 10.0,
+        "snapshot_count": 180,
+        "sound_scale2": 0.06,
+        "stiffening": true,
+        "t_end": 1.4,
+        "viscosity_linear": 0.9,
+        "viscosity_quadratic": 3.0
+      },
+      "summary": {
+        "best_contiguous_window": {
+          "end_diagnostics": {
+            "core_mass": 0.18381570552416185,
+            "core_radius": 0.060168484097682884,
+            "core_shells": 114,
+            "inner_force_residual_rms": 0.003783893381682265,
+            "inner_max_mach": 0.027126001903428114,
+            "inner_viscous_fraction_rms": 0.0004562849381898674,
+            "outer_infall_mach": 6.30709194156711,
+            "outer_inward_flux": 0.22967210537635493,
+            "qualifies": true,
+            "sound_crossing_time": 0.040603586212230106,
+            "test_edges": 83,
+            "tracked_inner_mass": 0.16448698434188358,
+            "tracked_inner_radius": 0.05198176604447399,
+            "tracked_inner_shells": 105
+          },
+          "end_time": 1.4,
+          "retained_mass": 0.16448698434188358,
+          "retained_shells": 105,
+          "sound_crossings": 1.7948808324304666,
+          "start_time": 1.317347923346463,
+          "window_diagnostics": {
+            "R_max": 0.06020622868009052,
+            "R_min": 0.05198176604447399,
+            "max_inner_force_residual_rms": 0.0059802825564895445,
+            "max_inner_max_mach": 0.05210948014881661,
+            "max_inner_viscous_fraction_rms": 0.0005974395981884213,
+            "min_outer_infall_mach": 5.772592174642609
+          }
+        },
+        "density_limit_bracket": null,
+        "first_supported_candidate": {
+          "accumulated_sound_crossings": 1.0006627598926885,
+          "core_mass": 0.08157862945028098,
+          "core_radius": 0.06190964655974395,
+          "core_shells": 68,
+          "inner_force_residual_rms": 0.011922561011289193,
+          "inner_max_mach": 0.07611939474471235,
+          "inner_viscous_fraction_rms": 0.00043927918112670906,
+          "outer_infall_mach": 4.0301489459210105,
+          "outer_inward_flux": 0.2808307222955554,
+          "qualifies": true,
+          "sound_crossing_time": 0.053149096493644056,
+          "test_edges": 48,
+          "time": 1.0015994428260215,
+          "tracked_inner_mass": 0.062065602656735434,
+          "tracked_inner_radius": 0.04905832055704034,
+          "tracked_inner_shells": 59,
+          "window_diagnostics": {
+            "R_max": 0.05702466003391373,
+            "R_min": 0.04905832055704034,
+            "max_inner_force_residual_rms": 0.012325859594511724,
+            "max_inner_max_mach": 0.07611939474471235,
+            "max_inner_viscous_fraction_rms": 0.0005947777211448593,
+            "min_outer_infall_mach": 3.4946648094178454
+          },
+          "window_start": 0.9428365372896245
+        },
+        "highest_density": 697.0736568680768,
+        "outer_pressure": 0.0011896205030175416,
+        "scope": "matched barotropic control; no physical protostar signature inferred",
+        "smallest_shell_width": 0.00043063709655853655,
+        "status": "completed",
+        "steps": 9211,
+        "support_candidate_confirmed": true,
+        "t_final": 1.4,
+        "total_mass": 0.32609184840269106
+      }
+    },
+    "half_cfl_more_snapshots": {
+      "config": {
+        "central_density": 1.0,
+        "cfl": 0.12,
+        "density_limit": 300000.0,
+        "flat_radius": 0.3,
+        "gamma_soft": 1.05,
+        "gamma_stiff": 1.75,
+        "initial_infall": 0.04,
+        "log_transition_width": 0.25,
+        "max_force_residual": 0.28,
+        "max_mach_inner": 0.25,
+        "max_retained_radius_spread": 0.2,
+        "max_steps": 100000,
+        "max_viscous_fraction_rms": 0.1,
+        "min_core_radius": 0.025,
+        "min_core_shells": 8,
+        "min_outer_infall_mach": 0.05,
+        "min_sound_crossings": 1.0,
+        "n_shells": 192,
+        "rho_stiff": 10.0,
+        "snapshot_count": 257,
+        "sound_scale2": 0.06,
+        "stiffening": true,
+        "t_end": 1.4,
+        "viscosity_linear": 0.9,
+        "viscosity_quadratic": 3.0
+      },
+      "summary": {
+        "best_contiguous_window": {
+          "end_diagnostics": {
+            "core_mass": 0.1795689375422594,
+            "core_radius": 0.060251057027435405,
+            "core_shells": 112,
+            "inner_force_residual_rms": 0.0033903180362901296,
+            "inner_max_mach": 0.04078377287903093,
+            "inner_viscous_fraction_rms": 0.00046066442247961613,
+            "outer_infall_mach": 6.241460714120159,
+            "outer_inward_flux": 0.23275235744852846,
+            "qualifies": true,
+            "sound_crossing_time": 0.04033217013495316,
+            "test_edges": 83,
+            "tracked_inner_mass": 0.15792579733183806,
+            "tracked_inner_radius": 0.05140884563028761,
+            "tracked_inner_shells": 102
+          },
+          "end_time": 1.38104364929267,
+          "retained_mass": 0.15792579733183806,
+          "retained_shells": 102,
+          "sound_crossings": 2.0404811412612123,
+          "start_time": 1.2856488525040675,
+          "window_diagnostics": {
+            "R_max": 0.06169051252876823,
+            "R_min": 0.05140884563028761,
+            "max_inner_force_residual_rms": 0.004988837003514933,
+            "max_inner_max_mach": 0.05210947326395799,
+            "max_inner_viscous_fraction_rms": 0.0005568798900268127,
+            "min_outer_infall_mach": 5.648173653468323
+          }
+        },
+        "density_limit_bracket": null,
+        "first_supported_candidate": {
+          "accumulated_sound_crossings": 1.000472982484047,
+          "core_mass": 0.11537237216009087,
+          "core_radius": 0.06305101803833967,
+          "core_shells": 83,
+          "inner_force_residual_rms": 0.005765472205242568,
+          "inner_max_mach": 0.04344066762416842,
+          "inner_viscous_fraction_rms": 7.744662282516014e-05,
+          "outer_infall_mach": 4.830156217166568,
+          "outer_inward_flux": 0.2614595911834574,
+          "qualifies": true,
+          "sound_crossing_time": 0.04930433776428117,
+          "test_edges": 63,
+          "time": 1.1173914941047112,
+          "tracked_inner_mass": 0.09951468210761219,
+          "tracked_inner_radius": 0.05190686877433287,
+          "tracked_inner_shells": 76,
+          "window_diagnostics": {
+            "R_max": 0.06208351861698946,
+            "R_min": 0.05190686877433287,
+            "max_inner_force_residual_rms": 0.010812332769310188,
+            "max_inner_max_mach": 0.12825446493774253,
+            "max_inner_viscous_fraction_rms": 0.0004596827593097644,
+            "min_outer_infall_mach": 4.49041122108051
+          },
+          "window_start": 1.0621807800888214
+        },
+        "highest_density": 697.0736908491837,
+        "outer_pressure": 0.0011896205030175416,
+        "scope": "matched barotropic control; no physical protostar signature inferred",
+        "smallest_shell_width": 0.00043063708053565214,
+        "status": "completed",
+        "steps": 9248,
+        "support_candidate_confirmed": true,
+        "t_final": 1.4,
+        "total_mass": 0.32609184840269106
+      }
+    },
+    "half_cfl_soft": {
+      "config": {
+        "central_density": 1.0,
+        "cfl": 0.12,
+        "density_limit": 300000.0,
+        "flat_radius": 0.3,
+        "gamma_soft": 1.05,
+        "gamma_stiff": 1.75,
+        "initial_infall": 0.04,
+        "log_transition_width": 0.25,
+        "max_force_residual": 0.28,
+        "max_mach_inner": 0.25,
+        "max_retained_radius_spread": 0.2,
+        "max_steps": 100000,
+        "max_viscous_fraction_rms": 0.1,
+        "min_core_radius": 0.025,
+        "min_core_shells": 8,
+        "min_outer_infall_mach": 0.05,
+        "min_sound_crossings": 1.0,
+        "n_shells": 192,
+        "rho_stiff": 10.0,
+        "snapshot_count": 180,
+        "sound_scale2": 0.06,
+        "stiffening": false,
+        "t_end": 1.4,
+        "viscosity_linear": 0.9,
+        "viscosity_quadratic": 3.0
+      },
+      "summary": {
+        "best_contiguous_window": null,
+        "density_limit_bracket": [
+          0.8350484777631978,
+          0.8350484777631991
+        ],
+        "first_supported_candidate": null,
+        "highest_density": 299999.9999994766,
+        "outer_pressure": 0.0011896205030175416,
+        "scope": "matched barotropic control; no physical protostar signature inferred",
+        "smallest_shell_width": 7.779923462839541e-05,
+        "status": "density_limit_unresolved",
+        "steps": 835,
+        "support_candidate_confirmed": false,
+        "t_final": 0.8350484777631978,
+        "total_mass": 0.32609184840269106
+      }
+    },
+    "tighter_retained_radius": {
+      "config": {
+        "central_density": 1.0,
+        "cfl": 0.24,
+        "density_limit": 300000.0,
+        "flat_radius": 0.3,
+        "gamma_soft": 1.05,
+        "gamma_stiff": 1.75,
+        "initial_infall": 0.04,
+        "log_transition_width": 0.25,
+        "max_force_residual": 0.28,
+        "max_mach_inner": 0.25,
+        "max_retained_radius_spread": 0.12,
+        "max_steps": 100000,
+        "max_viscous_fraction_rms": 0.1,
+        "min_core_radius": 0.025,
+        "min_core_shells": 8,
+        "min_outer_infall_mach": 0.05,
+        "min_sound_crossings": 1.0,
+        "n_shells": 192,
+        "rho_stiff": 10.0,
+        "snapshot_count": 180,
+        "sound_scale2": 0.06,
+        "stiffening": true,
+        "t_end": 1.4,
+        "viscosity_linear": 0.9,
+        "viscosity_quadratic": 3.0
+      },
+      "summary": {
+        "best_contiguous_window": {
+          "end_diagnostics": {
+            "core_mass": 0.17529383228276213,
+            "core_radius": 0.06082247201507658,
+            "core_shells": 110,
+            "inner_force_residual_rms": 0.003084834441323039,
+            "inner_max_mach": 0.05198408258191862,
+            "inner_viscous_fraction_rms": 0.00023679505945252714,
+            "outer_infall_mach": 6.139519268949806,
+            "outer_inward_flux": 0.2350393372930636,
+            "qualifies": true,
+            "sound_crossing_time": 0.045496130774532864,
+            "test_edges": 84,
+            "tracked_inner_mass": 0.16448698434188358,
+            "tracked_inner_radius": 0.05492676041856152,
+            "tracked_inner_shells": 105
+          },
+          "end_time": 1.3615891102038742,
+          "retained_mass": 0.16448698434188358,
+          "retained_shells": 105,
+          "sound_crossings": 0.9503228743647607,
+          "start_time": 1.3142528733111576,
+          "window_diagnostics": {
+            "R_max": 0.061509617673183914,
+            "R_min": 0.05492676041856152,
+            "max_inner_force_residual_rms": 0.004773150122272336,
+            "max_inner_max_mach": 0.05371511511948872,
+            "max_inner_viscous_fraction_rms": 0.0005376394150767255,
+            "min_outer_infall_mach": 5.740846937817572
+          }
+        },
+        "density_limit_bracket": null,
+        "first_supported_candidate": null,
+        "highest_density": 697.0664830334586,
+        "outer_pressure": 0.0011896205030175416,
+        "scope": "matched barotropic control; no physical protostar signature inferred",
+        "smallest_shell_width": 0.00043063821325891455,
+        "status": "completed",
+        "steps": 4638,
+        "support_candidate_confirmed": false,
+        "t_final": 1.4,
+        "total_mass": 0.32609184840269106
+      }
+    }
+  }
 }

@@ -5,7 +5,7 @@ from math import pi
 import numpy as np
 import unittest
 
-from experiments.m14.spatial import Config, VOL, eos, evolve, initial, radial_accelerations
+from experiments.m14.spatial import Config, VOL, eos, evolve, initial, radial_accelerations, support
 
 
 class SpatialTest(unittest.TestCase):
@@ -62,6 +62,48 @@ class SpatialTest(unittest.TestCase):
         self.assertLess(d["window_diagnostics"]["max_inner_viscous_fraction_rms"],.01)
         self.assertGreater(d["window_diagnostics"]["min_outer_infall_mach"],1.)
         self.assertLess(sta["first_supported_candidate"]["tracked_inner_mass"]/sta["total_mass"],.5)
+
+    def test_density_cap_is_localized_even_in_last_scheduled_step(self):
+        c=Config(stiffening=False,n_shells=96,t_end=.680,snapshot_count=2,density_limit=10.001)
+        r=evolve(c)
+        s=r["summary"]
+        self.assertEqual(s["status"],"density_limit_unresolved")
+        lo,hi=s["density_limit_bracket"]
+        self.assertEqual(s["t_final"],lo)
+        self.assertLess(lo,hi)
+        self.assertLess(hi,c.t_end)
+        self.assertLess(hi-lo,1e-12)
+        self.assertAlmostEqual(s["highest_density"],c.density_limit,places=9)
+        self.assertLessEqual(max(max(a["rho"]) for a in r["snapshots"]),c.density_limit)
+
+    def test_final_extrema_and_short_scheduled_step(self):
+        c=Config(stiffening=False,n_shells=96,t_end=.679,snapshot_count=2)
+        r=evolve(c)
+        self.assertEqual(r["summary"]["status"],"completed")
+        self.assertEqual(r["summary"]["highest_density"],max(r["snapshots"][-1]["rho"]))
+        a=evolve(replace(c,t_end=1e-14,snapshot_count=3))
+        self.assertEqual(a["summary"]["status"],"completed")
+        self.assertEqual(a["summary"]["t_final"],1e-14)
+        self.assertEqual(len(a["snapshots"]),3)
+
+    def test_support_withdrawn_if_fixed_mass_or_physical_force_gate_fails(self):
+        r=np.linspace(0.,.5,65)
+        n=len(r)-1
+        rho=np.r_[np.full(16,20.),np.ones(n-16)]
+        dm=VOL*np.diff(r**3)*rho
+        va=np.zeros(n+1)
+        va[17:]=-.2
+        cs=np.ones(n)
+        ones=np.ones(n)
+        c=Config()
+        self.assertTrue(support(r,va,dm,rho,cs,ones,-ones,np.zeros(n),c)["qualifies"])
+        self.assertFalse(support(r,va,dm,rho,cs,ones,-ones,.4*ones,c)["qualifies"])
+        self.assertFalse(support(r,va,dm,rho,cs,0*ones,-ones,ones,c)["qualifies"])
+        reduced=rho.copy()
+        reduced[15]=1.
+        self.assertTrue(support(r,va,dm,reduced,cs,ones,-ones,np.zeros(n),c)["qualifies"])
+        self.assertFalse(support(r,va,dm,reduced,cs,ones,-ones,np.zeros(n),c,
+                                 fixed_inner_shells=16,fixed_test_edges=11)["qualifies"])
 
     def test_step_limit_keeps_unresolved_status(self):
         a=evolve(Config(n_shells=48,max_steps=2),keep_profiles=False)

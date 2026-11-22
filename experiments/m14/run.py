@@ -40,7 +40,25 @@ def spatial_cases():
     )
 
 
+def spatial_audit():
+    """Save sensitivity summaries without duplicating the full profile archive."""
+    base = spatial.Config()
+    changes = (
+        ("half_cfl", dict(cfl=.5*base.cfl)),
+        ("half_cfl_soft", dict(cfl=.5*base.cfl, stiffening=False)),
+        ("half_cfl_more_snapshots", dict(cfl=.5*base.cfl, snapshot_count=257)),
+        ("tighter_retained_radius", dict(max_retained_radius_spread=.12)),
+    )
+    results = {}
+    for name, variation in changes:
+        case = spatial.evolve(replace(base, **variation), keep_profiles=False)
+        results[name] = {key: case[key] for key in ("config","summary")}
+    return results
+
+
 def archive(out: Path, histories: Path):
+    if out.resolve() == histories.resolve():
+        raise ValueError("summary and history must be written to different paths")
     results, details = {}, {}
     for family, cases, solver, payload in (
         ("thermochemistry", chemistry_cases(), thermo.run, "history"),
@@ -53,14 +71,16 @@ def archive(out: Path, histories: Path):
             results[family][name] = {key: value for key,value in record.items() if key != payload}
     packed = gzip.compress(json.dumps(details, sort_keys=True, separators=(",",":"),
                                       allow_nan=False).encode(), mtime=0)
-    histories.write_bytes(packed)
-    out.write_text(json.dumps(dict(
-        experiments=results, history_sha256=hashlib.sha256(packed).hexdigest(),
+    summary=json.dumps(dict(
+        experiments=results, radial_summary_only_audit=spatial_audit(),
+        history_sha256=hashlib.sha256(packed).hexdigest(),
         interpretation=("Thermochemistry is a prescribed one-zone compression with no force test. "
                         "The radial barotrope is an independently initialized, dimensionless dynamical "
                         "support experiment, not a calibrated M13-to-first-star continuation. "
                         "See envelopes.json for physical M13 outer conditions."),
-    ),indent=2,sort_keys=True,allow_nan=False)+"\n")
+    ),indent=2,sort_keys=True,allow_nan=False)+"\n"
+    histories.write_bytes(packed)
+    out.write_text(summary)
 
 
 def main():

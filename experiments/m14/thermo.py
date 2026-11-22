@@ -86,15 +86,25 @@ def equilibrium_constant(T):
     return Q*exp(DISS_K/T)/(16*translational)
 
 
+def _saha_fractions(n,T):
+    q=n*equilibrium_constant(T)
+    root=sqrt(1+8*q)
+    atom=2/(1+root)
+    # q*A² is accurate in the atomic limit, (1-A)/2 avoids x>0.5 in the
+    # molecular limit. Retain A separately: subtracting x from .5 would
+    # round away nonzero atomic abundances in some allowed LTE states.
+    x=q*atom**2 if q < .5 else .5*(1-atom)
+    return q,root,atom,x
+
+
 def equilibrium_H2(n, T):
-    q = n*equilibrium_constant(T)
-    atomic = 2/(1+sqrt(1+8*q))
-    return q*atomic**2
+    return _saha_fractions(n,T)[-1]
 
 
-def chemical_rates(n, T, x, multiplier=1., molecular_collider_ratio=1/8):
+def chemical_rates(n, T, x, multiplier=1., molecular_collider_ratio=1/8,
+                   *, atomic_fraction=None):
     """H and optional H₂ collider. Shared equilibrium by detailed balance."""
-    atom = 1-2*x
+    atom = 1-2*x if atomic_fraction is None else atomic_fraction
     collider = atom + molecular_collider_ratio*x
     kr = multiplier*forward_coefficient(T)
     kd = kr/equilibrium_constant(T)
@@ -115,18 +125,24 @@ def slab_escape(tau):
     return -expm1(-tau)/tau if tau else 1.
 
 
+def _cie_full_molecular_proxy(c,rho,T):
+    tau=(rho/CIE_RHO0)**2.8
+    cfrac=slab_escape(tau) if c.continuum_trapping else 1.
+    return CIE_A*rho*T**4*M_H_CGS*cfrac,tau,cfrac
+
+
 def _radiation(c, rho, T, x):
     lthin = x*line_lte_power_per_molecule(T)
     lfrac = min(1.,(rho/LINE_RHO0)**(-.45)) if c.line_trapping else 1.
-    tau = (rho/CIE_RHO0)**2.8
+    full_mol,tau,cfrac=_cie_full_molecular_proxy(c,rho,T)
     # Ripamonti–Abel Eq. 36 mass specific CIE × mass/H nucleus: X cancels
     # the He correction of mass/H; f_H2=2x is nuclei in molecular form.
-    cfrac = slab_escape(tau) if c.continuum_trapping else 1.
     cthin = CIE_A*rho*T**4*M_H_CGS*(2*x)
     # Below f_H2=.5 the fitted formula is not used. A full-molecular proxy
     # gauges whether omission could matter and triggers a model stop if so.
     candidate = cthin*cfrac
-    omitted_proxy = CIE_A*rho*T**4*M_H_CGS*cfrac if 2*x < CIE_MIN_MOL_NUCLEUS_FRACTION else 0.
+
+    omitted_proxy = full_mol if 2*x < CIE_MIN_MOL_NUCLEUS_FRACTION else 0.
     cie = candidate if c.cie_cooling and omitted_proxy == 0. else 0.
     line = lfrac*lthin if c.line_cooling else 0.
     return line,cie,lthin,lfrac,cthin,tau,cfrac,omitted_proxy if c.cie_cooling else 0.
@@ -152,10 +168,7 @@ def _kinematics(c,n,T,x):
 
 
 def _equilibrium_x_gradient(n,T):
-    q=n*equilibrium_constant(T)
-    root=sqrt(1+8*q)
-    atom=2/(1+root)
-    x=q*atom**2
+    _,root,_,x=_saha_fractions(n,T)
     _,mean,_=partition(T)
     dx_dlnn=x/root
     dx_dT=dx_dlnn*((mean-DISS_K)/T**2-1.5/T)
@@ -164,7 +177,9 @@ def _equilibrium_x_gradient(n,T):
 
 def _instant(c,n,T,x,mode="kinetic"):
     rho,tff,tcomp,work=_kinematics(c,n,T,x)
-    form,diss=chemical_rates(n,T,x,c.rate_multiplier,c.molecular_collider_ratio)
+    atom=_saha_fractions(n,T)[2] if mode=="equilibrium" else None
+    form,diss=chemical_rates(n,T,x,c.rate_multiplier,c.molecular_collider_ratio,
+                             atomic_fraction=atom)
     line,cie,lthin,lfrac,cthin,tau,cfrac,omitted=_radiation(c,rho,T,x)
     _,cv,ux=_thermo_derivatives(T,x)
     l,c2=line*tcomp/KB,cie*tcomp/KB
@@ -179,12 +194,32 @@ def _instant(c,n,T,x,mode="kinetic"):
 
 
 def _relaxation_per_log_density(c,n,T):
-    q=n*equilibrium_constant(T)
-    atom=2/(1+sqrt(1+8*q))
-    x=q*atom**2
+    q,_,atom,x=_saha_fractions(n,T)
     _,_,tcomp,_=_kinematics(c,n,T,x)
     kr=c.rate_multiplier*forward_coefficient(T)
     return tcomp*kr*n*n*(atom+c.molecular_collider_ratio*x)*(4*atom+1/q)
+
+
+def _cie_margin(c,n,T,x):
+    """Continuous event for the edge of the union of two allowed regions.
+
+    The parcel is allowed if its molecular fraction is calibrated OR if
+    the full-molecular cooling proxy is too small to matter here. The
+    separate omitted-power readout is discontinuous at f_H2=.5 and must
+    not be used as an event root.
+    """
+    if not c.cie_cooling:
+        return 1.
+    rho,_,tc,work=_kinematics(c,n,T,x)
+    full_mol,_,_=_cie_full_molecular_proxy(c,rho,T)
+    significant=full_mol*tc/KB/work
+    return max(2*x-CIE_MIN_MOL_NUCLEUS_FRACTION,
+               CIE_OMISSION_MAX_FRACTION_OF_WORK-significant)
+
+
+def _singleton(coord,state):
+    snapshot=np.array(state,dtype=float)
+    return SimpleNamespace(t=np.array([coord]),y=snapshot[:,None],sol=lambda _:snapshot.copy())
 
 
 def _eq_match_temperature(n,T,x):
@@ -231,9 +266,7 @@ def run(config=Config()):
         def hot_edge(_,y):return T_MAX-y[0]
         def cie_edge(t,y):
             T,x=state(t,y,mode)
-            rho,_,tc,work=_kinematics(c,n(t),T,x)
-            breach=_radiation(c,rho,T,x)[-1]*tc/KB/work
-            return CIE_OMISSION_MAX_FRACTION_OF_WORK-breach
+            return _cie_margin(c,n(t),T,x)
 
         events=[cool_edge,hot_edge,cie_edge]
         statuses=["temperature_below_neutral_rate_domain","temperature_above_neutral_rate_domain",
@@ -243,7 +276,7 @@ def run(config=Config()):
             evt.direction=-1
 
         if cie_edge(left,initial)<0:
-            raise ValueError("initial CIE contribution outside declared composition coverage")
+            return _singleton(left,initial),"CIE_composition_uncalibrated_and_may_matter"
         if mode=="kinetic" and c.rate_multiplier>0:
             def entry(t,y):
                 T,x=state(t,y,mode)
@@ -253,9 +286,7 @@ def run(config=Config()):
                 return min(_relaxation_per_log_density(c,n(t),T)/c.lte_relaxation_threshold-1.,
                            1.-abs(equilibrium_H2(n(t),T)-x)/.003)
             if entry(left,initial)>=0.:
-                first=np.array(initial,dtype=float)
-                return SimpleNamespace(t=np.array([left]),y=first[:,None],
-                                       sol=lambda _: first.copy()), "equilibrium_transition"
+                return _singleton(left,initial),"equilibrium_transition"
             entry.terminal=True
             entry.direction=1
             events.append(entry)
@@ -290,15 +321,21 @@ def run(config=Config()):
             init[1]=equilibrium_H2(n(left),Tnew)
             uold=thermal_energy_over_kb(old[0],old[1])-DISS_K*old[1]
             unew=thermal_energy_over_kb(init[0],init[1])-DISS_K*init[1]
-            switch=dict(log_density_coord=left,n_H_cm3=n(left),T_K_before=float(old[0]),
-                        T_K_after=float(Tnew),x_H2_before=float(old[1]),x_H2_after=float(init[1]),
-                        total_energy_jump_erg_per_H=float((unew-uold)*KB),
-                        kinetic_chemical_relaxation_per_log_density=float(
-                            _relaxation_per_log_density(c,n(left),old[0])))
-            late,reason=integrate(left,init,"equilibrium")
-            pieces.append(("equilibrium",late))
+            if _cie_margin(c,n(left),init[0],init[1])<0:
+                reason="equilibrium_handoff_enters_uncalibrated_CIE_composition"
+            elif _relaxation_per_log_density(c,n(left),init[0])<.1*c.lte_relaxation_threshold:
+                reason="equilibrium_handoff_enters_slow_chemistry"
+            else:
+                switch=dict(log_density_coord=left,n_H_cm3=n(left),T_K_before=float(old[0]),
+                          T_K_after=float(Tnew),x_H2_before=float(old[1]),x_H2_after=float(init[1]),
+                          total_energy_jump_erg_per_H=float((unew-uold)*KB),
+                          kinetic_chemical_relaxation_per_log_density=float(
+                              _relaxation_per_log_density(c,n(left),old[0])))
+                late,reason=integrate(left,init,"equilibrium")
+                pieces.append(("equilibrium",late))
 
-    coords=np.linspace(0.,float(pieces[-1][1].t[-1]),c.samples)
+    last_coord=float(pieces[-1][1].t[-1])
+    coords=np.linspace(0.,last_coord,c.samples) if last_coord>0. else np.array([0.])
     history_states=[]
     for coord in coords:
         mode,segment=pieces[-1] if switch and coord>=switch["log_density_coord"] else pieces[0]
@@ -311,15 +348,19 @@ def run(config=Config()):
     for ss,(mode,(T,x,time,comp,line,cie)) in zip(coords,history_states):
         if not 0<=x<=.5+1e-9:
             raise ValueError("evolved H₂ outside nuclei conservation")
+        # Accept only microscopic solver interpolation overshoot and never
+        # publish negative atom fractions. In LTE keep the exact Saha atom.
+        x=min(x,.5)
         nH=n(ss)
-        dT,xp,tcomp,w,ll,cc,tff,r=_instant(c,nH,T,min(x,.5),mode)
+        atom=_saha_fractions(nH,T)[2] if mode=="equilibrium" else 1-2*x
+        dT,xp,tcomp,w,ll,cc,tff,r=_instant(c,nH,T,x,mode)
         form,diss,lthin,lfrac,cthin,tau,cf,omitted=r
         e_th=thermal_energy_over_kb(T,x)
         lat=DISS_K*(x-c.xH2_initial)
         particles,cv,_=_thermo_derivatives(T,x)
         err=e_th-e0-comp+line+cie-lat
         scale=max(abs(e_th-e0),abs(comp),abs(line)+abs(cie),abs(lat),1e-20)
-        out.append(dict(chemistry_closure=mode,n_H_cm3=float(nH),T_K=float(T),x_H2=float(x),x_HI=float(1-2*x),
+        out.append(dict(chemistry_closure=mode,n_H_cm3=float(nH),T_K=float(T),x_H2=float(x),x_HI=float(atom),
                         time_yr=float(time/YEAR_S),t_ff_yr=tff/YEAR_S,
                         pressure_erg_cm3=float(nH*KB*T*(1+HE_PER_H-x)),
                         local_comp_time_yr=tcomp/YEAR_S,
