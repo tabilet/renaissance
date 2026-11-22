@@ -112,6 +112,8 @@ STG-02 is complete through M11. Stage 3 is the physics study (M12–M15); Stage 
 
 No qualified cosmological simulation dataset is required for M12–M15. Start from laboratory/theory rates, conservation laws, reduced calculations, and published model comparisons. Record what is measured, what is imposed, and what remains uncertain. A positive result at one milestone establishes only that milestone's endpoint.
 
+**First-star baseline and cosmic clock.** For the pre-stellar calculation set incident stellar Lyman–Werner radiation and stellar H⁻ photodetachment to zero. Keep the CMB and residual electrons; retain the M12 irradiated runs as feedback controls for regions already reached by stellar radiation. Track time in proper Myr from an identified onset redshift to a specified evaluation redshift using the Stage 2 cosmology: Δt = ∫ from z_eval to z_onset of dz/[(1+z)H(z)]. The age at evaluation is an upper bound; the onset of sustained inflow and the gas residence time provide tighter constraints. Carry event times forward on the same clock so overlapping processes are not double counted. If a trajectory ends before an endpoint is resolved, report it as unresolved by the chosen deadline and distinguish it from demonstrable dispersal or failure.
+
 ### M12 - Quantify cooling in primordial gas
 
 **Stage:** STG-03 · **Status:** [Complete with reduced-model limits](status-M12.md) · **Depends on:** M02, M11.
@@ -129,6 +131,8 @@ No qualified cosmological simulation dataset is required for M12–M15. Start fr
 **Question:** When can a cooled condensation retain its own gas and continue contracting after inflow weakens? Which apparent condensations rely on a host potential or pressure for confinement?
 
 **Acceptance:** Compare thermal energy, relative motions including rotation and turbulence, gas self-gravity, and any surface, host or tidal terms. Keep gas-self-binding and external confinement separate. Test sensitivity to boundary, resolution, mass exchange and tracking interval. Require consistent binding and persistence, not an instantaneous density/velocity or negative-energy flag alone. Exercise unbound cold flow, transient compression, and bound compact cases alongside sheet-fed and filament-fed cases. Hand off a reproducible bound-core protocol and trajectories to M14 and M16.
+
+**Clock check before the binding handoff:** Anchor test trajectories in cosmic time and vary the assumed onset and available residence. Evaluate cooling and binding on the same history. Report the redshift/time of any persistent binding and whether it is reached before gas leaves or the stated evaluation epoch. Treat the M12 fixed-redshift CMB as a local control; use a varying CMB along a cosmological trajectory or quantify the fixed-redshift error before relying on that approximation.
 
 ### M14 - Follow a bound primordial core to a hydrostatic protostar
 

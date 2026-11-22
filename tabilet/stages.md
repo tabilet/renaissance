@@ -14,6 +14,8 @@ Evolve coupled baryon and cold dark matter perturbations with the thermal histor
 
 Separate four questions: whether primordial H/He gas cools (M12), whether it remains gravitationally bound and contracts (M13), whether a bound core produces a hydrostatic protostar (M14), and whether the protostar reaches sustained hydrogen burning (M15). Require an explicit handoff and a failure or indeterminate state at each step. The sequence is a bookkeeping framework; cooling, compression, and binding can evolve together. This stage needs no qualified cosmological simulation dataset. [Stage 3 milestone plan](memory-bank/milestone.md#stg-03-milestones).
 
+Use zero external stellar UV for the pre-stellar baseline while keeping the CMB and residual ionization. Evaluate each endpoint against cosmic time available since the onset of the relevant patch history and against the gas residence time. M12's imposed times remain controlled experiments.
+
 ## STG-04 - Test patch-to-core predictions in qualified simulations
 
 Use M16 (formerly M13) to test early predictors against independent, later gas-core outcomes on the same regions. Compare spherical Jeans, nested flow, and their combination at matched follow-up budgets. Keep the Jeans-missed M11 case as a testable lead; audit dependence on initial power, gas thermal response, and numerical resolution separately. The M05 data gate and [Stage 4 readiness checklist](memory-bank/stage-4-readiness.md) must be cleared before comparison. Simulations are controlled tests of specified models, not ground truth about nature. [Stage 4 milestone plan](memory-bank/milestone.md#stg-04-milestones).
