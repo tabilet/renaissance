@@ -48,4 +48,4 @@ Two examples of sensitivity emphasize the mechanism. Increasing the sphere radiu
 
 A positive result in reduced models would warrant larger tests, not a cosmic source count. The comparison must use time-resolved gas across the same independent regions, fix the selection budgets or false-positive constraints before inspecting outcomes, and deduplicate by eventual core identity. Label cores independently of early inflow and sink creation criteria; distinguish cold gas, persistent gas-self-binding, protostars and hydrogen-burning stars. Benchmark the spherical family and a shape-aware density-only baseline alongside the nested flow method, and compare under different physical and numerical assumptions rather than treating any simulation as observational truth.
 
-Stage 3 begins with M12's physics study from primordial gas to a star and M13's later qualified model comparison. The M13 data gate remains in force.
+Stage 3 studies the pathway from primordial gas to a star in M12–M15. The qualified model comparison and its data gate move to Stage 4 (M16).

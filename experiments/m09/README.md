@@ -1,6 +1,6 @@
 # Reproducing M09
 
-See the [scientific report and Stage 3 handoff](../../docs/m09-linear-boundaries.md). M09 uses the full-gravity M07 transfer archive and the M08 reduced equations. It needs Python 3, NumPy and SciPy. Matplotlib is needed only for the figure. Run from the repository root:
+See the [scientific report and Stage 4 handoff](../../docs/m09-linear-boundaries.md). M09 uses the full-gravity M07 transfer archive and the M08 reduced equations. It needs Python 3, NumPy and SciPy. Matplotlib is needed only for the figure. Run from the repository root:
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
@@ -21,4 +21,4 @@ python -m unittest discover -s experiments/m09
 - **null-results.json:** Full-volume Fourier density predictor on matched seeds, projected component and mask-first controls. Report actual FFT support in addition to the broader archive support. Zero and even-grid Nyquist modes are explicitly excluded.
 - **pressure.json:** Jeans reference wavelengths and an explicitly matched diagnostic switch of post-match pressure at z = 200 and 150. No full historical filtering scale, sheet thickness, or fragment spacing is inferred.
 
-Small platform-dependent rounding and random-count changes are possible. For Stage 3 keep one persistent identity per coherent region across scales; this milestone neither measures a count of distinct real sheets nor tests their eventual cold-core outcomes.
+Small platform-dependent rounding and random-count changes are possible. For Stage 4 keep one persistent identity per coherent region across scales; this milestone neither measures a count of distinct real sheets nor tests their eventual cold-core outcomes.

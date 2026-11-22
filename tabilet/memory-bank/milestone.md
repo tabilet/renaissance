@@ -1,6 +1,6 @@
 # Milestones
 
-STG-02 is complete through M11. Stage 3 begins with the planned physics study (M12); the M05 data no-go still applies to the later comparison (M13). The project retains five stages.
+STG-02 is complete through M11. Stage 3 is the physics study (M12–M15); Stage 4 is the comparison (M16, formerly M13). The M05 data no-go still applies to that comparison. The project now has six stages.
 
 ## STG-01 milestones
 
@@ -8,7 +8,7 @@ STG-02 is complete through M11. Stage 3 begins with the planned physics study (M
 
 **Stage:** STG-01 · **Status:** [Complete](status-M01.md)
 
-**Research context:** Can early gas motion identify regions that later feed cold, gravitationally bound cores? STG-03 tests that hypothesis with cosmological simulations. M01 establishes whether we can measure a candidate feeding region in 3D under controlled conditions.
+**Research context:** Can early gas motion identify regions that later feed cold, gravitationally bound cores? STG-04 tests that hypothesis with cosmological simulations. M01 establishes whether we can measure a candidate feeding region in 3D under controlled conditions.
 
 **Scope:** Specify and run a reproducible, blind synthetic benchmark. The first target is a low-density-contrast volume feeding the same moving layer from both sides. One-axis inflow is the first test case; it leaves the eventual patch definition open. The detector uses 3D gas density and velocity without a density-peak seed. AI assists with design and code; the benchmark evaluates the numerical detector.
 
@@ -110,20 +110,46 @@ STG-02 is complete through M11. Stage 3 begins with the planned physics study (M
 
 ## STG-03 milestones
 
-### M12 - Derive the physical pathway from primordial gas to a star
+No qualified cosmological simulation dataset is required for M12–M15. Start from laboratory/theory rates, conservation laws, reduced calculations, and published model comparisons. Record what is measured, what is imposed, and what remains uncertain. A positive result at one milestone establishes only that milestone's endpoint.
 
-**Stage:** STG-03 · **Status:** Planned · **Depends on:** M02, M11. **Data:** No qualified cosmological dataset required.
+### M12 - Quantify cooling in primordial gas
 
-**Question:** Under what conditions can predominantly neutral, metal-free H/He gas form an accreting protostar and then a hydrogen-burning star? Where do our diagnostics stop being able to distinguish those outcomes?
+**Stage:** STG-03 · **Status:** Planned · **Depends on:** M02, M11.
 
-**Scope:** Build on M02's H₂ chemistry and independent cold-core endpoint. Trace compression and net cooling, retention and gas binding, high-density chemistry and opacity, the dissociation of H₂ and subsequent formation of a hydrostatic protostellar seed. Treat accretion, angular momentum, radiation/feedback and the onset of sustained hydrogen fusion as subsequent evolution. Compare sheet-, filament- and minihalo-fed histories under shared physical criteria; geometry alone does not establish the outcome. Use analytical balances, published rate and opacity inputs, and simplified models where their assumptions apply.
+**Question:** Which neutral or partially ionized metal-free H/He histories cool enough, and fast enough, to lose significant thermal support while gas is still present?
 
-**Acceptance:** Produce an evidence map and a reproducible set of limiting estimates or reduced trajectories with uncertainties and failure cases. Specify what each stage can actually demonstrate: transient cold gas, persistent bound core, hydrostatic protostar, or sustained hydrogen burning. Record which claims follow from physical balances and which depend on detailed radiative hydrodynamics or stellar-evolution models. Treat gas-core and sink-particle labels as distinct evidence. Use [Omukai & Nishi (1998)](https://arxiv.org/abs/astro-ph/9811308) and [Omukai & Palla (2003)](https://arxiv.org/abs/astro-ph/0302345) as primary model examples, not observational ground truth.
+**Acceptance:** Compare net radiative cooling against compression and shock heating, with H₂ abundance evolved rather than fixed in the main calculation. Test dependence on residual ionization, density/temperature histories, dissociating radiation, shielding, and the CMB temperature where relevant. Evaluate HD only in its plausible regime. Benchmark adopted rate fits and their validity limits; report time to a declared cold molecular state and distinguish that from self-binding. Include a cooling failure and a short-residence control. Hand off thermal histories and uncertainties to M13.
 
-### M13 - Test patch-to-core predictions across simulation assumptions
+### M13 - Distinguish a persistent bound core from cold or confined gas
 
-**Stage:** STG-03 · **Status:** Blocked pending M12 and qualified first-core data.
+**Stage:** STG-03 · **Status:** Planned · **Depends on:** M11, M12. This is the new binding milestone; the former simulation milestone M13 moved to M16.
 
-**Scope:** Predeclare early candidate and late outcome windows. Detect late cores independently of the early geometry scores, trace gas association over time, and compare sheets, filaments, knots and other pathways with the same independent core labels. Audit resolution, cadence, gas chemistry and radiative inputs, sampling/selection, and whether sink criteria already use convergence. Prefer controlled variants or independent simulation suites where genuinely comparable; different suites alone do not isolate a cause. No additional data request or outreach is implied by this milestone.
+**Question:** When can a cooled condensation retain its own gas and continue contracting after inflow weakens? Which apparent condensations rely on a host potential or pressure for confinement?
 
-**Acceptance:** Reapply the M05 qualification gate to actual same-region output sequences, including nondetections and unresolved or ambiguous cases. Use independent regions for evaluation. Label each result as supported across tested assumptions, conditional on the tested model, or unassessable. State explicitly what is unresolved if resolution, radiation/chemistry/feedback variants, or independent gas-only core labels are missing. Report 0, 1 or multiple cores and failure/indeterminate rates. A simulation result tests a prediction under specified assumptions; it is not direct evidence that stars formed this way in nature.
+**Acceptance:** Compare thermal energy, relative motions including rotation and turbulence, gas self-gravity, and any surface, host or tidal terms. Keep gas-self-binding and external confinement separate. Test sensitivity to boundary, resolution, mass exchange and tracking interval. Require consistent binding and persistence, not an instantaneous density/velocity or negative-energy flag alone. Exercise unbound cold flow, transient compression, and bound compact cases alongside sheet-fed and filament-fed cases. Hand off a reproducible bound-core protocol and trajectories to M14 and M16.
+
+### M14 - Follow a bound primordial core to a hydrostatic protostar
+
+**Stage:** STG-03 · **Status:** Planned · **Depends on:** M13.
+
+**Question:** What evidence distinguishes runaway gas contraction from a central object supported by pressure?
+
+**Acceptance:** Track the high-density equation of state and the ordering of chemistry and radiative transfer: three-body molecular formation, opacity and photon escape, H₂ dissociation, then the possible development of a hydrostatic protostellar seed. Document which regimes a reduced model can span and compare with a primary radiative-hydrodynamic model such as [Omukai & Nishi (1998)](https://arxiv.org/abs/astro-ph/9811308). Specify quantitative diagnostics for a pressure-supported centre, and flag unresolved collapse or sink-only outputs instead of labeling them protostars. Report dependence on angular momentum and assumed accretion as limitations or controlled variants. Hand off seed properties and uncertainty ranges to M15.
+
+### M15 - Test when accretion leads to sustained hydrogen burning
+
+**Stage:** STG-03 · **Status:** Planned · **Depends on:** M14.
+
+**Question:** Under which accretion and thermal histories does a primordial protostar reach sustained central hydrogen fusion, and what can limit growth before it does?
+
+**Acceptance:** Compare accretion and thermal-adjustment time scales using declared histories and appropriate metal-free stellar-structure references such as [Omukai & Palla (2003)](https://arxiv.org/abs/astro-ph/0302345). Distinguish luminosity powered by accretion or contraction, transient nuclear burning, and sustained hydrogen burning supported by the stellar structure/energy budget. State limitations from feedback and stellar microphysics. Deliver the final evidence map from cold gas to a star, including ambiguous outcomes. A model's star label does not turn a gas-core count into a measured stellar abundance.
+
+## STG-04 milestones
+
+### M16 - Test patch-to-core predictions across simulation assumptions
+
+**Stage:** STG-04 · **Status:** Blocked pending the Stage 3 handoff and qualified first-core data. Formerly planned as M13 in Stage 3.
+
+**Scope:** Predeclare early candidate and late outcome windows. Find later cores independently of early geometry, motion or sink creation criteria; trace early gas to late cores across the same regions. Compare spherical Jeans, shape-aware density, nested flow and spherical-plus-nested selection at matched follow-up budgets, with common halo, tide and streaming controls. Preserve the M11 Jeans-missed example (early aperture about 0.40 of its spherical Jeans mass) as a separate hypothesis, not a rate estimate. Keep standard ΛCDM as the baseline; if suitable controlled model variants exist, compare changes in initial small-scale power at matched phases separately from changes in gas pressure/thermal history or measurement windows. Keep cores, protostars and sustained hydrogen-burning stars as distinct evidentiary claims.
+
+**Acceptance:** Reapply the M05 data gate to actual same-region sequences with independent evaluation regions. Report distinct cooled and persistently gas-bound outcome counts, incremental recovery and follow-up costs, false positives, null outcomes and unassessable cases. Audit resolution, cadence, chemistry, radiation, feedback and sink rules; label conclusions as supported across tested assumptions, conditional on the tested model, or unassessable. Treat simulations as tests, not observational facts. No data request, outreach or transfer is implied by this plan.

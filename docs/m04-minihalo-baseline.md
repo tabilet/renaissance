@@ -14,7 +14,7 @@ Use this picture as a comparison, not a condition for entering the patch sample.
 
 The question is whether early gas velocities add useful information to an already informative conventional baseline. A peak, halo, compressed gas patch and a later self-bound core are separate objects. A halo can confine cold gas whose gas self-gravity alone is insufficient; record that separately rather than defining gas collapse by membership. [Ludlow & Porciani (2011)](https://arxiv.org/abs/1011.2493) show that some dark matter haloes arise away from comparable-scale initial matter peaks, with stronger tidal compression on average. This is a precedent for the *matter* comparison, not evidence that real low-contrast gas makes first stars. Streaming and Lyman–Werner fits such as [Kulkarni et al. (2021)](https://arxiv.org/abs/2010.04169) are conditional on their setup and halo definition. Use an in-range fit as a sensitivity baseline after reconciling units and convention, rather than a universal mass cut.
 
-## Common comparison rows for M05 and STG-03
+## Common comparison rows for M05 and STG-04
 
 Construct an early sampling grid or otherwise declared coverage frame independently of density peaks, the halo catalogue, M01 detections and later outcomes. Use identical aperture centers, radii, epochs, eligible volume, masks, resolution requirements, and lead times in every predictor arm. Specify the scale set before outcome testing, guided by the neutral-gas pressure/thermal history rather than the size of successful patches. Document proper and comoving units, smoothing, halo mass/radius convention, boundary conditions, and resolved completeness. Retain regions outside catalogued halos and inside halos with no detected early gas inflow.
 
