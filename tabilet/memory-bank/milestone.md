@@ -1,6 +1,6 @@
 # Milestones
 
-STG-02 is current. M01–M10 are complete; M11 will test physical fragmentation and retention. Stage 3 begins with a physics study (M12); the M05 data no-go still applies to the later comparison (M13). The project retains five stages.
+STG-02 is complete through M11. Stage 3 begins with the planned physics study (M12); the M05 data no-go still applies to the later comparison (M13). The project retains five stages.
 
 ## STG-01 milestones
 
@@ -98,13 +98,15 @@ STG-02 is current. M01–M10 are complete; M11 will test physical fragmentation 
 
 ### M11 - Test when a sheet-fed filament or knot can fragment
 
-**Stage:** STG-02 · **Status:** Planned · **Depends on:** M02, M03, M09, M10.
+**Stage:** STG-02 · **Status:** [Complete](status-M11.md) · **Depends on:** M02, M03, M09, M10.
 
 **Question:** Which combination of mass supply, cooling, gravity and retention allows a candidate filament or knot to grow into a cold, bound gas core?
 
 **Scope:** Use analytical limits and controlled reduced models to compare sheet surface density, filament mass per unit length, transverse support, along-spine perturbations and the knot's gas binding. Compare instability growth, net cooling (including H₂), free-fall, advection/residence, and the measured lifetime. Keep the upstream filtering length, sheet thickness, filament width, and knot spacing separate. Use the isothermal infinite sheet/cylinder only as limiting cases; test finite size, ongoing accretion, rotation or shear, and external confinement separately. Allow prompt collapse, transport without retention, fragmentation outside a parent sheet, and no collapse.
 
 **Acceptance:** Recover the sheet and cylinder limiting cases under their assumptions, then sweep physically motivated inputs rather than selecting a single patch size. Report where a candidate fails, remains indeterminate, or plausibly reaches a cold, retained and gas-self-bound state. Separate gas self-gravity from host confinement. Make the outcome independent of the M10 flow score. A favorable balance suggests a core pathway to test; it does not demonstrate protostar formation or a stellar rate.
+
+**Evidence:** [Fragmentation limits and paired spherical comparison](../../docs/m11-fragmentation-comparison.md).
 
 ## STG-03 milestones
 

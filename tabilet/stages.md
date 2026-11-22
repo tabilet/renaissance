@@ -1,6 +1,6 @@
 # Renaissance Research Stages
 
-**Current stage.** STG-02, nested-structure extension. M06–M10 are complete; M11 is planned.
+**Current stage.** STG-02 is complete through M11. STG-03 begins with M12 (planned). The data gate still blocks M13.
 
 ## STG-01 - Literature review and data feasibility
 
@@ -8,7 +8,7 @@ Develop and test an early gas-patch definition on synthetic fields, review primo
 
 ## STG-02 - Linear baseline and nested structures in neutral primordial gas
 
-Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones). M06–M09 are complete. M08 supports retaining baryon perturbation gravity. M09 establishes the matched aperture, proper strain and full-density controls without claiming a cosmological sheet count. M10 completed the blinded synthetic comparison of filaments within sheets and knots within those filaments. The flow detector improved precision, with no additional true high-contrast objects on that holdout. M11 tests whether selected structures have time and physical conditions to fragment in controlled models. The hierarchy describes a candidate pathway; it does not require every first-star progenitor to pass through it.
+Evolve coupled baryon and cold dark matter perturbations with the thermal history of predominantly neutral hydrogen and helium, including residual Compton coupling. Calculate the linear gas density contrast versus scale and redshift, and verify the flow diagnostics on fields with known answers. Keep the later photoionized gas regime separate. [Stage 2 milestone plan](memory-bank/milestone.md#stg-02-milestones). M06–M11 are complete. M08 supports retaining baryon perturbation gravity. M09 establishes the matched aperture, proper strain and full-density controls without claiming a cosmological sheet count. M10 completed the blinded synthetic comparison of filaments within sheets and knots within those filaments. The flow detector improved precision, with no additional true high-contrast objects on that holdout. M11 completed the fragmentation limits and matched comparison with spherical Jeans selection. The nested route captured one different qualifying case but did not improve yield in the controlled comparison. The hierarchy describes a candidate pathway; it does not require every first-star progenitor to pass through it.
 
 ## STG-03 - Study primordial star formation, then test the patch hypothesis
 
