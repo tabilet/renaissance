@@ -1,0 +1,505 @@
+{
+  "definition": "Instantaneous balance in neutral homogeneous gas vs matched pressure response; neither is a sheet thickness, fragment spacing or clump size.",
+  "neutral_mu": 1.225114854517611,
+  "rho_m_definition": "physical mean baryon + CDM mass density",
+  "jeans_definition": "k_J (comoving) = a sqrt(4 pi G rho_m)/c_s; wavelength = 2 pi/k_J",
+  "post_match_definition": "Baryon pressure acceleration disabled after fixed matching epoch; both gravity sources, expansion, thermal forcing, and all five initial fields unchanged. k_pressure_since_match fits only accumulated post-match pressure; it excludes pre-match memory.",
+  "history_references": [
+    "https://adsabs.harvard.edu/pdf/1998MNRAS.296...44G",
+    "https://doi.org/10.1111/j.1365-2966.2007.11636.x"
+  ],
+  "max_pressure_off_control_vs_tight_error_over_tight_channel_row_peak": {
+    "200": 2.608799489621697e-07,
+    "150": 4.771772519787258e-07
+  },
+  "k_mpc": [
+    1.0,
+    10.0,
+    29.663488391777314,
+    100.0,
+    296.63488391777315,
+    800.0
+  ],
+  "rtol": 2e-10,
+  "snapshots": {
+    "200": {
+      "T_b_K": 466.29847028870324,
+      "x_e": 0.00033689701773874934,
+      "jeans_adiabatic": {
+        "k_J_mpc": 286.3439008247854,
+        "lambda_J_ckpc": 21.942794273185108,
+        "lambda_J_proper_pc": 109.1681307123637,
+        "sound_speed_km_s": 2.2882881726650317
+      },
+      "jeans_isothermal": {
+        "k_J_mpc": 369.66838639415397,
+        "lambda_J_ckpc": 16.996815357860285,
+        "lambda_J_proper_pc": 84.56127043711584,
+        "sound_speed_km_s": 1.772500396811014
+      },
+      "CAMB_delta_b_over_delta_c": [
+        0.5121303382673389,
+        0.5122956627154482,
+        0.5115899139973085,
+        0.5028457701807484,
+        0.4337783833996311,
+        0.15996738550533274
+      ],
+      "CAMB_Theta_b_over_Theta_c": [
+        0.8905906117244982,
+        0.8906323600465501,
+        0.8885749016254888,
+        0.8641472329871037,
+        0.6778674292050093,
+        0.1175682115432436
+      ],
+      "post_match_200": {
+        "pressure_on_over_off_delta_b": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pressure_on_over_off_Theta_b": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.5121303382673389,
+          0.5122956627154482,
+          0.5115899139973085,
+          0.5028457701807484,
+          0.4337783833996311,
+          0.15996738550533274
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 0.0,
+            "k_pressure_since_match_mpc": null,
+            "rms_absolute_fit_residual": 0.0,
+            "max_absolute_attenuation": 0.0
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 0.0,
+            "k_pressure_since_match_mpc": null,
+            "rms_absolute_fit_residual": 0.0,
+            "max_absolute_attenuation": 0.0
+          }
+        ]
+      }
+    },
+    "100": {
+      "T_b_K": 167.6097722636544,
+      "x_e": 0.0002722130198753778,
+      "jeans_adiabatic": {
+        "k_J_mpc": 338.5578768924478,
+        "lambda_J_ckpc": 18.55867411755897,
+        "lambda_J_proper_pc": 183.74924868870266,
+        "sound_speed_km_s": 1.3719187401365067
+      },
+      "jeans_isothermal": {
+        "k_J_mpc": 437.07633964393034,
+        "lambda_J_ckpc": 14.375487156999302,
+        "lambda_J_proper_pc": 142.3315560098941,
+        "sound_speed_km_s": 1.0626836865797105
+      },
+      "CAMB_delta_b_over_delta_c": [
+        0.710760273411003,
+        0.7107641626771433,
+        0.709083432357912,
+        0.6892797680827442,
+        0.5431223906454419,
+        0.157119533808409
+      ],
+      "CAMB_Theta_b_over_Theta_c": [
+        0.9599542381222018,
+        0.9596632123953938,
+        0.9564826068205623,
+        0.9198691601472365,
+        0.6634496312845408,
+        0.19617966633882078
+      ],
+      "post_match_200": {
+        "pressure_on_over_off_delta_b": [
+          0.9999986900813481,
+          0.9998695496934913,
+          0.9988528044964515,
+          0.9870479722049235,
+          0.8925123580104954,
+          0.5252732059532865
+        ],
+        "pressure_on_over_off_Theta_b": [
+          0.9999966940873591,
+          0.9996705333977026,
+          0.9971046458355972,
+          0.9675892759167036,
+          0.7503858715376259,
+          0.2925152140320097
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.7108153902784506,
+          0.7109102016718777,
+          0.7099472238351211,
+          0.6983299548447818,
+          0.6082776603172048,
+          0.2988339568358257
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 1.3043385145934375e-06,
+            "k_pressure_since_match_mpc": 875.5981611416887,
+            "rms_absolute_fit_residual": 1.5456227713088146e-08,
+            "max_absolute_attenuation": 0.00046871738823128783
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 1.3039815452251594e-06,
+            "k_pressure_since_match_mpc": 875.7180019229147,
+            "rms_absolute_fit_residual": 8.725885682623659e-08,
+            "max_absolute_attenuation": 0.0011471955035484704
+          }
+        ]
+      },
+      "post_match_150": {
+        "pressure_on_over_off_delta_b": [
+          0.9999994320104433,
+          0.9999431621132754,
+          0.9994999904335283,
+          0.9943343998471919,
+          0.9515100075393651,
+          0.7381339415974099
+        ],
+        "pressure_on_over_off_Theta_b": [
+          0.9999976832327276,
+          0.999767846258173,
+          0.9979585361505178,
+          0.9769899832729599,
+          0.8129186766724804,
+          0.38378639377793705
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.7107744210641737,
+          0.7108180767870202,
+          0.7094511619935784,
+          0.6932136238464482,
+          0.570772941591597,
+          0.2128477452298932
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 5.683537260073789e-07,
+            "k_pressure_since_match_mpc": 1326.449267549775,
+            "rms_absolute_fit_residual": 2.3594491087414262e-09,
+            "max_absolute_attenuation": 0.00020424944061891992
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 5.682878034764317e-07,
+            "k_pressure_since_match_mpc": 1326.5262007134063,
+            "rms_absolute_fit_residual": 1.6491937237218333e-08,
+            "max_absolute_attenuation": 0.0005000095664716708
+          }
+        ]
+      }
+    },
+    "20": {
+      "T_b_K": 9.306697858126212,
+      "x_e": 0.00021151887281036422,
+      "jeans_adiabatic": {
+        "k_J_mpc": 655.1394377197339,
+        "lambda_J_ckpc": 9.590607656056736,
+        "lambda_J_proper_pc": 456.6956026693683,
+        "sound_speed_km_s": 0.3232782808402346
+      },
+      "jeans_isothermal": {
+        "k_J_mpc": 845.7813772440736,
+        "lambda_J_ckpc": 7.428852746383418,
+        "lambda_J_proper_pc": 353.75489268492464,
+        "sound_speed_km_s": 0.25041027957695855
+      },
+      "CAMB_delta_b_over_delta_c": [
+        0.9276790996098757,
+        0.9274107527852604,
+        0.9247157425042635,
+        0.8939188562576849,
+        0.6876184913161711,
+        0.28865530759394303
+      ],
+      "CAMB_Theta_b_over_Theta_c": [
+        0.9961269963959356,
+        0.9958335771731733,
+        0.9934408204913021,
+        0.9663158811886543,
+        0.7896693730684828,
+        0.4247124291384566
+      ],
+      "post_match_200": {
+        "pressure_on_over_off_delta_b": [
+          0.999996543705442,
+          0.9996549389367165,
+          0.9969705191110192,
+          0.9664623109944357,
+          0.7623224113258614,
+          0.3640213438418299
+        ],
+        "pressure_on_over_off_Theta_b": [
+          0.9999964902211494,
+          0.9996491667295266,
+          0.9969215634976653,
+          0.9661430512776847,
+          0.7710633249750468,
+          0.404592848617417
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.9277352322445035,
+          0.9277602745552118,
+          0.9273720011448313,
+          0.9227131382618714,
+          0.8864122763424149,
+          0.7625200403261333
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 3.449072637268093e-06,
+            "k_pressure_since_match_mpc": 538.4542753897964,
+            "rms_absolute_fit_residual": 1.4363356612916682e-07,
+            "max_absolute_attenuation": 0.001239163728718018
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 3.4453795313769653e-06,
+            "k_pressure_since_match_mpc": 538.7427829455894,
+            "rms_absolute_fit_residual": 9.141464842085356e-07,
+            "max_absolute_attenuation": 0.0030294808889808067
+          }
+        ]
+      },
+      "post_match_150": {
+        "pressure_on_over_off_delta_b": [
+          0.9999969726135088,
+          0.9996969664803756,
+          0.9973389604475088,
+          0.9704784017396049,
+          0.787568151302382,
+          0.3991482287490172
+        ],
+        "pressure_on_over_off_Theta_b": [
+          0.9999966987364162,
+          0.9996692211912086,
+          0.99709725460573,
+          0.9680469899549178,
+          0.7826517239272212,
+          0.4198470674317201
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.9277105741405542,
+          0.9277038617998606,
+          0.9270652085606375,
+          0.9195341986928596,
+          0.8626144858479603,
+          0.7044020910409217
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 3.0291307348251823e-06,
+            "k_pressure_since_match_mpc": 574.5674132632587,
+            "rms_absolute_fit_residual": 1.1252948200186685e-07,
+            "max_absolute_attenuation": 0.0010883211526777625
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 3.026172925426987e-06,
+            "k_pressure_since_match_mpc": 574.8481384353385,
+            "rms_absolute_fit_residual": 7.341030149745611e-07,
+            "max_absolute_attenuation": 0.0026610395524911956
+          }
+        ]
+      }
+    },
+    "10": {
+      "T_b_K": 2.6017386913696496,
+      "x_e": 0.00019843338287293933,
+      "jeans_adiabatic": {
+        "k_J_mpc": 896.7810209114755,
+        "lambda_J_ckpc": 7.0063763178144045,
+        "lambda_J_proper_pc": 636.9433016194913,
+        "sound_speed_km_s": 0.170926955941911
+      },
+      "jeans_isothermal": {
+        "k_J_mpc": 1157.7393197283432,
+        "lambda_J_ckpc": 5.427115759231447,
+        "lambda_J_proper_pc": 493.37415993013155,
+        "sound_speed_km_s": 0.13239945075619008
+      },
+      "CAMB_delta_b_over_delta_c": [
+        0.9607207664320173,
+        0.9604641828912512,
+        0.9581117394018431,
+        0.9312986675650342,
+        0.7525145620870832,
+        0.37991994727337974
+      ],
+      "CAMB_Theta_b_over_Theta_c": [
+        0.9985272693934555,
+        0.9983251834977999,
+        0.9967045372756622,
+        0.9783061805004674,
+        0.8560246076733761,
+        0.5460348880350226
+      ],
+      "post_match_200": {
+        "pressure_on_over_off_delta_b": [
+          0.9999967313311742,
+          0.9996729412633403,
+          0.9971293226434701,
+          0.9683223026178549,
+          0.7803642093841635,
+          0.4110637483808526
+        ],
+        "pressure_on_over_off_Theta_b": [
+          0.9999972416437185,
+          0.9997252549449226,
+          0.9975892964275455,
+          0.9734851867002555,
+          0.8196730853054852,
+          0.49251097159395285
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.9607578770271669,
+          0.9607716625268802,
+          0.9605448135993059,
+          0.9578240100212284,
+          0.9365828963760144,
+          0.8637871789691802
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 3.2689833045542966e-06,
+            "k_pressure_since_match_mpc": 553.0872521423285,
+            "rms_absolute_fit_residual": 1.4983433225072017e-07,
+            "max_absolute_attenuation": 0.0011744238057982415
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 3.265064811722166e-06,
+            "k_pressure_since_match_mpc": 553.4190401310042,
+            "rms_absolute_fit_residual": 9.718875070677574e-07,
+            "max_absolute_attenuation": 0.002870677356529905
+          }
+        ]
+      },
+      "post_match_150": {
+        "pressure_on_over_off_delta_b": [
+          0.9999970320575834,
+          0.9997027384164276,
+          0.9973905419308265,
+          0.9711662046994823,
+          0.7981964669766095,
+          0.43623086328156974
+        ],
+        "pressure_on_over_off_Theta_b": [
+          0.9999974114291716,
+          0.9997406473892947,
+          0.9977241387243826,
+          0.9749552206282909,
+          0.8290519948424342,
+          0.5064204784862113
+        ],
+        "pressure_off_delta_b_over_delta_c": [
+          0.9607429168854845,
+          0.9607373869030501,
+          0.9603582649556941,
+          0.955889333298048,
+          0.9220181581422084,
+          0.8276161564043669
+        ],
+        "low_k_fit": [
+          {
+            "k_band_mpc": [
+              5.0,
+              20.0
+            ],
+            "sample_count": 21,
+            "coefficient_mpc2": 2.9712370966735076e-06,
+            "k_pressure_since_match_mpc": 580.1380430637522,
+            "rms_absolute_fit_residual": 1.2880351410950283e-07,
+            "max_absolute_attenuation": 0.001067472706940742
+          },
+          {
+            "k_band_mpc": [
+              10.0,
+              30.0
+            ],
+            "sample_count": 18,
+            "coefficient_mpc2": 2.9678456869358047e-06,
+            "k_pressure_since_match_mpc": 580.4694154238157,
+            "rms_absolute_fit_residual": 8.418319687907874e-07,
+            "max_absolute_attenuation": 0.0026094580691734537
+          }
+        ]
+      }
+    }
+  },
+  "M07_archive_sha256": "c922b49165123e7db17551e12d4ce54ae72c768a30a71801def4bd7e409d71bc"
+}

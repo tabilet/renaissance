@@ -78,6 +78,8 @@ STG-02 is current. M01–M05 are complete. M05 recorded a data no-go for the fir
 
 ### M09 - Establish the linear limits and hand off the full-density control
 
-**Stage:** STG-02 · **Status:** Planned · **Depends on:** M07–M08.
+**Stage:** STG-02 · **Status:** [Complete](status-M09.md) · **Depends on:** M07–M08.
 
-**Acceptance:** Report linear validity and proper contraction under declared scales/thresholds. Build the full-volume density-to-flow null before any real-space selection. Deliver the reproducible controls and their limitations for Stage 3; leave the independent first-core data gate intact.
+**Acceptance:** Report linear validity and proper contraction under declared scales/thresholds. Build the full-volume density-to-flow null before any real-space selection. Compare spherical and sheet-aligned aperture contrasts on matched synthetic cases, and measure Jeans and pressure-history diagnostics. Deliver the reproducible controls and their limitations for Stage 3; leave the independent first-core data gate intact.
+
+**Evidence:** [Patch boundaries and linear limits](../../docs/m09-linear-boundaries.md).

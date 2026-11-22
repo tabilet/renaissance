@@ -1,0 +1,403 @@
+{
+  "cap_boundary_ellipsoid_parametric_cosine": 0.8,
+  "cap_comparison": "same parametric cuts; different physical areas and normals",
+  "controls": {
+    "compact_affine_reference": {
+      "inward_high_cap_per_background_mass_H": 0.09999999999999998,
+      "inward_low_cap_per_background_mass_H": 0.09999999999999998,
+      "inward_net_per_background_mass_H": 1.0,
+      "mass_excess_over_nominal": 2.220446049250313e-16,
+      "mean_density_over_background": 1.0000000000000002,
+      "proper_or_selected_strain_eigenvalues_over_H": [
+        -0.3333333333333333,
+        -0.3333333333333333,
+        -0.3333333333333333
+      ],
+      "two_sided_cap_inflow": true,
+      "volume_divergence_over_H": -1.0
+    },
+    "one_axis_affine_matched_trace": {
+      "inward_high_cap_per_background_mass_H": 0.24399999999999994,
+      "inward_low_cap_per_background_mass_H": 0.24399999999999994,
+      "inward_net_per_background_mass_H": 1.0000000000000009,
+      "mass_excess_over_nominal": 2.220446049250313e-16,
+      "mean_density_over_background": 1.0000000000000002,
+      "proper_or_selected_strain_eigenvalues_over_H": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "two_sided_cap_inflow": true,
+      "volume_divergence_over_H": -1.0
+    },
+    "throughflow_fixed_pattern": {
+      "inward_high_cap_per_background_mass_H": -0.5399999999999999,
+      "inward_low_cap_per_background_mass_H": 0.5399999999999998,
+      "inward_net_per_background_mass_H": -1.1102230246251565e-16,
+      "mass_excess_over_nominal": 2.220446049250313e-16,
+      "mean_density_over_background": 1.0000000000000002,
+      "proper_or_selected_strain_eigenvalues_over_H": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "two_sided_cap_inflow": false,
+      "volume_divergence_over_H": 0.0
+    },
+    "throughflow_translating_pattern": {
+      "inward_high_cap_per_background_mass_H": -0.0,
+      "inward_low_cap_per_background_mass_H": -0.0,
+      "inward_net_per_background_mass_H": -0.0,
+      "mass_excess_over_nominal": 2.220446049250313e-16,
+      "mean_density_over_background": 1.0000000000000002,
+      "proper_or_selected_strain_eigenvalues_over_H": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "two_sided_cap_inflow": false,
+      "volume_divergence_over_H": 0.0
+    }
+  },
+  "flux_sign": "positive inward through instantaneous boundary",
+  "nominal_mass_convention": "mean total matter times comoving aperture volume, not actual enclosed mass",
+  "planar_first_crossing_z": 1.0,
+  "planar_wavelength_comoving_mpc": 0.25,
+  "planar_z": 2.0,
+  "quadrature_order": 32,
+  "redshift_caveat": "EdS z=2 is a diagnostic epoch, not a first-star model",
+  "rho_m0_msun_per_comoving_mpc3": 39521215684.8,
+  "scales": [
+    {
+      "nominal_total_matter_mass_msun": 100000.0,
+      "shapes": {
+        "oblate_aligned": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 1.3582739422422936,
+            "inward_low_cap_per_background_mass_H": 1.3582739422422936,
+            "inward_net_per_background_mass_H": 5.681100816346361,
+            "mass_excess_over_nominal": 1.9633369096301507,
+            "mean_density_over_background": 2.9633369096301507,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": 0.5011813256474192,
+            "inward_low_cap_per_background_mass_H": 0.5011813256474192,
+            "inward_net_per_background_mass_H": -3.1388123452646193,
+            "mass_excess_over_nominal": 1.9633369096301507,
+            "mean_density_over_background": 2.9633369096301507,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.01341880048229334,
+            0.01341880048229334,
+            0.0033547001205733356
+          ]
+        },
+        "oblate_misaligned": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 0.13428500072507657,
+            "inward_low_cap_per_background_mass_H": 0.13428500072507657,
+            "inward_net_per_background_mass_H": 3.4809545195880967,
+            "mass_excess_over_nominal": 1.6230931910590667,
+            "mean_density_over_background": 2.6230931910590667,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": -0.6994808699641679,
+            "inward_low_cap_per_background_mass_H": -0.6994808699641678,
+            "inward_net_per_background_mass_H": -3.8894087333663863,
+            "mass_excess_over_nominal": 1.6230931910590667,
+            "mean_density_over_background": 2.6230931910590667,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": false,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.01341880048229334,
+            0.01341880048229334,
+            0.0033547001205733356
+          ]
+        },
+        "sphere": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 1.0042138087042136,
+            "inward_low_cap_per_background_mass_H": 1.0042138087042132,
+            "inward_net_per_background_mass_H": 4.538850258556023,
+            "mass_excess_over_nominal": 1.8087878548641299,
+            "mean_density_over_background": 2.80878785486413,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": 0.2955048558455305,
+            "inward_low_cap_per_background_mass_H": 0.2955048558455305,
+            "inward_net_per_background_mass_H": -3.580885867585899,
+            "mass_excess_over_nominal": 1.8087878548641299,
+            "mean_density_over_background": 2.80878785486413,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.008453314595990429,
+            0.008453314595990429,
+            0.008453314595990429
+          ]
+        }
+      }
+    },
+    {
+      "nominal_total_matter_mass_msun": 1000000.0,
+      "shapes": {
+        "oblate_aligned": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 1.0910772464995986,
+            "inward_low_cap_per_background_mass_H": 1.0910772464995986,
+            "inward_net_per_background_mass_H": 4.831040432082297,
+            "mass_excess_over_nominal": 1.8521937455030768,
+            "mean_density_over_background": 2.852193745503077,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": 0.3451955490283568,
+            "inward_low_cap_per_background_mass_H": 0.3451955490283568,
+            "inward_net_per_background_mass_H": -3.4769891054053046,
+            "mass_excess_over_nominal": 1.8521937455030768,
+            "mean_density_over_background": 2.852193745503077,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.028909929257669345,
+            0.028909929257669345,
+            0.007227482314417337
+          ]
+        },
+        "oblate_misaligned": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 0.08622131563381116,
+            "inward_low_cap_per_background_mass_H": 0.08622131563381116,
+            "inward_net_per_background_mass_H": 1.684937407345622,
+            "mass_excess_over_nominal": 1.1407014827504156,
+            "mean_density_over_background": 2.1407014827504156,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": -0.6297790939198246,
+            "inward_low_cap_per_background_mass_H": -0.6297790939198246,
+            "inward_net_per_background_mass_H": -4.018399978379977,
+            "mass_excess_over_nominal": 1.1407014827504156,
+            "mean_density_over_background": 2.1407014827504156,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": false,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.028909929257669345,
+            0.028909929257669345,
+            0.007227482314417337
+          ]
+        },
+        "sphere": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 0.5210580719666353,
+            "inward_low_cap_per_background_mass_H": 0.5210580719666353,
+            "inward_net_per_background_mass_H": 2.7190572381962688,
+            "mass_excess_over_nominal": 1.4524739415240449,
+            "mean_density_over_background": 2.452473941524045,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": 0.03323311647169637,
+            "inward_low_cap_per_background_mass_H": 0.03323311647169637,
+            "inward_net_per_background_mass_H": -4.024331563725662,
+            "mass_excess_over_nominal": 1.4524739415240449,
+            "mean_density_over_background": 2.452473941524045,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.018212114211354637,
+            0.018212114211354637,
+            0.018212114211354637
+          ]
+        }
+      }
+    },
+    {
+      "nominal_total_matter_mass_msun": 10000000.0,
+      "shapes": {
+        "oblate_aligned": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 0.6160877888873698,
+            "inward_low_cap_per_background_mass_H": 0.6160877888873698,
+            "inward_net_per_background_mass_H": 3.108507031555672,
+            "mass_excess_over_nominal": 1.5444053437942027,
+            "mean_density_over_background": 2.5444053437942027,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": 0.082296492439936,
+            "inward_low_cap_per_background_mass_H": 0.08229649243993599,
+            "inward_net_per_background_mass_H": -3.9665162326183734,
+            "mass_excess_over_nominal": 1.5444053437942027,
+            "mean_density_over_background": 2.5444053437942027,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.06228455447909054,
+            0.06228455447909054,
+            0.015571138619772636
+          ]
+        },
+        "oblate_misaligned": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 0.03928280508160911,
+            "inward_low_cap_per_background_mass_H": 0.03928280508160911,
+            "inward_net_per_background_mass_H": 0.5830543447426071,
+            "mass_excess_over_nominal": 0.5883694176591847,
+            "mean_density_over_background": 1.5883694176591847,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": -0.5103128831267375,
+            "inward_low_cap_per_background_mass_H": -0.5103128831267375,
+            "inward_net_per_background_mass_H": -3.4997560004427237,
+            "mass_excess_over_nominal": 0.5883694176591847,
+            "mean_density_over_background": 1.5883694176591847,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": false,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.06228455447909054,
+            0.06228455447909054,
+            0.015571138619772636
+          ]
+        },
+        "sphere": {
+          "peculiar_only": {
+            "inward_high_cap_per_background_mass_H": 0.18421062954680759,
+            "inward_low_cap_per_background_mass_H": 0.1842106295468076,
+            "inward_net_per_background_mass_H": 1.1507915140283707,
+            "mass_excess_over_nominal": 0.9180031133887601,
+            "mean_density_over_background": 1.91800311338876,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -1.9999999943151074,
+              0.0,
+              0.0
+            ],
+            "two_sided_cap_inflow": true,
+            "volume_divergence_over_H": -1.9999999943151074
+          },
+          "proper": {
+            "inward_high_cap_per_background_mass_H": -0.11985162668129566,
+            "inward_low_cap_per_background_mass_H": -0.11985162668129565,
+            "inward_net_per_background_mass_H": -3.87087541617523,
+            "mass_excess_over_nominal": 0.9180031133887601,
+            "mean_density_over_background": 1.91800311338876,
+            "proper_or_selected_strain_eigenvalues_over_H": [
+              -0.9999999943151074,
+              1.0,
+              1.0
+            ],
+            "two_sided_cap_inflow": false,
+            "volume_divergence_over_H": 1.0000000056848926
+          },
+          "semiaxes_comoving_mpc": [
+            0.03923681063576509,
+            0.03923681063576509,
+            0.03923681063576509
+          ]
+        }
+      }
+    }
+  ],
+  "scope": "prescribed pressureless/synthetic fields, no detection, count, or core labels"
+}

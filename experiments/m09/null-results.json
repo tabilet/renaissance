@@ -1,0 +1,716 @@
+{
+  "10.0": {
+    "z": 10.0,
+    "a": 0.09090909090909091,
+    "H_km_s_mpc": 1380.0674100686283,
+    "n": 48,
+    "box_mpc": 1.0,
+    "configured_k_support_mpc": [
+      1.0,
+      800.0
+    ],
+    "fft_k_support_mpc": [
+      6.283185307179586,
+      250.30431226432202
+    ],
+    "accepted_signed_vector_modes": 103822,
+    "k_zero_and_even_cartesian_nyquists": "excluded",
+    "regime": "Linear transfer-generated synthetic control only. This fixture does not determine validity of real evolved perturbations or identify patches.",
+    "phase": "One shared curvature realization per seed; across z reuse each seed.",
+    "matter": {
+      "omega_b_h2": 0.0224,
+      "omega_c_h2": 0.12
+    },
+    "primordial": {
+      "A_s": 2.1e-09,
+      "n_s": 0.965,
+      "pivot_mpc": 0.05
+    },
+    "runs": [
+      {
+        "seed": 171,
+        "density_rms": 0.9339382405041561,
+        "theta_b_rms": 0.9188840179872491,
+        "physical_speed_rms_km_s": 5.937020275179122,
+        "mode_accounting": {
+          "reconstruction_modes": 103822,
+          "density_transfer_floor": 1.5567301279249206e-08,
+          "flow_transfer_floor": 1.45004408041405e-08,
+          "density_null_flow_nonnull_modes": 0,
+          "density_null_flow_null_modes": 0
+        },
+        "full_volume": {
+          "Theta_b_fourier": {
+            "signed_min": -3.637978807091713e-12,
+            "signed_max": 7.275957614183426e-12,
+            "signed_imaginary_min": -7.275957614183426e-12,
+            "signed_imaginary_max": 5.4569682106375694e-12,
+            "rms": 2.0604723880662216e-13,
+            "rms_reference": 315.3840419100998,
+            "rms_over_reference": 6.533217012462409e-16,
+            "max_abs": 8.134767913360665e-12
+          },
+          "Theta_b_real": {
+            "signed_min": -3.552713678800501e-15,
+            "signed_max": 3.552713678800501e-15,
+            "rms": 6.133517508708286e-16,
+            "rms_reference": 0.9188840179872491,
+            "rms_over_reference": 6.674963748029185e-16,
+            "max_abs": 3.552713678800501e-15
+          },
+          "velocity_km_s": {
+            "signed_min": -8.881784197001252e-15,
+            "signed_max": 1.0658141036401503e-14,
+            "rms": 1.832113131539156e-15,
+            "rms_reference": 3.4277402540589317,
+            "rms_over_reference": 5.344959056829565e-16,
+            "max_abs": 1.0658141036401503e-14
+          },
+          "proper_strain_km_s_mpc": {
+            "signed_min": -2.7284841053187847e-12,
+            "signed_max": 2.2737367544323206e-12,
+            "rms": 2.877242466801451e-13,
+            "rms_reference": 901.9664497903486,
+            "rms_over_reference": 3.189966176092505e-16,
+            "max_abs": 2.7284841053187847e-12
+          },
+          "peculiar_strain_over_H": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 2.046427245601385e-16,
+            "rms_reference": 0.30629467266241633,
+            "rms_over_reference": 6.681236822740503e-16,
+            "max_abs": 1.7763568394002505e-15
+          },
+          "trace_identity": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 4.0081769073283984e-16,
+            "rms_reference": 3.137570371882102,
+            "rms_over_reference": 1.2774779310922848e-16,
+            "max_abs": 1.7763568394002505e-15
+          }
+        },
+        "weaker_controls": {
+          "local_scalar": {
+            "Theta_b": {
+              "slope": 0.9837575079928005,
+              "signed_min": -0.06405314754467395,
+              "signed_max": 0.06581390346492745,
+              "rms": 0.014553739428505982,
+              "rms_reference": 0.9188840179872491,
+              "rms_over_reference": 0.015838494460252914,
+              "max_abs": 0.06581390346492745
+            },
+            "LOS_zz_convergence": {
+              "slope": 0.3347817374495811,
+              "signed_min": -1.2807438092882832,
+              "signed_max": 1.1749570614948064,
+              "rms": 0.28181483540619595,
+              "rms_reference": 0.420926710486408,
+              "rms_over_reference": 0.6695104596250039,
+              "max_abs": 1.2807438092882832
+            }
+          },
+          "mask_first_inside_retained_cells": {
+            "volume_fraction": 0.13225188078703703,
+            "signed_min": -0.19872776697510178,
+            "signed_max": 0.18442948449084806,
+            "rms": 0.05191032778065149,
+            "rms_reference": 0.9445780363076771,
+            "rms_over_reference": 0.0549561029214348,
+            "max_abs": 0.19872776697510178
+          },
+          "predict_first_inside_retained_cells": {
+            "signed_min": -3.1086244689504383e-15,
+            "signed_max": 2.6645352591003757e-15,
+            "rms": 6.355847294396595e-16,
+            "rms_reference": 0.9445780363076771,
+            "rms_over_reference": 6.728768878896848e-16,
+            "max_abs": 3.1086244689504383e-15
+          }
+        }
+      },
+      {
+        "seed": 367,
+        "density_rms": 0.9539529539569561,
+        "theta_b_rms": 0.9391118966349329,
+        "physical_speed_rms_km_s": 6.5874355992754925,
+        "mode_accounting": {
+          "reconstruction_modes": 103822,
+          "density_transfer_floor": 1.5567301279249206e-08,
+          "flow_transfer_floor": 1.45004408041405e-08,
+          "density_null_flow_nonnull_modes": 0,
+          "density_null_flow_null_modes": 0
+        },
+        "full_volume": {
+          "Theta_b_fourier": {
+            "signed_min": -5.4569682106375694e-12,
+            "signed_max": 4.547473508864641e-12,
+            "signed_imaginary_min": -5.4569682106375694e-12,
+            "signed_imaginary_max": 8.185452315956354e-12,
+            "rms": 2.0858792441035024e-13,
+            "rms_reference": 322.3267572063648,
+            "rms_over_reference": 6.471318925496619e-16,
+            "max_abs": 8.298360440173681e-12
+          },
+          "Theta_b_real": {
+            "signed_min": -3.1086244689504383e-15,
+            "signed_max": 3.552713678800501e-15,
+            "rms": 6.187092873466496e-16,
+            "rms_reference": 0.9391118966349329,
+            "rms_over_reference": 6.588238202110269e-16,
+            "max_abs": 3.552713678800501e-15
+          },
+          "velocity_km_s": {
+            "signed_min": -1.2434497875801753e-14,
+            "signed_max": 1.0658141036401503e-14,
+            "rms": 2.023721324408309e-15,
+            "rms_reference": 3.8032577165110295,
+            "rms_over_reference": 5.321020754451523e-16,
+            "max_abs": 1.2434497875801753e-14
+          },
+          "proper_strain_km_s_mpc": {
+            "signed_min": -2.2737367544323206e-12,
+            "signed_max": 2.2737367544323206e-12,
+            "rms": 2.892166965954349e-13,
+            "rms_reference": 906.3646524145769,
+            "rms_over_reference": 3.1909529550270384e-16,
+            "max_abs": 2.2737367544323206e-12
+          },
+          "peculiar_strain_over_H": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 2.0570488007556684e-16,
+            "rms_reference": 0.31303729887831094,
+            "rms_over_reference": 6.571257828145644e-16,
+            "max_abs": 1.7763568394002505e-15
+          },
+          "trace_identity": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 4.095411413625451e-16,
+            "rms_reference": 3.1435539051209638,
+            "rms_over_reference": 1.3027966235774982e-16,
+            "max_abs": 1.7763568394002505e-15
+          }
+        },
+        "weaker_controls": {
+          "local_scalar": {
+            "Theta_b": {
+              "slope": 0.9843223945736197,
+              "signed_min": -0.06119796409887601,
+              "signed_max": 0.06271384325920282,
+              "rms": 0.014673367731725792,
+              "rms_reference": 0.9391118966349329,
+              "rms_over_reference": 0.015624727771316762,
+              "max_abs": 0.06271384325920282
+            },
+            "LOS_zz_convergence": {
+              "slope": 0.34830549931815896,
+              "signed_min": -1.3181410858086033,
+              "signed_max": 1.2577689991787562,
+              "rms": 0.29530052148870445,
+              "rms_reference": 0.44452648641220777,
+              "rms_over_reference": 0.6643035466167326,
+              "max_abs": 1.3181410858086033
+            }
+          },
+          "mask_first_inside_retained_cells": {
+            "volume_fraction": 0.13225188078703703,
+            "signed_min": -0.2081251818346479,
+            "signed_max": 0.2241212447620362,
+            "rms": 0.05067905788705001,
+            "rms_reference": 0.9403983995972481,
+            "rms_over_reference": 0.05389105075971496,
+            "max_abs": 0.2241212447620362
+          },
+          "predict_first_inside_retained_cells": {
+            "signed_min": -2.6645352591003757e-15,
+            "signed_max": 3.552713678800501e-15,
+            "rms": 6.213897921940885e-16,
+            "rms_reference": 0.9403983995972481,
+            "rms_over_reference": 6.607729154581888e-16,
+            "max_abs": 3.552713678800501e-15
+          }
+        }
+      }
+    ]
+  },
+  "20.0": {
+    "z": 20.0,
+    "a": 0.047619047619047616,
+    "H_km_s_mpc": 3643.0928570916817,
+    "n": 48,
+    "box_mpc": 1.0,
+    "configured_k_support_mpc": [
+      1.0,
+      800.0
+    ],
+    "fft_k_support_mpc": [
+      6.283185307179586,
+      250.30431226432202
+    ],
+    "accepted_signed_vector_modes": 103822,
+    "k_zero_and_even_cartesian_nyquists": "excluded",
+    "regime": "Linear transfer-generated synthetic control only. This fixture does not determine validity of real evolved perturbations or identify patches.",
+    "phase": "One shared curvature realization per seed; across z reuse each seed.",
+    "matter": {
+      "omega_b_h2": 0.0224,
+      "omega_c_h2": 0.12
+    },
+    "primordial": {
+      "A_s": 2.1e-09,
+      "n_s": 0.965,
+      "pivot_mpc": 0.05
+    },
+    "runs": [
+      {
+        "seed": 171,
+        "density_rms": 0.4906967968083069,
+        "theta_b_rms": 0.47842518765374725,
+        "physical_speed_rms_km_s": 4.294530434920952,
+        "mode_accounting": {
+          "reconstruction_modes": 103822,
+          "density_transfer_floor": 8.229214173939648e-09,
+          "flow_transfer_floor": 7.466170614066728e-09,
+          "density_null_flow_nonnull_modes": 0,
+          "density_null_flow_null_modes": 0
+        },
+        "full_volume": {
+          "Theta_b_fourier": {
+            "signed_min": -2.0463630789890885e-12,
+            "signed_max": 4.547473508864641e-12,
+            "signed_imaginary_min": -4.092726157978177e-12,
+            "signed_imaginary_max": 2.7284841053187847e-12,
+            "rms": 1.0854277164779326e-13,
+            "rms_reference": 164.20752399671247,
+            "rms_over_reference": 6.610097333296759e-16,
+            "max_abs": 4.897778860262864e-12
+          },
+          "Theta_b_real": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 3.2206567579196834e-16,
+            "rms_reference": 0.47842518765374725,
+            "rms_over_reference": 6.731787625384354e-16,
+            "max_abs": 1.7763568394002505e-15
+          },
+          "velocity_km_s": {
+            "signed_min": -7.105427357601002e-15,
+            "signed_max": 7.105427357601002e-15,
+            "rms": 1.4638901575395554e-15,
+            "rms_reference": 2.479448302644652,
+            "rms_over_reference": 5.904096310369236e-16,
+            "max_abs": 7.105427357601002e-15
+          },
+          "proper_strain_km_s_mpc": {
+            "signed_min": -3.637978807091713e-12,
+            "signed_max": 3.183231456205249e-12,
+            "rms": 4.212664656654642e-13,
+            "rms_reference": 2182.1050560016592,
+            "rms_over_reference": 1.930550797757484e-16,
+            "max_abs": 3.637978807091713e-12
+          },
+          "peculiar_strain_over_H": {
+            "signed_min": -8.881784197001252e-16,
+            "signed_max": 8.881784197001252e-16,
+            "rms": 1.0856418877930234e-16,
+            "rms_reference": 0.15947506255124907,
+            "rms_over_reference": 6.807596563532561e-16,
+            "max_abs": 8.881784197001252e-16
+          },
+          "trace_identity": {
+            "signed_min": -1.3322676295501878e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 3.1367615354430423e-16,
+            "rms_reference": 3.0379089288820893,
+            "rms_over_reference": 1.0325396872898785e-16,
+            "max_abs": 1.7763568394002505e-15
+          }
+        },
+        "weaker_controls": {
+          "local_scalar": {
+            "Theta_b": {
+              "slope": 0.9747170572711594,
+              "signed_min": -0.049953398533153726,
+              "signed_max": 0.05132194566660654,
+              "rms": 0.011349961895052644,
+              "rms_reference": 0.47842518765374725,
+              "rms_over_reference": 0.02372358769552702,
+              "max_abs": 0.05132194566660654
+            },
+            "LOS_zz_convergence": {
+              "slope": 0.3317305795244163,
+              "signed_min": -0.6668946603703583,
+              "signed_max": 0.6125519066903312,
+              "rms": 0.1469184305023298,
+              "rms_reference": 0.21927624424130565,
+              "rms_over_reference": 0.6700152632158882,
+              "max_abs": 0.6668946603703583
+            }
+          },
+          "mask_first_inside_retained_cells": {
+            "volume_fraction": 0.13225188078703703,
+            "signed_min": -0.10821583163660475,
+            "signed_max": 0.09445483630940643,
+            "rms": 0.026896272084830346,
+            "rms_reference": 0.4919742828774435,
+            "rms_over_reference": 0.05467007732095322,
+            "max_abs": 0.10821583163660475
+          },
+          "predict_first_inside_retained_cells": {
+            "signed_min": -1.5543122344752192e-15,
+            "signed_max": 1.5543122344752192e-15,
+            "rms": 3.2903223855572864e-16,
+            "rms_reference": 0.4919742828774435,
+            "rms_over_reference": 6.687996710545425e-16,
+            "max_abs": 1.5543122344752192e-15
+          }
+        }
+      },
+      {
+        "seed": 367,
+        "density_rms": 0.5011929454789199,
+        "theta_b_rms": 0.4890759559061124,
+        "physical_speed_rms_km_s": 4.765225501189642,
+        "mode_accounting": {
+          "reconstruction_modes": 103822,
+          "density_transfer_floor": 8.229214173939648e-09,
+          "flow_transfer_floor": 7.466170614066728e-09,
+          "density_null_flow_nonnull_modes": 0,
+          "density_null_flow_null_modes": 0
+        },
+        "full_volume": {
+          "Theta_b_fourier": {
+            "signed_min": -2.7284841053187847e-12,
+            "signed_max": 2.7284841053187847e-12,
+            "signed_imaginary_min": -1.8189894035458565e-12,
+            "signed_imaginary_max": 4.547473508864641e-12,
+            "rms": 1.095648534619158e-13,
+            "rms_reference": 167.8631347975582,
+            "rms_over_reference": 6.527034872430464e-16,
+            "max_abs": 4.637531231849412e-12
+          },
+          "Theta_b_real": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 3.2607018700027206e-16,
+            "rms_reference": 0.4890759559061124,
+            "rms_over_reference": 6.667066394547262e-16,
+            "max_abs": 1.7763568394002505e-15
+          },
+          "velocity_km_s": {
+            "signed_min": -7.105427357601002e-15,
+            "signed_max": 7.105427357601002e-15,
+            "rms": 1.5444161185573762e-15,
+            "rms_reference": 2.751204225861109,
+            "rms_over_reference": 5.613600415556152e-16,
+            "max_abs": 7.105427357601002e-15
+          },
+          "proper_strain_km_s_mpc": {
+            "signed_min": -3.637978807091713e-12,
+            "signed_max": 3.637978807091713e-12,
+            "rms": 4.229173426646604e-13,
+            "rms_reference": 2185.584250092578,
+            "rms_over_reference": 1.9350310684511306e-16,
+            "max_abs": 3.637978807091713e-12
+          },
+          "peculiar_strain_over_H": {
+            "signed_min": -8.881784197001252e-16,
+            "signed_max": 9.992007221626409e-16,
+            "rms": 1.0920574509075475e-16,
+            "rms_reference": 0.16302531863537081,
+            "rms_over_reference": 6.698698460145866e-16,
+            "max_abs": 9.992007221626409e-16
+          },
+          "trace_identity": {
+            "signed_min": -8.881784197001252e-16,
+            "signed_max": 1.7763568394002505e-15,
+            "rms": 3.1511207596355403e-16,
+            "rms_reference": 3.0396044628611594,
+            "rms_over_reference": 1.0366877658382602e-16,
+            "max_abs": 1.7763568394002505e-15
+          }
+        },
+        "weaker_controls": {
+          "local_scalar": {
+            "Theta_b": {
+              "slope": 0.9755565349985194,
+              "signed_min": -0.04772389191092066,
+              "signed_max": 0.04889341614341647,
+              "rms": 0.011443740742965041,
+              "rms_reference": 0.4890759559061124,
+              "rms_over_reference": 0.02339869831008803,
+              "max_abs": 0.04889341614341647
+            },
+            "LOS_zz_convergence": {
+              "slope": 0.34527469858134086,
+              "signed_min": -0.6879429386902672,
+              "signed_max": 0.6562192263201989,
+              "rms": 0.15403529892196385,
+              "rms_reference": 0.2316741545352207,
+              "rms_over_reference": 0.6648790808408728,
+              "max_abs": 0.6879429386902672
+            }
+          },
+          "mask_first_inside_retained_cells": {
+            "volume_fraction": 0.13225188078703703,
+            "signed_min": -0.11575508158654002,
+            "signed_max": 0.12463353755154682,
+            "rms": 0.02623199227776948,
+            "rms_reference": 0.4897346022520874,
+            "rms_over_reference": 0.053563689715081124,
+            "max_abs": 0.12463353755154682
+          },
+          "predict_first_inside_retained_cells": {
+            "signed_min": -1.7763568394002505e-15,
+            "signed_max": 1.5543122344752192e-15,
+            "rms": 3.2495735423517726e-16,
+            "rms_reference": 0.4897346022520874,
+            "rms_over_reference": 6.635376645653226e-16,
+            "max_abs": 1.7763568394002505e-15
+          }
+        }
+      }
+    ]
+  },
+  "100.0": {
+    "z": 100.0,
+    "a": 0.009900990099009901,
+    "H_km_s_mpc": 38867.41349708028,
+    "n": 48,
+    "box_mpc": 1.0,
+    "configured_k_support_mpc": [
+      1.0,
+      800.0
+    ],
+    "fft_k_support_mpc": [
+      6.283185307179586,
+      250.30431226432202
+    ],
+    "accepted_signed_vector_modes": 103822,
+    "k_zero_and_even_cartesian_nyquists": "excluded",
+    "regime": "Linear transfer-generated synthetic control only. This fixture does not determine validity of real evolved perturbations or identify patches.",
+    "phase": "One shared curvature realization per seed; across z reuse each seed.",
+    "matter": {
+      "omega_b_h2": 0.0224,
+      "omega_c_h2": 0.12
+    },
+    "primordial": {
+      "A_s": 2.1e-09,
+      "n_s": 0.965,
+      "pivot_mpc": 0.05
+    },
+    "runs": [
+      {
+        "seed": 171,
+        "density_rms": 0.10402931521480333,
+        "theta_b_rms": 0.09598172542554316,
+        "physical_speed_rms_km_s": 1.9192237821581433,
+        "mode_accounting": {
+          "reconstruction_modes": 103822,
+          "density_transfer_floor": 1.792582722227383e-09,
+          "flow_transfer_floor": 1.4874696652925362e-09,
+          "density_null_flow_nonnull_modes": 0,
+          "density_null_flow_null_modes": 0
+        },
+        "full_volume": {
+          "Theta_b_fourier": {
+            "signed_min": -3.979039320256561e-13,
+            "signed_max": 7.958078640513122e-13,
+            "signed_imaginary_min": -9.094947017729282e-13,
+            "signed_imaginary_max": 5.684341886080801e-13,
+            "rms": 2.144418157726538e-14,
+            "rms_reference": 32.943335526196144,
+            "rms_over_reference": 6.509414190986589e-16,
+            "max_abs": 9.184434834456014e-13
+          },
+          "Theta_b_real": {
+            "signed_min": -3.885780586188048e-16,
+            "signed_max": 3.3306690738754696e-16,
+            "rms": 6.339815244920304e-17,
+            "rms_reference": 0.09598172542554316,
+            "rms_over_reference": 6.605231586338122e-16,
+            "max_abs": 3.885780586188048e-16
+          },
+          "velocity_km_s": {
+            "signed_min": -3.552713678800501e-15,
+            "signed_max": 3.552713678800501e-15,
+            "rms": 6.322162405583643e-16,
+            "rms_reference": 1.1080643672641357,
+            "rms_over_reference": 5.705591292673156e-16,
+            "max_abs": 3.552713678800501e-15
+          },
+          "proper_strain_km_s_mpc": {
+            "signed_min": -7.275957614183426e-12,
+            "signed_max": 7.275957614183426e-12,
+            "rms": 1.5364103132279754e-12,
+            "rms_reference": 22474.540124561958,
+            "rms_over_reference": 6.836225812464409e-17,
+            "max_abs": 7.275957614183426e-12
+          },
+          "peculiar_strain_over_H": {
+            "signed_min": -1.6653345369377348e-16,
+            "signed_max": 1.942890293094024e-16,
+            "rms": 2.1319640713245457e-17,
+            "rms_reference": 0.031993908475181056,
+            "rms_over_reference": 6.66365621749026e-16,
+            "max_abs": 1.942890293094024e-16
+          },
+          "trace_identity": {
+            "signed_min": -8.881784197001252e-16,
+            "signed_max": 8.881784197001252e-16,
+            "rms": 2.7774843632955156e-16,
+            "rms_reference": 3.0015350225535706,
+            "rms_over_reference": 9.253546410171676e-17,
+            "max_abs": 8.881784197001252e-16
+          }
+        },
+        "weaker_controls": {
+          "local_scalar": {
+            "Theta_b": {
+              "slope": 0.9220697557005328,
+              "signed_min": -0.014893074295282971,
+              "signed_max": 0.015289690090171797,
+              "rms": 0.0033773961937298377,
+              "rms_reference": 0.09598172542554316,
+              "rms_over_reference": 0.03518790872695676,
+              "max_abs": 0.015289690090171797
+            },
+            "LOS_zz_convergence": {
+              "slope": 0.3138189277881475,
+              "signed_min": -0.13370131891713083,
+              "signed_max": 0.12308833112531964,
+              "rms": 0.02951974913171747,
+              "rms_reference": 0.044013644961403586,
+              "rms_over_reference": 0.6706953981567286,
+              "max_abs": 0.13370131891713083
+            }
+          },
+          "mask_first_inside_retained_cells": {
+            "volume_fraction": 0.13225188078703703,
+            "signed_min": -0.023759297232118726,
+            "signed_max": 0.022296816993737978,
+            "rms": 0.005399183356648453,
+            "rms_reference": 0.09873100832424801,
+            "rms_over_reference": 0.05468579171111768,
+            "max_abs": 0.023759297232118726
+          },
+          "predict_first_inside_retained_cells": {
+            "signed_min": -2.7755575615628914e-16,
+            "signed_max": 3.3306690738754696e-16,
+            "rms": 6.553599120358545e-17,
+            "rms_reference": 0.09873100832424801,
+            "rms_over_reference": 6.637832664319102e-16,
+            "max_abs": 3.3306690738754696e-16
+          }
+        }
+      },
+      {
+        "seed": 367,
+        "density_rms": 0.10623592478585772,
+        "theta_b_rms": 0.09813998410396695,
+        "physical_speed_rms_km_s": 2.129652727946497,
+        "mode_accounting": {
+          "reconstruction_modes": 103822,
+          "density_transfer_floor": 1.792582722227383e-09,
+          "flow_transfer_floor": 1.4874696652925362e-09,
+          "density_null_flow_nonnull_modes": 0,
+          "density_null_flow_null_modes": 0
+        },
+        "full_volume": {
+          "Theta_b_fourier": {
+            "signed_min": -4.547473508864641e-13,
+            "signed_max": 5.684341886080801e-13,
+            "signed_imaginary_min": -3.979039320256561e-13,
+            "signed_imaginary_max": 7.958078640513122e-13,
+            "rms": 2.1630987056644404e-14,
+            "rms_reference": 33.68410403687263,
+            "rms_over_reference": 6.421719584099917e-16,
+            "max_abs": 8.138738998739172e-13
+          },
+          "Theta_b_real": {
+            "signed_min": -3.885780586188048e-16,
+            "signed_max": 3.3306690738754696e-16,
+            "rms": 6.418140925753075e-17,
+            "rms_reference": 0.09813998410396695,
+            "rms_over_reference": 6.539781908823078e-16,
+            "max_abs": 3.885780586188048e-16
+          },
+          "velocity_km_s": {
+            "signed_min": -3.552713678800501e-15,
+            "signed_max": 3.1086244689504383e-15,
+            "rms": 6.101173053013349e-16,
+            "rms_reference": 1.2295555757603307,
+            "rms_over_reference": 4.962096202313194e-16,
+            "max_abs": 3.552713678800501e-15
+          },
+          "proper_strain_km_s_mpc": {
+            "signed_min": -7.275957614183426e-12,
+            "signed_max": 7.275957614183426e-12,
+            "rms": 1.5447544172405042e-12,
+            "rms_reference": 22476.1046061263,
+            "rms_over_reference": 6.87287430055585e-17,
+            "max_abs": 7.275957614183426e-12
+          },
+          "peculiar_strain_over_H": {
+            "signed_min": -1.942890293094024e-16,
+            "signed_max": 1.6653345369377348e-16,
+            "rms": 2.1399311506512832e-17,
+            "rms_reference": 0.032713328034655646,
+            "rms_over_reference": 6.541465754827195e-16,
+            "max_abs": 1.942890293094024e-16
+          },
+          "trace_identity": {
+            "signed_min": -8.881784197001252e-16,
+            "signed_max": 8.881784197001252e-16,
+            "rms": 2.771217359436842e-16,
+            "rms_reference": 3.0016048135089215,
+            "rms_over_reference": 9.232452410006789e-17,
+            "max_abs": 8.881784197001252e-16
+          }
+        },
+        "weaker_controls": {
+          "local_scalar": {
+            "Theta_b": {
+              "slope": 0.9232365444833717,
+              "signed_min": -0.014177998425061109,
+              "signed_max": 0.014549088824593534,
+              "rms": 0.0034052708528557237,
+              "rms_reference": 0.09813998410396695,
+              "rms_over_reference": 0.03469809867961939,
+              "max_abs": 0.014549088824593534
+            },
+            "LOS_zz_convergence": {
+              "slope": 0.32677484825211234,
+              "signed_min": -0.13837666088685885,
+              "signed_max": 0.131901112522279,
+              "rms": 0.03096834540256822,
+              "rms_reference": 0.04652080702231936,
+              "rms_over_reference": 0.665688051965876,
+              "max_abs": 0.13837666088685885
+            }
+          },
+          "mask_first_inside_retained_cells": {
+            "volume_fraction": 0.13225188078703703,
+            "signed_min": -0.027225547942977157,
+            "signed_max": 0.027322233955924147,
+            "rms": 0.005266064685534624,
+            "rms_reference": 0.09827007969477186,
+            "rms_over_reference": 0.05358767085455806,
+            "max_abs": 0.027322233955924147
+          },
+          "predict_first_inside_retained_cells": {
+            "signed_min": -3.3306690738754696e-16,
+            "signed_max": 3.3306690738754696e-16,
+            "rms": 6.547698837447787e-17,
+            "rms_reference": 0.09827007969477186,
+            "rms_over_reference": 6.662962783570568e-16,
+            "max_abs": 3.3306690738754696e-16
+          }
+        }
+      }
+    ]
+  }
+}
