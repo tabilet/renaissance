@@ -1,0 +1,609 @@
+{
+  "excitation_scope": "No modeled interior luminosity, central fuel or sustained fusion.",
+  "gate": "reference_and_reduced_checks_only__stellar_structure_unqualified",
+  "plan_sha256": "bbcc0f7e63f9a3d87a599a8199f088e3448264bddded4bdf555f7a4d00d23344",
+  "reference_sha256": "cc4b34d3f396da466d436cdefe8aab2c7f42c5bc3741fe996e5d52ca07bafd35",
+  "time_origin": "Elapsed from the declared 0.01-Msun seed; no cosmological epoch.",
+  "tracks": {
+    "fiducial": {
+      "closure_from_figures": [
+        {
+          "GM_Mdot_over_R_lsun": 1263.4408833650893,
+          "accretion_time_M_over_Mdot_yr": 68.02721088435374,
+          "algebra_identity_residual": null,
+          "elapsed_from_declared_seed_yr": 65.75963718820861,
+          "interior_luminosity_lsun": null,
+          "mass_msun": 0.3,
+          "radius_rsun": 32.88144,
+          "tKH_over_tacc": null,
+          "tKH_yr": null
+        },
+        {
+          "GM_Mdot_over_R_lsun": 1821.1096589980239,
+          "accretion_time_M_over_Mdot_yr": 113.37868480725623,
+          "algebra_identity_residual": null,
+          "elapsed_from_declared_seed_yr": 111.11111111111111,
+          "interior_luminosity_lsun": null,
+          "mass_msun": 0.5,
+          "radius_rsun": 38.020551,
+          "tKH_over_tacc": null,
+          "tKH_yr": null
+        },
+        {
+          "GM_Mdot_over_R_lsun": 2988.4653005921937,
+          "accretion_time_M_over_Mdot_yr": 226.75736961451247,
+          "algebra_identity_residual": 1.3138508806309007e-16,
+          "elapsed_from_declared_seed_yr": 224.48979591836735,
+          "interior_luminosity_lsun": 0.107928,
+          "mass_msun": 1.0,
+          "radius_rsun": 46.337893,
+          "tKH_over_tacc": 27689.434628568994,
+          "tKH_over_tacc_figure_error_interval": [
+            25230.39723745181,
+            30388.13788122626
+          ],
+          "tKH_yr": 6278783.3624873
+        },
+        {
+          "GM_Mdot_over_R_lsun": 4953.137273943739,
+          "accretion_time_M_over_Mdot_yr": 453.51473922902494,
+          "algebra_identity_residual": 2.1470604547923883e-16,
+          "elapsed_from_declared_seed_yr": 451.2471655328798,
+          "interior_luminosity_lsun": 0.292324,
+          "mass_msun": 2.0,
+          "radius_rsun": 55.915747,
+          "tKH_over_tacc": 16943.998008865987,
+          "tKH_over_tacc_figure_error_interval": [
+            15468.061556894827,
+            18560.76583794569
+          ],
+          "tKH_yr": 7684352.838487976
+        },
+        {
+          "GM_Mdot_over_R_lsun": 6617.504718674059,
+          "accretion_time_M_over_Mdot_yr": 680.2721088435375,
+          "algebra_identity_residual": 1.4908363299513223e-16,
+          "elapsed_from_declared_seed_yr": 678.0045351473924,
+          "interior_luminosity_lsun": 0.542368,
+          "mass_msun": 3.0,
+          "radius_rsun": 62.778581,
+          "tKH_over_tacc": 12201.134135262513,
+          "tKH_over_tacc_figure_error_interval": [
+            11100.440202412641,
+            13410.970328394027
+          ],
+          "tKH_yr": 8300091.248477901
+        },
+        {
+          "GM_Mdot_over_R_lsun": 8128.7178618783355,
+          "accretion_time_M_over_Mdot_yr": 907.0294784580499,
+          "algebra_identity_residual": 3.8087411112918473e-16,
+          "elapsed_from_declared_seed_yr": 904.7619047619048,
+          "interior_luminosity_lsun": 0.851027,
+          "mass_msun": 4.0,
+          "radius_rsun": 68.143187,
+          "tKH_over_tacc": 9551.656835656611,
+          "tKH_over_tacc_figure_error_interval": [
+            8689.978682534247,
+            10498.776998097213
+          ],
+          "tKH_yr": 8663634.318055883
+        },
+        {
+          "GM_Mdot_over_R_lsun": 9571.365318164819,
+          "accretion_time_M_over_Mdot_yr": 1133.7868480725624,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 1131.5192743764173,
+          "interior_luminosity_lsun": 1.968719,
+          "mass_msun": 5.0,
+          "radius_rsun": 72.340351,
+          "tKH_over_tacc": 4861.722428728945,
+          "tKH_over_tacc_figure_error_interval": [
+            3736.7165880544644,
+            6325.431543180645
+          ],
+          "tKH_yr": 5512156.948672273
+        },
+        {
+          "GM_Mdot_over_R_lsun": 12190.32908805242,
+          "accretion_time_M_over_Mdot_yr": 1814.0589569160998,
+          "algebra_identity_residual": 1.6554922928203727e-16,
+          "elapsed_from_declared_seed_yr": 1811.7913832199547,
+          "interior_luminosity_lsun": 2272.178135,
+          "mass_msun": 8.0,
+          "radius_rsun": 90.878062,
+          "tKH_over_tacc": 5.365041103193442,
+          "tKH_over_tacc_figure_error_interval": [
+            4.81496410187153,
+            5.977960672181787
+          ],
+          "tKH_yr": 9732.500867471097
+        },
+        {
+          "GM_Mdot_over_R_lsun": 9577.80210219288,
+          "accretion_time_M_over_Mdot_yr": 2267.573696145125,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 2265.3061224489797,
+          "interior_luminosity_lsun": 6080.414585,
+          "mass_msun": 10.0,
+          "radius_rsun": 144.583469,
+          "tKH_over_tacc": 1.5751889888924209,
+          "tKH_over_tacc_figure_error_interval": [
+            1.3449702165038782,
+            1.8448143462816766
+          ],
+          "tKH_yr": 3571.857117669889
+        },
+        {
+          "GM_Mdot_over_R_lsun": 16603.434747428622,
+          "accretion_time_M_over_Mdot_yr": 3401.360544217687,
+          "algebra_identity_residual": 1.5604673375274858e-16,
+          "elapsed_from_declared_seed_yr": 3399.092970521542,
+          "interior_luminosity_lsun": 46673.716973,
+          "mass_msun": 15.0,
+          "radius_rsun": 125.105908,
+          "tKH_over_tacc": 0.35573414384445623,
+          "tKH_over_tacc_figure_error_interval": [
+            0.3203211030725627,
+            0.395062266840663
+          ],
+          "tKH_yr": 1209.9800811035927
+        },
+        {
+          "GM_Mdot_over_R_lsun": 41525.11705112778,
+          "accretion_time_M_over_Mdot_yr": 4535.14739229025,
+          "algebra_identity_residual": 2.310856206015322e-16,
+          "elapsed_from_declared_seed_yr": 4532.879818594104,
+          "interior_luminosity_lsun": 86431.800021,
+          "mass_msun": 20.0,
+          "radius_rsun": 66.69659,
+          "tKH_over_tacc": 0.48043795270998146,
+          "tKH_over_tacc_figure_error_interval": [
+            0.4332986217742041,
+            0.5327056556492837
+          ],
+          "tKH_yr": 2178.8569283899387
+        },
+        {
+          "GM_Mdot_over_R_lsun": 142067.84271808655,
+          "accretion_time_M_over_Mdot_yr": 6802.721088435374,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 6800.453514739229,
+          "interior_luminosity_lsun": 242269.834762,
+          "mass_msun": 30.0,
+          "radius_rsun": 29.242195,
+          "tKH_over_tacc": 0.5864033500400516,
+          "tKH_over_tacc_figure_error_interval": [
+            0.5311368611445811,
+            0.6474204938387631
+          ],
+          "tKH_yr": 3989.13843564661
+        },
+        {
+          "GM_Mdot_over_R_lsun": 321187.5132355905,
+          "accretion_time_M_over_Mdot_yr": 9070.2947845805,
+          "algebra_identity_residual": 1.5563891193654478e-16,
+          "elapsed_from_declared_seed_yr": 9068.027210884355,
+          "interior_luminosity_lsun": 450263.361314,
+          "mass_msun": 40.0,
+          "radius_rsun": 17.245899,
+          "tKH_over_tacc": 0.7133325534155643,
+          "tKH_over_tacc_figure_error_interval": [
+            0.6475630259737059,
+            0.7857819414523374
+          ],
+          "tKH_yr": 6470.136538916684
+        },
+        {
+          "GM_Mdot_over_R_lsun": 730523.2757176458,
+          "accretion_time_M_over_Mdot_yr": 13605.442176870749,
+          "algebra_identity_residual": 1.789290353095837e-16,
+          "elapsed_from_declared_seed_yr": 13603.174603174604,
+          "interior_luminosity_lsun": 1177347.452684,
+          "mass_msun": 60.0,
+          "radius_rsun": 11.373698,
+          "tKH_over_tacc": 0.6204823173076658,
+          "tKH_over_tacc_figure_error_interval": [
+            0.5650402811741817,
+            0.6813643538677371
+          ],
+          "tKH_yr": 8441.936289900215
+        },
+        {
+          "GM_Mdot_over_R_lsun": 369973.1180355346,
+          "accretion_time_M_over_Mdot_yr": 18140.589569161,
+          "algebra_identity_residual": 5.213311815196785e-16,
+          "elapsed_from_declared_seed_yr": 18138.321995464852,
+          "interior_luminosity_lsun": 2316393.715231,
+          "mass_msun": 80.0,
+          "radius_rsun": 29.943621,
+          "tKH_over_tacc": 0.15971944475710148,
+          "tKH_over_tacc_figure_error_interval": [
+            0.1329253436488639,
+            0.1919145012775359
+          ],
+          "tKH_yr": 2897.4048935528613
+        },
+        {
+          "GM_Mdot_over_R_lsun": 124634.74423374738,
+          "accretion_time_M_over_Mdot_yr": 22675.736961451246,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 22673.4693877551,
+          "interior_luminosity_lsun": 2944116.630565,
+          "mass_msun": 100.0,
+          "radius_rsun": 111.108011,
+          "tKH_over_tacc": 0.04233349417608804,
+          "tKH_over_tacc_figure_error_interval": [
+            0.03873594150813919,
+            0.04626516509945469
+          ],
+          "tKH_yr": 959.9431785961006
+        }
+      ],
+      "early_radius_screen": [
+        {
+          "figure_radius_rsun": 32.88144,
+          "mass_msun": 0.3,
+          "predicted_early_radius_rsun": 34.51563823574803,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0496997161848152,
+          "residual_log10_pred_over_figure": 0.02106507977912855,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 38.020551,
+          "mass_msun": 0.5,
+          "predicted_early_radius_rsun": 39.62005470249938,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.042069450874065,
+          "residual_log10_pred_over_figure": 0.017896664382160837,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 46.337893,
+          "mass_msun": 1.0,
+          "predicted_early_radius_rsun": 47.774172093809874,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0309957790659552,
+          "residual_log10_pred_over_figure": 0.01325688726982442,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 55.915747,
+          "mass_msun": 2.0,
+          "predicted_early_radius_rsun": 57.606470672161436,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0302369862314713,
+          "residual_log10_pred_over_figure": 0.012937137301399532,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 62.778581,
+          "mass_msun": 3.0,
+          "predicted_early_radius_rsun": 64.27112597249544,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0237747484686766,
+          "residual_log10_pred_over_figure": 0.010204413418994591,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 72.340351,
+          "mass_msun": 5.0,
+          "predicted_early_radius_rsun": 73.77599421540324,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0198456766598112,
+          "residual_log10_pred_over_figure": 0.008534459168099685,
+          "role": "primary_screen"
+        }
+      ],
+      "early_radius_screen_max_abs_error_dex": 0.02106507977912855,
+      "early_radius_screen_pass": true,
+      "first_sampled_KH_crossing_bracket_msun": [
+        10.0,
+        15.0
+      ],
+      "mdot_msun_per_yr": 0.00441,
+      "role": "comparison_reference"
+    },
+    "quarter_fiducial": {
+      "closure_from_figures": [
+        {
+          "GM_Mdot_over_R_lsun": 534.1019849713662,
+          "accretion_time_M_over_Mdot_yr": 272.10884353741494,
+          "algebra_identity_residual": null,
+          "elapsed_from_declared_seed_yr": 263.03854875283446,
+          "interior_luminosity_lsun": null,
+          "mass_msun": 0.3,
+          "radius_rsun": 19.44561,
+          "tKH_over_tacc": null,
+          "tKH_yr": null
+        },
+        {
+          "GM_Mdot_over_R_lsun": 777.4998819429212,
+          "accretion_time_M_over_Mdot_yr": 453.51473922902494,
+          "algebra_identity_residual": null,
+          "elapsed_from_declared_seed_yr": 444.44444444444446,
+          "interior_luminosity_lsun": null,
+          "mass_msun": 0.5,
+          "radius_rsun": 22.263538,
+          "tKH_over_tacc": null,
+          "tKH_yr": null
+        },
+        {
+          "GM_Mdot_over_R_lsun": 1296.511114999133,
+          "accretion_time_M_over_Mdot_yr": 907.0294784580499,
+          "algebra_identity_residual": 1.5177803674635632e-16,
+          "elapsed_from_declared_seed_yr": 897.9591836734694,
+          "interior_luminosity_lsun": 0.108182,
+          "mass_msun": 1.0,
+          "radius_rsun": 26.702275,
+          "tKH_over_tacc": 11984.536383124117,
+          "tKH_over_tacc_figure_error_interval": [
+            10861.535805060346,
+            13223.64671960198
+          ],
+          "tKH_yr": 10870327.785146592
+        },
+        {
+          "GM_Mdot_over_R_lsun": 2139.4005202113035,
+          "accretion_time_M_over_Mdot_yr": 1814.0589569160998,
+          "algebra_identity_residual": 2.059264870587642e-16,
+          "elapsed_from_declared_seed_yr": 1804.9886621315193,
+          "interior_luminosity_lsun": 0.2422,
+          "mass_msun": 2.0,
+          "radius_rsun": 32.364016,
+          "tKH_over_tacc": 8833.197853886473,
+          "tKH_over_tacc_figure_error_interval": [
+            7996.4634820077345,
+            9757.486481550737
+          ],
+          "tKH_yr": 16023941.685054827
+        },
+        {
+          "GM_Mdot_over_R_lsun": 2880.695192996492,
+          "accretion_time_M_over_Mdot_yr": 2721.08843537415,
+          "algebra_identity_residual": 1.3316651244971321e-16,
+          "elapsed_from_declared_seed_yr": 2712.0181405895696,
+          "interior_luminosity_lsun": 0.421786,
+          "mass_msun": 3.0,
+          "radius_rsun": 36.053585,
+          "tKH_over_tacc": 6829.755356973659,
+          "tKH_over_tacc_figure_error_interval": [
+            6186.501854608739,
+            7539.892387062165
+          ],
+          "tKH_yr": 18584368.318295673
+        },
+        {
+          "GM_Mdot_over_R_lsun": 3463.988140249768,
+          "accretion_time_M_over_Mdot_yr": 3628.1179138321995,
+          "algebra_identity_residual": 1.7159035065996042e-16,
+          "elapsed_from_declared_seed_yr": 3619.0476190476193,
+          "interior_luminosity_lsun": 83.652525,
+          "mass_msun": 4.0,
+          "radius_rsun": 39.976807,
+          "tKH_over_tacc": 41.40924784099186,
+          "tKH_over_tacc_figure_error_interval": [
+            31.60001887552622,
+            54.263442484356254
+          ],
+          "tKH_yr": 150237.6338902199
+        },
+        {
+          "GM_Mdot_over_R_lsun": 3763.1342345991557,
+          "accretion_time_M_over_Mdot_yr": 4535.14739229025,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 4526.077097505669,
+          "interior_luminosity_lsun": 533.516617,
+          "mass_msun": 5.0,
+          "radius_rsun": 45.99862,
+          "tKH_over_tacc": 7.053452722352893,
+          "tKH_over_tacc_figure_error_interval": [
+            6.266596902720401,
+            7.939108910111941
+          ],
+          "tKH_yr": 31988.447720421285
+        },
+        {
+          "GM_Mdot_over_R_lsun": 2703.222750897172,
+          "accretion_time_M_over_Mdot_yr": 7256.235827664399,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 7247.165532879819,
+          "interior_luminosity_lsun": 7952.026177,
+          "mass_msun": 8.0,
+          "radius_rsun": 102.454883,
+          "tKH_over_tacc": 0.339941379810321,
+          "tKH_over_tacc_figure_error_interval": [
+            0.30203274718921663,
+            0.3826079879839955
+          ],
+          "tKH_yr": 2466.6948194853226
+        },
+        {
+          "GM_Mdot_over_R_lsun": 5437.618794805407,
+          "accretion_time_M_over_Mdot_yr": 9070.2947845805,
+          "algebra_identity_residual": 1.3866960186715287e-16,
+          "elapsed_from_declared_seed_yr": 9061.224489795919,
+          "interior_luminosity_lsun": 13583.440744,
+          "mass_msun": 10.0,
+          "radius_rsun": 63.6672,
+          "tKH_over_tacc": 0.40031232861285754,
+          "tKH_over_tacc_figure_error_interval": [
+            0.3596076860212861,
+            0.44562440311679774
+          ],
+          "tKH_yr": 3630.950826420477
+        },
+        {
+          "GM_Mdot_over_R_lsun": 18951.418211575277,
+          "accretion_time_M_over_Mdot_yr": 13605.442176870749,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 13596.371882086169,
+          "interior_luminosity_lsun": 46369.145068,
+          "mass_msun": 15.0,
+          "radius_rsun": 27.401482,
+          "tKH_over_tacc": 0.40870751841085634,
+          "tKH_over_tacc_figure_error_interval": [
+            0.3635487258475289,
+            0.45947578337990724
+          ],
+          "tKH_yr": 5560.646508991243
+        },
+        {
+          "GM_Mdot_over_R_lsun": 48637.726580699906,
+          "accretion_time_M_over_Mdot_yr": 18140.589569161,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 18131.519274376416,
+          "interior_luminosity_lsun": 89022.913839,
+          "mass_msun": 20.0,
+          "radius_rsun": 14.235779,
+          "tKH_over_tacc": 0.5463506470779238,
+          "tKH_over_tacc_figure_error_interval": [
+            0.4863416476509003,
+            0.6137640710069948
+          ],
+          "tKH_yr": 9911.122849486146
+        },
+        {
+          "GM_Mdot_over_R_lsun": 158384.55495949008,
+          "accretion_time_M_over_Mdot_yr": 27210.884353741498,
+          "algebra_identity_residual": 1.7493657187516651e-16,
+          "elapsed_from_declared_seed_yr": 27201.814058956916,
+          "interior_luminosity_lsun": 249564.731302,
+          "mass_msun": 30.0,
+          "radius_rsun": 6.557419,
+          "tKH_over_tacc": 0.6346431810824575,
+          "tKH_over_tacc_figure_error_interval": [
+            0.5680278352958462,
+            0.709070827637672
+          ],
+          "tKH_yr": 17269.202206325375
+        },
+        {
+          "GM_Mdot_over_R_lsun": 335328.5401985054,
+          "accretion_time_M_over_Mdot_yr": 36281.179138322,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 36272.10884353742,
+          "interior_luminosity_lsun": 487606.310454,
+          "mass_msun": 40.0,
+          "radius_rsun": 4.129657,
+          "tKH_over_tacc": 0.6877034464264583,
+          "tKH_over_tacc_figure_error_interval": [
+            0.6178046899080643,
+            0.7655105860352183
+          ],
+          "tKH_yr": 24950.691933839757
+        },
+        {
+          "GM_Mdot_over_R_lsun": 606116.6375781713,
+          "accretion_time_M_over_Mdot_yr": 54421.768707482996,
+          "algebra_identity_residual": 1.3430735556957615e-16,
+          "elapsed_from_declared_seed_yr": 54412.69841269842,
+          "interior_luminosity_lsun": 733239.366814,
+          "mass_msun": 60.0,
+          "radius_rsun": 3.427043,
+          "tKH_over_tacc": 0.8266286086245069,
+          "tKH_over_tacc_figure_error_interval": [
+            0.7508279508748594,
+            0.910081804760058
+          ],
+          "tKH_yr": 44986.5909455514
+        },
+        {
+          "GM_Mdot_over_R_lsun": 711883.0122423929,
+          "accretion_time_M_over_Mdot_yr": 72562.358276644,
+          "algebra_identity_residual": 0.0,
+          "elapsed_from_declared_seed_yr": 72553.28798185941,
+          "interior_luminosity_lsun": 1083341.45883,
+          "mass_msun": 80.0,
+          "radius_rsun": 3.890504,
+          "tKH_over_tacc": 0.6571178518462876,
+          "tKH_over_tacc_figure_error_interval": [
+            0.5935854757353639,
+            0.7274501969242744
+          ],
+          "tKH_yr": 47682.020995648985
+        },
+        {
+          "GM_Mdot_over_R_lsun": 787187.8250582657,
+          "accretion_time_M_over_Mdot_yr": 90702.94784580499,
+          "algebra_identity_residual": 2.1507101253586078e-16,
+          "elapsed_from_declared_seed_yr": 90693.8775510204,
+          "interior_luminosity_lsun": 1524930.386382,
+          "mass_msun": 100.0,
+          "radius_rsun": 4.397908,
+          "tKH_over_tacc": 0.5162123019437772,
+          "tKH_over_tacc_figure_error_interval": [
+            0.46630315090179725,
+            0.5714633069983537
+          ],
+          "tKH_yr": 46821.97750056936
+        }
+      ],
+      "early_radius_screen": [
+        {
+          "figure_radius_rsun": 19.44561,
+          "mass_msun": 0.3,
+          "predicted_early_radius_rsun": 19.551105173989225,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.005425140892429,
+          "residual_log10_pred_over_figure": 0.002349740663630422,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 22.263538,
+          "mass_msun": 0.5,
+          "predicted_early_radius_rsun": 22.442460753499788,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0080365822134734,
+          "residual_log10_pred_over_figure": 0.0034762931860555925,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 26.702275,
+          "mass_msun": 1.0,
+          "predicted_early_radius_rsun": 27.061294849212725,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.013445290680765,
+          "residual_log10_pred_over_figure": 0.0058003089276326926,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 32.364016,
+          "mass_msun": 2.0,
+          "predicted_early_radius_rsun": 32.63072115662836,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0082407930038213,
+          "residual_log10_pred_over_figure": 0.0035642648320072324,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 36.053585,
+          "mass_msun": 3.0,
+          "predicted_early_radius_rsun": 36.40586145202818,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 1.0097709132677979,
+          "residual_log10_pred_over_figure": 0.0042228565662140085,
+          "role": "primary_screen"
+        },
+        {
+          "figure_radius_rsun": 45.99862,
+          "mass_msun": 5.0,
+          "predicted_early_radius_rsun": 41.7898174841532,
+          "radius_reference_uncertainty_dex": 0.01,
+          "ratio": 0.9085015481802106,
+          "residual_log10_pred_over_figure": -0.04167432827278833,
+          "role": "transition_challenge"
+        }
+      ],
+      "early_radius_screen_max_abs_error_dex": 0.0058003089276326926,
+      "early_radius_screen_pass": true,
+      "first_sampled_KH_crossing_bracket_msun": [
+        5.0,
+        8.0
+      ],
+      "mdot_msun_per_yr": 0.0011025,
+      "role": "reserved_cross_rate_holdout"
+    }
+  }
+}

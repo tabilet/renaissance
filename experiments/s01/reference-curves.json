@@ -1,0 +1,552 @@
+{
+  "axes_pdf_point_calibration": {
+    "fiducial_L_fig4": [
+      {
+        "maximum_tick_residual_pt": 0.0004150390624886313,
+        "point0": 158.68600463867188,
+        "points_per_unit": 136.3885925292969,
+        "value0": 0
+      },
+      {
+        "maximum_tick_residual_pt": 0.0846913655598982,
+        "point0": 499.6409912109375,
+        "points_per_unit": -19.023348490397137,
+        "value0": 0
+      }
+    ],
+    "quarter_L_fig4": [
+      {
+        "maximum_tick_residual_pt": 0.1119907924107082,
+        "point0": 158.68600463867188,
+        "points_per_unit": 110.47499738420758,
+        "value0": 0
+      },
+      {
+        "maximum_tick_residual_pt": 0.07840779622395644,
+        "point0": 291.8290100097656,
+        "points_per_unit": -18.03190409342448,
+        "value0": 0
+      }
+    ],
+    "radius_fig1": [
+      {
+        "maximum_tick_residual_pt": 0.0004455566406136313,
+        "point0": 158.68600463867188,
+        "points_per_unit": 68.48778381347657,
+        "value0": -2
+      },
+      {
+        "maximum_tick_residual_pt": 1.2207031247157829e-05,
+        "point0": 421.5899963378906,
+        "points_per_unit": -89.81700439453125,
+        "value0": 1
+      }
+    ]
+  },
+  "cases": {
+    "fiducial": {
+      "CN_onset_marker_fig1": {
+        "mass_msun_approx": 78.91,
+        "radius_rsun_approx": 25.55,
+        "scope": "plotted onset marker, not sustained-burning proof"
+      },
+      "anchors": [
+        {
+          "L_intrinsic_lsun": null,
+          "L_intrinsic_missing_reason": "outside_plotted_vector_support_no_extrapolation",
+          "L_intrinsic_uncertainty_dex": null,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 0.3,
+          "radius_missing_reason": null,
+          "radius_rsun": 32.88144,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": null,
+          "L_intrinsic_missing_reason": "outside_plotted_vector_support_no_extrapolation",
+          "L_intrinsic_uncertainty_dex": null,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 0.5,
+          "radius_missing_reason": null,
+          "radius_rsun": 38.020551,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.107928,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03039,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 1.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 46.337893,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.292324,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.02958,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 2.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 55.915747,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.542368,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03106,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 3.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 62.778581,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.851027,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03106,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 4.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 68.143187,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 1.968719,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.1043,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 5.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 72.340351,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 2272.178135,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03698,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 8.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 90.878062,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 6080.414585,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.05325,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 10.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 144.583469,
+          "radius_uncertainty_dex": 0.01537
+        },
+        {
+          "L_intrinsic_lsun": 46673.716973,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03304,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 15.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 125.105908,
+          "radius_uncertainty_dex": 0.0125
+        },
+        {
+          "L_intrinsic_lsun": 86431.800021,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03446,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 20.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 66.69659,
+          "radius_uncertainty_dex": 0.01039
+        },
+        {
+          "L_intrinsic_lsun": 242269.834762,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03201,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 30.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 29.242195,
+          "radius_uncertainty_dex": 0.01098
+        },
+        {
+          "L_intrinsic_lsun": 450263.361314,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03201,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 40.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 17.245899,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 1177347.452684,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03065,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 60.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 11.373698,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 2316393.715231,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03064,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 80.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 29.943621,
+          "radius_uncertainty_dex": 0.04911
+        },
+        {
+          "L_intrinsic_lsun": 2944116.630565,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.02827,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 100.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 111.108011,
+          "radius_uncertainty_dex": 0.0103
+        }
+      ],
+      "mdot_msun_per_yr": 0.00441,
+      "path_mass_range_msun": {
+        "L_intrinsic_fig4": [
+          1.0,
+          311.56189989480293
+        ],
+        "radius_fig1": [
+          0.010964592873010855,
+          314.1610793307441
+        ]
+      },
+      "role": "comparison_reference",
+      "rounded_figure_label_mdot_msun_per_yr": 0.0044,
+      "source_zero_based_vector_indices": {
+        "figure1": [
+          0
+        ],
+        "figure4": [
+          14
+        ]
+      }
+    },
+    "quarter_fiducial": {
+      "CN_onset_marker_fig1": {
+        "mass_msun_approx": 40.47,
+        "radius_rsun_approx": 4.05,
+        "scope": "plotted onset marker, not sustained-burning proof"
+      },
+      "anchors": [
+        {
+          "L_intrinsic_lsun": null,
+          "L_intrinsic_missing_reason": "outside_plotted_vector_support_no_extrapolation",
+          "L_intrinsic_uncertainty_dex": null,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 0.3,
+          "radius_missing_reason": null,
+          "radius_rsun": 19.44561,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": null,
+          "L_intrinsic_missing_reason": "outside_plotted_vector_support_no_extrapolation",
+          "L_intrinsic_uncertainty_dex": null,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 0.5,
+          "radius_missing_reason": null,
+          "radius_rsun": 22.263538,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.108182,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03273,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 1.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 26.702275,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.2422,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03322,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 2.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 32.364016,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 0.421786,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03296,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 3.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 36.053585,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 83.652525,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.10741,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 4.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 39.976807,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 533.516617,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.04137,
+          "anchor_role": "predeclared_early_comparison",
+          "mass_msun": 5.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 45.99862,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 7952.026177,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.04135,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 8.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 102.454883,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 13583.440744,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03657,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 10.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 63.6672,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 46369.145068,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03657,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 15.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 27.401482,
+          "radius_uncertainty_dex": 0.01428
+        },
+        {
+          "L_intrinsic_lsun": 89022.913839,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03949,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 20.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 14.235779,
+          "radius_uncertainty_dex": 0.01104
+        },
+        {
+          "L_intrinsic_lsun": 249564.731302,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03777,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 30.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 6.557419,
+          "radius_uncertainty_dex": 0.01039
+        },
+        {
+          "L_intrinsic_lsun": 487606.310454,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03655,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 40.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 4.129657,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 733239.366814,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03177,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 60.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 3.427043,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 1083341.45883,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03416,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 80.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 3.890504,
+          "radius_uncertainty_dex": 0.01
+        },
+        {
+          "L_intrinsic_lsun": 1524930.386382,
+          "L_intrinsic_missing_reason": null,
+          "L_intrinsic_uncertainty_dex": 0.03416,
+          "anchor_role": "context_or_transition_diagnostic",
+          "mass_msun": 100.0,
+          "radius_missing_reason": null,
+          "radius_rsun": 4.397908,
+          "radius_uncertainty_dex": 0.01
+        }
+      ],
+      "mdot_msun_per_yr": 0.0011025,
+      "path_mass_range_msun": {
+        "L_intrinsic_fig4": [
+          1.0,
+          1258.0467941687327
+        ],
+        "radius_fig1": [
+          0.010964592873010855,
+          1000.0025650344727
+        ]
+      },
+      "role": "reserved_cross_rate_holdout",
+      "rounded_figure_label_mdot_msun_per_yr": 0.0011,
+      "source_zero_based_vector_indices": {
+        "figure1": [
+          4
+        ],
+        "figure4": [
+          3,
+          4
+        ]
+      }
+    }
+  },
+  "extraction": {
+    "method": "SHA-pinned PyMuPDF 1.26.6 vector centerlines; calibrate each log axis from printed major ticks; interpolate neighboring source stroke vertices in plot coordinates.",
+    "support": "No extrapolation; Fig. 4 starts at 1 solar mass, and Figure 5 L/M is not resolved in the lowest-mass region.",
+    "uncertainty": "Independent visual digitization only. Conservative floors 0.01 dex radius, 0.02 dex luminosity, or greater from half stroke, local slope and max labeled tick discrepancy. Not numerical stellar/model uncertainty.",
+    "use": "Comparison anchor and reserved accretion-rate holdout, not a fit/scoring or physical model."
+  },
+  "figure5_identity_crosscheck": {
+    "cases": {
+      "fiducial": {
+        "max_absolute_fractional_difference": 0.009370873260489354,
+        "overlap_points": [
+          {
+            "fig4_intrinsic_lsun": 86431.800021,
+            "fig5_times_mass_lsun": 87167.8448,
+            "fractional_fig5_over_fig4_minus_one": 0.008515902671517361,
+            "mass_msun": 20.0
+          },
+          {
+            "fig4_intrinsic_lsun": 242269.834762,
+            "fig5_times_mass_lsun": 242705.6108,
+            "fractional_fig5_over_fig4_minus_one": 0.0017987216695416475,
+            "mass_msun": 30.0
+          },
+          {
+            "fig4_intrinsic_lsun": 450263.361314,
+            "fig5_times_mass_lsun": 448987.8392,
+            "fractional_fig5_over_fig4_minus_one": -0.0028328356599855997,
+            "mass_msun": 40.0
+          },
+          {
+            "fig4_intrinsic_lsun": 1177347.452684,
+            "fig5_times_mass_lsun": 1173825.6775,
+            "fractional_fig5_over_fig4_minus_one": -0.0029912794113391428,
+            "mass_msun": 60.0
+          },
+          {
+            "fig4_intrinsic_lsun": 2316393.715231,
+            "fig5_times_mass_lsun": 2294687.0833,
+            "fractional_fig5_over_fig4_minus_one": -0.009370873260489354,
+            "mass_msun": 80.0
+          },
+          {
+            "fig4_intrinsic_lsun": 2944116.630565,
+            "fig5_times_mass_lsun": 2939492.2124,
+            "fractional_fig5_over_fig4_minus_one": -0.0015707319947416698,
+            "mass_msun": 100.0
+          }
+        ],
+        "vector_index": 1
+      },
+      "quarter_fiducial": {
+        "max_absolute_fractional_difference": 0.0059663049212125285,
+        "overlap_points": [
+          {
+            "fig4_intrinsic_lsun": 89022.913839,
+            "fig5_times_mass_lsun": 88896.727,
+            "fractional_fig5_over_fig4_minus_one": -0.00141746438986734,
+            "mass_msun": 20.0
+          },
+          {
+            "fig4_intrinsic_lsun": 249564.731302,
+            "fig5_times_mass_lsun": 250162.2395,
+            "fractional_fig5_over_fig4_minus_one": 0.00239420121482814,
+            "mass_msun": 30.0
+          },
+          {
+            "fig4_intrinsic_lsun": 487606.310454,
+            "fig5_times_mass_lsun": 488512.1237,
+            "fractional_fig5_over_fig4_minus_one": 0.0018576734447710574,
+            "mass_msun": 40.0
+          },
+          {
+            "fig4_intrinsic_lsun": 733239.366814,
+            "fig5_times_mass_lsun": 735241.8749,
+            "fractional_fig5_over_fig4_minus_one": 0.0027310427727991193,
+            "mass_msun": 60.0
+          },
+          {
+            "fig4_intrinsic_lsun": 1083341.45883,
+            "fig5_times_mass_lsun": 1076877.9134,
+            "fractional_fig5_over_fig4_minus_one": -0.0059663049212125285,
+            "mass_msun": 80.0
+          },
+          {
+            "fig4_intrinsic_lsun": 1524930.386382,
+            "fig5_times_mass_lsun": 1519894.7886,
+            "fractional_fig5_over_fig4_minus_one": -0.003302182094165884,
+            "mass_msun": 100.0
+          }
+        ],
+        "vector_index": 4
+      }
+    },
+    "figure": 5,
+    "pdf_page_1_indexed": 27,
+    "scope": "Cross-check of **printed track identity**, not separate stellar-model validation. Do not use the low-mass end of Figure 5's linear axes to substitute L below the resolved support of Figure 4."
+  },
+  "reference": {
+    "authors": "Kazuyuki Omukai and Francesco Palla",
+    "doi": "10.1086/374810",
+    "figure1_label_note": "The v1 caption's top-to-bottom list does not match the labels printed on the left segment. The 1x curve is uniquely dashed; the 1/4x trace is the lowest early solid radius, explicitly marked and with its separate CN onset marker.",
+    "figure4_label_conflict_resolution": "The v1 prose on printed p. 6 names the lower Fig. 4 panel 2x fiducial; its actual in-panel label and its caption both name it 1x fiducial. The immediately following prose associates its ~8 M_sun luminosity jump with 1x fiducial, consistent with the filled path and caption. The lower panel is used as the directly printed 1x trace. Figures 2 and 3 show internal profiles/structure rather than this luminosity track.",
+    "figures": {
+      "L_intrinsic": {
+        "fiducial_panel": "bottom",
+        "figure": 4,
+        "pdf_page_1_indexed": 26,
+        "quantity": "solid line interior L_*, excludes accretion luminosity",
+        "quarter_fiducial_panel": "top"
+      },
+      "radius": {
+        "figure": 1,
+        "pdf_page_1_indexed": 23,
+        "quantity": "stellar/core radius R_*; not photospheric radius"
+      }
+    },
+    "journal": "ApJ 589, 677\u2013687",
+    "mdot_basis": "Section 3.1 gives 4.41e-3 precisely; figure captions round to 4.4e-3.",
+    "pdf_sha256": "7c3c81717b0849e34cb4c7a54b252a8b98388de9932f3ab6c1143532312590ec",
+    "pdf_url": "https://arxiv.org/pdf/astro-ph/0302345v1",
+    "title": "Formation of the First Stars by Accretion",
+    "year": 2003
+  }
+}

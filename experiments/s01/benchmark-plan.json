@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "reference": "Omukai & Palla (2003), doi:10.1086/374810, arXiv:astro-ph/0302345v1",
+  "seed_mass_msun": 0.01,
+  "fiducial_rate_msun_per_yr": 0.00441,
+  "fiducial_radius_track": "fiducial",
+  "heldout_radius_track": "quarter_fiducial",
+  "early_checkpoint_mass_msun": [
+    0.3,
+    0.5,
+    1.0,
+    2.0,
+    3.0,
+    5.0
+  ],
+  "radius_digitization_target_error_dex": 0.025,
+  "early_radius_screen_max_abs_error_dex": 0.1,
+  "early_radius_screen_role": "External Phase I scaling check; does not qualify a stellar-structure track.",
+  "early_radius_scaling": {
+    "source": "Stahler, Palla & Salpeter (1986); form restated in Hosokawa, Yorke & Omukai (2010), Eq. 16, doi:10.1088/0004-637X/721/1/478",
+    "prefactor_rsun": 26.0,
+    "mass_exponent": 0.27,
+    "rate_exponent": 0.41,
+    "normalizing_rate_msun_per_yr": 0.001,
+    "tuning_allowed": false
+  },
+  "reference_branches": {
+    "fit_or_model_development": "1x fiducial",
+    "holdout": "0.25x fiducial",
+    "permitted_baseline_fit": "none for the external early-radius check"
+  },
+  "late_phase_scope": "Use digitized landmarks as targets, never fit the input curve and count it as a model prediction. A qualified structure, energy/central-fuel diagnostics, and a second-case comparison are required before S02.",
+  "heldout_phase_boundary_challenge_mass_msun": 5.0
+}

@@ -1,0 +1,105 @@
+{
+  "source": "https://arxiv.org/html/astro-ph/0302345#S2",
+  "printed_seed": {
+    "mass_msun": 0.01,
+    "mdot_msun_yr": 0.00441,
+    "central_T_K": 100000.0,
+    "s0_over_R": -13.05,
+    "beta_over_R": 7.488,
+    "entropy_zero_reference": {
+      "T_K": 205000.0,
+      "rho_g_cm3": 5.16
+    }
+  },
+  "lane_emden": {
+    "n": 1.5,
+    "xi_surface": 3.653753736219181,
+    "mass_coefficient": 2.714055120116314,
+    "virial_relative_residual": 1.8675696412502456e-10
+  },
+  "structural_checks": {
+    "ionized_endmember": {
+      "seed": {
+        "eos": "fully ionized fixed-composition ideal monatomic endmember",
+        "eos_sensitivity_note": "forced constant ionization state; especially atomic neutral at the quoted central temperature is not an equilibrium model",
+        "mass_msun": 0.01,
+        "central_T_K": 100000.0,
+        "mu_m_H": 0.6060606060606061,
+        "R_m": 524730037.70611936,
+        "R_Rsun": 0.7542475746817872,
+        "central_density_g_cm3": 0.19683419836958055,
+        "central_pressure_Pa": 268083445895.3895,
+        "dynamical_time_yr": 0.0003306264073927619,
+        "entropy_contrast_over_R_model": 0.0,
+        "entropy_contrast_over_R_reference": 7.488,
+        "match_qualified": false,
+        "missing": "radius has a vacuum surface; accretion-shock entropy deposition not modeled"
+      },
+      "shock": {
+        "mdot_msun_yr": 0.00441,
+        "t_acc_yr": 2.2675736961451247,
+        "t_dyn_over_t_acc": 0.00014580624566020798,
+        "preshock_speed_km_s": 71.12289376631534,
+        "preshock_density_g_cm3": 1.1291783213882811e-06,
+        "compression_ratio": 4.0,
+        "immediate_ideal_postshock_T_K": 69638.70197070144,
+        "postshock_to_polytrope_central_pressure": 1.597984765783218e-05,
+        "available_GMdot_over_R_Lsun": 1835.9911252147879,
+        "mass_flux_relative_error": 0.0,
+        "momentum_flux_relative_error": 0.0,
+        "specific_energy_relative_error": 0.0,
+        "hypothetical_constant_electron_scattering_tau_exterior": 40533.23869097351,
+        "caveat": "Vacuum-surface model and shock are not joined. No radiated/inward energy split. A fully ionized constant-opacity exterior is a stress assumption only; no photospheric radius or stellar luminosity is inferred."
+      }
+    },
+    "neutral_endmember": {
+      "seed": {
+        "eos": "atomic neutral fixed-composition ideal monatomic endmember",
+        "eos_sensitivity_note": "forced constant ionization state; especially atomic neutral at the quoted central temperature is not an equilibrium model",
+        "mass_msun": 0.01,
+        "central_T_K": 100000.0,
+        "mu_m_H": 1.2658227848101264,
+        "R_m": 1095955142.0444262,
+        "R_Rsun": 1.5753272129429727,
+        "central_density_g_cm3": 0.021603792487951617,
+        "central_pressure_Pa": 14087780798.05929,
+        "dynamical_time_yr": 0.0009979822509342936,
+        "entropy_contrast_over_R_model": 0.0,
+        "entropy_contrast_over_R_reference": 7.488,
+        "match_qualified": false,
+        "missing": "radius has a vacuum surface; accretion-shock entropy deposition not modeled"
+      },
+      "shock": {
+        "mdot_msun_yr": 0.00441,
+        "t_acc_yr": 2.2675736961451247,
+        "t_dyn_over_t_acc": 0.00044011017266202347,
+        "preshock_speed_km_s": 49.213130509372775,
+        "preshock_density_g_cm3": 3.740909934589377e-07,
+        "compression_ratio": 4.0,
+        "immediate_ideal_postshock_T_K": 69638.70197070146,
+        "postshock_to_polytrope_central_pressure": 4.823451478334516e-05,
+        "available_GMdot_over_R_Lsun": 879.0502963149595,
+        "mass_flux_relative_error": 0.0,
+        "momentum_flux_relative_error": 0.0,
+        "specific_energy_relative_error": 0.0,
+        "hypothetical_constant_electron_scattering_tau_exterior": 28046.771721923134,
+        "caveat": "Vacuum-surface model and shock are not joined. No radiated/inward energy split. A fully ionized constant-opacity exterior is a stress assumption only; no photospheric radius or stellar luminosity is inferred."
+      }
+    }
+  },
+  "available_engine": {
+    "mesa_command_visible": false,
+    "mesa_dir_declared": false,
+    "mesa_dir_has_star_make": false,
+    "mesa_reader_visible": false,
+    "independent_evolution_qualified": false,
+    "missing_qualification": [
+      "Executable/version/inlist implementing matched metal-free radial evolution",
+      "EOS with entropy zero and composition consistent with the reported initial profile",
+      "Exact low-T opacity and OPAL table options, interpolation and join",
+      "Matched radiative/convective transport, shock jump and precursor/photospheric boundary",
+      "Published-comparison interior profiles and luminosity/entropy fluxes, convergence and independent holdout"
+    ]
+  },
+  "gate": "analytic normalization and scale checks only; S01 independent stellar reproduction unresolved"
+}
