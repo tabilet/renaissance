@@ -1,6 +1,6 @@
 # Milestones
 
-STG-02 is complete through M11. Stage 3 is the physics study (M12–M14 and [S01–S04](stellar-milestones.md)); Stage 4 is the comparison (M16, formerly M13). The M05 data no-go still applies to that comparison. The project now has six stages.
+STG-02 is complete through M11. Stage 3 is the physics study (M12–M14 and [stellar milestones](stellar-milestones.md)); Stage 4 is the comparison (M16, formerly M13). The M05 data no-go still applies to that comparison. The project now has six stages.
 
 ## STG-01 milestones
 
@@ -110,7 +110,7 @@ STG-02 is complete through M11. Stage 3 is the physics study (M12–M14 and [S01
 
 ## STG-03 milestones
 
-No qualified cosmological simulation dataset is required for M12–M14 or S01–S04. Start from laboratory/theory rates, conservation laws, reduced calculations, and published model comparisons. Record what is measured, what is imposed, and what remains uncertain. A positive result at one milestone establishes only that milestone's endpoint.
+No qualified cosmological simulation dataset is required for M12–M14 or the stellar milestones. Start from laboratory/theory rates, conservation laws, reduced calculations, and published model comparisons. Record what is measured, what is imposed, and what remains uncertain. A positive result at one milestone establishes only that milestone's endpoint.
 
 **First-star baseline and cosmic clock.** For the pre-stellar calculation set incident stellar Lyman–Werner radiation and stellar H⁻ photodetachment to zero. Keep the CMB and residual electrons; retain the M12 irradiated runs as feedback controls for regions already reached by stellar radiation. Track time in proper Myr from an identified onset redshift to a specified evaluation redshift using the Stage 2 cosmology: Δt = ∫ from z_eval to z_onset of dz/[(1+z)H(z)]. The age at evaluation is an upper bound; the onset of sustained inflow and the gas residence time provide tighter constraints. Carry event times forward on the same clock so overlapping processes are not double counted. If a trajectory ends before an endpoint is resolved, report it as unresolved by the chosen deadline and distinguish it from demonstrable dispersal or failure.
 
@@ -148,7 +148,7 @@ No qualified cosmological simulation dataset is required for M12–M14 or S01–
 
 ### M15 - Test when accretion leads to sustained hydrogen burning
 
-**Legacy pointer.** The planned work is tracked in [S01–S04](stellar-milestones.md). No separate M15 implementation or completion status applies.
+**Legacy pointer.** The planned work is tracked in [stellar milestones](stellar-milestones.md). No separate M15 implementation or completion status applies.
 
 ## STG-04 milestones
 

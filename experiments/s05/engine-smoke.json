@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "qualification": "engine_smoke_only_no_growing_protostar",
+  "genec": {
+    "repository": "https://github.com/GESEG/GENEC",
+    "commit": "214efa2f475587a6fe64d95aa7152d110f715723",
+    "archive_sha256": "668de8c9a9bbad5710ecaf74a31819a9bae2bf7d7edc451fbdd44acda5953744",
+    "license": "GPL-3.0",
+    "compiler": "GNU Fortran (Debian 14.2.0-19) 14.2.0",
+    "host": "Debian 13 x86_64, glibc 2.41",
+    "notes": [
+      "Unmodified upstream source, no graphics, supplied precomputed model for the initial structure, no imposed accretion.",
+      "A zero-metallicity model probes the code path, not whether its opacity, atmosphere, or nuclear network are calibrated for the OP03 protostellar regime.",
+      "Ten converged models per control, last reported age 9000 yr and mesh size 446. Both hashes reproduced in independent fresh build from commit-pinned archive on same host; cross-platform byte identity is not required."
+    ],
+    "cases": {
+      "M015Z14S0": {
+        "requested_Z": 0.014,
+        "initial_target_mass_msun": 15.0,
+        "last_history_mass_msun": 14.999923,
+        "last_history_log10_L_over_Lsun": 4.261378,
+        "last_history_log10_Teff_K": 4.455874,
+        "history_sha256": "3c1e26c5dbd67547c4ef15737c3a59935feb379cbc5dcf816917b08dfd892ef4",
+        "structure_sha256": "94a5d01ecae1d504b61f71c61cac2e1bb5bf628eaca07aa349cd6a4c67b4f4c7"
+      },
+      "M015Z0S0": {
+        "requested_Z": 0.0,
+        "initial_target_mass_msun": 15.0,
+        "last_history_mass_msun": 15.0,
+        "last_history_log10_L_over_Lsun": 4.370770,
+        "last_history_log10_Teff_K": 4.550050,
+        "history_sha256": "e242fda980c75b29e1f71eb67d14fae2ad631caf562e7831ba87850ae224382d",
+        "structure_sha256": "35cdd5f1d78f20bb4d59d22257a1e322ca82d99b37d5bcce937a28aa06d515af"
+      }
+    },
+    "blocker": "Accreting GENEC published examples do not establish an accretion boundary in this release. No usable documented implementation of incoming mass, entropy, and shock boundary was located in the pinned source. No growth run attempted on it."
+  },
+  "mesa": {
+    "candidate_release": "r26.04.1",
+    "release_url": "https://zenodo.org/records/19722306",
+    "source_archive_bytes": 2268361262,
+    "source_archive_advertised_md5": "994fd28f38da92efc80e38ca11d8317b",
+    "source_probe_http_range_status": 206,
+    "sdk_release": "26.6.1 x86_64 Linux",
+    "sdk_url": "https://zenodo.org/records/20598423",
+    "sdk_archive_verified_md5": "c5ef95aafe07848988959fd45cfe8baf",
+    "sdk_compiler": "GNU Fortran (GCC) 15.2.0",
+    "sdk_fortran_compile_link_run_smoke": "pass; simple program printed 42",
+    "sdk_init_missing_prerequisites": ["C shell", "X11 library"],
+    "official_native_free_disk_gb": 20,
+    "free_workspace_bytes_after_sdk_and_smokes": 18593263616,
+    "stellar_engine_built": false,
+    "stellar_model_run": false
+  }
+}
