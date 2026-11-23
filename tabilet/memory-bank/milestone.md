@@ -254,6 +254,8 @@ Every active row must link its existing status file. Retired IDs and specificati
 belong in `tabilet/docs/history/index.md`, not in this table. When history exists, add
 one link to that index here; do not accumulate one retired row per milestone.
 
+Retired milestones: [history index](../docs/history/index.md).
+
 | Milestone | Status File | Summary |
 |---|---|---|
 | M01 | [status-M01.md](status-M01.md) | Candidate gas-patch detection benchmark. |
@@ -271,7 +273,6 @@ one link to that index here; do not accumulate one retired row per milestone.
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
-| S05 | [status-S05.md](status-S05.md) | Accreting metal-free stellar model; pilot run recorded, closure pending. |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification)
 and S02, S03, S04 and S06 (see [stellar-milestones.md](stellar-milestones.md)).

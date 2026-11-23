@@ -1,3 +1,32 @@
+# Retired milestone S05 - Run an accreting metal-free stellar model
+
+**Milestone.** S05
+**Outcome.** completed
+**Retired.** 2026-11-23
+**Source status.** tabilet/memory-bank/status-S05.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s05---run-an-accreting-metal-free-stellar-model
+**Evidence.** 291b8b5540ebf249465fec9c7f757959f106b359
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 3
+**Verification.** Full regression on 2026-11-23: 15 suites, 184 tests pass (Python 3.14.4, NumPy 2.3.5, SciPy 1.18.1). `python3 -B -m unittest discover -s experiments/s05`: 17 pass. `validate.py` and `receipt.py` pass on the saved baseline; the exporter reproduces it byte for byte; `encheck.py` reproduces the recorded figures.
+**Consolidated into.** [S05 report](../../../docs/s05-stellar-engine.md), [S05 README](../../../experiments/s05/README.md), [lessons](../../memory-bank/lessons.md), [tech stack](../../memory-bank/tech-stack.md), [open findings FND-02 and FND-03](../../memory-bank/milestone.md#open-review-findings), [stages](../../stages.md)
+
+## Milestone specification
+
+````markdown
+## S05 - Run an accreting metal-free stellar model
+
+**Depends on:** S01 reference targets. This milestone produces the first independently run stellar model and its diagnostic output; no literature trace or fitted radius curve can satisfy it.
+
+**Setup.** Pin the solver, compiler/runtime and actual tables or reaction network, with run inputs and initial model saved. Record metal-free isotope composition, the seed mass and entropy profile or their stated departures from the reference, and how the mass, enthalpy and radiation pass the accretion boundary. Establish which output corresponds to the hydrostatic core radius and which, if available, is the precursor photosphere. Treat a different seed or cold disk boundary as a pilot, not as a matched spherical reference.
+
+**Deliverable and gate.** Produce a reproducible growing-star run with time, accreted mass, core radius, intrinsic luminosity, signed gravothermal and nuclear contributions, and escaping shock power kept separate. Output nuclear-only net H-1 destruction and abundances in a declared central enclosed-mass region; abundance differences that include mixing or fresh fuel are insufficient. Verify basic mass, luminosity and fuel bookkeeping. A working solver or a converter with synthetic data is a prerequisite, not a passed S05 stellar run. Record inaccessible diagnostics, nonconvergence or domain exits explicitly.
+````
+
+## Status record
+
+````markdown
 # Status S05 - Run an accreting metal-free stellar model
 
 State of each S05 milestone item. Update as items complete. See
@@ -132,3 +161,4 @@ Checks: `python3 -B -m unittest discover -s experiments/s05`: 17 tests pass. Ful
 Peter approved closing and retiring S05 on 2026-11-23, after the full regression.
 
 [Bring-up report and next steps](../../docs/s05-stellar-engine.md).
+````

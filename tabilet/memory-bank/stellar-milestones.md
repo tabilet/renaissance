@@ -12,14 +12,6 @@
 
 **Gate.** Distinguish a reproducible stellar-structure benchmark from a reduced approximation that only matches the qualitative ordering. A traced or fitted radius curve is a reference input, not independent validation. If the reference lacks sufficient boundary or interior information, mark that comparison unresolved and qualify a different reference before using the model for ignition claims.
 
-## S05 - Run an accreting metal-free stellar model
-
-**Depends on:** S01 reference targets. This milestone produces the first independently run stellar model and its diagnostic output; no literature trace or fitted radius curve can satisfy it.
-
-**Setup.** Pin the solver, compiler/runtime and actual tables or reaction network, with run inputs and initial model saved. Record metal-free isotope composition, the seed mass and entropy profile or their stated departures from the reference, and how the mass, enthalpy and radiation pass the accretion boundary. Establish which output corresponds to the hydrostatic core radius and which, if available, is the precursor photosphere. Treat a different seed or cold disk boundary as a pilot, not as a matched spherical reference.
-
-**Deliverable and gate.** Produce a reproducible growing-star run with time, accreted mass, core radius, intrinsic luminosity, signed gravothermal and nuclear contributions, and escaping shock power kept separate. Output nuclear-only net H-1 destruction and abundances in a declared central enclosed-mass region; abundance differences that include mixing or fresh fuel are insufficient. Verify basic mass, luminosity and fuel bookkeeping. A working solver or a converter with synthetic data is a prerequisite, not a passed S05 stellar run. Record inaccessible diagnostics, nonconvergence or domain exits explicitly.
-
 ## S06 - Validate the stellar track against the benchmark
 
 **Depends on:** A reproducible S05 model and normalized outputs. Freeze comparison windows, tolerances and resolution tests before tuning. Compare core radius and internal luminosity through early expansion, swelling and contraction, with time/mesh convergence and a check of the boundary/entropy assumptions. Test that central energy and fuel are accounted for under one consistent definition. Use the fiducial case for development and the quarter-rate track for cross-rate checking; it already informed S01 and is not a blind holdout. Reserve an unscored phase or additional case for validation and disclose whether it is from the same family or an independent calculation. A mismatched boundary or unresolved phase limits the declared domain rather than licensing extrapolation.
