@@ -129,7 +129,7 @@
   "retuning_after_holdout": false,
   "source_sha256": {
     "detect.py": "43518e33637f0e1fbc4f5ed2488507766244a058b4ce60808e5977788b305067",
-    "evaluate.py": "f0e42f4091870a85ada6f73b6588540980614e0d3d99cff2fb9cf4bc4edcb295",
+    "evaluate.py": "3a51627a9e792c5c10f653d28830234b4f211bc125090b346f928ed3413e14d1",
     "scenes.py": "d36033ac031c02338af758747edb2b4cbf4e2fb5f1ab91f105da4c0eb937a61a"
   },
   "taxonomy": [

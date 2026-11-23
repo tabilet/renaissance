@@ -49,7 +49,8 @@ def iou(a, b):
 
 
 def _pull_rank(candidate):
-    value = candidate.get("score", 0.)
+    # Baseline spheres carry "score"; native flow candidates carry "strength".
+    value = candidate.get("score", candidate.get("strength", 0.))
     if not np.isscalar(value) or not np.isfinite(value):
         return 0.
     return float(value)
@@ -74,7 +75,10 @@ def deduplicate(candidates, support):
         raise ValueError("candidate IDs must be unique within a scene")
     kept = []
     aliases = {}
-    for item in sorted(normalized, key=lambda c: (-_pull_rank(c), str(c["id"]))):
+    # Ties keep input order: detector strength order or the baseline's own
+    # (rank, radius, center) order, never the text order of IDs ("10" < "2").
+    order = {id(c): i for i, c in enumerate(normalized)}
+    for item in sorted(normalized, key=lambda c: (-_pull_rank(c), order[id(c)])):
         matches = [k for k in kept if item.get("axis_count") == k.get("axis_count")
                    and iou(item["mask"], k["mask"]) >= DUPLICATE_IOU]
         if matches:

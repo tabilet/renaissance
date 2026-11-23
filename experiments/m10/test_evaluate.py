@@ -29,6 +29,22 @@ class TestBlindEvaluator(unittest.TestCase):
         self.assertEqual(set(x), {"positions", "density", "density_frames", "velocity", "times",
                                   "valid_mask"})
 
+    def test_flow_duplicates_keep_strongest_not_text_order(self):
+        # Native flow candidates carry integer IDs and "strength", not "score".
+        flow = [{"id": i, "mask": self.parent, "axis_count": 1, "parent_id": None,
+                 "center": [0., 0., 0.], "strength": s}
+                for i, s in ((2, 5.), (10, 1.), (3, 1.))]
+        kept, aliases = deduplicate(flow, self.support)
+        self.assertEqual([r["id"] for r in kept], ["2"])
+        self.assertEqual(aliases, {"10": "2", "3": "2"})
+        # Equal strength keeps input order rather than sorting "10" before "2".
+        for c in flow:
+            c["strength"] = 1.
+        kept, _ = deduplicate(flow, self.support)
+        self.assertEqual([r["id"] for r in kept], ["2"])
+        spheres = [item(f"s{i}", self.parent, axis=None, score_value=.5) for i in (2, 10)]
+        self.assertEqual([r["id"] for r in deduplicate(spheres, self.support)[0]], ["s2"])
+
     def test_same_rank_duplicates_and_geometry_links(self):
         estimates = [item("dup", self.parent, score_value=.2), item("p", self.parent, score_value=.5),
                      item("c", self.child, axis=2, parent="dup")]
