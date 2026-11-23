@@ -24,6 +24,23 @@ Use M16 (formerly M13) to test early predictors against independent, later gas-c
 
 Model escaping ionizing photons, photoheating, gas loss, and the recovery of cold gas and star formation. State the assumptions for converting any validated core outcome to a stellar source. Test whether the patch definition remains useful after heating. Use THESAN-ZOOM for halo-scale comparisons and Lumina for large-scale ionization.
 
+Tentative directions, not yet planned as milestones:
+
+- **Emitted ionizing output.** Derive the hydrogen, neutral-helium and singly-ionized-helium ionizing photon rates over time, Q(H), Q(He I) and Q(He II), from validated S-lane tracks; this is the S04 handoff. Include the delay while a bloated, cool accreting protostar emits little ionizing radiation. State whether a blackbody or a model atmosphere is used, and keep emitted photons separate from escaping ones.
+- **Escape in sheet and filament geometry.** Follow ionization fronts through the project's analytic sheet, filament and knot density profiles, with a spherical-minihalo control. Measure the breakout direction, escape fraction and heated volume, and when the front reaches the surrounding neutral H/He.
+- **Heated Jeans and filtering scales.** Photoheating to about 10⁴ K, and higher once helium is doubly ionized, lifts the Jeans scale from minihalo to dwarf-galaxy mass. Compute the instantaneous Jeans mass and length and the time-lagged filtering mass in linear theory from the M06–M07 baseline. Use gravity from all matter and from baryons alone, and report which patch and halo masses lose gas or cannot capture it.
+- **Negative and positive feedback.** Test whether heated gas suppresses nearby core formation. Separately, test whether a recombining fossil H II region, with its extra free electrons, boosts H₂ and HD cooling (extending M12) enough to form later cold cores.
+- **Recovery.** Measure how long heated or photoevaporated gas takes to cool and become bound again after the source switches off, on the STG-03 cosmic clock.
+
+Limits: this project does not produce cosmological radiative-transfer simulations. Global reionization histories come only from qualified external products under an M05-style data gate, and any data request needs Peter's approval. A first-star source acts locally; it is not assumed to reionize the universe.
+
 ## STG-06 - Observational comparisons and paper
 
 Compare galaxy abundance and Lyα forest statistics near z ≈ 3 as distinct checks on later evolution. Package the methods, provenance, code, and figures for review. A standalone STG-04 result can be written up before the later tests are complete.
+
+Tentative directions, not yet planned as milestones:
+
+- **Galaxy abundance near z ≈ 3.** Compare STG-05's filtering-mass suppression with the observed faint end of the galaxy population. The heated Jeans scale limits gas in dwarf-galaxy haloes; it does not set the size of typical galaxies, which grow by hierarchical collapse.
+- **Lyα forest thermal state.** Compare the predicted temperature–density relation of intergalactic gas with measurements near z ≈ 3. There, helium's second ionization, driven mainly by quasars, heats the gas, so any first-star contribution must be separated from that heating.
+- **Pressure smoothing.** The filtering length also sets the forest's gas pressure-smoothing scale, which is measured from closely separated quasar sight lines. This gives a direct observational test of the heated Jeans length.
+- **Papers.** Possible standalone papers include the STG-04 comparison and an S-lane study of burning-onset criteria and the self-made carbon threshold ([gap audit](../docs/literature/s-lane-gap-audit.md)). Observational comparisons use published, qualified measurements; no data request or outreach happens without Peter's approval.
