@@ -365,10 +365,11 @@ Non-blocking review findings carried past their milestone's review gate. This
 register is approved planning state, never retired with a milestone, and not a
 review copy: one line per finding.
 
-Last used ID: none
+Last used ID: FND-01
 
 | ID | Finding | Severity | Origin | Fix owner | Disposition |
 |---|---|---|---|---|---|
+| FND-01 | `experiments/m12/cooling_clock.py` `clock()` omits `final_local_cooling_myr` when `x_H2 = 0`, so zero-H₂ records have fewer keys. No archived report calls it with zero H₂. The fix (return `final_local_cooling_myr=None`) changes a source whose hash is recorded in `cooling-results.json` and inside `cooling-histories.json.gz`, so make it only while regenerating M12 on its original toolchain and update both hashes then. | Lower | M12; whole-project code review, 2026-11-22 | unassigned (next M12 regeneration) | open |
 
 The separate [Stage 4 readiness checklist](stage-4-readiness.md) keeps its own
 `S4-nn` items for M16 and is not part of this register.
