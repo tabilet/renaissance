@@ -271,7 +271,7 @@ one link to that index here; do not accumulate one retired row per milestone.
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
-| S05 | [status-S05.md](status-S05.md) | Accreting metal-free stellar model; growing-star run open. |
+| S05 | [status-S05.md](status-S05.md) | Accreting metal-free stellar model; pilot run recorded, closure pending. |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification)
 and S02, S03, S04 and S06 (see [stellar-milestones.md](stellar-milestones.md)).
@@ -365,11 +365,13 @@ Non-blocking review findings carried past their milestone's review gate. This
 register is approved planning state, never retired with a milestone, and not a
 review copy: one line per finding.
 
-Last used ID: FND-01
+Last used ID: FND-03
 
 | ID | Finding | Severity | Origin | Fix owner | Disposition |
 |---|---|---|---|---|---|
 | FND-01 | `experiments/m12/cooling_clock.py` `clock()` omits `final_local_cooling_myr` when `x_H2 = 0`, so zero-H₂ records have fewer keys. No archived report calls it with zero H₂. The fix (return `final_local_cooling_myr=None`) changes a source whose hash is recorded in `cooling-results.json` and inside `cooling-histories.json.gz`, so make it only while regenerating M12 on its original toolchain and update both hashes then. | Lower | M12; whole-project code review, 2026-11-22 | unassigned (next M12 regeneration) | open |
+| FND-02 | S05 schema version 1 requires a number for `L_shock_lsun`, so the recorded baseline stores `0.0` for an unavailable quantity. A consumer reading only the number could take it for a measured zero. Fix in a new schema version that allows an explicit unavailable state; do not edit the recorded export. | P2 | S05 review iteration 1 | first S06 task that reads the export | open |
+| FND-03 | `experiments/s05/validate.py` intrinsic-power and central-H-1 closure pass by construction, because gravothermal power and transport are exported as remainders. The `yx_energy` replay supplies the independent evidence, but the schema cannot carry it. Add energy-error and mixing fields in the new schema version. | P2 | S05 review iteration 1 | first S06 task that reads the export | open |
 
 The separate [Stage 4 readiness checklist](stage-4-readiness.md) keeps its own
 `S4-nn` items for M16 and is not part of this register.

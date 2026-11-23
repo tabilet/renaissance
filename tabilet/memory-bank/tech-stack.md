@@ -19,7 +19,7 @@
 | CLASS | 3.3.4 | M07 independent reference check only. |
 | PyMuPDF | 1.26.6 | S01 figure re-digitization only. |
 | GENEC | commit `214efa2f` (pinned archive hash) | S05 fixed-mass solver smoke controls. |
-| MESA | r26.04.1 with SDK 26.6.1 | S05 accreting-run candidate; see `experiments/s05/engine-smoke.json`. |
+| MESA | r26.04.1 with SDK 26.6.1 | S05 accreting pilot run and replays; inputs in `experiments/s05/mesa/`, record in `docs/s05-stellar-engine.md`. Built on the N100 host and on `yixin`. |
 
 ## Dependency rules
 
