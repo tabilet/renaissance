@@ -27,7 +27,14 @@ FRACTION_ATOL = 1e-6
 POWER_RTOL = 0.02
 POWER_ATOL_LSUN = 1e-8
 BUDGET_RTOL = 0.01
-BUDGET_ATOL_MSUN = 1e-10
+BUDGET_ATOL_MSUN = 1e-10  # accreted-mass budget only
+# Central H-1 budget floor relative to the central H-1 mass being differenced.
+# A fixed floor would exceed the whole pre-ignition burning budget; this one
+# only absorbs rounding of full-precision exported profiles.
+H1_BUDGET_ATOL_REL = 1e-12
+# Rate extrema must bracket the mean and endpoints up to rounding of the
+# rates themselves; an absolute slack would swamp pre-ignition burning rates.
+RATE_RTOL = 1e-9
 ID_HASHES = ("engine_sha256", "model_sha256", "config_sha256",
              "rate_data_sha256", "mesh_controls_sha256", "native_output_sha256")
 PROVENANCE_TEXT = ("run_id", "engine_name", "engine_version", "engine_revision",
@@ -127,7 +134,8 @@ def _validate(payload):
                          POWER_RTOL, POWER_ATOL_LSUN, w+".intrinsic_power")
         profile = sequence(s.get("profile"), w+".profile", 3)
         old_m = old_r = 0.0
-        hydrogen = net_dh = nucl_erg_s_scaled = 0.0
+        hydrogen, net_dh = [], []
+        nucl_erg_s_scaled = 0.0
         matched_boundary = False
         for j, shell in enumerate(profile):
             sw = f"{w}.profile[{j}]"
@@ -149,8 +157,8 @@ def _validate(payload):
             nucl_erg_s_scaled += eps*dm
             # Boundary exact at JSON precision; do not interpolate cell chemistry.
             if sm <= cm:
-                hydrogen += dm*x["h1"]
-                net_dh += dm*dx
+                hydrogen.append(dm*x["h1"])
+                net_dh.append(dm*dx)
                 if sm == cm:
                     matched_boundary = True
             old_m, old_r = sm, sr
@@ -162,6 +170,7 @@ def _validate(payload):
         pnl = nucl_erg_s_scaled * (MSUN_G / LSUN_ERG_S)
         close_with_terms(pnl-ln, max(abs(pnl),abs(ln)), POWER_RTOL,
                          POWER_ATOL_LSUN, w+".profile_nuclear_power")
+        hydrogen, net_dh = math.fsum(hydrogen), math.fsum(net_dh)
         check(math.isfinite(hydrogen) and math.isfinite(net_dh), w, "nonfinite central integrals")
         states.append(dict(t=t, m=m, mdot=mdot, h=hydrogen, dh=net_dh))
     for name, endpoint, ob in (("initial", start, states[0]), ("final", end, states[-1])):
@@ -182,7 +191,7 @@ def _validate(payload):
         observed = b["h"] - a["h"]
         close_with_terms(observed-nuclear-transport,
                          max(abs(observed), abs(nuclear)+abs(transport)), BUDGET_RTOL,
-                         BUDGET_ATOL_MSUN, w+".central_h1_budget")
+                         H1_BUDGET_ATOL_REL*max(a["h"], b["h"]), w+".central_h1_budget")
         # Stage S05 may use time-varying rates. Demand independently exported
         # step extrema; endpoint trapezoids would silently assume an interpolation.
         dt = b["t"] - a["t"]
@@ -193,7 +202,8 @@ def _validate(payload):
             rate_min = number(d, prefix+"_min", w, minlim)
             rate_max = number(d, prefix+"_max", w, rate_min)
             for val in (observed_rate, *endpoints):
-                check(math.isfinite(val) and rate_min-1e-12 <= val <= rate_max+1e-12, w,
+                slack = RATE_RTOL*max(abs(rate_min), abs(rate_max), abs(val))
+                check(math.isfinite(val) and rate_min-slack <= val <= rate_max+slack, w,
                       f"{prefix} interval extrema do not bracket integral mean and endpoints")
         budgets.append(dict(start_time_yr=a["t"], end_time_yr=b["t"],
                             mean_nuclear_h1_destruction_msun_per_yr=-nuclear/dt,
@@ -232,14 +242,22 @@ def _no_dupes(pairs):
     return result
 
 
+# Unreadable, malformed, duplicated-key or pathologically nested input.
+LOAD_ERRORS = (OSError, ValueError, UnicodeError, RecursionError)
+
+
+def load_json(path):
+    """Strict UTF-8 JSON read shared by the validate and receipt commands."""
+    return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_no_dupes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     args = parser.parse_args()
     try:
-        payload = json.loads(args.input.read_text(encoding="utf-8"), object_pairs_hook=_no_dupes)
-        result = validate(payload)
-    except (OSError, ValueError, UnicodeError) as exc:
+        result = validate(load_json(args.input))
+    except LOAD_ERRORS as exc:
         result = {"pass": False, "status": "unqualified", "errors": [str(exc)]}
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["pass"] else 1

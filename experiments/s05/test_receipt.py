@@ -1,9 +1,11 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from experiments.s05 import receipt
 from experiments.s05.receipt import check_artifacts, digest
-from experiments.s05.test_validate import fixture
+from experiments.s05.test_validate import fixture, run_main
 from experiments.s05.validate import ID_HASHES
 
 
@@ -45,6 +47,24 @@ class Artifacts(unittest.TestCase):
             record["artifact_kind"]="synthetic_fixture"
             self.assertEqual(check_artifacts(record,root=root,manifest=manifest)["status"],
                              "synthetic_fixture_ineligible")
+
+    def test_cli_rejects_duplicate_keys_like_validate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            record,manifest=self.make(root)
+            text=json.dumps(record).replace('"artifact_kind": "engine_output"',
+                '"artifact_kind": "synthetic_fixture", "artifact_kind": "engine_output"',1)
+            (root/"record.json").write_text(text,encoding="utf-8")
+            (root/"paths.json").write_text(json.dumps(manifest),encoding="utf-8")
+            args=(root/"record.json",root/"paths.json","--artifact-root",root)
+            code,res=run_main(receipt,*args)
+            self.assertEqual((code,res["status"]),(1,"unreadable_input"))
+            self.assertIn("duplicated key",res["errors"][0])
+            (root/"record.json").write_text(json.dumps(record),encoding="utf-8")
+            self.assertEqual(run_main(receipt,*args),
+                             (0,check_artifacts(record,root=root,manifest=manifest)))
+            (root/"paths.json").write_text("{",encoding="utf-8")
+            self.assertEqual(run_main(receipt,*args)[1]["status"],"unreadable_input")
 
 
 if __name__=="__main__":

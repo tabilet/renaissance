@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from experiments.s05.validate import ID_HASHES, validate
+from experiments.s05.validate import ID_HASHES, LOAD_ERRORS, load_json, validate
 
 
 def digest(path):
@@ -55,8 +55,12 @@ def main():
     p.add_argument("manifest",type=Path,help="JSON mapping each provenance hash key to a saved file path")
     p.add_argument("--artifact-root",type=Path,required=True)
     a=p.parse_args()
-    result=check_artifacts(json.loads(a.output.read_text()),root=a.artifact_root,
-                           manifest=json.loads(a.manifest.read_text()))
+    try:
+        record,manifest=load_json(a.output),load_json(a.manifest)
+    except LOAD_ERRORS as exc:
+        result={"status":"unreadable_input","pass":False,"errors":[str(exc)]}
+    else:
+        result=check_artifacts(record,root=a.artifact_root,manifest=manifest)
     print(json.dumps(result,indent=2,allow_nan=False))
     return 0 if result["pass"] else 1
 
