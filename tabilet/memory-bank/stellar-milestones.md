@@ -1,6 +1,6 @@
 # STG-03 stellar milestones: S01–S06
 
-**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S06 → S02 → S03 → S04**. [S05](status-S05.md) has verified solver controls and output tooling; a growing-star run is still needed. S06 is its scientific validation gate and remains blocked. S02–S04 remain unstarted. M15 is a legacy pointer, not a second work item.
+**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). S06 is its scientific validation gate and has not started. S02–S04 remain unstarted. M15 is a legacy pointer, not a second work item.
 
 **Scientific boundary.** The question is what happens *if a metal-free hydrostatic seed exists*. M14 tested mechanisms but did not produce a calibrated seed, a stellar accretion history, or a mapping from an M13 patch to a star. Keep three distinct masses and histories: the resolved parent gas patch, the central seed, and the evolving star. Record an elapsed stellar-model clock from its assumed seed time; do not infer a cosmic formation redshift.
 

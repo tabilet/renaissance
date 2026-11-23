@@ -1,6 +1,6 @@
 # S05: Accreting stellar model bring-up
 
-**Disposition: open (pending review/closure); MESA r26.04.1 Z = 0 growing-star baseline, fresh-build replay, cross-machine replay, normalized export checks (commit `88d918b`), and post-hoc sensitivity checks are complete.** Bulky native outputs live outside Git under `~/mesa-runs/s05/`. S05 is not closed here, S06 scope is unchanged, and no sustained hydrogen-burning claim is made (that classification belongs to S02). A deuterium-on (`h2 = he3 = 3e-5`) companion run is not an S05 requirement and is deferred to S06/S02.
+**Disposition: closed as a declared pilot (review passed 2026-11-23); MESA r26.04.1 Z = 0 growing-star baseline, fresh-build replay, cross-machine replay, normalized export checks (commit `88d918b`), and post-hoc sensitivity checks are complete.** Bulky native outputs live outside Git under `~/mesa-runs/s05/`. S06 scope is unchanged, and no sustained hydrogen-burning claim is made (that classification belongs to S02). A deuterium-on (`h2 = he3 = 3e-5`) companion run is not an S05 requirement and is deferred to S06/S02.
 
 ## Prior engine controls (GENEC and cloud SDK smoke)
 

@@ -57,7 +57,9 @@ M12 and M13).
 
 ## Runtime assumptions
 
-- SciPy must be installed for the Python 3 interpreter that runs the tests.
+- SciPy must be installed for the Python 3 interpreter that runs the tests. On
+  the N100 host the system Python has no SciPy; use
+  `~/.venvs/renaissance/bin/python` (NumPy 2.3.5, SciPy 1.18.1).
 - Reproduction commands and their inputs are in each `experiments/<id>/README.md`.
   Recorded results store source and archive hashes; compare regenerated
   outputs on the original toolchain before treating a byte difference as a

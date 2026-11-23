@@ -28,4 +28,14 @@ applying it to current work. Knowledge preservation is triggered by material
 supersession or removal, even outside milestone closure; routine wording edits
 need no journal entry or separate archive run.
 
-No durable lessons have been recorded yet.
+## Check whether a passing check can fail
+
+**When:** relying on a validator's pass as evidence. **Lesson:** look for terms the exporter defines as the remainder of the identity being tested; such a check passes by construction. Get evidence the code computed separately, and say which checks are independent. **Why:** S05's intrinsic-power and central-hydrogen checks could not fail. **Evidence:** [S05 report](../../docs/s05-stellar-engine.md), [retired S05 record](../docs/history/status-S05.md).
+
+## Halving MESA's `varcontrol_target` may not refine the timestep
+
+**When:** planning timestep tests on accreting MESA runs. **Lesson:** test a cap on the timestep (`max_years_for_timestep`) or a small change in `varcontrol_target` before a full refinement. At a target of 5e-5 the step kept shrinking from about 16 M☉. The cause was not established. **Why:** the combined refinement had to be stopped at 27 M☉, before the burning-onset phase it was meant to test. **Evidence:** [S05 report](../../docs/s05-stellar-engine.md).
+
+## Compare MESA replays by content, not whole-file hash
+
+**When:** replaying a run on another day. **Lesson:** MESA writes the run date in line 3 of `history.data`, so compare from line 4, and compare `.mod` and export files by hash. **Why:** a correct replay otherwise looks like a failure. **Evidence:** [S05 README](../../experiments/s05/README.md).

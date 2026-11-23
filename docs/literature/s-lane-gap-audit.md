@@ -153,7 +153,7 @@ Third, the opacity tables must be metal-free, or the compromise must be recorded
 
 ## Ten gaps, ranked: the burning definition leads
 
-The ranking scores **novelty** (H = no prior source; M = partial or regime-shifted precedent; L = re-measurement) and **feasibility**. Feasibility is judged given the current state, in which S05 has engine controls but no growing-star run ([S05 disposition](../s05-stellar-engine.md)). MESA cannot start below about a 1 M☉ seed ([Sharda 2025](https://arxiv.org/abs/2501.12734)). The pinned GENEC release has no verified accretion route. Every gap except the first needs a working accreting run.
+The ranking scores **novelty** (H = no prior source; M = partial or regime-shifted precedent; L = re-measurement) and **feasibility**. Feasibility is judged given the current state, in which S05 had engine controls but no growing-star run (as of this audit; the S05 pilot run was recorded later, see the report) ([S05 disposition](../s05-stellar-engine.md)). MESA cannot start below about a 1 M☉ seed ([Sharda 2025](https://arxiv.org/abs/2501.12734)). The pinned GENEC release has no verified accretion route. Every gap except the first needs a working accreting run.
 
 | Rank | Gap | Lane task | Prior coverage | Novelty | Feasibility | Single-source results it would confirm or contradict |
 |---|---|---|---|---|---|---|
