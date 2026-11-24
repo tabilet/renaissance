@@ -380,7 +380,7 @@ author's reading; the search cannot show that no study exists.
 ## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
 
 Nothing here is a decision. The papers that could be decisive for C1 were read
-to D3 on 2026-11-24 ("D3" below); those for C2 were read in part (C2 reading in 3.3), C4's remaining ones have not been. Correction, 2026-11-24: when D3
+to D3 on 2026-11-24 ("D3" below); those for C2 were read in part (C2 reading in 3.3), C4's by section or passage (C4 reading in 3.3). Correction, 2026-11-24: when D3
 was first recorded, parts of its introduction, 3.1.1, 3.1.5 and conclusions had
 not been read. They since have been, and D3 holds for the text and captions; its
 plotted curves were not digitized here.
@@ -522,6 +522,17 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   does not reach burning, so it does not test onset mass. Nandal 2023 (2309.04435, 3.6) compares a smooth variable history with
   a constant rate at the same final mass; no bursty matched-mass test of onset was
   found.
+  **C4 reading, 2026-11-24.** Sakurai 2015 (1505.03954, method and results read): four burst
+  patterns against a constant rate at the same mean, 0.1 M☉/yr, 2 M☉ seed, η = 0.1 (0.01 in one),
+  OMK authors. Quiet phases of ≳10³ yr let the star contract at early times, and later the
+  evolution is almost that of the constant rate. Rate outside C4's 10⁻³–10⁻², and no
+  onset mass is stated (a hydrogen-burning core is drawn in Fig. 5). Hosokawa 2016
+  (1510.01407, passages): variable rate, bursts re-bloat a star burning hydrogen beyond
+  about 180 M☉ in case B; no matched smooth run in the passages read. Woods 2021
+  (2102.08963, passages): cosmological variable rates, no matched smooth run; Vorobyov
+  2013 (1303.3622) and Matsukoba 2021 (2011.02480) are disc calculations with no interior model in the passages
+  screened. Sakurai 2016 (1511.06080) screened for keywords only. No bursty matched-mass onset
+  test at 10⁻³–10⁻² M☉/yr was found; this is not proof of absence, and C4 is still not scored.
   That the radius effect depends on the boundary is calculated by Smith et al.
   alone, by switching boundary mid-run. An earlier version called it usable with
   Lee & Yoon, which is dropped (amendment 12). For onset mass it is not shown.
@@ -687,6 +698,8 @@ last group does not satisfy it and the section readings satisfy it only in part.
 | 1910.04776 (GENEC, cold, 1–1000 M☉/yr) | H-burning starts at 5 × 10³ to 10⁵ M☉; no ZAMS contraction: the star follows the Hayashi limit |
 | 1609.04457 (NU-type code, cold, 0.1–10 M☉/yr, 10 M☉ seed) | Core contracts until CNO burning "starts to sustain the star" at log T_c ≃ 8.2, at higher mass for higher rate; no ZAMS arrival. Authors overlap OMK |
 
+- **A fifth account** (Sakurai 2015, OMK authors, Yorke & Bodenheimer code): at 10⁻³ hydrogen
+  burning begins at about 40 M☉, "after this point" the radius traces the ZAMS relation.
 - **One track, four accounts.** HOY12's 10⁻³ track: HOY12 says burning "finally begins"
   and the radius follows the ZAMS for ≳50 M☉; Hirano et al. 2014 has burning start at ≃40;
   Inayoshi et al. 2013 (1302.6065) ignition at ≃50; the 2019 chapter just after 30. All
