@@ -713,18 +713,25 @@ last group does not satisfy it and the section readings satisfy it only in part.
   of the seven does so near 10⁻³ M☉/yr.
 
 **Fast-growth reading (amendments 15 and 16).** Haemmerlé 2018a: method, 3.1–3.2, most of
-4.3. Umeda 2016: method, results, captions, table. Hosokawa 2013: method to conclusions by
-every burning passage only, so not D3.
+4.3. Umeda 2016: method, results, captions, table. Hosokawa 2013 (1308.4457): later read in full (amendment 17) except the pulsation
+and detection sections, so method, interior and surface results, η tests, conclusion.
 
 | Paper, boundary, seed | Marks stated in text |
 |---|---|
 | Haemmerlé 2018a (GENEC), cold, 10 M☉ seed (2 M☉ at ≤0.01) | 10⁻³: convective core at 40 M☉ with T_c locked at 1.26 × 10⁸ K, smallest radius at 50 M☉. ≥0.1: 3-alpha then CNO, convective core, T_c locked; no mass in text. Its 0.01 track oscillates and joins no ZAMS. Says high rates onto low-mass cores make convergence difficult |
-| Hosokawa 2013 (STELLAR code), η = 0.1 unless stated | 1 M☉/yr: burning begins at about 4,000 M☉, after which T_c is fixed, and "ignition … halts the KH contraction within and near the convective core". 0.1: before 1,000 M☉. Burning core defined by hydrogen depletion time shorter than the main-sequence life at the same mass |
+| Hosokawa 2013 (Yorke & Bodenheimer code), 2 M☉ seed, η = 0.1 unless stated (0 to 1 tested) | 1 M☉/yr: burning begins at about 4,000 M☉, after which T_c is fixed, and "ignition … halts the KH contraction within and near the convective core". 0.1: before 1,000 M☉. Burning core defined by hydrogen depletion time shorter than the main-sequence life at the same mass |
 | Umeda 2016, cold, 10 M☉ seed | Core contracts until CNO burning starts to sustain the star at log T_c ≃ 8.2; no second mark |
 
+- **Seeds.** Hosokawa 2013 starts from 2 M☉ at 0.01–1 M☉/yr; Umeda 2016, Woods 2017 and
+  Haemmerlé 2018a (≥0.1) start from 10 M☉. An earlier reply said every group stating a
+  seed used 10 M☉; that was wrong. A 1 M☉ seed at these rates is untested in what was read.
+- **Full reading of 1711.09916** confirms the two marks and adds no threshold; the 3,000
+  M☉ statement is when the seed's layers have contracted and T_c passes 10⁸ K, and the
+  20,000–30,000 M☉ one is the end of the centre's spin-up. Structure stated identical to
+  Haemmerlé 2018a.
 - **Against a gap at 1 M☉/yr.** Hosokawa 2013 makes burning start and contraction halt one
   point, where 1711.09916 has 3,000 and 20,000–30,000 M☉. The groups share no author.
-  The two do not say the same thing about core and star, so this is a disagreement in
+  η = 0 differs below about 100 M☉ and looks like η = 0.1 above 10³ M☉ (Hosokawa 2013). The two do not say the same thing about core and star, so this is a disagreement in
   description, not a measurement of either.
 - **At 10⁻³, convective core 40 and smallest radius 50 M☉** (Haemmerlé 2018a, rounded):
   20% of 50 or 25% of 40. The earlier statement that no paper shows a gap near 20% at
