@@ -193,6 +193,21 @@ it is not an independent review.
    search and with the hit list known. It does not touch 1.3, 1.9 or 1.10. A
    C1 decision must state that a study worded unusually could be among the 914.
    No count of exclusions by reason is made for them.
+4. 2026-11-24, evidence rule set by Peter after the search: many papers can
+   confirm a point; one paper may be right, mistaken or over-estimated; a point
+   claimed as important that has had no further support for a few years is
+   likely not standing and is not used. The executor's reading, offered to Peter
+   and not yet confirmed:
+   - a finding is usable when two independent groups (1.5) support it;
+   - from one group, five years or older, with no independent support found, it
+     is **unsupported**: not used for or against any gate;
+   - from one group and newer, it is **too early**: reported, never decisive
+     alone;
+   - unsupported does not mean false. In a small field it may mean nobody has
+     looked, and the check needs forward citations;
+   - a paper still counts as a record that a test was made. On its own it makes
+     a prior single-source and does not fail G1, as the specification's
+     corroboration rule says. This overrides "any paper" in 1.9 for G1.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -259,7 +274,7 @@ plotted curves were not digitized here.
 | Sharda et al. 2025 (MESA) | MNRAS Lett. 541, L1, 10.1093/mnrasl/slaf043, 2501.12734; checked | D3 | Accreting Z = 0 tracks; ZAMS when 0.1% of central hydrogen is used. Seed 1 M☉; all three histories reach ZAMS at about 1.3 × 10⁴ yr and 90–100 M☉. No other onset mark is given |
 | Nandal et al. 2025 (GEN) | A&A 701, A262, 10.1051/0004-6361/202555878, 2506.08268; checked | D3 | Main sequence begins when X_c has fallen by 10⁻³, after accretion ends and for 10³–10⁴ M☉. States that a classical ZAMS is not well defined above about 1000 M☉; the reference ZAMS is the hottest point after accretion stops |
 | Haemmerlé et al. 2013 (GEN) | A&A 557, A112, 10.1051/0004-6361/201321359, 1306.5871; checked | D2 | ZAMS when central hydrogen has fallen by 3‰; solar composition |
-| Smith et al. 2012 (OMK code) | MNRAS 424, 457, 10.1111/j.1365-2966.2012.21211.x, 1112.4157; checked | D2 | Variable rate against its mean at 2.4 × 10⁻³ and 10⁻³; tracks converge once contraction to the main sequence starts. Hot accretion |
+| Smith et al. 2012 (OMK code) | MNRAS 424, 457, 10.1111/j.1365-2966.2012.21211.x, 1112.4157; checked | D3 | Variable rate against its mean at 2.4 × 10⁻³ and 10⁻³; tracks converge once contraction to the main sequence starts. Hot accretion. **Both tracks end at 20 M☉ while still contracting (Figs 2–3), so hydrogen burning is not reached**; the statement that the star reaches the main sequence at the same stage rests on the radii converging by 20 M☉. Fig. 6 (same code) shows cold accretion from 2.5 M☉ lowers the peak radius |
 | Ekström et al. 2010 (GEN) | A&A 514, A62, 10.1051/0004-6361/200913684, 0911.2420; checked | D2 | Static 15 and 60 M☉ Z = 0 models with a varied 3-alpha rate |
 | Eriksen et al. 2020 | PRC 102, 024320, 10.1103/PhysRevC.102.024320, 2007.15374; checked | D2 | Radiative width 3.28(20) meV, −11% |
 | Kibédi et al. 2020 | PRL 125, 182701, 10.1103/PhysRevLett.125.182701, 2009.10915; checked | D2 | 5.1(6) meV, +34% |
@@ -324,15 +339,29 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   on different codes and boundaries. Hosokawa & Omukai 2009b's ≃100 M☉ uses
   another criterion and a fitted, mass-dependent rate given as ≃10⁻³, so it is
   not comparable with these.
+  Under amendment 4, OP03's 40 against ∼50 M☉ and Lee & Yoon's 65 against more
+  than 100 M☉ are each one group's and older than five years, so neither is used.
+  Nandal 2024b Table 1 is too early to be decisive. G3 for C1 then rests only on
+  the executor's share-against-fuel estimate, which straddles `U`. The two fuel
+  definitions, both 2025, remain usable as definitions.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
   older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
+  The +34% value is one 2020 measurement that later ones contradict, so
+  amendment 4 also sets it aside.
 - **C3: fails G2** by the no-hot-boundary default.
-- **C4: fails** on either reading. Smith et al. 2012 meets the G1 condition; if
-  it is called single-source, the burst effect appears to depend on the boundary
-  (Lee & Yoon 2016) and G2 fails.
+- **C4: reopened; not yet scored.** An earlier version said it fails on either
+  reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
+  does not reach burning. Lee & Yoon 2016 also stops at 20 M☉. Neither tests
+  onset mass, and no other matched-mass test of onset at these rates was found.
+  That the radius effect depends on the boundary is seen in both, though Lee &
+  Yoon say only "presumably"; for onset mass it is not shown. If it holds, C4
+  fails G2 for a named cause, which could support a rescope.
 - **C5: fails G2** while the M13→M14 bridge is unresolved.
 
-C3 and C5 fail by rule, whatever is read. C2 and C4 still need D3. Only C1 could
-change the outcome. It is open on three counts: the ADS check, the last two steps
-of amendment 3, and Peter's reading of "already makes this comparison".
+C3 and C5 fail G2 by rule. Failing G2 alone does not settle a candidate: one that
+passes G1 and G3 and fails G2 for a bounded cause gives a rescope (1.10). Earlier
+text saying that only C1 could change the outcome was wrong. C1, C3 and C4 could.
+C3's hot boundary is not an option in MESA as Lee & Yoon describe it, so its cause
+may not be bounded. C1 is open on the ADS check, the last steps of amendment 3,
+and Peter's reading of "already makes this comparison".
