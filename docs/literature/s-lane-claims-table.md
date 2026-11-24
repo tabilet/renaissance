@@ -891,3 +891,112 @@ one is counted as shared and not in the last columns. Script
   as held. None outside Japan and the GENEC group was found that places ignition and joining
   on one accreting Z = 0 track at about 10⁻³.
 - How citing papers use each result was not read.
+
+## Part 4. Scores and decision (2026-11-24)
+
+Applied to Parts 1–3 under amendment 18. No solver was run and no track is scored
+against `U`. Two executor defaults enter: 20 runs per candidate and no hot boundary.
+
+### 4.1 Decision
+
+**Go, on C4 alone.** It is a narrow go. C4 passes G3 because its frozen rule asks only
+that an effect of `U` is *not already excluded* by a corroborated result. Nothing read
+shows that the effect is that large, and the nearest evidence points to a small one
+below the bloating rate. A null is a likely outcome, and the specification calls it a
+short note.
+
+| Candidate | G1 new | G2 measurable | G3 interesting | Result and deciding rule |
+|---|---|---|---|---|
+| C1 criteria and fuel budget | Pass: no paper read makes the same comparison with masses (strict reading, amendment 10); search limits in 4.4 | Pass as an estimate at about 10⁻³–4 × 10⁻³ M☉/yr. Fail at 0.01–1: S06, S02 and S03 specify no such rates, and a 1 M☉ seed at a constant fast rate is untried in what was read (MESA ran them from 2 and 20 M☉, 4.5) | **Not passed** on usable evidence at any rate (4.2) | Not go. 1.9 G3; amendments 4, 9, 10 |
+| C2 3-alpha rate | Pass: no accreting track with a varied rate found; Ekström 2010 is static | Pass: `special_rate_factor` is documented in MESA r26.04.1 (`star_job.defaults`) | **Fail:** +34% gives −0.57% in T_c, a factor of six gives 3.6%; `U` needs a factor near 10⁴ (1.2^51.3) if T_c rises at least as fast as M. No published onset bound exists to improve. Estimate, inputs in 3.3 | Not go. 1.9 G3 |
+| C3 critical rate, shock boundary | No independent shock-retaining test found (3.7) | **Fail** by 1.2, no hot boundary | Not needed | Not go. 1.2, 1.9 G2 |
+| C4 bursty and smooth, matched mass | Pass: no controlled matched-mass onset test at 10⁻³–10⁻² found | Pass, with conditions (4.3) | Pass: not excluded by a corroborated result | **Go.** 1.9, 1.10 |
+| C5 onset and supply end | Not needed | **Fail** while the M13→M14 bridge is unresolved | Not needed | Not go. 1.9 G2 |
+
+Because one candidate is go, rescope is not reached (1.10). C1's and C3's bounded causes
+are recorded and no change is proposed for them.
+
+### 4.2 C1, G3 by rate
+
+| Rate (M☉/yr) | Pair | Evidence | Usable for `U`? |
+|---|---|---|---|
+| 1.1 × 10⁻³ | Share and fuel | Pilot 0.0–3.8%, development data (3.4) | No support |
+| 10⁻³ | Ignition and joining | 62.8 and 63 (Nandal 2024a); OMK accounts treat them as one point | No support |
+| 4 × 10⁻³ | Share and fuel | Estimate 12–29% with assumed luminosities. The same method gave 7–27% at 10⁻³, where the pilot found at most 3.8% | Uncertain: keeps the question, not evidence (amendment 10) |
+| 0.01–1 | Share and fuel or burning | Hosokawa 2013, and HOY12 by the same group: contraction still powers the surface after ignition. Older than ten years, no independent support after the 3.8 correction | Unsupported (amendments 4, 9) |
+| 1 | Burning efficient and contraction halted | 3,000 and 20,000–30,000 (1711.09916, one group); Hosokawa 2013 makes them one point | Single group and disputed |
+
+Each definition is used by two groups: share by Hosokawa & Omukai 2009b and Ohkubo 2009
+(no shared author), fuel by Sharda 2025 and Nandal 2025 (no shared author, tie noted in
+3.5). What is missing is usable evidence that they differ by `U`. A reader who takes "could
+differ" to include the 4 × 10⁻³ estimate would pass C1 there. The lane result would still be
+go, with C1 added.
+
+### 4.3 C4, the studies that decide it
+
+n/s: not found in the text. "Fuel" is whether a central hydrogen budget is reported apart
+from accretion power. Citations and depth are in 3.1.
+
+| Study (lineage, solver) | Question | Rate and history (M☉/yr) | Boundary, seed | Onset mark | Fuel | Composition | Why not C4's test |
+|---|---|---|---|---|---|---|---|
+| Smith 2012 (OMK) | Variable rates and radius | Simulated and its mean, 2.4 × 10⁻³ and 10⁻³ | Hot; cold from 2.5 M☉ in Fig. 6 | None reached | No | n/s | Ends at 20 M☉, before burning |
+| Sakurai 2015 (OMK, Yorke & Bodenheimer) | Bursts and bloating | Four patterns, 1 and 10⁻³, against constant 0.1 | η 0.1 (0.01 in one); 2 M☉ | None stated for these runs | No | X 0.72, Y 0.28 | Rate; no onset mass |
+| Sakurai 2016 (OMK, STELLAR) | Same, disc rates | Simulated and smoothed, 0.1–0.3 | η 0.1; 2 M☉ | None | No | X 0.72, Y 0.28 | Rate; no onset mass |
+| Hosokawa 2016 (OMK, STELLAR) | Final masses | Simulated, 10⁻⁴–0.1 | η 0.01; 1 M☉ | Depletion time under the main-sequence life | No | n/s | No matched pair |
+| Woods 2021 (KEP) | Final masses | Simulated, means 0.06–0.19, against constant models | Cold; 10 M☉ | n/s | No | Primordial, no values found | Rate; final mass only |
+| Nandal 2023, 2306.17223 (GEN) | Critical rates | Ten simulated, from 7.5 × 10⁻² | Cold; 2 M☉ | Place on the HR diagram | X_c at one epoch | X 0.7516, Y 0.2484, D 5 × 10⁻⁵ | Mass fixed; rate |
+| Nandal 2024a, 2309.04435 (GEN) | Late evolution | Smooth variable and constant 2.62 × 10⁻⁴, both to 917 M☉ | Cold; 2 M☉ | 10⁻³ of central fuel; joining | Fuel mark | As above | Smooth; not matched before onset; rate |
+
+Conditions on C4's G2 pass:
+
+- *Attribution.* Only Smith 2012 calculates that the radius effect depends on the boundary.
+  It is one group and older than ten years, so it is not used and does not fail G2. Hosokawa
+  2013 and Sakurai 2015 say retained heat matters below about 100 M☉, at 0.1–1 M☉/yr, and
+  C4's onset masses lie there. A C4 result therefore holds for cold accretion only.
+- *Matching.* Delivered mass must match over the time before onset. Two histories with the
+  same final mass reach the ZAMS at 120 and 34 M☉ (Nandal 2024a) because their earlier
+  rates differ. A pair matched only at the end would find a trivial difference.
+- *Runs, an estimate.* S06 about 6 (fiducial, quarter rate, two mesh, two timestep); S02's
+  controls 3; S03's pair at two mean rates 4, with mesh and timestep tests of one pair 4.
+  Total 17 of 20. S03's other contrasts are not in it.
+- *Engine.* The pilot ran a constant 1.1 × 10⁻³. A varying rate, the fiducial rate and any burst
+  above 10⁻² are untried here from a 1 M☉ seed. Hosokawa 2016 did it with another code.
+  A failure to converge would end C4.
+
+### 4.4 Single-source rows, disagreements and limits
+
+- *Single-source or one group, and not used:* Smith 2012's boundary effect; Hosokawa 2013's
+  surface-light statement; 1711.09916's two marks; Eriksen 2020's lower E0 width; Ogata
+  2009's rate; Kibédi 2020's +34% (contradicted). None decides a gate.
+- *Disagreements kept:* HOY12's 10⁻³ track has burning starting from just after 30 to about
+  50 M☉ in four accounts; joining is about 50 (OMK) and 60 M☉ (GENEC); at 1 M☉/yr burning
+  and halted contraction are one point or a factor of 7–10 apart. The critical rate is given
+  as 4 × 10⁻³ (shock boundary), about 10⁻² and 2.5 × 10⁻² in the papers read.
+- *Search limits.* 914 hits were not screened beyond titles and the step 3 keyword filters, so
+  a study worded unusually could be among them (amendment 3). Five papers of 3.8 stay partly
+  read (amendment 17). Curves were not digitized. Coverage is English and mostly arXiv. The
+  flagged abstracts of the 768 papers citing the nearest priors were not all read (4.5).
+- *Definitional uncertainty.* C4 is also uninteresting if its effect is below that of the
+  onset definition. At 1.1 × 10⁻³ the pilot's share and fuel marks differ by up to 3.8%, and CN
+  takeover precedes the fuel marks by up to 6.5%, both under `U`; no other rate is known.
+
+### 4.5 Counterexample pass
+
+Made by the executor after 4.1–4.4 were drafted, in the same session, read-only on the evidence. It is not an
+independent review. It rechecked the decisive C4 rows against the papers' text, recomputed the
+arithmetic, and looked for papers that would overturn a result.
+
+| Attempt to overturn | Result |
+|---|---|
+| C4 G1: a bursty matched-mass onset test exists | Not found. Sakurai 2016 is the closest design: the same delivered mass, raw and averaged over 10³ yr, both run through a stellar code. It is at 0.1–0.3 M☉/yr and gives no onset mass |
+| C4 G1: other wording, among the 768 papers citing 14 nearest priors (24 without abstracts) | A search for matched, mean-rate or constant-rate comparisons matched none. Of 61 flagged as accreting primordial stars, titles were read for all and abstracts for those that were not already known and could bear on it. Two were opened: 2402.03428 (the 2306.17223 histories and one constant model of another mass) and 2603.21714 (MESA, 2 M☉ seed, constant 0.01–1). Neither is a matched test |
+| C4 G3: two independent groups exclude an effect | Smith 2012 (radius converges once contraction starts) and Nandal 2306.17223 (same HR position at equal mass) agree that history is forgotten after contraction, but neither measures onset mass, and Nandal 2024a's 120 and 34 M☉ show that onset mass can depend on the earlier rate. Hosokawa 2016's appendix, "comparable", is one group, unmatched. Not excluded |
+| C4 G2: retained heat controls the burst effect | Smith 2012 alone. If Peter chose to use it, C4 would fail G2 for that cause, no candidate would be go, and the decision would be **rescope** (C4 passes G1 and G3; a bounded cause, the boundary) |
+| C4 G2: the budget | 17 of 20 is an estimate. At 16 or fewer runs C4 fails G2 as estimated |
+| C2 G3: a rate change large enough | Ogata 2009 is the only candidate and is contradicted by three groups. Recomputed: −0.57%, +0.23%, 3.6%, 1.2^51.3 = 1.15 × 10⁴, and a T_c slope below M^0.03 for 20% from +34% |
+| C1 G3: usable evidence of `U` | Not found. The Haemmerlé 2019 support was removed. HOY12 says the star "still shines largely by releasing its gravitational energy" after ignition, but it is the same group as Hosokawa 2013 |
+| C1 G1: a definition comparison | A search of the 768 abstracts for onset definitions matched one paper, on B-type supergiants |
+| C3, C5 | The G2 rules stand unless Peter sets a hot boundary in scope or the bridge is resolved |
+
+The pass changed one entry (C1's G2 note) and no result. Two things could change the lane
+decision: Peter's use of Smith 2012, or a smaller run budget.

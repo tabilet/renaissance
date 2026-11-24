@@ -107,14 +107,14 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** In progress; execution requested by Peter on 2026-11-23. Nothing is scored.
+**Disposition:** In progress; execution requested by Peter on 2026-11-23. Scored on 2026-11-24: go on C4 alone, under executor defaults (20 runs, no hot boundary) Peter has not chosen.
 
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the rules, seed papers, queries and `U` | `[+]` | [Claims table, Part 1](../../docs/literature/s-lane-claims-table.md#part-1-frozen-rules-2026-11-23): 20% fraction and formula for `U`, what was already known, seed papers, queries and scoring rules. The run budget (20 runs per candidate) and no hot boundary are executor defaults offered to Peter, who has not chosen them. The freeze commit is the one that adds the claims table, before any search. |
 | Run and log the literature search | `[+]` | [Claims table, Part 2](../../docs/literature/s-lane-claims-table.md#part-2-search-log-2026-11-23): 13 topic queries, forward citations for nine seeds and follow-ups; 1,241 unique hits, titles read for all and 54 abstracts read outside the 48 papers obtained. Rule 1.8's full abstract screen and exclusion counts were not met (amendment 1), and Peter approved a narrower screen in a stated order on 2026-11-24 (amendment 3). Lookups on public services were approved by Peter on 2026-11-23 for this milestone. The ADS check was made through SciXplorer on 2026-11-24 (3.7). |
 | Verify citations and read decisive papers | `[+]` | [Claims table, Part 3](../../docs/literature/s-lane-claims-table.md#part-3-citations-depth-and-findings-2026-11-23-and-24): decisive citations verified and the 18 audit problems dispositioned (3.2). Amendments 4–18 record Peter's evidence rules and answers. Read to D3 for C1, C2 and C4 are the papers so marked in 3.1; five papers of 3.8 stay partly read (amendment 17). Amendment 6 read the saved S05 pilot (no solver run). Closing readings on 2026-11-24 added the remaining C4 priors, Herrington 2023 and the low-temperature 3-alpha calculations, and withdrew one claimed support for C1 (Haemmerlé 2019, 3.8). |
-| Score the claims table and decide | `[ ]` | Apply corroboration and G1–G3 to C1–C5; run the separate counterexample pass. |
+| Score the claims table and decide | `[+]` | [Claims table, Part 4](../../docs/literature/s-lane-claims-table.md#part-4-scores-and-decision-2026-11-24): **go, on C4 alone**, narrowly; C4's G3 rule asks only that an effect of `U` is not excluded, and a null is likely. C1 does not pass G3 on usable evidence, C2 fails G3, C3 and C5 fail G2. The counterexample pass (4.5) was made by the executor, not independently. |
 | Prepare downstream proposal text, unapplied | `[ ]` | S02, S03 and S06 changes or parking; S01's open row and FND-02/FND-03 as owner questions. |
 
 [Specification](stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result).
