@@ -261,6 +261,25 @@ it is not an independent review.
      papers were already seen (Part 2);
    - a citation count is about the paper. For a finding, the citing studies must use
      that finding, so some are read; self-citation by the same group is not counted.
+9. 2026-11-24, Peter's answers:
+   - authors: "you may assume authors are independent if most of author names are
+     different", and "we can come back to judge how reliable a point from other
+     researches is based on how it affects our point". The executor's reading: for
+     each of the two papers, more than half of its authors are not on the other.
+     This replaces 'none shared' in amendment 5 and 'linked' in amendment 8, which
+     stays only as a note. Where the two papers' shares differ, the case is named;
+   - citations: the 10% line may be too strict and a paper with fewer references can
+     be accepted; a point still needs citing studies that use it. No new line is
+     set, because the percentiles have now been seen: they are reported, not a
+     pass mark;
+   - the age limit is ten years ("maybe 10 years?"), replacing five;
+   - step 3 is replaced: titles and abstracts of all 1,241 hits, including the 914,
+     only find papers that model the interior of an accreting zero-metal star. Those
+     are read in full and their assumptions listed. Inclusion, fixed before the
+     screen: the paper itself computes stellar structure or evolution of a
+     zero-metal star while it accretes; a paper that takes its track from another
+     paper is listed as using it, not read in full;
+   - strict or loose for C1 is still open.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -424,8 +443,9 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
   The +34% value is one 2020 measurement. Luo et al. 2024 contradicts it with
   different authors; Paulsen et al. 2025 does too but shares authors with it.
-  It has no independent support, so amendment 4 also sets it aside once the
-  forward citations are checked.
+  It is six years old, under the ten-year limit (amendment 9), so it counts as too
+  early rather than unsupported. This does not change C2: even +34% shifts T_c by
+  about 0.6%.
 - **C3: fails G2** by the no-hot-boundary default.
 - **C4: reopened; not yet scored.** An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
