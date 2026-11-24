@@ -404,7 +404,8 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
     the share mark lowers these; fresh hydrogen mixed in raises them. The range
     straddles `U`: neither shown nor excluded. **Superseded at 1.1 × 10⁻³ by 3.4.**
   - *Fuel definitions exist* in two independent groups (Sharda 2025; Nandal 2025),
-    though Nandal's is applied after accretion and above 10³ M☉. Not found: a
+    though Nandal 2025's is applied after accretion and above 10³ M☉. Nandal 2023
+    (2309.04435, 3.6) applies a fuel mark while accreting. Not found: a
     persistence window, a mixing test or negative controls.
 
   Joining masses at 10⁻³ are about 30 (Lee & Yoon), 50 (OMK) and 60 M☉ (GENEC),
@@ -450,7 +451,9 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 - **C4: reopened; not yet scored.** An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
   does not reach burning. Lee & Yoon 2016 also stops at 20 M☉. Neither tests
-  onset mass, and no other matched-mass test of onset at these rates was found.
+  onset mass. Nandal 2023 (2309.04435, 3.6) compares a smooth variable history with
+  a constant rate at the same final mass; no bursty matched-mass test of onset was
+  found.
   That the radius effect depends on the boundary is calculated by Smith et al.
   alone, by switching boundary mid-run. Lee & Yoon ran one boundary and only
   suggest "presumably" that it explains their difference from Smith, so by
@@ -552,4 +555,18 @@ abstract the papers to read in full and not yet held are:
 
 41 hits have no abstract and were judged by title. The lists are in
 `~/.local/share/renaissance-s07/search/` (`step3_flag.json`, `step3_extra.json`).
-No paper has been read under step 3 yet, and some on the list may not qualify.
+Some on the list may not qualify.
+
+**First reading, 2309.04435 (Nandal et al. 2023, GENEC), onset passages only; the
+rest of the paper is still to be read.** Assumes cold thin-disk accretion (accreted
+entropy equals the surface's), a 2 M☉ fully convective seed, and a prescribed rate.
+
+- At 10⁻³ M☉/yr, core hydrogen burning starts (10⁻³ of the central fuel burned) at
+  62.8 M☉, and the text elsewhere has the Z = 0 model reaching the ZAMS at 63 M☉. The
+  paper does not say how the second was read. Fuel mark and joining agree to 0.3%.
+- A variable history (Yoshida 2007) and a constant 2.62 × 10⁻⁴ M☉/yr, both ending at
+  917 M☉, reach the ZAMS at 120 and 34 M☉. Onset mass depends on history there, but
+  the histories differ in rate at that time and neither is bursty. One group.
+
+Hirano et al. 2014's "≃40 M☉ ... essentially reached" describes a track it takes
+from HOY12, so it is not an independent calculation. It is used above only as OMK's.
