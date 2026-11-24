@@ -656,7 +656,7 @@ last group does not satisfy it and the section readings satisfy it only in part.
 - **Coincidence in the calculations that place both on one accreting Z = 0 track:**
   Nandal 2023 62.8 and 63 M☉ at 10⁻³; OP03's variable case about 90 and after 95; the
   OMK papers above treat the two as one point. With Lee & Yoon dropped (amendment 12),
-  no paper read shows a gap above `U`.
+  no paper read shows a gap above `U` at about 10⁻³ (for 1 M☉/yr see below).
 - The published numbers are mostly rounded, so a difference of 10–20% could hide in them.
 
 **The seven papers first searched only by keyword** (stated conclusions):
@@ -673,7 +673,16 @@ last group does not satisfy it and the section readings satisfy it only in part.
 
 - Woods 2017, 1711.09916 and Haemmerlé 2018a (1705.09301) have the same five authors, so
   Woods is a separate code but not an independent group (amendment 9).
-- None places two onset marks on one accreting Z = 0 track near 10⁻³ M☉/yr.
+- **A gap above `U` on one track, at 1 M☉/yr** (1711.09916; cold boundary, 10 M☉ seed,
+  structure stated to be identical to Haemmerlé 2018a): burning "becomes efficient,
+  triggering convection" at about 3,000 M☉, and "efficient enough to halt contraction in
+  the convective core" at 20,000–30,000 M☉, a factor of 7–10. Table 2 of 1910.04776 has
+  burning beginning at 5,000 M☉ at this rate; the 2019 chapter about 4,000; Woods 2017
+  10⁸ K at 1,485 yr. Limits: one group, no stated threshold for either mark, values read
+  from prose, neither mark is joining, rate about 10³ times C1's, seen after the drop
+  of Lee & Yoon. By amendment 10 it keeps the question open and is not evidence.
+- None of the other six places two onset marks on one accreting Z = 0 track, and none
+  of the seven does so near 10⁻³ M☉/yr.
 
 C1 stays open by amendment 10 and none of this is scored.
 
