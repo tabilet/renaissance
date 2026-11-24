@@ -611,3 +611,36 @@ is outside the repository, sent only to `scixplorer.org`, with redirects refused
   Its critical rate near 4 × 10⁻³ and the CN-supported ZAMS are accepted.
 - This lowers the risk that a decisive paper is missing. It does not add support for
   C1's gap, and it does not replace the step 3 reading.
+
+### 3.8 Step 3 readings (2026-11-24)
+
+Depth: **full text** 1210.3035 and 2309.04435; **relevant sections** 1008.4262 (Sections
+1, 2.1 start, 4, 6 and the Fig. B17 caption); **onset passages only** 1302.6065, 1807.06355,
+1609.04457, 1910.04776; **keyword search only** 1611.09601, 1703.07480, 1711.09916,
+2303.12100, 0910.4398, 2010.08229, 2004.14857. Amendment 9 asks for full readings, so the
+last two groups do not yet satisfy it.
+
+| Paper (lineage) | Bears on C1 |
+|---|---|
+| 1210.3035 (OMK) | Structure calculation coupled to 2D radiation hydrodynamics, rate set by the simulation; KH start and ZAMS arrival marked, no burning mark; ZAMS at 16.6 M☉, when accretion ends |
+| 1008.4262 (OMK, spherical, hydrostatic, steady accretion) | Marks hydrogen power over 80% of surface luminosity, called the main-sequence arrival. At Z = 0 the track reaches the Eddington limit near 80 M☉; no joining mass and no second mark |
+| 1408.2082 (MESA, dark-matter powered) | No fusion included: out of scope |
+| 2309.04435 (GENEC) | Full text adds to 3.6: with the Yoshida 2007 rate, it says its own track and Ohkubo et al. 2009's both end the pre-main sequence and begin core burning at about 120 M☉, with different seeds and codes. Comparison made by Nandal et al. from Ohkubo's published data |
+| 1302.6065 (OMK, tracks from HOY12) | At 10⁻³ "nuclear ignition" and reaching the ZAMS are the same point: ≃50 M☉ |
+| 1807.06355 (OMK review of HOY12) | Same track: burning starts "just after" 30 M☉; the radius then follows the ZAMS relation |
+| 1910.04776 (GENEC, cold, 1–1000 M☉/yr) | H-burning starts at 5 × 10³ to 10⁵ M☉; no ZAMS contraction |
+| 1609.04457 (NU-type code, 0.1–10 M☉/yr) | Burning starts at higher mass for higher rate; no ZAMS arrival stated in the passages read |
+
+- **One track, four accounts.** HOY12's 10⁻³ track: HOY12 says burning "finally begins"
+  and the radius follows the ZAMS for ≳50 M☉; Hirano et al. 2014 has burning start at ≃40;
+  Inayoshi et al. 2013 (1302.6065) ignition at ≃50; the 2019 chapter just after 30. All
+  overlap in authors with HOY12 (amendment 9), no number has a stated threshold and the
+  figures were not re-read. This shows how loosely onset is reported. It is not a
+  measured disagreement of `U`, and it is not evidence for or against C1.
+- **Coincidence in the calculations that place both on one accreting Z = 0 track:**
+  Nandal 2023 62.8 and 63 M☉ at 10⁻³; OP03's variable case about 90 and after 95; the
+  OMK papers above treat the two as one point. A gap above `U` remains only in Lee & Yoon
+  at 4 × 10⁻³, where the star does not join.
+- The published numbers are mostly rounded, so a difference of 10–20% could hide in them.
+
+C1 stays open by amendment 10 and none of this is scored.
