@@ -107,7 +107,7 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** In progress; planned and started by Peter's request on 2026-11-24: "proceed with S06. note that we can send to yixin to run jobs". That followed the executor's recommendation to approve Part 5.1 of the [claims table](../../docs/literature/s-lane-claims-table.md#51-proposed-text). It is read as approving 5.1's S06 text and execution on `yixin`. The S02 and S03 texts of 5.1 are not applied by it. Two defaults remain the executor's, not Peter's: 20 runs across S06, S02 and S03 (estimated 18, seven of them in S06) and no hot boundary. Commits follow S07's approval ("commit with splits"); pushes stay Peter's.
+**Disposition:** Blocked on Peter's decision: the bursty trial did not converge (2026-11-24), so 5.1's "stop and report" applies and no scored run was started. Planned and started by Peter's request on 2026-11-24: "proceed with S06. note that we can send to yixin to run jobs". That followed the executor's recommendation to approve Part 5.1 of the [claims table](../../docs/literature/s-lane-claims-table.md#51-proposed-text). It is read as approving 5.1's S06 text and execution on `yixin`. The S02 and S03 texts of 5.1 are not applied by it. Two defaults remain the executor's, not Peter's: 20 runs across S06, S02 and S03 (estimated 18, seven of them in S06) and no hot boundary. Commits follow S07's approval ("commit with splits"); pushes stay Peter's.
 
 Verification: solver runs are class R, counted here under the [verification-attempt gate](milestone.md#verification-attempt-gate). Limit: seven runs (six scored, one trial). A run that fails to start because of an inlist or build mistake is recorded; a new physics run counts. Load on `yixin`: at most three runs at two threads, `nice`; no other change to that host. Runs use `~/mesa-runs/s06/` there and are copied to `~/mesa-runs/s06/` here.
 
@@ -115,7 +115,7 @@ Verification: solver runs are class R, counted here under the [verification-atte
 |---|---|---|
 | Freeze windows, tolerances, resolution tests, reserved phase and trial design | `[+]` | [Plan](../../experiments/s06/plan.json), frozen 2026-11-24 before any S06 run. Quarter rate not blind (S05 known). Reserved: fiducial 60–100 M☉. |
 | New schema version and run extras (fixes FND-02, FND-03), tested and built on `yixin` | `[+]` | `5d7db1d`: [validator](../../experiments/s06/validate.py), [exporter](../../experiments/s06/export.py), [inputs](../../experiments/s06/mesa/); 11 S06 tests pass. A 120-model input check on `yixin` wrote the new fields; its seed has S05's recorded hash `bc15c08f…`. FND-02 and FND-03 stay open until a real S06 export passes version 2. |
-| Bursty trial from 1 M☉, unscored; gates the scored runs | `[~]` | Attempts: see the launch record below. |
+| Bursty trial from 1 M☉, unscored; gates the scored runs | `[!]` | One attempt, did not converge: stall guard at 27.177 M☉, 23,092.89 yr, 92.9 yr into burst 24 of about 90; no onset mark reached. [Record](../../experiments/s06/README.md#bursty-trial). Not retried or retuned. Blocker: Peter chooses the next step. |
 | Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[ ]` | |
 | Score against the frozen plan; fill the second term of `U` | `[ ]` | |
 | Report, reconcile and review | `[ ]` | |
@@ -124,5 +124,8 @@ Launch record:
 
 - 2026-11-24 10:56, operator error: the scored runs were queued first, against 5.1's "First show" wording, which the planning commit had dropped, and with no row in progress. `f0`, `q0` and `f_mesh` were stopped by hand after about two minutes while still building the seed. No seed, history or score existed, so nothing was seen. Not a nonconvergence; the frozen plan is unchanged and each run restarts from its frozen input. The spec now quotes 5.1 verbatim.
 - 2026-11-24, input check (not a track): first 120 models of `q0`, age about 46 yr. Disclosed because it is the scored input; directory removed, log tail in the session only.
+
+- 2026-11-24 10:57–12:27: the trial, 1 attempt of the 7-run limit. The six scored runs have 0 attempts (three early stops above are not counted as attempts; they reached no track).
+- Regression after the trial: 16 suites, 202 tests pass (code revision `91030a5`).
 
 [Specification](stellar-milestones.md#s06---validate-the-stellar-track-against-the-benchmark).

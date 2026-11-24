@@ -1,6 +1,6 @@
 # S06: validating the cold-boundary track
 
-Not yet run. [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
+The scored runs have not been run; the bursty trial has (below). [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
 
 ## Scoring code
 
@@ -9,3 +9,19 @@ Not yet run. [plan.json](plan.json) was frozen before any run; the commit that a
 Applied to the known S05 replay `yx_energy`, it gives marks 0.1–0.2 M☉ lower than S05 recorded. S05 took the first saved row at or past each mark, and its rows were 0.2–0.3 M☉ apart (one per 10 models); the same rule here returns S05's 41.50, 42.22, 42.77 and 43.08 exactly. The plan interpolates, and S06 saves every model. S05's record is unchanged. S05's post-hoc mesh and timestep shifts were of the same size as that spacing, so they are not used for `U`.
 
 The bursty trial is checked for delivered mass: after the first period it matched the planned history to about 13 digits.
+
+## Bursty trial
+
+Unscored, run alone on `yixin` (2 threads, `nice`), 2026-11-24 10:57–12:27 UTC, from the frozen `inlist_trial` (`85810d50…`) and extras (`30a57078…`); seed hash `bc15c08f…`, the S05 value. Outputs are kept in `~/mesa-runs/s06/trial/` (not in the repository); SHA-256 starts: `history.data` `1f719cc502c9f137`, `s05_export.dat` `dba4de8ad83956ab`, `run.log` `ab753e57543102f9`, `final_trial.mod` `cdb4246b2bda9361`, and `star` `82b6536f9ab3a1a5` on `yixin`.
+
+**Outcome: not converged.** The stall guard ended it at model 7,253, 27.177 M☉, 23,092.89 yr, after 23 complete bursts and 92.9 yr of the 24th. Target was 100 M☉ or onset. No onset mark was reached. 101 of 150 retries were used, so the limit of 150 was not what stopped it; the 200 final steps under 10⁻³ yr were. The delivered mass matched the planned history to 4 × 10⁻¹³ M☉.
+
+What the output shows:
+
+- From 16 to 25 M☉ (cycles 14–22) each burst swelled the star to 17–26 R☉ and it returned to 7–13 R☉ in the quiet phase. The peak ratio of photospheric luminosity to the electron-scattering Eddington value (my estimate, X = 0.753) rose with each burst: 0.34, 0.37, … 0.61, 0.73.
+- In the last burst that ratio rose to 0.95 at 22.5 R☉ (model 7,053), and the step then collapsed by a factor of 2,000. The next model has 36.6 R☉ and ratio 1.004. That change, over 3.7 × 10⁻⁵ yr, would need about 8,000 km/s, against an escape speed near 700 km/s, and the model is hydrostatic. The energy error first exceeds the plan's 10⁻³ at model 7,056. Everything after model 7,053, including the final 122 R☉, is therefore not a physical result.
+- Reading: a star near its Eddington luminosity and an outer layer the solver cannot follow. This is the recorded cause of the stop in the output, not a tested one. It is neither evidence that cold-accreting stars bloat nor evidence that they do not. It agrees in kind with the plan's own warning about the burst rate (8.82 × 10⁻³ M☉/yr, above the range where outer-layer treatment matters), chosen by the executor.
+
+**Checks:** central H-1 bookkeeping passes (worst residual 3.4 × 10⁻⁸ of the nuclear term); the energy check fails only through the models after 7,053 (2.6 × 10⁻⁶ up to there, 0.08 at the end).
+
+**Limit:** one trial at one burst amplitude and spacing. Feasibility of bursty histories for S03 is not shown, and not excluded for gentler ones. A gentler trial would be a new, separately frozen plan. This plan and its thresholds are unchanged.
