@@ -358,6 +358,9 @@ Raw results are kept outside the repository in
 | Follow-up arXiv F1–F9 (onset, ignition, variable accretion, fuel, boundary) | 34 hits not already held; F2 and F5–F9 returned nothing |
 | Follow-up arXiv, 3-alpha and Hoyle state | Nine small queries: three on rate calculations, six on the radiative branching ratio, including arXiv:2406.00397, obtained afterwards |
 | Crossref | Bibliographic checks for the citation table, not a search |
+| SciXplorer citations, 2026-11-24, for nearest priors (587 unique): Sakurai15 88, Sakurai16 72, Hosokawa16 254, Smith12 50, Woods21 40, Nandal23 32, Herrington23 45, Hosokawa13 307 | All fetched: every citing record of each |
+| SciXplorer citations, 2026-11-24, six more: Ekstrom10 36, Ohkubo09 113, Haemmerle18a 188, Sharda25 19, Nandal2309 19, Nandal24b 26 | All fetched; 768 unique over both lists, 24 without an abstract. Screening and its limits are in 4.5 |
+| arXiv and Crossref, 2026-11-24 | Single papers: C4, C1 and 3-alpha readings of Part 3, and the review's checks (Ogata 2009 by author; DOIs of Ogata 2009 and Rana 2024) |
 
 Union of the T queries and forward citations: 1,241 unique hits, 41 without an
 abstract. F and later queries are not in that union.
@@ -408,11 +411,11 @@ plotted curves were not digitized here.
 | Nandal et al. 2025 (GEN) | A&A 701, A262, 10.1051/0004-6361/202555878, 2506.08268; checked | D3 | Main sequence begins when X_c has fallen by 10⁻³, after accretion ends and for 10³–10⁴ M☉. States that a classical ZAMS is not well defined above about 1000 M☉; the reference ZAMS is the hottest point after accretion stops |
 | Haemmerlé et al. 2013 (GEN) | A&A 557, A112, 10.1051/0004-6361/201321359, 1306.5871; checked | D2 | ZAMS when central hydrogen has fallen by 3‰; solar composition |
 | Smith et al. 2012 (OMK code) | MNRAS 424, 457, 10.1111/j.1365-2966.2012.21211.x, 1112.4157; checked | D3 | Variable rate against its mean at 2.4 × 10⁻³ and 10⁻³; tracks converge once contraction to the main sequence starts. Hot accretion. **Both tracks end at 20 M☉ while still contracting (Figs 2–3), so hydrogen burning is not reached**; the statement that the star reaches the main sequence at the same stage rests on the radii converging by 20 M☉. Fig. 6 (same code) shows cold accretion from 2.5 M☉ lowers the peak radius |
-| Ekström et al. 2010 (GEN) | A&A 514, A62, 10.1051/0004-6361/200913684, 0911.2420; checked | D2 | Static 15 and 60 M☉ Z = 0 models with a varied 3-alpha rate |
+| Ekström et al. 2010 (GEN) | A&A 514, A62, 10.1051/0004-6361/200913684, 0911.2420; checked | D3 for the stellar part and discussion; rest D2 | Static 15 and 60 M☉ Z = 0 models with a varied 3-alpha rate |
 | Eriksen et al. 2020 | PRC 102, 024320, 10.1103/PhysRevC.102.024320, 2007.15374; checked | D3 | E0 branching 7.6(4) × 10⁻⁶ (own 8.2(5) averaged with four older values); with the older Γ_rad/Γ 4.03(10) × 10⁻⁴ a width of 3.28(20) meV, −11%. Says this "would not significantly change our astrophysical models" |
-| Kibédi et al. 2020 | PRL 125, 182701, 10.1103/PhysRevLett.125.182701, 2009.10915; checked | D2 | 5.1(6) meV, +34% |
-| Luo et al. 2024 | PRC 109, 025801, 10.1103/PhysRevC.109.025801, 2310.18475; checked | D2 | Branching ratio 4.0 × 10⁻⁴; says the Kibédi value may be excluded |
-| Rana et al. 2024 | PLB 859, 139083 (arXiv journal note), DOI not found; 2311.08781 | D2 | 3.75(40) meV; against the 34% increase |
+| Kibédi et al. 2020 | PRL 125, 182701, 10.1103/PhysRevLett.125.182701, 2009.10915; checked | D3 | 5.1(6) meV, +34%; asks for confirmation |
+| Luo et al. 2024 | PRC 109, 025801, 10.1103/PhysRevC.109.025801, 2310.18475; checked | D3 for method, results and conclusion | Branching ratio 4.0 × 10⁻⁴; says the Kibédi value may be excluded |
+| Rana et al. 2024 | PLB 859, 139083, 10.1016/j.physletb.2024.139083, 2311.08781; checked | D3 for method, results and conclusion | 3.75(40) meV, or 3.30(26) with Eriksen's E0; against the 34% increase |
 | Sakurai et al. 2015 (OMK; Yorke & Bodenheimer code) | MNRAS 452, 755, 10.1093/mnras/stv1346, 1505.03954; checked | D3 | Four burst patterns against a constant rate at the same mean, 0.1 M☉/yr; no onset mass (3.3) |
 | Sakurai et al. 2016 (OMK) | MNRAS 459, 1137, 10.1093/mnras/stw637, 1511.06080; checked | D3 | Simulated bursty history and the same smoothed over 10³ yr, mean 0.1–0.3 M☉/yr; no onset mass (3.3) |
 | Hosokawa et al. 2016 (OMK) | ApJ 824, 119, 10.3847/0004-637X/824/2/119, 1510.01407; checked | D3 | Simulated variable rates, 10⁻⁴–0.1 M☉/yr; onset ≳180 M☉ in one case; no matched pair (3.3) |
@@ -420,14 +423,14 @@ plotted curves were not digitized here.
 | Nandal et al. 2023 (GEN) | A&A 677, A155, 10.1051/0004-6361/202346938, 2306.17223; title and authors match Crossref, no DOI on arXiv | D3 | Ten simulated histories from about 7.5 × 10⁻² M☉/yr; Appendix A compares accreting and non-accreting models at equal mass on the ZAMS (3.3) |
 | Nandal et al. 2024a (GEN; "Nandal 2023" in 3.3–3.9) | A&A 685, A159, 10.1051/0004-6361/202345997, 2309.04435; authors match, title symbol differs, no DOI on arXiv | D3 | 3.6 |
 | Hosokawa et al. 2013 (OMK; Yorke & Bodenheimer code) | ApJ 778, 178, 10.1088/0004-637X/778/2/178, 1308.4457; checked | D3 but for pulsation and detection | 3.8 |
-| Haemmerlé et al. 2018a (GEN) | MNRAS 474, 2757, 10.1093/mnras/stx2919, 1705.09301; checked | D2 (method, 3.1–3.2, most of 4.3) | 3.8 |
+| Haemmerlé et al. 2018a (GEN) | MNRAS 474, 2757, 10.1093/mnras/stx2919, 1705.09301; checked | D3 | 3.8 |
 | Haemmerlé et al. 2019 (GEN) | A&A 632, L2, 10.1051/0004-6361/201936716, 1910.04776; checked | D3 but for the end of the discussion | 3.8 |
 | Herrington et al. 2023 (MESA-HWW) | MNRAS 521, 463, 10.1093/mnras/stad572, 2208.00008; authors match, spelling of title differs | D3 | MESA r12778, 16 constant rates 10⁻³–1 M☉/yr, 20 M☉ seed, accreted entropy matched to the surface, extra surface pressure. Onset of CNO marks stable burning; no onset masses. Says the blue–red divide is 0.01–0.02 M☉/yr |
 | Vorobyov et al. 2013; Matsukoba et al. 2021 | ApJ 768, 131, 10.1088/0004-637X/768/2/131, 1303.3622, checked; MNRAS 500, 4126, 10.1093/mnras/staa3462, 2011.02480, spelling of title differs | D2, with abstracts and conclusions | Disc calculations. The first takes the stellar radius from OP03 power laws, the second the luminosity from a HOY12 formula: no interior model |
-| Ogata et al. 2009 | PTP 122, 1055; Crossref only, no arXiv version found | D0 | Non-resonant 3-alpha rate; quoted below through Nguyen 2012, Ishikawa 2013 and Akahori 2015 |
-| Nguyen et al. 2012 | PRL 109, 141101, 10.1103/PhysRevLett.109.141101, 1112.2136; title differs slightly | D3 but for the last page | Three-body rate agrees with NACRE above 0.07 GK; says Ogata's deviates up to 0.11 GK |
-| Ishikawa 2013 | PRC 87, 055804, 10.1103/PhysRevC.87.055804, 1305.0927; title symbols differ | D2 | Agrees with NACRE within a few percent above 10⁸ K, about 10 times it at 10⁷ K |
-| Akahori et al. 2015 | PRC 92, 022801, 10.1103/PhysRevC.92.022801, 1401.4390; title differs | D2 | Rate close to NACRE, lower by up to a factor of six, attributed to the width used; no low-temperature enhancement |
+| Ogata, Kan & Kamimura 2009 | PTP 122, 1055, 10.1143/PTP.122.1055, 0905.0007; checked, title symbol differs (an earlier version said no arXiv version was found) | D3 | Table I ratio to NACRE: 3.7 × 10²⁶ at 10⁷ K, 1.5 × 10⁶ at 10⁸ K, 95 at 1.5 × 10⁸ K, 1.0 from 2.5 × 10⁸ K. Notes that a stellar model with its rate conflicts with observed red giants |
+| Nguyen et al. 2012 | PRL 109, 141101, 10.1103/PhysRevLett.109.141101, 1112.2136; title differs slightly | D3 | Three-body rate agrees with NACRE above 0.07 GK; says Ogata's deviates up to 0.11 GK |
+| Ishikawa 2013 | PRC 87, 055804, 10.1103/PhysRevC.87.055804, 1305.0927; title symbols differ | D3 | Agrees with NACRE within a few percent above 10⁸ K, about 10 times it at 10⁷ K. Its own CDCC run reproduces Ogata's enhancement, which it attributes to missing rearrangement channels |
+| Akahori et al. 2015 | PRC 92, 022801, 10.1103/PhysRevC.92.022801, 1401.4390; title differs | D3 | Rate close to NACRE, lower by up to a factor of six, attributed mostly to the width used; no low-temperature enhancement. Truncating its channels gives a spurious enhancement of 24 orders at 10⁷ K |
 | Paulsen et al. 2025 | PRC 112, 015803, 10.1103/2h2s-sbyx, 2406.00397; title differs between arXiv and journal, 15 authors in both | D3 | New data: branching ratio 4.1(4) × 10⁻⁴, width 3.4(4) meV. Own reanalysis of Kibédi's 2014 data: 4.6(6) or 4.8(5) × 10⁻⁴ by two gating methods |
 
 The audit missed Hosokawa & Omukai 2009b's 80% definition, Sharda 2025's and
@@ -454,10 +457,10 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 | 15 | Checked 2026-11-24 (3.7): none found among the 335 papers citing OP03; the search is not a proof |
 | 18 | Found on Crossref: Ezer & Cameron 1971, Cassisi & Castellani 1993, Palla & Stahler 1991 and 1992, Abel et al. 2002, Yoshida et al. 2006 and 2007, Ekström et al. 2012, Umeda et al. 2016, Schaerer 2002. Not checked: Palla & Stahler 1990, Bromm et al. 2001, Gao & Theuns 2007, the two reviews. Non-decisive |
 
-### 3.3 Where each candidate stands (preliminary)
+### 3.3 Where each candidate stood (preliminary; scores in Part 4)
 
-- **C1: cannot be scored yet; it survives full reading only on the literal
-  reading of its prior-study condition.** Four points:
+- **C1: scored in Part 4.** Before scoring it survived full reading only on the
+  literal reading of its prior-study condition. Four points:
   - *Priors.* No paper read puts nuclear share, fuel use and ignition or joining
     on one accreting Z = 0 track and reports the masses. But papers from four
     lineages mark or state two epochs on one track: OMK (2003, 2006, 2012), NU
@@ -526,7 +529,7 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   early rather than unsupported. This does not change C2: even +34% shifts T_c by
   about 0.6%.
   **C2 reading, 2026-11-24** (0911.2420 stellar section, 2009.10915, 2310.18475, 2311.08781
-  read for method and results; 2007.15374 and 2406.00397 read in full, later the same day;
+  read for method and results, and their conclusions and 0911.2420's discussion in the review; 2007.15374 and 2406.00397 read in full, later the same day;
   the numbers are from the texts). Kibédi 2020
   5.1(6) meV is contradicted by Luo 2024 (4.0 ± 0.3 ± 0.16 × 10⁻⁴) and Rana 2024
   (3.75(40) meV; two methods, 4.01(30) and 4.04(30) × 10⁻⁴), which share no author with it
@@ -541,8 +544,8 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   ratio. Kibédi's own 5.1(6) meV uses Eriksen's E0 value.
   *The ratio and the width are different claims.* Luo, Rana and Paulsen support the adopted
   ratio. Rana's 3.75(40) meV uses the older E0 value, 6.7(6) × 10⁻⁶, stated in its text; with
-  Eriksen's 7.6 the same ratio gives about 3.3 meV (executor's arithmetic), as Paulsen's 3.4(4)
-  does. Eriksen's lower width therefore rests on one E0 remeasurement, four older values
+  Eriksen's 7.6 Rana's text gives 3.30(26) meV (called the executor's arithmetic here before),
+  near Paulsen's 3.4(4). Eriksen's lower width therefore rests on one E0 remeasurement, four older values
   averaged with it, and is not independently repeated in what was read; it is recorded, not used. In Ekström 2010's static models a rate change far larger than any of
   these shifts CNO ignition in T_c at 15 M☉; its 60 M☉ models are sustained by CNO from
   the ZAMS and their tracks only shift. No accreting track varies the rate in what was read.
@@ -551,11 +554,14 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   slowly than M^0.03 near onset. That slope was not measured on a track here, so the step to
   onset mass stays an estimate.
   *Low-temperature calculations* (seed list; not in the reading above). Ogata 2009 finds 26
-  orders of magnitude more than NACRE at 10⁷ K and, by Nguyen 2012, deviates up to 0.11 GK,
-  which reaches onset temperatures. Nguyen 2012, Ishikawa 2013 and Akahori 2015 share no author
+  orders of magnitude more than NACRE at 10⁷ K, 1.5 × 10⁶ times it at 10⁸ K and 95 times at
+  1.5 × 10⁸ K (Table I; Nguyen 2012 puts the deviation up to 0.11 GK). That covers onset
+  temperatures and at 10⁸ K exceeds the factor near 10⁴ that `U` needs. Nguyen 2012, Ishikawa 2013 and Akahori 2015 share no author
   with it or each other and find no large enhancement above about 0.07 GK. Ogata is one group, older than
-  ten years and contradicted, so it is not used. Its ratio at 10⁸ K was not read (a curve). The
-  largest difference near 10⁸ K among the other three is Akahori's, up to a factor of six; that
+  ten years and contradicted, so it is not used. Ishikawa and Akahori each reproduce the
+  enhancement with a truncated calculation and explain it as an artefact; Nguyen says Ogata's
+  α–α interaction does not reproduce the phase shifts. (Until the review Ogata's paper had not
+  been read and its 10⁸ K ratio was recorded as unread.) The largest difference near 10⁸ K among the other three is Akahori's, up to a factor of six; that
   shifts T_c by 3.6% on the same exponents, so onset by at most 3.6% if T_c rises at least as fast as M.
 - **C3: fails G2** by the no-hot-boundary default.
 - **C4: reopened** (scored in Part 4). An earlier version said it fails on either
@@ -701,7 +707,7 @@ Output: `~/.local/share/renaissance-s07/search/percentile.json`. Not run for Hos
   definition, not as support for a physical result. No supervisor-student tie was
   established for any pair; the papers rarely say, and other pairs were not checked.
 
-### 3.6 Step 3 screen (amendment 9, 2026-11-24; reading not done)
+### 3.6 Step 3 screen (amendment 9, 2026-11-24; readings in 3.8)
 
 Titles and abstracts of the 1,241 hits, used only to find papers. A keyword filter
 flagged 249; a test on 20 known papers found it misses some (Hosokawa & Omukai
@@ -821,13 +827,13 @@ last group does not satisfy it and the section readings satisfy it only in part.
 - None of the other six places two onset marks on one accreting Z = 0 track, and none
   of the seven does so near 10⁻³ M☉/yr.
 
-**Fast-growth reading (amendments 15 and 16).** Haemmerlé 2018a: method, 3.1–3.2, most of
-4.3. Umeda 2016: method, results, captions, table. Hosokawa 2013 (1308.4457): later read in full (amendment 17) except the pulsation
+**Fast-growth reading (amendments 15 and 16).** Haemmerlé 2018a: read in full at the
+review (method, 3.1–3.2 and most of 4.3 before). Umeda 2016: method, results, captions, table. Hosokawa 2013 (1308.4457): later read in full (amendment 17) except the pulsation
 and detection sections, so method, interior and surface results, η tests, conclusion.
 
 | Paper, boundary, seed | Marks stated in text |
 |---|---|
-| Haemmerlé 2018a (GENEC), cold, 10 M☉ seed (2 M☉ at ≤0.01) | 10⁻³: convective core at 40 M☉ with T_c locked at 1.26 × 10⁸ K, smallest radius at 50 M☉. ≥0.1: 3-alpha then CNO, convective core, T_c locked; no mass in text. Its 0.01 track oscillates and joins no ZAMS. Says high rates onto low-mass cores make convergence difficult |
+| Haemmerlé 2018a (GENEC), cold, 10 M☉ seed (2 M☉ at ≤0.01) | 10⁻³: convective core at 40 M☉ with T_c locked at 1.26 × 10⁸ K, smallest radius at 50 M☉. ≥0.1: 3-alpha then CNO, convective core, T_c locked; no mass in text. Its 0.01 track oscillates, reaching the Hayashi limit at 600 M☉ (outer 0.1% without energy generation) or staying blue near 70,000 K (outer 1%), so the outer-layer treatment decides it and the text puts the critical rate nearer 5 × 10⁻³ than 5 × 10⁻². Says high rates onto low-mass cores make convergence difficult |
 | Hosokawa 2013 (Yorke & Bodenheimer code), 2 M☉ seed, η = 0.1 unless stated (0 to 1 tested) | 1 M☉/yr: burning begins at about 4,000 M☉, after which T_c is fixed, and "ignition … halts the KH contraction within and near the convective core". 0.1: before 1,000 M☉. Burning core defined by hydrogen depletion time shorter than the main-sequence life at the same mass |
 | Umeda 2016, cold, 10 M☉ seed | Core contracts until CNO burning starts to sustain the star at log T_c ≃ 8.2; no second mark |
 
@@ -908,7 +914,7 @@ short note.
 | Candidate | G1 new | G2 measurable | G3 interesting | Result and deciding rule |
 |---|---|---|---|---|
 | C1 criteria and fuel budget | Pass: no paper read makes the same comparison with masses (strict reading, amendment 10); search limits in 4.4 | Pass as an estimate at about 10⁻³–4 × 10⁻³ M☉/yr. Fail at 0.01–1: S06, S02 and S03 specify no such rates, and a 1 M☉ seed at a constant fast rate is untried in what was read (MESA ran them from 2 and 20 M☉, 4.5) | **Not passed** on usable evidence at any rate (4.2) | Not go. 1.9 G3; amendments 4, 9, 10 |
-| C2 3-alpha rate | Pass: no accreting track with a varied rate found; Ekström 2010 is static | Pass: `special_rate_factor` is documented in MESA r26.04.1 (`star_job.defaults`) | **Fail:** +34% gives −0.57% in T_c, a factor of six gives 3.6%; `U` needs a factor near 10⁴ (1.2^51.3) if T_c rises at least as fast as M. No published onset bound exists to improve. Estimate, inputs in 3.3 | Not go. 1.9 G3 |
+| C2 3-alpha rate | Pass: no accreting track with a varied rate found; Ekström 2010 is static | Pass: `special_rate_factor` is documented in MESA r26.04.1 (`star_job.defaults`) | **Fail:** +34% gives −0.57% in T_c, a factor of six gives 3.6%; `U` needs a factor near 10⁴ (1.2^51.3) if T_c rises at least as fast as M. No published onset bound exists to improve. Estimate, inputs in 3.3. **The result rests on not using Ogata 2009**, whose rate at 10⁸ K (1.5 × 10⁶ times NACRE) exceeds that factor (4.5) | Not go. 1.9 G3 |
 | C3 critical rate, shock boundary | No independent shock-retaining test found (3.7) | **Fail** by 1.2, no hot boundary | Not needed | Not go. 1.2, 1.9 G2 |
 | C4 bursty and smooth, matched mass | Pass: no controlled matched-mass onset test at 10⁻³–10⁻² found | Pass, with conditions (4.3) | Pass: not excluded by a corroborated result | **Go.** 1.9, 1.10 |
 | C5 onset and supply end | Not needed | **Fail** while the M13→M14 bridge is unresolved | Not needed | Not go. 1.9 G2 |
@@ -962,12 +968,17 @@ Conditions on C4's G2 pass:
 - *Engine.* The pilot ran a constant 1.1 × 10⁻³. A varying rate, the fiducial rate and any burst
   above 10⁻² are untried here from a 1 M☉ seed. Hosokawa 2016 did it with another code.
   A failure to converge would end C4.
+- *Near the critical rate.* Haemmerlé 2018a finds that at 10⁻² M☉/yr the treatment of the outer
+  layers decides whether a cold-boundary track bloats (one group, under ten years old). A mean
+  rate between about 4 × 10⁻³ and 10⁻² could give a difference caused by that treatment. This
+  is a condition on the choice of rates (5.1), not a G2 failure, since 10⁻³ lies clear of it.
 
 ### 4.4 Single-source rows, disagreements and limits
 
 - *Single-source or one group, and not used:* Smith 2012's boundary effect; Hosokawa 2013's
   surface-light statement; 1711.09916's two marks; Eriksen 2020's lower E0 width; Ogata
-  2009's rate; Kibédi 2020's +34% (contradicted). None decides a gate.
+  2009's rate; Kibédi 2020's +34% (contradicted).
+  None decides a gate while unused. Two would if used: Smith 2012 (C4 G2) and Ogata 2009 (C2 G3); see 4.5.
 - *Disagreements kept:* HOY12's 10⁻³ track has burning starting from just after 30 to about
   50 M☉ in four accounts; joining is about 50 (OMK) and 60 M☉ (GENEC); at 1 M☉/yr burning
   and halted contraction are one point or a factor of 7–10 apart. The critical rate is given
@@ -993,7 +1004,7 @@ arithmetic, and looked for papers that would overturn a result.
 | C4 G3: two independent groups exclude an effect | Smith 2012 (radius converges once contraction starts) and Nandal 2306.17223 (same HR position at equal mass) agree that history is forgotten after contraction, but neither measures onset mass, and Nandal 2024a's 120 and 34 M☉ show that onset mass can depend on the earlier rate. Hosokawa 2016's appendix, "comparable", is one group, unmatched. Not excluded |
 | C4 G2: retained heat controls the burst effect | Smith 2012 alone. If Peter chose to use it, C4 would fail G2 for that cause, no candidate would be go, and the decision would be **rescope** (C4 passes G1 and G3; a bounded cause, the boundary) |
 | C4 G2: the budget | 18 of 20 is an estimate. At 17 or fewer runs C4 fails G2 as estimated |
-| C2 G3: a rate change large enough | Ogata 2009 is the only candidate and is contradicted by three groups. Recomputed: −0.57%, +0.23%, 3.6%, 1.2^51.3 = 1.15 × 10⁴, and a T_c slope below M^0.03 for 20% from +34% |
+| C2 G3: a rate change large enough | Ogata 2009 is large enough (1.5 × 10⁶ at 10⁸ K) and is the only candidate. It is one group, over ten years old and contradicted by three groups that share no author with it, two of which reproduce it as an artefact, so by amendments 4 and 9 it is not used. If Peter used it, C2 would pass G3, G2 would need a temperature-dependent rate, since the stock factor is constant, and the lane result would still be go, with C4. Recomputed: −0.57%, +0.23%, 3.6%, 1.2^51.3 = 1.15 × 10⁴, and a T_c slope below M^0.03 for 20% from +34% |
 | C1 G3: usable evidence of `U` | Not found. The Haemmerlé 2019 support was removed. HOY12 says the star "still shines largely by releasing its gravitational energy" after ignition, but it is the same group as Hosokawa 2013 |
 | C1 G1: a definition comparison | A search of the 768 abstracts for onset definitions matched one paper, on B-type supergiants |
 | C3, C5 | The G2 rules stand unless Peter sets a hot boundary in scope or the bridge is resolved |
@@ -1034,12 +1045,12 @@ these columns do not apply.
 | Share marks are used | Hosokawa & Omukai 2009b; Ohkubo 2009 | Yes | Thresholds differ |
 | Fuel marks are used | Sharda 2025; Nandal 2025; Nandal 2024a | Yes by amendment 9; tie noted | 0.1% and 10⁻³ differ slightly |
 | Radius history forgotten once contraction starts | Smith 2012; Nandal 2306.17223, at equal mass | Yes | Neither measures onset mass |
-| Onset mass depends on the earlier rate | Nandal 2024a (120 and 34 M☉); the rate trend in OP03, HOY12, Nandal 2024b | Trend yes; the pair, one group | Single source for the equal-mass pair |
+| Onset mass depends on the earlier rate | Nandal 2024a (120 and 34 M☉); the rate trend in OP03, HOY12, Haemmerlé 2018a, Nandal 2024b | Trend yes; the pair, one group | Single source for the equal-mass pair |
 | Long quiet phases let the star contract | Sakurai 2015, 2016; Hosokawa 2016 (re-bloating) | No, OMK | One group, 0.1 M☉/yr |
 | Burst effect on radius depends on the boundary | Smith 2012 | No | Single source, over ten years: unsupported |
 | Contraction powers the surface after ignition, fast growth | HOY12; Hosokawa 2013 | No | Over ten years: unsupported |
 | 3-alpha width near the adopted value | Luo 2024; Rana 2024; Paulsen 2025 | Yes | Kibédi 2020 +34%; Eriksen's E0 gives −11% |
-| No large 3-alpha enhancement above 0.07 GK | Nguyen 2012; Ishikawa 2013; Akahori 2015 | Yes | Ogata 2009 disagrees |
+| No large 3-alpha enhancement above 0.07 GK | Nguyen 2012; Ishikawa 2013; Akahori 2015 | Yes | Ogata 2009 disagrees: 1.5 × 10⁶ at 10⁸ K, 95 at 1.5 × 10⁸ K |
 
 ## Part 5. Downstream proposal (2026-11-24, unapplied)
 
@@ -1070,14 +1081,14 @@ requested-change procedure. Under 1.10 it covers C4 only, with parking for the r
 > Run one bursty and one smooth history at each of two mean rates within 10⁻³–10⁻² M☉/yr, with
 > delivered mass matched at common times before onset, not only at the end. Freeze burst
 > amplitude, spacing and the matching interval before the first run; say which bursts exceed the
-> bloating rate. Report the onset-mass difference against `U` and against S02's definitional
+> bloating rate. Choose mean rates below about 4 × 10⁻³, or test the outer-layer treatment. Report the onset-mass difference against `U` and against S02's definitional
 > uncertainty. A difference below either is a short null note. State that the result holds for
 > cold accretion only. Not run: declining supply, steady-rate contrasts, retained heat,
 > seed sensitivity. Budget: 20 runs across S06, S02 and S03; estimated 18.
 
 **Parked:** C2, C3 and C5, and C1 as a separate aim. The smallest change that would reopen
-each: C1, usable evidence or a new run at about 4 × 10⁻³ or above 10⁻² M☉/yr; C2, a published
-rate uncertainty near 10⁸ K of order 10⁴; C3, a hot boundary approved and shown feasible; C5,
+each: C1, usable evidence or a new run at about 4 × 10⁻³ or above 10⁻² M☉/yr; C2, a usable
+published rate uncertainty near 10⁸ K of order 10⁴; C3, a hot boundary approved and shown feasible; C5,
 the M13→M14 bridge.
 
 ### 5.2 Owner questions, for when Peter wants them

@@ -117,4 +117,20 @@ markers or permits reuse of this milestone ID.
 | Score the claims table and decide | `[+]` | [Claims table, Part 4](../../docs/literature/s-lane-claims-table.md#part-4-scores-and-decision-2026-11-24): **go, on C4 alone**, narrowly; C4's G3 rule asks only that an effect of `U` is not excluded, and a null is likely. C1 does not pass G3 on usable evidence, C2 fails G3, C3 and C5 fail G2. The counterexample pass (4.5) was made by the executor, not independently. |
 | Prepare downstream proposal text, unapplied | `[+]` | [Claims table, Part 5](../../docs/literature/s-lane-claims-table.md#part-5-downstream-proposal-2026-11-24-unapplied): S06, S02 and S03 narrowed to C4, the rest parked; S01's open row and FND-02/FND-03 as owner questions. Nothing is applied. |
 
+## Milestone review
+
+Review iterations: 1/10 started 2026-11-24 02:45 PST; approval: default.
+Base `235e3618b8256235378eb42d69ab48f4d11844f5`. Executor's review; no independent reviewer was required. P1 is an unmet or unproven acceptance line.
+
+Iteration 1: reviewed `55de6cd9eca206332ae21ae7a60bc91c5efa0ebf`, whole milestone diff and each acceptance line. Findings, all fixed:
+
+- P1, reading: "a decisive row needs … a full-text reading". C2's 3-alpha papers were at D0–D2. Ogata 2009, Nguyen 2012, Ishikawa 2013, Akahori 2015, Kibédi 2020, Luo 2024 and Rana 2024, and Ekström 2010's stellar part, are now read to the depth 3.1 states; Haemmerlé 2018a is D3.
+- P1, citations: Ogata 2009's arXiv ID (0905.0007) was recorded as not found, and Rana 2024's DOI as not found. Both exist and are verified.
+- P1, scoring: C2's text said Ogata's 10⁸ K ratio was unread. It is 1.5 × 10⁶, above the factor near 10⁴ `U` needs, so C2's G3 failure depends on not using Ogata (amendments 4, 9; contradicted by three groups). Result unchanged; using it would add C2 and leave the lane go.
+- P1, search log: the 2026-11-24 lookups were missing from Part 2; counts added from the saved files.
+- P2: Haemmerlé 2018a's 10⁻² track was overstated. The outer-layer treatment decides its fate, now a condition on C4's rates (4.3, 5.1).
+- Lower: Rana's 3.30(26) meV was called the executor's arithmetic; stale 3.3 and 3.6 wording; 4.4's "None decides a gate".
+
+Full regression, class O, before review: the loop in [tech stack](tech-stack.md) with `OPENBLAS_NUM_THREADS=1` and `~/.venvs/renaissance/bin/python`, at `55de6cd`, worktree clean: PASS, 15 suites, 184 tests, 34 s; log SHA-256 `d0def50562af643a…`, kept outside the repository. Peter confirmed the Ramen race test closed first.
+
 [Specification](stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result).
