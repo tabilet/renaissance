@@ -492,7 +492,7 @@ passes G1 and G3 and fails G2 for a bounded cause gives a rescope (1.10). Earlie
 text saying that only C1 could change the outcome was wrong. C1, C3 and C4 could.
 C3's hot boundary: no stock control for it was found by keyword in MESA r26.04.1's
 `controls.defaults` (checked 2026-11-24), though the `other_surface_pt` and
-`other_accreting_state` hooks exist, so whether the cause is bounded is open. C1 is open on the ADS check, the last steps of amendment 3,
+`other_accreting_state` hooks exist, so whether the cause is bounded is open. The ADS check is done (3.7). C1 is open on the last steps of amendment 3,
 and Peter's reading of "already makes this comparison".
 
 ### 3.4 Share against fuel in the S05 pilot (amendment 6, 2026-11-24)
@@ -663,7 +663,7 @@ last group does not satisfy it and the section readings satisfy it only in part.
 
 | Paper | Conclusion | Bears on C1 |
 |---|---|---|
-| 1703.07480 Woods 2017 (KEPLER, cold, 10 M☉ seed, 0.01–10 M☉/yr) | Relativistic instability ends the star at 1.5–3.3 × 10⁵ M☉ for 0.1–10 M☉/yr; at ≤10^−1.5 the star exhausts hydrogen first. 1 M☉/yr: 10⁸ K at about 1,485 yr, convective core at about 2,000 yr. Says its difference from Umeda 2016 at 10 M☉/yr is unexplained | No ZAMS mass or second mark in the text read; rates above C1's |
+| 1703.07480 Woods 2017 (KEPLER, cold, 10 M☉ seed, 0.01–10 M☉/yr) | Relativistic instability ends the star at 1.5–3.3 × 10⁵ M☉ for 0.1–10 M☉/yr; at ≤10^−1.5 the star exhausts hydrogen first. 1 M☉/yr: 10⁸ K at about 1,485 yr, convective core at about 2,000 yr. Says its difference from Umeda 2016 at 10 M☉/yr is unexplained | No ZAMS mass or second mark in the text read; lowest rate 0.01 |
 | 1711.09916 Haemmerlé 2018 (GENEC, rotation) | Supermassive stars must rotate slowly; accreted angular momentum about 1% of Keplerian. Burning halts core contraction at 2–3 × 10⁴ M☉; the surface cannot contract to the ZAMS | No joining |
 | 2010.08229 Haemmerlé 2020 (analysis of GENEC models) | Final mass at most 5 × 10⁵ M☉ in atomically cooled haloes; burning start seen as a knee near log M = 4.3 at 10 M☉/yr | No joining |
 | 1611.09601 Nakauchi 2017 | Steady winds do not stop growth of swollen protostars | No onset |
@@ -679,7 +679,7 @@ last group does not satisfy it and the section readings satisfy it only in part.
   the convective core" at 20,000–30,000 M☉, a factor of 7–10. Table 2 of 1910.04776 has
   burning beginning at 5,000 M☉ at this rate; the 2019 chapter about 4,000; Woods 2017
   10⁸ K at 1,485 yr. Limits: one group, no stated threshold for either mark, values read
-  from prose, neither mark is joining, rate about 10³ times C1's, seen after the drop
+  from prose, neither mark is joining, rate about 10³ times the pilot's (C1's gate text names no rate), seen after the drop
   of Lee & Yoon. By amendment 10 it keeps the question open and is not evidence.
 - None of the other six places two onset marks on one accreting Z = 0 track, and none
   of the seven does so near 10⁻³ M☉/yr.
