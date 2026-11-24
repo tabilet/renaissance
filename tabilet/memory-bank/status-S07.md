@@ -107,11 +107,11 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** Not started. Planning approval creates this file; execution is a separate request.
+**Disposition:** In progress; execution requested by Peter on 2026-11-23. Any decision is provisional until an ADS forward-citation check is done or waived.
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the rules, seed papers, queries and `U` | `[ ]` | Record the 20% fraction and formula for `U`, Peter's run budget (not yet set), what was already known, and the freeze commit before any search. |
+| Freeze the rules, seed papers, queries and `U` | `[+]` | [Claims table, Part 1](../../docs/literature/s-lane-claims-table.md#part-1-frozen-rules-2026-11-23): 20% fraction and formula for `U`, what was already known, seed papers, queries and scoring rules. The run budget (20 runs per candidate) and no hot boundary are executor defaults offered to Peter, who has not chosen them. The freeze commit is the one that adds the claims table, before any search. |
 | Run and log the literature search | `[ ]` | After the freeze. Lookups on public services (such as arXiv and ADS) were approved by Peter on 2026-11-23 for this milestone; ADS access is not yet supplied. Includes primary 3-alpha rate papers. |
 | Verify citations and read decisive papers | `[ ]` | Disposition all 18 audit problems, including the 40 versus 50 M☉ quarter-rate onset conflict. |
 | Score the claims table and decide | `[ ]` | Apply corroboration and G1–G3 to C1–C5; run the separate counterexample pass. |

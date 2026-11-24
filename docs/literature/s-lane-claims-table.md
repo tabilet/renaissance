@@ -1,0 +1,172 @@
+# S07 claims table: does the stellar lane add a new result?
+
+Literature gate for the stellar lane, specified in
+[stellar-milestones.md](../../tabilet/memory-bank/stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result).
+No solver was run for it. Part 1 was frozen and committed before any search.
+Later parts may add to this file; Part 1 changes only by a dated amendment.
+
+## Part 1. Frozen rules (2026-11-23)
+
+### 1.1 What was already known at the freeze
+
+The rules are pre-declared but not blind. Known before the freeze:
+
+- the [gap audit](s-lane-gap-audit.md) and its notes, read in full or in part
+  while these rules were written;
+- the S05 pilot and its replays: CNO power exceeds pp at 41.50 M☉,
+  L_nuc/L_intr passes 0.5, 0.9 and 1.0 at 42.22, 42.77 and 43.08 M☉, and the
+  radius minimum is at 58.74 M☉. These are development data and are never
+  scored against `U`;
+- from the audit, that no source was found for C13, C14 or E18, and that only
+  Sakurai et al. 2015 was found as a matched-mass burst test;
+- from general knowledge, unverified, that Ekström et al. 2010 varied the
+  3-alpha resonance in static Population III models. It is therefore a seed
+  paper for C2, not a search discovery.
+
+No lookup of any kind was made for S07 before this commit.
+
+### 1.2 Numbers
+
+- **`U`**, the minimum interesting change in onset mass, is the larger of 20% of
+  that mass (Peter, 2026-11-23) and three times the numerical shift from S06's
+  frozen tests. The S06 term does not exist yet. S07 scores no track.
+- **Run budget for G2: 20 stellar-evolution runs per candidate.** This is the
+  executor's default, the top of the unchecked 12–20 estimate in the planning
+  note. Peter was offered it and has not chosen a number.
+- **Hot outer boundary: out of scope.** Also the executor's default, offered to
+  Peter and not chosen. C3 therefore cannot pass G2.
+- Either default may be replaced by Peter. A replacement made after the search
+  starts is recorded as an amendment, and every decision is recomputed.
+
+### 1.3 Candidates
+
+C1–C5 and their "uninteresting if" conditions are those in the S07
+specification, unchanged. The radius minimum alone cannot carry C1.
+
+### 1.4 Reading depth and citation status
+
+| Code | Meaning |
+|---|---|
+| D0 | Metadata only |
+| D1 | Abstract read |
+| D2 | Full text obtained; keyword search of the whole text and the matching passages read |
+| D3 | Full text obtained; methods, results and conclusions read, plus the D2 keyword search |
+
+A row is **decisive** if changing it would change a G1, G2 or G3 result. Every
+decisive row needs D3 (the specification's full-text reading) and a verified
+citation: authors, year, title, journal, volume and page or article number, DOI
+and arXiv ID agree between arXiv and Crossref, or a field is marked "none" after
+a check. A paper whose full text cannot be obtained cannot be decisive; if it
+could defeat a candidate, that candidate is not scored.
+
+### 1.5 Independence
+
+As in the audit: lineages are OMK, TM, NU, GEN, KEP, MESA-LY, MESA-HWW, MESA-PO,
+PAD, and others as found. Two papers corroborate only if they use different
+codes and share no author. Different codes with shared authors count as partly
+independent and do not corroborate. Shared input physics (opacity, rates) is
+noted and does not by itself remove independence.
+
+### 1.6 Seed papers
+
+Forward citations are collected for those marked F. Identifiers come from the
+audit unless marked "memory", which are unverified search targets.
+
+| Candidate | Seed papers |
+|---|---|
+| C1 | Omukai & Palla 2003 (F), Omukai & Palla 2001, Tan & McKee 2004, Hosokawa & Omukai 2009a (F), Hosokawa, Omukai & Yorke 2012 (F), Ohkubo et al. 2009 (F), Haemmerlé et al. 2013, Haemmerlé et al. 2018a (F), Nandal et al. 2023 (F), 2024b, 2025, Lee & Yoon 2016 (F), Herrington et al. 2023, Sharda et al. 2025, Murphy et al. 2021, Marigo et al. 2001, Ekström et al. 2008, Larkin et al. 2023 |
+| C2 | Ekström et al. 2010 (memory, F), Ohkubo et al. 2009, Hosokawa et al. 2011, Ekström et al. 2008, Marigo et al. 2001; Siess, Livio & Lattanzio 2002 (memory); rate papers: Caughlan & Fowler 1988, NACRE (Angulo et al. 1999), NACRE II (Xu et al. 2013), Fynbo et al. 2005, Ogata et al. 2009, Nguyen et al. 2012, Kibédi et al. 2020, and later measurements of the Hoyle-state radiative width (all memory) |
+| C3 | Omukai & Palla 2003 (F), Hosokawa, Omukai & Yorke 2012 (F), Hosokawa & Omukai 2009a (F), Haemmerlé et al. 2018a (F), Lee & Yoon 2016 (F) |
+| C4 | Sakurai et al. 2015 (F), Sakurai et al. 2016, Hosokawa et al. 2016, Smith et al. 2012, Nandal et al. 2023 (F), Woods et al. 2021, Vorobyov et al. 2013, Matsukoba et al. 2021 |
+| C5 | Hosokawa et al. 2011, Hosokawa et al. 2016, Hirano et al. 2014, Meziani et al. 2026 |
+
+### 1.7 Services and queries
+
+Services: the arXiv API and arXiv full text, INSPIRE-HEP, Crossref, OpenAlex,
+Semantic Scholar, NASA ADS if Peter supplies access, and publisher open-access
+pages. Queries carry bibliographic terms only, with no personal or project
+details. Forward citations are the union of every index that answers.
+
+ADS access has not been supplied. Any decision is **provisional** until an ADS
+forward-citation check of Omukai & Palla 2003 is done or Peter waives it.
+
+arXiv API topic queries, first 100 results each by relevance:
+
+| ID | Query |
+|---|---|
+| T1 | `abs:"Population III" AND abs:accreting AND abs:protostar` |
+| T2 | `abs:"Population III" AND abs:"main sequence" AND abs:accretion` |
+| T3 | `abs:primordial AND abs:protostar AND abs:"hydrogen burning"` |
+| T4 | `abs:"triple alpha" AND (abs:"Population III" OR abs:primordial OR abs:"metal-free" OR abs:"zero metallicity")` |
+| T5 | `abs:"triple-alpha" AND abs:"reaction rate" AND abs:stellar` |
+| T6 | `(abs:"Hoyle state" OR abs:"triple-alpha") AND abs:"radiative width"` |
+| T7 | `(abs:"episodic accretion" OR abs:"variable accretion" OR abs:bursts) AND (abs:"Population III" OR abs:primordial) AND abs:star` |
+| T8 | `abs:"accretion history" AND (abs:"Population III" OR abs:primordial OR abs:supermassive) AND abs:star` |
+| T9 | `abs:MESA AND (abs:"Population III" OR abs:"metal-free") AND abs:accretion` |
+| T10 | `abs:"critical accretion rate" AND (abs:primordial OR abs:"Population III" OR abs:supermassive)` |
+| T11 | `(abs:"cold accretion" OR abs:"hot accretion" OR abs:"accretion shock") AND (abs:primordial OR abs:"Population III" OR abs:supermassive) AND abs:star` |
+| T12 | `abs:birthline AND (abs:"Population III" OR abs:primordial OR abs:"metal-free")` |
+| T13 | `abs:"zero-age main sequence" AND abs:definition` |
+
+Follow-up queries found necessary later are allowed, are logged as
+"follow-up", and never remove a T-query result.
+
+### 1.8 Screening
+
+Every unique hit is screened on title and abstract. Keep it if it (a) computes
+the interior of an accreting star of zero or primordial metallicity, (b)
+compares burning-onset or arrival criteria, (c) varies the 3-alpha rate in a
+star, (d) measures or evaluates the 3-alpha rate near 10⁸ K, (e) compares
+accretion histories on a stellar model, or (f) compares burning onset with the
+end of gas supply. Exclusions are counted by reason. A kept paper that could
+meet an "uninteresting if" condition, or support a decisive row, is read to D3;
+other kept papers to at least D1. Excluding an unread paper that could defeat a
+candidate is not allowed.
+
+### 1.9 G1, G2 and G3 per candidate
+
+**G1** fails if any paper read to D3 meets the candidate's "a prior study
+already" condition. It passes as single-source when one paper or group is the
+only prior and the test would isolate a named cause. Otherwise it passes with
+the search limits stated.
+
+**G2** passes if the runs S06, S02 and S03 specify can measure the result with
+MESA r26.04.1, a cold boundary and a 1 M☉ seed, within the run budget, and no
+departure of that setup blocks attribution. Run counts are estimates and are
+labelled so.
+
+- C1: the criteria are evaluated on the same track, so the boundary and seed act
+  on all of them. The measurement must use rates not run at the freeze.
+- C2: needs a documented rate control in MESA r26.04.1.
+- C3: fails under 1.2.
+- C4: the pair shares boundary and seed. Attribution requires that the burst
+  effect not depend on the retained heat that a cold boundary fixes at zero; if
+  the literature shows it does, C4 fails G2 for that named cause.
+- C5: fails while the M13→M14 bridge is unresolved.
+
+**G3** passes if a reportable outcome remains after applying the frozen
+"uninteresting if" conditions to what the literature shows:
+
+- C1: at least one pair of criteria, each used by two or more independent
+  groups, and neither the radius minimum alone, could differ by `U` or more.
+- C2: the published rate uncertainty near 10⁸ K could move onset by `U` or more
+  on a stated scaling, or a bound would improve a published one. Otherwise it
+  fails.
+- C4: an effect of `U` or more is not already excluded by a corroborated result.
+- C3 and C5: scored for completeness; they cannot pass G2.
+
+A scaling estimate used in G3 is labelled as an estimate, gives its inputs, and
+is never a result.
+
+### 1.10 Decision
+
+Go, rescope, no-go and not scored are as in the specification, applied in this
+order: not scored if a required search, reading or verification is missing for
+a candidate that could change the outcome; then go; then rescope; then no-go.
+A separate read-only pass rechecks every decisive and single-source row,
+recomputes each decision and looks for a counterexample. The executor makes it;
+it is not an independent review.
+
+### 1.11 Amendments
+
+None.
