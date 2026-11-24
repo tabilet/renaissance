@@ -656,3 +656,32 @@ keyword group does not satisfy it and the section readings satisfy it only in pa
 - The published numbers are mostly rounded, so a difference of 10–20% could hide in them.
 
 C1 stays open by amendment 10 and none of this is scored.
+
+### 3.9 Where the citing papers come from (2026-11-24)
+
+Asked by Peter. SciXplorer, first author's affiliation, country by keyword (approximate;
+'unknown' has no readable country). A citing paper that shares any author with the cited
+one is counted as shared and not in the last columns. Script
+`~/.local/share/renaissance-s07/search/country.py`.
+
+| Paper | Citing | Share an author | Outside Japan, no shared author | Japan, no shared author | Unknown |
+|---|---|---|---|---|---|
+| OP03 | 335 | 62 | 180 | 47 | 46 |
+| Hosokawa & Omukai 2009a | 403 | 42 | 274 | 40 | 47 |
+| HOY12 | 194 | 40 | 118 | 20 | 16 |
+| Umeda 2016 | 125 | 29 | 73 | 5 | 18 |
+| Hosokawa 2019 chapter | 3 | 0 | 3 | 0 | 0 |
+| Inayoshi 2013 | 47 | 23 | 20 | 1 | 3 |
+| Haemmerlé 2019 | 35 | 18 | 12 | 1 | 4 |
+| Nandal 2023 | 19 | 12 | 6 | 0 | 1 |
+| Ohkubo 2009 | 113 | 37 | 56 | 10 | 10 |
+
+- Of the four papers last read, three are from Japan; Haemmerlé 2019 is from Switzerland
+  and Germany, with Canada and China.
+- Citation is not a test of the result. Calculations by groups outside Japan that bear on
+  the points: at 10⁻³, Nandal 2023 (GENEC, Switzerland and Belgium) for ignition and joining
+  (62.8 and 63 M☉); at high rates, Haemmerlé 2018a and 2019 (GENEC) for the star staying
+  swollen and not joining; Woods 2017 (KEPLER) only keyword-searched; Herrington 2023 (MESA)
+  as held. None outside Japan and the GENEC group was found that places ignition and joining
+  on one accreting Z = 0 track at about 10⁻³.
+- How citing papers use each result was not read.
