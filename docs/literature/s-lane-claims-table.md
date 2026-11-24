@@ -293,6 +293,13 @@ it is not an independent review.
    confirmed: its stated conclusions are used as reported, with its assumptions
    attached. The 40 M☉ ignition mass is the project's own figure reading (audit
    problem 11) and is not part of that. No general citation line follows from this.
+12. 2026-11-24, Peter: "let's drop lee & yoon 's paper" (Lee & Yoon 2016). It is used
+   neither for nor against any candidate. Reasons consistent with the evidence rule:
+   one group, ten years old, 20 citing papers by OpenAlex, and its large gap is a
+   star that fails to join. The choice was made after its result was seen, and it
+   was the only published gap above `U`. The executor's reading, not yet confirmed:
+   the paper stays listed as existing, so it can still be named when a claim that
+   "no one has run this" would otherwise be made (audit problem 15).
 
 ## Part 2. Search log (2026-11-23)
 
@@ -355,7 +362,7 @@ plotted curves were not digitized here.
 | Hosokawa, Omukai & Yorke 2012 (OMK) | ApJ 756, 93, 10.1088/0004-637X/756/1/93, 1203.2613; checked | D3 | Marks both t_KH = t_acc and the start of central hydrogen burning on the same Z = 0 tracks; at 10⁻³ the radius follows the ZAMS relation for M ≳ 50 M☉. Hatches H burning above 0.1 L*/M*. At 0.1 M☉/yr t_KH = t_acc at about 40 M☉ and burning starts soon after 600 M☉ |
 | Ohkubo et al. 2009 (NU) | ApJ 706, 1184, 10.1088/0004-637X/706/2/1184, 0902.4573; checked | D3 | Main sequence starts at L ∼ L_n, "approximately the turning point in the stellar radius"; tracks then follow non-accreting main-sequence points. Fig. 3 marks the start of contraction (t_acc ∼ t_KH) and the start of the main sequence on one track; no mass table for either. A 1.5 M☉ seed |
 | Nandal et al. 2024b (GEN) | A&A 689, A351, 10.1051/0004-6361/202449562, 2407.06994; checked | D3 | Cold boundary; joins the ZAMS at 60 M☉ at 10⁻³ and about 120 M☉ on Yoshida-type rates; marks start and end of core hydrogen burning. **Table 1 compares the joining mass on the track with the mass from t_form = t_KH: 3.5 against 4.24, 8 against 10, 20 against 22 and 60 against 35.68 M☉ at 10⁻⁶ to 10⁻³**, and calls the last a significant discrepancy. The second number uses L and T_eff at the joining point. A keyword search had missed it. Core burning start has no stated threshold |
-| Lee & Yoon 2016 (MESA-LY) | ApJ 820, 135, 10.3847/0004-637X/820/2/135, 1603.02690; checked | D3 | Cold boundary, 0.2 M☉ seed; joins the ZAMS relation at about 30 M☉ at ≤10⁻³; at 4 × 10⁻³ it does not, and core hydrogen burning starts at about 65 M☉. Repeats Smith's history to 20 M☉. The run stops at 100 M☉ without joining, so ignition and joining are at least 35 M☉ apart on that track. Its burning zones are drawn above 50 erg/g/s |
+| Lee & Yoon 2016 (MESA-LY), **dropped by amendment 12** | ApJ 820, 135, 10.3847/0004-637X/820/2/135, 1603.02690; checked | D3 | Cold boundary, 0.2 M☉ seed; joins the ZAMS relation at about 30 M☉ at ≤10⁻³; at 4 × 10⁻³ it does not, and core hydrogen burning starts at about 65 M☉. Repeats Smith's history to 20 M☉. The run stops at 100 M☉ without joining, so ignition and joining are at least 35 M☉ apart on that track. Its burning zones are drawn above 50 erg/g/s |
 | Sharda et al. 2025 (MESA) | MNRAS Lett. 541, L1, 10.1093/mnrasl/slaf043, 2501.12734; checked | D3 | Accreting Z = 0 tracks; ZAMS when 0.1% of central hydrogen is used. Seed 1 M☉; all three histories reach ZAMS at about 1.3 × 10⁴ yr and 90–100 M☉. No other onset mark is given |
 | Nandal et al. 2025 (GEN) | A&A 701, A262, 10.1051/0004-6361/202555878, 2506.08268; checked | D3 | Main sequence begins when X_c has fallen by 10⁻³, after accretion ends and for 10³–10⁴ M☉. States that a classical ZAMS is not well defined above about 1000 M☉; the reference ZAMS is the hottest point after accretion stops |
 | Haemmerlé et al. 2013 (GEN) | A&A 557, A112, 10.1051/0004-6361/201321359, 1306.5871; checked | D2 | ZAMS when central hydrogen has fallen by 3‰; solar composition |
@@ -398,15 +405,15 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   - *Priors.* No paper read puts nuclear share, fuel use and ignition or joining
     on one accreting Z = 0 track and reports the masses. But papers from four
     lineages mark or state two epochs on one track: OMK (2003, 2006, 2012), NU
-    (Ohkubo 2009), MESA-LY (ignition about 65 M☉, not joined by 100 M☉) and GEN
+    (Ohkubo 2009), a fourth now dropped (amendment 12, Lee & Yoon), and GEN
     (Nandal 2024b Table 1). Not all of those epochs are onset criteria. If such
     a pair is enough to count as "already makes this comparison", C1 fails G1.
     It would not be single-source, as an earlier version of this entry said.
   - *One pair is published.* Nandal 2024b explicitly compares t_form = t_KH with
     joining; Hosokawa et al. 2010 uses the same estimate independently (solar).
     The pair cannot carry C1 as a new result on either reading.
-  - *Could a pair differ by `U`?* Ignition against joining: yes in Lee & Yoon at
-    4 × 10⁻³ (65 against more than 100 M☉), near the critical rate. Against:
+  - *Could a pair differ by `U`?* Ignition against joining: no paper kept shows it
+    (Lee & Yoon did, at 4 × 10⁻³, and is dropped by amendment 12). On the pair:
     OP03's 40 and ∼50 M☉ are marginal, and Hirano et al. 2014 (D2, 1308.4456)
     says ignition at ≃40 M☉ has "essentially reached" the ZAMS. Each group draws
     ignition at its own threshold. Share against fuel: an estimate only,
@@ -421,11 +428,12 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
     (2309.04435, 3.6) applies a fuel mark while accreting. Not found: a
     persistence window, a mixing test or negative controls.
 
-  Joining masses at 10⁻³ are about 30 (Lee & Yoon), 50 (OMK) and 60 M☉ (GENEC),
+  Joining masses at 10⁻³ are about 50 (OMK) and 60 M☉ (GENEC),
   on different codes and boundaries. Hosokawa & Omukai 2009b's ≃100 M☉ uses
   another criterion and a fitted, mass-dependent rate given as ≃10⁻³, so it is
   not comparable with these.
-  Under amendments 4, 5 and 7, ignition before joining is **not usable yet**. An
+  The comparison below is kept as a record; Lee & Yoon is dropped by amendment 12.
+  Under amendments 4, 5 and 7, ignition before joining is **not usable**. An
   earlier version called it usable because OP03 and Lee & Yoon share no author and
   use different codes; it had not compared their assumptions or cases.
 
@@ -450,8 +458,8 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   Table 1 is one group's and too early to be decisive. The two fuel definitions
   (Sharda 2025; Nandal 2025) share no author but are linked (3.5); they are usable
   as definitions only.
-  No pair is now shown to differ by `U`: Lee & Yoon is one group in a special
-  regime, and 3.4 gives no support for share against fuel at 1.1 × 10⁻³.
+  No pair is now shown to differ by `U`: the one paper that showed it is dropped, and
+  3.4 gives no support for share against fuel at 1.1 × 10⁻³.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
   older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
@@ -463,22 +471,20 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 - **C3: fails G2** by the no-hot-boundary default.
 - **C4: reopened; not yet scored.** An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
-  does not reach burning. Lee & Yoon 2016 also stops at 20 M☉. Neither tests
-  onset mass. Nandal 2023 (2309.04435, 3.6) compares a smooth variable history with
+  does not reach burning, so it does not test onset mass. Nandal 2023 (2309.04435, 3.6) compares a smooth variable history with
   a constant rate at the same final mass; no bursty matched-mass test of onset was
   found.
   That the radius effect depends on the boundary is calculated by Smith et al.
-  alone, by switching boundary mid-run. Lee & Yoon ran one boundary and only
-  suggest "presumably" that it explains their difference from Smith, so by
-  amendment 5 it is not support. An earlier version called this usable. For onset
-  mass it is not shown.
+  alone, by switching boundary mid-run. An earlier version called it usable with
+  Lee & Yoon, which is dropped (amendment 12). For onset mass it is not shown.
 - **C5: fails G2** while the M13→M14 bridge is unresolved.
 
 C3 and C5 fail G2 by rule. Failing G2 alone does not settle a candidate: one that
 passes G1 and G3 and fails G2 for a bounded cause gives a rescope (1.10). Earlier
 text saying that only C1 could change the outcome was wrong. C1, C3 and C4 could.
-C3's hot boundary is not an option in MESA as Lee & Yoon describe it, so its cause
-may not be bounded. C1 is open on the ADS check, the last steps of amendment 3,
+C3's hot boundary: no stock control for it was found by keyword in MESA r26.04.1's
+`controls.defaults` (checked 2026-11-24), though the `other_surface_pt` and
+`other_accreting_state` hooks exist, so whether the cause is bounded is open. C1 is open on the ADS check, the last steps of amendment 3,
 and Peter's reading of "already makes this comparison".
 
 ### 3.4 Share against fuel in the S05 pilot (amendment 6, 2026-11-24)
@@ -535,7 +541,7 @@ Output: `~/.local/share/renaissance-s07/search/percentile.json`. Not run for Hos
 | Nandal 2024b | 2024 | 27 | 88.9 | Just below |
 | Smith et al. 2012 | 2012 | 58 | 88.6 | Just below |
 | Hosokawa & Omukai 2009b | 2009 | 58 | 63.2 | No |
-| Lee & Yoon 2016 | 2016 | 20 | 62.1 | No |
+| Lee & Yoon 2016 (dropped, amendment 12) | 2016 | 20 | 62.1 | No |
 | Sharda 2025; Nandal 2025; Paulsen 2025 | 2025 | 22; 13; 6 | 93.9; 87.2; 67.0 | Too early |
 | Kibédi 2020; Luo 2024 | 2020; 2024 | 50; 6 | 89.0; 64.3 | Just below; no |
 
@@ -601,8 +607,8 @@ is outside the repository, sent only to `scixplorer.org`, with redirects refused
   structure equations, and zero metal) gave 44. The relevant ones shown were already
   held or on the 3.6 list, except Iocco 2008 and the non-accreting Bahena 2010.
 - Audit problem 15 asks whether a non-OMK code has reproduced OP03's 4.41 × 10⁻³ run.
-  None was found. Lee & Yoon 2016 is nearest: MESA at 4 × 10⁻³ with a cold boundary,
-  using OP03's own data for the 4.4 × 10⁻³ shock case. Full-text search can miss
+  None was found. Lee & Yoon 2016 (dropped as evidence, amendment 12) is nearest: MESA
+  at 4 × 10⁻³, cold boundary, using OP03's own data for the 4.4 × 10⁻³ shock case. Full-text search can miss
   papers, and the 44 were not all read.
 - With OP03 accepted (amendment 11), its text counts for C1 as follows: below the
   critical rate, contraction halts when hydrogen burning becomes significant and the
@@ -639,8 +645,8 @@ last two groups do not yet satisfy it.
   measured disagreement of `U`, and it is not evidence for or against C1.
 - **Coincidence in the calculations that place both on one accreting Z = 0 track:**
   Nandal 2023 62.8 and 63 M☉ at 10⁻³; OP03's variable case about 90 and after 95; the
-  OMK papers above treat the two as one point. A gap above `U` remains only in Lee & Yoon
-  at 4 × 10⁻³, where the star does not join.
+  OMK papers above treat the two as one point. With Lee & Yoon dropped (amendment 12),
+  no paper read shows a gap above `U`.
 - The published numbers are mostly rounded, so a difference of 10–20% could hide in them.
 
 C1 stays open by amendment 10 and none of this is scored.
