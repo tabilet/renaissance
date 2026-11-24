@@ -380,7 +380,7 @@ author's reading; the search cannot show that no study exists.
 ## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
 
 Nothing here is a decision. The papers that could be decisive for C1 were read
-to D3 on 2026-11-24 ("D3" below); those for C2 and C4 have not been. Correction, 2026-11-24: when D3
+to D3 on 2026-11-24 ("D3" below); those for C2 were read in part (C2 reading in 3.3), C4's remaining ones have not been. Correction, 2026-11-24: when D3
 was first recorded, parts of its introduction, 3.1.1, 3.1.5 and conclusions had
 not been read. They since have been, and D3 holds for the text and captions; its
 plotted curves were not digitized here.
@@ -504,6 +504,18 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   It is six years old, under the ten-year limit (amendment 9), so it counts as too
   early rather than unsupported. This does not change C2: even +34% shifts T_c by
   about 0.6%.
+  **C2 reading, 2026-11-24** (0911.2420 stellar section, 2009.10915, 2310.18475, 2311.08781
+  read for method and results; 2007.15374 abstract, introduction, part of the discussion;
+  2406.00397 abstract, introduction, conclusion; the numbers are from the texts). Kibédi 2020
+  5.1(6) meV is contradicted by Luo 2024 (4.0 ± 0.3 ± 0.16 × 10⁻⁴) and Rana 2024
+  (3.75(40) meV; two methods, 4.01(30) and 4.04(30) × 10⁻⁴), which share no author with it
+  in the lists read. Paulsen 2025, with shared authors, reanalysed Kibédi's 2014 data,
+  reports issues in that analysis, and gets 4.6(6) × 10⁻⁴. Eriksen 2020 (shared authors) gives
+  an E0 branching of 7.6(4) × 10⁻⁶ and a lower width, 3.28(20) meV (−11%). Rana and Luo
+  support the adopted value. In Ekström 2010's static models a rate change far larger than any of
+  these shifts CNO ignition in T_c at 15 M☉; its 60 M☉ models are sustained by CNO from
+  the ZAMS and their tracks only shift. No accreting track varies the rate in what was read.
+  The T_c estimate of 0.6% was not recomputed; it and the step to onset mass are estimates.
 - **C3: fails G2** by the no-hot-boundary default.
 - **C4: reopened; not yet scored.** An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
