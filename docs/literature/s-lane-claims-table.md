@@ -288,6 +288,11 @@ it is not an independent review.
    question to test. It does not make an uncertain finding evidence for the gates,
    which stays with amendments 4–9, and uncertain findings against a candidate are
    recorded in the same way. The preference was formed after the evidence was seen.
+11. 2026-11-24, Peter: "if 335 paper citations, it is okay to accept". OP03 (335
+   citing papers in SciXplorer) is accepted as a paper. The executor's reading, not yet
+   confirmed: its stated conclusions are used as reported, with its assumptions
+   attached. The 40 M☉ ignition mass is the project's own figure reading (audit
+   problem 11) and is not part of that. No general citation line follows from this.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -599,5 +604,10 @@ is outside the repository, sent only to `scixplorer.org`, with redirects refused
   None was found. Lee & Yoon 2016 is nearest: MESA at 4 × 10⁻³ with a cold boundary,
   using OP03's own data for the 4.4 × 10⁻³ shock case. Full-text search can miss
   papers, and the 44 were not all read.
+- With OP03 accepted (amendment 11), its text counts for C1 as follows: below the
+  critical rate, contraction halts when hydrogen burning becomes significant and the
+  star "relaxes quickly to the ZAMS"; in the variable-rate case it ignites at about 90
+  and relaxes to the ZAMS shortly after 95 M☉, some 6%. Neither shows a gap of `U`.
+  Its critical rate near 4 × 10⁻³ and the CN-supported ZAMS are accepted.
 - This lowers the risk that a decisive paper is missing. It does not add support for
   C1's gap, and it does not replace the step 3 reading.
