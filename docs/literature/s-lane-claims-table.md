@@ -245,6 +245,22 @@ it is not an independent review.
    under them; and a support claim names the rate, boundary and mark in each paper.
    This also applies to the project's own runs. It does not replace the approved
    abstract step, which is still Peter's decision.
+8. 2026-11-24, Peter: "there are some ways to judge conclusions of papers:
+   independent report by different authors (hopefuly they were not superviosr-student
+   relationship), or reference by certain amount of other studies (depending on year
+   of publication and current research directions)". This adds citation by other
+   studies as a second way and a tie check to the first. Not yet confirmed, the
+   executor's reading:
+   - ties: shared authors end independence; a supervisor and student, or recent
+     co-authors, make it weaker, recorded as "linked" and not counted alone. Only
+     ties seen in the papers or public records are recorded, none from memory;
+   - citations: counts are compared within publication year and field, using
+     OpenAlex's normalised percentile. Top 10% is "widely referenced"; fewer than
+     two years since publication is too early. Both numbers are executor defaults,
+     fixed before the percentiles were fetched, but raw totals for eight of these
+     papers were already seen (Part 2);
+   - a citation count is about the paper. For a finding, the citing studies must use
+     that finding, so some are read; self-citation by the same group is not counted.
 
 ## Part 2. Search log (2026-11-23)
 
