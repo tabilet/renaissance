@@ -625,10 +625,12 @@ is outside the repository, sent only to `scixplorer.org`, with redirects refused
 ### 3.8 Step 3 readings (2026-11-24)
 
 Depth: **full text** 1210.3035 and 2309.04435; **relevant sections** 1008.4262 (Sections
-1, 2.1 start, 4, 6 and the Fig. B17 caption); **onset passages only** 1302.6065, 1807.06355,
-1609.04457, 1910.04776; **keyword search only** 1611.09601, 1703.07480, 1711.09916,
+1, 2.1 start, 4, 6 and the Fig. B17 caption), 1609.04457 (method, results, discussion),
+1910.04776 (method, results and tables, start of discussion), 1807.06355 (all but its
+opening and closing pages), 1302.6065 (Sections 1–3.0 and the low-rate parts); **keyword
+search only** 1611.09601, 1703.07480, 1711.09916,
 2303.12100, 0910.4398, 2010.08229, 2004.14857. Amendment 9 asks for full readings, so the
-last two groups do not yet satisfy it.
+keyword group does not satisfy it and the section readings satisfy it only in part.
 
 | Paper (lineage) | Bears on C1 |
 |---|---|
@@ -636,10 +638,10 @@ last two groups do not yet satisfy it.
 | 1008.4262 (OMK, spherical, hydrostatic, steady accretion) | Marks hydrogen power over 80% of surface luminosity, called the main-sequence arrival. At Z = 0 the track reaches the Eddington limit near 80 M☉; no joining mass and no second mark |
 | 1408.2082 (MESA, dark-matter powered) | No fusion included: out of scope |
 | 2309.04435 (GENEC) | Full text adds to 3.6: with the Yoshida 2007 rate, it says its own track and Ohkubo et al. 2009's both end the pre-main sequence and begin core burning at about 120 M☉, with different seeds and codes. Comparison made by Nandal et al. from Ohkubo's published data |
-| 1302.6065 (OMK, tracks from HOY12) | At 10⁻³ "nuclear ignition" and reaching the ZAMS are the same point: ≃50 M☉ |
+| 1302.6065 (OMK, stability analysis of HOY12 tracks; no new track) | At 10⁻³ "nuclear ignition" and reaching the ZAMS are the same point: ≃50 M☉ |
 | 1807.06355 (OMK review of HOY12) | Same track: burning starts "just after" 30 M☉; the radius then follows the ZAMS relation |
-| 1910.04776 (GENEC, cold, 1–1000 M☉/yr) | H-burning starts at 5 × 10³ to 10⁵ M☉; no ZAMS contraction |
-| 1609.04457 (NU-type code, 0.1–10 M☉/yr) | Burning starts at higher mass for higher rate; no ZAMS arrival stated in the passages read |
+| 1910.04776 (GENEC, cold, 1–1000 M☉/yr) | H-burning starts at 5 × 10³ to 10⁵ M☉; no ZAMS contraction: the star follows the Hayashi limit |
+| 1609.04457 (NU-type code, cold, 0.1–10 M☉/yr, 10 M☉ seed) | Core contracts until CNO burning "starts to sustain the star" at log T_c ≃ 8.2, at higher mass for higher rate; no ZAMS arrival. Authors overlap OMK |
 
 - **One track, four accounts.** HOY12's 10⁻³ track: HOY12 says burning "finally begins"
   and the radius follows the ZAMS for ≳50 M☉; Hirano et al. 2014 has burning start at ≃40;
