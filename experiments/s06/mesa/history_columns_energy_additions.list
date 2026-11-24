@@ -1,0 +1,10 @@
+
+!# S05 energy-closure diagnostics (diagnostics only)
+total_energy
+total_energy_sources_and_sinks
+total_nuclear_heating
+total_eps_grav
+error_in_energy_conservation
+cumulative_energy_error
+rel_error_in_energy_conservation
+log_rel_run_E_err
