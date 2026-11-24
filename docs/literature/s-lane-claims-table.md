@@ -989,7 +989,7 @@ arithmetic, and looked for papers that would overturn a result.
 | Attempt to overturn | Result |
 |---|---|
 | C4 G1: a bursty matched-mass onset test exists | Not found. Sakurai 2016 is the closest design: the same delivered mass, raw and averaged over 10³ yr, both run through a stellar code. It is at 0.1–0.3 M☉/yr and gives no onset mass |
-| C4 G1: other wording, among the 768 papers citing 14 nearest priors (24 without abstracts) | A search for matched, mean-rate or constant-rate comparisons matched none. Of 61 flagged as accreting primordial stars, titles were read for all and abstracts for those that were not already known and could bear on it. Two were opened: 2402.03428 (the 2306.17223 histories and one constant model of another mass) and 2603.21714 (MESA, 2 M☉ seed, constant 0.01–1). Neither is a matched test |
+| C4 G1: other wording, among the 768 papers citing 14 nearest priors (24 without abstracts) | A search for matched, mean-rate or constant-rate comparisons matched none. Of 61 flagged as accreting primordial stars, titles were read for all and the abstracts of about a dozen that were not already known. Two were opened: 2402.03428 (the 2306.17223 histories and one constant model of another mass) and 2603.21714 (MESA, 2 M☉ seed, constant 0.01–1). Neither is a matched test |
 | C4 G3: two independent groups exclude an effect | Smith 2012 (radius converges once contraction starts) and Nandal 2306.17223 (same HR position at equal mass) agree that history is forgotten after contraction, but neither measures onset mass, and Nandal 2024a's 120 and 34 M☉ show that onset mass can depend on the earlier rate. Hosokawa 2016's appendix, "comparable", is one group, unmatched. Not excluded |
 | C4 G2: retained heat controls the burst effect | Smith 2012 alone. If Peter chose to use it, C4 would fail G2 for that cause, no candidate would be go, and the decision would be **rescope** (C4 passes G1 and G3; a bounded cause, the boundary) |
 | C4 G2: the budget | 17 of 20 is an estimate. At 16 or fewer runs C4 fails G2 as estimated |
@@ -1000,3 +1000,52 @@ arithmetic, and looked for papers that would overturn a result.
 
 The pass changed one entry (C1's G2 note) and no result. Two things could change the lane
 decision: Peter's use of Smith 2012, or a smaller run budget.
+
+## Part 5. Downstream proposal (2026-11-24, unapplied)
+
+Text only. No other milestone is changed by it. Each item needs Peter's approval through the
+requested-change procedure. Under 1.10 it covers C4 only, with parking for the rest.
+
+### 5.1 Proposed text
+
+**S06, narrowed to what C4 needs.**
+
+> Depends on S07's recorded go (C4). Validate the cold-boundary MESA r26.04.1 track from a 1 M☉
+> seed at the quarter and fiducial rates, with mesh and timestep tests frozen before they are
+> run, and fill the second term of `U` from them. The first task reading the S05 export fixes
+> FND-02 and FND-03 in a new schema version. First show that one bursty history runs from 1 M☉
+> to 100 M☉ or past onset, whichever is larger; if it does not converge, stop and report. The
+> shock-boundary comparison with OP03 limits the declared domain and is not a C3 test.
+
+**S02, unchanged in substance.**
+
+> Freeze the onset rule, persistence window and negative controls on the S06 tracks. Report every
+> published mark (share, fuel, CN over pp, t_KH = t_acc, joining) on each track, at no extra
+> run. The differences are recorded as the definitional uncertainty C4 is compared with. This
+> is not a C1 result unless S07 is rescored.
+
+**S03, narrowed to one contrast.**
+
+> Run one bursty and one smooth history at each of two mean rates within 10⁻³–10⁻² M☉/yr, with
+> delivered mass matched at common times before onset, not only at the end. Freeze burst
+> amplitude, spacing and the matching interval before the first run; say which bursts exceed the
+> bloating rate. Report the onset-mass difference against `U` and against S02's definitional
+> uncertainty. A difference below either is a short null note. State that the result holds for
+> cold accretion only. Not run: declining supply, steady-rate contrasts, retained heat,
+> seed sensitivity. Budget: 20 runs across S06, S02 and S03; estimated 17.
+
+**Parked:** C2, C3 and C5, and C1 as a separate aim. The smallest change that would reopen
+each: C1, usable evidence or a new run at about 4 × 10⁻³ or above 10⁻² M☉/yr; C2, a published
+rate uncertainty near 10⁸ K of order 10⁴; C3, a hot boundary approved and shown feasible; C5,
+the M13→M14 bridge.
+
+### 5.2 Owner questions, for when Peter wants them
+
+None blocks S07's closure. Until answered, the defaults above hold.
+
+1. Approve, change or decline 5.1.
+2. Run budget of 20 and no hot boundary: keep, or name others.
+3. S01's open row (independent structure with a matched thermal boundary): keep open, or
+   withdraw as outside this go? The cold boundary cannot meet it.
+4. FND-02 and FND-03: S06's first export task, as now registered?
+5. May Smith 2012's boundary effect be used? Using it changes the decision to rescope (4.5).
