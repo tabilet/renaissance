@@ -358,7 +358,7 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
     7–27% at 10⁻³ (43–60 M☉, 3.5–5.6 × 10⁵ L☉) and 12–29% at 4 × 10⁻³ (100 M☉,
     1.3 × 10⁶ L☉). The 43 and 100 M☉ luminosities are assumed. Fuel burned before
     the share mark lowers these; fresh hydrogen mixed in raises them. The range
-    straddles `U`: neither shown nor excluded.
+    straddles `U`: neither shown nor excluded. **Superseded at 1.1 × 10⁻³ by 3.4.**
   - *Fuel definitions exist* in two independent groups (Sharda 2025; Nandal 2025),
     though Nandal's is applied after accretion and above 10³ M☉. Not found: a
     persistence window, a mixing test or negative controls.
@@ -375,8 +375,8 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   Hirano et al. 2014 disagrees but shares an author with OP03. Nandal 2024b
   Table 1 is one group's and too early to be decisive. The two fuel definitions
   (Sharda 2025; Nandal 2025) share no author and are usable as definitions.
-  Whether any pair could differ by `U` still rests on Lee & Yoon alone and on the
-  executor's share-against-fuel estimate.
+  Whether any pair could differ by `U` still rests on Lee & Yoon alone, because
+  the share-against-fuel estimate is replaced by 3.4.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
   older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
@@ -401,3 +401,40 @@ text saying that only C1 could change the outcome was wrong. C1, C3 and C4 could
 C3's hot boundary is not an option in MESA as Lee & Yoon describe it, so its cause
 may not be bounded. C1 is open on the ADS check, the last steps of amendment 3,
 and Peter's reading of "already makes this comparison".
+
+### 3.4 Share against fuel in the S05 pilot (amendment 6, 2026-11-24)
+
+Saved histories at 1.1025 × 10⁻³ M☉/yr; no solver run. Method frozen in commit
+`2170c7a` before the values were read. Script and output are outside the
+repository in `~/.local/share/renaissance-s07/pilot/` (script SHA-256 `2d34b9804fce524a…`).
+Masses in M☉.
+
+| Run | 80% hydrogen power | L_nuc = L_intr | 0.1% of H used | ΔX = 10⁻³ | Four shifts |
+|---|---|---|---|---|---|
+| baseline | 42.50 | 42.91 | 42.92 | 44.03 | 0.0–3.6% |
+| finer mesh | 42.49 | 42.92 | 42.93 | 44.00 | 0.0–3.5% |
+| 10 yr timestep cap | 42.49 | 42.89 | 42.94 | 44.03 | 0.1–3.6% |
+| 5 yr timestep cap | 42.47 | 42.88 | 42.95 | 44.06 | 0.2–3.8% |
+
+- All four shifts are under 15% in every run, so by the frozen rule **share
+  against fuel gives no support to G3 at this rate**. `yx_energy` uses identical
+  inputs and reproduces the baseline.
+- The executor's earlier figures were wrong. The 7–29% assumed a convective
+  fraction of 0.5–0.9 (here 0.16–0.33 at these marks) and no earlier burning; the
+  11–15% assumed a steady fall after the share mark. In fact 86–87% of the 0.1%
+  is already used when power reaches 80%, by burning during contraction.
+- CNO overtakes pp at 41.37–41.51 across these runs in the S05 report. The fuel
+  marks follow it by 3.4–6.5%, several times the numerical spread of either. The report's 43.08 for L_nuc = L_intr is the
+  first saved row at or above 1.0; 42.91 is interpolated.
+- Central hydrogen is not strictly monotone. Below 45 M☉ the rises are at most
+  9 × 10⁻⁵ each. Above 45 M☉ the capped-timestep runs rise 62 and 140 times, by at
+  most 1.1 × 10⁻⁴ each but 1.2 × 10⁻³ and 3.0 × 10⁻³ in total; the other two do
+  not. The cause was not studied. The four marks come earlier, and in every run
+  the first crossing and the one that stays are the same row.
+- One code, rate, boundary and mixing choice; development data, not blind and not
+  scored. Nothing follows for other rates. Numerical convergence is not claimed.
+- The specification makes a fuel-budget onset that matches CN takeover within
+  uncertainty a methods note. This reading does not settle that: the 3.4–6.5%
+  offset exceeds the numerical spread, and the physical uncertainty is unknown.
+- What could still carry C1 is ignition against joining, whose size has one
+  supporter, or another accretion rate.
