@@ -24,4 +24,4 @@ What the output shows:
 
 **Checks:** central H-1 bookkeeping passes (worst residual 3.4 × 10⁻⁸ of the nuclear term); the energy check fails only through the models after 7,053 (2.6 × 10⁻⁶ up to there, 0.08 at the end).
 
-**Limit:** one trial at one burst amplitude and spacing. Feasibility of bursty histories for S03 is not shown, and not excluded for gentler ones. A gentler trial would be a new, separately frozen plan. This plan and its thresholds are unchanged.
+**Limit:** one trial at one burst amplitude and spacing. Feasibility of bursty histories for S03 is not shown, and not excluded for gentler ones. A gentler trial is [plan-trial2.json](plan-trial2.json), frozen before its run; its pass criteria are checked by `score.py trial`. This plan and its thresholds are unchanged.

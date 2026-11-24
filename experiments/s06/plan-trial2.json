@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "frozen": "2026-11-24, before this run; the commit that adds this file is the freeze",
+ "authority": "Peter, 2026-11-24, choosing option 1: one gentler bursty trial, same mean rate, burst below about 4e-3 Msun/yr, frozen as a new plan. plan.json and its first trial are unchanged and that trial is not retried.",
+ "scored": false,
+ "mean_mdot_msun_yr": 0.0011025,
+ "burst_mdot_msun_yr": 0.003675,
+ "quiet_mdot_msun_yr": 0.000245,
+ "period_yr": 1000,
+ "burst_duration_yr": 250,
+ "kept_from_first_trial": [
+  "mean rate",
+  "quiet rate",
+  "period",
+  "seed",
+  "controls",
+  "cold boundary",
+  "stall guard",
+  "edge-cut timesteps"
+ ],
+ "changed_from_first_trial": [
+  "burst 8.82e-3 for 100 yr becomes 3.675e-3 for 250 yr",
+  "max_number_retries 150 becomes 300"
+ ],
+ "why_retries": "Executor addition, not part of Peter's choice. The first trial used 36 retries in its first 23 healthy cycles, about 140 over the 90 needed. 150 would risk ending a healthy run on a bookkeeping cap. It is a count, not a solver tolerance; stopping still depends on the unchanged stall guard.",
+ "not_a_match": "The burst is below the rates S07 cites for outer-layer trouble (about 4e-3 and 5e-3 Msun/yr). Whether it avoids the first trial's stall is what the run tests.",
+ "stop_mass_msun": 100.0,
+ "pass_requires_all": {
+  "reaches": "star_mass >= 100 Msun",
+  "past_onset": "share_0.9 and fuel_1e-3 marks (plan.json definitions) are both reached by then",
+  "energy": "every step's energy error over L dt <= 1e-3",
+  "central_h1": "plan.json bookkeeping check, 1e-3 of the nuclear term",
+  "delivered_mass": "abs(star_mass - 1 - planned) <= 1e-6 Msun"
+ },
+ "fail": "any other ending: stop and report; no third trial without a new decision. A pass opens the scored runs of plan.json.",
+ "run_budget": {
+  "s06": 8,
+  "lane": 20,
+  "lane_estimated": 19,
+  "status": "executor default, not chosen by Peter"
+ }
+}

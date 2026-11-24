@@ -163,6 +163,29 @@ class ScoreTests(unittest.TestCase):
         rows[1]["s05_max_rel_E_err_Ldt"] = 2e-3
         self.assertFalse(score.bookkeeping(rows)["energy_pass"])
 
+    def test_trial2_plan_history(self):
+        p = json.loads((HERE/"plan-trial2.json").read_text())
+        self.assertAlmostEqual(score.planned_mass(1000, p), 1.1025, places=12)
+        self.assertAlmostEqual(score.planned_mass(250, p), 250*3.675e-3, places=12)
+        self.assertLess(p["burst_mdot_msun_yr"], 4e-3)
+
+    def test_trial_fails_on_any_unmet_check(self):
+        plan = {"period_yr": 1000, "burst_duration_yr": 250, "burst_mdot_msun_yr": 3.675e-3,
+                "quiet_mdot_msun_yr": 2.45e-4, "stop_mass_msun": 100.0}
+        rows = []
+        for r in track():
+            r = dict(r, star_age=(r["star_mass"]-20)/1.1025e-3, num_retries=1,
+                     s05_run_dh1_nuc_msun=0.0, s05_run_dh1_mix_msun=0.0)
+            r["star_mass"] = 20+score.planned_mass(r["star_age"], plan)
+            rows.append(r)
+        rows[-1]["star_mass"] = 100.0 if rows[-1]["star_mass"] < 100 else rows[-1]["star_mass"]
+        ok = score.trial(rows, dict(plan, stop_mass_msun=rows[-1]["star_mass"]-1e-9))
+        self.assertTrue(ok["checks"]["reaches"])
+        self.assertFalse(score.trial(rows, dict(plan, stop_mass_msun=1e3))["pass"])
+        bad = [dict(r) for r in rows]
+        bad[5]["s05_max_rel_E_err_Ldt"] = 0.5
+        self.assertFalse(score.trial(bad, plan)["checks"]["energy"])
+
     def test_interp_is_logarithmic(self):
         rows = [{"star_mass": 1.0, "x": 1.0}, {"star_mass": 2.0, "x": 100.0}]
         self.assertAlmostEqual(score.interp(rows, 1.5, "x"), 1.0)

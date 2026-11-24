@@ -128,6 +128,27 @@ def bookkeeping(rows):
             "worst_h1_residual_over_nuclear": worst, "central_h1_pass": worst <= 1e-3}
 
 
+def planned_mass(t, plan):
+    """Mass delivered by time t: burst first in each period."""
+    period, on = plan["period_yr"], plan["burst_duration_yr"]
+    k, phase = divmod(t, period)
+    b = k*on+min(phase, on)
+    return plan["burst_mdot_msun_yr"]*b+plan["quiet_mdot_msun_yr"]*(t-b)
+
+
+def trial(rows, plan):
+    last, m, b = rows[-1], marks(rows), bookkeeping(rows)
+    diff = last["star_mass"]-rows[0]["star_mass"]-(planned_mass(last["star_age"], plan)
+                                                   - planned_mass(rows[0]["star_age"], plan))
+    checks = {"reaches": last["star_mass"] >= plan["stop_mass_msun"],
+              "past_onset": m["share_0.9"] is not None and m["fuel_1e-3"] is not None,
+              "energy": b["energy_pass"], "central_h1": b["central_h1_pass"],
+              "delivered_mass": abs(diff) <= 1e-6}
+    return {"checks": checks, "pass": all(checks.values()), "final_mass_msun": last["star_mass"],
+            "final_age_yr": last["star_age"], "retries": last["num_retries"], "marks": m,
+            "max_rel_energy_error": b["max_rel_energy_error"], "delivered_minus_planned_msun": diff}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -135,9 +156,14 @@ def main():
     s = sub.add_parser("converge"); s.add_argument("runs", type=Path, nargs=3, metavar=("BASE", "MESH", "DT"))
     s = sub.add_parser("op03"); s.add_argument("case", choices=list(REF["cases"])); s.add_argument("run", type=Path)
     s.add_argument("--reserved", action="store_true")
+    s = sub.add_parser("trial"); s.add_argument("plan", type=Path); s.add_argument("run", type=Path)
     a = ap.parse_args()
     load = lambda p: read_history(p/"LOGS"/"history.data")
-    if a.cmd == "marks":
+    if a.cmd == "trial":
+        p = a.run/"LOGS"/"history.data"
+        out = trial(read_history(p if p.exists() else a.run/"history.data"),
+                    json.loads(a.plan.read_text(encoding="utf-8")))
+    elif a.cmd == "marks":
         rows = load(a.run); out = {"marks": marks(rows), "bookkeeping": bookkeeping(rows)}
     elif a.cmd == "converge":
         out = converge(*(marks(load(p)) for p in a.runs))
