@@ -415,7 +415,8 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   no stated threshold.
   Hirano et al. 2014 disagrees but shares an author with OP03. Nandal 2024b
   Table 1 is one group's and too early to be decisive. The two fuel definitions
-  (Sharda 2025; Nandal 2025) share no author and are usable as definitions.
+  (Sharda 2025; Nandal 2025) share no author but are linked (3.5); they are usable
+  as definitions only.
   No pair is now shown to differ by `U`: Lee & Yoon is one group in a special
   regime, and 3.4 gives no support for share against fuel at 1.1 × 10⁻³.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
@@ -480,3 +481,37 @@ Masses in M☉.
   offset exceeds the numerical spread, and the physical uncertainty is unknown.
 - What could still carry C1 is ignition against joining, not yet usable (3.3), or
   another accretion rate.
+
+### 3.5 Ties and citations (amendment 8, 2026-11-24)
+
+OpenAlex, looked up by DOI after amendment 8 was committed (`e790a9d`). Percentile is
+its normalised rank; counts include self-citations, which were not removed.
+Output: `~/.local/share/renaissance-s07/search/percentile.json`. Not run for Hosokawa
+& Omukai 2009a, Hirano et al. 2014, Nandal 2025's companions or Rana et al. 2024.
+
+| Paper | Year | Citations | Percentile | By the default |
+|---|---|---|---|---|
+| Yoshida et al. 2006 | 2006 | 573 | 99.6 | Widely referenced |
+| OP03 | 2003 | 390 | 98.1 | Widely referenced |
+| Hosokawa et al. 2010 | 2010 | 279 | 95.2 | Widely referenced |
+| HOY12 | 2012 | 216 | 95.0 | Widely referenced |
+| Ohkubo et al. 2009 | 2009 | 140 | 89.5 | Just below |
+| Nandal 2024b | 2024 | 27 | 88.9 | Just below |
+| Smith et al. 2012 | 2012 | 58 | 88.6 | Just below |
+| Hosokawa & Omukai 2009b | 2009 | 58 | 63.2 | No |
+| Lee & Yoon 2016 | 2016 | 20 | 62.1 | No |
+| Sharda 2025; Nandal 2025; Paulsen 2025 | 2025 | 22; 13; 6 | 93.9; 87.2; 67.0 | Too early |
+| Kibédi 2020; Luo 2024 | 2020; 2024 | 50; 6 | 89.0; 64.3 | Just below; no |
+
+- **What OP03 is cited for.** Among the 49 papers held, 20 cite it. The contexts found
+  concern the contraction picture, the critical rate near 4 × 10⁻³ and CN support, not
+  a gap between ignition and joining, so its standing does not transfer to that gap.
+  Those 49 were chosen for this topic and many share authors with OP03. Other uses were
+  not searched.
+- **Lee & Yoon** is cited by 3 of the 49; the one context matched concerns envelope
+  inflation and rotation, not ignition or joining. Neither route supports their 65 M☉.
+- **Ties.** Sharda 2025 and Nandal 2025 share no author, but Haemmerlé (Sharda) wrote
+  Haemmerlé et al. 2018a with Woods and Whalen (Nandal 2025), and Nandal 2024b thanks
+  Haemmerlé. They are recorded as linked. They stay usable only as two statements of a
+  definition, not as support for a physical result. No supervisor-student tie was
+  established for any pair; the papers rarely say, and other pairs were not checked.
