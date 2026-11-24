@@ -194,9 +194,9 @@ Raw results are kept outside the repository in
 | INSPIRE citations: Omukai & Palla 2003 247, Hosokawa & Omukai 2009a 136, Hosokawa et al. 2012 135, Ohkubo et al. 2009 82, Nandal et al. 2023 18, Ekström et al. 2010 33 | Every record INSPIRE returned was taken for these six; its astronomy coverage is incomplete. Haemmerlé et al. 2018a, Lee & Yoon 2016 and Sakurai et al. 2015 were not found in INSPIRE |
 | OpenAlex citations: 200 (cut off) for Omukai & Palla 2003, Hosokawa & Omukai 2009a and Hosokawa et al. 2012; 141 Ohkubo, 197 Haemmerlé 2018a, 30 Nandal 2023, 18 Lee & Yoon, 99 Sakurai | OpenAlex reports 390, 481 and 216 for the first three; a second page was refused without a key, so those lists are truncated |
 | Semantic Scholar citations | 43, 273, 118, 81, 110, 10, 11, 69 in the order above (Omukai & Palla to Sakurai) |
-| NASA ADS | **Not done; no access** |
+| NASA ADS (now SciXplorer) | **Not done.** Peter has an account (2026-11-24). Automated page requests get a bot challenge, which is not worked around; the API needs a token, not yet supplied |
 | Follow-up arXiv F1–F9 (onset, ignition, variable accretion, fuel, boundary) | 34 hits not already held; F2 and F5–F9 returned nothing |
-| Follow-up arXiv, 3-alpha and Hoyle state | Nine small queries: three on rate calculations, six on the radiative branching ratio, including arXiv:2406.00397 (abstract only) |
+| Follow-up arXiv, 3-alpha and Hoyle state | Nine small queries: three on rate calculations, six on the radiative branching ratio, including arXiv:2406.00397, obtained afterwards |
 | Crossref | Bibliographic checks for the citation table, not a search |
 
 Union of the T queries and forward citations: 1,241 unique hits, 41 without an
@@ -210,7 +210,8 @@ Screening was done in two passes:
    had both a primordial-star and a stellar-interior term, less the papers held:
    289 hits. Their titles were reread and 56 were chosen for their abstracts;
    two of those have none, so 54 abstracts were read. Six more papers were
-   obtained, making 48.
+   obtained, making 48. Paulsen et al. 2025 (arXiv:2406.00397) came later from the
+follow-ups, making 49.
 
 The second pass found papers the first had missed and that bear on C1: Yoshida
 et al. 2006 (arXiv:astro-ph/0606106) and Hosokawa & Omukai 2009b
@@ -224,7 +225,10 @@ author's reading; the search cannot show that no study exists.
 ## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
 
 Nothing here is a decision. Only Omukai & Palla 2003 has been read to D3, so no
-other paper can carry a decisive row yet (1.4).
+other paper can carry a decisive row yet (1.4). Correction, 2026-11-24: when D3
+was first recorded, parts of its introduction, 3.1.1, 3.1.5 and conclusions had
+not been read. They since have been, and D3 holds for the text and captions; its
+plotted curves were not digitized here.
 
 ### 3.1 Papers that bear on a candidate
 
@@ -232,7 +236,7 @@ other paper can carry a decisive row yet (1.4).
 
 | Paper | Citation | Depth | What it shows |
 |---|---|---|---|
-| Omukai & Palla 2003 (OMK) | ApJ 589, 677, 10.1086/374810, astro-ph/0302345; checked | D3 | Shock boundary, 0.01 M☉ seed. Circles mark CN onset on each track; the mark has no stated threshold. At ½ and ¼ fiducial the track reaches the ZAMS at "∼50 M☉". With the variable ABN rate, hydrogen ignites at about 90 M☉ and the star relaxes to the ZAMS shortly after 95 M☉; the radius minimum, about 50 M☉, is not onset |
+| Omukai & Palla 2003 (OMK) | ApJ 589, 677, 10.1086/374810, astro-ph/0302345; checked | D3 | Shock boundary, 0.01 M☉ seed. Circles mark CN onset on each track; the mark has no stated threshold. At ½ and ¼ fiducial the track reaches the ZAMS at "∼50 M☉". With the variable ABN rate, hydrogen ignites at about 90 M☉ and the star relaxes to the ZAMS shortly after 95 M☉; the radius minimum, about 50 M☉, is not onset. Fig. 4 plots the pp and CN contributions beside interior luminosity for ¼ and fiducial rates, and Figs 2–3 hatch regions where burning exceeds 10% of the mean L*/M*. The conclusions say only the CN cycle has significant consequences for the evolution |
 | Yoshida et al. 2006 (OMK code) | ApJ 652, 6, 10.1086/507978, astro-ph/0606106; checked | D2 | Marks CNO onset on accreting Z = 0 tracks; contraction halts around 100 M☉ at the fiducial rate, ZAMS at ∼60 M☉ at one third of it |
 | Hosokawa & Omukai 2009b (OMK) | ApJ 703, 1810, 10.1088/0004-637X/703/2/1810, 0906.1607; checked | D2 | Defines ZAMS arrival as hydrogen power at 80% of L*, marked on tracks including Z = 0 (≃100 M☉) |
 | Hosokawa, Yorke & Omukai 2010 (OMK) | ApJ 721, 478, 10.1088/0004-637X/721/1/478, 1005.2827; checked | D2 | Same 80% mark; estimates arrival from t_acc ≃ t_KH,ZAMS as 30.5 M☉ (Ṁ/10⁻³)^0.645 for solar ZAMS relations |
@@ -279,8 +283,9 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 
 - **C1: cannot be scored yet.** No paper found evaluates competing definitions on
   one accreting Z = 0 track and reports the difference. But OMK papers plot more
-  than one epoch on one track: CN onset and ZAMS arrival (2003, 2006), and
-  t_KH = t_acc and burning onset (2012). Read loosely, that is a single-source
+  than one epoch on one track: CN onset and ZAMS arrival (2003, 2006),
+  t_KH = t_acc and burning onset (2012), and a nuclear share that could be read
+  off OP03's Fig. 4. Read loosely, that is a single-source
   prior. Two independent groups use a nuclear-share criterion (Hosokawa & Omukai
   2009b; Ohkubo et al. 2009), joining the static locus (Omukai & Palla 2003;
   Lee & Yoon 2016; Nandal et al. 2024b), and a central-hydrogen fuel criterion
@@ -288,7 +293,9 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   differ by `U`: OP03's quarter-rate 40 against ∼50 M☉. Evidence against: OP03's
   ABN track (about 90 against shortly after 95 M☉) and Ohkubo's near-coincidence.
   Published arrival masses by the same locus criterion at 10⁻³ are about 30, 50
-  and 60 M☉, but on different codes and boundaries. The fuel-budget definition is
+  and 60 M☉, but on different codes and boundaries. Hosokawa & Omukai 2009b's
+  ≃100 M☉ uses another criterion and a fitted rate they give as ≃10⁻³, so it is
+  not comparable with these. The fuel-budget definition is
   no longer unpublished; what is missing is a persistence window, a mixing test
   and negative controls.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
