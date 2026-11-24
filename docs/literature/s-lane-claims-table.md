@@ -236,6 +236,15 @@ it is not an independent review.
      gives no support to G3 at this rate; all over 25%, it gives support as an
      estimate; otherwise it straddles. Whichever it is, nothing follows for
      other rates, codes or boundaries.
+7. 2026-11-24, Peter: astrophysics explains observations with physical laws,
+   models are complicated, researchers "had to make 'assumptions'", mistakes are
+   common, and "you can't judge assumptions and may even not know such assumptions
+   by reading papers' abstracts". The executor's reading, not yet confirmed: titles
+   and abstracts only find papers; before a finding is used, its assumptions are
+   listed from the full text; support under shared assumptions is support only
+   under them; and a support claim names the rate, boundary and mark in each paper.
+   This also applies to the project's own runs. It does not replace the approved
+   abstract step, which is still Peter's decision.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -367,16 +376,31 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   on different codes and boundaries. Hosokawa & Omukai 2009b's ≃100 M☉ uses
   another criterion and a fitted, mass-dependent rate given as ≃10⁻³, so it is
   not comparable with these.
-  Under amendments 4 and 5: that ignition comes before joining on one track is
-  found by OP03 and by Lee & Yoon, who share no author and use different codes,
-  so that gap is usable. An earlier version set both aside as unsupported, which
-  was wrong. Its size is not supported in the same way: at least 35 M☉ is Lee &
-  Yoon's alone, near the critical rate, and OP03's is at the edge of 20%.
+  Under amendments 4, 5 and 7, ignition before joining is **not usable yet**. An
+  earlier version called it usable because OP03 and Lee & Yoon share no author and
+  use different codes; it had not compared their assumptions or cases.
+
+  | | OP03 | Lee & Yoon 2016 |
+  |---|---|---|
+  | Surface | Spherical accretion shock and radiative precursor | Photospheric, cold disk accretion |
+  | Start | 0.01 M☉, arbitrary entropy profile | 0.2 M☉, n = 1.5 polytrope |
+  | Opacity | Tables at X = 0.72, Y = 0.28 (0.70 above 7000 K) | Not checked |
+  | Where ignition and joining are compared | ¼ fiducial, 1.1 × 10⁻³: the paper gives ∼50 M☉ for joining and no ignition mass in its text; the variable rate ignites at about 90 and joins shortly after 95 | 4 × 10⁻³ only: ignites at about 65 and has not joined by 100 |
+  | Ignition at ≤ 10⁻³ | See above | Not given; joins at about 30 |
+  | Both assume | One dimension, no rotation in the structure, constant rate (apart from OP03's variable case), hydrostatic interior | Same; rotation only as post-process |
+
+  The papers show the ordering in different regimes. Lee & Yoon's 4 × 10⁻³ track
+  fails to join because radiation pressure impedes contraction, and their own paper
+  argues that rotation changes this limit, so at least 35 M☉ measures a failure to
+  join rather than a delay. OP03 says that when hydrogen burning becomes significant
+  contraction halts and the star relaxes quickly to the ZAMS. The source of the 40
+  M☉ this table quoted for OP03 is not recorded and must be found or dropped; the
+  paper's text gives 40 M☉ only for the end of an off-centre temperature peak.
   Hirano et al. 2014 disagrees but shares an author with OP03. Nandal 2024b
   Table 1 is one group's and too early to be decisive. The two fuel definitions
   (Sharda 2025; Nandal 2025) share no author and are usable as definitions.
-  Whether any pair could differ by `U` still rests on Lee & Yoon alone, because
-  the share-against-fuel estimate is replaced by 3.4.
+  No pair is now shown to differ by `U`: Lee & Yoon is one group in a special
+  regime, and 3.4 gives no support for share against fuel at 1.1 × 10⁻³.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
   older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
@@ -389,10 +413,11 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
   does not reach burning. Lee & Yoon 2016 also stops at 20 M☉. Neither tests
   onset mass, and no other matched-mass test of onset at these rates was found.
-  That the radius effect depends on the boundary is seen by both, who share no
-  author, so it is usable for the radius to 20 M☉, though Lee & Yoon say only
-  "presumably". For onset mass it is not shown. If it holds, C4
-  fails G2 for a named cause, which could support a rescope.
+  That the radius effect depends on the boundary is calculated by Smith et al.
+  alone, by switching boundary mid-run. Lee & Yoon ran one boundary and only
+  suggest "presumably" that it explains their difference from Smith, so by
+  amendment 5 it is not support. An earlier version called this usable. For onset
+  mass it is not shown.
 - **C5: fails G2** while the M13→M14 bridge is unresolved.
 
 C3 and C5 fail G2 by rule. Failing G2 alone does not settle a candidate: one that
@@ -436,5 +461,5 @@ Masses in M☉.
 - The specification makes a fuel-budget onset that matches CN takeover within
   uncertainty a methods note. This reading does not settle that: the 3.4–6.5%
   offset exceeds the numerical spread, and the physical uncertainty is unknown.
-- What could still carry C1 is ignition against joining, whose size has one
-  supporter, or another accretion rate.
+- What could still carry C1 is ignition against joining, not yet usable (3.3), or
+  another accretion rate.
