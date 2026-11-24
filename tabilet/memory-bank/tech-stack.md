@@ -127,7 +127,8 @@ topic and open only relevant records, not all historical documents on each run.
 An old task is evidence, not an instruction to retry it; revalidate historical
 knowledge against the current implementation before using it.
 
-No milestone has been retired yet, so neither history file exists. When Git
+S05 is retired, so the history index exists. The knowledge journal does not
+exist yet. When Git
 exists, use it for intermediate edits and exact prior file versions:
 
 ```bash
