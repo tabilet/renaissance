@@ -18,7 +18,17 @@
 
 **Depends on:** [S07](../docs/history/status-S07.md)'s recorded go or rescope decision, or Peter's explicit decision to validate the pilot alone; and a reproducible S05 model and normalized outputs. Freeze comparison windows, tolerances and resolution tests before tuning. Compare core radius and internal luminosity through early expansion, swelling and contraction, with time/mesh convergence and a check of the boundary/entropy assumptions. Test that central energy and fuel are accounted for under one consistent definition. Use the fiducial case for development and the quarter-rate track for cross-rate checking; it already informed S01 and is not a blind holdout. Reserve an unscored phase or additional case for validation and disclose whether it is from the same family or an independent calculation. A mismatched boundary or unresolved phase limits the declared domain rather than licensing extrapolation.
 
-**Narrowing (approved 2026-11-24, S07's 5.1, S06 part).** Validate the cold-boundary MESA r26.04.1 track from a 1 M☉ seed at the quarter and fiducial rates, with mesh and timestep tests frozen before they run, and fill the second term of `U` from them. The first task reading the S05 export fixes FND-02 and FND-03 in a new schema version. Show that one bursty history runs from 1 M☉ to 100 M☉ or past onset, whichever is larger, as a trial S03 does not score; if it does not converge, stop and report. The shock-boundary comparison with OP03 limits the declared domain and is not a C3 test. Departures: 1 M☉ seed, cold boundary, no deuterium.
+**Narrowing (approved 2026-11-24).** Text of S07's 5.1, S06 part:
+
+> Depends on S07's recorded go (C4). Validate the cold-boundary MESA r26.04.1 track from a 1 M☉
+> seed at the quarter and fiducial rates, with mesh and timestep tests frozen before they are
+> run, and fill the second term of `U` from them. The first task reading the S05 export fixes
+> FND-02 and FND-03 in a new schema version. First show that one bursty history runs from 1 M☉
+> to 100 M☉ or past onset, whichever is larger, as a trial that S03 does not score; if it does
+> not converge, stop and report. The shock-boundary comparison with OP03 limits the declared
+> domain and is not a C3 test.
+
+Executor note: the trial therefore runs before the scored runs. The seed, cold boundary and missing deuterium are departures from OP03.
 
 **Gate.** S02 begins only after a validated model independently supplies the relevant structure and central-fuel evidence; a successful executable run alone does not qualify it. Until then, do not assign a sustained hydrogen-burning onset.
 

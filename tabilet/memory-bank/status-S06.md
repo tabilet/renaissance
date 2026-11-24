@@ -114,10 +114,15 @@ Verification: solver runs are class R, counted here under the [verification-atte
 | Item | State | Evidence |
 |---|---|---|
 | Freeze windows, tolerances, resolution tests, reserved phase and trial design | `[+]` | [Plan](../../experiments/s06/plan.json), frozen 2026-11-24 before any S06 run. Quarter rate not blind (S05 known). Reserved: fiducial 60–100 M☉. |
-| New schema version and run extras (fixes FND-02, FND-03), tested and built on `yixin` | `[ ]` | |
+| New schema version and run extras (fixes FND-02, FND-03), tested and built on `yixin` | `[+]` | `5d7db1d`: [validator](../../experiments/s06/validate.py), [exporter](../../experiments/s06/export.py), [inputs](../../experiments/s06/mesa/); 11 S06 tests pass. A 120-model input check on `yixin` wrote the new fields; its seed has S05's recorded hash `bc15c08f…`. FND-02 and FND-03 stay open until a real S06 export passes version 2. |
+| Bursty trial from 1 M☉, unscored; gates the scored runs | `[~]` | Attempts: see the launch record below. |
 | Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[ ]` | |
 | Score against the frozen plan; fill the second term of `U` | `[ ]` | |
-| Bursty trial from 1 M☉, unscored | `[ ]` | |
 | Report, reconcile and review | `[ ]` | |
+
+Launch record:
+
+- 2026-11-24 10:56, operator error: the scored runs were queued first, against 5.1's "First show" wording, which the planning commit had dropped, and with no row in progress. `f0`, `q0` and `f_mesh` were stopped by hand after about two minutes while still building the seed. No seed, history or score existed, so nothing was seen. Not a nonconvergence; the frozen plan is unchanged and each run restarts from its frozen input. The spec now quotes 5.1 verbatim.
+- 2026-11-24, input check (not a track): first 120 models of `q0`, age about 46 yr. Disclosed because it is the scored input; directory removed, log tail in the session only.
 
 [Specification](stellar-milestones.md#s06---validate-the-stellar-track-against-the-benchmark).
