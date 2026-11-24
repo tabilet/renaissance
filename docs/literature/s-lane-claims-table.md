@@ -387,15 +387,16 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   | Opacity | Tables at X = 0.72, Y = 0.28 (0.70 above 7000 K) | Not checked |
   | Where ignition and joining are compared | ¼ fiducial, 1.1 × 10⁻³: the paper gives ∼50 M☉ for joining and no ignition mass in its text; the variable rate ignites at about 90 and joins shortly after 95 | 4 × 10⁻³ only: ignites at about 65 and has not joined by 100 |
   | Ignition at ≤ 10⁻³ | See above | Not given; joins at about 30 |
-  | Both assume | One dimension, no rotation in the structure, constant rate (apart from OP03's variable case), hydrostatic interior | Same; rotation only as post-process |
+  | Other stated assumptions | One dimension, hydrostatic core, constant rate apart from the variable case; disks, turbulence and magnetic fields neglected | One dimension, constant rate in these tracks, non-rotating structure with rotation as a post-process; hydrostatic treatment not checked |
 
   The papers show the ordering in different regimes. Lee & Yoon's 4 × 10⁻³ track
   fails to join because radiation pressure impedes contraction, and their own paper
   argues that rotation changes this limit, so at least 35 M☉ measures a failure to
   join rather than a delay. OP03 says that when hydrogen burning becomes significant
-  contraction halts and the star relaxes quickly to the ZAMS. The source of the 40
-  M☉ this table quoted for OP03 is not recorded and must be found or dropped; the
-  paper's text gives 40 M☉ only for the end of an off-centre temperature peak.
+  contraction halts and the star relaxes quickly to the ZAMS. The 40
+  M☉ quoted for OP03's ignition is not in the paper's text. It is the project's own
+  S01 reading of the CN marker in OP03 Fig. 1 (audit problem 11), and the marker has
+  no stated threshold.
   Hirano et al. 2014 disagrees but shares an author with OP03. Nandal 2024b
   Table 1 is one group's and too early to be decisive. The two fuel definitions
   (Sharda 2025; Nandal 2025) share no author and are usable as definitions.
