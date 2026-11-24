@@ -215,6 +215,27 @@ it is not an independent review.
    must be that group's own calculation or measurement of the same point;
    repeating or citing the claim is not support, and a shared code is noted.
    1.5 is otherwise unchanged. The five-year limit is still unconfirmed.
+6. 2026-11-24, approved by Peter: a reading of the saved S05 pilot histories, to
+   replace only the executor's 7–29% share-against-fuel estimate, at 1.1025 × 10⁻³
+   M☉/yr. No solver is run. It is not a C1 result and no track is scored against
+   `U`. It is not blind: 1.1 lists the pilot's share masses, and the executor had
+   used the report's central hydrogen at 100 M☉ (0.74425) to guess 11–15%.
+   Method, fixed before the values were read:
+   - files: `LOGS/history.data` of `pop3_baseline_cox`, `yx_meshonly`,
+     `yx_dtcap10`, `yx_dtcap5`; `yx_energy` if its settings differ from the
+     baseline only in energy bookkeeping, reported separately;
+   - share marks: first mass where `10^log_LH / L_intrinsic` reaches 0.8 and stays
+     there to the end of the file (Hosokawa & Omukai 2009b), and where
+     `L_nuclear_net / L_intrinsic` first reaches 1.0 (Ohkubo et al. 2009's L ∼ L_n
+     read as equality). Share marks are found above 20 M☉;
+   - fuel marks: first mass where `center_h1` is at or below 0.753 × 0.999
+     (Sharda 2025) and 0.753 − 0.001 (Nandal 2025), and stays there;
+   - linear interpolation between saved rows; shift = (fuel − share) / share for
+     all four pairs, per run; numerical spread = the range over the four runs;
+   - what it means: all four shifts under 15% in every run, share against fuel
+     gives no support to G3 at this rate; all over 25%, it gives support as an
+     estimate; otherwise it straddles. Whichever it is, nothing follows for
+     other rates, codes or boundaries.
 
 ## Part 2. Search log (2026-11-23)
 
