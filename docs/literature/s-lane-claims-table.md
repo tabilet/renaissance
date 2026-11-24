@@ -336,6 +336,11 @@ it is not an independent review.
    with the executor's stated intention to read 1711.09916 fully; the other five are
    listed as not fully read. (2) Not scored now: first finish the C2 and C4 reading and
    read Hosokawa 2013 (1308.4457) and 1711.09916 fully.
+18. 2026-11-24, Peter: "if you continuously asking me questions, we could not finish the
+   project nor even the milestone". The executor's reading: the reading condition in 17
+   (2) is met (3.3, 3.8), so it scores without asking again. This is not recorded as
+   Peter's choice of any default: 20 runs and no hot boundary stay the executor's, and
+   Peter may replace either, with every decision recomputed (1.2).
 
 ## Part 2. Search log (2026-11-23)
 
@@ -377,9 +382,9 @@ unwrapped text. Other misses are therefore possible.
 Limits: English, arXiv-indexed and mostly post-1995 coverage; ADS only by forward citation (3.7); one
 author's reading; the search cannot show that no study exists.
 
-## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
+## Part 3. Citations, depth and findings (2026-11-23 and 24)
 
-Nothing here is a decision. The papers that could be decisive for C1 were read
+Nothing here is a decision; decisions are in Part 4. The papers that could be decisive for C1 were read
 to D3 on 2026-11-24 ("D3" below); for C2 and C4 the depths are in the C2 and C4 readings of 3.3. Correction, 2026-11-24: when D3
 was first recorded, parts of its introduction, 3.1.1, 3.1.5 and conclusions had
 not been read. They since have been, and D3 holds for the text and captions; its
@@ -408,6 +413,21 @@ plotted curves were not digitized here.
 | Kibédi et al. 2020 | PRL 125, 182701, 10.1103/PhysRevLett.125.182701, 2009.10915; checked | D2 | 5.1(6) meV, +34% |
 | Luo et al. 2024 | PRC 109, 025801, 10.1103/PhysRevC.109.025801, 2310.18475; checked | D2 | Branching ratio 4.0 × 10⁻⁴; says the Kibédi value may be excluded |
 | Rana et al. 2024 | PLB 859, 139083 (arXiv journal note), DOI not found; 2311.08781 | D2 | 3.75(40) meV; against the 34% increase |
+| Sakurai et al. 2015 (OMK; Yorke & Bodenheimer code) | MNRAS 452, 755, 10.1093/mnras/stv1346, 1505.03954; checked | D3 | Four burst patterns against a constant rate at the same mean, 0.1 M☉/yr; no onset mass (3.3) |
+| Sakurai et al. 2016 (OMK) | MNRAS 459, 1137, 10.1093/mnras/stw637, 1511.06080; checked | D3 | Simulated bursty history and the same smoothed over 10³ yr, mean 0.1–0.3 M☉/yr; no onset mass (3.3) |
+| Hosokawa et al. 2016 (OMK) | ApJ 824, 119, 10.3847/0004-637X/824/2/119, 1510.01407; checked | D3 | Simulated variable rates, 10⁻⁴–0.1 M☉/yr; onset ≳180 M☉ in one case; no matched pair (3.3) |
+| Woods et al. 2021 (KEP) | ApJ 915, 110, 10.3847/1538-4357/abfaf9, 2102.08963; checked | D3 | Simulated histories, lifetime means 0.06–0.19 M☉/yr, compared with constant-rate models by final mass, not onset (3.3) |
+| Nandal et al. 2023 (GEN) | A&A 677, A155, 10.1051/0004-6361/202346938, 2306.17223; title and authors match Crossref, no DOI on arXiv | D3 | Ten simulated histories from about 7.5 × 10⁻² M☉/yr; Appendix A compares accreting and non-accreting models at equal mass on the ZAMS (3.3) |
+| Nandal et al. 2024a (GEN; "Nandal 2023" in 3.3–3.9) | A&A 685, A159, 10.1051/0004-6361/202345997, 2309.04435; authors match, title symbol differs, no DOI on arXiv | D3 | 3.6 |
+| Hosokawa et al. 2013 (OMK; Yorke & Bodenheimer code) | ApJ 778, 178, 10.1088/0004-637X/778/2/178, 1308.4457; checked | D3 but for pulsation and detection | 3.8 |
+| Haemmerlé et al. 2018a (GEN) | MNRAS 474, 2757, 10.1093/mnras/stx2919, 1705.09301; checked | D2 (method, 3.1–3.2, most of 4.3) | 3.8 |
+| Haemmerlé et al. 2019 (GEN) | A&A 632, L2, 10.1051/0004-6361/201936716, 1910.04776; checked | D3 but for the end of the discussion | 3.8 |
+| Herrington et al. 2023 (MESA-HWW) | MNRAS 521, 463, 10.1093/mnras/stad572, 2208.00008; authors match, spelling of title differs | D3 | MESA r12778, 16 constant rates 10⁻³–1 M☉/yr, 20 M☉ seed, accreted entropy matched to the surface, extra surface pressure. Onset of CNO marks stable burning; no onset masses. Says the blue–red divide is 0.01–0.02 M☉/yr |
+| Vorobyov et al. 2013; Matsukoba et al. 2021 | ApJ 768, 131, 10.1088/0004-637X/768/2/131, 1303.3622, checked; MNRAS 500, 4126, 10.1093/mnras/staa3462, 2011.02480, spelling of title differs | D2, with abstracts and conclusions | Disc calculations. The first takes the stellar radius from OP03 power laws, the second the luminosity from a HOY12 formula: no interior model |
+| Ogata et al. 2009 | PTP 122, 1055; Crossref only, no arXiv version found | D0 | Non-resonant 3-alpha rate; quoted below through Nguyen 2012, Ishikawa 2013 and Akahori 2015 |
+| Nguyen et al. 2012 | PRL 109, 141101, 10.1103/PhysRevLett.109.141101, 1112.2136; title differs slightly | D3 but for the last page | Three-body rate agrees with NACRE above 0.07 GK; says Ogata's deviates up to 0.11 GK |
+| Ishikawa 2013 | PRC 87, 055804, 10.1103/PhysRevC.87.055804, 1305.0927; title symbols differ | D2 | Agrees with NACRE within a few percent above 10⁸ K, about 10 times it at 10⁷ K |
+| Akahori et al. 2015 | PRC 92, 022801, 10.1103/PhysRevC.92.022801, 1401.4390; title differs | D2 | Rate close to NACRE, lower by up to a factor of six, attributed to the width used; no low-temperature enhancement |
 | Paulsen et al. 2025 | PRC 112, 015803, 10.1103/2h2s-sbyx, 2406.00397; title differs between arXiv and journal, 15 authors in both | D3 | New data: branching ratio 4.1(4) × 10⁻⁴, width 3.4(4) meV. Own reanalysis of Kibédi's 2014 data: 4.6(6) or 4.8(5) × 10⁻⁴ by two gating methods |
 
 The audit missed Hosokawa & Omukai 2009b's 80% definition, Sharda 2025's and
@@ -530,22 +550,27 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   +34% and +0.23% for −11%. To move onset mass by 20% with −0.57%, T_c would have to rise more
   slowly than M^0.03 near onset. That slope was not measured on a track here, so the step to
   onset mass stays an estimate.
+  *Low-temperature calculations* (seed list; not in the reading above). Ogata 2009 finds 26
+  orders of magnitude more than NACRE at 10⁷ K and, by Nguyen 2012, deviates up to 0.11 GK,
+  which reaches onset temperatures. Nguyen 2012, Ishikawa 2013 and Akahori 2015 share no author
+  with it or each other and find no large enhancement above about 0.07 GK. Ogata is one group, older than
+  ten years and contradicted, so it is not used. Its ratio at 10⁸ K was not read (a curve). The
+  largest difference near 10⁸ K among the other three is Akahori's, up to a factor of six; that
+  shifts T_c by 3.6% on the same exponents, so onset by at most 3.6% if T_c rises at least as fast as M.
 - **C3: fails G2** by the no-hot-boundary default.
-- **C4: reopened; not yet scored.** An earlier version said it fails on either
+- **C4: reopened** (scored in Part 4). An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
   does not reach burning, so it does not test onset mass. Nandal 2023 (2309.04435, 3.6) compares a smooth variable history with
   a constant rate at the same final mass; no bursty matched-mass test of onset was
   found.
-  **C4 reading, 2026-11-24.** Sakurai 2015 (1505.03954, method and results read): four burst
+  **C4 reading, 2026-11-24.** Sakurai 2015 (1505.03954, read in full): four burst
   patterns against a constant rate at the same mean, 0.1 M☉/yr, 2 M☉ seed, η = 0.1 (0.01 in one),
   OMK authors. Quiet phases of ≳10³ yr let the star contract at early times, and later the
   evolution is almost that of the constant rate. Rate outside C4's 10⁻³–10⁻², and no
-  onset mass is stated (a hydrogen-burning core is drawn in Fig. 5). Hosokawa 2016
-  (1510.01407, passages): variable rate, bursts re-bloat a star burning hydrogen beyond
-  about 180 M☉ in case B; no matched smooth run (full reading below). Woods 2021
-  (2102.08963, passages): cosmological variable rates, no matched smooth run; Vorobyov
-  2013 (1303.3622) and Matsukoba 2021 (2011.02480) are disc calculations with no interior model in the passages
-  screened.
+  onset mass is stated (a hydrogen-burning core is drawn in Fig. 5). It says η matters little
+  beyond about 100 M☉, which is where onset lies at C4's rates. Hosokawa 2016
+  (1510.01407): full reading below. Vorobyov 2013 (1303.3622) and Matsukoba 2021
+  (2011.02480) are disc calculations with no interior model (3.1).
   *Sakurai 2016* (1511.06080, read in full; OMK-linked authors): a disc simulation gives a bursty
   history to 1.6 × 10⁴ M☉ at mean 0.1–0.3 M☉/yr, run through STELLAR raw and smoothed over
   10³ yr. Seed a 2 M☉ n = 1.5 polytrope, η = 0.1, disc only beyond about 1,000 M☉. The text says
@@ -571,8 +596,25 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   below the bloating rate, which counts against C4's G3 at the low end; Smith 2012
   shares two of its five authors with this paper, so most names differ (amendment 9), but it
   tests the radius, not onset.
+  *Woods 2021* (2102.08963, read in full but for its introduction; KEPLER, 10 M☉ n = 3 polytropes): rates from eight
+  simulated haloes at 10 kyr sampling. Final masses are within about 10% of those interpolated
+  from constant-rate models at the lifetime mean rate. Means are 0.06–0.19 M☉/yr and no onset
+  mass is given. Its companion (Woods et al. 2024, 2112.09142, D2) has no matched run.
+  *Nandal 2306.17223* (read in full; GENEC, cold, 2 M☉ seed): rates start near 7.5 × 10⁻² M☉/yr
+  and vary over six orders of magnitude; nine of ten models stop accreting before hydrogen
+  burns. Its Appendix A puts a 491 M☉ accreting model and a non-accreting one of the same mass
+  in the same place on the HR diagram (also at 932 M☉) and says history has "near negligible
+  impact" on core hydrogen burning. The mass is fixed, so this cannot test onset mass.
+  *2309.04435 against C4:* its two histories end at the same mass (917 M☉) but reach the ZAMS at
+  120 and 34 M☉, because their rates differ before then. So onset mass is not set by final mass, and
+  a C4 pair must match delivered mass over the time before onset, not only at the end.
+  *Toyouchi 2023* (2206.14459, D2) says it follows stellar evolution under variable accretion,
+  but it uses fitted radii for two states. *Forward citations* of eight C4 papers (587 citing
+  papers, 2026-11-24): keyword flags gave 23; abstracts of six were read and two papers
+  opened (Toyouchi 2023, Woods et al. 2024); 12 have no abstract. No matched-mass
+  onset test was found.
   No bursty matched-mass onset
-  test at 10⁻³–10⁻² M☉/yr was found; this is not proof of absence, and C4 is still not scored.
+  test at 10⁻³–10⁻² M☉/yr was found; this is not proof of absence.
   That the radius effect depends on the boundary is calculated by Smith et al.
   alone, by switching boundary mid-run. An earlier version called it usable with
   Lee & Yoon, which is dropped (amendment 12). For onset mass it is not shown.
@@ -586,7 +628,7 @@ C3's hot boundary: no stock control for it was found by keyword in MESA r26.04.1
 `other_accreting_state` hooks exist, so whether the cause is bounded is open. The ADS check is done (3.7). The step 3 screen and
 readings that replaced amendment 3's last steps (amendment 9) are in 3.6 and 3.8, with the
 papers left partly read accepted by amendment 17. "Already makes this comparison" is read
-strictly (amendment 10). Scoring still waits for Peter's approval.
+strictly (amendment 10). Scores are in Part 4.
 
 ### 3.4 Share against fuel in the S05 pilot (amendment 6, 2026-11-24)
 
@@ -809,13 +851,17 @@ and detection sections, so method, interior and surface results, η tests, concl
   and 63 M☉, so it is recorded and not counted.
 - **The share of luminosity is the open point at fast rates.** Hosokawa 2013 says
   contraction of the envelope still supplies most of the surface luminosity after
-  ignition, with nuclear heat kept in the core; Haemmerlé 2019 (independent by authors)
-  says the surface is powered by envelope contraction, not burning. So a mark that
-  compares nuclear power with surface light can differ from a mark on burning or fuel.
-  Neither gives the masses, and "nuclear share" can mean heat made or heat escaping. The
-  2013 paper is older than ten years, with the 2019 paper as later support.
+  ignition (its passage concerns ≳10⁴ M☉), with nuclear heat kept in the core. A mark that
+  compares nuclear power with surface light could then differ from a mark on burning or
+  fuel. No masses are given, and "nuclear share" can mean heat made or heat escaping.
+  **Correction:** an earlier version counted Haemmerlé 2019 as later, independent support.
+  Its sentence that the surface is powered by envelope contraction, not burning, closes a
+  passage on one model at 1,000 M☉/yr and solar metallicity, outside C1. Haemmerlé 2018a, at
+  Z = 0, plots total and hydrogen luminosity (Fig. 3) and says of 10⁻³ M☉/yr that CNO becomes
+  the dominant source; its curves at fast rates were not digitized. So the 2013 statement has
+  no independent support and is older than ten years: unsupported, not used.
 
-C1 stays open by amendment 10 and none of this is scored.
+C1 is scored in Part 4.
 
 ### 3.9 Where the citing papers come from (2026-11-24)
 
