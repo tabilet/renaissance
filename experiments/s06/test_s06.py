@@ -12,6 +12,9 @@ HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("s06_export", HERE/"export.py")
 export = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(export)
+_sspec = importlib.util.spec_from_file_location("s06_score", HERE/"score.py")
+score = importlib.util.module_from_spec(_sspec)
+_sspec.loader.exec_module(score)
 
 
 def v2_fixture():
@@ -108,6 +111,67 @@ class ExportTests(unittest.TestCase):
             self.parse(raw("").replace(" \n", "\n"))
         with self.assertRaises(ValueError):
             self.parse("\n".join(l for l in raw().splitlines() if not l.startswith("DIAG"))+"\n")
+
+
+def track(n=81):
+    """Invented track: the marks fall at known masses."""
+    rows = []
+    for i in range(n):
+        m = 20.0+i
+        rows.append({"model_number": i, "star_mass": m, "pp": 0.0, "cno": (m-40.5)/10,
+                     "s05_L_nuclear_net_lsun": (m-20)/40, "s05_L_intrinsic_lsun": 1.0,
+                     "s05_h1_central_msun": 0.0753*(1-max(0, m-50.25)*1e-3),
+                     "s05_R_core": 1.0+abs(m-60), "s05_max_rel_E_err_Ldt": 1e-5})
+    return rows
+
+
+class ScoreTests(unittest.TestCase):
+    def test_marks_at_known_masses(self):
+        m = score.marks(track())
+        for k, v in (("cno_over_pp", 40.5), ("share_0.5", 40), ("share_0.9", 56),
+                     ("share_1.0", 60), ("fuel_1e-3", 51.25)):
+            self.assertAlmostEqual(m[k], v, places=9)
+        self.assertEqual(m["radius_min"]["mass_msun"], 60)
+
+    def test_condition_met_at_the_first_row_is_not_a_crossing(self):
+        self.assertIsNone(score.marks([r for r in track() if r["star_mass"] >= 70])["cno_over_pp"])
+
+    def test_converge_limit_and_missing_mark(self):
+        b = score.marks(track())
+        self.assertTrue(score.converge(b, b, b)["pass"])
+        c = dict(b, **{"share_0.9": 56*(1+0.07)})
+        r = score.converge(b, c, b)
+        self.assertFalse(r["pass"])
+        self.assertAlmostEqual(r["u_second_term_fraction"], 0.21)
+        self.assertFalse(score.converge(b, dict(b, share_1_0=None, **{"share_1.0": None}), b)["pass"])
+
+    def test_reserved_window_is_closed_and_no_extrapolation(self):
+        rows = [dict(r, s05_R_core=10.0, s05_L_intrinsic_lsun=1e5) for r in track()]
+        r = score.op03(rows, "fiducial")
+        self.assertEqual(r["late"]["status"], "reserved, not opened")
+        self.assertIn("anchors", score.op03(rows, "fiducial", True)["late"])
+        early = score.op03(rows, "fiducial")["early"]
+        self.assertTrue(all(i["dex"] is None for i in early["anchors"]))
+        self.assertFalse(early["pass"])
+
+    def test_bookkeeping_uses_the_mixing_term(self):
+        rows = [{"s05_max_rel_E_err_Ldt": 1e-5, "s05_h1_central_msun": 0.0753-1e-4*i,
+                 "s05_run_dh1_nuc_msun": -2e-4*i, "s05_run_dh1_mix_msun": 1e-4*i} for i in range(3)]
+        self.assertTrue(score.bookkeeping(rows)["central_h1_pass"])
+        rows[2]["s05_run_dh1_mix_msun"] *= 1.01
+        self.assertFalse(score.bookkeeping(rows)["central_h1_pass"])
+        rows[1]["s05_max_rel_E_err_Ldt"] = 2e-3
+        self.assertFalse(score.bookkeeping(rows)["energy_pass"])
+
+    def test_interp_is_logarithmic(self):
+        rows = [{"star_mass": 1.0, "x": 1.0}, {"star_mass": 2.0, "x": 100.0}]
+        self.assertAlmostEqual(score.interp(rows, 1.5, "x"), 1.0)
+
+    def test_retried_row_is_replaced(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/"history.data"
+            f.write_text("model_number star_mass\n1 1.0\n2 2.0\n2 3.0\n")
+            self.assertEqual([r["star_mass"] for r in score.read_history(f)], [1.0, 3.0])
 
 
 class PlanTests(unittest.TestCase):
