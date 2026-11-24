@@ -300,6 +300,10 @@ it is not an independent review.
    was the only published gap above `U`. The executor's reading, not yet confirmed:
    the paper stays listed as existing, so it can still be named when a claim that
    "no one has run this" would otherwise be made (audit problem 15).
+13. 2026-11-24, Peter: "I can manully drop any paper". Peter may drop any paper at any
+   time, with or without a reason. Each drop is recorded with its date and whether
+   the paper's result was already known; a dropped paper counts neither for nor
+   against any candidate.
 
 ## Part 2. Search log (2026-11-23)
 
