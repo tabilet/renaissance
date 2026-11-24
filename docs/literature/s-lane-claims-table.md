@@ -308,6 +308,24 @@ it is not an independent review.
    the Hosokawa 2019 chapter, Inayoshi 2013), after their results were known. As for
    OP03 (amendment 11), what is accepted is their stated conclusions with their
    assumptions. Acceptance does not make them independent of each other or of HOY12.
+15. 2026-11-24, Peter answered "yes" to: should C1 include fast growth (about 0.01–1
+   M☉/yr), as a question only, by reading Haemmerlé 2018a (1705.09301), Hosokawa 2013
+   and Umeda 2016 (1609.04457) for both marks and then scoring, with the other six
+   papers of 3.8 left partly read. Made after the two marks in 1711.09916 and some
+   onset values of these papers were known, so it is not blind. Frozen before the
+   new reading:
+   - From each paper take, per rate: the mass and the stated threshold for (a) burning
+     starting or becoming efficient, (b) the burning halting core contraction, and any
+     further mark (convective core, burning share of the luminosity, T_c plateau).
+   - Values stated in the text or tables are quoted. A value read off a figure is
+     labelled an estimate and carries no weight by itself.
+   - The G3 wording for C1 is unchanged: both marks must be used by at least two
+     independent groups (amendment 9), and the pair must be able to differ by `U` on
+     one accreting Z = 0 track. A difference between codes or papers is not a
+     difference between criteria.
+   - G1 and G2 wording is unchanged. G2 asks whether MESA r26.04.1 with a cold
+     boundary and a 1 M☉ seed can measure it within 20 runs at these rates, which
+     the papers may bear on.
 
 ## Part 2. Search log (2026-11-23)
 
