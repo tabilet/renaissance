@@ -236,8 +236,8 @@ author's reading; the search cannot show that no study exists.
 
 ## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
 
-Nothing here is a decision. Only Omukai & Palla 2003 has been read to D3, so no
-other paper can carry a decisive row yet (1.4). Correction, 2026-11-24: when D3
+Nothing here is a decision. The papers that could be decisive for C1 were read
+to D3 on 2026-11-24 ("D3" below); those for C2 and C4 have not been. Correction, 2026-11-24: when D3
 was first recorded, parts of its introduction, 3.1.1, 3.1.5 and conclusions had
 not been read. They since have been, and D3 holds for the text and captions; its
 plotted curves were not digitized here.
@@ -249,15 +249,15 @@ plotted curves were not digitized here.
 | Paper | Citation | Depth | What it shows |
 |---|---|---|---|
 | Omukai & Palla 2003 (OMK) | ApJ 589, 677, 10.1086/374810, astro-ph/0302345; checked | D3 | Shock boundary, 0.01 M☉ seed. Circles mark CN onset on each track; the mark has no stated threshold. At ½ and ¼ fiducial the track reaches the ZAMS at "∼50 M☉". With the variable ABN rate, hydrogen ignites at about 90 M☉ and the star relaxes to the ZAMS shortly after 95 M☉; the radius minimum, about 50 M☉, is not onset. Fig. 4 plots the pp and CN contributions beside interior luminosity for ¼ and fiducial rates, and Figs 2–3 hatch regions where burning exceeds 10% of the mean L*/M*. The conclusions say only the CN cycle has significant consequences for the evolution |
-| Yoshida et al. 2006 (OMK code) | ApJ 652, 6, 10.1086/507978, astro-ph/0606106; checked | D2 | Marks CNO onset on accreting Z = 0 tracks; contraction halts around 100 M☉ at the fiducial rate, ZAMS at ∼60 M☉ at one third of it |
-| Hosokawa & Omukai 2009b (OMK) | ApJ 703, 1810, 10.1088/0004-637X/703/2/1810, 0906.1607; checked | D2 | Defines ZAMS arrival as hydrogen power at 80% of L*, marked on tracks including Z = 0 (≃100 M☉) |
+| Yoshida et al. 2006 (OMK code) | ApJ 652, 6, 10.1086/507978, astro-ph/0606106; checked | D3 for 5.6 and 6, the stellar part; rest D2 | Marks CNO onset on accreting Z = 0 tracks; contraction halts around 100 M☉ at the fiducial rate, ZAMS at ∼60 M☉ at one third of it |
+| Hosokawa & Omukai 2009b (OMK) | ApJ 703, 1810, 10.1088/0004-637X/703/2/1810, 0906.1607; checked | D3 | Defines ZAMS arrival as hydrogen power at 80% of L*, marked on tracks including Z = 0 (≃100 M☉) |
 | Hosokawa, Yorke & Omukai 2010 (OMK) | ApJ 721, 478, 10.1088/0004-637X/721/1/478, 1005.2827; checked | D2 | Same 80% mark; estimates arrival from t_acc ≃ t_KH,ZAMS as 30.5 M☉ (Ṁ/10⁻³)^0.645 for solar ZAMS relations |
-| Hosokawa, Omukai & Yorke 2012 (OMK) | ApJ 756, 93, 10.1088/0004-637X/756/1/93, 1203.2613; checked | D2 | Marks both t_KH = t_acc and the start of central hydrogen burning on the same Z = 0 tracks; at 10⁻³ the radius follows the ZAMS relation for M ≳ 50 M☉ |
-| Ohkubo et al. 2009 (NU) | ApJ 706, 1184, 10.1088/0004-637X/706/2/1184, 0902.4573; checked | D2 | Main sequence starts at L ∼ L_n, "approximately the turning point in the stellar radius"; tracks then follow non-accreting main-sequence points |
-| Nandal et al. 2024b (GEN) | A&A 689, A351, 10.1051/0004-6361/202449562, 2407.06994; checked | D2 | Cold boundary; joins the ZAMS at 60 M☉ at 10⁻³ and about 120 M☉ on Yoshida-type rates; marks start and end of core hydrogen burning |
-| Lee & Yoon 2016 (MESA-LY) | ApJ 820, 135, 10.3847/0004-637X/820/2/135, 1603.02690; checked | D2 | Cold boundary, 0.2 M☉ seed; joins the ZAMS relation at about 30 M☉ at ≤10⁻³; at 4 × 10⁻³ it does not, and core hydrogen burning starts at about 65 M☉. Repeats Smith's history to 20 M☉ |
-| Sharda et al. 2025 (MESA) | MNRAS Lett. 541, L1, 10.1093/mnrasl/slaf043, 2501.12734; checked | D2 | Accreting Z = 0 tracks; ZAMS when 0.1% of central hydrogen is used |
-| Nandal et al. 2025 (GEN) | A&A 701, A262, 10.1051/0004-6361/202555878, 2506.08268; checked | D2 | Main sequence begins when X_c has fallen by 10⁻³, after accretion ends and for 10³–10⁴ M☉ |
+| Hosokawa, Omukai & Yorke 2012 (OMK) | ApJ 756, 93, 10.1088/0004-637X/756/1/93, 1203.2613; checked | D3 | Marks both t_KH = t_acc and the start of central hydrogen burning on the same Z = 0 tracks; at 10⁻³ the radius follows the ZAMS relation for M ≳ 50 M☉. Hatches H burning above 0.1 L*/M*. At 0.1 M☉/yr t_KH = t_acc at about 40 M☉ and burning starts soon after 600 M☉ |
+| Ohkubo et al. 2009 (NU) | ApJ 706, 1184, 10.1088/0004-637X/706/2/1184, 0902.4573; checked | D3 | Main sequence starts at L ∼ L_n, "approximately the turning point in the stellar radius"; tracks then follow non-accreting main-sequence points. Fig. 3 marks the start of contraction (t_acc ∼ t_KH) and the start of the main sequence on one track; no mass table for either. A 1.5 M☉ seed |
+| Nandal et al. 2024b (GEN) | A&A 689, A351, 10.1051/0004-6361/202449562, 2407.06994; checked | D3 | Cold boundary; joins the ZAMS at 60 M☉ at 10⁻³ and about 120 M☉ on Yoshida-type rates; marks start and end of core hydrogen burning. **Table 1 compares the joining mass on the track with the mass from t_form = t_KH: 3.5 against 4.24, 8 against 10, 20 against 22 and 60 against 35.68 M☉ at 10⁻⁶ to 10⁻³**, and calls the last a significant discrepancy. The second number uses L and T_eff at the joining point. A keyword search had missed it. Core burning start has no stated threshold |
+| Lee & Yoon 2016 (MESA-LY) | ApJ 820, 135, 10.3847/0004-637X/820/2/135, 1603.02690; checked | D3 | Cold boundary, 0.2 M☉ seed; joins the ZAMS relation at about 30 M☉ at ≤10⁻³; at 4 × 10⁻³ it does not, and core hydrogen burning starts at about 65 M☉. Repeats Smith's history to 20 M☉. The run stops at 100 M☉ without joining, so ignition and joining are at least 35 M☉ apart on that track. Its burning zones are drawn above 50 erg/g/s |
+| Sharda et al. 2025 (MESA) | MNRAS Lett. 541, L1, 10.1093/mnrasl/slaf043, 2501.12734; checked | D3 | Accreting Z = 0 tracks; ZAMS when 0.1% of central hydrogen is used. Seed 1 M☉; all three histories reach ZAMS at about 1.3 × 10⁴ yr and 90–100 M☉. No other onset mark is given |
+| Nandal et al. 2025 (GEN) | A&A 701, A262, 10.1051/0004-6361/202555878, 2506.08268; checked | D3 | Main sequence begins when X_c has fallen by 10⁻³, after accretion ends and for 10³–10⁴ M☉. States that a classical ZAMS is not well defined above about 1000 M☉; the reference ZAMS is the hottest point after accretion stops |
 | Haemmerlé et al. 2013 (GEN) | A&A 557, A112, 10.1051/0004-6361/201321359, 1306.5871; checked | D2 | ZAMS when central hydrogen has fallen by 3‰; solar composition |
 | Smith et al. 2012 (OMK code) | MNRAS 424, 457, 10.1111/j.1365-2966.2012.21211.x, 1112.4157; checked | D2 | Variable rate against its mean at 2.4 × 10⁻³ and 10⁻³; tracks converge once contraction to the main sequence starts. Hot accretion |
 | Ekström et al. 2010 (GEN) | A&A 514, A62, 10.1051/0004-6361/200913684, 0911.2420; checked | D2 | Static 15 and 60 M☉ Z = 0 models with a varied 3-alpha rate |
@@ -293,23 +293,37 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 
 ### 3.3 Where each candidate stands (preliminary)
 
-- **C1: cannot be scored yet.** No paper found evaluates competing definitions on
-  one accreting Z = 0 track and reports the difference. But OMK papers plot more
-  than one epoch on one track: CN onset and ZAMS arrival (2003, 2006),
-  t_KH = t_acc and burning onset (2012), and a nuclear share that could be read
-  off OP03's Fig. 4. Read loosely, that is a single-source
-  prior. Two independent groups use a nuclear-share criterion (Hosokawa & Omukai
-  2009b; Ohkubo et al. 2009), joining the static locus (Omukai & Palla 2003;
-  Lee & Yoon 2016; Nandal et al. 2024b), and a central-hydrogen fuel criterion
-  near 0.1% (Sharda et al. 2025; Nandal et al. 2025). Evidence that a pair could
-  differ by `U`: OP03's quarter-rate 40 against ∼50 M☉. Evidence against: OP03's
-  ABN track (about 90 against shortly after 95 M☉) and Ohkubo's near-coincidence.
-  Published arrival masses by the same locus criterion at 10⁻³ are about 30, 50
-  and 60 M☉, but on different codes and boundaries. Hosokawa & Omukai 2009b's
-  ≃100 M☉ uses another criterion and a fitted rate they give as ≃10⁻³, so it is
-  not comparable with these. The fuel-budget definition is
-  no longer unpublished; what is missing is a persistence window, a mixing test
-  and negative controls.
+- **C1: cannot be scored yet; it survives full reading only on the literal
+  reading of its prior-study condition.** Four points:
+  - *Priors.* No paper read puts nuclear share, fuel use and ignition or joining
+    on one accreting Z = 0 track and reports the masses. But papers from four
+    lineages mark or state two epochs on one track: OMK (2003, 2006, 2012), NU
+    (Ohkubo 2009), MESA-LY (ignition about 65 M☉, not joined by 100 M☉) and GEN
+    (Nandal 2024b Table 1). Not all of those epochs are onset criteria. If such
+    a pair is enough to count as "already makes this comparison", C1 fails G1.
+    It would not be single-source, as an earlier version of this entry said.
+  - *One pair is published.* Nandal 2024b explicitly compares t_form = t_KH with
+    joining; Hosokawa et al. 2010 uses the same estimate independently (solar).
+    The pair cannot carry C1 as a new result on either reading.
+  - *Could a pair differ by `U`?* Ignition against joining: yes in Lee & Yoon at
+    4 × 10⁻³ (65 against more than 100 M☉), near the critical rate. Against:
+    OP03's 40 and ∼50 M☉ are marginal, and Hirano et al. 2014 (D2, 1308.4456)
+    says ignition at ≃40 M☉ has "essentially reached" the ZAMS. Each group draws
+    ignition at its own threshold. Share against fuel: an estimate only,
+    ΔM/M = ΔX q f Ṁ / L with q = 6.4 × 10¹⁸ erg/g, convective fraction f 0.5–0.9
+    and ΔX 7.5 × 10⁻⁴ to 10⁻³, gives 7–17% at 10⁻⁴ (20 M☉, 5.6 × 10⁴ L☉),
+    7–27% at 10⁻³ (43–60 M☉, 3.5–5.6 × 10⁵ L☉) and 12–29% at 4 × 10⁻³ (100 M☉,
+    1.3 × 10⁶ L☉). The 43 and 100 M☉ luminosities are assumed. Fuel burned before
+    the share mark lowers these; fresh hydrogen mixed in raises them. The range
+    straddles `U`: neither shown nor excluded.
+  - *Fuel definitions exist* in two independent groups (Sharda 2025; Nandal 2025),
+    though Nandal's is applied after accretion and above 10³ M☉. Not found: a
+    persistence window, a mixing test or negative controls.
+
+  Joining masses at 10⁻³ are about 30 (Lee & Yoon), 50 (OMK) and 60 M☉ (GENEC),
+  on different codes and boundaries. Hosokawa & Omukai 2009b's ≃100 M☉ uses
+  another criterion and a fitted, mass-dependent rate given as ≃10⁻³, so it is
+  not comparable with these.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
   older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
@@ -320,5 +334,5 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 - **C5: fails G2** while the M13→M14 bridge is unresolved.
 
 C3 and C5 fail by rule, whatever is read. C2 and C4 still need D3. Only C1 could
-change the outcome, and it is open on four counts: rule 1.8's screen, D3 reading,
-the ADS check, and Peter's view of the loose reading above.
+change the outcome. It is open on three counts: the ADS check, the last two steps
+of amendment 3, and Peter's reading of "already makes this comparison".
