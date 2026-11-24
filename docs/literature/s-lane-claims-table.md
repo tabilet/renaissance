@@ -181,6 +181,18 @@ it is not an independent review.
 2. 2026-11-23, on defaults. Peter was offered a run budget of 20 and the
    exclusion of a hot boundary before the freeze and then asked for S07 to
    proceed. Neither is recorded as Peter's choice.
+3. 2026-11-24, approved by Peter: the order of the remaining work, and a
+   narrower screen than 1.8. First the papers that could be decisive for C1 are
+   read to D3. Then the ADS forward-citation check of Omukai & Palla 2003 is
+   made. Only if C1 survives both are two further steps taken: reading the
+   abstracts of the second-pass hits rejected on title alone (289 less the 56
+   chosen, about 230), and a full-text search of the most relevant accreting-star
+   papers for how they define onset. The hits that matched neither keyword test
+   (1,241 less 289 less 38 held, 914, of which 38 have no abstract) are not
+   screened further. This replaces 1.8's requirement for those hits, after the
+   search and with the hit list known. It does not touch 1.3, 1.9 or 1.10. A
+   C1 decision must state that a study worded unusually could be among the 914.
+   No count of exclusions by reason is made for them.
 
 ## Part 2. Search log (2026-11-23)
 
