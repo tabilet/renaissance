@@ -958,7 +958,7 @@ Conditions on C4's G2 pass:
   rates differ. A pair matched only at the end would find a trivial difference.
 - *Runs, an estimate.* S06 about 6 (fiducial, quarter rate, two mesh, two timestep); S02's
   controls 3; S03's pair at two mean rates 4, with mesh and timestep tests of one pair 4.
-  Total 17 of 20. S03's other contrasts are not in it.
+  One trial bursty run in S06, not scored. Total 18 of 20. S03's other contrasts are not in it.
 - *Engine.* The pilot ran a constant 1.1 × 10⁻³. A varying rate, the fiducial rate and any burst
   above 10⁻² are untried here from a 1 M☉ seed. Hosokawa 2016 did it with another code.
   A failure to converge would end C4.
@@ -992,7 +992,7 @@ arithmetic, and looked for papers that would overturn a result.
 | C4 G1: other wording, among the 768 papers citing 14 nearest priors (24 without abstracts) | A search for matched, mean-rate or constant-rate comparisons matched none. Of 61 flagged as accreting primordial stars, titles were read for all and the abstracts of about a dozen that were not already known. Two were opened: 2402.03428 (the 2306.17223 histories and one constant model of another mass) and 2603.21714 (MESA, 2 M☉ seed, constant 0.01–1). Neither is a matched test |
 | C4 G3: two independent groups exclude an effect | Smith 2012 (radius converges once contraction starts) and Nandal 2306.17223 (same HR position at equal mass) agree that history is forgotten after contraction, but neither measures onset mass, and Nandal 2024a's 120 and 34 M☉ show that onset mass can depend on the earlier rate. Hosokawa 2016's appendix, "comparable", is one group, unmatched. Not excluded |
 | C4 G2: retained heat controls the burst effect | Smith 2012 alone. If Peter chose to use it, C4 would fail G2 for that cause, no candidate would be go, and the decision would be **rescope** (C4 passes G1 and G3; a bounded cause, the boundary) |
-| C4 G2: the budget | 17 of 20 is an estimate. At 16 or fewer runs C4 fails G2 as estimated |
+| C4 G2: the budget | 18 of 20 is an estimate. At 17 or fewer runs C4 fails G2 as estimated |
 | C2 G3: a rate change large enough | Ogata 2009 is the only candidate and is contradicted by three groups. Recomputed: −0.57%, +0.23%, 3.6%, 1.2^51.3 = 1.15 × 10⁴, and a T_c slope below M^0.03 for 20% from +34% |
 | C1 G3: usable evidence of `U` | Not found. The Haemmerlé 2019 support was removed. HOY12 says the star "still shines largely by releasing its gravitational energy" after ignition, but it is the same group as Hosokawa 2013 |
 | C1 G1: a definition comparison | A search of the 768 abstracts for onset definitions matched one paper, on B-type supergiants |
@@ -1000,6 +1000,46 @@ arithmetic, and looked for papers that would overturn a result.
 
 The pass changed one entry (C1's G2 note) and no result. Two things could change the lane
 decision: Peter's use of Smith 2012, or a smaller run budget.
+
+### 4.6 The other prior studies
+
+Columns as in 4.3; citations and depth are in 3.1. "n/r": not recorded in the reading made.
+Boundary and composition entries come from the papers or the audit's
+[notes](notes/classic_accreting_models.md). Not read again for this table.
+
+| Study (lineage, solver) | Question | Rate and history (M☉/yr) | Boundary, seed | Onset mark | Fuel | Composition |
+|---|---|---|---|---|---|---|
+| OP03 (OMK) | Critical rate | Constant ¼–2 × 4.41 × 10⁻³; one declining | Shock; 0.01 M☉ | CN circles, no threshold | No | X 0.72 (0.70 hot), with D |
+| Yoshida 2006 (OMK) | Simulated rate | Simulated and scaled | Spherical, OMK scheme; n/r | CNO onset | n/r | n/r |
+| Hosokawa & Omukai 2009b (OMK) | Metallicity and feedback | Model, mass-dependent | Shock, opaque envelope; n/r | 80% of L* | n/r | n/r |
+| Hosokawa et al. 2010 (OMK), solar | Disc accretion | Constant | Cold and shock; n/r | 80%; t_acc ≃ t_KH | n/r | Solar |
+| HOY12 (OMK) | Rapid growth | Constant 10⁻³–1 | Shock; cold in tests; 0.05–2.5 M☉ | 0.1 L*/M* hatching; t_KH = t_acc | No | Primordial, D/H 2.5 × 10⁻⁵ |
+| Ohkubo 2009 (NU) | To collapse | Declining fits | n/s; 1.5 M☉ | L ∼ L_n | No | X 0.753, with D, ³He, ⁷Li |
+| Nandal 2024b (GEN) | All rates | Constant 10⁻⁶–10³ | Cold; n/r | Joining; t_form = t_KH; start of core burning | n/r | X 0.7516, with D |
+| Sharda 2025 (MESA) | Magnetic limit | Simulated, three | n/r; 1 M☉ | 0.1% of central fuel | Fuel mark | X 0.75, Y 0.25 |
+| Nandal 2025 (GEN) | Rotation, after accretion | n/r | n/r | X_c down by 10⁻³ | Fuel mark | X 0.7516 |
+| Hosokawa 2013 (OMK) | Supermassive | Constant 0.01–1 | Cold with η 0–1; 2 M☉ | Depletion time | No | n/s |
+| Haemmerlé 2018a (GEN) | Supermassive | Constant 10⁻³–10 | Cold; 2 or 10 M☉ | T_c locked, convective core | No; H-burning light plotted | X 0.7516, with D |
+| Haemmerlé 2019 (GEN) | Maximum rate | Constant 1–10³ | Cold; 5 and 10 M☉ | Start of H burning, no threshold | No | Z = 0 and solar |
+| Umeda 2016 (NU-type) | Final fate | Constant 0.1–10 | Cold; 10 M☉ | Core sustained, log T_c 8.2 | n/r | n/r |
+| Herrington 2023 (MESA-HWW) | Grid of rates | Constant 10⁻³–1 | Cold, added surface pressure; 20 M☉ | Onset of CNO | X_c plotted | X 0.7516 |
+
+The 3-alpha papers compute or measure a rate, or, for Ekström 2010 (GENEC), static stars, so
+these columns do not apply.
+
+| Prior result | Support | Independent? | Flag or disagreement |
+|---|---|---|---|
+| CN cycle, from carbon made in the star, halts contraction | OMK, NU, GEN, KEP, MESA-HWW papers above | Yes | None on this point |
+| Joining near 50–60 M☉ at 10⁻³ | OMK about 50; GEN 60 and 63 | Yes, by authors | Different boundaries; rounded |
+| Share marks are used | Hosokawa & Omukai 2009b; Ohkubo 2009 | Yes | Thresholds differ |
+| Fuel marks are used | Sharda 2025; Nandal 2025; Nandal 2024a | Yes by amendment 9; tie noted | 0.1% and 10⁻³ differ slightly |
+| Radius history forgotten once contraction starts | Smith 2012; Nandal 2306.17223, at equal mass | Yes | Neither measures onset mass |
+| Onset mass depends on the earlier rate | Nandal 2024a (120 and 34 M☉); the rate trend in OP03, HOY12, Nandal 2024b | Trend yes; the pair, one group | Single source for the equal-mass pair |
+| Long quiet phases let the star contract | Sakurai 2015, 2016; Hosokawa 2016 (re-bloating) | No, OMK | One group, 0.1 M☉/yr |
+| Burst effect on radius depends on the boundary | Smith 2012 | No | Single source, over ten years: unsupported |
+| Contraction powers the surface after ignition, fast growth | HOY12; Hosokawa 2013 | No | Over ten years: unsupported |
+| 3-alpha width near the adopted value | Luo 2024; Rana 2024; Paulsen 2025 | Yes | Kibédi 2020 +34%; Eriksen's E0 gives −11% |
+| No large 3-alpha enhancement above 0.07 GK | Nguyen 2012; Ishikawa 2013; Akahori 2015 | Yes | Ogata 2009 disagrees |
 
 ## Part 5. Downstream proposal (2026-11-24, unapplied)
 
@@ -1014,7 +1054,8 @@ requested-change procedure. Under 1.10 it covers C4 only, with parking for the r
 > seed at the quarter and fiducial rates, with mesh and timestep tests frozen before they are
 > run, and fill the second term of `U` from them. The first task reading the S05 export fixes
 > FND-02 and FND-03 in a new schema version. First show that one bursty history runs from 1 M☉
-> to 100 M☉ or past onset, whichever is larger; if it does not converge, stop and report. The
+> to 100 M☉ or past onset, whichever is larger, as a trial that S03 does not score; if it does
+> not converge, stop and report. The
 > shock-boundary comparison with OP03 limits the declared domain and is not a C3 test.
 
 **S02, unchanged in substance.**
@@ -1032,7 +1073,7 @@ requested-change procedure. Under 1.10 it covers C4 only, with parking for the r
 > bloating rate. Report the onset-mass difference against `U` and against S02's definitional
 > uncertainty. A difference below either is a short null note. State that the result holds for
 > cold accretion only. Not run: declining supply, steady-rate contrasts, retained heat,
-> seed sensitivity. Budget: 20 runs across S06, S02 and S03; estimated 17.
+> seed sensitivity. Budget: 20 runs across S06, S02 and S03; estimated 18.
 
 **Parked:** C2, C3 and C5, and C1 as a separate aim. The smallest change that would reopen
 each: C1, usable evidence or a new run at about 4 × 10⁻³ or above 10⁻² M☉/yr; C2, a published

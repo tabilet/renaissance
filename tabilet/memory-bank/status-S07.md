@@ -107,7 +107,7 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** In progress; execution requested by Peter on 2026-11-23. Scored on 2026-11-24: go on C4 alone, under executor defaults (20 runs, no hot boundary) Peter has not chosen.
+**Disposition:** In progress; execution requested by Peter on 2026-11-23. Scored on 2026-11-24: go on C4 alone, under executor defaults (20 runs, no hot boundary) Peter has not chosen. All rows are done. Not closed: the milestone review follows verification, and the full regression is held until Peter confirms the Ramen race test has finished. A check against the specification on 2026-11-24, before that review and not counted as an iteration, found three gaps, fixed in 4.3–4.6 of the claims table: columns missing for non-C4 studies, no per-result support table, and one trial run left out of the estimate (18 of 20).
 
 | Item | State | Evidence |
 |---|---|---|
