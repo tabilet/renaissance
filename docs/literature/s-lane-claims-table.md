@@ -326,6 +326,12 @@ it is not an independent review.
    - G1 and G2 wording is unchanged. G2 asks whether MESA r26.04.1 with a cold
      boundary and a 1 M☉ seed can measure it within 20 runs at these rates, which
      the papers may bear on.
+16. 2026-11-24, correction to 15. Peter: "I meant `should C1 include fast growth (about
+   0.01–1 M☉/yr)`? yes". The approval is that C1 includes fast growth, and no more.
+   "As a question only", the reading list, scoring next and leaving six papers partly
+   read were the executor's recommendation and are not approved by it. The reading rule
+   in 15 stands as the executor's method. Scoring and the six papers stay open questions.
+   The evidence rules are unchanged. No S06 or S02 scope changes by this.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -701,6 +707,33 @@ last group does not satisfy it and the section readings satisfy it only in part.
   of Lee & Yoon. By amendment 10 it keeps the question open and is not evidence.
 - None of the other six places two onset marks on one accreting Z = 0 track, and none
   of the seven does so near 10⁻³ M☉/yr.
+
+**Fast-growth reading (amendments 15 and 16).** Haemmerlé 2018a: method, 3.1–3.2, most of
+4.3. Umeda 2016: method, results, captions, table. Hosokawa 2013: method to conclusions by
+every burning passage only, so not D3.
+
+| Paper, boundary, seed | Marks stated in text |
+|---|---|
+| Haemmerlé 2018a (GENEC), cold, 10 M☉ seed (2 M☉ at ≤0.01) | 10⁻³: convective core at 40 M☉ with T_c locked at 1.26 × 10⁸ K, smallest radius at 50 M☉. ≥0.1: 3-alpha then CNO, convective core, T_c locked; no mass in text. Its 0.01 track oscillates and joins no ZAMS. Says high rates onto low-mass cores make convergence difficult |
+| Hosokawa 2013 (STELLAR code), η = 0.1 unless stated | 1 M☉/yr: burning begins at about 4,000 M☉, after which T_c is fixed, and "ignition … halts the KH contraction within and near the convective core". 0.1: before 1,000 M☉. Burning core defined by hydrogen depletion time shorter than the main-sequence life at the same mass |
+| Umeda 2016, cold, 10 M☉ seed | Core contracts until CNO burning starts to sustain the star at log T_c ≃ 8.2; no second mark |
+
+- **Against a gap at 1 M☉/yr.** Hosokawa 2013 makes burning start and contraction halt one
+  point, where 1711.09916 has 3,000 and 20,000–30,000 M☉. The groups share no author.
+  The two do not say the same thing about core and star, so this is a disagreement in
+  description, not a measurement of either.
+- **At 10⁻³, convective core 40 and smallest radius 50 M☉** (Haemmerlé 2018a, rounded):
+  20% of 50 or 25% of 40. The earlier statement that no paper shows a gap near 20% at
+  about 10⁻³ was wrong as worded. One mark is the radius minimum, which the gate does
+  not let carry C1 alone, and Nandal 2023 (same code family) puts its fuel mark and joining at 62.8
+  and 63 M☉, so it is recorded and not counted.
+- **The share of luminosity is the open point at fast rates.** Hosokawa 2013 says
+  contraction of the envelope still supplies most of the surface luminosity after
+  ignition, with nuclear heat kept in the core; Haemmerlé 2019 (independent by authors)
+  says the surface is powered by envelope contraction, not burning. So a mark that
+  compares nuclear power with surface light can differ from a mark on burning or fuel.
+  Neither gives the masses, and "nuclear share" can mean heat made or heat escaping. The
+  2013 paper is older than ten years, with the 2019 paper as later support.
 
 C1 stays open by amendment 10 and none of this is scored.
 
