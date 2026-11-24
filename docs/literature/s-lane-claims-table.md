@@ -535,3 +535,21 @@ Output: `~/.local/share/renaissance-s07/search/percentile.json`. Not run for Hos
   Haemmerlé. They are recorded as linked. They stay usable only as two statements of a
   definition, not as support for a physical result. No supervisor-student tie was
   established for any pair; the papers rarely say, and other pairs were not checked.
+
+### 3.6 Step 3 screen (amendment 9, 2026-11-24; reading not done)
+
+Titles and abstracts of the 1,241 hits, used only to find papers. A keyword filter
+flagged 249; a test on 20 known papers found it misses some (Hosokawa & Omukai
+2009a among them, and OP03, a seed, is not in the pool), so a broader filter was
+added: 440 hits, 275 new. Abstracts of about 50 were read to sort them. By title and
+abstract the papers to read in full and not yet held are:
+
+- at or near C1's rates: 1008.4262, 1210.3035, 2309.04435, 1408.2082 (dark-matter
+  powered, accreting, MESA);
+- much higher rates (supermassive stars): 1302.6065, 1609.04457, 1611.09601,
+  1703.07480, 1711.09916, 1910.04776, 2303.12100, 10.1051/0004-6361/202039686;
+- to check for a zero-metal accreting model: 2004.14857, 0910.4398, 1807.06355.
+
+41 hits have no abstract and were judged by title. The lists are in
+`~/.local/share/renaissance-s07/search/` (`step3_flag.json`, `step3_extra.json`).
+No paper has been read under step 3 yet, and some on the list may not qualify.
