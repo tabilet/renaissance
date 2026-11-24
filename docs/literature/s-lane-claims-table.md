@@ -169,4 +169,37 @@ it is not an independent review.
 
 ### 1.11 Amendments
 
-None.
+1. 2026-11-23, after the search, on depth. The rules ask for a title-and-abstract
+   screen of every hit and D3 for every paper that could defeat a candidate.
+   What was done: titles read for all 1,241 hits; abstracts of all hits tested
+   by pattern, with the matches read; D3 for the papers that decide a candidate
+   and D2 for the other interior models. This weakens the absence claims, mainly
+   C1's G1. It changes no rule used to score a candidate.
+2. 2026-11-23, on defaults. Peter was offered a run budget of 20 and the
+   exclusion of a hot boundary before the freeze and then asked for S07 to
+   proceed. Neither is recorded as Peter's choice.
+
+## Part 2. Search log (2026-11-23)
+
+Raw results are kept outside the repository in
+`~/.local/share/renaissance-s07/search/`; the papers read are in
+`~/.local/share/renaissance-s07/papers/`.
+
+| Source | Result |
+|---|---|
+| arXiv T1–T13 (hits): T1 41, T2 16, T3 1, T4 7, T5 15, T6 5, T7 201 (first 100 taken), T8 24, T9 3, T10 8, T11 29, T12 0, T13 3 | 236 unique |
+| INSPIRE citations: Omukai & Palla 2003 247, Hosokawa & Omukai 2009a 136, Hosokawa et al. 2012 135, Ohkubo et al. 2009 82, Nandal et al. 2023 18, Ekström et al. 2010 33 | Complete for these six. Haemmerlé et al. 2018a, Lee & Yoon 2016 and Sakurai et al. 2015 were not found in INSPIRE |
+| OpenAlex citations: 200 (cut off) for Omukai & Palla 2003, Hosokawa & Omukai 2009a and Hosokawa et al. 2012; 141 Ohkubo, 197 Haemmerlé 2018a, 30 Nandal 2023, 18 Lee & Yoon, 99 Sakurai | A second page was refused without a key, so the first three are truncated; INSPIRE is complete for those |
+| Semantic Scholar citations | 43, 273, 118, 81, 110, 10, 11, 69 in the order above (Omukai & Palla to Sakurai) |
+| NASA ADS | **Not done; no access** |
+| Follow-up arXiv F1–F9 (onset, ignition, variable accretion, fuel, boundary) | 34 hits not already held; none read beyond its title; F2 and F5–F9 returned nothing |
+
+Union: 1,241 unique hits (41 without an abstract). 201 were flagged by keyword;
+the other 1,040 were excluded on title plus an automatic abstract test, as
+galaxies, black holes, gamma-ray bursts, present-day star formation, simulations
+without a stellar interior, reviews or unrelated subjects. Counts by single
+reason were not kept. 42 papers were obtained in full text.
+
+Limits: English, arXiv-indexed and mostly post-1995 coverage; no ADS; one
+author's reading; the search cannot show that no study exists.
+

@@ -112,8 +112,8 @@ markers or permits reuse of this milestone ID.
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the rules, seed papers, queries and `U` | `[+]` | [Claims table, Part 1](../../docs/literature/s-lane-claims-table.md#part-1-frozen-rules-2026-11-23): 20% fraction and formula for `U`, what was already known, seed papers, queries and scoring rules. The run budget (20 runs per candidate) and no hot boundary are executor defaults offered to Peter, who has not chosen them. The freeze commit is the one that adds the claims table, before any search. |
-| Run and log the literature search | `[ ]` | After the freeze. Lookups on public services (such as arXiv and ADS) were approved by Peter on 2026-11-23 for this milestone; ADS access is not yet supplied. Includes primary 3-alpha rate papers. |
-| Verify citations and read decisive papers | `[ ]` | Disposition all 18 audit problems, including the 40 versus 50 M☉ quarter-rate onset conflict. |
+| Run and log the literature search | `[+]` | [Claims table, Part 2](../../docs/literature/s-lane-claims-table.md#part-2-search-log-2026-11-23): 13 topic queries, forward citations for nine seeds and nine follow-ups; 1,241 unique hits screened, 42 papers obtained. Lookups on public services were approved by Peter on 2026-11-23 for this milestone. The ADS check was not done (no access) and is an open condition for closure. |
+| Verify citations and read decisive papers | `[~]` | Disposition all 18 audit problems, including the 40 versus 50 M☉ quarter-rate onset conflict. |
 | Score the claims table and decide | `[ ]` | Apply corroboration and G1–G3 to C1–C5; run the separate counterexample pass. |
 | Prepare downstream proposal text, unapplied | `[ ]` | S02, S03 and S06 changes or parking; S01's open row and FND-02/FND-03 as owner questions. |
 
