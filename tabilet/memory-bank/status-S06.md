@@ -113,7 +113,7 @@ Verification: solver runs are class R, counted here under the [verification-atte
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze windows, tolerances, resolution tests, reserved phase and trial design | `[ ]` | |
+| Freeze windows, tolerances, resolution tests, reserved phase and trial design | `[+]` | [Plan](../../experiments/s06/plan.json), frozen 2026-11-24 before any S06 run. Quarter rate not blind (S05 known). Reserved: fiducial 60–100 M☉. |
 | New schema version and run extras (fixes FND-02, FND-03), tested and built on `yixin` | `[ ]` | |
 | Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[ ]` | |
 | Score against the frozen plan; fill the second term of `U` | `[ ]` | |

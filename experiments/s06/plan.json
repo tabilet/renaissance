@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "frozen": "2026-11-24, before any S06 run; the commit that adds this file is the freeze",
+  "authority": "Peter, 2026-11-24: proceed with S06; jobs may run on yixin",
+  "engine": "MESA r26.04.1, SDK 26.6.1, OMP_NUM_THREADS=2, S05 baseline controls except where a run says otherwise",
+  "seed": "S05 seed_1msun.mod recipe (inlist_seed), M = 1 Msun",
+  "departures": ["1 Msun seed instead of 0.01", "cold surface-state accretion, no shock or precursor", "no deuterium"],
+  "already_known": "All S05 quarter-rate tracks and their post-hoc mesh and timestep shifts. The quarter rate is therefore not blind. No fiducial-rate run exists.",
+  "runs": {
+    "q0": {"mdot_msun_yr": 1.1025e-3, "change": "none"},
+    "q_mesh": {"mdot_msun_yr": 1.1025e-3, "change": "mesh_delta_coeff = 0.5"},
+    "q_dt": {"mdot_msun_yr": 1.1025e-3, "change": "max_years_for_timestep = 5"},
+    "f0": {"mdot_msun_yr": 4.41e-3, "change": "none"},
+    "f_mesh": {"mdot_msun_yr": 4.41e-3, "change": "mesh_delta_coeff = 0.5"},
+    "f_dt": {"mdot_msun_yr": 4.41e-3, "change": "max_years_for_timestep = 1.25"}
+  },
+  "run_rules": {
+    "stop_mass_msun": 100.0,
+    "physical_stop": "disabled (x_ctrl(5) raised): the provisional S05 sustained stop must not end a run before 100 Msun",
+    "failure": "nonconvergence, stall guard or retry limit ends the run; it is recorded, not retuned",
+    "replacement": "none; a failed resolution run leaves that test unmet"
+  },
+  "marks_msun": {
+    "definition": "first linear-interpolated crossing in history.data rows with star_mass >= 20 Msun; history every step",
+    "cno_over_pp": "cno power exceeds pp power",
+    "share_0.5": "L_nuc / L_intr >= 0.5",
+    "share_0.9": "L_nuc / L_intr >= 0.9",
+    "share_1.0": "L_nuc / L_intr >= 1.0",
+    "fuel_1e-3": "central_h1 (m <= 0.1 Msun) mass fraction has fallen by 1e-3 of its initial value",
+    "radius_min": "post-contraction minimum of R; reported, never used for U"
+  },
+  "convergence": {
+    "shift": "abs(M_test - M_base) / M_base, per mark and test",
+    "U_second_term": "3 x the largest shift over cno_over_pp, share_0.5, share_0.9, share_1.0 and fuel_1e-3, over the mesh and timestep tests of that rate, times the base mark mass; computed per rate, the larger rate's fraction is used for both",
+    "pass": "largest shift <= 1/15 (so 3 x shift <= 20%) at that rate",
+    "note": "a mark not reached by either run of a pair gives no shift and fails that pair"
+  },
+  "op03_comparison": {
+    "targets": "experiments/s01/reference-curves.json, radius and intrinsic luminosity anchors",
+    "quantity": "log10(model / reference) at the anchor mass, model interpolated in log R and log L against mass from s05_R_core and s05_L_intrinsic; never the photosphere",
+    "tolerance_dex": 0.1,
+    "domain_windows_msun": {"early": [1, 5], "swelling": [8, 15], "contraction": [20, 40], "late": [60, 100]},
+    "scored": "every anchor with a reference value in a window; a window passes if all its anchors are within tolerance",
+    "outcome": "a failed window limits the declared domain; it neither fails S06 by itself nor licenses tuning. The cold boundary and missing deuterium are expected to miss the early and swelling windows.",
+    "quarter": "checked for continuity only, not blind",
+    "fiducial_order": ["early, swelling and contraction windows are scored and recorded first", "then the reserved late window"],
+    "reserved_phase": "fiducial, 60 to 100 Msun (R and L). Same family as the reference (OP03), disclosed. Not opened in any plot or printout before the earlier windows are recorded."
+  },
+  "bookkeeping_checks": {
+    "energy": "max abs(error_in_energy_conservation)/(L dt) per step <= 1e-3 for the whole run",
+    "central_h1": "observed central H-1 change = nuclear + mixing to 1e-3 of the nuclear term wherever that exceeds 1e-9 Msun",
+    "independent_of_schema_identities": true
+  },
+  "trial": {
+    "scored": false,
+    "why": "show that one bursty history runs from 1 Msun",
+    "mean_mdot_msun_yr": 1.1025e-3,
+    "burst_mdot_msun_yr": 8.82e-3,
+    "quiet_mdot_msun_yr": 2.45e-4,
+    "period_yr": 1000,
+    "burst_duration_yr": 100,
+    "exceeds_bloating_rate": "the burst rate is above the 5e-3 to 1e-2 range where a cold star is said to bloat; the quiet rate is far below it",
+    "stop": "100 Msun, or onset by share 0.9 and fuel 1e-3 if later; nonconvergence stops the trial and S03 is reported as not shown feasible",
+    "edge_control": "timesteps are cut to end at each rate edge"
+  },
+  "run_budget": {"s06": 7, "lane": 20, "lane_estimated": 18, "status": "executor default, not chosen by Peter"},
+  "not_in_s06": ["deuterium companion", "shock boundary", "C3", "any burning-onset claim: that is S02"]
+}
