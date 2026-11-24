@@ -332,6 +332,10 @@ it is not an independent review.
    read were the executor's recommendation and are not approved by it. The reading rule
    in 15 stands as the executor's method. Scoring and the six papers stay open questions.
    The evidence rules are unchanged. No S06 or S02 scope changes by this.
+17. 2026-11-24, Peter, "1: yes; 2: no": (1) the six papers of 3.8 may stay partly read,
+   with the executor's stated intention to read 1711.09916 fully; the other five are
+   listed as not fully read. (2) Not scored now: first finish the C2 and C4 reading and
+   read Hosokawa 2013 (1308.4457) and 1711.09916 fully.
 
 ## Part 2. Search log (2026-11-23)
 
