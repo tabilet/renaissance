@@ -304,6 +304,10 @@ it is not an independent review.
    time, with or without a reason. Each drop is recorded with its date and whether
    the paper's result was already known; a dropped paper counts neither for nor
    against any candidate.
+14. 2026-11-24, Peter: "I would accept the above 4 papers" (Umeda 2016, Haemmerlé 2019,
+   the Hosokawa 2019 chapter, Inayoshi 2013), after their results were known. As for
+   OP03 (amendment 11), what is accepted is their stated conclusions with their
+   assumptions. Acceptance does not make them independent of each other or of HOY12.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -627,10 +631,10 @@ is outside the repository, sent only to `scixplorer.org`, with redirects refused
 Depth: **full text** 1210.3035 and 2309.04435; **relevant sections** 1008.4262 (Sections
 1, 2.1 start, 4, 6 and the Fig. B17 caption), 1609.04457 (method, results, discussion),
 1910.04776 (method, results and tables, start of discussion), 1807.06355 (all but its
-opening and closing pages), 1302.6065 (Sections 1–3.0 and the low-rate parts); **keyword
-search only** 1611.09601, 1703.07480, 1711.09916,
+opening and closing pages), 1302.6065 (Sections 1–3.0 and the low-rate parts), 1703.07480 (method, results,
+conclusion); **abstract, conclusion and onset passages only** 1611.09601, 1711.09916,
 2303.12100, 0910.4398, 2010.08229, 2004.14857. Amendment 9 asks for full readings, so the
-keyword group does not satisfy it and the section readings satisfy it only in part.
+last group does not satisfy it and the section readings satisfy it only in part.
 
 | Paper (lineage) | Bears on C1 |
 |---|---|
@@ -654,6 +658,22 @@ keyword group does not satisfy it and the section readings satisfy it only in pa
   OMK papers above treat the two as one point. With Lee & Yoon dropped (amendment 12),
   no paper read shows a gap above `U`.
 - The published numbers are mostly rounded, so a difference of 10–20% could hide in them.
+
+**The seven papers first searched only by keyword** (stated conclusions):
+
+| Paper | Conclusion | Bears on C1 |
+|---|---|---|
+| 1703.07480 Woods 2017 (KEPLER, cold, 10 M☉ seed, 0.01–10 M☉/yr) | Relativistic instability ends the star at 1.5–3.3 × 10⁵ M☉ for 0.1–10 M☉/yr; at ≤10^−1.5 the star exhausts hydrogen first. 1 M☉/yr: 10⁸ K at about 1,485 yr, convective core at about 2,000 yr. Says its difference from Umeda 2016 at 10 M☉/yr is unexplained | No ZAMS mass or second mark in the text read; rates above C1's |
+| 1711.09916 Haemmerlé 2018 (GENEC, rotation) | Supermassive stars must rotate slowly; accreted angular momentum about 1% of Keplerian. Burning halts core contraction at 2–3 × 10⁴ M☉; the surface cannot contract to the ZAMS | No joining |
+| 2010.08229 Haemmerlé 2020 (analysis of GENEC models) | Final mass at most 5 × 10⁵ M☉ in atomically cooled haloes; burning start seen as a knee near log M = 4.3 at 10 M☉/yr | No joining |
+| 1611.09601 Nakauchi 2017 | Steady winds do not stop growth of swollen protostars | No onset |
+| 2303.12100 Kimura 2023 (3D, about 10 yr, to 10 M☉) | Swollen star forms as 1D models predict; turbulent case rotates fast | Ends before burning |
+| 0910.4398 Begelman 2010 (analytic) | Convective core in an envelope holding most of the mass; burning confined to the core | No onset mass; not a track |
+| 2004.14857 Tognelli 2020 (0.7–0.8 M☉, Z ≥ 10⁻⁴) | Lithium depletion needs cold accretion from a small seed; hot accretion models match standard ones | Not Z = 0, not massive |
+
+- Woods 2017, 1711.09916 and Haemmerlé 2018a (1705.09301) have the same five authors, so
+  Woods is a separate code but not an independent group (amendment 9).
+- None places two onset marks on one accreting Z = 0 track near 10⁻³ M☉/yr.
 
 C1 stays open by amendment 10 and none of this is scored.
 
@@ -681,7 +701,7 @@ one is counted as shared and not in the last columns. Script
 - Citation is not a test of the result. Calculations by groups outside Japan that bear on
   the points: at 10⁻³, Nandal 2023 (GENEC, Switzerland and Belgium) for ignition and joining
   (62.8 and 63 M☉); at high rates, Haemmerlé 2018a and 2019 (GENEC) for the star staying
-  swollen and not joining; Woods 2017 (KEPLER) only keyword-searched; Herrington 2023 (MESA)
+  swollen and not joining; Woods 2017 (KEPLER; same five authors as Haemmerlé 2018a) gives no joining mass; Herrington 2023 (MESA)
   as held. None outside Japan and the GENEC group was found that places ignition and joining
   on one accreting Z = 0 track at about 10⁻³.
 - How citing papers use each result was not read.
