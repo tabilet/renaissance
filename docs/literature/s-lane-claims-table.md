@@ -220,3 +220,86 @@ unwrapped text. Other misses are therefore possible.
 
 Limits: English, arXiv-indexed and mostly post-1995 coverage; no ADS; one
 author's reading; the search cannot show that no study exists.
+
+## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
+
+Nothing here is a decision. Only Omukai & Palla 2003 has been read to D3, so no
+other paper can carry a decisive row yet (1.4).
+
+### 3.1 Papers that bear on a candidate
+
+"Checked" means title, authors, journal, volume, pages and DOI match Crossref.
+
+| Paper | Citation | Depth | What it shows |
+|---|---|---|---|
+| Omukai & Palla 2003 (OMK) | ApJ 589, 677, 10.1086/374810, astro-ph/0302345; checked | D3 | Shock boundary, 0.01 M☉ seed. Circles mark CN onset on each track; the mark has no stated threshold. At ½ and ¼ fiducial the track reaches the ZAMS at "∼50 M☉". With the variable ABN rate, hydrogen ignites at about 90 M☉ and the star relaxes to the ZAMS shortly after 95 M☉; the radius minimum, about 50 M☉, is not onset |
+| Yoshida et al. 2006 (OMK code) | ApJ 652, 6, 10.1086/507978, astro-ph/0606106; checked | D2 | Marks CNO onset on accreting Z = 0 tracks; contraction halts around 100 M☉ at the fiducial rate, ZAMS at ∼60 M☉ at one third of it |
+| Hosokawa & Omukai 2009b (OMK) | ApJ 703, 1810, 10.1088/0004-637X/703/2/1810, 0906.1607; checked | D2 | Defines ZAMS arrival as hydrogen power at 80% of L*, marked on tracks including Z = 0 (≃100 M☉) |
+| Hosokawa, Yorke & Omukai 2010 (OMK) | ApJ 721, 478, 10.1088/0004-637X/721/1/478, 1005.2827; checked | D2 | Same 80% mark; estimates arrival from t_acc ≃ t_KH,ZAMS as 30.5 M☉ (Ṁ/10⁻³)^0.645 for solar ZAMS relations |
+| Hosokawa, Omukai & Yorke 2012 (OMK) | ApJ 756, 93, 10.1088/0004-637X/756/1/93, 1203.2613; checked | D2 | Marks both t_KH = t_acc and the start of central hydrogen burning on the same Z = 0 tracks; at 10⁻³ the radius follows the ZAMS relation for M ≳ 50 M☉ |
+| Ohkubo et al. 2009 (NU) | ApJ 706, 1184, 10.1088/0004-637X/706/2/1184, 0902.4573; checked | D2 | Main sequence starts at L ∼ L_n, "approximately the turning point in the stellar radius"; tracks then follow non-accreting main-sequence points |
+| Nandal et al. 2024b (GEN) | A&A 689, A351, 10.1051/0004-6361/202449562, 2407.06994; checked | D2 | Cold boundary; joins the ZAMS at 60 M☉ at 10⁻³ and about 120 M☉ on Yoshida-type rates; marks start and end of core hydrogen burning |
+| Lee & Yoon 2016 (MESA-LY) | ApJ 820, 135, 10.3847/0004-637X/820/2/135, 1603.02690; checked | D2 | Cold boundary, 0.2 M☉ seed; joins the ZAMS relation at about 30 M☉ at ≤10⁻³; at 4 × 10⁻³ it does not, and core hydrogen burning starts at about 65 M☉. Repeats Smith's history to 20 M☉ |
+| Sharda et al. 2025 (MESA) | MNRAS Lett. 541, L1, 10.1093/mnrasl/slaf043, 2501.12734; checked | D2 | Accreting Z = 0 tracks; ZAMS when 0.1% of central hydrogen is used |
+| Nandal et al. 2025 (GEN) | A&A 701, A262, 10.1051/0004-6361/202555878, 2506.08268; checked | D2 | Main sequence begins when X_c has fallen by 10⁻³, after accretion ends and for 10³–10⁴ M☉ |
+| Haemmerlé et al. 2013 (GEN) | A&A 557, A112, 10.1051/0004-6361/201321359, 1306.5871; checked | D2 | ZAMS when central hydrogen has fallen by 3‰; solar composition |
+| Smith et al. 2012 (OMK code) | MNRAS 424, 457, 10.1111/j.1365-2966.2012.21211.x, 1112.4157; checked | D2 | Variable rate against its mean at 2.4 × 10⁻³ and 10⁻³; tracks converge once contraction to the main sequence starts. Hot accretion |
+| Ekström et al. 2010 (GEN) | A&A 514, A62, 10.1051/0004-6361/200913684, 0911.2420; checked | D2 | Static 15 and 60 M☉ Z = 0 models with a varied 3-alpha rate |
+| Eriksen et al. 2020 | PRC 102, 024320, 10.1103/PhysRevC.102.024320, 2007.15374; checked | D2 | Radiative width 3.28(20) meV, −11% |
+| Kibédi et al. 2020 | PRL 125, 182701, 10.1103/PhysRevLett.125.182701, 2009.10915; checked | D2 | 5.1(6) meV, +34% |
+| Luo et al. 2024 | PRC 109, 025801, 10.1103/PhysRevC.109.025801, 2310.18475; checked | D2 | Branching ratio 4.0 × 10⁻⁴; says the Kibédi value may be excluded |
+| Rana et al. 2024 | PLB 859, 139083 (arXiv journal note), DOI not found; 2311.08781 | D2 | 3.75(40) meV; against the 34% increase |
+| Paulsen et al. 2025 | PRC 112, 015803, 10.1103/2h2s-sbyx, 2406.00397; title differs between arXiv and journal, 15 authors in both | D1 | Branching ratio 4.1(4) × 10⁻⁴, agreeing with the older adopted value |
+
+The audit missed Hosokawa & Omukai 2009b's 80% definition, Sharda 2025's and
+Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
+4 × 10⁻³. The audit itself is not edited.
+
+### 3.2 The 18 audit citation problems
+
+| # | Result |
+|---|---|
+| 1 | Letter is ApJ 561, L55, 10.1086/324410; quotations not checked against it. Non-decisive |
+| 2 | A&A 677, A155, 10.1051/0004-6361/202346938. 2.5 × 10⁻² M☉/yr seen in the paper's abstract |
+| 3 | 557, A112 confirmed |
+| 4 | A&A 489, 685, 10.1051/0004-6361:200809633 |
+| 5 | Haemmerlé 2016 10.1051/0004-6361/201527202; 2021a 10.1051/0004-6361/202039686; 2024 10.1051/0004-6361/202450484; Saio 2024 10.1051/0004-6361/202449971; Marigo 2003 10.1051/0004-6361:20021756; Larkin 2023 10.3847/1538-3881/ac9b43 |
+| 6 | Not rechecked. Non-decisive |
+| 7 | MESA and a 0.2 M☉ seed, confirmed in the text |
+| 8 | Eight authors; the MESA models take the simulated accretion history |
+| 9 | 30 M☉ is the solar run MD3; the Z = 0 value is 50 M☉ (D2) |
+| 10 | Both are in OP03: L_D is very small in the early low-rate episode, and at most about ¼ of L* at contraction |
+| 11 | Different quantities: "∼50 M☉" is ZAMS arrival in the text for both rates, about 40 M☉ is S01's reading of the ¼-rate CN circle. The gap is at the edge of 20% and rests on a rounded number |
+| 12 | Different statements: no significant burning above 0.1, not yet ignited by 10³ M☉ above 0.3 |
+| 13, 14, 16, 17 | Not resolved. Non-decisive. For 14, quotations in this file come from the papers' own text |
+| 15 | **Open.** Needs ADS |
+| 18 | Found on Crossref: Ezer & Cameron 1971, Cassisi & Castellani 1993, Palla & Stahler 1991 and 1992, Abel et al. 2002, Yoshida et al. 2006 and 2007, Ekström et al. 2012, Umeda et al. 2016, Schaerer 2002. Not checked: Palla & Stahler 1990, Bromm et al. 2001, Gao & Theuns 2007, the two reviews. Non-decisive |
+
+### 3.3 Where each candidate stands (preliminary)
+
+- **C1: cannot be scored yet.** No paper found evaluates competing definitions on
+  one accreting Z = 0 track and reports the difference. But OMK papers plot more
+  than one epoch on one track: CN onset and ZAMS arrival (2003, 2006), and
+  t_KH = t_acc and burning onset (2012). Read loosely, that is a single-source
+  prior. Two independent groups use a nuclear-share criterion (Hosokawa & Omukai
+  2009b; Ohkubo et al. 2009), joining the static locus (Omukai & Palla 2003;
+  Lee & Yoon 2016; Nandal et al. 2024b), and a central-hydrogen fuel criterion
+  near 0.1% (Sharda et al. 2025; Nandal et al. 2025). Evidence that a pair could
+  differ by `U`: OP03's quarter-rate 40 against ∼50 M☉. Evidence against: OP03's
+  ABN track (about 90 against shortly after 95 M☉) and Ohkubo's near-coincidence.
+  Published arrival masses by the same locus criterion at 10⁻³ are about 30, 50
+  and 60 M☉, but on different codes and boundaries. The fuel-budget definition is
+  no longer unpublished; what is missing is a persistence window, a mixing test
+  and negative controls.
+- **C2: fails G3 on present reading.** Three recent measurements agree with the
+  older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
+  41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
+- **C3: fails G2** by the no-hot-boundary default.
+- **C4: fails** on either reading. Smith et al. 2012 meets the G1 condition; if
+  it is called single-source, the burst effect appears to depend on the boundary
+  (Lee & Yoon 2016) and G2 fails.
+- **C5: fails G2** while the M13→M14 bridge is unresolved.
+
+C3 and C5 fail by rule, whatever is read. C2 and C4 still need D3. Only C1 could
+change the outcome, and it is open on four counts: rule 1.8's screen, D3 reading,
+the ADS check, and Peter's view of the loose reading above.
