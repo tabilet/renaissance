@@ -87,8 +87,9 @@ Semantic Scholar, NASA ADS if Peter supplies access, and publisher open-access
 pages. Queries carry bibliographic terms only, with no personal or project
 details. Forward citations are the union of every index that answers.
 
-ADS access has not been supplied. Any decision is **provisional** until an ADS
-forward-citation check of Omukai & Palla 2003 is done or Peter waives it.
+ADS access was supplied on 2026-11-24 (SciXplorer token, kept outside the repository)
+and the forward-citation check of Omukai & Palla 2003 is done (3.7), so decisions are
+no longer provisional for that reason.
 
 arXiv API topic queries, first 100 results each by relevance:
 
@@ -279,7 +280,14 @@ it is not an independent review.
      screen: the paper itself computes stellar structure or evolution of a
      zero-metal star while it accretes; a paper that takes its track from another
      paper is listed as using it, not read in full;
-   - strict or loose for C1 is still open.
+   - strict or loose for C1 answered in 10.
+10. 2026-11-24, Peter on strict or loose: "if it is uncertain but could match our
+   direction, use it". The executor's reading, not yet confirmed: where a rule's
+   wording is uncertain, the reading that keeps a candidate alive is used, so C1 is
+   read strictly (it fails only if a paper makes the same comparison). This keeps a
+   question to test. It does not make an uncertain finding evidence for the gates,
+   which stays with amendments 4–9, and uncertain findings against a candidate are
+   recorded in the same way. The preference was formed after the evidence was seen.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -293,7 +301,7 @@ Raw results are kept outside the repository in
 | INSPIRE citations: Omukai & Palla 2003 247, Hosokawa & Omukai 2009a 136, Hosokawa et al. 2012 135, Ohkubo et al. 2009 82, Nandal et al. 2023 18, Ekström et al. 2010 33 | Every record INSPIRE returned was taken for these six; its astronomy coverage is incomplete. Haemmerlé et al. 2018a, Lee & Yoon 2016 and Sakurai et al. 2015 were not found in INSPIRE |
 | OpenAlex citations: 200 (cut off) for Omukai & Palla 2003, Hosokawa & Omukai 2009a and Hosokawa et al. 2012; 141 Ohkubo, 197 Haemmerlé 2018a, 30 Nandal 2023, 18 Lee & Yoon, 99 Sakurai | OpenAlex reports 390, 481 and 216 for the first three; a second page was refused without a key, so those lists are truncated |
 | Semantic Scholar citations | 43, 273, 118, 81, 110, 10, 11, 69 in the order above (Omukai & Palla to Sakurai) |
-| NASA ADS (now SciXplorer) | **Not done.** Peter has an account (2026-11-24). Automated page requests get a bot challenge, which is not worked around; the API needs a token, not yet supplied |
+| NASA ADS (now SciXplorer) | Done 2026-11-24 by API with Peter's token: OP03 335 citing papers, HO09a 403, HOY12 194, all fetched (3.7). Page requests get a bot challenge, not worked around |
 | Follow-up arXiv F1–F9 (onset, ignition, variable accretion, fuel, boundary) | 34 hits not already held; F2 and F5–F9 returned nothing |
 | Follow-up arXiv, 3-alpha and Hoyle state | Nine small queries: three on rate calculations, six on the radiative branching ratio, including arXiv:2406.00397, obtained afterwards |
 | Crossref | Bibliographic checks for the citation table, not a search |
@@ -318,7 +326,7 @@ et al. 2006 (arXiv:astro-ph/0606106) and Hosokawa & Omukai 2009b
 Nandal et al. 2025's fuel definition, which wraps across lines. It was rerun on
 unwrapped text. Other misses are therefore possible.
 
-Limits: English, arXiv-indexed and mostly post-1995 coverage; no ADS; one
+Limits: English, arXiv-indexed and mostly post-1995 coverage; ADS only by forward citation (3.7); one
 author's reading; the search cannot show that no study exists.
 
 ## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
@@ -375,7 +383,7 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
 | 11 | Different quantities: "∼50 M☉" is ZAMS arrival in the text for both rates, about 40 M☉ is S01's reading of the ¼-rate CN circle. The gap is at the edge of 20% and rests on a rounded number |
 | 12 | Different statements: no significant burning above 0.1, not yet ignited by 10³ M☉ above 0.3 |
 | 13, 14, 16, 17 | Not resolved. Non-decisive. For 14, quotations in this file come from the papers' own text |
-| 15 | **Open.** Needs ADS |
+| 15 | Checked 2026-11-24 (3.7): none found among the 335 papers citing OP03; the search is not a proof |
 | 18 | Found on Crossref: Ezer & Cameron 1971, Cassisi & Castellani 1993, Palla & Stahler 1991 and 1992, Abel et al. 2002, Yoshida et al. 2006 and 2007, Ekström et al. 2012, Umeda et al. 2016, Schaerer 2002. Not checked: Palla & Stahler 1990, Bromm et al. 2001, Gao & Theuns 2007, the two reviews. Non-decisive |
 
 ### 3.3 Where each candidate stands (preliminary)
@@ -570,3 +578,26 @@ entropy equals the surface's), a 2 M☉ fully convective seed, and a prescribed 
 
 Hirano et al. 2014's "≃40 M☉ ... essentially reached" describes a track it takes
 from HOY12, so it is not an independent calculation. It is used above only as OMK's.
+
+### 3.7 SciXplorer forward citations (2026-11-24)
+
+Script `~/.local/share/renaissance-s07/search/scix.py`; results `ads.json`. The token
+is outside the repository, sent only to `scixplorer.org`, with redirects refused.
+
+| Paper | Citing papers fetched | Not in the 1,241 pool |
+|---|---|---|
+| OP03 | 335 | 48 |
+| Hosokawa & Omukai 2009a | 403 | 78 |
+| HOY12 | 194 | 3 |
+
+- 126 papers were new. All titles were read; none appears to compute an accreting
+  zero-metal stellar interior. Most are reviews, proceedings or massive-star papers.
+- A full-text query among the 335 (an accreting star with a stellar-evolution code or
+  structure equations, and zero metal) gave 44. The relevant ones shown were already
+  held or on the 3.6 list, except Iocco 2008 and the non-accreting Bahena 2010.
+- Audit problem 15 asks whether a non-OMK code has reproduced OP03's 4.41 × 10⁻³ run.
+  None was found. Lee & Yoon 2016 is nearest: MESA at 4 × 10⁻³ with a cold boundary,
+  using OP03's own data for the 4.4 × 10⁻³ shock case. Full-text search can miss
+  papers, and the 44 were not all read.
+- This lowers the risk that a decisive paper is missing. It does not add support for
+  C1's gap, and it does not replace the step 3 reading.
