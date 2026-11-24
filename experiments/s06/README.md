@@ -1,6 +1,6 @@
 # S06: validating the cold-boundary track
 
-The scored runs have not been run; the bursty trial has (below). [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
+The scored runs have not been run; both bursty trials have (below). [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
 
 ## Scoring code
 
@@ -25,3 +25,13 @@ What the output shows:
 **Checks:** central H-1 bookkeeping passes (worst residual 3.4 × 10⁻⁸ of the nuclear term); the energy check fails only through the models after 7,053 (2.6 × 10⁻⁶ up to there, 0.08 at the end).
 
 **Limit:** one trial at one burst amplitude and spacing. Feasibility of bursty histories for S03 is not shown, and not excluded for gentler ones. A gentler trial is [plan-trial2.json](plan-trial2.json), frozen before its run; its pass criteria are checked by `score.py trial`. This plan and its thresholds are unchanged.
+
+## Second bursty trial
+
+Unscored; `score.py trial plan-trial2.json`, 2026-11-24. Ran on `yixin` from `inlist_trial2` (`aa62b21c…`), seed `bc15c08f…`. SHA-256 starts, copies checked against `yixin`: `history.data` `07498ab013ee1af8`, `s05_export.dat` `8510ddcce51c8c08`, `run.log` `ad9d2b33e1549c85`, `final_trial2.mod` `e0a3f695698a2f43`. Stopped by `star_mass_max_limit`.
+
+**Passed all five frozen checks:** 100.041 M☉ at 89,250 yr; past onset (share 0.9 at 42.84 M☉, fuel 10⁻³ at 43.81 M☉, both above 20 M☉ and bracketed); largest energy error 1.2 × 10⁻⁶; central H-1 closes; delivered mass within 10⁻¹³ M☉. It used 45 retries, so the raised cap of 300 was not needed.
+
+**What it shows:** a bursty history of this amplitude runs through to 100 M☉. **What it does not show:** that burst accretion changes onset. Its marks are printed by the checker but are not compared with a smooth run; S03 compares, under its own rules. Its numerical shift is unknown: the mesh and timestep tests in the plan are for the smooth runs.
+
+A schema version 2 export of this run passes `validate.py` (119 snapshots; not authenticated, no ignition verdict). This closes FND-02 and FND-03's remaining condition.
