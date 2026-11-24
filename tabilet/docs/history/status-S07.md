@@ -1,3 +1,68 @@
+# Retired milestone S07 - Decide whether the stellar lane adds a new result
+
+**Milestone.** S07
+**Outcome.** completed
+**Retired.** 2026-11-24
+**Source status.** tabilet/memory-bank/status-S07.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result
+**Evidence.** 1f1079903101fd9744679d32948f6426b5b5322a
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 2
+**Verification.** Full regression on 2026-11-24 at `10cda34cbfe78c551fc35521256cd240556f080d`: 15 suites, 184 tests pass, 32 s; log SHA-256 `d9b98d8299c02d7f65d82ffb7c61797ce2d75dbf5a9387fcfd32cb68a22a06a8`, kept outside the repository. Reused for the evidence commit, which changes only Markdown in the memory bank and stages that no test reads. Local links resolve. Counterexample pass by the executor, not independent.
+**Consolidated into.** [claims table](../../../docs/literature/s-lane-claims-table.md), [stellar milestones](../../memory-bank/stellar-milestones.md), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md)
+
+## Milestone specification
+
+````markdown
+## S07 - Decide whether the stellar lane adds a new result
+
+**Stage:** STG-03 · **Status:** [Completed](status-S07.md), 2026-11-24: go on C4 alone
+
+**Depends on:** S05 ([retired pilot](../docs/history/status-S05.md)) and the [gap audit](../../docs/literature/s-lane-gap-audit.md) with its notes. S01 is read, not changed; its open row does not block S07. S07 does not depend on S06. **Downstream impacts:** S06, S02, S03, S01's open row, FND-02 and FND-03. A future M17 (references) would consume this bibliography; S07 does not depend on it. **Write set:** `docs/literature/s-lane-claims-table.md`, `status-S07.md`, and ordinary closure records. **Contracts read:** the S01 and S05 reports and the literature audit and notes. **Parallel-safe:** no.
+
+**Question.** Does the lane add at least one result prior studies do not establish, using the engine S05 ran (MESA r26.04.1, cold boundary, 1 M☉ seed)?
+
+**Deliverable.** `docs/literature/s-lane-claims-table.md` holds:
+
+- the frozen rules;
+- a search log: service, query, date, hits and exclusions;
+- one row per relevant prior study: question answered, accretion range and history, boundary and heat treatment, burning criterion, central fuel accounting, composition, solver, lineage, reading depth and citation status;
+- for each prior result: every supporting paper, independence, single-source flag, and disagreements with values;
+- full citations: authors, year, title, journal, volume/page, DOI and arXiv ID. Mark a field "none" only after checking it does not exist;
+- one decision per candidate, naming the rule that decided it.
+
+**Corroboration.** A prior result is established only with at least two papers from different codes and non-overlapping groups. One paper or group is single-source, a weaker exclusion: testing it may be the contribution if a difference can be attributed to a named cause. A decisive row needs a verified citation and a full-text reading. Absence claims state the search's limits.
+
+**Candidates and uninteresting outcomes.** `U` is the minimum interesting change in onset mass: the larger of 20% of that mass (Peter's choice, 2026-11-23) and three times the numerical shift from S06's frozen tests. S07 freezes the 20% and this formula. The S06 term does not exist until S06 runs, and is filled in before any track is scored against `U`; S07 scores no track. `U` is applied only to tracks unseen at the freeze, never to the S05 pilot or its replays.
+
+| Candidate (audit gap; owner) | Uninteresting if |
+|---|---|
+| C1: published onset criteria disagree on the same track; nuclear-only fuel-budget definition (1, 7; S02) | A prior study already makes this comparison on an accreting Z = 0 track; criteria used by at least two independent groups differ by less than `U`; or only a single-source criterion separates. The radius minimum alone cannot carry C1. A fuel-budget onset that matches CN takeover within uncertainty is a methods note. |
+| C2: onset sensitivity to self-made carbon through the 3-alpha rate (3; S02) | A prior study varies the rate in such a track; or the rate uncertainty verified from primary nuclear-data papers moves onset by less than `U`, unless that bound improves a published one. |
+| C3: independent-code test of the 4 × 10⁻³ M☉/yr critical rate (10; S06) | An independent shock-retaining calculation already tests it; or a difference cannot be separated from the seed, opacity and boundary changes. A cold-boundary run does not test it. |
+| C4: bursty versus smooth accretion at matched delivered mass, 10⁻³–10⁻² M☉/yr (2; S03) | A controlled matched-mass test at these rates exists; or the effect is below `U` or the definitional uncertainty. Such a null is a short note. |
+| C5: burning onset versus supply end on a cosmic clock (8; S03) | The supply is prescribed or feedback-limited, so a 10⁴–10⁵ yr offset is trivially simultaneous. It needs a project supply history from the unresolved M13→M14 bridge. |
+
+Other audit gaps are context. Adding a candidate after the freeze needs Peter's approval.
+
+**Tests.** G1 (new): no prior study establishes the result after the logged search; a single-source prior passes only as a declared, attributable test of that source. G2 (measurable): the currently specified S06/S02/S03 work can measure it on an available engine within Peter's run budget, and no declared departure blocks attribution. G3 (interesting): its uninteresting outcomes were frozen and a reportable outcome remains.
+
+**Decision.**
+
+- **Go:** at least one candidate passes G1–G3. Propose downstream work for those candidates only.
+- **Rescope:** none passes all three, but one passes G1 and G3 and fails G2 for a named, bounded cause that an approved lane change could remove. A C1 methods result on static Z = 0 controls qualifies. Propose the smallest change.
+- **No-go:** neither applies. Recommend parking S02–S03, using published tracks as conditional inputs, and moving effort to M13→M14 or M16's data path.
+- **Not scored:** a required search, reading or verification is incomplete for a candidate that could change the outcome. Mark the row `[!]`; this is not a no-go.
+
+**Boundaries.** No solver run, dataset or code download, data request, outreach, burning-onset claim or publication decision. No scope change to another milestone without separate approval. No edit to frozen records or recorded results. Literature lookups need Peter's named authority and send only bibliographic queries; any ADS credential is supplied by Peter and never recorded.
+
+**Acceptance.** The rules, seed papers, queries, the 20% fraction, the formula for `U` and the run budget are committed before the search. The search covers forward citations of OP03 and each candidate's nearest priors, plus topic searches. Every row supporting a decision meets the corroboration and citation rules; the audit's 18 open citation problems are resolved or marked non-decisive. The 3-alpha uncertainty near 10⁸ K comes from primary papers, or C2 is not scored. A separate read-only pass rechecks every decisive and single-source row, recomputes each decision and tries to find a counterexample. Local links resolve, and the full regression in `tech-stack.md` passes at closure. Go, rescope and no-go are all valid closures; not scored is not.
+````
+
+## Status record
+
+````markdown
 # Status S07 - Decide whether the stellar lane adds a new result
 
 State of each S07 milestone item. Update as items complete. See
@@ -140,3 +205,4 @@ Full regression, class O, after the fixes: same command at `10cda34`, worktree c
 Full regression, class O, before review: the loop in [tech stack](tech-stack.md) with `OPENBLAS_NUM_THREADS=1` and `~/.venvs/renaissance/bin/python`, at `55de6cd`, worktree clean: PASS, 15 suites, 184 tests, 34 s; log SHA-256 `d0def50562af643a710bfbfcc28f136ff92002c7d3b0b026e371033b2677b4a8`, kept outside the repository. Peter confirmed the Ramen race test closed first.
 
 [Specification](stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result).
+````

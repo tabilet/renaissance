@@ -1,7 +1,7 @@
 # S07 claims table: does the stellar lane add a new result?
 
 Literature gate for the stellar lane, specified in
-[stellar-milestones.md](../../tabilet/memory-bank/stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result).
+[the retired S07 record](../../tabilet/docs/history/status-S07.md).
 No solver was run for it. Part 1 was frozen and committed before any search.
 Later parts may add to this file; Part 1 changes only by a dated amendment.
 
