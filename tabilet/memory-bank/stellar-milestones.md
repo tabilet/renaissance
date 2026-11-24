@@ -1,6 +1,6 @@
-# STG-03 stellar milestones: S01–S06
+# STG-03 stellar milestones: S01–S07
 
-**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). S06 is its scientific validation gate and has not started. S02–S04 remain unstarted. M15 is a legacy pointer, not a second work item.
+**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S07 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). [S07](status-S07.md) decides, before S06, whether the lane adds a result prior studies do not establish; it has not started. S06 is S05's scientific validation gate and has not started. S02–S04 remain unstarted. M15 is a legacy pointer, not a second work item.
 
 **Scientific boundary.** The question is what happens *if a metal-free hydrostatic seed exists*. M14 tested mechanisms but did not produce a calibrated seed, a stellar accretion history, or a mapping from an M13 patch to a star. Keep three distinct masses and histories: the resolved parent gas patch, the central seed, and the evolving star. Record an elapsed stellar-model clock from its assumed seed time; do not infer a cosmic formation redshift.
 
@@ -11,6 +11,50 @@
 **Plan and deliverable.** Inventory the reference figures/tables and identify covered variables and uncertainties. Record which curves are digitized, which inputs are reconstructed, and which values are unavailable. Compare radius and internal luminosity versus stellar mass and the order of expansion and contraction phases; include central temperature if the paper reports it. Check mass and energy bookkeeping, photospheric versus core radius definitions, and numerical sensitivity. Freeze comparison intervals and tolerances based on figure resolution and input uncertainty before tuning; reserve a second reported accretion case or transition as a holdout. Deliver a reproduction note, model inputs, source-labeled curves and residuals.
 
 **Gate.** Distinguish a reproducible stellar-structure benchmark from a reduced approximation that only matches the qualitative ordering. A traced or fitted radius curve is a reference input, not independent validation. If the reference lacks sufficient boundary or interior information, mark that comparison unresolved and qualify a different reference before using the model for ignition claims.
+
+## S07 - Decide whether the stellar lane adds a new result
+
+**Stage:** STG-03 · **Status:** [Not started](status-S07.md)
+
+**Depends on:** S05 ([retired pilot](../docs/history/status-S05.md)) and the [gap audit](../../docs/literature/s-lane-gap-audit.md) with its notes. S01 is read, not changed; its open row does not block S07. S07 does not depend on S06. **Downstream impacts:** S06, S02, S03, S01's open row, FND-02 and FND-03. A future M17 (references) would consume this bibliography; S07 does not depend on it. **Write set:** `docs/literature/s-lane-claims-table.md`, `status-S07.md`, and ordinary closure records. **Contracts read:** the S01 and S05 reports and the literature audit and notes. **Parallel-safe:** no.
+
+**Question.** Does the lane add at least one result prior studies do not establish, using the engine S05 ran (MESA r26.04.1, cold boundary, 1 M☉ seed)?
+
+**Deliverable.** `docs/literature/s-lane-claims-table.md` holds:
+
+- the frozen rules;
+- a search log: service, query, date, hits and exclusions;
+- one row per relevant prior study: question answered, accretion range and history, boundary and heat treatment, burning criterion, central fuel accounting, composition, solver, lineage, reading depth and citation status;
+- for each prior result: every supporting paper, independence, single-source flag, and disagreements with values;
+- full citations: authors, year, title, journal, volume/page, DOI and arXiv ID. Mark a field "none" only after checking it does not exist;
+- one decision per candidate, naming the rule that decided it.
+
+**Corroboration.** A prior result is established only with at least two papers from different codes and non-overlapping groups. One paper or group is single-source, a weaker exclusion: testing it may be the contribution if a difference can be attributed to a named cause. A decisive row needs a verified citation and a full-text reading. Absence claims state the search's limits.
+
+**Candidates and uninteresting outcomes.** `U` is the minimum interesting change in onset mass: the larger of 20% of that mass (Peter's choice, 2026-11-23) and three times the numerical shift from S06's frozen tests. S07 freezes the 20% and this formula. The S06 term does not exist until S06 runs, and is filled in before any track is scored against `U`; S07 scores no track. `U` is applied only to tracks unseen at the freeze, never to the S05 pilot or its replays.
+
+| Candidate (audit gap; owner) | Uninteresting if |
+|---|---|
+| C1: published onset criteria disagree on the same track; nuclear-only fuel-budget definition (1, 7; S02) | A prior study already makes this comparison on an accreting Z = 0 track; criteria used by at least two independent groups differ by less than `U`; or only a single-source criterion separates. The radius minimum alone cannot carry C1. A fuel-budget onset that matches CN takeover within uncertainty is a methods note. |
+| C2: onset sensitivity to self-made carbon through the 3-alpha rate (3; S02) | A prior study varies the rate in such a track; or the rate uncertainty verified from primary nuclear-data papers moves onset by less than `U`, unless that bound improves a published one. |
+| C3: independent-code test of the 4 × 10⁻³ M☉/yr critical rate (10; S06) | An independent shock-retaining calculation already tests it; or a difference cannot be separated from the seed, opacity and boundary changes. A cold-boundary run does not test it. |
+| C4: bursty versus smooth accretion at matched delivered mass, 10⁻³–10⁻² M☉/yr (2; S03) | A controlled matched-mass test at these rates exists; or the effect is below `U` or the definitional uncertainty. Such a null is a short note. |
+| C5: burning onset versus supply end on a cosmic clock (8; S03) | The supply is prescribed or feedback-limited, so a 10⁴–10⁵ yr offset is trivially simultaneous. It needs a project supply history from the unresolved M13→M14 bridge. |
+
+Other audit gaps are context. Adding a candidate after the freeze needs Peter's approval.
+
+**Tests.** G1 (new): no prior study establishes the result after the logged search; a single-source prior passes only as a declared, attributable test of that source. G2 (measurable): the currently specified S06/S02/S03 work can measure it on an available engine within Peter's run budget, and no declared departure blocks attribution. G3 (interesting): its uninteresting outcomes were frozen and a reportable outcome remains.
+
+**Decision.**
+
+- **Go:** at least one candidate passes G1–G3. Propose downstream work for those candidates only.
+- **Rescope:** none passes all three, but one passes G1 and G3 and fails G2 for a named, bounded cause that an approved lane change could remove. A C1 methods result on static Z = 0 controls qualifies. Propose the smallest change.
+- **No-go:** neither applies. Recommend parking S02–S03, using published tracks as conditional inputs, and moving effort to M13→M14 or M16's data path.
+- **Not scored:** a required search, reading or verification is incomplete for a candidate that could change the outcome. Mark the row `[!]`; this is not a no-go.
+
+**Boundaries.** No solver run, dataset or code download, data request, outreach, burning-onset claim or publication decision. No scope change to another milestone without separate approval. No edit to frozen records or recorded results. Literature lookups need Peter's named authority and send only bibliographic queries; any ADS credential is supplied by Peter and never recorded.
+
+**Acceptance.** The rules, seed papers, queries, the 20% fraction, the formula for `U` and the run budget are committed before the search. The search covers forward citations of OP03 and each candidate's nearest priors, plus topic searches. Every row supporting a decision meets the corroboration and citation rules; the audit's 18 open citation problems are resolved or marked non-decisive. The 3-alpha uncertainty near 10⁸ K comes from primary papers, or C2 is not scored. A separate read-only pass rechecks every decisive and single-source row, recomputes each decision and tries to find a counterexample. Local links resolve, and the full regression in `tech-stack.md` passes at closure. Go, rescope and no-go are all valid closures; not scored is not.
 
 ## S06 - Validate the stellar track against the benchmark
 

@@ -224,7 +224,7 @@ Lane meanings:
 - `M`: default lane. Research milestones across the delivery stages and any
   work that does not classify into another lane. M15 is a legacy pointer to
   the `S` lane, not a work item.
-- `S`: the conditional STG-03 stellar-evolution study (S01–S06). Its root
+- `S`: the conditional STG-03 stellar-evolution study (S01–S07). Its root
   specifications live in [stellar-milestones.md](stellar-milestones.md), which
   this file treats as part of the milestone specification set.
 
@@ -273,6 +273,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
+| S07 | [status-S07.md](status-S07.md) | Gate: does the stellar lane add a result prior studies do not establish? |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification)
 and S02, S03, S04 and S06 (see [stellar-milestones.md](stellar-milestones.md)).
