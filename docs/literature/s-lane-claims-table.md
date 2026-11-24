@@ -208,6 +208,13 @@ it is not an independent review.
    - a paper still counts as a record that a test was made. On its own it makes
      a prior single-source and does not fail G1, as the specification's
      corroboration rule says. This overrides "any paper" in 1.9 for G1.
+5. 2026-11-24, Peter on amendment 4: "if a finding gets an independent support by
+   different author, we can use it". For the use of a finding this replaces
+   1.5's requirement of a different code: support counts when it comes from
+   different authors, with none shared. The executor's reading is that support
+   must be that group's own calculation or measurement of the same point;
+   repeating or citing the claim is not support, and a shared code is noted.
+   1.5 is otherwise unchanged. The five-year limit is still unconfirmed.
 
 ## Part 2. Search log (2026-11-23)
 
@@ -339,23 +346,31 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   on different codes and boundaries. Hosokawa & Omukai 2009b's ≃100 M☉ uses
   another criterion and a fitted, mass-dependent rate given as ≃10⁻³, so it is
   not comparable with these.
-  Under amendment 4, OP03's 40 against ∼50 M☉ and Lee & Yoon's 65 against more
-  than 100 M☉ are each one group's and older than five years, so neither is used.
-  Nandal 2024b Table 1 is too early to be decisive. G3 for C1 then rests only on
-  the executor's share-against-fuel estimate, which straddles `U`. The two fuel
-  definitions, both 2025, remain usable as definitions.
+  Under amendments 4 and 5: that ignition comes before joining on one track is
+  found by OP03 and by Lee & Yoon, who share no author and use different codes,
+  so that gap is usable. An earlier version set both aside as unsupported, which
+  was wrong. Its size is not supported in the same way: at least 35 M☉ is Lee &
+  Yoon's alone, near the critical rate, and OP03's is at the edge of 20%.
+  Hirano et al. 2014 disagrees but shares an author with OP03. Nandal 2024b
+  Table 1 is one group's and too early to be decisive. The two fuel definitions
+  (Sharda 2025; Nandal 2025) share no author and are usable as definitions.
+  Whether any pair could differ by `U` still rests on Lee & Yoon alone and on the
+  executor's share-against-fuel estimate.
 - **C2: fails G3 on present reading.** Three recent measurements agree with the
   older adopted rate; even +34% shifts T_c by about 0.6% (estimate: exponents
   41 for 3-alpha and 10.3 for p + ¹⁴N at 10⁸ K), far below `U`.
-  The +34% value is one 2020 measurement that later ones contradict, so
-  amendment 4 also sets it aside.
+  The +34% value is one 2020 measurement. Luo et al. 2024 contradicts it with
+  different authors; Paulsen et al. 2025 does too but shares authors with it.
+  It has no independent support, so amendment 4 also sets it aside once the
+  forward citations are checked.
 - **C3: fails G2** by the no-hot-boundary default.
 - **C4: reopened; not yet scored.** An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
   does not reach burning. Lee & Yoon 2016 also stops at 20 M☉. Neither tests
   onset mass, and no other matched-mass test of onset at these rates was found.
-  That the radius effect depends on the boundary is seen in both, though Lee &
-  Yoon say only "presumably"; for onset mass it is not shown. If it holds, C4
+  That the radius effect depends on the boundary is seen by both, who share no
+  author, so it is usable for the radius to 20 M☉, though Lee & Yoon say only
+  "presumably". For onset mass it is not shown. If it holds, C4
   fails G2 for a named cause, which could support a rescope.
 - **C5: fails G2** while the M13→M14 bridge is unresolved.
 
