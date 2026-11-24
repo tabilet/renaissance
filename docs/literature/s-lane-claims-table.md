@@ -282,7 +282,7 @@ it is not an independent review.
      paper is listed as using it, not read in full;
    - strict or loose for C1 answered in 10.
 10. 2026-11-24, Peter on strict or loose: "if it is uncertain but could match our
-   direction, use it". The executor's reading, not yet confirmed: where a rule's
+   direction, use it". The executor's reading, confirmed by Peter the same day: where a rule's
    wording is uncertain, the reading that keeps a candidate alive is used, so C1 is
    read strictly (it fails only if a paper makes the same comparison). This keeps a
    question to test. It does not make an uncertain finding evidence for the gates,
