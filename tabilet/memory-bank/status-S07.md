@@ -107,7 +107,7 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** In progress; execution requested by Peter on 2026-11-23. Scored on 2026-11-24: go on C4 alone, under executor defaults (20 runs, no hot boundary) Peter has not chosen. All rows are done. Not closed: the milestone review follows verification, and the full regression is held until Peter confirms the Ramen race test has finished. A check against the specification on 2026-11-24, before that review and not counted as an iteration, found three gaps, fixed in 4.3–4.6 of the claims table: columns missing for non-C4 studies, no per-result support table, and one trial run left out of the estimate (18 of 20).
+**Disposition:** Completed on 2026-11-24; execution requested by Peter on 2026-11-23. Scored on 2026-11-24: go on C4 alone, under executor defaults (20 runs, no hot boundary) Peter has not chosen. All rows are done, the milestone review passed and the full regression passes. No other milestone's scope is changed: the downstream text in Part 5 of the claims table stays unapplied until Peter approves it. A check against the specification on 2026-11-24, before the review and not counted as an iteration, found three gaps, fixed in 4.3–4.6 of the claims table: columns missing for non-C4 studies, no per-result support table, and one trial run left out of the estimate (18 of 20).
 
 | Item | State | Evidence |
 |---|---|---|
@@ -131,6 +131,12 @@ Iteration 1: reviewed `55de6cd9eca206332ae21ae7a60bc91c5efa0ebf`, whole mileston
 - P2: Haemmerlé 2018a's 10⁻² track was overstated. The outer-layer treatment decides its fate, now a condition on C4's rates (4.3, 5.1).
 - Lower: Rana's 3.30(26) meV was called the executor's arithmetic; stale 3.3 and 3.6 wording; 4.4's "None decides a gate".
 
-Full regression, class O, before review: the loop in [tech stack](tech-stack.md) with `OPENBLAS_NUM_THREADS=1` and `~/.venvs/renaissance/bin/python`, at `55de6cd`, worktree clean: PASS, 15 suites, 184 tests, 34 s; log SHA-256 `d0def50562af643a…`, kept outside the repository. Peter confirmed the Ramen race test closed first.
+Iteration 2: reviewed `10cda34cbfe78c551fc35521256cd240556f080d`, the changes since iteration 1 and their consumers, against the papers' text, the saved search files and recomputed arithmetic. No blocking finding. One Lower, declined: Haemmerlé 2018a states the 10⁻² run's seed inconsistently (2 M☉ in its 3.1, 10 M☉ implied in its 4.1), so a seed difference could contribute; the wording follows the paper's own attribution and only 10⁻³ is relied on. The gate passes.
+
+Environment retro: (1) citation fields were recorded as "not found" after one lookup by title; a lesson is added. (2) The local-link check is a scratch script; a committed one could replace it (candidate only, not a row).
+
+Full regression, class O, after the fixes: same command at `10cda34`, worktree clean: PASS, 15 suites, 184 tests, 32 s; log SHA-256 `d9b98d8299c02d7f65d82ffb7c61797ce2d75dbf5a9387fcfd32cb68a22a06a8`, kept outside the repository. Local links resolve (0 problems).
+
+Full regression, class O, before review: the loop in [tech stack](tech-stack.md) with `OPENBLAS_NUM_THREADS=1` and `~/.venvs/renaissance/bin/python`, at `55de6cd`, worktree clean: PASS, 15 suites, 184 tests, 34 s; log SHA-256 `d0def50562af643a710bfbfcc28f136ff92002c7d3b0b026e371033b2677b4a8`, kept outside the repository. Peter confirmed the Ramen race test closed first.
 
 [Specification](stellar-milestones.md#s07---decide-whether-the-stellar-lane-adds-a-new-result).

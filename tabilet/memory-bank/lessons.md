@@ -39,3 +39,7 @@ need no journal entry or separate archive run.
 ## Compare MESA replays by content, not whole-file hash
 
 **When:** replaying a run on another day. **Lesson:** MESA writes the run date in line 3 of `history.data`, so compare from line 4, and compare `.mod` and export files by hash. **Why:** a correct replay otherwise looks like a failure. **Evidence:** [S05 README](../../experiments/s05/README.md).
+
+## Before recording a literature field as missing, try a second route
+
+**When:** recording "no arXiv version", "no DOI" or "value not read" for a paper that bears on a decision. **Lesson:** look it up by author as well as title, and read an outlier's own tables before deciding that others contradict it. **Why:** S07 scored a candidate with Ogata 2009 unread; the paper was on arXiv, and its 10⁸ K rate was larger than the factor the decision turned on. The result held only because it is not used. **Evidence:** [claims table 4.5](../../docs/literature/s-lane-claims-table.md#45-counterexample-pass), [S07 review record](status-S07.md#milestone-review).

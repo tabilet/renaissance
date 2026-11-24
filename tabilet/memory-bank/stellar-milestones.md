@@ -1,6 +1,6 @@
 # STG-03 stellar milestones: S01–S07
 
-**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S07 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). [S07](status-S07.md) decides, before S06, whether the lane adds a result prior studies do not establish; it is in progress. S06 is S05's scientific validation gate and has not started. S02–S04 remain unstarted. M15 is a legacy pointer, not a second work item.
+**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S07 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). [S07](status-S07.md) decided whether the lane adds a result prior studies do not establish: go, narrowly, on C4 alone (bursty versus smooth accretion at matched delivered mass), under executor defaults of 20 runs and no hot boundary that Peter has not chosen. Its proposed narrowing of S06, S02 and S03 is in [Part 5 of the claims table](../../docs/literature/s-lane-claims-table.md#part-5-downstream-proposal-2026-11-24-unapplied) and is not applied. S06 is S05's scientific validation gate and has not started. S02–S04 remain unstarted. M15 is a legacy pointer, not a second work item.
 
 **Scientific boundary.** The question is what happens *if a metal-free hydrostatic seed exists*. M14 tested mechanisms but did not produce a calibrated seed, a stellar accretion history, or a mapping from an M13 patch to a star. Keep three distinct masses and histories: the resolved parent gas patch, the central seed, and the evolving star. Record an elapsed stellar-model clock from its assumed seed time; do not infer a cosmic formation redshift.
 
@@ -14,7 +14,7 @@
 
 ## S07 - Decide whether the stellar lane adds a new result
 
-**Stage:** STG-03 · **Status:** [In progress](status-S07.md)
+**Stage:** STG-03 · **Status:** [Completed](status-S07.md), 2026-11-24: go on C4 alone
 
 **Depends on:** S05 ([retired pilot](../docs/history/status-S05.md)) and the [gap audit](../../docs/literature/s-lane-gap-audit.md) with its notes. S01 is read, not changed; its open row does not block S07. S07 does not depend on S06. **Downstream impacts:** S06, S02, S03, S01's open row, FND-02 and FND-03. A future M17 (references) would consume this bibliography; S07 does not depend on it. **Write set:** `docs/literature/s-lane-claims-table.md`, `status-S07.md`, and ordinary closure records. **Contracts read:** the S01 and S05 reports and the literature audit and notes. **Parallel-safe:** no.
 
