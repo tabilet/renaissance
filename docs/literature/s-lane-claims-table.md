@@ -380,7 +380,7 @@ author's reading; the search cannot show that no study exists.
 ## Part 3. Citations, depth and findings so far (2026-11-23, incomplete)
 
 Nothing here is a decision. The papers that could be decisive for C1 were read
-to D3 on 2026-11-24 ("D3" below); those for C2 were read in part (C2 reading in 3.3), C4's by section or passage (C4 reading in 3.3). Correction, 2026-11-24: when D3
+to D3 on 2026-11-24 ("D3" below); for C2 and C4 the depths are in the C2 and C4 readings of 3.3. Correction, 2026-11-24: when D3
 was first recorded, parts of its introduction, 3.1.1, 3.1.5 and conclusions had
 not been read. They since have been, and D3 holds for the text and captions; its
 plotted curves were not digitized here.
@@ -404,11 +404,11 @@ plotted curves were not digitized here.
 | Haemmerlé et al. 2013 (GEN) | A&A 557, A112, 10.1051/0004-6361/201321359, 1306.5871; checked | D2 | ZAMS when central hydrogen has fallen by 3‰; solar composition |
 | Smith et al. 2012 (OMK code) | MNRAS 424, 457, 10.1111/j.1365-2966.2012.21211.x, 1112.4157; checked | D3 | Variable rate against its mean at 2.4 × 10⁻³ and 10⁻³; tracks converge once contraction to the main sequence starts. Hot accretion. **Both tracks end at 20 M☉ while still contracting (Figs 2–3), so hydrogen burning is not reached**; the statement that the star reaches the main sequence at the same stage rests on the radii converging by 20 M☉. Fig. 6 (same code) shows cold accretion from 2.5 M☉ lowers the peak radius |
 | Ekström et al. 2010 (GEN) | A&A 514, A62, 10.1051/0004-6361/200913684, 0911.2420; checked | D2 | Static 15 and 60 M☉ Z = 0 models with a varied 3-alpha rate |
-| Eriksen et al. 2020 | PRC 102, 024320, 10.1103/PhysRevC.102.024320, 2007.15374; checked | D2 | Radiative width 3.28(20) meV, −11% |
+| Eriksen et al. 2020 | PRC 102, 024320, 10.1103/PhysRevC.102.024320, 2007.15374; checked | D3 | E0 branching 7.6(4) × 10⁻⁶ (own 8.2(5) averaged with four older values); with the older Γ_rad/Γ 4.03(10) × 10⁻⁴ a width of 3.28(20) meV, −11%. Says this "would not significantly change our astrophysical models" |
 | Kibédi et al. 2020 | PRL 125, 182701, 10.1103/PhysRevLett.125.182701, 2009.10915; checked | D2 | 5.1(6) meV, +34% |
 | Luo et al. 2024 | PRC 109, 025801, 10.1103/PhysRevC.109.025801, 2310.18475; checked | D2 | Branching ratio 4.0 × 10⁻⁴; says the Kibédi value may be excluded |
 | Rana et al. 2024 | PLB 859, 139083 (arXiv journal note), DOI not found; 2311.08781 | D2 | 3.75(40) meV; against the 34% increase |
-| Paulsen et al. 2025 | PRC 112, 015803, 10.1103/2h2s-sbyx, 2406.00397; title differs between arXiv and journal, 15 authors in both | D1 | Branching ratio 4.1(4) × 10⁻⁴, agreeing with the older adopted value |
+| Paulsen et al. 2025 | PRC 112, 015803, 10.1103/2h2s-sbyx, 2406.00397; title differs between arXiv and journal, 15 authors in both | D3 | New data: branching ratio 4.1(4) × 10⁻⁴, width 3.4(4) meV. Own reanalysis of Kibédi's 2014 data: 4.6(6) or 4.8(5) × 10⁻⁴ by two gating methods |
 
 The audit missed Hosokawa & Omukai 2009b's 80% definition, Sharda 2025's and
 Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
@@ -451,7 +451,8 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   - *Could a pair differ by `U`?* Ignition against joining: no paper kept shows it
     (Lee & Yoon did, at 4 × 10⁻³, and is dropped by amendment 12). On the pair:
     OP03's 40 and ∼50 M☉ are marginal, and Hirano et al. 2014 (D2, 1308.4456)
-    says ignition at ≃40 M☉ has "essentially reached" the ZAMS. Each group draws
+    says ignition at ≃40 M☉ has "essentially reached" the ZAMS (on a track taken from HOY12,
+    so not independent; see 3.6). Each group draws
     ignition at its own threshold. Share against fuel: an estimate only,
     ΔM/M = ΔX q f Ṁ / L with q = 6.4 × 10¹⁸ erg/g, convective fraction f 0.5–0.9
     and ΔX 7.5 × 10⁻⁴ to 10⁻³, gives 7–17% at 10⁻⁴ (20 M☉, 5.6 × 10⁴ L☉),
@@ -505,17 +506,30 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   early rather than unsupported. This does not change C2: even +34% shifts T_c by
   about 0.6%.
   **C2 reading, 2026-11-24** (0911.2420 stellar section, 2009.10915, 2310.18475, 2311.08781
-  read for method and results; 2007.15374 abstract, introduction, part of the discussion;
-  2406.00397 abstract, introduction, conclusion; the numbers are from the texts). Kibédi 2020
+  read for method and results; 2007.15374 and 2406.00397 read in full, later the same day;
+  the numbers are from the texts). Kibédi 2020
   5.1(6) meV is contradicted by Luo 2024 (4.0 ± 0.3 ± 0.16 × 10⁻⁴) and Rana 2024
   (3.75(40) meV; two methods, 4.01(30) and 4.04(30) × 10⁻⁴), which share no author with it
-  in the lists read. Paulsen 2025, with shared authors, reanalysed Kibédi's 2014 data,
-  reports issues in that analysis, and gets 4.6(6) × 10⁻⁴. Eriksen 2020 (shared authors) gives
-  an E0 branching of 7.6(4) × 10⁻⁶ and a lower width, 3.28(20) meV (−11%). Rana and Luo
-  support the adopted value. In Ekström 2010's static models a rate change far larger than any of
+  or with Paulsen 2025 (full lists compared by surname). Paulsen 2025 shares eight authors
+  with Kibédi 2020 (8 of its 15, 8 of Kibédi's 20: the shares differ, so the case is named), and it reanalyses the same 2014 data; it names three problems in
+  that analysis (efficiencies relative rather than absolute, the number of detector pairs
+  reported as half its value, and an energy gate that takes in events the efficiency does not
+  count), tests its method on ²⁸Si, where it recovers 0.98(4) for a known 1.0, and excludes an
+  Efimov state as the cause. Eriksen 2020 shares five authors with Kibédi (most names differ, amendment 9) and one surname with
+  Rana (K. Banerjee, listed at the same Kolkata centre in both, so probably one person). It
+  measures another quantity, the E0 branching, so the link does not touch the branching
+  ratio. Kibédi's own 5.1(6) meV uses Eriksen's E0 value.
+  *The ratio and the width are different claims.* Luo, Rana and Paulsen support the adopted
+  ratio. Rana's 3.75(40) meV uses the older E0 value, 6.7(6) × 10⁻⁶, stated in its text; with
+  Eriksen's 7.6 the same ratio gives about 3.3 meV (executor's arithmetic), as Paulsen's 3.4(4)
+  does. Eriksen's lower width therefore rests on one E0 remeasurement, four older values
+  averaged with it, and is not independently repeated in what was read; it is recorded, not used. In Ekström 2010's static models a rate change far larger than any of
   these shifts CNO ignition in T_c at 15 M☉; its 60 M☉ models are sustained by CNO from
   the ZAMS and their tracks only shift. No accreting track varies the rate in what was read.
-  The T_c estimate of 0.6% was not recomputed; it and the step to onset mass are estimates.
+  The T_c estimate was recomputed: exponents 41 and 10.3 at 10⁸ K, summed, give −0.57% for
+  +34% and +0.23% for −11%. To move onset mass by 20% with −0.57%, T_c would have to rise more
+  slowly than M^0.03 near onset. That slope was not measured on a track here, so the step to
+  onset mass stays an estimate.
 - **C3: fails G2** by the no-hot-boundary default.
 - **C4: reopened; not yet scored.** An earlier version said it fails on either
   reading. Smith et al. 2012 is a matched-mass test of the radius to 20 M☉ and
@@ -528,10 +542,36 @@ Nandal 2025's fuel definitions, and Lee & Yoon 2016 as a MESA test at
   evolution is almost that of the constant rate. Rate outside C4's 10⁻³–10⁻², and no
   onset mass is stated (a hydrogen-burning core is drawn in Fig. 5). Hosokawa 2016
   (1510.01407, passages): variable rate, bursts re-bloat a star burning hydrogen beyond
-  about 180 M☉ in case B; no matched smooth run in the passages read. Woods 2021
+  about 180 M☉ in case B; no matched smooth run (full reading below). Woods 2021
   (2102.08963, passages): cosmological variable rates, no matched smooth run; Vorobyov
   2013 (1303.3622) and Matsukoba 2021 (2011.02480) are disc calculations with no interior model in the passages
-  screened. Sakurai 2016 (1511.06080) screened for keywords only. No bursty matched-mass onset
+  screened.
+  *Sakurai 2016* (1511.06080, read in full; OMK-linked authors): a disc simulation gives a bursty
+  history to 1.6 × 10⁴ M☉ at mean 0.1–0.3 M☉/yr, run through STELLAR raw and smoothed over
+  10³ yr. Seed a 2 M☉ n = 1.5 polytrope, η = 0.1, disc only beyond about 1,000 M☉. The text says
+  the radius follows the constant-rate one; it does not discuss the smoothed run, and gives no
+  burning onset. Its reason is that quiet phases are shorter than 10³ yr; it says the
+  ordinary Pop III case (Vorobyov 2013) has quiet phases of 10³ yr and more, so by the executor's reading
+  this result does not carry over to C4's range.
+  *Hosokawa 2016* (1510.01407, read in full with its appendix, references excluded; OMK authors): five
+  minihaloes; STELLAR fed the simulated rate averaged over 300 yr (30 yr at higher
+  resolution), 1 M☉ n = 1.5 polytrope start, η = 0.01. Rates vary from 10⁻⁴ to 0.1 M☉/yr in the
+  resolution tests. In case B contraction starts near 30 M☉, is interrupted near 45, and
+  hydrogen burns in the centre at ≳180 M☉; burning means a depletion time shorter than the
+  main-sequence life at that mass. The 2D runs of the same clouds have smoothly evolving rates
+  but other masses and times, doubling the resolution changes the rate history and the final
+  mass by about 10%, and the no-feedback runs change the supply. None holds delivered mass or
+  mean rate fixed, so none is a matched test, and no 2D onset mass is given. Its own
+  resolution tests do not converge. *Its appendix is the nearest to a prior test found:* one
+  idealized cloud run in 2D (smooth) and 3D (strongly fluctuating, also at double resolution and
+  with a smaller sink). The text calls the evolution "comparable", the 3D star contracting to
+  the ZAMS at a "relatively low" mean rate with no bloating, ending at 60–70 M☉. The rate is not
+  stated in the text, delivered mass is not matched, and no burning onset is given, so it does
+  not meet C4's "controlled matched-mass test". It points to a small effect when bursts stay
+  below the bloating rate, which counts against C4's G3 at the low end; Smith 2012
+  shares two of its five authors with this paper, so most names differ (amendment 9), but it
+  tests the radius, not onset.
+  No bursty matched-mass onset
   test at 10⁻³–10⁻² M☉/yr was found; this is not proof of absence, and C4 is still not scored.
   That the radius effect depends on the boundary is calculated by Smith et al.
   alone, by switching boundary mid-run. An earlier version called it usable with
@@ -543,8 +583,10 @@ passes G1 and G3 and fails G2 for a bounded cause gives a rescope (1.10). Earlie
 text saying that only C1 could change the outcome was wrong. C1, C3 and C4 could.
 C3's hot boundary: no stock control for it was found by keyword in MESA r26.04.1's
 `controls.defaults` (checked 2026-11-24), though the `other_surface_pt` and
-`other_accreting_state` hooks exist, so whether the cause is bounded is open. The ADS check is done (3.7). C1 is open on the last steps of amendment 3,
-and Peter's reading of "already makes this comparison".
+`other_accreting_state` hooks exist, so whether the cause is bounded is open. The ADS check is done (3.7). The step 3 screen and
+readings that replaced amendment 3's last steps (amendment 9) are in 3.6 and 3.8, with the
+papers left partly read accepted by amendment 17. "Already makes this comparison" is read
+strictly (amendment 10). Scoring still waits for Peter's approval.
 
 ### 3.4 Share against fuel in the S05 pilot (amendment 6, 2026-11-24)
 
@@ -749,7 +791,9 @@ and detection sections, so method, interior and surface results, η tests, concl
 
 - **Seeds.** Hosokawa 2013 starts from 2 M☉ at 0.01–1 M☉/yr; Umeda 2016, Woods 2017 and
   Haemmerlé 2018a (≥0.1) start from 10 M☉. An earlier reply said every group stating a
-  seed used 10 M☉; that was wrong. A 1 M☉ seed at these rates is untested in what was read.
+  seed used 10 M☉; that was wrong. A 1 M☉
+  seed at a constant fast rate is untested in what was read. Hosokawa 2016 (3.3, C4) starts from
+  1 M☉ with a variable rate that bursts above 10⁻² M☉/yr, so the seed is not untried under fast growth.
 - **Full reading of 1711.09916** confirms the two marks and adds no threshold; the 3,000
   M☉ statement is when the seed's layers have contracted and T_c passes 10⁸ K, and the
   20,000–30,000 M☉ one is the end of the centre's spin-up. Structure stated identical to
