@@ -8,10 +8,10 @@
    change_net = .true.
    new_net_name = 'pp_and_cno_extras.net'
    set_uniform_initial_composition = .true.
-   initial_h1 = 0.75294d0
+   initial_h1 = 0.75297d0
    initial_h2 = 3d-5
    initial_he3 = 3d-5
-   initial_he4 = 0.247d0
+   initial_he4 = 0.24697d0
    initial_zfracs = 3
    save_model_when_terminate = .true.
    save_model_filename = 'seed_1msun.mod'

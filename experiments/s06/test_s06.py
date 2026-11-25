@@ -186,6 +186,29 @@ class ScoreTests(unittest.TestCase):
         bad[5]["s05_max_rel_E_err_Ldt"] = 0.5
         self.assertFalse(score.trial(bad, plan)["checks"]["energy"])
 
+    def test_sensitivity_limit_missing_mark_and_early_stop(self):
+        b = score.marks(track())
+        run = lambda m, final=100.0: score.sensitivity(b, {"x": m}, {"x": final}, 0.20, 100.0)["pass"]
+        self.assertTrue(run(dict(b, **{"share_0.9": 56*1.19})))
+        self.assertFalse(run(dict(b, **{"share_0.9": 56*1.21})))
+        self.assertFalse(run(dict(b, **{"fuel_1e-3": None})))
+        self.assertFalse(run(b, 99.9))
+        self.assertFalse(score.sensitivity(b, {}, {}, 0.20, 100.0)["pass"])
+
+    def test_sensitivity_inputs_differ_from_q0_only_as_declared(self):
+        def lines(name):
+            return set((HERE/"mesa"/name).read_text().splitlines())
+        changed = lambda a, b: {l.split("=")[0].strip() for l in lines(a) ^ lines(b)}
+        self.assertEqual(changed("inlist_seed", "inlist_seed_entropy"), {"pre_ms_T_c"})
+        self.assertEqual(changed("inlist_q0", "inlist_q_entropy"), {"save_model_filename"})
+        for base, new, p in (("inlist_seed", "inlist_seed_deut", "initial_"),
+                             ("inlist_q0", "inlist_q_deut", "accretion_")):
+            got = changed(base, new) - {"save_model_filename"}
+            self.assertEqual(got, {p+k for k in ("h1", "h2", "he3", "he4")})
+            x = sum(float(l.split("=")[1].replace("d", "e")) for l in lines(new)
+                    if l.split("=")[0].strip() in got)
+            self.assertAlmostEqual(x, 1.0, places=12)
+
     def test_interp_is_logarithmic(self):
         rows = [{"star_mass": 1.0, "x": 1.0}, {"star_mass": 2.0, "x": 100.0}]
         self.assertAlmostEqual(score.interp(rows, 1.5, "x"), 1.0)

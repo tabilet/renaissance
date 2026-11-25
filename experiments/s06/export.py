@@ -53,7 +53,7 @@ def provenance(args, run, hashes):
         "rates": "MESA r26.04.1 default screened nuclear reaction rates",
         "mesh_controls": args.mesh_desc,
         "boundary_conditions": "Cold surface-state accretion, no shock or precursor; history: "+args.history,
-        "initial_model": "S05 inlist_seed recipe, 1.000 Msun pure H+He pre-main-sequence, X=0.753, Y=0.247, no D or He3, Z=0",
+        "initial_model": args.initial_model,
         "output_extraction": "run_star_extras.f90 s05_export.dat; one cell split at 0.1 Msun, no chemistry interpolation; outer model radius, not photosphere",
         "power_definitions": "L_intrinsic = L(1); L_nuclear_net = sum(eps_nuc dm); L_other_internal = sum((eps_mdot - non_nuc_neu) dm); L_gravothermal = the difference. L_shock_lsun is null and L_shock_status says why: this model has no shock. Energy error is MESA error_in_energy_conservation / (L dt), the largest of any step so far.",
         "h1_budget_method": "step integration of dxdt_nuc in m <= 0.1 Msun; mixing is MESA's own dxdt_mix, exported separately from transport",
@@ -68,6 +68,7 @@ def main():
     p.add_argument("--final-model", required=True)
     p.add_argument("--mesh-desc", required=True)
     p.add_argument("--history", required=True)
+    p.add_argument("--initial-model", default="S05 inlist_seed recipe, 1.000 Msun pure H+He pre-main-sequence, X=0.753, Y=0.247, no D or He3, Z=0")
     p.add_argument("--threads", type=int, default=2)
     p.add_argument("--mesa-dir", type=Path, default=Path.home()/"mesa/mesa-26.04.1")
     p.add_argument("--out-dir", type=Path, required=True)

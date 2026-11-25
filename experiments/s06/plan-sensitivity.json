@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "frozen": "2026-11-24, before either run; the commit that adds this file is the freeze",
+ "authority": "Peter, 2026-11-24: go, on the recommendation to run a seed-entropy and a deuterium run at the quarter rate and close S06 only if neither moves an onset mark by more than 20%",
+ "purpose": "Repair of S06's open P1: 'a check of the boundary/entropy assumptions'; and the deuterium run S05 deferred to S06. plan.json is unchanged; its scores are not rescored.",
+ "base": "q0 (known; not blind)",
+ "runs": {
+  "q_entropy": {
+   "change": "seed only: pre_ms_T_c 1e5 -> 3.16e5",
+   "why": "1/R scaling to OP03's 26.7 Rsun at 1 Msun",
+   "input_check": "seed built before the freeze: R 25.78 Rsun, central entropy 26.24 kB (base 84.44 Rsun, 28.75 kB), seed sha256 cbeb959a12a620e9...; no track evolved"
+  },
+  "q_deut": {
+   "change": "h2 = he3 = 3e-5, h1 = 0.75297, he4 = 0.24697 in seed and accreted gas",
+   "why": "the mixture S05 named",
+   "input_check": "seed built before the freeze with a slightly different mixture (h1 0.75294, he4 0.247): R 84.43 Rsun; rebuilt at launch with the mixture stated here"
+  }
+ },
+ "everything_else": "as q0: 1.1025e-3 Msun/yr, cold boundary, mesh, tolerances, retry cap 150, stall guard, stop at 100 Msun, one attempt each",
+ "rule": {
+  "marks": [
+   "cno_over_pp",
+   "share_0.5",
+   "share_0.9",
+   "share_1.0",
+   "fuel_1e-3"
+  ],
+  "shift": "abs(M_run - M_q0) / M_q0 per mark and run, marks as defined in plan.json",
+  "pass": "both runs reach 100 Msun, reach all five marks, and no shift exceeds 0.20",
+  "fail": "any other result: S06 stays open, S02 does not start, report to Peter",
+  "not_gating_but_reported": [
+   "per-step energy error against 1e-3",
+   "central H-1 closure, per interval (the stricter reading) and cumulative",
+   "OP03 windows for both runs, as information on which choice explains the early misses; not blind, no window is rescored"
+  ],
+  "bookkeeping_note": "In q_deut, D burning consumes hydrogen and adds power. Its largest steady power, about 1.4e3 Lsun, is about 1% of L at 20 Msun, so it is not removed from the marks."
+ },
+ "limits": [
+  "one seed change and one composition change, each alone",
+  "same code, boundary and rate: no test of the cold boundary itself",
+  "a small shift does not show the seed is right, only that these marks do not depend on it at this level"
+ ],
+ "acceptance_map": {
+  "windows, tolerances and resolution tests frozen before tuning": "plan.json; 63ae026",
+  "core radius and internal luminosity through early expansion, swelling and contraction": "OP03 windows; results.json",
+  "time and mesh convergence": "converge q passes, f fails; results.json",
+  "boundary assumptions": "OP03 comparison at both rates; the cold boundary is not varied (no shock boundary in scope, narrowing)",
+  "entropy assumptions": "q_entropy, this plan",
+  "central energy and fuel under one consistent definition": "schema v2 and bookkeeping; passes and failures in the report",
+  "reserved phase disclosed": "fiducial 60-100 Msun, same family; opened after e822ba5",
+  "FND-02 and FND-03": "schema v2; 5d7db1d",
+  "bursty trial": "trial 2; plan-trial2.json",
+  "second term of U": "quarter 0.36%; fiducial not filled"
+ },
+ "run_budget": {
+  "s06": 10,
+  "lane": 20,
+  "lane_estimated": 17,
+  "status": "executor default, not chosen by Peter"
+ }
+}

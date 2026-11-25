@@ -31,10 +31,10 @@
    mass_change = 1.1025d-3
    accrete_same_as_surface = .false.
    accrete_given_mass_fractions = .false.
-   accretion_h1 = 0.75294d0
+   accretion_h1 = 0.75297d0
    accretion_h2 = 3d-5
    accretion_he3 = 3d-5
-   accretion_he4 = 0.247d0
+   accretion_he4 = 0.24697d0
    accretion_zfracs = 3
    star_mass_max_limit = 100.0d0
    use_gold2_tolerances = .true.

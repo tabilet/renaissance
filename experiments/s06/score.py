@@ -79,6 +79,18 @@ def converge(base, mesh, dt):
             "u_second_term_fraction": 3*largest if ok else None}
 
 
+def sensitivity(base, runs, finals, limit, stop):
+    """Shift of every U mark from `base` for each run, under plan-sensitivity.json."""
+    out, ok = {}, True
+    for name, m in runs.items():
+        d = {k: None if base[k] is None or m[k] is None else abs(m[k]-base[k])/base[k]
+             for k in U_MARKS}
+        good = finals[name] >= stop and all(v is not None and v <= limit for v in d.values())
+        out[name] = {"shifts": d, "marks_msun": m, "final_mass_msun": finals[name], "pass": good}
+        ok = ok and good
+    return {"limit": limit, "runs": out, "pass": bool(runs) and ok}
+
+
 def interp(rows, mass, column):
     """log10(column) at mass, linear in mass between bracketing rows, else None."""
     for a, b in zip(rows, rows[1:]):
@@ -156,6 +168,8 @@ def main():
     s = sub.add_parser("converge"); s.add_argument("runs", type=Path, nargs=3, metavar=("BASE", "MESH", "DT"))
     s = sub.add_parser("op03"); s.add_argument("case", choices=list(REF["cases"])); s.add_argument("run", type=Path)
     s.add_argument("--reserved", action="store_true")
+    s = sub.add_parser("sensitivity"); s.add_argument("base", type=Path)
+    s.add_argument("runs", type=Path, nargs=2, metavar=("ENTROPY", "DEUT"))
     s = sub.add_parser("trial"); s.add_argument("plan", type=Path); s.add_argument("run", type=Path)
     a = ap.parse_args()
     load = lambda p: read_history(p/"LOGS"/"history.data")
@@ -163,6 +177,10 @@ def main():
         p = a.run/"LOGS"/"history.data"
         out = trial(read_history(p if p.exists() else a.run/"history.data"),
                     json.loads(a.plan.read_text(encoding="utf-8")))
+    elif a.cmd == "sensitivity":
+        rows = {p.name: load(p) for p in a.runs}
+        out = sensitivity(marks(load(a.base)), {n: marks(r) for n, r in rows.items()},
+                          {n: r[-1]["star_mass"] for n, r in rows.items()}, 0.20, 100.0)
     elif a.cmd == "marks":
         rows = load(a.run); out = {"marks": marks(rows), "bookkeeping": bookkeeping(rows)}
     elif a.cmd == "converge":
