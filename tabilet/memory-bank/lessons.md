@@ -51,3 +51,7 @@ Applies when a milestone specification quotes or condenses text another mileston
 ## Say how a bookkeeping rule is applied, and check marks are reachable, before freezing
 
 A plan that says "closure to 10⁻³ of the nuclear term" must say whether that is per interval or cumulative: S06's `q_mesh` passes one and fails the other. A convergence rule that needs every mark must first be checked against what the track can reach: S06's fiducial track never reaches share 0.9 or 1.0 by 100 M☉, so its rule could not pass. Evidence: [S06 report](../../docs/s06-stellar-validation.md).
+
+## Map every acceptance line to a plan item before freezing, and review before recording it
+
+Applies when freezing a plan and when writing a review result. S06's plan had no item for the specification's seed-entropy check, and review iteration 1 did not notice; an "iteration 2: no finding" entry was then written with the fixes it was meant to review. List each acceptance line beside the run or check that meets it before freezing, and record a review only after doing it. Evidence: [status-S06](status-S06.md) review notes.

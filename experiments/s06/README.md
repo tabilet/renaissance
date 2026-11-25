@@ -51,4 +51,4 @@ All six runs ended at 100 M☉ (`star_mass_max_limit`), one attempt each. Copies
 
 The early and swelling misses were expected in the frozen plan: 1 M☉ seed, cold boundary, no deuterium. Nothing was tuned.
 
-Schema version 2 passed `q0`, `q_dt` and `f_dt`. It failed `f0` (largest energy error 3.2 × 10⁻³, above the frozen 10⁻³), and `q_mesh` and `f_mesh` (one interval each where exported transport and MESA's mixing term differ, −3.2 × 10⁻⁸ and −8.0 × 10⁻¹² M☉). No limit was changed; the [report](../../docs/s06-stellar-validation.md) gives what the energy and hydrogen failures are.
+Schema version 2 passed `q0`, `q_dt` and `f_dt`. It failed `f0` (largest energy error 3.2 × 10⁻³, above the frozen 10⁻³), `q_mesh` (one interval, at 40 M☉, where transport and MESA's mixing term differ by 1.2 × 10⁻³ of the nuclear term) and `f_mesh` (three intervals, at 37, 40 and 74 M☉, by 3.6–4.9 × 10⁻³, and also the energy check, 1.6 × 10⁻³). The validator stops at its first error, so its message names only one. No limit was changed; the [report](../../docs/s06-stellar-validation.md) gives what the energy and hydrogen failures are.
