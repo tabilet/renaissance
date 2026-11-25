@@ -1,6 +1,6 @@
 # S06: validating the cold-boundary track
 
-The scored runs have run and the open windows are scored; the reserved window is not open yet. [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
+The scored runs have run and the open windows were committed first, then the reserved window was opened; all scores are in [results.json](results.json) and the [report](../../docs/s06-stellar-validation.md). [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
 
 ## Scoring code
 
@@ -51,4 +51,4 @@ All six runs ended at 100 M☉ (`star_mass_max_limit`), one attempt each. Copies
 
 The early and swelling misses were expected in the frozen plan: 1 M☉ seed, cold boundary, no deuterium. Nothing was tuned.
 
-Schema version 2 passed `q0`, `q_dt` and `f_dt`. It failed `f0` (largest energy error 3.2 × 10⁻³, above the frozen 10⁻³), and `q_mesh` and `f_mesh` (one interval each where exported transport and MESA's mixing term differ, −3.2 × 10⁻⁸ and −8.0 × 10⁻¹² M☉). These are under examination; no limit was changed.
+Schema version 2 passed `q0`, `q_dt` and `f_dt`. It failed `f0` (largest energy error 3.2 × 10⁻³, above the frozen 10⁻³), and `q_mesh` and `f_mesh` (one interval each where exported transport and MESA's mixing term differ, −3.2 × 10⁻⁸ and −8.0 × 10⁻¹² M☉). No limit was changed; the [report](../../docs/s06-stellar-validation.md) gives what the energy and hydrogen failures are.

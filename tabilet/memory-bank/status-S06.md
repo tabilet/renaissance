@@ -117,9 +117,9 @@ Verification: solver runs are class R, counted here under the [verification-atte
 | New schema version and run extras (fixes FND-02, FND-03), tested and built on `yixin` | `[+]` | `5d7db1d`: [validator](../../experiments/s06/validate.py), [exporter](../../experiments/s06/export.py), [inputs](../../experiments/s06/mesa/); 11 S06 tests pass. A 120-model input check on `yixin` wrote the new fields; its seed has S05's recorded hash `bc15c08f…`. A real export (trial 2) passes version 2. |
 | Bursty trial from 1 M☉, unscored; gates the scored runs | `[-]` | One attempt, did not converge: stall guard at 27.177 M☉, 23,092.89 yr, 92.9 yr into burst 24 of about 90; no onset mark reached. [Record](../../experiments/s06/README.md#bursty-trial). Not retried or retuned. Successor: the next row. |
 | Gentler bursty trial 2, unscored; gates the scored runs | `[+]` | [Frozen plan](../../experiments/s06/plan-trial2.json). 1 attempt, passed all five checks: 100.04 M☉ at 89,250 yr, past onset, 45 retries. [Record](../../experiments/s06/README.md#second-bursty-trial). |
-| Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[~]` | Attempts before launch: 0 each. Run limit 8 (two trials used). |
-| Score against the frozen plan; fill the second term of `U` | `[ ]` | |
-| Report, reconcile and review | `[ ]` | |
+| Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[+]` | One attempt each, all six ended at 100 M☉; copies hash-verified. Run limit 8 used in full: 2 trials, 6 scored. |
+| Score against the frozen plan; fill the second term of `U` | `[+]` | [Results](../../experiments/s06/results.json), [report](../../docs/s06-stellar-validation.md). Open windows committed (`e822ba5`) before the reserved window. Quarter rate: convergence passes (0.12%), late window passes. Fiducial: convergence fails (share 0.9 and 1.0 unreached), energy fails in `f0`, reserved window misses at 100 M☉ (−0.291 dex in R). `U` second term: quarter 0.36%; fiducial not filled. |
+| Report, reconcile and review | `[~]` | Report written; milestone review in progress. |
 
 Launch record:
 

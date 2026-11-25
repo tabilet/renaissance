@@ -1,0 +1,572 @@
+{
+ "schema_version": 1,
+ "plan": "experiments/s06/plan.json",
+ "runs": {
+  "q0": {
+   "history_sha256": "4dd957d22b8284a2882ec452ada5aa841b185c50e5dfdf1b2060dbb6451045a6",
+   "schema_v2_pass": true,
+   "schema_v2_errors": [],
+   "max_rel_energy_error": 3.288408976306479e-05,
+   "energy_pass": true,
+   "worst_h1_residual_over_nuclear_cumulative": 1.3372371264062425e-07,
+   "central_h1_cumulative_pass": true,
+   "marks_msun": {
+    "cno_over_pp": 41.33061333187456,
+    "share_0.5": 41.98775056298525,
+    "share_0.9": 42.6854220327808,
+    "share_1.0": 42.900722157989044,
+    "fuel_1e-3": 42.9096733617325,
+    "radius_min": {
+     "mass_msun": 59.0136635524592,
+     "radius_rsun": 3.394920692906877
+    }
+   }
+  },
+  "q_mesh": {
+   "history_sha256": "1de9fa5512ddb78000682629a81b20162daddb8a8dec106d9ba940db2136ce65",
+   "schema_v2_pass": false,
+   "schema_v2_errors": [
+    "intervals[58].central_h1_mixing: transport and MESA's mixing term differ by -3.211e-08 Msun"
+   ],
+   "max_rel_energy_error": 0.00012355704452292774,
+   "energy_pass": true,
+   "worst_h1_residual_over_nuclear_cumulative": 0.000998952707952467,
+   "central_h1_cumulative_pass": true,
+   "marks_msun": {
+    "cno_over_pp": 41.32411774878937,
+    "share_0.5": 41.97154010016538,
+    "share_0.9": 42.674702775717606,
+    "share_1.0": 42.897669663040595,
+    "fuel_1e-3": 42.9134661946429,
+    "radius_min": {
+     "mass_msun": 58.88136935213565,
+     "radius_rsun": 3.3940926556234623
+    }
+   }
+  },
+  "q_dt": {
+   "history_sha256": "2f40aa97d932fc72699d48d239c62e48dd9d0b2da60be11b7d1538428ffb43e3",
+   "schema_v2_pass": true,
+   "schema_v2_errors": [],
+   "max_rel_energy_error": 1.2311118431566325e-05,
+   "energy_pass": true,
+   "worst_h1_residual_over_nuclear_cumulative": 8.989752596764501e-08,
+   "central_h1_cumulative_pass": true,
+   "marks_msun": {
+    "cno_over_pp": 41.33823837665402,
+    "share_0.5": 41.95825934085049,
+    "share_0.9": 42.65879320513359,
+    "share_1.0": 42.84939665735697,
+    "fuel_1e-3": 42.93694683065477,
+    "radius_min": {
+     "mass_msun": 58.83661354221728,
+     "radius_rsun": 3.3792921915064413
+    }
+   }
+  },
+  "f0": {
+   "history_sha256": "7a51a31c9a72a843db4d68331429721ff44061c734950edaa914408dd460e315",
+   "schema_v2_pass": false,
+   "schema_v2_errors": [
+    "max_rel_energy_error: 3.196e-03 exceeds 0.001"
+   ],
+   "max_rel_energy_error": 0.0031960411262819963,
+   "energy_pass": false,
+   "worst_h1_residual_over_nuclear_cumulative": 1.5168653743813376e-06,
+   "central_h1_cumulative_pass": true,
+   "marks_msun": {
+    "cno_over_pp": 77.16192386578244,
+    "share_0.5": 80.83981254222691,
+    "share_0.9": null,
+    "share_1.0": null,
+    "fuel_1e-3": 81.50540946864466,
+    "radius_min": {
+     "mass_msun": 54.40920004780725,
+     "radius_rsun": 13.64038171448871
+    }
+   }
+  },
+  "f_mesh": {
+   "history_sha256": "e09c165e62af539e3c530af3724e744ef7ee99d23f61c8de8a79ddacdc4a10f9",
+   "schema_v2_pass": false,
+   "schema_v2_errors": [
+    "intervals[55].central_h1_mixing: transport and MESA's mixing term differ by -8.030e-12 Msun"
+   ],
+   "max_rel_energy_error": 0.0016058629032595392,
+   "energy_pass": false,
+   "worst_h1_residual_over_nuclear_cumulative": 0.001209409525343164,
+   "central_h1_cumulative_pass": false,
+   "marks_msun": {
+    "cno_over_pp": 77.071058236583,
+    "share_0.5": 80.84393488091982,
+    "share_0.9": null,
+    "share_1.0": null,
+    "fuel_1e-3": 81.55915060459508,
+    "radius_min": {
+     "mass_msun": 54.53149346992589,
+     "radius_rsun": 13.627250568215516
+    }
+   }
+  },
+  "f_dt": {
+   "history_sha256": "a1d62d2bba194c4d89906621e6533f61c84da20914d755af62666db9cf2ef883",
+   "schema_v2_pass": true,
+   "schema_v2_errors": [],
+   "max_rel_energy_error": 0.0007605575215924233,
+   "energy_pass": true,
+   "worst_h1_residual_over_nuclear_cumulative": 1.5999155095576202e-07,
+   "central_h1_cumulative_pass": true,
+   "marks_msun": {
+    "cno_over_pp": 76.98139139097208,
+    "share_0.5": 80.69018204340868,
+    "share_0.9": null,
+    "share_1.0": null,
+    "fuel_1e-3": 81.45724094061201,
+    "radius_min": {
+     "mass_msun": 54.792124914594744,
+     "radius_rsun": 13.52991153252156
+    }
+   }
+  }
+ },
+ "convergence": {
+  "quarter": {
+   "shifts": {
+    "cno_over_pp": {
+     "mesh": 0.00015716154592316668,
+     "dt": 0.00018448903040059022
+    },
+    "share_0.5": {
+     "mesh": 0.0003860760007982184,
+     "dt": 0.000702376806076319
+    },
+    "share_0.9": {
+     "mesh": 0.0002511221994001085,
+     "dt": 0.0006238389215587059
+    },
+    "share_1.0": {
+     "mesh": 7.115253065455181e-05,
+     "dt": 0.0011963784768717891
+    },
+    "fuel_1e-3": {
+     "mesh": 8.839109257311707e-05,
+     "dt": 0.0006356018768157353
+    }
+   },
+   "largest_shift": 0.0011963784768717891,
+   "all_marks_reached": true,
+   "pass": true,
+   "u_second_term_fraction": 0.0035891354306153674
+  },
+  "fiducial": {
+   "shifts": {
+    "cno_over_pp": {
+     "mesh": 0.00117759672967066,
+     "dt": 0.002339657511966473
+    },
+    "share_0.5": {
+     "mesh": 5.0993917022700855e-05,
+     "dt": 0.001850950591208584
+    },
+    "share_0.9": {
+     "mesh": null,
+     "dt": null
+    },
+    "share_1.0": {
+     "mesh": null,
+     "dt": null
+    },
+    "fuel_1e-3": {
+     "mesh": 0.0006593566770692929,
+     "dt": 0.0005909856578437034
+    }
+   },
+   "largest_shift": 0.002339657511966473,
+   "all_marks_reached": false,
+   "pass": false,
+   "u_second_term_fraction": null
+  }
+ },
+ "op03": {
+  "quarter_q0_open_windows": {
+   "early": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 1.0,
+      "quantity": "radius_rsun",
+      "dex": null,
+      "pass": false
+     },
+     {
+      "mass_msun": 1.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": null,
+      "pass": false
+     },
+     {
+      "mass_msun": 2.0,
+      "quantity": "radius_rsun",
+      "dex": -0.15193633092837588,
+      "pass": false
+     },
+     {
+      "mass_msun": 2.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 2.996401810111178,
+      "pass": false
+     },
+     {
+      "mass_msun": 3.0,
+      "quantity": "radius_rsun",
+      "dex": -0.2975598160177526,
+      "pass": false
+     },
+     {
+      "mass_msun": 3.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 2.630014152419967,
+      "pass": false
+     },
+     {
+      "mass_msun": 4.0,
+      "quantity": "radius_rsun",
+      "dex": -0.39905580048171996,
+      "pass": false
+     },
+     {
+      "mass_msun": 4.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.26781307298789225,
+      "pass": false
+     },
+     {
+      "mass_msun": 5.0,
+      "quantity": "radius_rsun",
+      "dex": -0.49521947701744296,
+      "pass": false
+     },
+     {
+      "mass_msun": 5.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -0.5701397490939031,
+      "pass": false
+     }
+    ]
+   },
+   "swelling": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 8.0,
+      "quantity": "radius_rsun",
+      "dex": -0.5342112170955138,
+      "pass": false
+     },
+     {
+      "mass_msun": 8.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.08347846695611905,
+      "pass": true
+     },
+     {
+      "mass_msun": 10.0,
+      "quantity": "radius_rsun",
+      "dex": -0.34181111420237675,
+      "pass": false
+     },
+     {
+      "mass_msun": 10.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.1600336984577746,
+      "pass": false
+     },
+     {
+      "mass_msun": 15.0,
+      "quantity": "radius_rsun",
+      "dex": -0.1984527640236733,
+      "pass": false
+     },
+     {
+      "mass_msun": 15.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.05029474287795299,
+      "pass": true
+     }
+    ]
+   },
+   "contraction": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 20.0,
+      "quantity": "radius_rsun",
+      "dex": -0.10751555729058015,
+      "pass": false
+     },
+     {
+      "mass_msun": 20.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.06255521214330173,
+      "pass": true
+     },
+     {
+      "mass_msun": 30.0,
+      "quantity": "radius_rsun",
+      "dex": -0.04631235202759376,
+      "pass": true
+     },
+     {
+      "mass_msun": 30.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.02081880155500304,
+      "pass": true
+     },
+     {
+      "mass_msun": 40.0,
+      "quantity": "radius_rsun",
+      "dex": -0.012665671797133404,
+      "pass": true
+     },
+     {
+      "mass_msun": 40.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.008915992879331647,
+      "pass": true
+     }
+    ]
+   },
+   "late": {
+    "pass": true,
+    "anchors": [
+     {
+      "mass_msun": 60.0,
+      "quantity": "radius_rsun",
+      "dex": -0.0037557898406939128,
+      "pass": true
+     },
+     {
+      "mass_msun": 60.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -0.0033456906205042714,
+      "pass": true
+     },
+     {
+      "mass_msun": 80.0,
+      "quantity": "radius_rsun",
+      "dex": -0.0047742045827769974,
+      "pass": true
+     },
+     {
+      "mass_msun": 80.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -0.013386255961013838,
+      "pass": true
+     },
+     {
+      "mass_msun": 100.0,
+      "quantity": "radius_rsun",
+      "dex": -0.0026082535397359274,
+      "pass": true
+     },
+     {
+      "mass_msun": 100.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -0.01699829965064925,
+      "pass": true
+     }
+    ]
+   }
+  },
+  "fiducial_f0_all_windows": {
+   "early": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 1.0,
+      "quantity": "radius_rsun",
+      "dex": null,
+      "pass": false
+     },
+     {
+      "mass_msun": 1.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": null,
+      "pass": false
+     },
+     {
+      "mass_msun": 2.0,
+      "quantity": "radius_rsun",
+      "dex": -0.24334963716140612,
+      "pass": false
+     },
+     {
+      "mass_msun": 2.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 3.144031018598236,
+      "pass": false
+     },
+     {
+      "mass_msun": 3.0,
+      "quantity": "radius_rsun",
+      "dex": -0.3928355600841029,
+      "pass": false
+     },
+     {
+      "mass_msun": 3.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 2.7432181194818597,
+      "pass": false
+     },
+     {
+      "mass_msun": 4.0,
+      "quantity": "radius_rsun",
+      "dex": -0.4869275193721556,
+      "pass": false
+     },
+     {
+      "mass_msun": 4.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 2.474873624158306,
+      "pass": false
+     },
+     {
+      "mass_msun": 5.0,
+      "quantity": "radius_rsun",
+      "dex": -0.5547177625516471,
+      "pass": false
+     },
+     {
+      "mass_msun": 5.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 2.0607838988531744,
+      "pass": false
+     }
+    ]
+   },
+   "swelling": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 8.0,
+      "quantity": "radius_rsun",
+      "dex": -0.7245616760061251,
+      "pass": false
+     },
+     {
+      "mass_msun": 8.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -1.0706648075412786,
+      "pass": false
+     },
+     {
+      "mass_msun": 10.0,
+      "quantity": "radius_rsun",
+      "dex": -0.9196094893362508,
+      "pass": false
+     },
+     {
+      "mass_msun": 10.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -1.4460847459228332,
+      "pass": false
+     },
+     {
+      "mass_msun": 15.0,
+      "quantity": "radius_rsun",
+      "dex": -0.48116183335604856,
+      "pass": false
+     },
+     {
+      "mass_msun": 15.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.25285089663205973,
+      "pass": false
+     }
+    ]
+   },
+   "contraction": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 20.0,
+      "quantity": "radius_rsun",
+      "dex": -0.30051076495566376,
+      "pass": false
+     },
+     {
+      "mass_msun": 20.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.23434440222239772,
+      "pass": false
+     },
+     {
+      "mass_msun": 30.0,
+      "quantity": "radius_rsun",
+      "dex": -0.13093497167123003,
+      "pass": false
+     },
+     {
+      "mass_msun": 30.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.13413406800139782,
+      "pass": false
+     },
+     {
+      "mass_msun": 40.0,
+      "quantity": "radius_rsun",
+      "dex": -0.02871965580341218,
+      "pass": true
+     },
+     {
+      "mass_msun": 40.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.11222969825068585,
+      "pass": false
+     }
+    ]
+   },
+   "late": {
+    "pass": false,
+    "anchors": [
+     {
+      "mass_msun": 60.0,
+      "quantity": "radius_rsun",
+      "dex": 0.09242718668488559,
+      "pass": true
+     },
+     {
+      "mass_msun": 60.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": 0.044097238079622514,
+      "pass": true
+     },
+     {
+      "mass_msun": 80.0,
+      "quantity": "radius_rsun",
+      "dex": 0.03666979576606977,
+      "pass": true
+     },
+     {
+      "mass_msun": 80.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -0.011883034567807371,
+      "pass": true
+     },
+     {
+      "mass_msun": 100.0,
+      "quantity": "radius_rsun",
+      "dex": -0.2906987578202025,
+      "pass": false
+     },
+     {
+      "mass_msun": 100.0,
+      "quantity": "L_intrinsic_lsun",
+      "dex": -0.012270009983036623,
+      "pass": true
+     }
+    ]
+   }
+  }
+ }
+}
