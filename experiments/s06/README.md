@@ -1,6 +1,6 @@
 # S06: validating the cold-boundary track
 
-The scored runs have not been run; both bursty trials have (below). [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
+The scored runs have run and the open windows are scored; the reserved window is not open yet. [plan.json](plan.json) was frozen before any run; the commit that adds it is the freeze. It fixes the runs, marks, convergence rule, windows, tolerances, the reserved phase and the trial history. Quarter-rate results from [S05](../../docs/s05-stellar-engine.md) were known when it was written, so that rate is not blind. Later parts record inputs, commands and results.
 
 ## Scoring code
 
@@ -35,3 +35,20 @@ Unscored; `score.py trial plan-trial2.json`, 2026-11-24. Ran on `yixin` from `in
 **What it shows:** a bursty history of this amplitude runs through to 100 M☉. **What it does not show:** that burst accretion changes onset. Its marks are printed by the checker but are not compared with a smooth run; S03 compares, under its own rules. Its numerical shift is unknown: the mesh and timestep tests in the plan are for the smooth runs.
 
 A schema version 2 export of this run passes `validate.py` (119 snapshots; not authenticated, no ignition verdict). This closes FND-02 and FND-03's remaining condition.
+
+## Scored runs: open windows
+
+All six runs ended at 100 M☉ (`star_mass_max_limit`), one attempt each. Copies in `~/mesa-runs/s06/<run>/` match `yixin` by SHA-256; history hash starts: `q0` `4dd957d2`, `q_mesh` `1de9fa55`, `q_dt` `2f40aa97`, `f0` `7a51a31c`, `f_mesh` `e09c165e`, `f_dt` `a1d62d2b`.
+
+[open-windows.json](open-windows.json) was committed before the reserved fiducial 60–100 M☉ window was opened. Tolerance 0.1 dex in R and L.
+
+| Window | Quarter rate (`q0`, not blind) | Fiducial (`f0`) |
+|---|---|---|
+| Early 1–5 M☉ | miss | miss |
+| Swelling 8–15 M☉ | miss | miss |
+| Contraction 20–40 M☉ | miss (20 M☉ radius −0.108; passes at 30 and 40) | miss (passes only radius at 40) |
+| Late 60–100 M☉ | pass (largest 0.017 dex) | reserved |
+
+The early and swelling misses were expected in the frozen plan: 1 M☉ seed, cold boundary, no deuterium. Nothing was tuned.
+
+Schema version 2 passed `q0`, `q_dt` and `f_dt`. It failed `f0` (largest energy error 3.2 × 10⁻³, above the frozen 10⁻³), and `q_mesh` and `f_mesh` (one interval each where exported transport and MESA's mixing term differ, −3.2 × 10⁻⁸ and −8.0 × 10⁻¹² M☉). These are under examination; no limit was changed.

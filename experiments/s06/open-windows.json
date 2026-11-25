@@ -1,0 +1,358 @@
+{
+ "schema_version": 1,
+ "plan": "experiments/s06/plan.json",
+ "scored": "2026-11-24, open windows only; the fiducial 60-100 Msun window was not opened",
+ "note": "dex = log10(model/reference) at the anchor mass; null = the track does not bracket the anchor (seed at 1 Msun), counted as a miss",
+ "runs": {
+  "q0": {
+   "case": "quarter_fiducial",
+   "history_sha256": "4dd957d22b8284a2882ec452ada5aa841b185c50e5dfdf1b2060dbb6451045a6",
+   "windows": {
+    "early": {
+     "pass": false,
+     "anchors": [
+      {
+       "mass_msun": 1.0,
+       "quantity": "radius_rsun",
+       "dex": null,
+       "pass": false
+      },
+      {
+       "mass_msun": 1.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": null,
+       "pass": false
+      },
+      {
+       "mass_msun": 2.0,
+       "quantity": "radius_rsun",
+       "dex": -0.15193633092837588,
+       "pass": false
+      },
+      {
+       "mass_msun": 2.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 2.996401810111178,
+       "pass": false
+      },
+      {
+       "mass_msun": 3.0,
+       "quantity": "radius_rsun",
+       "dex": -0.2975598160177526,
+       "pass": false
+      },
+      {
+       "mass_msun": 3.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 2.630014152419967,
+       "pass": false
+      },
+      {
+       "mass_msun": 4.0,
+       "quantity": "radius_rsun",
+       "dex": -0.39905580048171996,
+       "pass": false
+      },
+      {
+       "mass_msun": 4.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.26781307298789225,
+       "pass": false
+      },
+      {
+       "mass_msun": 5.0,
+       "quantity": "radius_rsun",
+       "dex": -0.49521947701744296,
+       "pass": false
+      },
+      {
+       "mass_msun": 5.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": -0.5701397490939031,
+       "pass": false
+      }
+     ]
+    },
+    "swelling": {
+     "pass": false,
+     "anchors": [
+      {
+       "mass_msun": 8.0,
+       "quantity": "radius_rsun",
+       "dex": -0.5342112170955138,
+       "pass": false
+      },
+      {
+       "mass_msun": 8.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.08347846695611905,
+       "pass": true
+      },
+      {
+       "mass_msun": 10.0,
+       "quantity": "radius_rsun",
+       "dex": -0.34181111420237675,
+       "pass": false
+      },
+      {
+       "mass_msun": 10.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.1600336984577746,
+       "pass": false
+      },
+      {
+       "mass_msun": 15.0,
+       "quantity": "radius_rsun",
+       "dex": -0.1984527640236733,
+       "pass": false
+      },
+      {
+       "mass_msun": 15.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.05029474287795299,
+       "pass": true
+      }
+     ]
+    },
+    "contraction": {
+     "pass": false,
+     "anchors": [
+      {
+       "mass_msun": 20.0,
+       "quantity": "radius_rsun",
+       "dex": -0.10751555729058015,
+       "pass": false
+      },
+      {
+       "mass_msun": 20.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.06255521214330173,
+       "pass": true
+      },
+      {
+       "mass_msun": 30.0,
+       "quantity": "radius_rsun",
+       "dex": -0.04631235202759376,
+       "pass": true
+      },
+      {
+       "mass_msun": 30.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.02081880155500304,
+       "pass": true
+      },
+      {
+       "mass_msun": 40.0,
+       "quantity": "radius_rsun",
+       "dex": -0.012665671797133404,
+       "pass": true
+      },
+      {
+       "mass_msun": 40.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.008915992879331647,
+       "pass": true
+      }
+     ]
+    },
+    "late": {
+     "pass": true,
+     "anchors": [
+      {
+       "mass_msun": 60.0,
+       "quantity": "radius_rsun",
+       "dex": -0.0037557898406939128,
+       "pass": true
+      },
+      {
+       "mass_msun": 60.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": -0.0033456906205042714,
+       "pass": true
+      },
+      {
+       "mass_msun": 80.0,
+       "quantity": "radius_rsun",
+       "dex": -0.0047742045827769974,
+       "pass": true
+      },
+      {
+       "mass_msun": 80.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": -0.013386255961013838,
+       "pass": true
+      },
+      {
+       "mass_msun": 100.0,
+       "quantity": "radius_rsun",
+       "dex": -0.0026082535397359274,
+       "pass": true
+      },
+      {
+       "mass_msun": 100.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": -0.01699829965064925,
+       "pass": true
+      }
+     ]
+    }
+   }
+  },
+  "f0": {
+   "case": "fiducial",
+   "history_sha256": "7a51a31c9a72a843db4d68331429721ff44061c734950edaa914408dd460e315",
+   "windows": {
+    "early": {
+     "pass": false,
+     "anchors": [
+      {
+       "mass_msun": 1.0,
+       "quantity": "radius_rsun",
+       "dex": null,
+       "pass": false
+      },
+      {
+       "mass_msun": 1.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": null,
+       "pass": false
+      },
+      {
+       "mass_msun": 2.0,
+       "quantity": "radius_rsun",
+       "dex": -0.24334963716140612,
+       "pass": false
+      },
+      {
+       "mass_msun": 2.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 3.144031018598236,
+       "pass": false
+      },
+      {
+       "mass_msun": 3.0,
+       "quantity": "radius_rsun",
+       "dex": -0.3928355600841029,
+       "pass": false
+      },
+      {
+       "mass_msun": 3.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 2.7432181194818597,
+       "pass": false
+      },
+      {
+       "mass_msun": 4.0,
+       "quantity": "radius_rsun",
+       "dex": -0.4869275193721556,
+       "pass": false
+      },
+      {
+       "mass_msun": 4.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 2.474873624158306,
+       "pass": false
+      },
+      {
+       "mass_msun": 5.0,
+       "quantity": "radius_rsun",
+       "dex": -0.5547177625516471,
+       "pass": false
+      },
+      {
+       "mass_msun": 5.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 2.0607838988531744,
+       "pass": false
+      }
+     ]
+    },
+    "swelling": {
+     "pass": false,
+     "anchors": [
+      {
+       "mass_msun": 8.0,
+       "quantity": "radius_rsun",
+       "dex": -0.7245616760061251,
+       "pass": false
+      },
+      {
+       "mass_msun": 8.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": -1.0706648075412786,
+       "pass": false
+      },
+      {
+       "mass_msun": 10.0,
+       "quantity": "radius_rsun",
+       "dex": -0.9196094893362508,
+       "pass": false
+      },
+      {
+       "mass_msun": 10.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": -1.4460847459228332,
+       "pass": false
+      },
+      {
+       "mass_msun": 15.0,
+       "quantity": "radius_rsun",
+       "dex": -0.48116183335604856,
+       "pass": false
+      },
+      {
+       "mass_msun": 15.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.25285089663205973,
+       "pass": false
+      }
+     ]
+    },
+    "contraction": {
+     "pass": false,
+     "anchors": [
+      {
+       "mass_msun": 20.0,
+       "quantity": "radius_rsun",
+       "dex": -0.30051076495566376,
+       "pass": false
+      },
+      {
+       "mass_msun": 20.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.23434440222239772,
+       "pass": false
+      },
+      {
+       "mass_msun": 30.0,
+       "quantity": "radius_rsun",
+       "dex": -0.13093497167123003,
+       "pass": false
+      },
+      {
+       "mass_msun": 30.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.13413406800139782,
+       "pass": false
+      },
+      {
+       "mass_msun": 40.0,
+       "quantity": "radius_rsun",
+       "dex": -0.02871965580341218,
+       "pass": true
+      },
+      {
+       "mass_msun": 40.0,
+       "quantity": "L_intrinsic_lsun",
+       "dex": 0.11222969825068585,
+       "pass": false
+      }
+     ]
+    },
+    "late": {
+     "status": "reserved, not opened"
+    }
+   }
+  }
+ }
+}
