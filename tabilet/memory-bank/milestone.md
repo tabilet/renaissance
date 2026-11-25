@@ -274,9 +274,10 @@ Retired milestones: [history index](../docs/history/index.md).
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
 | S06 | [status-S06.md](status-S06.md) | Validate the cold-boundary stellar track at two rates; bursty trial. |
+| S02 | [status-S02.md](status-S02.md) | Onset rule and negative controls on S06's quarter-rate tracks. |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification)
-and S02, S03 and S04 (see [stellar-milestones.md](stellar-milestones.md)).
+and S03 and S04 (see [stellar-milestones.md](stellar-milestones.md)).
 Their IDs are reserved. Create each status file through an approved planning
 change before work on it starts. M15 is a legacy pointer and gets no status file.
 
