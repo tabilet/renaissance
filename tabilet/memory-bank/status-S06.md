@@ -109,7 +109,7 @@ markers or permits reuse of this milestone ID.
 
 **Disposition:** In progress. The first bursty trial did not converge (2026-11-24) and was reported; Peter then chose option 1 on 2026-11-24 ("1 please"): one gentler trial, same mean rate, burst below about 4 × 10⁻³ M☉/yr, in a new frozen plan. If it fails too, the executor's recommendation is to park C4. Planned and started by Peter's request on 2026-11-24: "proceed with S06. note that we can send to yixin to run jobs". That followed the executor's recommendation to approve Part 5.1 of the [claims table](../../docs/literature/s-lane-claims-table.md#51-proposed-text). It is read as approving 5.1's S06 text and execution on `yixin`. The S02 and S03 texts of 5.1 are not applied by it. Two defaults remain the executor's, not Peter's: 20 runs across S06, S02 and S03 (estimated 18, seven of them in S06) and no hot boundary. Commits follow S07's approval ("commit with splits"); pushes stay Peter's.
 
-Verification: solver runs are class R, counted here under the [verification-attempt gate](milestone.md#verification-attempt-gate). Limit: seven runs (six scored, one trial). A run that fails to start because of an inlist or build mistake is recorded; a new physics run counts. Load on `yixin`: at most three runs at two threads, `nice`; no other change to that host. Runs use `~/mesa-runs/s06/` there and are copied to `~/mesa-runs/s06/` here.
+Verification: solver runs are class R, counted here under the [verification-attempt gate](milestone.md#verification-attempt-gate). Limit: eight runs (six scored, two trials; Peter's option 1 added the second). A run that fails to start because of an inlist or build mistake is recorded; a new physics run counts. Load on `yixin`: at most three runs at two threads, `nice`; no other change to that host. Runs use `~/mesa-runs/s06/` there and are copied to `~/mesa-runs/s06/` here.
 
 | Item | State | Evidence |
 |---|---|---|
@@ -119,7 +119,7 @@ Verification: solver runs are class R, counted here under the [verification-atte
 | Gentler bursty trial 2, unscored; gates the scored runs | `[+]` | [Frozen plan](../../experiments/s06/plan-trial2.json). 1 attempt, passed all five checks: 100.04 M☉ at 89,250 yr, past onset, 45 retries. [Record](../../experiments/s06/README.md#second-bursty-trial). |
 | Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[+]` | One attempt each, all six ended at 100 M☉; copies hash-verified. Run limit 8 used in full: 2 trials, 6 scored. |
 | Score against the frozen plan; fill the second term of `U` | `[+]` | [Results](../../experiments/s06/results.json), [report](../../docs/s06-stellar-validation.md). Open windows committed (`e822ba5`) before the reserved window. Quarter rate: convergence passes (0.12%), late window passes. Fiducial: convergence fails (share 0.9 and 1.0 unreached), energy fails in `f0`, reserved window misses at 100 M☉ (−0.291 dex in R). `U` second term: quarter 0.36%; fiducial not filled. |
-| Report, reconcile and review | `[~]` | Report written; milestone review in progress. |
+| Report, reconcile and review | `[!]` | Review: iterations 1 and 2 done, no blocking finding open (below). Regression: 16 suites, 204 tests pass. Blocker: the S02 gate ruling and the S02 and S03 wording (5.1) are Peter's; not retired until then. |
 
 Launch record:
 
@@ -128,5 +128,13 @@ Launch record:
 
 - 2026-11-24 10:57–12:27: the trial, 1 attempt of the 7-run limit. The six scored runs have 0 attempts (three early stops above are not counted as attempts; they reached no track).
 - Regression after the trial: 16 suites, 202 tests pass (code revision `91030a5`).
+
+Review iteration 1 (2026-11-24, reviewed state `1a50257`): independent NumPy recomputation agrees with `score.py` for every mark of all six runs and all 28 anchors per case; both plans unchanged since their freeze commits; the scorer, validator, exporter and inputs unchanged since `190cee6`, before any scored run; all runs share one `run_star_extras.f90`. Findings, none blocking:
+- P2: the report did not give the accumulated energy error, which bears on how to read the per-step failure. Fixed.
+- P2: the status limit still said seven runs. Fixed.
+- P2: the plan does not say whether the hydrogen check is per interval or cumulative, so `q_mesh` passes one reading and fails the other. Not changed after scoring; the report uses the stricter reading and says so. Lesson recorded.
+- Lower: plan shorthand "fuel_1e-3" and "share_1.0" can be unreachable at the fiducial rate by 100 M☉, so its convergence test could not pass by design. Recorded as a lesson; no rule changed.
+
+Review iteration 2 (2026-11-24): the two fixes and the lessons; no finding.
 
 [Specification](stellar-milestones.md#s06---validate-the-stellar-track-against-the-benchmark).

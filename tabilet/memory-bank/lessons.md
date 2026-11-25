@@ -43,3 +43,11 @@ need no journal entry or separate archive run.
 ## Before recording a literature field as missing, try a second route
 
 **When:** recording "no arXiv version", "no DOI" or "value not read" for a paper that bears on a decision. **Lesson:** look it up by author as well as title, and read an outlier's own tables before deciding that others contradict it. **Why:** S07 scored a candidate with Ogata 2009 unread; the paper was on arXiv, and its 10⁸ K rate was larger than the factor the decision turned on. The result held only because it is not used. **Evidence:** [claims table 4.5](../../docs/literature/s-lane-claims-table.md#45-counterexample-pass), [retired S07 record](../docs/history/status-S07.md).
+
+## Copy approved wording before acting on it
+
+Applies when a milestone specification quotes or condenses text another milestone proposed. S06's planning commit dropped the word "First" from the approved text, and the run queue then started the scored runs ahead of the trial that text put first. Restore the quote verbatim in the specification, and read the order words before launching. Evidence: [status-S06](status-S06.md) launch record.
+
+## Say how a bookkeeping rule is applied, and check marks are reachable, before freezing
+
+A plan that says "closure to 10⁻³ of the nuclear term" must say whether that is per interval or cumulative: S06's `q_mesh` passes one and fails the other. A convergence rule that needs every mark must first be checked against what the track can reach: S06's fiducial track never reaches share 0.9 or 1.0 by 100 M☉, so its rule could not pass. Evidence: [S06 report](../../docs/s06-stellar-validation.md).
