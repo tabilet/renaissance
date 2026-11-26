@@ -43,7 +43,7 @@ export OPENBLAS_NUM_THREADS=1
 python -m unittest discover -s experiments/<id>
 
 # Full regression
-for d in tests experiments/m0[3-9] experiments/m1[0-4] experiments/s01 experiments/s02 experiments/s03 experiments/s05 experiments/s06; do
+for d in tests experiments/m0[3-9] experiments/m1[0-4] experiments/m17 experiments/s01 experiments/s02 experiments/s03 experiments/s05 experiments/s06; do
   python -m unittest discover -s "$d" || exit 1
 done
 
