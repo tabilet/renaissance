@@ -114,12 +114,12 @@ Solver runs are class R; attempts are counted here. Limit: two runs, one attempt
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the pairing, matching interval, burst statement, onset measure, `U`, the definitional spread and the verdict rule; map each acceptance line to a check | `[+]` | [Plan](../../experiments/s03/plan.json), frozen 2026-11-26 before the S02 classifier was applied to any bursty track and before `b_mesh` and `b_dt`. D is S02's onset-type reading (6.4%), with the 120% reading reported beside it. [compare.py](../../experiments/s03/compare.py); 16 tests on invented tracks pass. |
-| Run the bursty numerical variants `b_mesh` and `b_dt` on `yixin` | `[~]` | Inputs `4d9b5bb`; built on `yixin` with inputs matching the repo by SHA-256 (history columns `6d39eb5a…`, as `trial2`). Attempt 1 of 1 each, launched 2026-11-26 15:11:51 UTC, 2 threads, `nice` 10. |
+| Run the bursty numerical variants `b_mesh` and `b_dt` on `yixin` | `[+]` | Inputs `4d9b5bb`; built on `yixin` with inputs matching the repo by SHA-256 (history columns `6d39eb5a…`, as `trial2`); seed `bc15c08f…` in both, as `trial2`. Attempt 1 of 1 each, launched 2026-11-26 15:11:51 UTC, 2 threads, `nice` 10. **Both reached 100 M☉** (`star_mass_max_limit`): `b_mesh` 10,559 models, 89,250 yr, 43 retries, ended 20:41 UTC; `b_dt` 21,454 models, 89,241 yr, 18 retries, ended 21:19 UTC. Copies in `~/mesa-runs/s03/` match `yixin` by SHA-256: history `002f163a…` and `d1fc4be0…`. Runs used: 2 of 2 (lane 15 of 20). |
 | Apply the comparison to `q0`, `q_mesh`, `q_dt`, `trial2`, `b_mesh`, `b_dt` | `[ ]` | |
 | Report, reconcile and review | `[ ]` | |
 
 Launch record:
 
-- 2026-11-26 15:11 UTC: both launched; no look at scored quantities. Progress checks show only model, age, mass, step and retries.
+- 2026-11-26 15:11 UTC: both launched. Progress checks (15:15 and 21:19 UTC) and the closing read printed only model, age, mass, step and retries; no scored quantity was looked at before the comparison.
 
 [Specification](stellar-milestones.md#s03---test-dependence-on-the-accretion-history).
