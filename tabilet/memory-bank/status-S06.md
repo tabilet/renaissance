@@ -120,7 +120,7 @@ Verification: solver runs are class R, counted here under the [verification-atte
 | Six scored runs: quarter and fiducial rates, each with a mesh and a timestep test | `[+]` | One attempt each, all six ended at 100 M☉; copies hash-verified. Run limit 8 used in full: 2 trials, 6 scored. |
 | Score against the frozen plan; fill the second term of `U` | `[+]` | [Results](../../experiments/s06/results.json), [report](../../docs/s06-stellar-validation.md). Open windows committed (`e822ba5`) before the reserved window. Quarter rate: convergence passes (0.12%), late window passes. Fiducial: convergence fails (share 0.9 and 1.0 unreached), energy fails in `f0`, reserved window misses at 100 M☉ (−0.291 dex in R). `U` second term: quarter 0.36%; fiducial not filled. |
 | Seed-entropy and deuterium sensitivity runs at the quarter rate (P1 repair) | `[+]` | Approved by Peter, 2026-11-24 ("go"), after the recommendation to run both under a new frozen plan and close S06 only if neither moves an onset mark by more than 20%. Run limit 8 → 10, used in full (2 trials, 6 scored, 2 sensitivity). [Frozen plan](../../experiments/s06/plan-sensitivity.json) (`a328cbd`). 1 attempt each, both to 100 M☉; copies hash-verified. **Rule passes:** largest shift 2.5% (`q_entropy`, earlier) and 3.4% (`q_deut`, later). Not gating: `q_entropy` energy 1.4 × 10⁻³ (four steps at 7.46 M☉); `q_deut` one H-1 interval at 1.95 × 10⁻³. [Results](../../experiments/s06/sensitivity-results.json), [record](../../experiments/s06/README.md#sensitivity-runs-seed-entropy-and-deuterium). |
-| Report, reconcile and review | `[ ]` | Review iteration 2's P1 (no seed-entropy check) is repaired by the row above; iteration 3 is next. S02 gate ruled on 2026-11-24 ("1 & 2 yes"): quarter rate only. Regression: 16 suites, 204 tests pass at `790a309`. Not retired. |
+| Report, reconcile and review | `[+]` | Review iteration 3 passed (below): iteration 2's P1 is repaired by the row above, and no P1 remains. S02 gate ruled on 2026-11-24 ("1 & 2 yes"): quarter rate only; the sensitivity runs passed afterwards, so the ruling stands. Regression: 16 suites, 206 tests pass. S02 gate ruled on 2026-11-24 ("1 & 2 yes"): quarter rate only. Regression: 16 suites, 204 tests pass at `790a309`. Not retired. |
 
 Launch record:
 
@@ -129,6 +129,7 @@ Launch record:
 
 - 2026-11-24 10:57–12:27: the trial, 1 attempt of the 7-run limit. The six scored runs have 0 attempts (three early stops above are not counted as attempts; they reached no track).
 - Regression after the trial: 16 suites, 202 tests pass (code revision `91030a5`).
+- 2026-11-25 07:28 UTC: `q_entropy` and `q_deut`, 1 attempt each, two at once. While checking `q_deut`'s pace, the executor printed its `run.log` lines near 54 M☉, which show radius and central hydrogen (they suggest the fuel mark had passed). This was disclosed to Peter at the time. Nothing was changed after it, and the gate is the frozen mechanical rule. Progress checks of `q_entropy` showed only model, mass, age, step and retries.
 
 Review iteration 1 (2026-11-24, reviewed state `1a50257`): independent NumPy recomputation agrees with `score.py` for every mark of all six runs and all 28 anchors per case; both plans unchanged since their freeze commits; the scorer, validator, exporter and inputs unchanged since `190cee6`, before any scored run; all runs share one `run_star_extras.f90`. Findings, none blocking:
 - P2: the report did not give the accumulated energy error, which bears on how to read the per-step failure. Fixed.
@@ -142,6 +143,15 @@ Review iteration 2 (done 2026-11-24, reviewed state `790a309`; acceptance fideli
 - **P1, open:** "a check of the boundary/entropy assumptions" is only partly met. Seed entropy was never varied, and S05's deferred deuterium run was left out of the frozen plan without saying so. Repair (new runs, beyond the eight-run limit) or an owner disposition is Peter's.
 - P2: the report and README understated `f_mesh`'s hydrogen failures (three intervals, up to 4.9 × 10⁻³, not one). Fixed.
 
-Review iteration 3 is due after the P1's disposition and covers these fixes. The gate has **not** passed.
+Review iteration 3 (2026-11-26, reviewed state `11b3567`; covers `986487d` and the sensitivity work; acceptance re-read line by line against the specification and 5.1):
+- Independent NumPy recomputation agrees with `score.py sensitivity` on all five marks of both runs (to 10⁻⁶ M☉) and on all 28 quarter-case anchors of each. Masses rise monotonically; both runs end at 100 M☉.
+- `plan-sensitivity.json`, `plan.json`, `plan-trial2.json`, `score.py`, `validate.py`, `export.py`, the inputs, `results.json` and `open-windows.json` are unchanged since `a328cbd`, the freeze. The run inlists, seed inlists and extras on `yixin` match the committed files by SHA-256.
+- Acceptance map: freeze before tuning (`63ae026`, `a328cbd`); core radius and internal luminosity through the three phases (OP03 windows; misses limit the domain); time and mesh convergence (quarter passes, fiducial fails, reported); boundary and entropy assumptions (entropy: `q_entropy`; boundary: the OP03 comparison limits the domain, as 5.1 says; the cold boundary is not varied); central energy and fuel under one definition (schema version 2 and bookkeeping; failures reported); fiducial for development and quarter not blind (disclosed); reserved phase from the same family (disclosed); FND-02 and FND-03 (`5d7db1d`); bursty trial first (trial 1 reported, Peter chose trial 2, which passed); second term of `U` (quarter 0.36%). The fiducial term is not filled because its convergence fails. S02 and S03 are limited to the quarter rate, so nothing downstream reads it. This is disclosed, not hidden.
+- P2: the mid-run look at `q_deut` near 54 M☉ had been disclosed to Peter but not recorded. Fixed in the launch record.
+- P3: report "20–30 times" corrected to 17–29 times. README launch time corrected (seeds at 07:28 UTC; wall clock is for the track). Fixed.
+- Lower: `sensitivity-results.json` omits the seed-inlist hashes; the README table has them. Not changed.
+- Run cost with deuterium (about 26 h) recorded in `tech-stack.md` for S02 and S03 budgets.
+
+The gate passed at iteration 3 of 10.
 
 [Specification](stellar-milestones.md#s06---validate-the-stellar-track-against-the-benchmark).

@@ -61,7 +61,7 @@ Frozen in [plan-sensitivity.json](plan-sensitivity.json) (`a328cbd`) before eith
 python3 experiments/s06/score.py sensitivity ~/mesa-runs/s06/q0 ~/mesa-runs/s06/q_entropy ~/mesa-runs/s06/q_deut
 ```
 
-Each run was one attempt on `yixin` (2 threads, `nice`), launched 2026-11-25 07:30 UTC. Each was stopped by `star_mass_max_limit`. The copies in `~/mesa-runs/s06/<run>/` match `yixin` by SHA-256.
+Each run was one attempt on `yixin` (2 threads, `nice`). Both seeds started at 2026-11-25 07:28 UTC; the wall clock below is for the track after the seed. Each was stopped by `star_mass_max_limit`. The copies in `~/mesa-runs/s06/<run>/` match `yixin` by SHA-256.
 
 | Run | Inlist, seed inlist, seed | Models, retries | Wall clock | History hash |
 |---|---|---|---|---|

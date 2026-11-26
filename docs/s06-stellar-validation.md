@@ -32,7 +32,7 @@ Largest shifts where a mark exists at both rates: quarter 0.12%, fiducial 0.23%.
 
 The specification asks for "a check of the boundary/entropy assumptions", and S05 deferred a deuterium run to S06. The first frozen plan had neither. Two quarter-rate runs were added under a [second frozen plan](../experiments/s06/plan-sensitivity.json), each changing one thing from `q0`. `q_entropy` uses a lower-entropy seed: 25.8 R☉ against 84.4 R☉, close to OP03's 26.7 R☉ at 1 M☉. `q_deut` adds D and He-3 at 3 × 10⁻⁵ in the seed and in the accreted gas. The rule fixed before either run: S06 closes only if both reach 100 M☉ and all five onset marks, and no mark moves by more than 20%. Numbers: [sensitivity-results.json](../experiments/s06/sensitivity-results.json).
 
-**Result: pass.** The lower-entropy seed moves every mark 2.0–2.5% earlier (CNO over pp at 40.5 M☉, fuel 10⁻³ at 41.8 M☉). Deuterium moves every mark 3.0–3.4% later (42.6 and 44.4 M☉). Both shifts are about 20–30 times the numerical shift (0.12%) and well inside the 20% first term of `U`.
+**Result: pass.** The lower-entropy seed moves every mark 2.0–2.5% earlier (CNO over pp at 40.5 M☉, fuel 10⁻³ at 41.8 M☉). Deuterium moves every mark 3.0–3.4% later (42.6 and 44.4 M☉). The shifts are 17–29 times the largest numerical shift (0.12%) and well inside the 20% first term of `U`.
 
 What it says, and does not:
 
