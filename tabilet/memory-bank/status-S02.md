@@ -115,7 +115,7 @@ Solver runs are class R; attempts are counted here. Limit: three control runs, o
 |---|---|---|
 | Freeze the onset rule, persistence window, share and fuel thresholds, sensitivity ranges, sampling and negative controls; map each acceptance line to a check | `[+]` | [Plan](../../experiments/s02/plan.json), frozen 2026-11-26 before any track was classified or any control run; acceptance map inside. [Classifier](../../experiments/s02/classify.py); 19 tests on invented tracks pass. Not blind (S06 marks known). |
 | Run the negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power | `[+]` | Inputs `4372e95`. 1 attempt each, all reached their designed phase; copies hash-verified. **All pass:** baseline verdicts none, none and transient (`cC`, deuterium burning at share 0.83 for 0.09 thermal times); no pair of the grid calls any control sustained. Runs used: 3 of 3 (lane 13 of 20). [Results](../../experiments/s02/control-results.json), [record](../../experiments/s02/README.md#control-results). |
-| Apply the classifier; report every published mark on each quarter-rate track and the definitional spread | `[ ]` | |
+| Apply the classifier; report every published mark on each quarter-rate track and the definitional spread | `[+]` | Applied 2026-11-26 after the controls; histories match S06 hashes. **Sustained on all three:** onset 42.49–42.51 M☉ (numerical spread 0.04%), confirmed 89.1–89.2 M☉; deadline-limited at two thermal times. Definitional spread by the plan 7.9–59.0 M☉ (120%); onset-type marks only (added reading) 41.3–44.0 M☉ (6.4%). [Results](../../experiments/s02/results.json), [record](../../experiments/s02/README.md#quarter-rate-tracks). |
 | Report, reconcile and review | `[ ]` | |
 
 Launch record:

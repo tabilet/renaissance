@@ -1,0 +1,530 @@
+{
+ "schema_version": 1,
+ "plan": "experiments/s02/plan.json",
+ "plan_frozen_in": "1aa2324",
+ "command": "python3 experiments/s02/classify.py ~/mesa-runs/s06/<run>",
+ "blindness": "not blind: S06 marks known",
+ "tracks": {
+  "q0": {
+   "history_sha256": "4dd957d22b8284a2882ec452ada5aa841b185c50e5dfdf1b2060dbb6451045a6",
+   "baseline": {
+    "verdict": "sustained",
+    "onset_mass_msun": 42.508595905340414,
+    "confirm_mass_msun": 89.12461057467223,
+    "qualifiers": []
+   },
+   "episodes": [
+    {
+     "tag": "sustained",
+     "start_mass_msun": 42.508595905340414,
+     "end_mass_msun": 100.01395755689092,
+     "start_age_yr": 37649.520095546955,
+     "thermal_times": 1.2016690953025326,
+     "confirm_mass_msun": 89.12461057467223,
+     "rows": 804
+    }
+   ],
+   "grid": {
+    "0.5/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 41.994117501370305,
+     "confirm_mass_msun": 60.97194173691715,
+     "qualifiers": []
+    },
+    "0.5/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 41.994117501370305,
+     "confirm_mass_msun": 88.18606767424151,
+     "qualifiers": []
+    },
+    "0.5/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    },
+    "0.8/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.508595905340414,
+     "confirm_mass_msun": 61.90304679435499,
+     "qualifiers": []
+    },
+    "0.8/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.508595905340414,
+     "confirm_mass_msun": 89.12461057467223,
+     "qualifiers": []
+    },
+    "0.8/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    },
+    "0.9/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.70585292726298,
+     "confirm_mass_msun": 62.262843190363455,
+     "qualifiers": []
+    },
+    "0.9/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.70585292726298,
+     "confirm_mass_msun": 89.54677303086586,
+     "qualifiers": []
+    },
+    "0.9/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    }
+   },
+   "published_marks_msun": {
+    "share_0.8_stays": 42.4928010276276,
+    "share_nuc_1.0": 42.900722157989044,
+    "fuel_relative_1e-3": 42.90967319398539,
+    "fuel_absolute_1e-3": 44.03922297911972,
+    "cno_over_pp": 41.33061333187456,
+    "tkh_eq_tacc": 7.942555802811636,
+    "joining_radius_turn": 59.0136635524592
+   },
+   "s06_marks_msun": {
+    "cno_over_pp": 41.33061333187456,
+    "share_0.5": 41.98775056298525,
+    "share_0.9": 42.6854220327808,
+    "share_1.0": 42.900722157989044,
+    "fuel_1e-3": 42.9096733617325,
+    "radius_min": {
+     "mass_msun": 59.0136635524592,
+     "radius_rsun": 3.394920692906877
+    }
+   },
+   "evidence_at_onset": {
+    "star_mass": 42.508595905340414,
+    "star_age": 37649.520095546955,
+    "s05_L_intrinsic_lsun": 564832.6271849801,
+    "s05_L_nuclear_net_lsun": 459944.15601502126,
+    "s05_L_gravothermal_lsun": 73145.957513979,
+    "s05_L_other_internal_lsun": 31742.513655979823,
+    "s05_L_shock_scale_lsun": 386930.4521803102,
+    "pp": 4.872389710584648,
+    "cno": 5.58621757526409,
+    "tri_alpha": -1.7121267840438685,
+    "center_h1": 0.7523354034279915,
+    "center_c12": 7.945604309250099e-12,
+    "center_o16": 3.959524079046157e-13,
+    "log_cntr_T": 8.110696864126691,
+    "s05_t_kh_yr": 26412.60869708304,
+    "log_R": 0.5801420921754473,
+    "s05_R_core": 3.803138067817832,
+    "mass_conv_core": 6.838876516714981
+   },
+   "evidence_at_confirm": {
+    "star_mass": 89.12461057467223,
+    "star_age": 79931.61956886362,
+    "s05_L_intrinsic_lsun": 1234052.9070173246,
+    "s05_L_nuclear_net_lsun": 1684665.9324397277,
+    "s05_L_gravothermal_lsun": -495419.1583127337,
+    "s05_L_other_internal_lsun": 44806.13289033056,
+    "s05_L_shock_scale_lsun": 754203.0645017674,
+    "pp": 4.874627069394355,
+    "cno": 6.206836765465702,
+    "tri_alpha": -2.0002854340631746,
+    "center_h1": 0.7456303723217421,
+    "center_c12": 2.930768368743134e-11,
+    "center_o16": 1.469389664276901e-12,
+    "log_cntr_T": 8.111098869489028,
+    "s05_t_kh_yr": 49405.30223216516,
+    "log_R": 0.6118075954960523,
+    "s05_R_core": 4.090793860613868,
+    "mass_conv_core": 69.12282881523954
+   },
+   "definitional_spread": {
+    "all_marks_and_grid_onsets_msun": [
+     7.942555802811636,
+     59.0136635524592
+    ],
+    "as_fraction_of_onset": 1.2014301263531368,
+    "onset_type_marks_and_grid_onsets_msun": [
+     41.33061333187456,
+     44.03922297911972
+    ],
+    "onset_type_as_fraction_of_onset": 0.06371910409077697,
+    "note": "plan.json spread uses every mark; t_KH = t_acc (start of contraction) and the radius turn (joining proxy) mark other epochs, so the onset-type subset is also given"
+   }
+  },
+  "q_mesh": {
+   "history_sha256": "1de9fa5512ddb78000682629a81b20162daddb8a8dec106d9ba940db2136ce65",
+   "baseline": {
+    "verdict": "sustained",
+    "onset_mass_msun": 42.49059478920152,
+    "confirm_mass_msun": 89.10310865474844,
+    "qualifiers": []
+   },
+   "episodes": [
+    {
+     "tag": "sustained",
+     "start_mass_msun": 42.49059478920152,
+     "end_mass_msun": 100.08363802283748,
+     "start_age_yr": 37633.19255256377,
+     "thermal_times": 1.2033076771147881,
+     "confirm_mass_msun": 89.10310865474844,
+     "rows": 819
+    }
+   ],
+   "grid": {
+    "0.5/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 41.971976720455345,
+     "confirm_mass_msun": 60.97213226567673,
+     "qualifiers": []
+    },
+    "0.5/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 41.971976720455345,
+     "confirm_mass_msun": 88.17548488066397,
+     "qualifiers": []
+    },
+    "0.5/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    },
+    "0.8/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.49059478920152,
+     "confirm_mass_msun": 61.90096613075383,
+     "qualifiers": []
+    },
+    "0.8/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.49059478920152,
+     "confirm_mass_msun": 89.10310865474844,
+     "qualifiers": []
+    },
+    "0.8/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    },
+    "0.9/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.67622621668696,
+     "confirm_mass_msun": 62.19353560717374,
+     "qualifiers": []
+    },
+    "0.9/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.67622621668696,
+     "confirm_mass_msun": 89.42265723288163,
+     "qualifiers": []
+    },
+    "0.9/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    }
+   },
+   "published_marks_msun": {
+    "share_0.8_stays": 42.48838769724199,
+    "share_nuc_1.0": 42.897669663040595,
+    "fuel_relative_1e-3": 42.91346585165004,
+    "fuel_absolute_1e-3": 43.99517126099929,
+    "cno_over_pp": 41.32411774878937,
+    "tkh_eq_tacc": 7.94160882546143,
+    "joining_radius_turn": 58.88136935213565
+   },
+   "s06_marks_msun": {
+    "cno_over_pp": 41.32411774878937,
+    "share_0.5": 41.97154010016538,
+    "share_0.9": 42.674702775717606,
+    "share_1.0": 42.897669663040595,
+    "fuel_1e-3": 42.9134661946429,
+    "radius_min": {
+     "mass_msun": 58.88136935213565,
+     "radius_rsun": 3.3940926556234623
+    }
+   },
+   "evidence_at_onset": {
+    "star_mass": 42.49059478920152,
+    "star_age": 37633.19255256377,
+    "s05_L_intrinsic_lsun": 564451.0500527498,
+    "s05_L_nuclear_net_lsun": 451834.07408414024,
+    "s05_L_gravothermal_lsun": 81791.9453719816,
+    "s05_L_other_internal_lsun": 30825.03059662797,
+    "s05_L_shock_scale_lsun": 386796.48195311707,
+    "pp": 4.871857465459592,
+    "cno": 5.577090413055849,
+    "tri_alpha": -1.716487171702687,
+    "center_h1": 0.752344213454934,
+    "center_c12": 7.801351436553634e-12,
+    "center_o16": 3.8926177884015733e-13,
+    "log_cntr_T": 8.110493206684293,
+    "s05_t_kh_yr": 26410.124126614905,
+    "log_R": 0.5801085380459533,
+    "s05_R_core": 3.8028442440117196,
+    "mass_conv_core": 6.818436948387358
+   },
+   "evidence_at_confirm": {
+    "star_mass": 89.10310865474844,
+    "star_age": 79912.11669364954,
+    "s05_L_intrinsic_lsun": 1233640.0636012189,
+    "s05_L_nuclear_net_lsun": 1676938.424650412,
+    "s05_L_gravothermal_lsun": -487830.36684431724,
+    "s05_L_other_internal_lsun": 44532.00579512405,
+    "s05_L_shock_scale_lsun": 754234.9426009243,
+    "pp": 4.8746324905740135,
+    "cno": 6.20474706527326,
+    "tri_alpha": -2.000368879394199,
+    "center_h1": 0.7456602893003448,
+    "center_c12": 2.916785061180806e-11,
+    "center_o16": 1.4626550516894842e-12,
+    "log_cntr_T": 8.111027478241304,
+    "s05_t_kh_yr": 49412.00101448694,
+    "log_R": 0.611684450299272,
+    "s05_R_core": 4.089634071067118,
+    "mass_conv_core": 68.68093647488683
+   },
+   "definitional_spread": {
+    "all_marks_and_grid_onsets_msun": [
+     7.94160882546143,
+     58.88136935213565
+    ],
+    "as_fraction_of_onset": 1.1988479045631046,
+    "onset_type_marks_and_grid_onsets_msun": [
+     41.32411774878937,
+     43.99517126099929
+    ],
+    "onset_type_as_fraction_of_onset": 0.06286222928770908,
+    "note": "plan.json spread uses every mark; t_KH = t_acc (start of contraction) and the radius turn (joining proxy) mark other epochs, so the onset-type subset is also given"
+   }
+  },
+  "q_dt": {
+   "history_sha256": "2f40aa97d932fc72699d48d239c62e48dd9d0b2da60be11b7d1538428ffb43e3",
+   "baseline": {
+    "verdict": "sustained",
+    "onset_mass_msun": 42.49205104222208,
+    "confirm_mass_msun": 89.22702604221789,
+    "qualifiers": []
+   },
+   "episodes": [
+    {
+     "tag": "transient",
+     "start_mass_msun": 42.47000104222209,
+     "end_mass_msun": 42.481026042222084,
+     "start_age_yr": 37614.51341698641,
+     "thermal_times": 0.00037875725090400614,
+     "rows": 3
+    },
+    {
+     "tag": "sustained",
+     "start_mass_msun": 42.49205104222208,
+     "end_mass_msun": 100.00396354223285,
+     "start_age_yr": 37634.51341698641,
+     "thermal_times": 1.1986814019443965,
+     "confirm_mass_msun": 89.22702604221789,
+     "rows": 10434
+    }
+   ],
+   "grid": {
+    "0.5/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 41.97387604222223,
+     "confirm_mass_msun": 61.00302604221664,
+     "qualifiers": []
+    },
+    "0.5/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 41.97387604222223,
+     "confirm_mass_msun": 88.25131354221652,
+     "qualifiers": []
+    },
+    "0.5/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    },
+    "0.8/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.49205104222208,
+     "confirm_mass_msun": 61.93463854221637,
+     "qualifiers": []
+    },
+    "0.8/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.49205104222208,
+     "confirm_mass_msun": 89.22702604221789,
+     "qualifiers": []
+    },
+    "0.8/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    },
+    "0.9/0.5": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.66293854222203,
+     "confirm_mass_msun": 62.23782604221628,
+     "qualifiers": []
+    },
+    "0.9/1.0": {
+     "verdict": "sustained",
+     "onset_mass_msun": 42.66293854222203,
+     "confirm_mass_msun": 89.54675104221832,
+     "qualifiers": []
+    },
+    "0.9/2.0": {
+     "verdict": "deadline-limited",
+     "onset_mass_msun": null,
+     "confirm_mass_msun": null,
+     "qualifiers": null
+    }
+   },
+   "published_marks_msun": {
+    "share_0.8_stays": 42.488321163222444,
+    "share_nuc_1.0": 42.84939665735697,
+    "fuel_relative_1e-3": 42.9587758440425,
+    "fuel_absolute_1e-3": 44.10061243963452,
+    "cno_over_pp": 41.33823837665402,
+    "tkh_eq_tacc": 7.94033393652041,
+    "joining_radius_turn": 58.83661354221728
+   },
+   "s06_marks_msun": {
+    "cno_over_pp": 41.33823837665402,
+    "share_0.5": 41.95825934085049,
+    "share_0.9": 42.65879320513359,
+    "share_1.0": 42.84939665735697,
+    "fuel_1e-3": 42.93694683065477,
+    "radius_min": {
+     "mass_msun": 58.83661354221728,
+     "radius_rsun": 3.3792921915064413
+    }
+   },
+   "evidence_at_onset": {
+    "star_mass": 42.49205104222208,
+    "star_age": 37634.51341698641,
+    "s05_L_intrinsic_lsun": 565576.6392187088,
+    "s05_L_nuclear_net_lsun": 454208.67008111527,
+    "s05_L_gravothermal_lsun": 90561.47834165949,
+    "s05_L_other_internal_lsun": 20806.490795934096,
+    "s05_L_shock_scale_lsun": 387531.728860383,
+    "pp": 4.8739350047276275,
+    "cno": 5.579411725814273,
+    "tri_alpha": -1.7012211291530015,
+    "center_h1": 0.7523606534837562,
+    "center_c12": 7.656999898462279e-12,
+    "center_o16": 3.8099804134637275e-13,
+    "log_cntr_T": 8.110990810188639,
+    "s05_t_kh_yr": 26408.570855842052,
+    "log_R": 0.5792986716371242,
+    "s05_R_core": 3.7957593600377613,
+    "mass_conv_core": 6.836515113050879
+   },
+   "evidence_at_confirm": {
+    "star_mass": 89.22702604221789,
+    "star_age": 80024.51341698642,
+    "s05_L_intrinsic_lsun": 1237546.0028701543,
+    "s05_L_nuclear_net_lsun": 1698446.0494432924,
+    "s05_L_gravothermal_lsun": -482394.10938283865,
+    "s05_L_other_internal_lsun": 21494.062809700576,
+    "s05_L_shock_scale_lsun": 755799.3655354668,
+    "pp": 4.876605595796324,
+    "cno": 6.210448180867567,
+    "tri_alpha": -1.9880486412802318,
+    "center_h1": 0.7457305518391346,
+    "center_c12": 2.926142062201893e-11,
+    "center_o16": 1.4641223638672849e-12,
+    "log_cntr_T": 8.111475050372206,
+    "s05_t_kh_yr": 49426.8565615452,
+    "log_R": 0.6113881380535897,
+    "s05_R_core": 4.0868447301908875,
+    "mass_conv_core": 69.75338206945895
+   },
+   "definitional_spread": {
+    "all_marks_and_grid_onsets_msun": [
+     7.94033393652041,
+     58.83661354221728
+    ],
+    "as_fraction_of_onset": 1.1977835467420472,
+    "onset_type_marks_and_grid_onsets_msun": [
+     41.33823837665402,
+     44.10061243963452
+    ],
+    "onset_type_as_fraction_of_onset": 0.06500919572547051,
+    "note": "plan.json spread uses every mark; t_KH = t_acc (start of contraction) and the radius turn (joining proxy) mark other epochs, so the onset-type subset is also given"
+   }
+  }
+ },
+ "spread": {
+  "onset_mass_msun": {
+   "range_msun": [
+    42.49059478920152,
+    42.508595905340414
+   ],
+   "fraction": 0.0004234700242505289
+  },
+  "confirm_mass_msun": {
+   "range_msun": [
+    89.10310865474844,
+    89.22702604221789
+   ],
+   "fraction": 0.0013903834941934945
+  },
+  "share_0.8_stays": {
+   "range_msun": [
+    42.488321163222444,
+    42.4928010276276
+   ],
+   "fraction": 0.00010542643216771412
+  },
+  "share_nuc_1.0": {
+   "range_msun": [
+    42.84939665735697,
+    42.900722157989044
+   ],
+   "fraction": 0.0011963784768717891
+  },
+  "fuel_relative_1e-3": {
+   "range_msun": [
+    42.90967319398539,
+    42.9587758440425
+   ],
+   "fraction": 0.0011443258920925735
+  },
+  "fuel_absolute_1e-3": {
+   "range_msun": [
+    43.99517126099929,
+    44.10061243963452
+   ],
+   "fraction": 0.002394256108587962
+  },
+  "cno_over_pp": {
+   "range_msun": [
+    41.32411774878937,
+    41.33823837665402
+   ],
+   "fraction": 0.0003416505763237569
+  },
+  "tkh_eq_tacc": {
+   "range_msun": [
+    7.94033393652041,
+    7.942555802811636
+   ],
+   "fraction": 0.0002797419805900968
+  },
+  "joining_radius_turn": {
+   "range_msun": [
+    58.83661354221728,
+    59.0136635524592
+   ],
+   "fraction": 0.0030001528389189897
+  }
+ },
+ "spread_note": "numerical spread = range over q0, q_mesh, q_dt, as a fraction of the q0 value"
+}
