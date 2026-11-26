@@ -1,3 +1,43 @@
+# Retired milestone S02 - Define and verify sustained central hydrogen burning
+
+**Milestone.** S02
+**Outcome.** completed
+**Retired.** 2026-11-26
+**Source status.** tabilet/memory-bank/status-S02.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s02---define-and-verify-sustained-central-hydrogen-burning
+**Evidence.** 6fcbb5bacec354e4ab0e9ad95926881a37a7597f
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 2
+**Verification.** Full regression on 2026-11-26 at `e0287da` code (the closing commits change only Markdown): 17 suites, 225 tests pass, 32 s; log SHA-256 `3db4f61fa876d9d6e5f6a3e511f16b7ac99e6ce23efedc33074c6bf6284d181b`, kept outside the repository (`~/mesa-runs/s02/regression.log`). Reused for the evidence commit, which changes only Markdown in the memory bank that no test reads. Solver runs are class R: three control runs, one attempt each, recorded in the status record. Review by the executor, not independent.
+**Consolidated into.** [S02 report](../../../docs/s02-hydrogen-burning.md), [S02 README](../../../experiments/s02/README.md), [stellar milestones](../../memory-bank/stellar-milestones.md) (S03 handoff), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md), [tech stack](../../memory-bank/tech-stack.md)
+
+## Milestone specification
+
+````markdown
+## S02 - Define and verify sustained central hydrogen burning
+
+**Stage:** STG-03 · **Status:** [Closed: sustained at 42.5 M☉ on the quarter-rate tracks; controls pass](status-S02.md), 2026-11-26
+
+**Narrowing (approved by Peter, 2026-11-24: "1 & 2 yes").** Text of S07's 5.1, S02 part:
+
+> Freeze the onset rule, persistence window and negative controls on the S06 tracks. Report every
+> published mark (share, fuel, CN over pp, t_KH = t_acc, joining) on each track, at no extra
+> run. The differences are recorded as the definitional uncertainty C4 is compared with. This
+> is not a C1 result unless S07 is rescored.
+
+Ruling with it: [S06](../docs/history/status-S06.md)'s quarter-rate tracks (`q0`, `q_mesh`, `q_dt`) are enough to open S02; the fiducial tracks are not used. The onset marks lie at 41–43 M☉, outside S06's scored windows, and every S02 result says so. S06's marks are already known, so these tracks are not blind.
+
+**Inputs.** Use the stellar structure qualified in S06 and explicitly separate internal stellar luminosity from promptly escaping accretion-shock power. Record energy released by contraction or absorbed by expansion, nuclear power by channel, and heat carried inward by newly added material without double counting.
+
+**Plan and deliverable.** Measure hydrogen burning in the central region, distinguish it from deuterium burning and any shell-only episode, and track the hydrogen fuel and energy balance in time. Compare pp and CNO contributions; where the model follows carbon production, account for the initial catalyst abundance and its evolution. Do not import a pre-enriched CNO abundance into the zero-metallicity baseline. Predeclare the required share of internal luminosity, a persistence window scaled to a relevant thermal-adjustment time, and sensitivity to both choices. Require sampling adequate to distinguish a transient from a sustained transition. Exercise deliberate negative controls for a hot but contracting seed, an accretion-luminous seed and transient nuclear power.
+
+**Gate.** Hand off a reproducible classifier and its central power, luminosity and time-window evidence, plus separately tagged transient, deadline-limited and model-limited cases. A model without a central energy budget or fuel evidence can supply a proxy but cannot pass this gate.
+````
+
+## Status record
+
+````markdown
 # Status S02 - Define and verify sustained central hydrogen burning
 
 State of each S02 milestone item. Update as items complete. See
@@ -134,3 +174,4 @@ Review iteration 1 (2026-11-26, reviewed state `e0287da` plus the draft report):
 Review iteration 2 (2026-11-26, after the fixes): every number in the report checked against `results.json` and `control-results.json`; links resolve; no finding. The gate passed at iteration 2 of 10.
 
 [Specification](stellar-milestones.md#s02---define-and-verify-sustained-central-hydrogen-burning).
+````

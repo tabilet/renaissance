@@ -1,6 +1,6 @@
 # S02: sustained central hydrogen burning on the quarter-rate tracks
 
-[plan.json](plan.json) was frozen on 2026-11-26, before the classifier was applied to any track and before any control run; the commit that adds it is the freeze. It fixes the onset rule, the persistence window, the thresholds and their sensitivity grid, the sampling rule, the published marks and three negative controls. It also maps each acceptance line of the [specification](../../tabilet/memory-bank/stellar-milestones.md#s02---define-and-verify-sustained-central-hydrogen-burning) to a check. The tracks are S06's `q0`, `q_mesh` and `q_dt` (quarter rate, cold boundary). They are not blind: S06's onset marks were known.
+[plan.json](plan.json) was frozen on 2026-11-26, before the classifier was applied to any track and before any control run; the commit that adds it is the freeze. It fixes the onset rule, the persistence window, the thresholds and their sensitivity grid, the sampling rule, the published marks and three negative controls. It also maps each acceptance line of the [specification](../../tabilet/docs/history/status-S02.md) to a check. The tracks are S06's `q0`, `q_mesh` and `q_dt` (quarter rate, cold boundary). They are not blind: S06's onset marks were known.
 
 ## Classifier
 
