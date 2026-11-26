@@ -14,7 +14,7 @@
 
 ## S06 - Validate the stellar track against the benchmark
 
-**Stage:** STG-03 · **Status:** [Scored; sensitivity runs passed; review due](status-S06.md), 2026-11-26
+**Stage:** STG-03 · **Status:** [Closed: partly validated at the quarter rate, not at the fiducial rate](status-S06.md), 2026-11-26
 
 **Depends on:** [S07](../docs/history/status-S07.md)'s recorded go or rescope decision, or Peter's explicit decision to validate the pilot alone; and a reproducible S05 model and normalized outputs. Freeze comparison windows, tolerances and resolution tests before tuning. Compare core radius and internal luminosity through early expansion, swelling and contraction, with time/mesh convergence and a check of the boundary/entropy assumptions. Test that central energy and fuel are accounted for under one consistent definition. Use the fiducial case for development and the quarter-rate track for cross-rate checking; it already informed S01 and is not a blind holdout. Reserve an unscored phase or additional case for validation and disclose whether it is from the same family or an independent calculation. A mismatched boundary or unresolved phase limits the declared domain rather than licensing extrapolation.
 
