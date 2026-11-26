@@ -272,6 +272,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
+| M17 | [status-M17.md](status-M17.md) | Envelope-to-seed bridge (B1–B3); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification).
@@ -1399,6 +1400,32 @@ No qualified cosmological simulation dataset is required for M12–M14 or the st
 ## M15 - Test when accretion leads to sustained hydrogen burning
 
 **Legacy pointer.** The planned work is tracked in [stellar milestones](stellar-milestones.md). No separate M15 implementation or completion status applies.
+
+## M17 - Bridge the bound envelope to a hydrostatic seed
+
+**Stage:** STG-03 · **Status:** [Planned](status-M17.md), approved by Peter 2026-11-26 ("draft b1-b3 plan", then plan approval) · **Depends on:** M13, M14 (read, not reopened).
+
+**Question:** Starting from M13's bound envelope, what reaches the centre, how fast, and what pressure-supported seed forms there? This is S04's bridge B1–B3 ([S04 report](../../docs/s04-patch-to-star-audit.md#the-missing-bridge-envelope-to-seed-links-8-and-9)).
+
+**Inputs.** M13's focused-supply envelope at its model exit ([pinned handoff](../../experiments/m14/envelopes.json)): 19,000 M☉ within 2.40 pc, 345 K, x_H₂ 5.3 × 10⁻⁴, edge velocity −5.14 km/s, 9.58 Myr after an assumed z = 25 onset. M13 is one-zone, so the starting profile is imposed: a uniform homologous sphere matching those values (baseline), and a centrally concentrated Bonnor–Ebert-like sphere of the same mass (sensitivity).
+
+**Plan and deliverable.** One spherical, Lagrangian, self-gravitating calculation from 10⁴ cm⁻³ to a hydrostatic protostellar core:
+- **Chemistry and energy:** M12's network and M14's three-body H₂ chemistry with detailed balance, and Saha hydrogen ionization. Molecular binding and ionization energy are each counted once in an internal-energy equation.
+- **Radiation:** optically thin H₂ lines with M14's escape proxy, collision-induced emission, and flux-limited diffusion in opaque gas.
+- **Opacity:** Rosseland and Planck means from analytic fits to cited cross-sections (Peter, 2026-11-26: analytic fits, no table download). Each fit's validity range is stated; outside it a shell is model-limited.
+- **Pressure:** from that chemistry and energy, not imposed.
+- **Phases:** phase 1 runs until the centre passes M14's support test unchanged. Phase 2 replaces the core with a sink at a frozen radius and records the inflow rate until the envelope drains or a frozen deadline.
+- **Angular momentum:** each shell carries specific angular momentum from a rigid-rotation parameter (zero and one nonzero bracket), with no transport. The arriving material's centrifugal radius is compared with the seed radius.
+- **Excluded:** external or stellar UV, magnetic fields, turbulence, fragmentation, dark matter, deuterium and HD, and seed feedback.
+
+**Acceptance.** Freeze the plan (tests, tolerances, comparison windows, B1–B3 rules, resolutions, sink radius, deadlines, run budget) before any solver run, and map each line here and each S04 B1–B3 criterion to a check.
+- **Known answers:** pass the known-answer tests with frozen tolerances: static polytropes, Bonnor–Ebert stability at ξ = 6.45, Larson–Penston asymptotics, analytic diffusion, a closed total-energy ledger, and chemistry consistency with the M12 and M14 parcels.
+- **B1:** inflow rate in time at the sink and at frozen radii from tracked shells, with the mass budget closed to a frozen fraction. Lagrangian same-material transfer is by construction in 1D, and the report states that it does not test 3D transfer.
+- **B2:** seed mass, radius, central state and entropy profile in Omukai & Palla's (2003) units beside the S01 seed, with the angular-momentum applicability check.
+- **B3:** seed mass and radius, and the inflow rate at the sink, converge within the frozen tolerance (proposed 20%) between the two finest of three resolutions. A run that does not converge is labelled resolution-limited, and the literature seed remains the only usable one.
+- **Comparison and clock:** compare the central density–temperature track and seed scale with Omukai & Nishi (1998) and Yoshida, Omukai & Hernquist (2008), as comparison only. On M13's cosmic clock, report the time for the measured inflow to deliver S02's 42.5 M☉ against when the envelope runs out, as an upper bound on supply with no feedback.
+
+**Limits.** Spherical and 1D; imposed starting profile; no feedback, so supply is an upper bound. A positive result makes a project seed and inflow rate available to a later S-lane run, which is a separate milestone. It gives no seed abundance or source count.
 
 ## STG-04 milestones
 
