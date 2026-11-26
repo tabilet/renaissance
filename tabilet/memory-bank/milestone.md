@@ -273,7 +273,6 @@ Retired milestones: [history index](../docs/history/index.md).
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
-| S03 | [status-S03.md](status-S03.md) | Bursty versus smooth accretion at the quarter rate. |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification)
 and S04 (see [stellar-milestones.md](stellar-milestones.md)).

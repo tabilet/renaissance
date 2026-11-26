@@ -1,3 +1,48 @@
+# Retired milestone S03 - Test dependence on the accretion history
+
+**Milestone.** S03
+**Outcome.** completed
+**Retired.** 2026-11-26
+**Source status.** tabilet/memory-bank/status-S03.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s03---test-dependence-on-the-accretion-history
+**Evidence.** f8eebc3b517d10da48dc48ed87dcbb53f2e7c1a0
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 2
+**Verification.** Full regression on 2026-11-26 at `e614fd4` code (the closing commits change only Markdown): 18 suites, 241 tests pass, 33 s; log SHA-256 `b259de37ac28e688303cba62316faa50e06073898d525569aa4744f9d4386a65`, kept outside the repository (`~/mesa-runs/s03/regression.log`). Reused for the evidence commit, which changes only Markdown that no test reads. Solver runs are class R: two runs, one attempt each, recorded in the status record. Review by the executor, not independent.
+**Consolidated into.** [S03 report](../../../docs/s03-accretion-history.md), [S03 README](../../../experiments/s03/README.md), [stellar milestones](../../memory-bank/stellar-milestones.md) (S04 handoff), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md), [tech stack](../../memory-bank/tech-stack.md)
+
+## Milestone specification
+
+````markdown
+## S03 - Test dependence on the accretion history
+
+**Stage:** STG-03 · **Status:** [In progress](status-S03.md), started 2026-11-26
+
+**Narrowing (approved by Peter, 2026-11-24: "1 & 2 yes", with one change).** Text of S07's 5.1, S03 part:
+
+> Run one bursty and one smooth history at each of two mean rates within 10⁻³–10⁻² M☉/yr, with
+> delivered mass matched at common times before onset, not only at the end. Freeze burst
+> amplitude, spacing and the matching interval before the first run; say which bursts exceed the
+> bloating rate. Choose mean rates below about 4 × 10⁻³, or test the outer-layer treatment. Report the onset-mass difference against `U` and against S02's definitional
+> uncertainty. A difference below either is a short null note. State that the result holds for
+> cold accretion only. Not run: declining supply, steady-rate contrasts, retained heat,
+> seed sensitivity. Budget: 20 runs across S06, S02 and S03; estimated 18.
+
+Approved change: **one mean rate, the quarter rate (1.1025 × 10⁻³ M☉/yr)**, in place of "each of two mean rates".
+
+S02 handoff (2026-11-26): use [S02's classifier](../../experiments/s02/classify.py) unchanged. Its definitional spread is 120% of the onset by S02's plan, or 6.4% for onset-type marks only (a reading added after that plan). S03's frozen plan must say which one it compares with before its first run. At the quarter rate, two thermal times after onset are not reached by 100 M☉. The [S02 report](../../docs/s02-hydrogen-burning.md) has the details. Executor recount, not chosen by Peter: S06 used 8 runs; S02 controls 3; S03 about 4 (half of the 8 estimated for two rates); about 15 of 20.
+
+The narrowing governs where the plan below is wider.
+
+**Plan and deliverable.** Freeze the S02 rule before opening the comparison family. Use a small, matched set: lower and higher steady rates, declining versus steady supply, and an interrupted/bursty history paired with a smooth history of matched delivered mass by a common time. Vary the heat retained from accretion in separate paired runs; add a seed-entropy or seed-mass sensitivity after the baseline works. Use the same evaluation rules and compare both at common elapsed time and common stellar mass where reached. Report ignition time/mass only for qualified cases, with uncertainty from resolution and diagnostic choices. Separate prescribed supply termination from computed feedback. Use [Hirano et al. (2014)](https://doi.org/10.1088/0004-637X/781/2/60) as a check on the range of model behavior, not as an observational calibration or a direct match to spherical boundary conditions.
+
+**Gate.** Show which contrasts survive reasonable diagnostic and boundary variations. Distinguish sustained burning, still evolving by the deadline, supply termination, and model-domain exit. Do not infer a universal mass, rate, or final stellar mass from these controls.
+````
+
+## Status record
+
+````markdown
 # Status S03 - Test dependence on the accretion history
 
 State of each S03 milestone item. Update as items complete. See
@@ -134,3 +179,4 @@ Review iteration 1 (2026-11-26, reviewed state `e614fd4` plus the draft report; 
 Review iteration 2 (2026-11-26, after the fixes): 21 report figures checked against `results.json` by script, all agree; links resolve; no finding. The gate passed at iteration 2 of 10.
 
 [Specification](stellar-milestones.md#s03---test-dependence-on-the-accretion-history).
+````

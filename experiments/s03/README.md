@@ -1,6 +1,6 @@
 # S03: bursty versus smooth accretion at the quarter rate
 
-[plan.json](plan.json) was frozen on 2026-11-26, before the S02 classifier was applied to any bursty track and before the two new runs; the commit that adds it is the freeze. It fixes the pair, the matching interval, the burst statement, the onset measure, `U`, the definitional spread `D` and the verdict rule. It also maps each acceptance line of the [specification](../../tabilet/memory-bank/stellar-milestones.md#s03---test-dependence-on-the-accretion-history) to a check.
+[plan.json](plan.json) was frozen on 2026-11-26, before the S02 classifier was applied to any bursty track and before the two new runs; the commit that adds it is the freeze. It fixes the pair, the matching interval, the burst statement, the onset measure, `U`, the definitional spread `D` and the verdict rule. It also maps each acceptance line of the [specification](../../tabilet/docs/history/status-S03.md) to a check.
 
 **Not blind.** The bursty baseline is S06's unscored second trial, `trial2`. Its S06 marks were printed on 2026-11-24: share 0.9 at 42.84 M☉ and fuel 10⁻³ at 43.81 M☉, against `q0`'s 42.69 and 42.91. Those differences, 0.4% and 2.1% of the onset, were known when the plan was written.
 
