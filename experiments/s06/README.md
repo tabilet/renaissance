@@ -52,3 +52,39 @@ All six runs ended at 100 M☉ (`star_mass_max_limit`), one attempt each. Copies
 The early and swelling misses were expected in the frozen plan: 1 M☉ seed, cold boundary, no deuterium. Nothing was tuned.
 
 Schema version 2 passed `q0`, `q_dt` and `f_dt`. It failed `f0` (largest energy error 3.2 × 10⁻³, above the frozen 10⁻³), `q_mesh` (one interval, at 40 M☉, where transport and MESA's mixing term differ by 1.2 × 10⁻³ of the nuclear term) and `f_mesh` (three intervals, at 37, 40 and 74 M☉, by 3.6–4.9 × 10⁻³, and also the energy check, 1.6 × 10⁻³). The validator stops at its first error, so its message names only one. No limit was changed; the [report](../../docs/s06-stellar-validation.md) gives what the energy and hydrogen failures are.
+
+## Sensitivity runs: seed entropy and deuterium
+
+Frozen in [plan-sensitivity.json](plan-sensitivity.json) (`a328cbd`) before either run. Both runs are at the quarter rate and change one thing from `q0`. `q_entropy` changes only the seed (`pre_ms_T_c` 3.16 × 10⁵ K, so R 25.78 R☉ against 84.44). `q_deut` sets D and He-3 to 3 × 10⁻⁵ in the seed and the accreted gas. Results are in [sensitivity-results.json](sensitivity-results.json), with full SHA-256 hashes. Reproduce the gate with:
+
+```bash
+python3 experiments/s06/score.py sensitivity ~/mesa-runs/s06/q0 ~/mesa-runs/s06/q_entropy ~/mesa-runs/s06/q_deut
+```
+
+Each run was one attempt on `yixin` (2 threads, `nice`), launched 2026-11-25 07:30 UTC. Each was stopped by `star_mass_max_limit`. The copies in `~/mesa-runs/s06/<run>/` match `yixin` by SHA-256.
+
+| Run | Inlist, seed inlist, seed | Models, retries | Wall clock | History hash |
+|---|---|---|---|---|
+| `q_entropy` | `9caaa302`, `5527e94f`, `cbeb959a` (the frozen value) | 5,267, 10 | 1 h 18 min | `6a121200` |
+| `q_deut` | `e0a72f3c`, `87dec376`, `8280ebd8` (rebuilt at launch, as the plan says) | 28,336, 7 | 25 h 46 min | `11e1d00e` |
+
+Both used extras `30a57078`, the file every scored run used.
+
+**Gate: pass.** Both runs reach 100 M☉ and all five marks. No shift exceeds 0.20:
+
+| Mark (M☉) | `q0` | `q_entropy` | shift | `q_deut` | shift |
+|---|---|---|---|---|---|
+| CNO over pp | 41.331 | 40.489 | −2.0% | 42.646 | +3.2% |
+| share 0.5 | 41.988 | 41.061 | −2.2% | 43.279 | +3.1% |
+| share 0.9 | 42.685 | 41.780 | −2.1% | 43.967 | +3.0% |
+| share 1.0 | 42.901 | 41.995 | −2.1% | 44.185 | +3.0% |
+| fuel 10⁻³ | 42.910 | 41.838 | −2.5% | 44.388 | +3.4% |
+
+Not gating, as reported in the plan:
+
+- **Energy** (limit 10⁻³ per step). `q_entropy` fails at 1.4 × 10⁻³. All of the excess is in models 1,795–1,798 at 7.46 M☉, in the swelling; up to model 1,794 the largest value is 4.9 × 10⁻⁴. The error summed over the run is 8.7 × 10⁻¹¹ of the change in total energy. `q_deut` passes (1.1 × 10⁻⁴).
+- **Central H-1.** Both runs pass the cumulative check (4.0 × 10⁻⁷ and 4.3 × 10⁻⁵ of the nuclear term). By intervals, `q_entropy` has no failure. `q_deut` has one, at 22.0 M☉: 1.95 × 10⁻³ of that interval's nuclear term, or 7.7 × 10⁻¹⁰ M☉.
+- **Schema version 2** fails both runs on those two points; `validate.py` names only its first error.
+- **OP03 windows** (quarter case; not blind; nothing rescored). `q_entropy` misses early, swelling and contraction (20 M☉ radius −0.149 dex) and passes late. `q_deut` misses early and swelling. Its contraction anchors all lie within 0.1 dex (largest −0.055 dex, radius at 20 M☉), and it passes late.
+
+The deuterium run needed 5.1 times as many models as `q0` (5,554) and took about 20 times as long.

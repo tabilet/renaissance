@@ -1,0 +1,449 @@
+{
+ "schema_version": 1,
+ "plan": "experiments/s06/plan-sensitivity.json",
+ "plan_frozen_in": "a328cbd",
+ "base": "q0 (results.json; not rescored)",
+ "command": "python3 experiments/s06/score.py sensitivity ~/mesa-runs/s06/q0 ~/mesa-runs/s06/q_entropy ~/mesa-runs/s06/q_deut",
+ "pass": true,
+ "limit": 0.2,
+ "runs": {
+  "q_entropy": {
+   "attempts": 1,
+   "termination": "star_mass_max_limit",
+   "models": 5267,
+   "retries": 10,
+   "age_yr": 89809.48073566308,
+   "wall_clock_utc": [
+    "2026-11-25T07:31:23Z",
+    "2026-11-25T08:49:57Z"
+   ],
+   "host": "yixin, nice 10, 2 threads",
+   "sha256": {
+    "history": "6a121200886b8307acaf91c4c62f9d1aa1382fbeff793a70510649a89d880ac8",
+    "s05_export": "2932154c9667483cf6f3fd85b87913fee99de32eea880dc9e0880d03ec9b3370",
+    "run_log": "c30332ef8b8f83af92d8a1829aafd22b71b72688b5d60f9b5e224c27bffe02b9",
+    "final_model": "84fa71f0255707b0a416199dc97d21445c28d20f6cde93a1c18b2000cd3bb9ec",
+    "seed_model": "cbeb959a12a620e9a7c627a1939716f3cd7787353c3210bafd56d265f33fdd14",
+    "inlist_run": "9caaa302b41ac9114d40742385727939ca861eccd06be4564d3c009f84cf2f2b",
+    "run_star_extras": "30a570788452be5cce1e36e528a328da79064f2fe8181bf681965be9cb72132c"
+   },
+   "final_mass_msun": 100.01495251106824,
+   "marks_msun": {
+    "cno_over_pp": 40.48917086962564,
+    "share_0.5": 41.061139423082736,
+    "share_0.9": 41.77963791130914,
+    "share_1.0": 41.99539436869937,
+    "fuel_1e-3": 41.837801113034686,
+    "radius_min": {
+     "mass_msun": 58.7871714555526,
+     "radius_rsun": 3.390440078768108
+    }
+   },
+   "shifts": {
+    "cno_over_pp": 0.02035881866771119,
+    "share_0.5": 0.02206860637872266,
+    "share_0.9": 0.021219987488376092,
+    "share_1.0": 0.0211028566362042,
+    "fuel_1e-3": 0.0249797345149154
+   },
+   "max_shift": 0.0249797345149154,
+   "pass": true,
+   "reported_not_gating": {
+    "max_rel_energy_error": 0.0013751383881510767,
+    "energy_pass": false,
+    "central_h1_cumulative_worst_over_nuclear": 4.012899407657941e-07,
+    "central_h1_cumulative_pass": true,
+    "central_h1_interval_failures": [],
+    "schema_v2_pass": false,
+    "schema_v2_first_error": [
+     "max_rel_energy_error: 1.375e-03 exceeds 0.001"
+    ],
+    "op03_quarter_open": {
+     "early": {
+      "pass": false,
+      "anchors": [
+       {
+        "mass_msun": 1.0,
+        "quantity": "radius_rsun",
+        "dex": null
+       },
+       {
+        "mass_msun": 1.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": null
+       },
+       {
+        "mass_msun": 2.0,
+        "quantity": "radius_rsun",
+        "dex": -0.3079531118225274
+       },
+       {
+        "mass_msun": 2.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 2.7192361702629384
+       },
+       {
+        "mass_msun": 3.0,
+        "quantity": "radius_rsun",
+        "dex": -0.43517487237255414
+       },
+       {
+        "mass_msun": 3.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 2.3843901315112044
+       },
+       {
+        "mass_msun": 4.0,
+        "quantity": "radius_rsun",
+        "dex": -0.5296554326736327
+       },
+       {
+        "mass_msun": 4.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.034231885951889085
+       },
+       {
+        "mass_msun": 5.0,
+        "quantity": "radius_rsun",
+        "dex": -0.6217698773032381
+       },
+       {
+        "mass_msun": 5.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.7963126684854787
+       }
+      ]
+     },
+     "swelling": {
+      "pass": false,
+      "anchors": [
+       {
+        "mass_msun": 8.0,
+        "quantity": "radius_rsun",
+        "dex": -0.6620961501467273
+       },
+       {
+        "mass_msun": 8.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.16667846424892252
+       },
+       {
+        "mass_msun": 10.0,
+        "quantity": "radius_rsun",
+        "dex": -0.4478305610205484
+       },
+       {
+        "mass_msun": 10.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.22209251723411416
+       },
+       {
+        "mass_msun": 15.0,
+        "quantity": "radius_rsun",
+        "dex": -0.2619130043191116
+       },
+       {
+        "mass_msun": 15.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.09150937274740567
+       }
+      ]
+     },
+     "contraction": {
+      "pass": false,
+      "anchors": [
+       {
+        "mass_msun": 20.0,
+        "quantity": "radius_rsun",
+        "dex": -0.14894966152634304
+       },
+       {
+        "mass_msun": 20.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.09211200691011712
+       },
+       {
+        "mass_msun": 30.0,
+        "quantity": "radius_rsun",
+        "dex": -0.06636368955337002
+       },
+       {
+        "mass_msun": 30.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.038477279209313764
+       },
+       {
+        "mass_msun": 40.0,
+        "quantity": "radius_rsun",
+        "dex": -0.018957619885791255
+       },
+       {
+        "mass_msun": 40.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.02193731868467541
+       }
+      ]
+     },
+     "late": {
+      "pass": true,
+      "anchors": [
+       {
+        "mass_msun": 60.0,
+        "quantity": "radius_rsun",
+        "dex": -0.0041771250991509135
+       },
+       {
+        "mass_msun": 60.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.004189684870176791
+       },
+       {
+        "mass_msun": 80.0,
+        "quantity": "radius_rsun",
+        "dex": -0.0047213600065595385
+       },
+       {
+        "mass_msun": 80.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.013385165619103745
+       },
+       {
+        "mass_msun": 100.0,
+        "quantity": "radius_rsun",
+        "dex": -0.002564316974994041
+       },
+       {
+        "mass_msun": 100.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.01705733966975398
+       }
+      ]
+     }
+    },
+    "energy_note": "per-step error first exceeds 1e-3 at model 1,795 and reaches its maximum at model 1,798, all at 7.46 Msun; accumulated error 8.7e-11 of the total energy change"
+   }
+  },
+  "q_deut": {
+   "attempts": 1,
+   "termination": "star_mass_max_limit",
+   "models": 28336,
+   "retries": 7,
+   "age_yr": 89796.15253430315,
+   "wall_clock_utc": [
+    "2026-11-25T07:30:24Z",
+    "2026-11-26T09:16:58Z"
+   ],
+   "host": "yixin, nice 10, 2 threads",
+   "sha256": {
+    "history": "11e1d00e83685ed36c68743c664730a84d2c52d4b00c3693f62f673c9ee2dd96",
+    "s05_export": "03892bfbfcb48d9ef269d027225dfe7ebe99bae2787533324570374d8ba398a9",
+    "run_log": "484d8da63a4a2e6e064678b322934bd5d09240359070cf4c658534fecd9609e6",
+    "final_model": "0ef11edc31dc05609281c9bb3e090167858159faf439532dfa765ec977b025b7",
+    "seed_model": "8280ebd88efdd214d9ec9bc12f5b72907f6b32952b14315f452c75209cdccd1e",
+    "inlist_run": "e0a72f3c0296184963b876d0566555cd34f146bd338ae29cdfaef70b25c70991",
+    "run_star_extras": "30a570788452be5cce1e36e528a328da79064f2fe8181bf681965be9cb72132c"
+   },
+   "final_mass_msun": 100.00025816906931,
+   "marks_msun": {
+    "cno_over_pp": 42.646156399395586,
+    "share_0.5": 43.27908919988547,
+    "share_0.9": 43.96746652407444,
+    "share_1.0": 44.184532050469606,
+    "fuel_1e-3": 44.38848056532727,
+    "radius_min": {
+     "mass_msun": 60.106454946624496,
+     "radius_rsun": 3.4133202128992153
+    }
+   },
+   "shifts": {
+    "cno_over_pp": 0.03182974946337096,
+    "share_0.5": 0.03075512785480379,
+    "share_0.9": 0.030034715137853798,
+    "share_1.0": 0.029925134774018924,
+    "fuel_1e-3": 0.034463259394409466
+   },
+   "max_shift": 0.034463259394409466,
+   "pass": true,
+   "reported_not_gating": {
+    "max_rel_energy_error": 0.00010756505830921038,
+    "energy_pass": true,
+    "central_h1_cumulative_worst_over_nuclear": 4.264535862052539e-05,
+    "central_h1_cumulative_pass": true,
+    "central_h1_interval_failures": [
+     {
+      "interval": 39,
+      "end_mass_msun": 22.001,
+      "difference_over_nuclear": 0.00195,
+      "difference_msun": 7.66e-10
+     }
+    ],
+    "schema_v2_pass": false,
+    "schema_v2_first_error": [
+     "intervals[39].central_h1_mixing: transport and MESA's mixing term differ by -7.662e-10 Msun"
+    ],
+    "op03_quarter_open": {
+     "early": {
+      "pass": false,
+      "anchors": [
+       {
+        "mass_msun": 1.0,
+        "quantity": "radius_rsun",
+        "dex": null
+       },
+       {
+        "mass_msun": 1.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": null
+       },
+       {
+        "mass_msun": 2.0,
+        "quantity": "radius_rsun",
+        "dex": -0.15193390251732697
+       },
+       {
+        "mass_msun": 2.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 2.996360241497799
+       },
+       {
+        "mass_msun": 3.0,
+        "quantity": "radius_rsun",
+        "dex": -0.2975167828675753
+       },
+       {
+        "mass_msun": 3.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 2.6300089115511645
+       },
+       {
+        "mass_msun": 4.0,
+        "quantity": "radius_rsun",
+        "dex": -0.39654353990306723
+       },
+       {
+        "mass_msun": 4.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.272228499968161
+       },
+       {
+        "mass_msun": 5.0,
+        "quantity": "radius_rsun",
+        "dex": -0.455459434109327
+       },
+       {
+        "mass_msun": 5.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.5011778076359588
+       }
+      ]
+     },
+     "swelling": {
+      "pass": false,
+      "anchors": [
+       {
+        "mass_msun": 8.0,
+        "quantity": "radius_rsun",
+        "dex": -0.705826524469874
+       },
+       {
+        "mass_msun": 8.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -1.4142037479866691
+       },
+       {
+        "mass_msun": 10.0,
+        "quantity": "radius_rsun",
+        "dex": -0.24034254686315148
+       },
+       {
+        "mass_msun": 10.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.06711033294886448
+       },
+       {
+        "mass_msun": 15.0,
+        "quantity": "radius_rsun",
+        "dex": -0.10722764611286406
+       },
+       {
+        "mass_msun": 15.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.033499553181528974
+       }
+      ]
+     },
+     "contraction": {
+      "pass": true,
+      "anchors": [
+       {
+        "mass_msun": 20.0,
+        "quantity": "radius_rsun",
+        "dex": -0.05548930491638693
+       },
+       {
+        "mass_msun": 20.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.042692682508016055
+       },
+       {
+        "mass_msun": 30.0,
+        "quantity": "radius_rsun",
+        "dex": -0.017887339212574238
+       },
+       {
+        "mass_msun": 30.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.0014861650900606094
+       },
+       {
+        "mass_msun": 40.0,
+        "quantity": "radius_rsun",
+        "dex": 0.007811630492138066
+       },
+       {
+        "mass_msun": 40.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.0027720339869974353
+       }
+      ]
+     },
+     "late": {
+      "pass": true,
+      "anchors": [
+       {
+        "mass_msun": 60.0,
+        "quantity": "radius_rsun",
+        "dex": -0.0017271610410281024
+       },
+       {
+        "mass_msun": 60.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": 0.003135610612116757
+       },
+       {
+        "mass_msun": 80.0,
+        "quantity": "radius_rsun",
+        "dex": -0.004810345730048016
+       },
+       {
+        "mass_msun": 80.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.010728821724702797
+       },
+       {
+        "mass_msun": 100.0,
+        "quantity": "radius_rsun",
+        "dex": -0.0023498404969769515
+       },
+       {
+        "mass_msun": 100.0,
+        "quantity": "L_intrinsic_lsun",
+        "dex": -0.01507276894267573
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}
