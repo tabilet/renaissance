@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "frozen": "2026-11-26, before the S02 classifier is applied to any bursty track and before the two new runs; the commit that adds this file is the freeze",
+ "authority": "Peter, 2026-11-24: '1 & 2 yes' (S07 5.1's S03 text, at one mean rate, the quarter rate). Peter, 2026-11-26: '/memory-bank-next S03', the go for S03 that the executor had asked for",
+ "question": "At matched delivered mass, does a bursty accretion history move the onset of sustained central hydrogen burning, compared with a smooth one, by more than the uncertainty of the comparison?",
+ "blindness": "Not blind. S06's unscored second bursty trial (trial2) is this plan's bursty baseline, and its S06 marks were printed on 2026-11-24: share 0.9 at 42.84 and fuel 1e-3 at 43.81 Msun, against q0's 42.69 and 42.91. Those two differences (0.15 and 0.90 Msun, 0.4% and 2.1% of the onset) were known when this plan was written. The S02 classifier and the published marks have not been computed on trial2; the numerical variants b_mesh and b_dt have not been run.",
+ "histories": {
+  "smooth": "constant 1.1025e-3 Msun/yr from the S06 1 Msun seed (bc15c08f...): S06 runs q0, q_mesh, q_dt, unchanged",
+  "bursty": {
+   "mean_mdot_msun_yr": 0.0011025,
+   "burst_mdot_msun_yr": 0.003675,
+   "quiet_mdot_msun_yr": 0.000245,
+   "period_yr": 1000,
+   "burst_duration_yr": 250,
+   "phase": "burst first in each period, from age 0 (run_star_extras.f90 30a57078, x_logical_ctrl(2)); timesteps are cut at each burst edge",
+   "source": "S06 plan-trial2.json, frozen before trial2 ran; this plan reuses it unchanged",
+   "runs": {
+    "b0": "S06 trial2, ~/mesa-runs/s06/trial2, history.data sha256 07498ab013ee1af808b4f20dea821f0bd61a49b2569d6c368393077d75e09cc5, inlist_trial2 aa62b21c...",
+    "b_mesh": "inlist_b_mesh: inlist_trial2 with mesh_delta_coeff 0.5 (as q_mesh is to q0)",
+    "b_dt": "inlist_b_dt: inlist_trial2 with max_years_for_timestep 5 (as q_dt is to q0)"
+   }
+  },
+  "pairing": "b0 differs from q0 only in the four burst controls and max_number_retries (300 against 150, a count, not a solver tolerance); same seed, extras, run.f90, history columns, MESA r26.04.1 and SDK. b_mesh and b_dt differ from b0 exactly as q_mesh and q_dt differ from q0."
+ },
+ "matching": {
+  "interval_yr": 1000,
+  "rule": "delivered mass is equal at every period end t_n = 1000 n yr: burst 0.91875 + quiet 0.18375 = 1.1025 Msun per period, the smooth amount. Between period ends the bursty star leads by at most (3.675e-3 - 1.1025e-3) * 250 = 0.643 Msun. About 37 matching times fall before onset (onset near 37,600 yr on q0).",
+  "check": "on every saved row of each run, |star_mass - 1 - planned(star_age)| <= 1e-6 Msun, with planned the smooth or bursty history above (S06 score.planned_mass). A run that fails is not compared."
+ },
+ "bloating": {
+  "rates_cited": "S07 cites outer-layer trouble or bloating for cold accretion near 4e-3 Msun/yr (Omukai & Palla 2003) and 5e-3 to 1e-2 Msun/yr",
+  "statement": "No burst exceeds those rates: the burst rate 3.675e-3 is 0.92 of 4e-3. The quiet and mean rates are far below. S06's first trial, with 8.82e-3 bursts, stalled near the Eddington limit and is not used.",
+  "reported": "per period before onset, the largest radius in the burst against the radius at the period's start, for b0 (information, not a gate)"
+ },
+ "measure": {
+  "onset": "the S02 classifier unchanged (experiments/s02/classify.py, plan 1aa2324): baseline share 0.8, one thermal time; onset = mass of the first row of the first sustained episode, and its age",
+  "difference": "Delta = onset(b0) - onset(q0), in Msun and as a fraction of onset(q0); the onset ages are reported beside it",
+  "also_reported": "the nine grid onsets and confirmations, every S02 published mark, and the episodes of each run; the per-mark differences b0 - q0 are information and do not change the verdict"
+ },
+ "uncertainty": {
+  "U": "max(0.2 * onset(q0), 3 * n), S06's form applied to the classifier onset",
+  "n": "numerical shift: the largest of |onset(b_mesh) - onset(b0)|, |onset(b_dt) - onset(b0)|, |onset(q_mesh) - onset(q0)|, |onset(q_dt) - onset(q0)|",
+  "D": "definitional uncertainty, S02's onset-type reading: the range on q0 of share_0.8_stays, share_nuc_1.0, fuel_relative_1e-3, fuel_absolute_1e-3, cno_over_pp and the nine grid onsets, as a fraction of onset(q0) (6.4% in S02's results). Chosen before the first run as S02's handoff requires. The executor's choice, stated to Peter on 2026-11-26 before this freeze; Peter then invoked S03 without changing it, which is not recorded as approval of it. It excludes tkh_eq_tacc and joining_radius_turn, which mark the start and end of contraction",
+  "D_plan": "S02's plan reading over every mark (120% in S02's results), reported beside D; it does not decide the verdict"
+ },
+ "verdict": {
+  "difference": "|Delta| > U and |Delta| > D, with every run qualified",
+  "null": "|Delta| <= U or |Delta| <= D: a short null note. U >= 0.2 * onset > D, so U decides in practice",
+  "classifier_differs": "b0 or q0 has no sustained episode at the baseline: no Delta; the verdicts and episodes are the result",
+  "unqualified": "b0 or q0 fails the matching check or S06's bookkeeping (energy error per step <= 1e-3 of L dt, central H-1 closure <= 1e-3): no verdict",
+  "numerics_incomplete": "b_mesh or b_dt does not reach 100 Msun or has no sustained episode, or fails its matching or bookkeeping check: n uses the runs that qualify, and the verdict is qualified 'bursty numerical shift not measured' for each missing run"
+ },
+ "common_time": "at every 5 periods (5,000 yr) to 100 Msun and at each onset age: mass, radius, L_intrinsic, log T_c, centre H-1, share and t_KH for b0 and q0 (information; at period ends the delivered mass is equal)",
+ "runs_and_limits": {
+  "new_runs": ["b_mesh", "b_dt"],
+  "attempts": "one each; a run that stops early is recorded and not rerun under this plan",
+  "host": "yixin, at most three runs at two threads, nice; no other change to that host",
+  "budget": "the lane's 20 runs; S06 used 10 and S02 3, so 15 of 20 after this plan. Executor default, not chosen by Peter",
+  "stop": "star_mass_max_limit 100 Msun, as trial2"
+ },
+ "acceptance_map": {
+  "one bursty and one smooth history at the quarter rate (5.1 with Peter's change)": "histories.smooth q0, histories.bursty b0",
+  "delivered mass matched at common times before onset, not only at the end": "matching: every 1000 yr, about 37 times before onset; checked on every row",
+  "freeze burst amplitude, spacing and the matching interval before the first run": "histories.bursty, matching.interval_yr; frozen in S06 plan-trial2.json before trial2 ran and unchanged here, before b_mesh and b_dt",
+  "say which bursts exceed the bloating rate": "bloating.statement: none",
+  "mean rates below about 4e-3, or test the outer-layer treatment": "mean 1.1025e-3",
+  "report the onset-mass difference against U and against S02's definitional uncertainty": "measure.difference, uncertainty.U, uncertainty.D (and D_plan)",
+  "a difference below either is a short null note": "verdict.null",
+  "state that the result holds for cold accretion only": "limits",
+  "not run: declining supply, steady-rate contrasts, retained heat, seed sensitivity": "limits",
+  "freeze the S02 rule before opening the comparison family": "the classifier is used unchanged from its freeze (1aa2324)",
+  "compare at common elapsed time and common stellar mass where reached": "measure (onset mass and age), common_time",
+  "distinguish sustained burning, still evolving by the deadline, supply termination and model-domain exit": "S02 tags (sustained, transient, deadline-limited, model-limited); supply never terminates before 100 Msun in these histories, stated",
+  "contrasts that survive diagnostic and boundary variations": "the nine-pair grid and the per-mark differences; one boundary only (cold), stated as a limit",
+  "Hirano et al. 2014 as a range check, not a calibration": "the report cites it for the range of onset masses only"
+ },
+ "limits": [
+  "cold accretion (MESA cold boundary) only; no hot or shock boundary",
+  "one mean rate (quarter rate), one burst amplitude and spacing, one seed, one code",
+  "supply is prescribed and never terminates before 100 Msun; no feedback is computed",
+  "not run: declining supply, steady-rate contrasts, retained accretion heat, seed sensitivity",
+  "the onset lies outside S06's scored windows (60-100 Msun validated on q0; the 20-40 Msun window missed at 20 Msun); not blind (see blindness)",
+  "no universal onset mass, rate or final stellar mass follows from this pair"
+ ]
+}
