@@ -114,8 +114,12 @@ Solver runs are class R; attempts are counted here. Limit: three control runs, o
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the onset rule, persistence window, share and fuel thresholds, sensitivity ranges, sampling and negative controls; map each acceptance line to a check | `[+]` | [Plan](../../experiments/s02/plan.json), frozen 2026-11-26 before any track was classified or any control run; acceptance map inside. [Classifier](../../experiments/s02/classify.py); 19 tests on invented tracks pass. Not blind (S06 marks known). |
-| Run the negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power | `[~]` | Attempts before launch: 0. |
+| Run the negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power | `[~]` | Inputs `4372e95`; built on `yixin` from copies that match by SHA-256. Launched 2026-11-26 09:40 UTC, all three at once: 1 attempt each, running. |
 | Apply the classifier; report every published mark on each quarter-rate track and the definitional spread | `[ ]` | |
 | Report, reconcile and review | `[ ]` | |
+
+Launch record:
+
+- 2026-11-26 09:42 UTC: one progress check printed `cA`'s last row in full: 17,000 yr after the checkpoint, centre H-1 0.75299883, log L_H 1.62, L_intrinsic 3.4 × 10⁴ L☉. These are classifier inputs for a control with a known answer, and the plan was frozen first. Later checks show only model, age, mass, step and retries.
 
 [Specification](stellar-milestones.md#s02---define-and-verify-sustained-central-hydrogen-burning).
