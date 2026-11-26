@@ -1,3 +1,44 @@
+# Retired milestone S06 - Validate the stellar track against the benchmark
+
+**Milestone.** S06
+**Outcome.** completed
+**Retired.** 2026-11-26
+**Source status.** tabilet/memory-bank/status-S06.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s06---validate-the-stellar-track-against-the-benchmark
+**Evidence.** a84c0d533f94380580949a3488a4db0a68f9f557
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 3
+**Verification.** Full regression on 2026-11-26 at `0ecafad5777a792aa3a472a25d15e7797b5c0510`: 16 suites, 206 tests pass, 33 s; log SHA-256 `321f5fc7af16cc56040a006881b22e1ac9e28dc40c0d0a08aae7dc679a260755`, kept outside the repository (`~/mesa-runs/s06/regression-0ecafad.log`). Reused for the evidence commit, which changes only Markdown in the memory bank that no test reads. Solver runs are class R: ten runs, one attempt each (two trials, six scored, two sensitivity), recorded in the status record. Review by the executor, not independent.
+**Consolidated into.** [S06 report](../../../docs/s06-stellar-validation.md), [S06 README](../../../experiments/s06/README.md), [stellar milestones](../../memory-bank/stellar-milestones.md), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md), [tech stack](../../memory-bank/tech-stack.md)
+
+## Milestone specification
+
+````markdown
+## S06 - Validate the stellar track against the benchmark
+
+**Stage:** STG-03 · **Status:** [Closed: partly validated at the quarter rate, not at the fiducial rate](status-S06.md), 2026-11-26
+
+**Depends on:** [S07](../docs/history/status-S07.md)'s recorded go or rescope decision, or Peter's explicit decision to validate the pilot alone; and a reproducible S05 model and normalized outputs. Freeze comparison windows, tolerances and resolution tests before tuning. Compare core radius and internal luminosity through early expansion, swelling and contraction, with time/mesh convergence and a check of the boundary/entropy assumptions. Test that central energy and fuel are accounted for under one consistent definition. Use the fiducial case for development and the quarter-rate track for cross-rate checking; it already informed S01 and is not a blind holdout. Reserve an unscored phase or additional case for validation and disclose whether it is from the same family or an independent calculation. A mismatched boundary or unresolved phase limits the declared domain rather than licensing extrapolation.
+
+**Narrowing (approved 2026-11-24).** Text of S07's 5.1, S06 part:
+
+> Depends on S07's recorded go (C4). Validate the cold-boundary MESA r26.04.1 track from a 1 M☉
+> seed at the quarter and fiducial rates, with mesh and timestep tests frozen before they are
+> run, and fill the second term of `U` from them. The first task reading the S05 export fixes
+> FND-02 and FND-03 in a new schema version. First show that one bursty history runs from 1 M☉
+> to 100 M☉ or past onset, whichever is larger, as a trial that S03 does not score; if it does
+> not converge, stop and report. The shock-boundary comparison with OP03 limits the declared
+> domain and is not a C3 test.
+
+Executor note: the trial therefore runs before the scored runs. The seed, cold boundary and missing deuterium are departures from OP03.
+
+**Gate.** S02 begins only after a validated model independently supplies the relevant structure and central-fuel evidence; a successful executable run alone does not qualify it. Until then, do not assign a sustained hydrogen-burning onset.
+````
+
+## Status record
+
+````markdown
 # Status S06 - Validate the stellar track against the benchmark
 
 State of each S06 milestone item. Update as items complete. See
@@ -155,3 +196,4 @@ Review iteration 3 (2026-11-26, reviewed state `11b3567`; covers `986487d` and t
 The gate passed at iteration 3 of 10.
 
 [Specification](stellar-milestones.md#s06---validate-the-stellar-track-against-the-benchmark).
+````

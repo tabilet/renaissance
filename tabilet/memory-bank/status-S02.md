@@ -107,7 +107,7 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** Opened 2026-11-24 on Peter's ruling ("1 & 2 yes"): quarter rate only, using S06's `q0`, `q_mesh` and `q_dt`. Not started; execution is a separate request. S06's open P1 (no seed-entropy check) is a stated limit on any S02 result until it is disposed of.
+**Disposition:** Opened 2026-11-24 on Peter's ruling ("1 & 2 yes"): quarter rate only, using S06's `q0`, `q_mesh` and `q_dt`. Not started; execution is a separate request. [S06](../docs/history/status-S06.md)'s P1 (no seed-entropy check) was repaired before S06 closed: seed entropy and deuterium move onset by at most 3.4% at the quarter rate.
 
 Solver runs are class R; attempts are counted here. Expected: up to three control runs.
 

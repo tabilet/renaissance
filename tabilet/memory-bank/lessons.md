@@ -46,7 +46,7 @@ need no journal entry or separate archive run.
 
 ## Copy approved wording before acting on it
 
-Applies when a milestone specification quotes or condenses text another milestone proposed. S06's planning commit dropped the word "First" from the approved text, and the run queue then started the scored runs ahead of the trial that text put first. Restore the quote verbatim in the specification, and read the order words before launching. Evidence: [status-S06](status-S06.md) launch record.
+Applies when a milestone specification quotes or condenses text another milestone proposed. S06's planning commit dropped the word "First" from the approved text, and the run queue then started the scored runs ahead of the trial that text put first. Restore the quote verbatim in the specification, and read the order words before launching. Evidence: [retired S06 record](../docs/history/status-S06.md) launch record.
 
 ## Say how a bookkeeping rule is applied, and check marks are reachable, before freezing
 
@@ -54,4 +54,4 @@ A plan that says "closure to 10⁻³ of the nuclear term" must say whether that 
 
 ## Map every acceptance line to a plan item before freezing, and review before recording it
 
-Applies when freezing a plan and when writing a review result. S06's plan had no item for the specification's seed-entropy check, and review iteration 1 did not notice; an "iteration 2: no finding" entry was then written with the fixes it was meant to review. List each acceptance line beside the run or check that meets it before freezing, and record a review only after doing it. Write any look at a blind run's scored quantities into the status record when it happens, not only in the conversation: S06's look at `q_deut` near 54 M☉ was found unrecorded at review. Evidence: [status-S06](status-S06.md) review notes.
+Applies when freezing a plan and when writing a review result. S06's plan had no item for the specification's seed-entropy check, and review iteration 1 did not notice; an "iteration 2: no finding" entry was then written with the fixes it was meant to review. List each acceptance line beside the run or check that meets it before freezing, and record a review only after doing it. Write any look at a blind run's scored quantities into the status record when it happens, not only in the conversation: S06's look at `q_deut` near 54 M☉ was found unrecorded at review. Evidence: [retired S06 record](../docs/history/status-S06.md) review notes.

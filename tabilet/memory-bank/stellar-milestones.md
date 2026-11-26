@@ -1,6 +1,6 @@
 # STG-03 stellar milestones: S01–S07
 
-**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S07 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). [S07](../docs/history/status-S07.md) decided whether the lane adds a result prior studies do not establish: go, narrowly, on C4 alone (bursty versus smooth accretion at matched delivered mass), under executor defaults of 20 runs and no hot boundary that Peter has not chosen. Its proposed narrowing of S06, S02 and S03 is in [Part 5 of the claims table](../../docs/literature/s-lane-claims-table.md#part-5-downstream-proposal-2026-11-24-unapplied); its S06, S02 and S03 parts are applied below, S03 at one mean rate. S06 is S05's scientific validation gate and has [run and been scored](status-S06.md), and its seed-entropy and deuterium runs passed; it is not closed until its review passes. [S02](status-S02.md) is opened at the quarter rate and not started; S03 and S04 remain unstarted. M15 is a legacy pointer, not a second work item.
+**Status:** [S01 reference benchmark reconstructed; independent stellar structure unresolved](status-S01.md). The implementation order is **S01 → S05 → S07 → S06 → S02 → S03 → S04**. S05 delivered and replayed a declared accreting pilot, and is closed and retired ([history](../docs/history/index.md)). [S07](../docs/history/status-S07.md) decided whether the lane adds a result prior studies do not establish: go, narrowly, on C4 alone (bursty versus smooth accretion at matched delivered mass), under executor defaults of 20 runs and no hot boundary that Peter has not chosen. Its proposed narrowing of S06, S02 and S03 is in [Part 5 of the claims table](../../docs/literature/s-lane-claims-table.md#part-5-downstream-proposal-2026-11-24-unapplied); its S06, S02 and S03 parts are applied below, S03 at one mean rate. [S06](../docs/history/status-S06.md), S05's scientific validation gate, is closed and retired: partly validated at the quarter rate, not at the fiducial rate; seed entropy and deuterium move onset by at most 3.4%. [S02](status-S02.md) is opened at the quarter rate; S03 and S04 remain unstarted. M15 is a legacy pointer, not a second work item.
 
 **Scientific boundary.** The question is what happens *if a metal-free hydrostatic seed exists*. M14 tested mechanisms but did not produce a calibrated seed, a stellar accretion history, or a mapping from an M13 patch to a star. Keep three distinct masses and histories: the resolved parent gas patch, the central seed, and the evolving star. Record an elapsed stellar-model clock from its assumed seed time; do not infer a cosmic formation redshift.
 
@@ -11,26 +11,6 @@
 **Plan and deliverable.** Inventory the reference figures/tables and identify covered variables and uncertainties. Record which curves are digitized, which inputs are reconstructed, and which values are unavailable. Compare radius and internal luminosity versus stellar mass and the order of expansion and contraction phases; include central temperature if the paper reports it. Check mass and energy bookkeeping, photospheric versus core radius definitions, and numerical sensitivity. Freeze comparison intervals and tolerances based on figure resolution and input uncertainty before tuning; reserve a second reported accretion case or transition as a holdout. Deliver a reproduction note, model inputs, source-labeled curves and residuals.
 
 **Gate.** Distinguish a reproducible stellar-structure benchmark from a reduced approximation that only matches the qualitative ordering. A traced or fitted radius curve is a reference input, not independent validation. If the reference lacks sufficient boundary or interior information, mark that comparison unresolved and qualify a different reference before using the model for ignition claims.
-
-## S06 - Validate the stellar track against the benchmark
-
-**Stage:** STG-03 · **Status:** [Closed: partly validated at the quarter rate, not at the fiducial rate](status-S06.md), 2026-11-26
-
-**Depends on:** [S07](../docs/history/status-S07.md)'s recorded go or rescope decision, or Peter's explicit decision to validate the pilot alone; and a reproducible S05 model and normalized outputs. Freeze comparison windows, tolerances and resolution tests before tuning. Compare core radius and internal luminosity through early expansion, swelling and contraction, with time/mesh convergence and a check of the boundary/entropy assumptions. Test that central energy and fuel are accounted for under one consistent definition. Use the fiducial case for development and the quarter-rate track for cross-rate checking; it already informed S01 and is not a blind holdout. Reserve an unscored phase or additional case for validation and disclose whether it is from the same family or an independent calculation. A mismatched boundary or unresolved phase limits the declared domain rather than licensing extrapolation.
-
-**Narrowing (approved 2026-11-24).** Text of S07's 5.1, S06 part:
-
-> Depends on S07's recorded go (C4). Validate the cold-boundary MESA r26.04.1 track from a 1 M☉
-> seed at the quarter and fiducial rates, with mesh and timestep tests frozen before they are
-> run, and fill the second term of `U` from them. The first task reading the S05 export fixes
-> FND-02 and FND-03 in a new schema version. First show that one bursty history runs from 1 M☉
-> to 100 M☉ or past onset, whichever is larger, as a trial that S03 does not score; if it does
-> not converge, stop and report. The shock-boundary comparison with OP03 limits the declared
-> domain and is not a C3 test.
-
-Executor note: the trial therefore runs before the scored runs. The seed, cold boundary and missing deuterium are departures from OP03.
-
-**Gate.** S02 begins only after a validated model independently supplies the relevant structure and central-fuel evidence; a successful executable run alone does not qualify it. Until then, do not assign a sustained hydrogen-burning onset.
 
 ## S02 - Define and verify sustained central hydrogen burning
 
@@ -43,7 +23,7 @@ Executor note: the trial therefore runs before the scored runs. The seed, cold b
 > run. The differences are recorded as the definitional uncertainty C4 is compared with. This
 > is not a C1 result unless S07 is rescored.
 
-Ruling with it: S06's quarter-rate tracks (`q0`, `q_mesh`, `q_dt`) are enough to open S02; the fiducial tracks are not used. The onset marks lie at 41–43 M☉, outside S06's scored windows, and every S02 result says so. S06's marks are already known, so these tracks are not blind.
+Ruling with it: [S06](../docs/history/status-S06.md)'s quarter-rate tracks (`q0`, `q_mesh`, `q_dt`) are enough to open S02; the fiducial tracks are not used. The onset marks lie at 41–43 M☉, outside S06's scored windows, and every S02 result says so. S06's marks are already known, so these tracks are not blind.
 
 **Inputs.** Use the stellar structure qualified in S06 and explicitly separate internal stellar luminosity from promptly escaping accretion-shock power. Record energy released by contraction or absorbed by expansion, nuclear power by channel, and heat carried inward by newly added material without double counting.
 
