@@ -111,8 +111,17 @@ markers or permits reuse of this milestone ID.
 
 | Item | State | Evidence |
 |---|---|---|
-| Build the claims table: each link from early inflow selection to emitted ionizing output, labelled demonstrated, conditional or unresolved, with its evidence | `[+]` | [Claims table](../../docs/s04-patch-to-star-audit.md#claims-table): 15 links. Demonstrated within stated models: 1–3, 6, 7, 11 and the S03 null (12). Conditional: 4, 9 (as a mechanism), 10. Unresolved: 8, 9 (as a primordial seed), 13, 14. Each entry was checked against its source report. |
+| Build the claims table: each link from early inflow selection to emitted ionizing output, labelled demonstrated, conditional or unresolved, with its evidence | `[+]` | [Claims table](../../docs/s04-patch-to-star-audit.md#claims-table): 15 links. Demonstrated within stated models: 1–3, 6, 7, 11 and the S03 null (12). Conditional: 4, 9 (as a mechanism), 10. Unresolved: 5, 8, 9 (as a primordial seed), 13, 14, 15 (5 and 15 relabelled at review). Each entry was checked against its source report. |
 | Specify the missing M13–M14 bridge evidence and the tests needed to turn conditional stellar tracks into population predictions | `[+]` | [Bridge B1–B3](../../docs/s04-patch-to-star-audit.md#the-missing-bridge-envelope-to-seed-links-8-and-9) (same-material transfer, inner profile and supply, convergence), each with pass and fail results; [seven ranked tests](../../docs/s04-patch-to-star-audit.md#tests-before-the-tracks-can-feed-a-population-prediction), none planned; emitted and escaping photons kept apart. |
-| Report, reconcile and review | `[ ]` | |
+| Report, reconcile and review | `[+]` | [Report](../../docs/s04-patch-to-star-audit.md). Stage overview updated. Review passed at iteration 2 (below). No code or data changed in S04; the S03 regression (18 suites, 241 tests pass, `e614fd4` code, log `b259de37…`) still applies, since `git diff e614fd4 HEAD` touches no `.py` or `.json` file. No new lesson: the review findings are wording, covered by the existing acceptance-map lesson. |
+
+Review iteration 1 (2026-11-26, reviewed state `0f53594`; by the executor, not independent):
+- Acceptance re-read against the specification. Each link from inflow selection to ionizing output is mapped (15), the three M13–M14 evidence items are specified with pass and fail results (B1–B3), emitted and escaping photons are kept apart, and the gate's test list is given. It states that no seed abundance or source count follows and that Stage 4 checks remain in force.
+- Each table entry checked against its source report. One overstatement was fixed before commit: M11's equal-budget result is not "withdrawn"; S4-04, still open, says why it is not a comparative result.
+- P2: links 5 and 15 carried labels outside the specification's three ("Comparison only", "Not addressed"). Relabelled unresolved.
+- P3: "No link … is demonstrated end to end" was unclear; now "the chain … is not demonstrated end to end: links 8, 9 and 13 are unresolved".
+- Reconciliation: `tabilet/stages.md` gets the S04 result. STG-05's emitted-output direction already names S04 as its handoff; the report's rank 5 says only a conditional version is possible now.
+
+Review iteration 2 (2026-11-26, after the fixes): report re-read in full against M01–M14 and S01–S06; links resolve; no finding. The gate passed at iteration 2 of 10.
 
 [Specification](stellar-milestones.md#s04---audit-the-patch-to-star-evidence-and-handoff).
