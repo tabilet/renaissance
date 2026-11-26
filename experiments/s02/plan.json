@@ -1,0 +1,116 @@
+{
+ "schema_version": 1,
+ "frozen": "2026-11-26, before the classifier is applied to any track and before any control run; the commit that adds this file is the freeze",
+ "authority": "Peter, 2026-11-24: '1 & 2 yes' (S02 at the quarter rate only, 5.1's S02 text) and 'go' (start S02 after S06 closes, without asking again)",
+ "blindness": "Not blind. S06's onset marks for q0, q_mesh and q_dt (41-43 Msun) and their t_KH were known when this plan was written. Thresholds are taken from published definitions or fixed on stated grounds, not fitted to those tracks.",
+ "tracks": {
+  "measured": ["q0", "q_mesh", "q_dt"],
+  "source": "S06 runs, ~/mesa-runs/s06/<run>/LOGS/history.data, hashes in experiments/s06/results.json",
+  "not_used": "f0, f_mesh, f_dt (Peter's ruling); q_entropy and q_deut are S06 sensitivity runs, reported only as information if at all"
+ },
+ "constants": {
+  "central_region_msun": 0.1,
+  "Q_H_erg_per_g": 6.0e18,
+  "Q_note": "energy per gram of H-1 destroyed, net of neutrinos: about 6.4e18 for pp, 6.0e18 for CNO; the lower value makes gamma smaller, so it errs against calling burning central",
+  "Msun_g": 1.98847e33,
+  "yr_s": 3.15576e7,
+  "Lsun_erg_s": 3.828e33
+ },
+ "rule": {
+  "quantities": {
+   "share": "L_H / L_intrinsic, L_H = 10^log_LH (MESA's hydrogen-burning power), L_intrinsic = s05_L_intrinsic_lsun (L at the outer cell; no shock power in a cold-boundary model)",
+   "gamma": "(P_c / 0.1 Msun) / (L_H / M), P_c = -s05_dh1_nuc_rate_msun_yr * Q_H: hydrogen-burning power per unit mass in the central 0.1 Msun over the star's average. gamma >= 1 means the centre burns at least as hard as the star does on average; a shell-only episode has gamma near 0. Deuterium burning destroys about one proton per 5.5 MeV, so it also gives a small gamma.",
+   "fuel": "(H_c,0 - H_c) / H_c,0 with H_c = s05_h1_central_msun (H-1 mass in the central 0.1 Msun) and H_c,0 its value in the first row, as S06's fuel mark",
+   "thermal_time": "s05_t_kh_yr = G M^2 / (R L), outer radius and L(1)"
+  },
+  "share_min": 0.8,
+  "share_min_source": "Hosokawa & Omukai 2009b, hydrogen power at 80% of L*",
+  "gamma_min": 1.0,
+  "fuel_min": 1e-3,
+  "fuel_min_source": "Sharda et al. 2025, 0.1% of central hydrogen used",
+  "thermal_times": 1.0,
+  "persistence": "an episode is a maximal run of saved rows with share >= share_min and gamma >= gamma_min. It is sustained at the first row where the integral of dt / t_KH since the episode's first row (trapezoid) is >= thermal_times and fuel >= fuel_min. Any row that fails share or gamma ends the episode; there is no tolerance.",
+  "tags": {
+   "sustained": "the episode reaches both conditions; onset = mass of its first row, confirmation = mass of the row where both are met",
+   "transient": "the episode ends before both are met",
+   "deadline-limited": "the episode lasts to the last row of the track without meeting both",
+   "none": "no row has share >= share_min and gamma >= gamma_min",
+   "model-limited": "a required column is missing (no central energy budget or fuel evidence): no verdict, a proxy only; or, as a qualifier on a sustained episode, S06's bookkeeping checks fail on the rows up to confirmation (per-step energy error <= 1e-3, central H-1 cumulative closure <= 1e-3 of the nuclear term)"
+  },
+  "track_verdict": "the first sustained episode if any; otherwise the tag of the last episode; otherwise none. All episodes are reported.",
+  "sampling": {
+   "min_rows": 20,
+   "max_step_fraction": 0.05,
+   "rule": "a sustained episode with fewer than 20 rows from onset to confirmation, or any step longer than 5% of that span, is qualified sampling-limited: the data cannot tell a transient from a sustained transition there"
+  },
+  "sensitivity": {
+   "share_min": [0.5, 0.8, 0.9],
+   "thermal_times": [0.5, 1.0, 2.0],
+   "note": "all nine pairs are reported for every track; the baseline is 0.8 / 1.0. The fuel and gamma thresholds are not varied."
+  }
+ },
+ "published_marks": {
+  "share_0.8_stays": "first mass where L_H / L_intrinsic reaches 0.8 and stays there to the last row (Hosokawa & Omukai 2009b)",
+  "share_nuc_1.0": "first mass where L_nuclear_net / L_intrinsic reaches 1.0 (Ohkubo et al. 2009, L ~ L_n read as equality)",
+  "fuel_relative_1e-3": "first mass where center_h1 <= 0.999 X_0 and stays (Sharda et al. 2025); X_0 = center_h1 in the first row",
+  "fuel_absolute_1e-3": "first mass where center_h1 <= X_0 - 0.001 and stays (Nandal et al. 2025)",
+  "cno_over_pp": "first mass where CNO power reaches pp power (the reading of OP03's circles that S01 and S06 use)",
+  "tkh_eq_tacc": "first mass where t_KH falls to t_acc = M / Mdot (Hosokawa, Omukai & Yorke 2012; Nandal et al. 2024b)",
+  "joining_radius_turn": "proxy for joining the ZAMS: the mass at the smallest outer radius after t_KH = t_acc (Ohkubo et al. 2009: 'approximately the turning point in the stellar radius'); none if the radius is smallest at the last row. No ZAMS reference model is run, as 5.1 says no extra run.",
+  "floor": "no 20 Msun floor; S06's floored marks are printed beside them for comparison",
+  "spread": "definitional spread on a track = the range of these marks and of the classifier's nine onset masses; numerical spread = the range of each over q0, q_mesh and q_dt. Both in Msun and as a fraction of the baseline onset."
+ },
+ "evidence_at_onset": "for the baseline sustained episode, at its first and confirmation rows: L_intrinsic, L_nuclear_net, L_gravothermal (a remainder, FND-03), L_other_internal (accretion term eps_mdot), the GM Mdot / R scale, pp, CNO and 3-alpha power, centre H-1, C-12 and O-16 (catalyst made by 3-alpha; accreted gas has Z = 0), log T_c, t_KH, radius and convective core mass",
+ "negative_controls": {
+  "budget": "three runs, one attempt each, on yixin at 2 threads with nice, same MESA build recipe and run_star_extras.f90 (30a57078) as S06; S06 used 10 of the lane's 20",
+  "pass": "a control passes when its run reaches its designed phase and the baseline verdict is not 'sustained'. The other eight grid pairs and the published marks are reported for each control; a 'sustained' at another pair is recorded as a false positive of that pair, not a failure of the baseline.",
+  "incomplete": "a control that does not reach its designed phase is recorded with its attempt and is not rerun under this plan",
+  "A_hot_contracting": {
+   "start": "q0's LOGS/checkpoint_16msun.mod (16.007 Msun, 13,611 yr, model 2804; sha256 5b990679052c92a19b3d4a5d95ca9c4bb7a73afa51786ec09605d237a507cca2)",
+   "change": "mass_change = 0: no accretion; otherwise q0's controls",
+   "stop": "centre H-1 mass fraction at or below X_c,0 - 7.53e-5 (1e-4 of 0.753, a tenth of fuel_min), via xa_central_lower_limit",
+   "designed_phase": "reaches that stop",
+   "known_answer": "not sustained: by construction less than 1e-4 of central hydrogen is used, so fuel_min is never met",
+   "hazard": "a hot star contracting onto the main sequence whose hydrogen power rises quickly"
+  },
+  "B_accretion_luminous": {
+   "start": "the S06 seed from inlist_seed (sha256 bc15c08f...)",
+   "change": "mass_change = 1e-2 Msun/yr, cold boundary as q0",
+   "stop": "star_mass_max_limit = 10 Msun",
+   "designed_phase": "reaches 10 Msun",
+   "known_answer": "not sustained: about 900 yr of accretion from a 1 Msun seed with central temperature far below hydrogen burning",
+   "hazard": "luminosity set by accretion (GM Mdot / R and compression of new layers) rather than by burning"
+  },
+  "C_deuterium_transient": {
+   "start": "the S06 deuterium seed from inlist_seed_deut (D = He-3 = 3e-5), rebuilt by setup.sh",
+   "change": "mass_change = 0; history adds center_h2 and center_he3",
+   "stop": "max_age = 5e6 yr",
+   "designed_phase": "centre H-2 falls below 10% of its first value (deuterium burned)",
+   "known_answer": "not sustained hydrogen burning: deuterium burning can use at most about X_D / 2 = 1.5e-5 of the central H-1, far below fuel_min, and a 1 Msun Z = 0 star needs some 10^7 yr to reach the main sequence",
+   "hazard": "transient nuclear power that is not central hydrogen burning"
+  }
+ },
+ "acceptance_map": {
+  "freeze the onset rule, persistence window and negative controls on the S06 tracks (5.1)": "this file, before any classification or control run",
+  "report every published mark (share, fuel, CN over pp, t_KH = t_acc, joining) on each track, at no extra run": "published_marks on q0, q_mesh, q_dt; joining as a radius-turning proxy",
+  "differences recorded as the definitional uncertainty C4 is compared with": "published_marks.spread",
+  "not a C1 result unless S07 is rescored": "stated in the report",
+  "quarter-rate tracks only; onset outside S06's scored windows; not blind": "tracks; blindness; stated in every result",
+  "separate internal luminosity from promptly escaping accretion-shock power": "share uses L_intrinsic; the cold boundary has no shock power; the GM Mdot / R scale is reported beside it",
+  "record contraction or expansion energy, nuclear power by channel and heat carried inward by new material, without double counting": "evidence_at_onset; L_gravothermal is the remainder, so the sum closes by construction (FND-03), stated",
+  "measure hydrogen burning in the central region; distinguish deuterium burning and shell-only episodes": "gamma and fuel; control C; unit tests with a shell-only and a deuterium-like track",
+  "track the hydrogen fuel and energy balance in time": "fuel per row; S06 bookkeeping checks as the model-limited qualifier",
+  "compare pp and CNO; account for catalyst made from zero metals; no pre-enriched CNO": "evidence_at_onset (pp, CNO, 3-alpha, centre C-12 and O-16); accreted gas Z = 0 in the S06 inlists",
+  "predeclare the share, a persistence window scaled to a thermal-adjustment time, and sensitivity to both": "rule.share_min, rule.thermal_times, rule.sensitivity",
+  "sampling adequate to tell a transient from a sustained transition": "rule.sampling; S06 saves every model",
+  "negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power": "negative_controls A, B, C",
+  "gate: reproducible classifier with central power, luminosity and time-window evidence, and tagged transient, deadline-limited and model-limited cases": "classify.py output; tags",
+  "a model without a central energy budget or fuel evidence gives a proxy only": "tags.model-limited"
+ },
+ "limits": [
+  "one boundary (cold), one rate (quarter), one code; the classifier's thresholds are published or stated, not derived",
+  "the central region is the inner 0.1 Msun, as S06 exported it",
+  "t_KH uses the outer radius and L(1); a different thermal time would move the persistence window",
+  "joining is a radius proxy, not a comparison with a ZAMS model"
+ ]
+}

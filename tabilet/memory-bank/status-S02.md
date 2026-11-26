@@ -107,13 +107,13 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** Opened 2026-11-24 on Peter's ruling ("1 & 2 yes"): quarter rate only, using S06's `q0`, `q_mesh` and `q_dt`. Not started; execution is a separate request. [S06](../docs/history/status-S06.md)'s P1 (no seed-entropy check) was repaired before S06 closed: seed entropy and deuterium move onset by at most 3.4% at the quarter rate.
+**Disposition:** Opened 2026-11-24 on Peter's ruling ("1 & 2 yes"): quarter rate only, using S06's `q0`, `q_mesh` and `q_dt`. Started 2026-11-26 on Peter's "go" (start S02 after S06 closes, without asking again). [S06](../docs/history/status-S06.md)'s P1 (no seed-entropy check) was repaired before S06 closed: seed entropy and deuterium move onset by at most 3.4% at the quarter rate.
 
-Solver runs are class R; attempts are counted here. Expected: up to three control runs.
+Solver runs are class R; attempts are counted here. Limit: three control runs, one attempt each (the lane's 20 runs, 10 used by S06). Load on `yixin`: at most three runs at two threads, `nice`; no other change to that host.
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the onset rule, persistence window, share and fuel thresholds, sensitivity ranges, sampling and negative controls; map each acceptance line to a check | `[ ]` | |
+| Freeze the onset rule, persistence window, share and fuel thresholds, sensitivity ranges, sampling and negative controls; map each acceptance line to a check | `[+]` | [Plan](../../experiments/s02/plan.json), frozen 2026-11-26 before any track was classified or any control run; acceptance map inside. [Classifier](../../experiments/s02/classify.py); 19 tests on invented tracks pass. Not blind (S06 marks known). |
 | Run the negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power | `[ ]` | |
 | Apply the classifier; report every published mark on each quarter-rate track and the definitional spread | `[ ]` | |
 | Report, reconcile and review | `[ ]` | |
