@@ -43,3 +43,47 @@ bash input/setup.sh $PWD/input $PWD/b_mesh b_mesh
 bash input/setup.sh $PWD/input $PWD/b_dt b_dt
 bash input/launch.sh $PWD/b_mesh   # and b_dt; at most three runs at once
 ```
+
+## Results
+
+Applied on 2026-11-26 after both new runs ended; output in [results.json](results.json). The four S06 histories match S06's recorded hashes (`q0` `4dd957d2`, `q_mesh` `1de9fa55`, `q_dt` `2f40aa97`, `trial2` `07498ab0`). `plan.json`, `compare.py`, the S02 classifier and S06's `score.py` are unchanged since the freeze (`4d9b5bb`).
+
+**Runs.** `b_mesh` and `b_dt` were one attempt each on `yixin`, launched 15:11 UTC and both stopped at 100 M☉ (`star_mass_max_limit`). `b_mesh` ran 10,559 models with 43 retries; `b_dt` ran 21,454 models with 18 retries. Both rebuilt the seed with hash `bc15c08f…`, as `trial2`. Copies in `~/mesa-runs/s03/` match `yixin` by SHA-256; history hashes start `002f163a` (`b_mesh`) and `d1fc4be0` (`b_dt`).
+
+| Run | Delivered mass, worst row (M☉) | Largest energy error / L dt | Qualified | Onset (M☉) | Onset age (yr) | Confirmed (M☉) |
+|---|---|---|---|---|---|---|
+| `q0` | 1.2 × 10⁻¹³ | 3.3 × 10⁻⁵ | yes | 42.509 | 37,650 | 89.12 |
+| `q_mesh` | 2.0 × 10⁻¹³ | 1.2 × 10⁻⁴ | yes | 42.491 | 37,633 | 89.10 |
+| `q_dt` | 1.8 × 10⁻¹¹ | 1.2 × 10⁻⁵ | yes | 42.492 | 37,635 | 89.23 |
+| `b0` (`trial2`) | 3.2 × 10⁻¹³ | 1.2 × 10⁻⁶ | yes | 43.814 | 38,253 | 88.45 |
+| `b_mesh` | 6.4 × 10⁻¹³ | 3.1 × 10⁻⁵ | yes | 43.814 | 38,251 | 88.42 |
+| `b_dt` | 1.3 × 10⁻¹¹ | 2.5 × 10⁻² | **no** (energy, from 83.5 M☉) | 43.814 | 38,251 | 88.02 |
+
+**Verdict: null, qualified "bursty numerical shift not measured: `b_dt`".**
+
+- Δ = onset(`b0`) − onset(`q0`) = **+1.31 M☉ (3.1%)**, +603 yr.
+- U = 8.50 M☉ (20%; 3 n = 0.054 M☉ from n = 0.018 M☉, the `q_mesh` shift). Without `b_dt`, n uses `q_mesh`, `q_dt` and `b_mesh`; the `b_mesh` shift is 0.0004 M☉.
+- D = 41.33–44.04 M☉, 6.4%; D_plan 7.94–59.01 M☉, 120%.
+- Δ lies below both `U` and `D`.
+
+`b_dt`'s per-step energy error first exceeds 10⁻³ at model 18,249, 83.5 M☉. That is after its onset but before its confirmation at 88.0 M☉, so the plan's bookkeeping rule disqualifies the run. Its onset, 43.8141 M☉, is printed for information only and is not used.
+
+**Where the 1.31 M☉ comes from.** On `b0` the share first reaches 0.8 at 37,643 yr, 643 yr into a quiet phase. That is 6 yr before `q0`'s onset age and at 42.81 M☉, since the bursty star leads in mass inside each period. The next burst begins at 38,000 yr and pulls the share to 0.79 by 38,028 yr. That ends the episode as a transient (no tolerance, as S02 froze it). The share recovers to 0.8 at the end of that burst (38,253 yr), and the sustained episode starts there. The delay is the length of one burst, and the mass difference is mostly the mass delivered in that burst. The share's minimum during each burst rises from 0.29 (period 37) to 0.71, 0.87 and 0.88 (periods 38–40).
+
+This reading is the executor's, after the verdict, and does not change it.
+
+**Other figures (information, not verdict).**
+
+- Grid onsets on `b0` (`q0`):
+  - share 0.5: 42.73 (41.99) M☉;
+  - share 0.8: 43.81 (42.51) M☉;
+  - share 0.9: 48.22 (42.71) M☉, +5.5 M☉ or 13%. That is above `D` but below `U`; bursts keep the share under 0.9 until period 43.
+- Every pair at two thermal times is deadline-limited on both tracks.
+- Published marks `b0` − `q0` (M☉):
+
+  | share 0.8 stays | L_nuc = L | fuel relative | fuel absolute | CNO over pp | t_KH = t_acc | radius turn |
+  |---|---|---|---|---|---|---|
+  | +1.32 | −0.01 | +0.90 | +0.88 | +0.38 | −0.37 | −0.68 |
+
+- At equal times (period ends, equal mass), the bursty star is 2–5% smaller and has 10–30% less L_intrinsic than the smooth one; log T_c agrees within 0.03 dex. Centre H-1 used agrees within 6 × 10⁻⁵.
+- Bursts: below 5 M☉ the radius barely changes in a burst. From 7 M☉ the burst radius is 1.2–1.9 times the radius at the period's start: the largest ratio is 1.9 at 7.6 M☉ (54 R☉), and it is 1.3 near onset (4.8 R☉). No burst reaches the S06 first trial's Eddington stall.
