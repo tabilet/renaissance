@@ -19,7 +19,7 @@
 | CLASS | 3.3.4 | M07 independent reference check only. |
 | PyMuPDF | 1.26.6 | S01 figure re-digitization only. |
 | GENEC | commit `214efa2f` (pinned archive hash) | S05 fixed-mass solver smoke controls. |
-| MESA | r26.04.1 with SDK 26.6.1 | S05 accreting pilot run and replays; inputs in `experiments/s05/mesa/`, record in `docs/s05-stellar-engine.md`. Built on the N100 host and on `yixin`. S06 runs on `yixin` at 2 threads: a quarter-rate cold track to 100 M☉ takes about 1.4 h; with deuterium, about 26 h (S06 README). |
+| MESA | r26.04.1 with SDK 26.6.1 | S05 accreting pilot run and replays; inputs in `experiments/s05/mesa/`, record in `docs/s05-stellar-engine.md`. Built on the N100 host and on `yixin`. S06 runs on `yixin` at 2 threads: a quarter-rate cold track to 100 M☉ takes about 1.4 h; with deuterium, about 26 h (S06 README). S03's bursty variants, two at once: finer mesh 5.5 h, 5-yr timestep cap 6.1 h. |
 
 ## Dependency rules
 

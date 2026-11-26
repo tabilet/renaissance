@@ -59,3 +59,7 @@ Applies when freezing a plan and when writing a review result. S06's plan had no
 ## Compare a spread with the sampling step before quoting it
 
 Applies when a mark is the mass of a saved row, not an interpolated crossing. S02's baseline onsets on three tracks differ by 0.04%, but rows near onset are 0.07% apart, so the onset is resolved only to one row. Quote the step beside the spread, and say "at most one row" when the spread is smaller. Evidence: [S02 report](../../docs/s02-hydrogen-burning.md).
+
+## Locate a periodic forcing's phase before reading an onset difference
+
+Applies when a persistence rule with no tolerance is applied to a periodic history and a smooth one. On S03's bursty track the share first reaches the threshold 6 yr before the smooth onset, but the next burst ends that episode, so the onset moves by one burst (+1.31 M☉); at a stricter threshold it moves by five bursts (13%). Before reading a difference as physics, print the first qualifying row, the forcing phase at onset and what ended each transient. A difference of a whole number of periods is the rule meeting the forcing. Evidence: [S03 report](../../docs/s03-accretion-history.md), [S03 README](../../experiments/s03/README.md#results).

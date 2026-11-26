@@ -57,7 +57,7 @@ Applied on 2026-11-26 after both new runs ended; output in [results.json](result
 | `q_dt` | 1.8 × 10⁻¹¹ | 1.2 × 10⁻⁵ | yes | 42.492 | 37,635 | 89.23 |
 | `b0` (`trial2`) | 3.2 × 10⁻¹³ | 1.2 × 10⁻⁶ | yes | 43.814 | 38,253 | 88.45 |
 | `b_mesh` | 6.4 × 10⁻¹³ | 3.1 × 10⁻⁵ | yes | 43.814 | 38,251 | 88.42 |
-| `b_dt` | 1.3 × 10⁻¹¹ | 2.5 × 10⁻² | **no** (energy, from 83.5 M☉) | 43.814 | 38,251 | 88.02 |
+| `b_dt` | 1.3 × 10⁻¹¹ | 2.5 × 10⁻² | **no** (energy, from 83.5 M☉) | not reported | not reported | not reported |
 
 **Verdict: null, qualified "bursty numerical shift not measured: `b_dt`".**
 
@@ -66,7 +66,7 @@ Applied on 2026-11-26 after both new runs ended; output in [results.json](result
 - D = 41.33–44.04 M☉, 6.4%; D_plan 7.94–59.01 M☉, 120%.
 - Δ lies below both `U` and `D`.
 
-`b_dt`'s per-step energy error first exceeds 10⁻³ at model 18,249, 83.5 M☉. That is after its onset but before its confirmation at 88.0 M☉, so the plan's bookkeeping rule disqualifies the run. Its onset, 43.8141 M☉, is printed for information only and is not used.
+`b_dt`'s per-step energy error first exceeds 10⁻³ at model 18,249, 83.5 M☉. That is after its onset but before its confirmation at 88.0 M☉, so the plan's bookkeeping rule disqualifies the run. The specification reports onset only for qualified cases, so its onset is not reported here; `compare.py`'s raw output in results.json still prints it.
 
 **Where the 1.31 M☉ comes from.** On `b0` the share first reaches 0.8 at 37,643 yr, 643 yr into a quiet phase. That is 6 yr before `q0`'s onset age and at 42.81 M☉, since the bursty star leads in mass inside each period. The next burst begins at 38,000 yr and pulls the share to 0.79 by 38,028 yr. That ends the episode as a transient (no tolerance, as S02 froze it). The share recovers to 0.8 at the end of that burst (38,253 yr), and the sustained episode starts there. The delay is the length of one burst, and the mass difference is mostly the mass delivered in that burst. The share's minimum during each burst rises from 0.29 (period 37) to 0.71, 0.87 and 0.88 (periods 38–40).
 
@@ -77,7 +77,7 @@ This reading is the executor's, after the verdict, and does not change it.
 - Grid onsets on `b0` (`q0`):
   - share 0.5: 42.73 (41.99) M☉;
   - share 0.8: 43.81 (42.51) M☉;
-  - share 0.9: 48.22 (42.71) M☉, +5.5 M☉ or 13%. That is above `D` but below `U`; bursts keep the share under 0.9 until period 43.
+  - share 0.9: 48.22 (42.71) M☉, +5.5 M☉ or 13%. That is above `D` but below `U`. Every burst through period 42 pulls the share below 0.9, so there are five transients first, and the sustained episode starts at the end of period 42's burst (42,252 yr).
 - Every pair at two thermal times is deadline-limited on both tracks.
 - Published marks `b0` − `q0` (M☉):
 
@@ -85,5 +85,9 @@ This reading is the executor's, after the verdict, and does not change it.
   |---|---|---|---|---|---|---|
   | +1.32 | −0.01 | +0.90 | +0.88 | +0.38 | −0.37 | −0.68 |
 
-- At equal times (period ends, equal mass), the bursty star is 2–5% smaller and has 10–30% less L_intrinsic than the smooth one; log T_c agrees within 0.03 dex. Centre H-1 used agrees within 6 × 10⁻⁵.
-- Bursts: below 5 M☉ the radius barely changes in a burst. From 7 M☉ the burst radius is 1.2–1.9 times the radius at the period's start: the largest ratio is 1.9 at 7.6 M☉ (54 R☉), and it is 1.3 near onset (4.8 R☉). No burst reaches the S06 first trial's Eddington stall.
+- At equal times, every 5,000 yr at a period end, where the masses are equal:
+  - At 5,000 yr (6.5 M☉) the bursty star is 18% larger, has 41% more L_intrinsic and a log T_c 0.06 dex lower.
+  - From 10,000 yr on it is 1–5% smaller and has 6–31% less L_intrinsic, the gap shrinking with mass.
+  - Its log T_c is lower by at most 0.03 dex, and by 0.003 dex or less from 40,000 yr.
+  - Centre H-1 agrees within 5 × 10⁻⁵ at every such time.
+- Bursts: up to period 5 (6.5 M☉) the largest radius in a burst is within 0.5% of the radius at the period's start. From period 6 (7.6 M☉) it is 1.2–1.9 times that radius: the largest ratio is 1.9 at 7.6 M☉ (54 R☉), and it is 1.3 near onset (4.8 R☉). The run never stalls near the Eddington limit, as S06's first trial did.
