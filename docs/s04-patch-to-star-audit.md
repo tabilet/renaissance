@@ -34,3 +34,53 @@ A chain is only as strong as its weakest link. **No link from the gas patch to t
 - **Scale of the envelope:** M13's focused envelope at its model exit has 19,000 M☉. The free-fall time at 10⁴ cm⁻³ is about 0.45 Myr (t_ff = (3π / 32Gρ)^½, with ρ = n_H m_H / 0.76).
 - **Reading:** if the centre were fed at that rate, neither the envelope's mass nor a Myr-scale clock would obviously limit the onset.
 - **What would decide it:** that rate, the delay from envelope to seed and the end of supply are exactly what links 8 and 9 do not supply. So link 13 stays unresolved. The arithmetic shows which numbers would decide it, not the answer.
+
+## The missing bridge: envelope to seed (links 8 and 9)
+
+Before a project-made seed can replace the literature seed in link 10, three pieces of evidence are needed. Each comes with the result that would pass it and the result that would fail it.
+
+**B1. Same-material transfer from the envelope into a resolved centre.**
+- **What:** follow the M13 envelope inward with tracked material (Lagrangian shells or tracer particles), past the 10⁴ cm⁻³ ceiling, without re-assigning mass at a fixed radius.
+- **Pass:** the mass that ends in the central region is traced to the envelope, with its arrival rate measured at a named radius over time, and the mass budget closes. That budget is envelope minus centre minus what leaves, closed to a stated fraction.
+- **Fail or indeterminate:** central mass that cannot be traced, a budget that does not close, or outflow that is not measured and is assumed zero (compare S4-02).
+- **Why:** link 13 needs this arrival rate. It is the stellar accretion rate that S05–S03 imposed.
+
+**B2. An inner profile and the supply to the seed.**
+- **What:** the radial density, temperature and velocity profile inside the envelope when the centre first passes the M14 support test, and the flux of mass, entropy and angular momentum through the seed's outer edge.
+- **Pass:** a seed mass, radius and entropy profile with uncertainties, in the units the stellar model takes (S01 used the OP03 entropy profile s/R = −13.05 + 7.488 (m / 0.01 M☉)²).
+- **Pass, angular momentum:** an angular-momentum flux small enough that a spherical stellar model applies, or a measured flux that says a disk forms and the spherical tracks do not apply.
+- **Fail:** a profile set by the imposed equation of state rather than by the coupled chemistry and radiation.
+
+**B3. Convergence of the central solution.**
+- **What:** couple the M14 thermochemistry (three-body H₂, line and continuum escape, dissociation, ionization at higher temperature) to the radial hydrodynamics, so that the pressure response is computed, not imposed. Rerun at three resolutions.
+- **Pass:** the seed's mass and radius at first support converge across resolutions within a tolerance frozen beforehand. M14's imposed-equation-of-state test did not: its tracked mass moved from 35% to 15%.
+- **Fail:** onset time or mass that keeps moving with resolution. The seed is then labelled resolution-limited and only the literature seed stays usable, as now.
+
+These are reduced-model calculations within the project's scope: radial, one code, no cosmological data. B1 in a real cosmological field also needs M16's data gate.
+
+## Tests before the tracks can feed a population prediction
+
+Ranked by how much each would change a conclusion and how feasible it is here. None is planned yet. Each would need a planning proposal approved by Peter.
+
+| Rank | Test | Changes | Feasible here | Depends on |
+|---|---|---|---|---|
+| 1 | B1–B3 above: a project-made seed and accretion rate | Replaces the literature seed and the imposed rate in links 10–13 | Yes, reduced radial models | M13, M14 handoffs |
+| 2 | Stellar tracks driven by the B1 accretion history, with the S02 classifier unchanged | Whether burning starts before supply ends (link 13), on the cosmic clock | Yes, MESA; 1.4–26 h per run on `yixin` so far ([tech stack](../tabilet/memory-bank/tech-stack.md)) | 1 |
+| 3 | A hot or shock boundary, and the fiducial rate | Whether onset and bloating survive the boundary choice; S06 did not validate the fiducial rate | Partly: needs Peter's boundary choice, which S07 left open | none |
+| 4 | Declining and terminating supply, retained accretion heat | The S03 contrasts not run | Yes, MESA | 1 for realistic histories |
+| 5 | Emitted ionizing output Q(H), Q(He I), Q(He II) from the burning tracks, with a stated spectrum | Link 14; the delay while a bloated star emits little ionizing light | Yes, post-processing of existing tracks | none for a conditional version |
+| 6 | Escape through sheet, filament and knot gas, with a spherical-minihalo control | Link 15; emitted is not escaping | Reduced models only; cosmological escape needs external data | 5 |
+| 7 | Same-region early-to-late core outcomes in qualified simulations | Whether the patch predicts cores at all, and how often (abundance) | No: blocked by the M05 gate and Stage 4 readiness (M16) | external data; Peter's approval for any request |
+
+Rank 5 is the only test that adds a new physical output without a new gas calculation. Its result would still be conditional on links 10–11.
+
+## Emitted and escaping photons
+
+A stellar model gives at most the photons emitted at the stellar surface. That is a spectrum from the model's surface temperature and radius, through a blackbody or an atmosphere model, which must be stated. Photons that escape the surrounding gas depend on the gas column, its geometry and its ionization history. Those belong to STG-05 (escape) and must not be read from a stellar track. A count of ionizing sources would further need the abundance of seeds, which needs rank 7.
+
+## What does not follow
+
+- No seed abundance, first-star count or ionizing-source count follows from the gas-core counts of M10–M13.
+- No universal onset mass: 42.5 M☉ holds for one engine, one boundary, one rate and a literature-scale seed.
+- The S03 null does not show that accretion history never matters. It shows that one burst pattern at one rate does not move onset beyond 20%.
+- Stage 4's independent same-region data and readiness checks (S4-01 to S4-07) remain in force.

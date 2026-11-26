@@ -112,7 +112,7 @@ markers or permits reuse of this milestone ID.
 | Item | State | Evidence |
 |---|---|---|
 | Build the claims table: each link from early inflow selection to emitted ionizing output, labelled demonstrated, conditional or unresolved, with its evidence | `[+]` | [Claims table](../../docs/s04-patch-to-star-audit.md#claims-table): 15 links. Demonstrated within stated models: 1–3, 6, 7, 11 and the S03 null (12). Conditional: 4, 9 (as a mechanism), 10. Unresolved: 8, 9 (as a primordial seed), 13, 14. Each entry was checked against its source report. |
-| Specify the missing M13–M14 bridge evidence and the tests needed to turn conditional stellar tracks into population predictions | `[ ]` | |
+| Specify the missing M13–M14 bridge evidence and the tests needed to turn conditional stellar tracks into population predictions | `[+]` | [Bridge B1–B3](../../docs/s04-patch-to-star-audit.md#the-missing-bridge-envelope-to-seed-links-8-and-9) (same-material transfer, inner profile and supply, convergence), each with pass and fail results; [seven ranked tests](../../docs/s04-patch-to-star-audit.md#tests-before-the-tracks-can-feed-a-population-prediction), none planned; emitted and escaping photons kept apart. |
 | Report, reconcile and review | `[ ]` | |
 
 [Specification](stellar-milestones.md#s04---audit-the-patch-to-star-evidence-and-handoff).
