@@ -114,7 +114,7 @@ Solver runs are class R; attempts are counted here. Limit: three control runs, o
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the onset rule, persistence window, share and fuel thresholds, sensitivity ranges, sampling and negative controls; map each acceptance line to a check | `[+]` | [Plan](../../experiments/s02/plan.json), frozen 2026-11-26 before any track was classified or any control run; acceptance map inside. [Classifier](../../experiments/s02/classify.py); 19 tests on invented tracks pass. Not blind (S06 marks known). |
-| Run the negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power | `[~]` | Inputs `4372e95`; built on `yixin` from copies that match by SHA-256. Launched 2026-11-26 09:40 UTC, all three at once: 1 attempt each, running. |
+| Run the negative controls: hot contracting seed, accretion-luminous seed, transient nuclear power | `[+]` | Inputs `4372e95`. 1 attempt each, all reached their designed phase; copies hash-verified. **All pass:** baseline verdicts none, none and transient (`cC`, deuterium burning at share 0.83 for 0.09 thermal times); no pair of the grid calls any control sustained. Runs used: 3 of 3 (lane 13 of 20). [Results](../../experiments/s02/control-results.json), [record](../../experiments/s02/README.md#control-results). |
 | Apply the classifier; report every published mark on each quarter-rate track and the definitional spread | `[ ]` | |
 | Report, reconcile and review | `[ ]` | |
 

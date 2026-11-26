@@ -1,0 +1,186 @@
+{
+ "schema_version": 1,
+ "plan": "experiments/s02/plan.json",
+ "plan_frozen_in": "1aa2324",
+ "inputs_commit": "4372e95",
+ "command": "python3 experiments/s02/classify.py ~/mesa-runs/s02/<run>",
+ "host": "yixin, nice 10, 2 threads",
+ "runs": {
+  "cA": {
+   "attempts": 1,
+   "termination": "xa_central_lower_limit",
+   "rows": 316,
+   "retries": 0,
+   "final_mass_msun": 16.006629786449025,
+   "final_age_yr": 56627.78148052125,
+   "wall_clock_utc": [
+    "2026-11-26T09:40:38Z",
+    "2026-11-26T09:43:55Z"
+   ],
+   "sha256": {
+    "history": "33d002887ee4f9b0b9821866b824d23019f806121f1ff1918a787af9e65e7bbd",
+    "s05_export": "c2fd1e4e6b6677ea9393efe7786eef75bde137a23c3a3c75e06e7fc847bc2ea5",
+    "run_log": "754f67a21f33d4780b9975bd499e9c522151f498b3b6ce2721566a7c4e4dc9d9",
+    "final_model": "1c797c0817e85fa80b49956caa55afbd9745f111e1cbeebf0b8f0bd84d720fda",
+    "start_model": "5b990679052c92a19b3d4a5d95ca9c4bb7a73afa51786ec09605d237a507cca2",
+    "inlist_run": "360d54fbc5790a85b4d3605ed0a6f991745fa230915ffeb6dc7c6cb9dc0671d0",
+    "history_columns": "63f14c8009c5113face0c07598b8cd2c6dfb697e22cf73bbcd553fe24fb97f47",
+    "run_star_extras": "30a570788452be5cce1e36e528a328da79064f2fe8181bf681965be9cb72132c"
+   },
+   "phase": {
+    "designed_phase": "centre H-1 at the stop",
+    "reached": true,
+    "center_h1_final": 0.752921967860861,
+    "max_share": 0.051690361496589184,
+    "fuel_final": 9.732514045180162e-05
+   },
+   "baseline_verdict": "none",
+   "episodes": [],
+   "grid": {
+    "0.5/0.5": "none",
+    "0.5/1.0": "none",
+    "0.5/2.0": "none",
+    "0.8/0.5": "none",
+    "0.8/1.0": "none",
+    "0.8/2.0": "none",
+    "0.9/0.5": "none",
+    "0.9/1.0": "none",
+    "0.9/2.0": "none"
+   },
+   "published_marks_msun": {
+    "share_0.8_stays": null,
+    "share_nuc_1.0": null,
+    "fuel_relative_1e-3": null,
+    "fuel_absolute_1e-3": null,
+    "cno_over_pp": null,
+    "tkh_eq_tacc": null,
+    "joining_radius_turn": null
+   },
+   "max_rel_energy_error": 2.2912708483926462e-07,
+   "pass": true,
+   "false_positive_pairs": []
+  },
+  "cB": {
+   "attempts": 1,
+   "termination": "star_mass_max_limit",
+   "rows": 2125,
+   "retries": 0,
+   "final_mass_msun": 10.005355107547123,
+   "final_age_yr": 900.5355107547125,
+   "wall_clock_utc": [
+    "2026-11-26T09:42:42Z",
+    "2026-11-26T10:07:57Z"
+   ],
+   "sha256": {
+    "history": "940eab587c0d91b3421b52be984237959c898d09d8078686d9500f5ec20b3877",
+    "s05_export": "0793192d47fa78f0fd39f053108d56549bd279d0d206a24c17ca56a2c6411e7a",
+    "run_log": "553a78135213bdb045a9725e40fa2b5663ede5379705a363097c2092681b1867",
+    "final_model": "ee5a711805b86e19f24e90cb5146451de8746481f463f7e083fe275f74842b66",
+    "start_model": "bc15c08fd17a1653fe245015cdb407d8dc1c842a81fb056cf0969c0ec87c51a3",
+    "inlist_run": "7f8eedce58c983b6ee74d853ede72c861581aed76b1274050dbaeadeff882d97",
+    "history_columns": "63f14c8009c5113face0c07598b8cd2c6dfb697e22cf73bbcd553fe24fb97f47",
+    "run_star_extras": "30a570788452be5cce1e36e528a328da79064f2fe8181bf681965be9cb72132c"
+   },
+   "phase": {
+    "designed_phase": "10 Msun",
+    "reached": true,
+    "max_GMMdot_over_R_over_L_intrinsic": 954.0522740034439,
+    "max_L_other_over_L_intrinsic": 10.610579666673443,
+    "max_share": 8.218428855067502e-09,
+    "fuel_final": 3.685999417746204e-15
+   },
+   "baseline_verdict": "none",
+   "episodes": [],
+   "grid": {
+    "0.5/0.5": "none",
+    "0.5/1.0": "none",
+    "0.5/2.0": "none",
+    "0.8/0.5": "none",
+    "0.8/1.0": "none",
+    "0.8/2.0": "none",
+    "0.9/0.5": "none",
+    "0.9/1.0": "none",
+    "0.9/2.0": "none"
+   },
+   "published_marks_msun": {
+    "share_0.8_stays": null,
+    "share_nuc_1.0": null,
+    "fuel_relative_1e-3": null,
+    "fuel_absolute_1e-3": null,
+    "cno_over_pp": null,
+    "tkh_eq_tacc": null,
+    "joining_radius_turn": null
+   },
+   "max_rel_energy_error": 5.914457670214424e-07,
+   "pass": true,
+   "false_positive_pairs": []
+  },
+  "cC": {
+   "attempts": 1,
+   "termination": "max_age",
+   "rows": 788,
+   "retries": 0,
+   "final_mass_msun": 1.0,
+   "final_age_yr": 5000000.0,
+   "wall_clock_utc": [
+    "2026-11-26T09:42:42Z",
+    "2026-11-26T09:50:20Z"
+   ],
+   "sha256": {
+    "history": "748fc3db47851bc2632c4798eb197c6a1cf1c4e42644c536f90c95e75823decf",
+    "s05_export": "a0edab0310175f204ec0dc84c745f0db1a1fa5afe0aa2b164ba6dbe220206735",
+    "run_log": "96352d9dc8f8726fa93e4157ab50dc68420394d687cbe45baddbe948cb0be98a",
+    "final_model": "ccf9968321062a870fedf0541706a4a648ebd77293336ddc51557e2d33596729",
+    "start_model": "8280ebd88efdd214d9ec9bc12f5b72907f6b32952b14315f452c75209cdccd1e",
+    "inlist_run": "410d54c5d29b7e4719178286476dac8c107869859324a6bad80c87d80e23f59f",
+    "history_columns": "63f14c8009c5113face0c07598b8cd2c6dfb697e22cf73bbcd553fe24fb97f47",
+    "run_star_extras": "30a570788452be5cce1e36e528a328da79064f2fe8181bf681965be9cb72132c"
+   },
+   "phase": {
+    "designed_phase": "centre H-2 below 10% of its first value",
+    "reached": true,
+    "center_h2_first": 2.9999999999999997e-05,
+    "center_h2_final": 9.473173459182135e-18,
+    "max_share": 0.8332056006589335,
+    "fuel_final": 2.049621434793499e-05
+   },
+   "baseline_verdict": "transient",
+   "episodes": [
+    {
+     "tag": "transient",
+     "start_row": 481,
+     "end_row": 488,
+     "start_mass_msun": 1.0,
+     "end_mass_msun": 1.0,
+     "start_age_yr": 65443.345173665,
+     "thermal_times": 0.08925277415122505,
+     "qualifiers": []
+    }
+   ],
+   "grid": {
+    "0.5/0.5": "transient",
+    "0.5/1.0": "transient",
+    "0.5/2.0": "transient",
+    "0.8/0.5": "transient",
+    "0.8/1.0": "transient",
+    "0.8/2.0": "transient",
+    "0.9/0.5": "none",
+    "0.9/1.0": "none",
+    "0.9/2.0": "none"
+   },
+   "published_marks_msun": {
+    "share_0.8_stays": null,
+    "share_nuc_1.0": null,
+    "fuel_relative_1e-3": null,
+    "fuel_absolute_1e-3": null,
+    "cno_over_pp": null,
+    "tkh_eq_tacc": null,
+    "joining_radius_turn": null
+   },
+   "max_rel_energy_error": 2.4614865348078392e-09,
+   "pass": true,
+   "false_positive_pairs": []
+  }
+ },
+ "pass": true
+}

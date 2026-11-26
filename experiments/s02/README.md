@@ -37,3 +37,17 @@ bash input/setup.sh ~/mesa-runs/s06/input $PWD/input $PWD/cB cB inlist_seed
 bash input/setup.sh ~/mesa-runs/s06/input $PWD/input $PWD/cC cC inlist_seed_deut
 bash input/launch.sh $PWD/cA   # and cB, cC; at most three at once
 ```
+
+## Control results
+
+Each control was one attempt on `yixin`, launched 2026-11-26 09:40 UTC, and each reached its designed phase. The copies in `~/mesa-runs/s02/<run>/` match `yixin` by SHA-256. The start models are those the plan names: `cA` `5b990679…`, `cB` `bc15c08f…` (S06's seed), `cC` `8280ebd8…` (the same deuterium seed as S06's `q_deut`). Full hashes and verdicts are in [control-results.json](control-results.json).
+
+| Control | Stop | Rows | Baseline verdict | Grid (9 pairs) | What it exercised |
+|---|---|---|---|---|---|
+| `cA` hot contracting | centre H-1 limit, 43,000 yr after the checkpoint | 316 | none | none at all 9 | hydrogen power never above 5.2% of L; 9.7 × 10⁻⁵ of central H-1 used |
+| `cB` accretion-luminous | 10 M☉ at 900 yr | 2,125 | none | none at all 9 | GM Ṁ / R up to 954 L_intrinsic and the accretion term up to 10.6 L_intrinsic; no hydrogen power |
+| `cC` deuterium | 5 × 10⁶ yr | 788 | transient | transient at share 0.5 and 0.8, none at 0.9 | centre D from 3 × 10⁻⁵ to 10⁻¹⁷; share up to 0.83 |
+
+**All three pass:** none is called sustained at any of the nine pairs. No published mark fires on any control, because "share 0.8 and stays" needs the share to stay above 0.8 to the end of the track.
+
+In `cC` the share is at or above 0.8 from 65,400 to 93,700 yr. That is 8 saved rows and 0.09 of a thermal time (t_KH ≈ 3.3 × 10⁵ yr). It used 2.0 × 10⁻⁵ of the central H-1, so both the window and the fuel threshold reject it. Those rows are about 4,000 yr apart, which would fail the sampling rule for a sustained episode. This one ends well short of a thermal time, so its tag does not depend on that.
