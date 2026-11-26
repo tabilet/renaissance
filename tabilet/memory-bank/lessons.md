@@ -55,3 +55,7 @@ A plan that says "closure to 10⁻³ of the nuclear term" must say whether that 
 ## Map every acceptance line to a plan item before freezing, and review before recording it
 
 Applies when freezing a plan and when writing a review result. S06's plan had no item for the specification's seed-entropy check, and review iteration 1 did not notice; an "iteration 2: no finding" entry was then written with the fixes it was meant to review. List each acceptance line beside the run or check that meets it before freezing, and record a review only after doing it. Write any look at a blind run's scored quantities into the status record when it happens, not only in the conversation: S06's look at `q_deut` near 54 M☉ was found unrecorded at review. Evidence: [retired S06 record](../docs/history/status-S06.md) review notes.
+
+## Compare a spread with the sampling step before quoting it
+
+Applies when a mark is the mass of a saved row, not an interpolated crossing. S02's baseline onsets on three tracks differ by 0.04%, but rows near onset are 0.07% apart, so the onset is resolved only to one row. Quote the step beside the spread, and say "at most one row" when the spread is smaller. Evidence: [S02 report](../../docs/s02-hydrogen-burning.md).

@@ -14,7 +14,7 @@
 
 ## S02 - Define and verify sustained central hydrogen burning
 
-**Stage:** STG-03 · **Status:** [Started: rule and controls frozen](status-S02.md), 2026-11-26
+**Stage:** STG-03 · **Status:** [Closed: sustained at 42.5 M☉ on the quarter-rate tracks; controls pass](status-S02.md), 2026-11-26
 
 **Narrowing (approved by Peter, 2026-11-24: "1 & 2 yes").** Text of S07's 5.1, S02 part:
 
@@ -43,7 +43,9 @@ Ruling with it: [S06](../docs/history/status-S06.md)'s quarter-rate tracks (`q0`
 > cold accretion only. Not run: declining supply, steady-rate contrasts, retained heat,
 > seed sensitivity. Budget: 20 runs across S06, S02 and S03; estimated 18.
 
-Approved change: **one mean rate, the quarter rate (1.1025 × 10⁻³ M☉/yr)**, in place of "each of two mean rates". Executor recount, not chosen by Peter: S06 used 8 runs; S02 controls 3; S03 about 4 (half of the 8 estimated for two rates); about 15 of 20.
+Approved change: **one mean rate, the quarter rate (1.1025 × 10⁻³ M☉/yr)**, in place of "each of two mean rates".
+
+S02 handoff (2026-11-26): use [S02's classifier](../../experiments/s02/classify.py) unchanged. Its definitional spread is 120% of the onset by S02's plan, or 6.4% for onset-type marks only (a reading added after that plan). S03's frozen plan must say which one it compares with before its first run. At the quarter rate, two thermal times after onset are not reached by 100 M☉. The [S02 report](../../docs/s02-hydrogen-burning.md) has the details. Executor recount, not chosen by Peter: S06 used 8 runs; S02 controls 3; S03 about 4 (half of the 8 estimated for two rates); about 15 of 20.
 
 The narrowing governs where the plan below is wider.
 

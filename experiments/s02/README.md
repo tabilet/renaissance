@@ -72,7 +72,7 @@ Published marks on `q0` (M☉). The ranges over the three tracks are within 0.3%
 |---|---|---|---|---|---|---|
 | 42.49 | 42.90 | 42.91 | 44.04 | 41.33 | 7.94 | 59.01 |
 
-**Definitional spread.** The plan defines it over every mark and the nine onsets: 7.9–59.0 M☉ on `q0`, 120% of the onset. Two of those marks are different epochs. t_KH = t_acc is where the star starts to contract, and the radius turn is where contraction ends. Without them (a reading added after the plan, not frozen), the marks and onsets span 41.3–44.0 M☉, 6.4% of the onset. The numerical spread of the baseline onset is 0.04%.
+**Definitional spread.** The plan defines it over every mark and the nine onsets: 7.9–59.0 M☉ on `q0`, 120% of the onset. Two of those marks are different epochs. t_KH = t_acc is where the star starts to contract, and the radius turn is where contraction ends. Without them (a reading added after the plan, not frozen), the marks and onsets span 41.3–44.0 M☉, 6.4% of the onset. The baseline onsets differ by 0.04%, less than one saved row near onset (about 0.028 M☉); the onset is a saved row, so it is resolved to one row.
 
 At onset on `q0`:
 
