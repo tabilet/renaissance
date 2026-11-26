@@ -273,10 +273,10 @@ Retired milestones: [history index](../docs/history/index.md).
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
+| S04 | [status-S04.md](status-S04.md) | Patch-to-star evidence audit and handoff. |
 
-Specified IDs without a status file yet: M16 (blocked; see its specification)
-and S04 (see [stellar-milestones.md](stellar-milestones.md)).
-Their IDs are reserved. Create each status file through an approved planning
+Specified IDs without a status file yet: M16 (blocked; see its specification).
+Its ID is reserved. Create each status file through an approved planning
 change before work on it starts. M15 is a legacy pointer and gets no status file.
 
 ## Requested changes after initialization
