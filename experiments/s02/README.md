@@ -21,3 +21,19 @@ An episode is a run of rows with share ≥ 0.8 and gamma ≥ 1. It is sustained 
 The published marks are computed at all masses, with S06's 20 M☉-floored marks printed beside them. They are share 0.8 and stays (Hosokawa & Omukai 2009b), L_nuc = L (Ohkubo et al. 2009), two fuel marks (Sharda et al. 2025; Nandal et al. 2025), CNO over pp, t_KH = t_acc, and a radius-turning proxy for joining.
 
 [test_s02.py](test_s02.py) checks the rule on invented tracks with known answers: sustained, transient, deadline-limited, shell-only, deuterium-like, missing columns, a bookkeeping failure and sparse sampling.
+
+## Negative controls
+
+Inputs are in [mesa/](mesa/). They use S06's `run.f90`, `run_star_extras.f90` (`30a57078…`) and seed inlists unchanged. [setup.sh](mesa/setup.sh) is S06's recipe with two additions. It can start from a saved model (`start.mod`), and it appends `center h2` and `center he3` to the history. Each control inlist differs from S06's `inlist_q0` only as the plan says:
+
+- **`cA`, hot contracting.** Starts from `q0`'s 16 M☉ checkpoint (`5b990679…`) with no accretion. It stops when centre H-1 reaches 0.7529247, which is 10⁻⁴ of 0.753 below the checkpoint's 0.7530000.
+- **`cB`, accretion-luminous.** Starts from S06's seed and accretes at 10⁻² M☉/yr to 10 M☉.
+- **`cC`, deuterium transient.** Starts from S06's deuterium seed with no accretion. It stops at 5 × 10⁶ yr.
+
+```bash
+# on yixin, from ~/mesa-runs/s02
+bash input/setup.sh ~/mesa-runs/s06/input $PWD/input $PWD/cA cA ~/mesa-runs/s06/q0/LOGS/checkpoint_16msun.mod
+bash input/setup.sh ~/mesa-runs/s06/input $PWD/input $PWD/cB cB inlist_seed
+bash input/setup.sh ~/mesa-runs/s06/input $PWD/input $PWD/cC cC inlist_seed_deut
+bash input/launch.sh $PWD/cA   # and cB, cC; at most three at once
+```
