@@ -113,7 +113,7 @@ Solver runs are class R; attempts are counted here. Proposed limit, frozen in ro
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the plan: physics, starting profiles, known-answer tests and tolerances, comparison windows, B1–B3 rules, resolutions, sink radius, deadlines, run budget; map each acceptance line to a check | `[ ]` | |
+| Freeze the plan: physics, starting profiles, known-answer tests and tolerances, comparison windows, B1–B3 rules, resolutions, sink radius, deadlines, run budget; map each acceptance line to a check | `[+]` | 2026-11-26. [plan.json](../../experiments/m17/plan.json) frozen before any M17 code or run; [README](../../experiments/m17/README.md) gives the choices. Executor numbers, not reviewed by Peter: N = 256/512/1,024 log-mass grid; M14 `support` unchanged with a sonic core boundary and `min_core_radius` 0; sink 10 AU; B3 tolerance 20% between 512 and 1,024; six phase 1 runs (three resolutions, Bonnor–Ebert-like, CIA Rosseland ×0.1 and ×10) and four phase 2 runs, 12-run budget with 2 spare. Rotation exerts no force, so the rotation bracket (v_edge 0, 1, 4 km/s) is post-processing of every run, not a separate run. Verification: JSON parses; link check 0 problems. |
 | EOS and analytic opacity module, with tests (Saha and dissociation limits, each opacity term against its cited formula, adiabatic-index limits) | `[ ]` | |
 | Coupled Lagrangian code with known-answer tests (polytropes, Bonnor–Ebert, Larson–Penston, diffusion, energy ledger, chemistry consistency with M12 and M14) | `[ ]` | |
 | Phase 1 runs to the hydrostatic seed: three resolutions, the Bonnor–Ebert variant and the rotation bracket; score B3 | `[ ]` | |
