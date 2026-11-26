@@ -1,3 +1,34 @@
+# Retired milestone S04 - Audit the patch-to-star evidence and handoff
+
+**Milestone.** S04
+**Outcome.** completed
+**Retired.** 2026-11-26
+**Source status.** tabilet/memory-bank/status-S04.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s04---audit-the-patch-to-star-evidence-and-handoff
+**Evidence.** 8735f0bfe0f09d96a34fcf5b118623202a4f1ff2
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 2
+**Verification.** No code or data changed in S04 (`git diff e614fd4` touches no `.py` or `.json` file). The S03 full regression applies unchanged: 18 suites, 241 tests pass, 33 s, at `e614fd4` code; log SHA-256 `b259de37ac28e688303cba62316faa50e06073898d525569aa4744f9d4386a65`, kept outside the repository (`~/mesa-runs/s03/regression.log`). No solver run. Review by the executor, not independent.
+**Consolidated into.** [S04 report](../../../docs/s04-patch-to-star-audit.md), [stellar milestones](../../memory-bank/stellar-milestones.md), [stages](../../stages.md)
+
+## Milestone specification
+
+````markdown
+## S04 - Audit the patch-to-star evidence and handoff
+
+**Stage:** STG-03 · **Status:** [In progress](status-S04.md), started 2026-11-26
+
+S03 handoff (2026-11-26): C4, the one result S07 found prior studies do not establish, is a null at the quarter rate on the cold boundary. Bursty accretion at matched delivered mass moves the S02 onset by +1.31 M☉ (3.1%), inside `U` (20%) and the definitional spread (6.4%); the [S03 report](../../docs/s03-accretion-history.md) has the limits. Sustained burning on these tracks is conditional on the cold boundary, the declared 1 M☉ seed and a prescribed supply that never ends before 100 M☉.
+
+**Plan and deliverable.** Map each link from early inflow selection to cold bound gas, hydrostatic seed, sustained burning and eventual ionizing output. Mark each as demonstrated in a specified calculation, conditional on an input, or unresolved. Specify the missing M13–M14 evidence: same-material transfer from envelope into the resolved centre, an inner profile and mass/entropy/angular-momentum supply to the seed, and convergence of the resulting central solution. Distinguish a modeled stellar spectrum or emitted ionizing photons from photons that escape the surrounding gas; the escape and population conversion belong to later work.
+
+**Gate.** Deliver a usable claims table and list of tests needed to turn conditional stellar tracks into population predictions. An unresolved bridge stays explicit; no seed abundance or ionizing-source count follows from the gas-core count. Stage 4's independent same-region data and readiness checks remain in force.
+````
+
+## Status record
+
+````markdown
 # Status S04 - Audit the patch-to-star evidence and handoff
 
 State of each S04 milestone item. Update as items complete. See
@@ -125,3 +156,4 @@ Review iteration 1 (2026-11-26, reviewed state `0f53594`; by the executor, not i
 Review iteration 2 (2026-11-26, after the fixes): report re-read in full against M01–M14 and S01–S06; links resolve; no finding. The gate passed at iteration 2 of 10.
 
 [Specification](stellar-milestones.md#s04---audit-the-patch-to-star-evidence-and-handoff).
+````
