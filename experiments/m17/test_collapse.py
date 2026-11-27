@@ -5,9 +5,11 @@ Tolerances are the plan's, frozen before any code; the set-up choices
 (grids, truncation, perturbations) are stated in each test and in the README.
 """
 from math import exp, log, pi, sqrt
+import os
 import unittest
 
 import numpy as np
+from scipy.linalg import solve_banded
 
 from experiments.m12 import cooling as m12
 from experiments.m02.onezone import MYR
@@ -250,6 +252,37 @@ class Diffusion(unittest.TestCase):
         self.assertLessEqual(err, .02)
         self.assertLess(3*s1, .31*R)
         self.assertLess(abs(model.energy()["total"]-model.E0)/model.E0, 1e-10)
+
+    def test_solve_keeps_row_excess_far_below_couplings(self):
+        # Plan amendment 2026-11-27. Couplings 1e69 against a row excess of 1: assembling
+        # the diagonal loses the excess to rounding, but the system is well posed and its
+        # exact solution is E = 1 everywhere (rhs = excess, no outer loss).
+        n = 64
+        excess = np.ones(n)
+        coupling = np.full(n-1, 1e69)
+        E = cl.diffusion_solve(excess, coupling, excess.copy())
+        self.assertLess(np.max(np.abs(E-1.)), 1e-12)
+        # An ordinary system: the same answer as banded elimination on the assembled matrix.
+        rng = np.random.default_rng(3)
+        excess = rng.uniform(.5, 2., n)
+        coupling = rng.uniform(0., 3., n-1)
+        rhs = rng.uniform(-1., 1., n)
+        ab = np.zeros((3, n))
+        ab[0, 1:] = -coupling
+        ab[1] = excess+np.r_[0., coupling]+np.r_[coupling, 0.]
+        ab[2, :-1] = -coupling
+        ref = solve_banded((1, 1), ab, rhs)
+        self.assertLess(np.max(np.abs(cl.diffusion_solve(excess, coupling, rhs)-ref)), 1e-12)
+
+    def test_flat_field_in_thin_gas_steps_from_recorded_grid(self):
+        # be_512 attempt 1's starting grid as built on yixin (fixtures/README note): its
+        # first step raised a singular-matrix error in the radiation solve.
+        d = np.load(os.path.join(os.path.dirname(__file__), "fixtures", "be_512_yixin_initial.npz"))
+        e = cl.envelope(512, "bonnor_ebert_like")
+        model = cl.Collapse(d["r"], d["v"], d["dm"], T=e["T"], x2=e["x2"], xe=e["xe"], physics=cl.Physics())
+        model.step()
+        E = model.eps*model.density()
+        self.assertTrue(np.all(np.isfinite(E)) and np.all(E > 0))
 
 
 def dense_cloud(N=96, n=1e12, T=1000., x2=.3, jeans=10., physics=cl.Physics()):

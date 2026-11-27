@@ -116,3 +116,62 @@ The plan does not fix the choices below; each was made in this row, before any s
 - **The approach to Larson–Penston is slow.** At 10⁶ × the starting central density, a converged run gives a peak ρr²/(c_s²/2πG) of 3.34 and a peak infall of 2.17 c_s. Both rise steadily, reaching 4.11 and 2.96 by 10¹². Peter approved both amendments on 2026-11-26.
 - **The first sink implementation was wrong.** It left the innermost edge free, and that edge fell through r = 0.
 - **The first Bonnor–Ebert set-up raised the external pressure** along with the compression, which shifts the sphere's equilibrium. That is not the plan's "bounded by their edge pressure".
+
+## Row 4: phase 1 runs
+
+[run.py](run.py) builds each run's starting state from the M13 envelope, steps it, and stops at the first of:
+- first confirmed support;
+- 3 initial free-fall times (1.34 Myr);
+- 5 × 10⁶ steps;
+- 24 h wall time.
+
+It writes the results and scores the B3 seed terms. [test_run.py](test_run.py) checks four things:
+- the starting states against the envelope and the plan;
+- the rigid-rotation j against a quadrature;
+- that an interrupted and resumed run matches an uninterrupted one bit for bit;
+- the B3 arithmetic.
+
+```bash
+# on yixin, from /srv/kinet-data/renaissance/m17/code (the modules below, copied with hashes checked)
+OPENBLAS_NUM_THREADS=2 nice -n 10 /srv/kinet-data/renaissance/venv/bin/python -m experiments.m17.run base_512 --out ../runs/base_512
+python -m experiments.m17.run base_512 --out ../runs/base_512 --resume      # only after a host interruption
+python -m experiments.m17.run score --runs ../runs/base_256 ../runs/base_512 ../runs/base_1024
+```
+
+**Outputs per run.**
+- `initial.npz`: the starting edges, masses and j per shell for v_edge = 0, 1 and 4 km/s.
+- `history.json`: the central state, time step, retries, energy ledger and support status. One row every 1,000 steps and every 0.05 dex of central density.
+- `final_state.npz`: the end state that phase 2 restarts from.
+- `tracker.pkl`: the support tracker at the end.
+- `result.json`: the stop reason, the seed record, code hashes and versions.
+
+A checkpoint is written every 30 minutes and whenever a run stops at a limit. A resume refuses to continue if any frozen module's hash has changed.
+
+**Seed record.** It follows the plan's seed definition at first confirmed support:
+- tracked inner mass and radius;
+- central ρ and T;
+- s(m)/R per shell (`eos.entropy_per_gram_over_R`);
+- the model-limited mass fraction;
+- the number of shells forced into Saha equilibrium.
+
+**Host.** yixin, Python 3.14.4 and NumPy 2.3.5 as on the local machine. SciPy 1.18.1 is in `/srv/kinet-data/renaissance/venv`, installed with Peter's approval on 2026-11-27. The m17 suite passed there (65 tests, 1,032 s) before the first scored run.
+
+### Radiation solve amendment (2026-11-27)
+
+`be_512` attempt 1 crashed on its first step with `LinAlgError: singular matrix` in the radiation solve. The cause:
+- At the start the radiation field is flat, so every flux-limiter gradient is exactly zero and the limiter takes its diffusion value 1/3.
+- In optically thin gas the edge couplings then reach about 1e69. Each row's excess over its couplings (V/dt + dm B) is lost to rounding when the diagonal is assembled: −1.1e-16 of the diagonal.
+- The system was near-singular on both hosts. The Bonnor–Ebert grid differs between yixin and this machine by 9e-13, from rounding in the profile solve, and only yixin's grid gives a zero pivot. The uniform grids are bit-identical.
+
+Plan amendment 3, approved by Peter, replaces `scipy.linalg.solve_banded` with `collapse.diffusion_solve`. It is Gaussian elimination on the same matrix, carrying each eliminated row's excess separately, so the excess is never added to and subtracted from the couplings. The equations and discretization are unchanged.
+
+Two class O tests went red on the original code and green after the change:
+- `test_flat_field_in_thin_gas_steps_from_recorded_grid` steps once from yixin's grid. The grid is in [fixtures/be_512_yixin_initial.npz](fixtures/be_512_yixin_initial.npz): r, v and dm copied from that run's `initial.npz`.
+- `test_solve_keeps_row_excess_far_below_couplings` uses couplings of 1e69 against an excess of 1, and an ordinary system against banded elimination to 1e-12.
+
+**Effect on runs under the original code**, from a 60-digit solve of the systems those runs assembled:
+- At step 1, radiation energy is off by 6% (`base_512`), but aT⁴/E ≈ 4.5e18, so the gas exchange error is 0.
+- At the mid-run checkpoints of `base_256` (step 302,562) and `base_1024` (step 332,229), the energy error is at most 5e-9, and the gas exchange error is at most 1.4e-5 of cooling plus exchange.
+- After 3,000 steps of `base_512` the two codes agree to 4e-15 in radius, 8e-12 in velocity and 4e-14 in temperature. The radiation energy differs by 4e-7, which is the original solve's error.
+
+Runs already under the original code are therefore kept. `base_256`, `base_512`, `base_1024`, `cia_lo_512`, and `cia_hi_512` (queued before the change) use `collapse.py` 7ed973ac…; all five start from the uniform grid, which is bit-identical on both hosts. `be_512` attempt 2 and the phase 2 runs use the amended module, from a separate code directory on yixin. Each `result.json` records its hashes. The new solve costs 2–5% per step.

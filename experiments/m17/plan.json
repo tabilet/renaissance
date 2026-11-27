@@ -190,6 +190,14 @@
    "original": "when central density first reaches 1e6 of its start",
    "replacement": "when central density first reaches 1e10 of its start",
    "reason": "The approach to the Larson-Penston flow is slow. A run converged in resolution (N = 512 and 1,024) and in artificial viscosity (on and off) gives, at 1e6, peak rho r^2 / (c_s^2 / 2 pi G) 3.34 and peak infall 2.17 c_s; both rise monotonically with central density (1e8: 3.70, 2.54; 1e10: 3.94, 2.79; 1e12: 4.11, 2.96) toward 4.43 and 3.28. Set after these measurements; stated as such."
+  },
+  {
+   "date": "2026-11-27",
+   "approved_by": "Peter, 2026-11-27, in the row 4 session, approving the stated resolution",
+   "touches": "physics.radiation, the linear solve of the implicit flux-limited diffusion system only; equations, discretization, tolerances and B1-B3 rules unchanged",
+   "original": "the tridiagonal system is solved by LAPACK banded elimination (scipy.linalg.solve_banded) on the assembled matrix",
+   "replacement": "the same tridiagonal system is solved by elimination that carries each row's excess over its couplings (V/dt + dm B, plus the outer free-streaming coupling on the last row) separately, so it is never added to and subtracted from the couplings; this is algebraically identical to Gaussian elimination without pivoting on the same matrix",
+   "reason": "be_512 attempt 1 crashed on its first step with a singular matrix. With a flat starting radiation field every limiter gradient is zero, the edge couplings in optically thin gas reach 1e69, and the row excess is lost to rounding (assembled excess -1.1e-16 of the diagonal). The Bonnor-Ebert grid differs between hosts by 9e-13 and only yixin's rounding gives a zero pivot. A 60-digit solve of the same system showed the error never reached the gas in the other runs (step 1: aT^4/E = 4.5e18; mid-run checkpoints: gas exchange errors <= 1.4e-5 of cooling plus exchange), so runs already under the original code are kept and the two code hashes recorded."
   }
  ]
 }

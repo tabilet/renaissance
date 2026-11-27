@@ -32,7 +32,6 @@ from time import monotonic
 
 import numpy as np
 from scipy.integrate import solve_ivp
-from scipy.linalg import solve_banded
 
 from experiments.m14 import spatial, thermo as m14
 from experiments.m17 import eos, opacity as op, vec
@@ -93,6 +92,33 @@ def _dvol(r0, r1):
 
 class FixedPointError(ArithmeticError):
     pass
+
+
+def diffusion_solve(excess, coupling, rhs):
+    """Solve the diffusion system with rows (excess_i + c_{i-1} + c_i) E_i - c_{i-1} E_{i-1}
+    - c_i E_{i+1} = rhs_i (plan amendment 2026-11-27). Gaussian elimination without
+    pivoting on that matrix, carrying each eliminated row's excess e_i = d_i - c_i, so the
+    excess is never added to and subtracted from couplings that can be 1e50 times larger.
+    """
+    n = rhs.size
+    e = np.empty(n)
+    d = np.empty(n)
+    y = np.empty(n)
+    c = np.r_[coupling, 0.].tolist()
+    ex, b = excess.tolist(), rhs.tolist()
+    e_prev = d_prev = y_prev = c_prev = 0.
+    for i in range(n):
+        w = c_prev/d_prev if i else 0.
+        ei = ex[i]+w*e_prev
+        di = ei+c[i]
+        yi = b[i]+w*y_prev
+        e[i], d[i], y[i] = ei, di, yi
+        e_prev, d_prev, y_prev, c_prev = ei, di, yi, c[i]
+    x = np.empty(n)
+    x[-1] = y[-1]/d[-1]
+    for i in range(n-2, -1, -1):
+        x[i] = (y[i]+c[i]*x[i+1])/d[i]
+    return x
 
 
 class Collapse:
@@ -504,15 +530,10 @@ class Collapse:
         Rout = min(1/(chi[-1]*dout), 1e150)
         lout = (2+Rout)/(6+3*Rout+Rout*Rout) if self.ph.flux_limiter else 1/3
         Cout = 4*pi*r[-1]**2*C_LIGHT*lout/chi[-1]/dout
-        Cl = np.r_[0., Cint]
-        Cu = np.r_[Cint, Cout]
-        diag = V/dt+Cl+Cu+dm*Bc
-        ab = np.zeros((3, T.size))
-        ab[0, 1:] = -Cint
-        ab[1] = diag
-        ab[2, :-1] = -Cint
+        excess = V/dt+dm*Bc
+        excess[-1] += Cout
         rhs = V*E_old/dt+dm*Ac
-        E = solve_banded((1, 1), ab, rhs)
+        E = diffusion_solve(excess, Cint, rhs)
         X = Ac-Bc*E
         if np.isfinite(cv).all():
             dT = -dt*(kap*(aT4-E)+lam)/D
