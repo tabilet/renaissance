@@ -18,7 +18,7 @@ Use zero external stellar UV for the pre-stellar baseline while keeping the CMB 
 
 ## STG-04 - Test patch-to-core predictions in qualified simulations
 
-Use M16 (formerly M13) to test early predictors against independent, later gas-core outcomes on the same regions. Compare spherical Jeans, nested flow, and their combination at matched follow-up budgets. Keep the Jeans-missed M11 case as a testable lead; audit dependence on initial power, gas thermal response, and numerical resolution separately. The M05 data gate and [Stage 4 readiness checklist](memory-bank/stage-4-readiness.md) must be cleared before comparison. Simulations are controlled tests of specified models, not ground truth about nature. [Stage 4 milestone plan](memory-bank/milestone.md#stg-04-milestones).
+Use M16 (formerly M13) to test early predictors against independent, later gas-core outcomes on the same regions. Compare spherical Jeans, nested flow, and their combination at matched follow-up budgets. Keep the Jeans-missed M11 case as a testable lead; audit dependence on initial power, gas thermal response, and numerical resolution separately. The M05 data gate and [Stage 4 readiness checklist](memory-bank/stage-4-readiness.md) must be cleared before comparison. [M18](memory-bank/status-M18.md), planned after M17, surveys public datasets against that gate from documentation only; it can shortlist routes and propose sample reads, not qualify one. Simulations are controlled tests of specified models, not ground truth about nature. [Stage 4 milestone plan](memory-bank/milestone.md#stg-04-milestones).
 
 ## STG-05 - First sources and reionization recovery
 
