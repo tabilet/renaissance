@@ -174,5 +174,22 @@
   "a positive result gives a project seed and inflow rate for a later S-lane run, a separate milestone; no seed abundance or source count follows"
  ],
 
- "amendments": []
+ "amendments": [
+  {
+   "date": "2026-11-26",
+   "approved_by": "Peter, 2026-11-26, in the row 3 session, choosing between stated options",
+   "touches": "known_answer_tests.bonnor_ebert, the xi_max = 8 clause only; class O code test, no scored run exists",
+   "original": "xi_max = 8 raises central density by a factor 100 within 3 central free-fall times",
+   "replacement": "xi_max = 8: (a) seeded with its linear eigenmode at a central amplitude of 1e-4, the central density grows at the e-folding time of an independent linear calculation (the radial wave equation for a pressure-bounded isothermal sphere, Lagrangian delta P = 0 at the edge) within 5% over 14 central free-fall times; (b) perturbed by +1% density, it raises central density by a factor 100 within 15 central free-fall times. The central free-fall time is sqrt(3 pi / (32 G rho_c)).",
+   "reason": "The original was physically impossible. The independent linear calculation gives xi_max = 6.45 as marginal (check) and, at 8, an e-folding time of 3.145 central free-fall times, so a 1% perturbation needs about ln(100) x 3.145 = 14.5 to reach order unity. M17 reproduced the linear rate to 1% (3.11). From +1% it reached x100 at 11.2 with the external pressure raised to the compressed sphere's edge pressure (the figure shown at approval), and at 14.4 with the equilibrium edge pressure held fixed, the reading the test uses. Set after these measurements; stated as such."
+  },
+  {
+   "date": "2026-11-26",
+   "approved_by": "Peter, 2026-11-26, in the row 3 session, choosing between stated options",
+   "touches": "known_answer_tests.larson_penston, the evaluation stage only; criteria and tolerances unchanged; class O code test, no scored run exists",
+   "original": "when central density first reaches 1e6 of its start",
+   "replacement": "when central density first reaches 1e10 of its start",
+   "reason": "The approach to the Larson-Penston flow is slow. A run converged in resolution (N = 512 and 1,024) and in artificial viscosity (on and off) gives, at 1e6, peak rho r^2 / (c_s^2 / 2 pi G) 3.34 and peak infall 2.17 c_s; both rise monotonically with central density (1e8: 3.70, 2.54; 1e10: 3.94, 2.79; 1e12: 4.11, 2.96) toward 4.43 and 3.28. Set after these measurements; stated as such."
+  }
+ ]
 }

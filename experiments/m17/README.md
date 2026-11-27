@@ -47,3 +47,72 @@ python -m unittest discover -s experiments/m17
 - John says Eq. 6 reproduces Bell & Berrington "to 1% and better", but it misses his own Table 1 by up to 1.2% (the 2.5 µm row, digits re-read at 300 dpi). The test uses 1.5%.
 
 John (1988) does not say whether Eq. 6 includes stimulated emission; it is used as given.
+
+## Row 3: coupled collapse code
+
+[collapse.py](collapse.py) is the spherical Lagrangian code; [vec.py](vec.py) holds array versions of the row 2 EOS and opacity and of the reused M12, M02 and M14 rate functions, each tested against its scalar original ([test_vec.py](test_vec.py)). [test_collapse.py](test_collapse.py) holds the plan's known-answer tests. These are code checks, not physical evidence.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m unittest discover -s experiments/m17      # all 61 M17 tests, about 11 minutes
+```
+
+**Each step**, split into three operators:
+1. **Hydro.** A time-centred leapfrog. Pressure (gas, artificial viscosity and radiation E/3) and gravity are evaluated at mid-step, and the step iterates until the geometry and energy repeat to 10⁻¹². M14's `radial_accelerations` gives the pressure and viscosity terms. It is called with r̃² = (r₀² + r₀r₁ + r₁²)/3, so the pressure work equals P ΔV exactly. Gravity is −Gm/(r₀r₁), whose work equals the change of the edge potential −Gm·m_dual/r exactly. Kinetic, internal, radiation and potential energy are conserved to round-off: 2 × 10⁻¹⁶ of |W| over 3,000 steps of a polytrope.
+2. **Chemistry** at fixed density and fixed total energy per gram. The binding energies sit inside that energy, so formation and dissociation change T, not the total.
+   - **Kinetic shells:** M12's H⁻ route and recombination, and M14's three-body formation and dissociation, by backward Euler solved together with T.
+   - **Equilibrium shells:** `eos.composition` at (n, T).
+3. **Radiation.** Gray two-temperature flux-limited diffusion, solved implicitly in one tridiagonal system:
+   - the Levermore–Pomraning limiter, with the Rosseland mean, and free streaming at the edge;
+   - gas–radiation exchange through the Planck mean;
+   - H₂ line cooling, linearized in T.
+
+   Every joule exchanged or radiated is booked.
+
+### Implementation choices made before any scored run
+
+The plan does not fix the choices below; each was made in this row, before any scored run.
+
+| Choice | What the code does | Why |
+|---|---|---|
+| Hydro integrator | Time-centred leapfrog with fixed-point passes. A step that does not converge, or would cross shells, is retried at half the time step, and the retries are counted. The plan said "explicit leapfrog". | Exact energy conservation. The plan's ledger is then a test of the operators, not of the integrator's truncation error. |
+| Edge mass of the central sphere | Edge 1 carries 0.6 of the central shell's mass, not M14's 0.5. | The central sphere's pressure is its mass average (⟨r²⟩ = 3/5 r₁²). With a half share, edge 1 is about 20% out of hydrostatic balance in a uniform core at any resolution; 0.6 balances it as shells become thin. |
+| Time step | Courant number 0.24 on \|v\| + c_s (the plan), plus M14's compression and acceleration criteria. At most 10% temperature change per step from radiation, and growth of at most 1.5× per step. | Plan, and stability of the implicit radiation step. |
+| Sound speed | Adiabatic at frozen composition, √(γ_f P/ρ + 4E/9ρ). Used for the time step and for the support test's Mach numbers, sound-crossing time and supersonic core boundary. | Conservative for stability. The equilibrium sound speed is up to about 13% lower during dissociation. |
+| Equilibrium switch | Enter when M14's relaxation measure (with the shell's free-fall time as M14's compression time) is at least 1,000 and \|x_eq − x\| < 0.003; leave below 100 (M14's exit). Shells at T ≥ 5,000 K are put in Saha equilibrium; those not otherwise relaxed are counted (`saha_forced`) as information. | M14's criteria, unchanged; the 5,000 K rule is the plan's. |
+| Opacity | **Planck mean:** each absorption term is linear in one species product, so it is tabulated per unit product in T alone and evaluated with the shell's own composition; CIA is analytic. **Rosseland mean:** tabulated at LTE composition on log n 0–26 (step 0.1) by log T 1–5.3 (step 0.005); interpolation errs by at most 2% between nodes. **Kinetic shells:** H⁻ in its M12 steady state, for opacity only. | κ_R enters only the diffusion coefficient, and the limiter makes that independent of κ_R where the gas is thin. Where it is thick, the gas is in LTE. |
+| Line cooling | M02's bridge evaluated at T clipped to its fit range, 10–10⁴ K. M12's rates use M12's own clip, 10–4,000 K. | The fit ranges. |
+| Sink (phase 2) | The innermost active shell is carried rigidly by its outer edge (constant volume) and exerts no pressure. It is absorbed when its outer edge enters r_sink (the plan). | With a free inner edge, that edge fell to r = 0 inside the sink and the potential diverged. The first sink test showed an energy error of 2 × 10⁷ \|W\|. |
+| B1 and stop diagnostics | Ṁ = −4πr²ρv on edges (edge density the average of its two shells), interpolated linearly in log r. "Bound" uses v²/2 + thermal + radiation − Gm/r at the shell centre, with chemical binding excluded. | Plan B1 measure and phase 2 stop. |
+| Restart | `save` and `load` write and read the full state as `.npz` with JSON metadata; a restarted model steps bit-identically. | Phase 2 starts from saved phase 1 states. |
+
+**Differences from reused code.** Reused functions are imported unchanged. Where one could not serve, M17 has its own:
+- **Gravity:** −Gm/(r₀r₁) instead of M14's −Gm/r², for exact work.
+- **Central edge share:** 0.6 instead of 0.5.
+- **Inner sink edge:** carried rigidly (M14 has no sink).
+- **Vectorized ports in `vec.py`:** M12's `reaction_coefficients`, M02's `h2_power_per_molecule`, M14's line LTE power, three-body rates and relaxation measure. They are checked against the scalar originals to 10⁻⁶ or better. M14's scalar `chemical_rates` overflows in `math.exp` for arrays at low T.
+- **`forms`:** `"m14"` swaps in M14's line and CIE cooling and its neutral-only composition. `"m12"` swaps in M12's line cooling and returns the H₂ formation heat that M12 does not have. Both are used only in the consistency tests.
+- **No CMB term.** The plan sets the radiation background to zero, so the M12 comparison runs M12 with `cmb=False`.
+
+### Known-answer tests
+
+| Test | Set-up (choices not fixed by the plan) | Result |
+|---|---|---|
+| Polytropes n = 1.5, 3 | Lane–Emden solution truncated at 0.7 ξ₁, radius grid log-spaced from 0.1 of the edge, external pressure set for discrete balance at the edge; ideal gas γ = 1 + 1/n; N = 256; 5 sound crossings | n = 1.5: rms residual ≤ 3 × 10⁻⁵, drift 6 × 10⁻⁵. n = 3: rms ≤ 2.1 × 10⁻⁴, drift 0.29%. Truncated at 0.9 ξ₁, the n = 3 sphere breathes slowly (a nearly neutral γ = 4/3 mode) and drifts 4.9%; 0.8 gives 1.4%, 0.7 gives 0.29%. The 0.7 truncation was chosen for that reason. |
+| Bonnor–Ebert ξ = 5 | Equilibrium edge pressure held fixed, every density raised 1% by homologous compression, N = 256 | Within 5% for 5 sound crossings |
+| Bonnor–Ebert ξ = 8 ([amendment 1](plan.json)) | As above, inner edge at 0.03 ξ_max. Linear mode: radial wave equation shot for σ², Lagrangian δP = 0 at the edge; ξ = 6.45 gives σ² = 2 × 10⁻⁵ (marginal) | **(a)** The eigenmode seeded at 10⁻⁴ grows with e-folding time 3.11 central free-fall times, against 3.145 from linear theory. **(b)** From +1%, ×100 at 14.4 free-fall times (limit 15; the linear estimate is 14.5) |
+| Larson–Penston ([amendment 2](plan.json)) | ξ = 8, N = 512, log-mass grid from 10⁻⁷ of the mass, +10% start, scored at 10¹⁰ × the starting central density | At 10¹⁰: peak ρr²/(c_s²/2πG) 4.00; within 30% of 4.43 over 3.09 decades (need 1); peak infall 2.84 c_s (need 2.5–3.6). The same run gave 0.81 decades and 2.18 c_s at 10⁶ and 1.87 and 2.57 at 10⁸. At 10⁶, separate runs at N = 512 and 1,024, and with and without artificial viscosity, agree within 0.05 in ρr². About 400 s. |
+| Diffusion | Static uniform sphere, constant κ, κ_P = 0, Gaussian σ 0.03 R → 0.1 R, 2,000 fixed steps, N = 256 | L2 error within 2%; energy closed to 10⁻¹⁰ |
+| Energy ledger | Adiabatic collapse (primordial EOS, chemistry and radiation off) to 1.2 free-fall times; full physics with kinetic chemistry (10¹² cm⁻³, 1,000 K) and in equilibrium (10¹⁷ cm⁻³, 2,000 K) to 0.9 free-fall times; every other dynamic test | Within 10⁻³ and 10⁻² of max \|ΔW\| |
+| Chemistry vs M14 | M14 `run()` density path, 3,001 steps uniform in ln n, `forms="m14"`, ionization off | T within 0.3%, x_H₂ within the plan tolerance |
+| Chemistry vs M12 | M12 `evolve(cmb=False)`, 2,000 steps, `forms="m12"` | T within 0.16%, x_H₂ within 0.20%. With M17's own formation heat the T miss is 1.16%, beyond the 1% tolerance. That difference is physics M12 leaves out, recorded here as information. |
+| Sink | Isothermal 1 M☉ sphere, sink at 0.02 R after 0.9 free-fall times | Mass budget closed to 10⁻¹⁰, ledger to 10⁻⁶ of \|W\|, absorbed masses increase |
+| EOS check (B2) | 20 full-physics steps | Pressure equals `eos.pressure` at the shell's (n, T, composition) to 10⁻⁹ |
+| Support | M14 thresholds unchanged; a static polytrope core inside a supersonic envelope | The core boundary falls on the first shell whose inner edge is supersonic; first confirmation after one sound crossing |
+| Diagnostics | Inflow rate, bound mass, entropy, model-limited flag, restart | Each against an independent formula; restart bit-identical |
+
+**Findings from building the tests**, each recorded before any scored run:
+- **Bonnor–Ebert at ξ = 8 could not pass as first frozen** (×100 within 3 free-fall times). The independent linear calculation proves that impossible from a 1% perturbation.
+- **The approach to Larson–Penston is slow.** At 10⁶ × the starting central density, a converged run gives a peak ρr²/(c_s²/2πG) of 3.34 and a peak infall of 2.17 c_s. Both rise steadily, reaching 4.11 and 2.96 by 10¹². Peter approved both amendments on 2026-11-26.
+- **The first sink implementation was wrong.** It left the innermost edge free, and that edge fell through r = 0.
+- **The first Bonnor–Ebert set-up raised the external pressure** along with the compression, which shifts the sphere's equilibrium. That is not the plan's "bounded by their edge pressure".
