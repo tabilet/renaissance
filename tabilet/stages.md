@@ -16,6 +16,23 @@ Separate four questions: whether primordial H/He gas cools (M12), whether it rem
 
 Use zero external stellar UV for the pre-stellar baseline while keeping the CMB and residual ionization. Evaluate each endpoint against cosmic time available since the onset of the relevant patch history and against the gas residence time. M12's imposed times remain controlled experiments.
 
+## STG-07 - Gas-to-star study across cosmological and inflow models
+
+Placed after STG-03, whose physics it builds on. It needs no simulation data, so the M05 gate does not block it; its ID is the next unused one, not its position.
+
+**Intent.** Peter, 2026-11-27: a standalone research paper on gas-to-star formation that holds whether or not a given cosmological or inflow model holds. The inflow-patch work, and any other supply model, can cite it and adopt its result.
+
+**Claim, stated conditionally.** Take a metal-free cloud with a given mass, radius, temperature, composition, infall speed and spin. Its gas is always self-gravitating, and the host is an option:
+- no dark-matter halo;
+- a dark-matter halo of stated mass and profile whose gravity acts on the gas, as a static potential;
+- the same halo present but contributing no gravity to the gas, as a control that isolates the halo's effect.
+
+For each case the study asks what seed forms, what inflow rate onto it follows over time, and whether sustained hydrogen burning starts before the supply ends.
+
+**Builds on.** M12 cooling and M13 binding, restated as general criteria; M17's code and result; the S02 burning criterion, the S03 null and the S06 track.
+
+[Stage 7 milestone plan](memory-bank/milestone.md#stg-07-milestones), approved by Peter 2026-11-27: M19 (bridge physics with the host option), M20 (cloud and host sweep), [S08](memory-bank/stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories) (burning onset on the computed inflow), M21 (supply clock and paper draft). They run after M17 and M18, in that order. Limits stated in the paper: 1D, spherical, no feedback, and any halo a fixed potential that does not respond to the gas. Submission, preprints and any contact with journals or co-authors are Peter's decisions.
+
 ## STG-04 - Test patch-to-core predictions in qualified simulations
 
 Use M16 (formerly M13) to test early predictors against independent, later gas-core outcomes on the same regions. Compare spherical Jeans, nested flow, and their combination at matched follow-up budgets. Keep the Jeans-missed M11 case as a testable lead; audit dependence on initial power, gas thermal response, and numerical resolution separately. The M05 data gate and [Stage 4 readiness checklist](memory-bank/stage-4-readiness.md) must be cleared before comparison. [M18](memory-bank/status-M18.md), planned after M17, surveys public datasets against that gate from documentation only; it can shortlist routes and propose sample reads, not qualify one. Simulations are controlled tests of specified models, not ground truth about nature. [Stage 4 milestone plan](memory-bank/milestone.md#stg-04-milestones).
@@ -43,4 +60,4 @@ Tentative directions, not yet planned as milestones:
 - **Galaxy abundance near z ≈ 3.** Compare STG-05's filtering-mass suppression with the observed faint end of the galaxy population. The heated Jeans scale limits gas in dwarf-galaxy haloes; it does not set the size of typical galaxies, which grow by hierarchical collapse.
 - **Lyα forest thermal state.** Compare the predicted temperature–density relation of intergalactic gas with measurements near z ≈ 3. There, helium's second ionization, driven mainly by quasars, heats the gas, so any first-star contribution must be separated from that heating.
 - **Pressure smoothing.** The filtering length also sets the forest's gas pressure-smoothing scale, which is measured from closely separated quasar sight lines. This gives a direct observational test of the heated Jeans length.
-- **Papers.** Possible standalone papers include the STG-04 comparison and an S-lane study of burning-onset criteria and the self-made carbon threshold ([gap audit](../docs/literature/s-lane-gap-audit.md)). Observational comparisons use published, qualified measurements; no data request or outreach happens without Peter's approval.
+- **Papers.** Possible standalone papers include the STG-04 comparison, STG-07's gas-to-star study, and an S-lane study of burning-onset criteria and the self-made carbon threshold ([gap audit](../docs/literature/s-lane-gap-audit.md)). Observational comparisons use published, qualified measurements; no data request or outreach happens without Peter's approval.

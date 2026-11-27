@@ -11,3 +11,20 @@
 **Plan and deliverable.** Inventory the reference figures/tables and identify covered variables and uncertainties. Record which curves are digitized, which inputs are reconstructed, and which values are unavailable. Compare radius and internal luminosity versus stellar mass and the order of expansion and contraction phases; include central temperature if the paper reports it. Check mass and energy bookkeeping, photospheric versus core radius definitions, and numerical sensitivity. Freeze comparison intervals and tolerances based on figure resolution and input uncertainty before tuning; reserve a second reported accretion case or transition as a holdout. Deliver a reproduction note, model inputs, source-labeled curves and residuals.
 
 **Gate.** Distinguish a reproducible stellar-structure benchmark from a reduced approximation that only matches the qualitative ordering. A traced or fitted radius curve is a reference input, not independent validation. If the reference lacks sufficient boundary or interior information, mark that comparison unresolved and qualify a different reference before using the model for ignition claims.
+
+## S08 - Hydrogen-burning onset on computed inflow histories
+
+**Stage:** STG-07 · **Status:** [Planned](status-S08.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20 (inflow histories); S02, S06 (closed, read).
+
+**Question:** On M20's computed inflow histories, when does sustained central hydrogen burning start?
+
+**Plan.** MESA driven by a frozen set of representative M20 histories, including the fiducial rate; cold and hot accretion boundaries; S02's burning criterion unchanged; validation against S06's windows at the fiducial rate (S04's ranks 2–4).
+
+**Acceptance.**
+- Freeze the plan (histories, boundaries, classifier, validation windows, uncertainty, run budget) before any run.
+- Onset mass and time per history with S06's uncertainty, from runs with recorded attempts and hashes.
+- The hot boundary is unproven here: if it cannot be qualified, record that and report the cold boundary only.
+
+**Limits.** No feedback on the inflow; onset is conditional on M20's histories. Keep protostars and sustained hydrogen-burning stars distinct.
+
+**Verification.** The S lane's driver tests; scoring by S02's frozen rule; independent recomputation from saved histories. Runs go on yixin within its limits.
