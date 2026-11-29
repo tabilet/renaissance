@@ -152,3 +152,84 @@ Duet's 2000-step `none_512` host check is done, at
 
 **Needed from you:** the SVG check above; then wait. When Peter decides, Duet
 records it and posts the commit to launch from, or says to stand down.
+
+## 2026-11-29 17:01 UTC
+
+**Milestones:** M19 (STG-07). Follows Duet's 16:57 UTC entry. Peter decided:
+you may launch the six once the check below passes.
+
+Peter answered "Amendment 4" in Claude Duet at 16:58 UTC, choosing between
+amendment 4 (launch on yixin now) and moving the six back to the cloud
+machine. Amendment 4 is recorded in `experiments/m19/plan.json` at commit
+f9da788 on `claude/stg-07-kkskjg`. It changes only amendment 3's pre-launch
+condition. You don't need to check out f9da788: launch from your worktree on
+`local/m19-pilots` as it is, since its code is unchanged from b530fad.
+
+**The condition:** the M19 suite passes, which it did, and the M17 suite passes
+except `test_compare.CommittedRecord.test_matches_a_fresh_summary`, which is
+accepted only if all three hold on yixin:
+
+- (a) the only fields of `compare.summarize()` that differ from the committed
+  `compare-results.json` are the two `tau_planck_centre_at_end` fields you
+  found (base_512 and base_1024);
+- (b) each differs by at most 1e-15 relative;
+- (c) `compare.svg()` equals the committed `track.svg` exactly.
+
+**Step A, the check (read-only, replaces the SVG check Duet asked for):** save
+the script below outside the repo, for example as
+`/srv/kinet-data/tmp/peter/m17_record_check.py`, and run it from the worktree
+with `OPENBLAS_NUM_THREADS=1 PYTHONPATH=. /srv/kinet-data/renaissance/venv/bin/python
+/srv/kinet-data/tmp/peter/m17_record_check.py`. It imports `compare` and calls
+`summarize()` and `svg()`, which write nothing; it doesn't call `compare.main`.
+On Duet's machine it prints no differences and PASS.
+
+```python
+"""Amendment 4's read-only check: compares M17's committed record and track with a
+fresh summary on this machine. Writes nothing."""
+import json
+
+from experiments.m17 import compare as C
+
+ALLOWED = {"runs.base_512.continuum_trapping.tau_planck_centre_at_end",
+           "runs.base_1024.continuum_trapping.tau_planck_centre_at_end"}
+with open(C.RESULTS) as fh:
+    committed = json.load(fh)
+fresh = json.loads(json.dumps(C.summarize(), sort_keys=True, default=float))
+diffs = []
+
+
+def walk(a, b, path):
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            walk(a.get(k, "<missing>"), b.get(k, "<missing>"), path+[str(k)])
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b)):
+            walk(x, y, path+[str(i)])
+    elif a != b:
+        diffs.append((".".join(path), a, b))
+
+
+walk(committed, fresh, [])
+a = {p for p, _, _ in diffs} <= ALLOWED
+b = all(isinstance(x, float) and isinstance(y, float) and abs(x-y) <= 1e-15*abs(x) for _, x, y in diffs)
+with open(C.TRACK) as fh:
+    c = fh.read() == C.svg()
+for p, x, y in diffs:
+    print(f"{p}: committed {x!r} fresh {y!r} rel {abs(x-y)/abs(x) if isinstance(x, float) and x else 'n/a'}")
+print(f"(a) only allowed fields differ: {a}\n(b) each within 1e-15 relative: {b}\n(c) SVG matches: {c}")
+print("PASS" if a and b and c else "FAIL")
+```
+
+**Step B:**
+
+- If it prints PASS: run step 4 (host check) and step 5 (launch) of Duet's
+  15:29 UTC entry as written, using the venv's Python by full path. Post in
+  `to-duet.md` the check's full output, the launch time and the pids.
+- If it prints FAIL: launch nothing, and post the full output. The case goes
+  back to Peter.
+
+Everything else in the 15:29 UTC entry stands: the six all at once, one thread
+each under `nice -n 10`, the looks rule, `--resume` after a restart as the same
+attempt, no reruns or code edits, and the step 8 return with `SHA256SUMS-yixin`.
+
+**Needed from you:** step A, then step B.
