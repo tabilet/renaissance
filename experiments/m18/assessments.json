@@ -1,0 +1,577 @@
+{
+ "audit_date_utc": "2026-11-29",
+ "schema": "experiments/m05/assessments.json (M05's schema; release and access are extra fields the gate ignores)",
+ "candidates": [
+  {
+   "id": "renaissance-rarepeak-lwb",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/rarepeak_lwb.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak_lwb.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak_lwb.html (accessed 2026-11-29): 7 hosted full outputs at z >= 10 (z = 24, 20, 18.5, 16.5, 16, 15.5, 15), all in the same (40 Mpc)^3 comoving volume; other rows are 'request data'. Whether a region's flow is sampled within its crossing time needs the data."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak_lwb.html (accessed 2026-11-29): later hosted outputs exist (down to z = 15); spacing against M02's persistence time is not checked without data."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is an overdense region centred on two 3e10 Msun haloes at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "renaissance-rarepeak",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/rarepeak.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak.html (accessed 2026-11-29): 6 hosted full outputs at z >= 10 (z = 25, 18.43, 17.91, 16.99, 15, 14.8), all in the same (40 Mpc)^3 comoving volume; other rows are 'request data'. Whether a region's flow is sampled within its crossing time needs the data."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak.html (accessed 2026-11-29): later hosted outputs exist (down to z = 14.8); spacing against M02's persistence time is not checked without data."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is an overdense region centred on two 3e10 Msun haloes at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "renaissance-rarepeak-lw",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/rarepeak_lw.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak_lw.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "inadequate",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak_lw.html (accessed 2026-11-29): 1 hosted full output at z >= 10 (z = 15); every other row is 'request data', which is not public. Fewer than two public outputs at z >= 10 (protocol threshold)."
+    },
+    "late_persistence_cadence": {
+     "state": "inadequate",
+     "evidence": "https://rensimlab.github.io/simulations/rarepeak_lw.html (accessed 2026-11-29): no public output after the only hosted one at z >= 10."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is an overdense region centred on two 3e10 Msun haloes at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "renaissance-normal-bg",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/normal_bg.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/normal_bg.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/normal_bg.html (accessed 2026-11-29): 8 hosted full outputs at z >= 10 (z = 22, 18, 16, 15, 14, 12.5, 12, 11.9), all in the same (40 Mpc)^3 comoving volume; other rows are 'request data'. Whether a region's flow is sampled within its crossing time needs the data."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/normal_bg.html (accessed 2026-11-29): later hosted outputs exist (down to z = 11.9); spacing against M02's persistence time is not checked without data."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is a nearly mean-density region chosen at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "renaissance-normal-bg1",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/normal_bg1.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/normal_bg1.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/normal_bg1.html (accessed 2026-11-29): 3 hosted full outputs at z >= 10 (z = 15, 12.5, 11.6), all in the same (40 Mpc)^3 comoving volume; other rows are 'request data'. Whether a region's flow is sampled within its crossing time needs the data."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/normal_bg1.html (accessed 2026-11-29): later hosted outputs exist (down to z = 11.6); spacing against M02's persistence time is not checked without data."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is a nearly mean-density region chosen at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "renaissance-void",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/void.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/void.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/void.html (accessed 2026-11-29): 5 hosted full outputs at z >= 10 (z = 20, 15, 12.5, 12, 10), all in the same (40 Mpc)^3 comoving volume; other rows are 'request data'. Whether a region's flow is sampled within its crossing time needs the data."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/void.html (accessed 2026-11-29): later hosted outputs exist (down to z = 10); spacing against M02's persistence time is not checked without data."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is an underdense region chosen at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "renaissance-void-bg1",
+   "kind": "target_simulation",
+   "source": "https://rensimlab.github.io/simulations/void_bg1.html",
+   "release": "released",
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/void_bg1.html and https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): snapshots are 'HDF5 files storing the grid and particle data'; no file was opened in this survey, so no field, shape or provenance is read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): a snapshot holds 'all gas and particle data'; no page lists the gas density or velocity fields, units or frame."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/user_guide.html (accessed 2026-11-29): Rockstar-Galaxies catalogues 'for every snapshot', consistent-trees and ytree merger trees are offered; matter fields and catalogue contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): Lyman-Werner radiation 'photodissociates molecular hydrogen, the primary coolant of primordial gas'; the chemistry network, species and stored fields are not stated."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/void_bg1.html (accessed 2026-11-29): 3 hosted full outputs at z >= 10 (z = 20, 15, 12.46), all in the same (40 Mpc)^3 comoving volume; other rows are 'request data'. Whether a region's flow is sampled within its crossing time needs the data."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/simulations/void_bg1.html (accessed 2026-11-29): later hosted outputs exist (down to z = 12.46); spacing against M02's persistence time is not checked without data."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): maximum refinement level 12, 'a maximal resolution of 19 comoving parsecs' (0.76 pc proper at z = 24, 1.2 pc at z = 15), refining on the local Jeans length by at least four cells; effective DM mass 2.9e4 Msun; gas mass resolution not stated. Not inadequate by the protocol threshold, but coarser than 1 pc proper below z of about 18."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://rensimlab.github.io/sim_details.html (accessed 2026-11-29): the survey volume is an underdense region chosen at z=6 from an N-body run, not selected for star formation, so core-free regions at the same resolution are included; tracer particles or IDs linking gas across outputs are not stated."
+    }
+   }
+  },
+  {
+   "id": "thesan-zoom",
+   "kind": "target_simulation",
+   "source": "https://thesan-project.com/thesan-zoom/data.html",
+   "release": "forthcoming",
+   "access": "not yet public: 'will be made publicly available in the near future'; licence CC BY 4.0 (data page)",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://thesan-project.com/thesan-zoom/data.html (accessed 2026-11-29): 'All simulation data, including snapshots ... will be made publicly available in the near future'; nothing to read yet."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2503.03806 sect. 2.2 (accessed 2026-11-29): snapshots 'contain all properties of gas, dark matter and stellar particles'; no field list, units or frame given."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2503.03806 sect. 2.2 (accessed 2026-11-29): FOF and SUBFIND-HBT catalogues; not public yet."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2503.03806 sect. 2.1 (accessed 2026-11-29): the primordial network includes H2; stored fields not listed."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2503.03806 sect. 2.2 (accessed 2026-11-29): '189 Snapshot files ... with a time cadence of 10 Myrs, from z=16 down to z=3'; not public yet, and nothing earlier than z = 16."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2503.03806 sect. 2.2 (accessed 2026-11-29): 10 Myr cadence continues to z = 3; not public yet."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2502.20437 abstract (accessed 2026-11-29): 'a baryonic mass of 142 Msun and a gravitational softening length of 17 cpc' at the highest resolution; star formation where n_H > 10 cm^-3 and the cell is below its Jeans length (https://arxiv.org/pdf/2503.03806 sect. 2.1). Not inadequate by the protocol thresholds; outcome resolution not checked."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/pdf/2503.03806 sect. 2.1 (accessed 2026-11-29): zooms of haloes drawn from thesan-dark-1, selected at z = 3 by mass, nearly uniform in log M from 1e8 to 1e13 Msun, refined within about four virial radii; not selected for first-core formation, so core-free minihaloes may lie in the same region, but tracers or IDs are not described."
+    }
+   }
+  },
+  {
+   "id": "hirano-2026",
+   "kind": "target_simulation",
+   "source": "https://arxiv.org/html/2602.20690v1",
+   "release": "not_stated",
+   "access": "data-availability statement not reached in the part read",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 (accessed 2026-11-29, read to sect. 3.3.3): no public raw sample shown; the data statement lies after the part read."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 (accessed 2026-11-29): SPH zooms; stored fields and a public product not shown."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 sect. 2 (accessed 2026-11-29): selected host haloes in a 10 cMpc/h base box; no public matter or catalogue product shown."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 Table 1 (accessed 2026-11-29): e-, H, H+, H-, H2, H2+ and deuterium species are followed; no public field product shown."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 sect. 3 (accessed 2026-11-29): '201 snapshots' at 1e4 yr spacing from the moment the cloud reaches n_th = 1e6 cm^-3; outputs before that are not described."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 sect. 3 (accessed 2026-11-29): a 2 Myr post-threshold window; public availability not shown."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "https://arxiv.org/html/2602.20690v1 Table 1 (accessed 2026-11-29): zoom gas particle mass 4.454 Msun, refined down to 0.026 Msun; binding inputs and a public product not shown."
+    },
+    "tracking_and_coverage": {
+     "state": "inadequate",
+     "evidence": "https://arxiv.org/html/2602.20690v1 sect. 2 (accessed 2026-11-29): 'we identify 20 representative first-star-forming haloes'; the sample is outcome-selected, with no comparable core-free region at the same resolution described."
+    }
+   }
+  },
+  {
+   "id": "camels",
+   "kind": "target_simulation",
+   "source": "https://camels.readthedocs.io/en/latest/data_access.html",
+   "release": "released",
+   "access": "Globus collection, HTTP and Binder at the Flatiron Institute (data access page); licence not stated",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/data_access.html (accessed 2026-11-29): public snapshots on Flatiron's Rusty cluster via Globus or HTTP; no file was opened in this survey."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/snapshots.html (accessed 2026-11-29): the TNG example lists gas Coordinates, Density, Velocities, Masses and ParticleIDs; units and conventions not checked against files."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/snapshots.html and https://camels.readthedocs.io/en/latest/description.html (accessed 2026-11-29): dark matter particles, a Potential field and FOF/SUBFIND catalogues per snapshot from z = 15; contents not read."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/snapshots.html (accessed 2026-11-29): InternalEnergy, ElectronAbundance and NeutralHydrogenAbundance are listed and no H2 field; molecular chemistry is not stated either way."
+    },
+    "precursor_cadence": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/description.html (accessed 2026-11-29): 'All simulations have 91 snapshots', five at z >= 10 (14.99, 13.34, 11.98, 11.20, 10.48)."
+    },
+    "late_persistence_cadence": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/description.html (accessed 2026-11-29): snapshots continue to z = 0."
+    },
+    "bound_core_resolution": {
+     "state": "inadequate",
+     "evidence": "https://arxiv.org/pdf/2201.01300 sect. 2.1 (accessed 2026-11-29): 256^3 gas elements in (25 Mpc/h)^3, 'approximately 1.27x10^7' Msun/h per baryonic element and softening about 2 kpc, far above the protocol's 1e3 Msun threshold."
+    },
+    "tracking_and_coverage": {
+     "state": "not_verified",
+     "evidence": "https://camels.readthedocs.io/en/latest/snapshots.html (accessed 2026-11-29): full periodic boxes with ParticleIDs stored, so coverage is not outcome-selected; no first cores are resolved at this mass (see bound_core_resolution)."
+    }
+   }
+  },
+  {
+   "id": "thesan-1-summary",
+   "kind": "later_benchmark",
+   "source": "https://www.thesan-project.com/thesan/quantities/reion_history_Thesan1.dat",
+   "release": "released",
+   "access": "Globus; CC BY 4.0 (data page)",
+   "checks": {
+    "raw_fields_read": {
+     "state": "inadequate",
+     "evidence": "M05 read this aggregate time series on 2026-11-21 (redshift and volume-weighted ionized fractions only); not re-read. https://thesan-project.com/thesan/data.html (accessed 2026-11-29) lists the separate raw snapshots via Globus, CC BY 4.0."
+    },
+    "coordinates_and_velocity": {
+     "state": "inadequate",
+     "evidence": "The summary product is aggregate, with no 3D components (M05, 2026-11-21)."
+    },
+    "gravity_and_halos": {
+     "state": "inadequate",
+     "evidence": "No halo or gravitational information in the summary product (M05, 2026-11-21)."
+    },
+    "thermochemistry": {
+     "state": "inadequate",
+     "evidence": "Global ionized fractions only; the raw gas fields listed on https://thesan-project.com/thesan/snapshots.html (accessed 2026-11-29) include HI, HeI and HeII fractions and no H2 field."
+    },
+    "precursor_cadence": {
+     "state": "inadequate",
+     "evidence": "No spatially linked arrays in the summary product (M05, 2026-11-21)."
+    },
+    "late_persistence_cadence": {
+     "state": "inadequate",
+     "evidence": "No spatially linked arrays in the summary product (M05, 2026-11-21)."
+    },
+    "bound_core_resolution": {
+     "state": "inadequate",
+     "evidence": "https://arxiv.org/html/2309.06475v2 Table 1 (accessed 2026-11-29): THESAN-1 gas mass 5.82e5 Msun, minimum cell 10 pc at z = 5.5; first cores are not resolved."
+    },
+    "tracking_and_coverage": {
+     "state": "inadequate",
+     "evidence": "No local region coverage or tracks in the summary product (M05, 2026-11-21)."
+    }
+   }
+  },
+  {
+   "id": "enzo-music-rerun-inputs",
+   "kind": "rerun_inputs",
+   "source": "https://doi.org/10.5281/zenodo.5853118",
+   "checks": {
+    "raw_fields_read": {
+     "state": "not_verified",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Linked publication describes initial conditions / parameter files. No file inspected."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Input conventions would need verification before rerun. No early output sample confirmed."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No target-epoch catalogue or tide output inspected."
+    },
+    "thermochemistry": {
+     "state": "not_verified",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No later chemistry snapshots inspected."
+    },
+    "precursor_cadence": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Setup inputs alone cannot provide the precursor time series."
+    },
+    "late_persistence_cadence": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Setup inputs alone cannot provide late persistence."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Outcome resolution would depend on the actual rerun."
+    },
+    "tracking_and_coverage": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the record's page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No matched control time series delivered by these inputs."
+    }
+   },
+   "release": "released"
+  },
+  {
+   "id": "lumina-summaries",
+   "kind": "later_benchmark",
+   "source": "https://lumina-simulation.com/data-access",
+   "checks": {
+    "raw_fields_read": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Available aggregate reionization products are not raw first-core snapshots."
+    },
+    "coordinates_and_velocity": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No local gas vectors in aggregate product."
+    },
+    "gravity_and_halos": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No local gravitational environment in this product."
+    },
+    "thermochemistry": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Global radiation histories do not supply the relevant local chemistry."
+    },
+    "precursor_cadence": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No common local precursor window."
+    },
+    "late_persistence_cadence": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No core tracking window."
+    },
+    "bound_core_resolution": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: Large-volume run is not designed for individual first cores."
+    },
+    "tracking_and_coverage": {
+     "state": "inadequate",
+     "evidence": "Not re-checked on 2026-11-29: the two extra searches did not return the data-access page, so it was not opened. M05's evidence of 2026-11-21 is carried forward: No resolvable core/control comparison in the available summaries."
+    }
+   },
+   "release": "released"
+  },
+  {
+   "id": "yt-enzo-prefix",
+   "kind": "reader_fixture",
+   "source": "https://yt-project.org/data/enzo_tiny_cosmology.tar.gz",
+   "checks": {
+    "raw_fields_read": {
+     "state": "verified",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: Actual HDF5 arrays sampled in two CPU chunks from each of four snapshots (DD0015, DD0020, DD0025, DD0030); provenance and SHA-256 in enzo-prefix-result.json."
+    },
+    "coordinates_and_velocity": {
+     "state": "not_verified",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: Hierarchy, gas density and all three velocity components were read; the fixture inventory does not certify all physical unit/frame conversions for the science comparison."
+    },
+    "gravity_and_halos": {
+     "state": "not_verified",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: A Dark_Matter_Density field name was inventoried; no verified halo catalogue or target-site gravity/tides."
+    },
+    "thermochemistry": {
+     "state": "inadequate",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: Temperature arrays were read, but MultiSpecies=0 and no molecular H2 field found in the inspected chunks."
+    },
+    "precursor_cadence": {
+     "state": "inadequate",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: Read redshifts are about 1.44, 0.99, 0.68 and 0.46; not a neutral primordial first-core precursor window."
+    },
+    "late_persistence_cadence": {
+     "state": "inadequate",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: Several late-time outputs were readable, but no comparable first-core time window at the appropriate epoch."
+    },
+    "bound_core_resolution": {
+     "state": "not_verified",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: Hierarchy was read; independent core resolution, self-binding and support were not assessed."
+    },
+    "tracking_and_coverage": {
+     "state": "inadequate",
+     "evidence": "Re-check on 2026-11-29: https://yt-project.org/data/ was read but its sample-data table came back empty, so the listing could not be confirmed. M05's evidence of 2026-11-21 is carried forward: No resolved primordial core/control sample and no first-core history in these four outputs."
+    }
+   },
+   "release": "released"
+  }
+ ]
+}

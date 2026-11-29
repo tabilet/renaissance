@@ -1,0 +1,517 @@
+[
+ {
+  "seq": 1,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "public data release Population III star formation cosmological simulation snapshots",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: THESAN-ZOOM Pop III paper; Pop III near AGN (2508.10986); AGORA CosmoRun data release (2408.00432); FIRE-2 data release (2202.06969); Illustris release (1504.00362). Opened: 2503.03806, 2508.10986, 2408.00432, 2202.06969. Illustris not opened: large-volume galaxy release with no primordial H2 chemistry at z >= 10 by its title and known design, so excluded by the inclusion rule."
+ },
+ {
+  "seq": 2,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "minihalo first stars simulation data release HDF5 snapshots",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: CAMELS release (2201.01300); Halotools; first-star mass spectrum and low-mass mode papers; EAGLE particle release; Simulating the Cosmic Dawn with Enzo (review); FIRE-2 release; THESAN data access page (MPA). Opened: CAMELS and THESAN data page. Not opened: Halotools (software), EAGLE (no primordial chemistry at z >= 10), first-star papers 1407.1374 and 1307.1798 and the Enzo review 1810.03179 (no data release stated in their titles; their summaries are not evidence, so they are logged as not opened, not assessed)."
+ },
+ {
+  "seq": 3,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "Renaissance Simulations Laboratory data access",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: Renaissance Simulations Laboratory home, user guide, investigate and Void pages; Whole Tale paper; first-galaxies group pages; JWST predictions from Renaissance (2605.30436). Opened: the rensimlab pages."
+ },
+ {
+  "seq": 4,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "THESAN-ZOOM data release snapshots",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: ten THESAN-ZOOM papers. Opened: the introduction (2502.20437) and the Pop III paper (2503.03806) for data availability and resolution."
+ },
+ {
+  "seq": 5,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "CAMELS simulations data access documentation",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: CAMELS docs Data Access page and its source, CAMELS paper, CAMELS-SAM and zoom-GZ docs. Opened: camels.readthedocs.io Data Access. CAMELS-SAM is semi-analytic and zoom-GZ is not a primordial-gas product by their titles; not opened."
+ },
+ {
+  "seq": 6,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "Enzo primordial chemistry simulation data publicly available Zenodo",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: Turbulent cold flows (2207.05093); Galaxies and their environment at z >~ 10, I (2407.20429); Zenodo records 13754361 and 18018572; AGORA release; KROME; Enzo code paper; massive primordial haloes papers. Opened: 2407.20429 and both Zenodo records."
+ },
+ {
+  "seq": 7,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "first galaxies simulation public snapshots molecular hydrogen high redshift data release",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: FIRE-2 release (several mirrors); 2309.06475; ADS abstract 2024MNRAS.530.3765G. Opened: 2309.06475 (html v2). ADS abstract not opened: an abstract is never evidence."
+ },
+ {
+  "seq": 8,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "Hirano Sakai Umeda 2026 first stars simulation",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: Hirano et al. 2602.20690 (pdf, html v1, abs); 2602.12460; talks and earlier Hirano papers; semi-analytic Pop III models. Opened: 2602.20690 html v1 and 2602.12460 html v1."
+ },
+ {
+  "seq": 9,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "AREPO Population III minihalo simulation data availability",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: Greif et al. moving-mesh protostars (1101.5491); AGORA release; 2602.12460; Pop III protostar rotation (1209.1439); TNG release; Pop III near AGN; semi-analytic Pop III model. No further page opened beyond those already listed: TNG has no primordial H2 chemistry; 1101.5491 and 1209.1439 state no data release in their titles."
+ },
+ {
+  "seq": 10,
+  "utc": "2026-11-29T02:16Z (searches 1-10 run together)",
+  "action": "search",
+  "query_or_page": "yt sample data Enzo cosmology primordial chemistry",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Hits: Enzo workshop slides, Enzo code paper, chemistry papers, yt docs and source. No public primordial-chemistry sample dataset in the results; the M05 yt fixture is re-checked by an extra search."
+ },
+ {
+  "seq": 11,
+  "utc": "2026-11-29T02:16Z (extra searches run together)",
+  "action": "search",
+  "query_or_page": "Lumina simulation data access reionization",
+  "outcome": "read",
+  "candidates": [
+   "lumina-summaries"
+  ],
+  "note": "Hits: Lumina papers and a news item; the data-access page was not among them. Nothing opened."
+ },
+ {
+  "seq": 12,
+  "utc": "2026-11-29T02:16Z (extra searches run together)",
+  "action": "search",
+  "query_or_page": "Zenodo 5853118 Enzo MUSIC initial conditions Population III",
+  "outcome": "read",
+  "candidates": [
+   "enzo-music-rerun-inputs"
+  ],
+  "note": "Hits: Pop III papers only; the Zenodo record was not among them. Nothing opened."
+ },
+ {
+  "seq": 13,
+  "utc": "2026-11-29T02:16Z (extra searches run together)",
+  "action": "search",
+  "query_or_page": "yt-project data enzo_tiny_cosmology sample dataset",
+  "outcome": "read",
+  "candidates": [
+   "yt-enzo-prefix"
+  ],
+  "note": "Hits include yt-project.org/data/. Opened it."
+ },
+ {
+  "seq": 14,
+  "utc": "2026-11-29T02:16Z (extra searches run together)",
+  "action": "search",
+  "query_or_page": "THESAN-ZOOM data access thesan-project.com",
+  "outcome": "read",
+  "candidates": [
+   "thesan-zoom",
+   "thesan-1-summary"
+  ],
+  "note": "Hits: THESAN and THESAN-ZOOM data pages on thesan-project.com and the THESAN release paper. Opened the THESAN-ZOOM data page, the THESAN data and snapshot pages, and 2309.06475v2."
+ },
+ {
+  "seq": 15,
+  "utc": "2026-11-29T02:16Z (extra searches run together)",
+  "action": "search",
+  "query_or_page": "lumina-simulation.com data access",
+  "outcome": "read",
+  "candidates": [
+   "lumina-summaries"
+  ],
+  "note": "Hits: unrelated LUMI and commercial pages; the Lumina data-access page was not returned. Second extra search used; Lumina is not re-checked."
+ },
+ {
+  "seq": 16,
+  "utc": "2026-11-29T02:16Z (extra searches run together)",
+  "action": "search",
+  "query_or_page": "Nature Astronomy 2025 Population III Enzo MUSIC parameter files initial conditions Zenodo data availability",
+  "outcome": "read",
+  "candidates": [
+   "enzo-music-rerun-inputs"
+  ],
+  "note": "Hits: Pop III papers and Zenodo 17644180; the M05 record was not returned. Second extra search used; opened 17644180 to check it."
+ },
+ {
+  "seq": 17,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak-lwb"
+  ],
+  "note": "Suite home: more than 70 TB of raw data and products."
+ },
+ {
+  "seq": 18,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/user_guide.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak-lwb"
+  ],
+  "note": "Downloads need no account; HDF5 grid and particle data; Rockstar catalogues for every snapshot; merger trees."
+ },
+ {
+  "seq": 19,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/investigate.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak-lwb"
+  ],
+  "note": "Suite table: seven simulations, initialized at z = 99, final z 7.6 to 15.0."
+ },
+ {
+  "seq": 20,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/void.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-void"
+  ],
+  "note": "Hosted and 'request data' outputs with sizes. Included: same suite and documentation as the M05 candidate."
+ },
+ {
+  "seq": 21,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/rarepeak_lwb.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak-lwb"
+  ],
+  "note": "Hosted outputs z = 24 to 15 with sizes."
+ },
+ {
+  "seq": 22,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/rarepeak.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak"
+  ],
+  "note": "Included: same suite."
+ },
+ {
+  "seq": 23,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/rarepeak_lw.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak-lw"
+  ],
+  "note": "Included: same suite; one hosted output at z >= 10."
+ },
+ {
+  "seq": 24,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/normal_bg.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-normal-bg"
+  ],
+  "note": "Included: same suite; eight hosted outputs z = 22 to 11.9."
+ },
+ {
+  "seq": 25,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/normal_bg1.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-normal-bg1"
+  ],
+  "note": "Included: same suite."
+ },
+ {
+  "seq": 26,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/simulations/void_bg1.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-void-bg1"
+  ],
+  "note": "Included: same suite."
+ },
+ {
+  "seq": 27,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://rensimlab.github.io/sim_details.html",
+  "outcome": "read",
+  "candidates": [
+   "renaissance-rarepeak-lwb"
+  ],
+  "note": "Methods: 19 comoving pc maximum resolution, region selection at z = 6, LW models; chemistry network not stated."
+ },
+ {
+  "seq": 28,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://thesan-project.com/thesan-zoom/data.html",
+  "outcome": "read",
+  "candidates": [
+   "thesan-zoom"
+  ],
+  "note": "Release forthcoming; CC BY 4.0."
+ },
+ {
+  "seq": 29,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://thesan-project.com/thesan/data.html",
+  "outcome": "read",
+  "candidates": [
+   "thesan-1-summary"
+  ],
+  "note": "Base THESAN public via Globus; CC BY 4.0."
+ },
+ {
+  "seq": 30,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://thesan-project.com/thesan/snapshots.html",
+  "outcome": "read",
+  "candidates": [
+   "thesan-1-summary"
+  ],
+  "note": "Snapshot table z = 20 to 5.5; gas fields with no H2. Read in part."
+ },
+ {
+  "seq": 31,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/pdf/2503.03806",
+  "outcome": "read",
+  "candidates": [
+   "thesan-zoom"
+  ],
+  "note": "Zier et al., THESAN-ZOOM Pop III: cadence, selection, chemistry. Read in part (sections 1-2 in full)."
+ },
+ {
+  "seq": 32,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/pdf/2502.20437",
+  "outcome": "read",
+  "candidates": [
+   "thesan-zoom"
+  ],
+  "note": "Kannan et al., THESAN-ZOOM introduction: resolution. Read in part; data statement not reached."
+ },
+ {
+  "seq": 33,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://camels.readthedocs.io/en/latest/data_access.html",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "Peter's lead. Access routes; licence not stated."
+ },
+ {
+  "seq": 34,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://camels.readthedocs.io/en/latest/snapshots.html",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "Field list for a TNG snapshot; no H2 field."
+ },
+ {
+  "seq": 35,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://camels.readthedocs.io/en/latest/description.html",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "91 snapshots from z = 14.99."
+ },
+ {
+  "seq": 36,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://camels.readthedocs.io/en/latest/codes.html",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "Subgrid models and cooling; no primordial H2 network stated."
+ },
+ {
+  "seq": 37,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://camels.readthedocs.io/en/latest/zoomGZ.html",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "Zooms of 1e13-1e14.5 Msun/h haloes; not a primordial-gas product."
+ },
+ {
+  "seq": 38,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://camels.readthedocs.io/en/latest/subfind.html",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "Group files and particle IDs."
+ },
+ {
+  "seq": 39,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/pdf/2201.01300",
+  "outcome": "read",
+  "candidates": [
+   "camels"
+  ],
+  "note": "CAMELS release paper: box, element mass, softening. Read in part."
+ },
+ {
+  "seq": 40,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/html/2602.20690v1",
+  "outcome": "read",
+  "candidates": [
+   "hirano-2026"
+  ],
+  "note": "Read to sect. 3.3.3; the data statement lies after the part read."
+ },
+ {
+  "seq": 41,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/html/2602.12460v1",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: Zhu and Gao, AREPO 1 cMpc/h boxes with H2 and LW to z = 10, but no public release shown in the part read (data statement not reached)."
+ },
+ {
+  "seq": 42,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/pdf/2407.20429",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: Hicks et al., Enzo-E volume with H2 and LW to z = 11.9, but no public release shown in the part read; 26 pc proper finest cell at z = 11."
+ },
+ {
+  "seq": 43,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/pdf/2508.10986",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: Fisk et al., Enzo zoom with H2 and LW; parameter files and final snapshots 'available upon request' only, which is not public."
+ },
+ {
+  "seq": 44,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://zenodo.org/records/13754361",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: zero-dimensional primordial chemistry trajectories for emulator training, not simulation outputs."
+ },
+ {
+  "seq": 45,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://zenodo.org/records/18018572",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: zero-dimensional KROME chemistry benchmarks."
+ },
+ {
+  "seq": 46,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://zenodo.org/records/17644180",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: heavy-ion collision physics, not cosmology."
+ },
+ {
+  "seq": 47,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/html/2408.00432v1",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: AGORA CosmoRun releases raw outputs at z = 8 to 2 (and 1, 0) only; no H2 chemistry stated."
+ },
+ {
+  "seq": 48,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/pdf/2202.06969",
+  "outcome": "read",
+  "candidates": [],
+  "note": "Excluded: FIRE-2 releases end at z = 10 at the earliest, warn of spurious cosmic-ray heating at z >~ 10, and show no H2 chemistry. Read in part."
+ },
+ {
+  "seq": 49,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://arxiv.org/html/2309.06475v2",
+  "outcome": "read",
+  "candidates": [
+   "thesan-1-summary"
+  ],
+  "note": "THESAN release paper: 80 outputs z = 20 to 5.5, gas mass 5.82e5 Msun, no H2 chemistry. Read in part."
+ },
+ {
+  "seq": 50,
+  "utc": "2026-11-29T02:17Z-02:21Z (reads run together)",
+  "action": "read",
+  "query_or_page": "https://yt-project.org/data/",
+  "outcome": "read",
+  "candidates": [
+   "yt-enzo-prefix"
+  ],
+  "note": "Sample-data table came back empty in the read; listing of the M05 fixture not confirmed; no high-z H2 dataset among the rows returned."
+ }
+]

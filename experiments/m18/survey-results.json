@@ -1,0 +1,438 @@
+{
+ "decision": {
+  "any_science_route_qualified": false,
+  "candidates": [
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-rarepeak-lwb",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-rarepeak",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-rarepeak-lw",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "inadequate",
+     "precursor_cadence": "inadequate",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-normal-bg",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-normal-bg1",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-void",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "renaissance-void-bg1",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "thesan-zoom",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "hirano-2026",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "inadequate"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": true,
+    "id": "camels",
+    "kind": "target_simulation",
+    "unmet": {
+     "bound_core_resolution": "inadequate",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "not_verified",
+     "precursor_cadence": "not_verified",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "not_verified"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": false,
+    "id": "thesan-1-summary",
+    "kind": "later_benchmark",
+    "unmet": {
+     "bound_core_resolution": "inadequate",
+     "coordinates_and_velocity": "inadequate",
+     "gravity_and_halos": "inadequate",
+     "late_persistence_cadence": "inadequate",
+     "precursor_cadence": "inadequate",
+     "raw_fields_read": "inadequate",
+     "thermochemistry": "inadequate",
+     "tracking_and_coverage": "inadequate"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": false,
+    "id": "enzo-music-rerun-inputs",
+    "kind": "rerun_inputs",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "inadequate",
+     "precursor_cadence": "inadequate",
+     "raw_fields_read": "not_verified",
+     "thermochemistry": "not_verified",
+     "tracking_and_coverage": "inadequate"
+    }
+   },
+   {
+    "assessments_passed": 0,
+    "decision": "no_go",
+    "eligible_for_science_gate": false,
+    "id": "lumina-summaries",
+    "kind": "later_benchmark",
+    "unmet": {
+     "bound_core_resolution": "inadequate",
+     "coordinates_and_velocity": "inadequate",
+     "gravity_and_halos": "inadequate",
+     "late_persistence_cadence": "inadequate",
+     "precursor_cadence": "inadequate",
+     "raw_fields_read": "inadequate",
+     "thermochemistry": "inadequate",
+     "tracking_and_coverage": "inadequate"
+    }
+   },
+   {
+    "assessments_passed": 1,
+    "decision": "no_go",
+    "eligible_for_science_gate": false,
+    "id": "yt-enzo-prefix",
+    "kind": "reader_fixture",
+    "unmet": {
+     "bound_core_resolution": "not_verified",
+     "coordinates_and_velocity": "not_verified",
+     "gravity_and_halos": "not_verified",
+     "late_persistence_cadence": "inadequate",
+     "precursor_cadence": "inadequate",
+     "thermochemistry": "inadequate",
+     "tracking_and_coverage": "inadequate"
+    }
+   }
+  ]
+ },
+ "gate": {
+  "decision_rule_sha256": "ffa899d6f5436b04ba59d2fcac3915a3373f59735657ec640023600f0c472b0b",
+  "requirements_sha256": "47e4ab734cdd4ee7960253f4ca8ad47408378724653c700c81bac3b83c07d22b"
+ },
+ "log": {
+  "extra_searches": 6,
+  "frozen_searches": 10,
+  "page_reads": 34
+ },
+ "ranking": [
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-normal-bg",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/normal_bg.html"
+  },
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-normal-bg1",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/normal_bg1.html"
+  },
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-rarepeak",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/rarepeak.html"
+  },
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-rarepeak-lwb",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/rarepeak_lwb.html"
+  },
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-void",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/void.html"
+  },
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-void-bg1",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/void_bg1.html"
+  },
+  {
+   "access": "not yet public: 'will be made publicly available in the near future'; licence CC BY 4.0 (data page)",
+   "id": "thesan-zoom",
+   "inadequate": [],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "forthcoming",
+   "source": "https://thesan-project.com/thesan-zoom/data.html"
+  },
+  {
+   "access": "Globus collection, HTTP and Binder at the Flatiron Institute (data access page); licence not stated",
+   "id": "camels",
+   "inadequate": [
+    "bound_core_resolution"
+   ],
+   "not_verified": [
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://camels.readthedocs.io/en/latest/data_access.html"
+  },
+  {
+   "access": "data-availability statement not reached in the part read",
+   "id": "hirano-2026",
+   "inadequate": [
+    "tracking_and_coverage"
+   ],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "late_persistence_cadence",
+    "precursor_cadence",
+    "raw_fields_read",
+    "thermochemistry"
+   ],
+   "release": "not_stated",
+   "source": "https://arxiv.org/html/2602.20690v1"
+  },
+  {
+   "access": "HTTP download from girder.rensimlab.xyz, no account needed to download (user guide); licence not stated",
+   "id": "renaissance-rarepeak-lw",
+   "inadequate": [
+    "late_persistence_cadence",
+    "precursor_cadence"
+   ],
+   "not_verified": [
+    "bound_core_resolution",
+    "coordinates_and_velocity",
+    "gravity_and_halos",
+    "raw_fields_read",
+    "thermochemistry",
+    "tracking_and_coverage"
+   ],
+   "release": "released",
+   "source": "https://rensimlab.github.io/simulations/rarepeak_lw.html"
+  }
+ ],
+ "s4_07": "open: a documentation survey cannot verify raw_fields_read, so no route qualifies",
+ "shortlist": [
+  "renaissance-normal-bg",
+  "renaissance-normal-bg1",
+  "renaissance-rarepeak",
+  "renaissance-rarepeak-lwb",
+  "renaissance-void",
+  "renaissance-void-bg1",
+  "thesan-zoom"
+ ]
+}
