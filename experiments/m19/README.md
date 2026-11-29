@@ -87,6 +87,13 @@ optically thin is model-limited, so a hot seed may be labelled model-limited
 on this term alone. Replacing the estimate with a cited fit would be a plan
 amendment and needs Peter's approval.
 
+## Amendments
+
+1. **Host (2026-11-29, Peter).** The pilots run on this session's cloud
+   machine, at most three at a time at one thread each, with outputs under
+   `/mnt/project-files/m19` and hash-checked copies in `runs/`; yixin is not
+   used. Set before any pilot run.
+
 ## Reproduction
 
 ```bash

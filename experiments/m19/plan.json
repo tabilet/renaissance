@@ -146,5 +146,15 @@
     "gray opacity; the He I bound-free term is an estimate and counts as out of range; no deuterium or HD",
     "the pilot tests the code at one cloud; M20's sweep, not M19, gives the study's result"
   ],
-  "amendments": []
+  "amendments": [
+    {
+      "number": 1,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'Cloud machine' (13:14 UTC), answering whether the pilots run on the cloud machine or on yixin, and 'run the nine pilots on this cloud machine, at most three at a time' (13:16 UTC)",
+      "touches": "runs_and_limits.host only; runs, budget, attempts, deadlines, checkpoints and scoring unchanged",
+      "original": "per the specification, yixin with at most three runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m19, copies hash-checked; or the cloud machine of this session if Peter approves that host for M19, with at most three concurrent runs at one thread",
+      "replacement": "the cloud machine of this session, with at most three concurrent runs at one thread each; outputs under /mnt/project-files/m19, with copies of the recorded artifacts in experiments/m19/runs hash-checked. yixin is not used for M19's pilots. A run continued from its own checkpoint after the cloud machine is replaced is the same attempt, recorded as continued (pilot.checkpoints)",
+      "reason": "the plan left the host to Peter's approval; he chose the cloud machine. Set before any pilot run."
+    }
+  ]
 }
