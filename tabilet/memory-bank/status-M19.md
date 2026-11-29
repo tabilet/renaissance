@@ -112,7 +112,7 @@ markers or permits reuse of this milestone ID.
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the plan: physics, known-answer tests and tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget | `[+]` | [plan.json](../../experiments/m19/plan.json) (sha256 e5ea2c7434b03a62763f209020a7e23525d6d8c82235eddebfb0a894ba6af869), frozen 2026-11-29 before any M19 code, test or run; its numbers are the executor's choices within the specification, not yet reviewed by Peter. The pilot host is yixin per the specification unless Peter approves this cloud machine. Verification: `json.load` of the plan; no tests exist yet. |
-| Helium ionization EOS with tests (limits, energy counted once); M17 modules imported unchanged | `[ ]` | |
+| Helium ionization EOS with tests (limits, energy counted once); M17 modules imported unchanged | `[+]` | `eos.py` (scalar reference), `vec.py` (vectorized), `opacity.py` (helium terms, Planck and Rosseland tables); differences from M17 listed in the [README](../../experiments/m19/README.md#reuse-of-m17). `python -m unittest discover -s experiments/m19`: PASS, 28 tests, 74 s, 2026-11-29 05:05–05:07 UTC, on this cloud machine. Finding: the He I bound-free estimate carries 12–21% of the Rosseland mean at 5e4–1e5 K, so rule (d) may flag a hot seed on that term alone; a cited fit would need an amendment. |
 | Halo potential (none, acting, no-gravity control) and starting-profile family, with tests; host off reproduces M17 | `[ ]` | |
 | Pilot runs, each host setting at three resolutions (class R, yixin); score by the frozen rule | `[ ]` | |
 | Report, reconcile and review; closure | `[ ]` | |

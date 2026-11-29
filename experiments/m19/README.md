@@ -32,8 +32,34 @@ solver run. It fixes:
 ## Reuse of M17
 
 M17's modules are imported and never edited or patched at run time; their
-hashes are pinned in `plan.json`. Each M19 function or method that replaces an
-M17 one is listed here, with the difference, as rows 2 and 3 write them.
+hashes are pinned in `plan.json` and checked by `test_eos.py`. Each M19
+function that replaces an M17 one, and the difference:
+
+| M19 | Replaces | Difference |
+|---|---|---|
+| `eos.composition` | `m17.eos.composition` | adds He+ and He++ by Saha; solves the charge balance by brentq in ln x_e, bracketed from M17's x_e (helium only adds electrons) to that value plus 2 He/H; returns x_e and the neutral He fraction y0 explicitly. `K` selects the H2 equilibrium constant (M14's by default). |
+| `eos` energy, pressure, entropy | `m17.eos` | read x_e from the composition rather than x_p − x_m; add y1 χ₁ + y2 (χ₁ + χ₂) to the chemical energy; entropy adds He, He+ and He++ with weights 1, 2, 1. |
+| `eos.ideal_gas_limited` | `m17.eos.helium_limited` | the plan's rules (a)–(c) replace the 2 × 10⁴ K flag. |
+| `vec.composition` | `m17.vec.composition` | same equilibrium as `eos.composition`, solved in logarithms by bracketed Newton in ln x_e, starting from M17's own solution. With `helium=False` it returns M17's result unchanged. |
+| `vec` energy, pressure, inversions, `cv_equilibrium` | `m17.vec` | as `eos`: stored x_e and helium's energy. Kinetic shells (no y1, y2) give M17's values bit for bit. |
+| `opacity.monochromatic`, `opacity.means` | `m17.opacity` | M17's `monochromatic` takes electrons as x_p − x_m, so M19 writes its own with the stored x_e and the helium terms; `means` is M17's quadrature on those terms. |
+| `opacity.out_of_range`, `opacity.model_limited` | `m17.opacity` | drop M17's helium flag; the He I estimate always counts as out of range. |
+| `opacity.planck_mean` | `m17.vec.planck_mean` | M17's value (which already reads the stored x_e) plus helium's terms, tabulated in ln T. |
+| `opacity.rosseland_mean` | `m17.vec.rosseland_mean` | table rebuilt with helium at LTE composition, log T up to 6 (M17: 5.3); M17's interpolation. Building it takes about 20 s. |
+
+**Reading of two frozen tests.** The independent-solve test compares the two
+solves at the same H2 constant (the tabulated one `vec` uses): M17's tabulated
+partition sum differs from M14's exact one by up to 1e-6, which is not a solver
+difference, and `test_vec.py` checks that separately at M17's own 1e-7
+tolerance. The energy-once test measures the difference relative to the energy
+per H nucleus, where a double count would show up as the whole chemical term.
+
+**A finding from the opacity checks.** At the check points 10²⁰ cm⁻³ and
+5 × 10⁴ K, and 10²² cm⁻³ and 10⁵ K, the He I estimate carries 12% and 21% of
+the Rosseland mean. By the frozen rule (d), gas at such conditions that is not
+optically thin is model-limited, so a hot seed may be labelled model-limited
+on this term alone. Replacing the estimate with a cited fit would be a plan
+amendment and needs Peter's approval.
 
 ## Reproduction
 
@@ -43,4 +69,6 @@ python -m unittest discover -s experiments/m19
 python -m unittest discover -s experiments/m17
 ```
 
-The tests arrive with rows 2 and 3; the pilot runs with row 4.
+Row 2's tests (`test_eos.py`, `test_vec.py`, `test_opacity.py`, 28 tests)
+take about 75 s. Row 3 adds the halo and collapse tests; the pilot runs come
+with row 4.
