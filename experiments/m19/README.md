@@ -128,6 +128,40 @@ Amendment 2 replaced the estimate with a cited fit before any pilot run.
    1e-15 relative, and the test's SVG comparison matches exactly; otherwise it
    stays held for Peter. M17's test and record are unchanged. Set before any
    N = 512 or 1024 run.
+5. **Checks from the Dots review (2026-11-29, Peter).** A review of
+   98b241f ([dots-to-duet.md](../../tabilet/comms/dots-to-duet.md)) found four
+   issues that bear on M19, each confirmed in the source: the 10% radiation
+   temperature limit only sets the next step's size and is never checked on
+   the accepted step (R1); a resume checks only code hashes, so a checkpoint
+   can continue under another run's name (R2), or from a model state and a
+   `checkpoint.pkl` of different times, since the two are not written as one
+   unit (R3); and scoring accepts NaN and duplicate records (R6). Editing
+   `run.py` or M17's `collapse.py` would stop the running pilots resuming, so
+   the fixes are separate files outside the frozen hashes:
+   - **Time step (R1):** one extra run, `none_512_dt`, is `none_512` with the
+     limit at 0.01 ([replay.py](replay.py)), recording each accepted step's
+     largest temperature change. If both reach a seed and its mass and radius
+     each differ by at most 0.1 relative, the seed is time-step converged at
+     N = 512; otherwise, or if either has no seed, every setting fails
+     "fit for M20". It runs on yixin, with `none_512`'s toolchain, and uses one
+     spare run (10 of 12).
+   - **Before a resume (R2, R3):** `checks.py resume` must pass: both files
+     load, the code hashes match, the state's shell count, host and
+     temperature limit match the run, `initial.npz` is the run's start, the
+     pickle is not older than the state, and the state is within 1000 steps of
+     the history's last row. Otherwise the run is not resumed and comes back
+     to Peter.
+   - **Before scoring (R6):** `checks.py score` validates all nine records and
+     `none_512_dt` (unique names, spec, host, shell count and limit of the
+     final state, frozen code, a recomputed `qualifies`, finite seed values,
+     model-limited fraction in [0, 1]); if any check fails nothing is scored.
+     It then calls `run.score` unchanged and adds the time-step condition.
+
+   The fixes the review proposes inside the driver (bound run identity,
+   atomic checkpoint generations, an accepted-step temperature limit) and its
+   R4 (the halo's shifted energy zero in the binding diagnostic, not used in
+   M19's scoring) are for M20's plan; R5 (S06's MESA history reader) is for
+   S08's. Set before any pilot ended or was scored.
 
 ## Reproduction
 
@@ -158,7 +192,18 @@ The six N = 512 and 1024 runs on yixin (amendment 3) use the same command
 under `nice -n 10`, with `--out /srv/kinet-data/renaissance/m19/<run>`; the
 full hand-over steps are in [to-local.md](../../tabilet/comms/to-local.md).
 Scoring reads the nine run directories wherever they sit, after the yixin
-copies in `runs/` pass their hash check.
+copies in `runs/` pass their hash check. Under amendment 5 it goes through the
+checks, which score nothing if any record is invalid:
+
+```bash
+python -m experiments.m19.checks resume none_1024 --out DIR     # before any --resume; exit 0 to continue
+python -m experiments.m19.replay --out DIR                      # none_512_dt (add --resume to continue)
+python -m experiments.m19.checks score --runs DIR1 ... DIR9 --timestep NONE_512_DIR NONE_512_DT_DIR
+```
+
+`test_checks.py` (16 tests) and `test_replay.py` (3 tests) take about 45 s.
+`test_checks.py` also checks that `run.code_hashes()` is still the running
+pilots' frozen set.
 
 The ledger qualifies a run on the plan's scale, max |E_grav(t) − E_grav(0)|
 of the gas; the ratio over the gas and halo potential together, the
