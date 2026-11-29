@@ -106,6 +106,19 @@ Amendment 2 replaced the estimate with a cited fit before any pilot run.
    to the commit that implements this amendment. Set before any pilot run, so
    no attempt was used. The table digits were read from the arXiv v1 PDF
    text (astro-ph/9601009).
+3. **Host for the six smaller runs (2026-11-29, Peter).** The three
+   N = 2048 runs stay on the cloud machine under amendment 1. The six
+   N = 512 and 1024 runs run on yixin, all six at once at one thread each
+   under nice, launched by Peter's local Claude Code from the commit that
+   records this amendment, whose code is byte-identical to the frozen code.
+   Outputs go to `/srv/kinet-data/renaissance/m19/<run>`; the recorded
+   artifacts come back on the branch `local/m19-pilots` with a sha256 list and
+   are copied into `runs/` after the hashes check. Both test suites pass on
+   yixin first. Duet stays the only writer of the M19 ledger. The 2048 against
+   1024 convergence comparison now crosses machines and toolchains; a
+   2000-step `none_512` run on each host (`runs/host-check-*`) records the size
+   of that difference as evidence, not as a gate. Set before any N = 512 or
+   1024 run.
 
 ## Reproduction
 
@@ -131,6 +144,12 @@ OPENBLAS_NUM_THREADS=1 nohup setsid python -m experiments.m19.run none_2048 \
 # after the cloud machine is replaced: the same command with --resume (same attempt)
 python -m experiments.m19.run score --runs /mnt/project-files/m19/*_[0-9]*/
 ```
+
+The six N = 512 and 1024 runs on yixin (amendment 3) use the same command
+under `nice -n 10`, with `--out /srv/kinet-data/renaissance/m19/<run>`; the
+full hand-over steps are in [to-local.md](../../tabilet/comms/to-local.md).
+Scoring reads the nine run directories wherever they sit, after the yixin
+copies in `runs/` pass their hash check.
 
 The ledger qualifies a run on the plan's scale, max |E_grav(t) − E_grav(0)|
 of the gas; the ratio over the gas and halo potential together, the
