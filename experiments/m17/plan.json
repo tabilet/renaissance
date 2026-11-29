@@ -206,6 +206,14 @@
    "original": "this machine, or yixin with at most three runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m17 (Peter, 2026-11-26); copies hash-checked",
    "replacement": "as the original, and phase 2 runs may also go on Claude Duet's cloud machine: at most four runs at once, one thread each (OPENBLAS_NUM_THREADS=1), outputs and 30-minute checkpoints under the project's persistent folder /mnt/project-files/m17/<run>; the m17 suite passes there on the code to be run before the first run; each run records Python, NumPy and SciPy versions and the code hashes; a run interrupted by a host replacement is resumed from its last checkpoint with the driver's --resume, counted as a resume with its wall time accumulated, not as a new attempt; copies into experiments/m17/runs are hash-checked as in phase 1",
    "reason": "Local Claude Code stopped M17 work after row 4 (Peter, 2026-11-27) and row 5 passed to Claude Duet, which cannot reach yixin. The cloud machine differs from yixin's toolchain (Python 3.13.18 and NumPy 2.5.3 against 3.14.4 and 2.3.5; SciPy 1.18.1 on both), so the m17 suite is required to pass there first and the versions are recorded. Its working disk does not outlive the session, which is why outputs and checkpoints go to the persistent project folder."
+  },
+  {
+   "date": "2026-11-29",
+   "approved_by": "Peter, 2026-11-29, in Claude Duet, choosing 'Run all four' between the stated options (run all four, with base_256 and be_512 as information only; or only base_512 and base_1024)",
+   "touches": "phase_2.runs for base_256 and be_512, and the be_512 term of scoring.B2.report; sink, stop conditions, budget, attempts, qualification and the B1 and B3 rules unchanged",
+   "original": "base_256, base_512, base_1024 and be_512, each restarted from its phase 1 end state; B2 uncertainty: the larger of the base_512 to base_1024 difference and the base_512 to be_512 difference, with the CIA bracket shown separately",
+   "replacement": "as the original for base_512 and base_1024. base_256 and be_512, which ended phase 1 without confirmed support (no seed by deadline), restart from their deadline end state with the same sink. Their phase 2 results are information only: B1 and B3 are scored on base_512 and base_1024, base_256 gives the 256 to 512 trend, and be_512 shows how the inflow depends on the starting profile. B2's uncertainty is the base_512 to base_1024 difference alone, and the be_512 term is reported as unavailable, with the CIA bracket shown separately",
+   "reason": "phase_2.runs lists base_256 and be_512, but neither reached confirmed support in phase 1 (row 4), and the plan did not say what phase 2 does with a run that has no seed. The 10 AU sink is about 500 times the phase 1 seed radius, so the inflow outside it does not need a seed. Set before any phase 2 run."
   }
  ]
 }

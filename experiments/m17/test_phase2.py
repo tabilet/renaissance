@@ -146,11 +146,13 @@ class Start(unittest.TestCase):
             with self.assertRaises(ValueError):
                 P2.verify_start("base_512", d)
 
-    def test_seedless_start_is_refused_until_decided(self):
-        self.assertIsNone(P2.SEEDLESS_START)
+    def test_seedless_start_is_information_only(self):
+        # Plan amendment 5: a run without confirmed support restarts as information only.
+        self.assertEqual(P2.SEEDLESS_START, "information_only")
+        self.assertEqual(P2.SCORED, ("base_512", "base_1024"))
         with tempfile.TemporaryDirectory() as d:
             self.fake_base(d, "be_512", None)
-            with self.assertRaises(SystemExit) as e:
+            with mock.patch.object(P2, "SEEDLESS_START", None), self.assertRaises(SystemExit) as e:
                 P2.start("be_512", os.path.join(d, "out"), base=d)
             self.assertIn("no confirmed support", str(e.exception))
 

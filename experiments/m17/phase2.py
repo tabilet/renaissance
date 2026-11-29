@@ -48,10 +48,11 @@ WINDOWS_MSUN = ((.1, 1.), (1., 10.), (10., 42.5))
 HISTORY_EVERY = 1000
 CHECKPOINT_SECONDS = 1800
 OUT_ROOT = "/mnt/project-files/m17"
-# Runs whose phase 1 ended without confirmed support (base_256, be_512) are listed in
-# phase_2.runs, but the plan does not say what phase 2 does with them. Until Peter
-# decides, the driver refuses them. Set from the approved amendment, never by a run.
-SEEDLESS_START = None
+# Runs whose phase 1 ended without confirmed support (base_256, be_512): plan amendment 5
+# (Peter, 2026-11-29, "Run all four") restarts them from their deadline end state with
+# the same sink, as information only; B1 and B3 score base_512 and base_1024.
+SEEDLESS_START = "information_only"
+SCORED = ("base_512", "base_1024")
 
 
 def sha256(path):
@@ -312,7 +313,7 @@ def start(name, out, *, resume=False, base=HERE, **kw):
     paths = start_files(name, base)
     with open(paths["result"]) as fh:
         p1 = json.load(fh)
-    if p1["seed"] is None and SEEDLESS_START is None:
+    if p1["seed"] is None and SEEDLESS_START != "information_only":
         raise SystemExit(f"{name} reached no confirmed support in phase 1; what phase 2 does with it "
                          "awaits Peter's decision (M17 row 5)")
     code = code_hashes()
@@ -323,7 +324,9 @@ def start(name, out, *, resume=False, base=HERE, **kw):
     import scipy
     meta = dict(run=name, code=code, commit=run.git_commit(), start_files=files, phase1_reason=p1["reason"],
                 python=sys.version.split()[0], numpy=np.__version__, scipy=scipy.__version__,
-                sink_radius_cm=SINK_RADIUS, seed=p1["seed"] and {k: p1["seed"][k] for k in ("mass_msun", "radius_cm")})
+                sink_radius_cm=SINK_RADIUS, seed=p1["seed"] and {k: p1["seed"][k] for k in ("mass_msun", "radius_cm")},
+                role="scored" if name in SCORED else "information only (plan amendment 5)",
+                start=("first confirmed support" if p1["seed"] else "phase 1 deadline end state, no seed"))
     return evolve(model, out, M0=float(np.sum(initial["dm"])), W0=initial_gravity(initial), meta=meta,
                   resume=resume, **kw)
 
