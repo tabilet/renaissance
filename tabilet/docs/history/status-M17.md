@@ -1,3 +1,50 @@
+# Retired milestone M17 - Bridge the bound envelope to a hydrostatic seed
+
+**Milestone.** M17
+**Outcome.** completed
+**Retired.** 2026-11-29
+**Source status.** tabilet/memory-bank/status-M17.md
+**Source specification.** tabilet/memory-bank/milestone.md#m17---bridge-the-bound-envelope-to-a-hydrostatic-seed
+**Evidence.** b0ccaa7e5bc66cd5ad965387542c22f1b0aa4d44
+**Worktree.** includes uncommitted changes
+**Review.** passed
+**Review iterations.** 2
+**Verification.** Full regression (tech-stack loop, cloud machine, Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1): PASS, 19 directories, 331 tests, 335 s, 2026-11-29 02:05:49–02:11:24 UTC, on `54bec06` plus the review's iteration 1 changes, which are the code and records of the evidence commit; only status and stage text changed after it, so the class O result is reused. `python -m experiments.m17.phase1 --check`, `python -m experiments.m17.phase2_record --check` and `python -m experiments.m17.compare --check`: match. Class R: 11 of 12 solver runs, in three attempts (status row 4 and row 5).
+**Consolidated into.** [M17 report](../../../docs/m17-envelope-to-seed.md), [M17 README](../../../experiments/m17/README.md), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md)
+
+## Milestone specification
+
+````markdown
+## M17 - Bridge the bound envelope to a hydrostatic seed
+
+**Stage:** STG-03 · **Status:** [In progress](status-M17.md), approved by Peter 2026-11-26 ("draft b1-b3 plan", then plan approval) · **Depends on:** M13, M14 (read, not reopened).
+
+**Question:** Starting from M13's bound envelope, what reaches the centre, how fast, and what pressure-supported seed forms there? This is S04's bridge B1–B3 ([S04 report](../../docs/s04-patch-to-star-audit.md#the-missing-bridge-envelope-to-seed-links-8-and-9)).
+
+**Inputs.** M13's focused-supply envelope at its model exit ([pinned handoff](../../experiments/m14/envelopes.json)): 19,000 M☉ within 2.40 pc, 345 K, x_H₂ 5.3 × 10⁻⁴, edge velocity −5.14 km/s, 9.58 Myr after an assumed z = 25 onset. M13 is one-zone, so the starting profile is imposed: a uniform homologous sphere matching those values (baseline), and a centrally concentrated Bonnor–Ebert-like sphere of the same mass (sensitivity).
+
+**Plan and deliverable.** One spherical, Lagrangian, self-gravitating calculation from 10⁴ cm⁻³ to a hydrostatic protostellar core:
+- **Chemistry and energy:** M12's network and M14's three-body H₂ chemistry with detailed balance, and Saha hydrogen ionization. Molecular binding and ionization energy are each counted once in an internal-energy equation.
+- **Radiation:** optically thin H₂ lines with M14's escape proxy, collision-induced emission, and flux-limited diffusion in opaque gas.
+- **Opacity:** Rosseland and Planck means from analytic fits to cited cross-sections (Peter, 2026-11-26: analytic fits, no table download). Each fit's validity range is stated; outside it a shell is model-limited.
+- **Pressure:** from that chemistry and energy, not imposed.
+- **Phases:** phase 1 runs until the centre passes M14's support test unchanged. Phase 2 replaces the core with a sink at a frozen radius and records the inflow rate until the envelope drains or a frozen deadline.
+- **Angular momentum:** each shell carries specific angular momentum from a rigid-rotation parameter (zero and one nonzero bracket), with no transport. The arriving material's centrifugal radius is compared with the seed radius.
+- **Excluded:** external or stellar UV, magnetic fields, turbulence, fragmentation, dark matter, deuterium and HD, and seed feedback.
+
+**Acceptance.** Freeze the plan (tests, tolerances, comparison windows, B1–B3 rules, resolutions, sink radius, deadlines, run budget) before any solver run, and map each line here and each S04 B1–B3 criterion to a check.
+- **Known answers:** pass the known-answer tests with frozen tolerances: static polytropes, Bonnor–Ebert stability at ξ = 6.45, Larson–Penston asymptotics, analytic diffusion, a closed total-energy ledger, and chemistry consistency with the M12 and M14 parcels.
+- **B1:** inflow rate in time at the sink and at frozen radii from tracked shells, with the mass budget closed to a frozen fraction. Lagrangian same-material transfer is by construction in 1D, and the report states that it does not test 3D transfer.
+- **B2:** seed mass, radius, central state and entropy profile in Omukai & Palla's (2003) units beside the S01 seed, with the angular-momentum applicability check.
+- **B3:** seed mass and radius, and the inflow rate at the sink, converge within the frozen tolerance (proposed 20%) between the two finest of three resolutions. A run that does not converge is labelled resolution-limited, and the literature seed remains the only usable one.
+- **Comparison and clock:** compare the central density–temperature track and seed scale with Omukai & Nishi (1998) and Yoshida, Omukai & Hernquist (2008), as comparison only. On M13's cosmic clock, report the time for the measured inflow to deliver S02's 42.5 M☉ against when the envelope runs out, as an upper bound on supply with no feedback.
+
+**Limits.** Spherical and 1D; imposed starting profile; no feedback, so supply is an upper bound. A positive result makes a project seed and inflow rate available to a later S-lane run, which is a separate milestone. It gives no seed abundance or source count.
+````
+
+## Status record
+
+````markdown
 # Status M17 - Bridge the bound envelope to a hydrostatic seed
 
 State of each M17 milestone item. Update as items complete. See
@@ -122,3 +169,4 @@ Solver runs are class R; attempts are counted here. Proposed limit, frozen in ro
 | Report, reconcile and review | `[+]` | 2026-11-29 UTC, by Claude Duet. **Report:** [docs/m17-envelope-to-seed.md](../../docs/m17-envelope-to-seed.md). **Review:** iterations 2 of 10 (default limit; no milestone cap); executor in a separate read-only phase (no independent reviewer required). Base `365c71d^` (plan freeze `365c71d`). Iteration 1, about 02:01–02:05 UTC (start not logged), reviewed state `54bec069175e2a2e471fda0d114d7ef972db7fa6` plus the report: rows 5–6 code and records in full (`phase2.py`, `phase2_record.py`, `compare.py`, their tests and JSON records); `collapse.py`'s energy ledger, hydro step, chemistry, radiation, sink and phase 2 diagnostics; acceptance fidelity against every acceptance line. `eos.py`, `opacity.py`, `vec.py`, `run.py` and `phase1.py` were checked through their known-answer tests and row 3–4 evidence, not re-read line by line. No blocking finding. Findings: (1) P2, fixed now: the frozen B3 window rule starts the 1–10 M☉ window at sink creation and so counts the 0.7–1.3 M☉ taken at once; `phase2_record.after_creation` adds the rates without it as information (512 vs 1,024 still 41% apart; verdict unchanged; scored values untouched, `phase2.py` unchanged), with a test. (2) Lower, fixed: the record's note said the 0.1–1 window is missing in every run; `be_512` has one. (3) Lower, fixed: the README called the mass-budget closure the informative B1 check and did not say the phase 2 ledger books absorbed energy to the sink by construction. (4) Lower, declined: B2's absolute entropy on OP03's zero point is not computed; the plan makes it information only, and the whole seed lies outside the helium-free model's validity. (5) Lower, declined: continuum trapping is bounded, not measured (row 6); comparison only, and a replay would spend the last spare run, which is Peter's call. Integrated closure lenses (M17 is STG-03's last milestone): recovery from interrupted runs by checkpoint resume (phase 1 `run.py`, phase 2 `phase2.py`, resume tested equal to an uninterrupted run; a code change refuses resume); checkpoints written atomically (`os.replace`); `Collapse.load` reads every saved state; runs write separate directories, so one failure isolates; one execution owner, no shared in-flight state. Iteration 2, 02:06–02:11 UTC, during the regression, reviewed the iteration 1 changes (saved diff `review-iter1-fixes.diff`, sha256 969523ffca43d590…, on `54bec06`) and their consumers: no finding. Gate passed. **Verification:** Full regression (tech-stack loop, cloud machine, SciPy 1.18.1 venv): PASS, 19 directories, 331 tests, 335 s, 2026-11-29 02:05:49–02:11:24 UTC, on `54bec06` plus the iteration 1 changes (the saved diff); log scratchpad `regression-m17-close.log` (not kept). `python -m experiments.m17.phase2_record --check` and `python -m experiments.m17.compare --check`: match. **Reconciled:** `tabilet/stages.md` current stage; lessons (record comparison quantities during runs; sink creation mass below the first window); downstream M19 depends on M17 closed and imports its modules unchanged, no change needed; S01 keeps the literature seed. **Environment retro:** (judgement) a crossing needed later was not in the run record, now a lesson; (mechanical candidate) a check that every plan `literature_comparison` quantity is saved in the history rows before a scored run. **Open question for Peter:** whether to spend the last spare run on a phase 1 replay that records the optical depth. |
 
 [Specification](milestone.md#m17---bridge-the-bound-envelope-to-a-hydrostatic-seed).
+````
