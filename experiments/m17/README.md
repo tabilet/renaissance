@@ -285,3 +285,36 @@ python -m experiments.m17.phase2_record --check    # compare with the committed 
 
 **For row 6.** The sink rates of 0.2–2.7 M☉/yr are far above the inflow at 0.1–1 pc in the same runs (about 0.03 M☉/yr uniform, 0.11 M☉/yr Bonnor–Ebert-like at the sink's creation), so the sink empties a dense inner region built during phase 1 rather than a steady envelope inflow. The literature comparison and the cosmic clock should treat these rates as reduced-model results that are not converged.
 
+
+## Row 6: literature comparison and cosmic clock
+
+Comparison only (plan `literature_comparison`, `cosmic_clock`): nothing here gates B1–B3 or was tuned toward.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m17.compare            # write compare-results.json and track.svg
+python -m experiments.m17.compare --check    # compare with the committed files
+```
+
+**Source check (2026-11-29).** Every window value recorded in `docs/m14-primordial-protostar.md` was found in the full texts, so none is dropped. Omukai & Nishi (1998) give a core of about 5 × 10⁻³ M☉ at about 10⁻² g/cm³ (abstract, §3.2, §4; §3.2 also gives n_c ≈ 10²² cm⁻³ and 3 × 10⁴ K) and no radius. Yoshida, Omukai & Hernquist (2008, p. 5) give 0.01 M☉, about 5 × 10¹¹ cm, n_c about 10²¹ cm⁻³ with T well above 10⁴ K, and gas "completely optically thick" to continuum at n ≈ 10¹⁸ cm⁻³ (the docs say "near-total"; the value stands). Omukai & Nishi's own continuum opacity point, 3 × 10¹⁶ cm⁻³ and 2,000 K, is a different event in a different calculation and is shown as information.
+
+| Quantity | Window | `base_512` | `base_1024` | CIA ×0.1, ×10 | In window |
+|---|---|---|---|---|---|
+| Seed mass | 0.0017–0.03 M☉ | 0.0598 | 0.0592 | 0.065, 0.065 | no (2× above the top) |
+| Seed radius | 1.7 × 10¹¹–1.5 × 10¹² cm | 3.5 × 10¹¹ | 2.8 × 10¹¹ | 4.8, 3.9 × 10¹¹ | yes |
+| Central density at support | 10⁻³–10⁻¹ g/cm³ | 2.7 × 10⁻³ | 3.5 × 10⁻³ | 2.0, 2.2 × 10⁻³ | yes |
+| Continuum trapping n_c | 10¹⁷–10¹⁹ cm⁻³ | not measured | not measured | not measured | — |
+
+- **Continuum trapping is bounded, not measured.** The phase 1 history records the central track but no optical depth, so the density at which the central Planck-mean optical depth first exceeds 1 cannot be read back. At the end of phase 1 that depth is 4–7 × 10¹³ (5 × 10¹⁴ in `be_512`), so the crossing came earlier than n_c ≈ 10²¹ cm⁻³. Measuring it would need a phase 1 replay that records the depth, which would use the last spare run of the 12.
+- **Track.** [track.svg](track.svg) plots central T against n_H for all six phase 1 runs, beside the points the two papers state in their text. No curve was traced from Omukai & Nishi's Fig. 3a; Yoshida et al. have no central T–n figure (their Fig. 2 is radial profiles). The M17 centres are about twice as hot as Omukai & Nishi's text points from 10¹¹ to 3 × 10¹⁶ cm⁻³ (`base_512`: 1,750 K against 900 K, 3,760 K against 2,000 K; `be_512` is closer, 1,510 and 2,900 K), and reach about 10⁵ K by support, against their 3 × 10⁴ K at 10²² cm⁻³. That is the hot centre diagnosed in row 4 (runaway compression of this starting state). A hotter centre needs more mass for pressure support, which is consistent with the seed being 6–12 times the literature masses, but no run here isolates that cause.
+
+**Cosmic clock** (M13's `clock.py`, unchanged; envelope at 138.552 Myr, z 23.7942; the clock gives the same age at that z to 10⁻⁸ Myr). Sink creation is at the end of phase 1:
+
+| Run | Sink created | Sink at 42.5 M☉ | Stop (100 M☉) | Bound infalling at stop |
+|---|---|---|---|---|
+| `base_512` | 138.795 Myr, z 23.7655 (0.2428 Myr after the envelope) | 30.7 yr later | 56.5 yr after creation | 18,898 M☉ |
+| `base_1024` | 138.795 Myr, z 23.7654 (0.2433 Myr) | 17.0 yr later | 31.1 yr | 18,899 M☉ |
+| `base_256` (information) | 138.794 Myr (phase 1 deadline) | 52.3 yr later | 106.5 yr | 18,894 M☉ |
+| `be_512` (information) | 138.708 Myr (phase 1 deadline) | 218.2 yr later | 531.7 yr | 18,898 M☉ |
+
+The envelope never stops supplying the sink within the runs: every run stops at a 100 M☉ sink with about 18,900 M☉ still bound and infalling, so the supply end is not reached and S02's 42.5 M☉ is delivered within 17–220 years of sink creation. With no feedback and spherical infall this is an upper bound on supply, and it times mass delivery only, not the start of hydrogen burning. Because the sink rates are not converged (row 5), these delivery times are reduced-model results that shorten as resolution rises.
