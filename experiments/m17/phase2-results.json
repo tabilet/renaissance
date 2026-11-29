@@ -1,0 +1,363 @@
+{
+ "b2": {
+  "cia_bracket": {
+   "mass_msun": [
+    0.06504088041051578,
+    0.06504088041051578
+   ],
+   "radius_cm": [
+    479824500899.7058,
+    390604142489.45435
+   ]
+  },
+  "eos_check": "by construction; asserted by test_collapse SupportAndEOS.test_pressure_comes_from_the_coupled_eos",
+  "fail_reasons": [
+   "100% of the seed mass is model-limited (limit: more than half fails)"
+  ],
+  "passes": false,
+  "rotation": {
+   "base_1024": {
+    "0": {
+     "max_centrifugal_radius_cm": 0.0,
+     "over_seed_radius": 0.0,
+     "verdict": "spherical applies"
+    },
+    "1": {
+     "max_centrifugal_radius_cm": 1.2481716543870734e+16,
+     "over_seed_radius": 44042.75157906671,
+     "verdict": "a disk forms; spherical tracks do not apply"
+    },
+    "4": {
+     "max_centrifugal_radius_cm": 1.9970746470193174e+17,
+     "over_seed_radius": 704684.0252650674,
+     "verdict": "a disk forms; spherical tracks do not apply"
+    },
+    "largest_v_edge_kms_spherical": 0.004764998608092136,
+    "shells": 740
+   },
+   "base_512": {
+    "0": {
+     "max_centrifugal_radius_cm": 0.0,
+     "over_seed_radius": 0.0,
+     "verdict": "spherical applies"
+    },
+    "1": {
+     "max_centrifugal_radius_cm": 1.2520669373453346e+16,
+     "over_seed_radius": 35530.33617334169,
+     "verdict": "a disk forms; spherical tracks do not apply"
+    },
+    "4": {
+     "max_centrifugal_radius_cm": 2.0033070997525354e+17,
+     "over_seed_radius": 568485.378773467,
+     "verdict": "a disk forms; spherical tracks do not apply"
+    },
+    "largest_v_edge_kms_spherical": 0.005305182662746209,
+    "shells": 366
+   }
+  },
+  "seeds": {
+   "base_1024": {
+    "T_c": 126968.38654316434,
+    "contrast_over_s01_edge": 0.008200807447983032,
+    "entropy_centre_over_R": 20.997738226664495,
+    "entropy_contrast_edge": 2.1080386721753435,
+    "entropy_edge_over_R": 23.10577689883984,
+    "mass_msun": 0.05922226638215432,
+    "model_limited_mass_fraction": 1.0,
+    "radius_cm": 283400016946.33514,
+    "rho_c": 0.003453428685001346,
+    "s01_contrast_edge": 257.05257507220347
+   },
+   "base_512": {
+    "T_c": 103746.03212000018,
+    "contrast_over_s01_edge": 0.01204353257483145,
+    "entropy_centre_over_R": 20.882616875620418,
+    "entropy_contrast_edge": 3.096650430885788,
+    "entropy_edge_over_R": 23.979267306506205,
+    "mass_msun": 0.05982329782148215,
+    "model_limited_mass_fraction": 1.0,
+    "radius_cm": 352393777316.62354,
+    "rho_c": 0.002690122331448286,
+    "s01_contrast_edge": 257.12143938209306
+   },
+   "be_512": null,
+   "cia_hi_512": {
+    "T_c": 100600.77069362006,
+    "contrast_over_s01_edge": 0.011034286148229374,
+    "entropy_centre_over_R": 21.110286695458736,
+    "entropy_contrast_edge": 3.353626208089352,
+    "entropy_edge_over_R": 24.46391290354809,
+    "mass_msun": 0.06504088041051578,
+    "model_limited_mass_fraction": 1.0,
+    "radius_cm": 390604142489.45435,
+    "rho_c": 0.0022279267970399443,
+    "s01_contrast_edge": 303.92779043776153
+   },
+   "cia_lo_512": {
+    "T_c": 85682.81694311695,
+    "contrast_over_s01_edge": 0.014288767600220997,
+    "entropy_centre_over_R": 20.829761093792285,
+    "entropy_contrast_edge": 4.342753564813844,
+    "entropy_edge_over_R": 25.17251465860613,
+    "mass_msun": 0.06504088041051578,
+    "model_limited_mass_fraction": 1.0,
+    "radius_cm": 479824500899.7058,
+    "rho_c": 0.0020264797261570077,
+    "s01_contrast_edge": 303.92779043776153
+   }
+  },
+  "uncertainty_512_1024": {
+   "entropy_edge_over_R": 0.037803983457930186,
+   "mass_msun": 0.010148740938913884,
+   "radius_cm": 0.24345009260656855
+  },
+  "uncertainty_be_512": "unavailable: be_512 has no seed (plan amendment 5)"
+ },
+ "files": {
+  "not_copied": [
+   "runs/base_1024_phase2/checkpoint.pkl",
+   "runs/base_1024_phase2/checkpoint_state.npz",
+   "runs/base_256_phase2/checkpoint.pkl",
+   "runs/base_256_phase2/checkpoint_state.npz",
+   "runs/base_512_phase2/checkpoint.pkl",
+   "runs/base_512_phase2/checkpoint_state.npz",
+   "runs/be_512_phase2/checkpoint.pkl",
+   "runs/be_512_phase2/checkpoint_state.npz"
+  ],
+  "ok": 16
+ },
+ "notes": [
+  "B1 and B3 score base_512 and base_1024; base_256 and be_512 are information only (plan amendment 5).",
+  "The 0.1-1 Msun window is missing in every run: the sink is created above 1 Msun.",
+  "The sink-rate integral equals the sink mass gain by construction (README, row 5).",
+  "B2's entropy contrast is given at the seed edge, where S01's curve is largest; the absolute value on OP03's zero point is information only and is not computed here."
+ ],
+ "runs": {
+  "base_1024": {
+   "b1": {
+    "budget_within_limit": true,
+    "budget_worst": 2.499867781375232e-16,
+    "rate_recorded_to_stop": true,
+    "sink_gain_msun": 98.42606392392925,
+    "sink_integral_relative": 0.0,
+    "sink_integral_within_limit": true,
+    "sink_rate_integral_msun": 98.42606392392925
+   },
+   "collapse_sha256": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+   "phase2_sha256": "602d78dc9ffb46da3e2dd7572dfe22e33c543abe9f954e7d75cfc63cae2ab414",
+   "qualification": {
+    "budget_within_limit": true,
+    "ledger_within_limit": true,
+    "ledger_worst": 1.3479663842429234e-10,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "sink_integral_within_limit": true
+   },
+   "reason": "sink_mass_100",
+   "retries": 1007,
+   "role": "scored",
+   "shells_at_creation": 606,
+   "sink_mass_at_creation_msun": 2.3143733602348115,
+   "sink_mass_at_stop_msun": 100.74043728416406,
+   "start": "first confirmed support",
+   "steps": 833,
+   "t_since_sink_yr": 31.05668116975363,
+   "toolchain": {
+    "numpy": "2.5.3",
+    "python": "3.13.18",
+    "scipy": "1.18.1"
+   },
+   "wall_s": 17.876796925999997,
+   "window_rates_msun_per_yr": {
+    "0.1-1": null,
+    "1-10": 1.7601093532002192,
+    "10-42.5": 2.732470472722674
+   }
+  },
+  "base_256": {
+   "b1": {
+    "budget_within_limit": true,
+    "budget_worst": 1.249933890687616e-16,
+    "rate_recorded_to_stop": true,
+    "sink_gain_msun": 104.0554702104776,
+    "sink_integral_relative": 0.0,
+    "sink_integral_within_limit": true,
+    "sink_rate_integral_msun": 104.0554702104776
+   },
+   "collapse_sha256": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+   "phase2_sha256": "602d78dc9ffb46da3e2dd7572dfe22e33c543abe9f954e7d75cfc63cae2ab414",
+   "qualification": {
+    "budget_within_limit": true,
+    "ledger_within_limit": true,
+    "ledger_worst": 9.189253094790565e-11,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "sink_integral_within_limit": true
+   },
+   "reason": "sink_mass_100",
+   "retries": 17,
+   "role": "information only (plan amendment 5)",
+   "shells_at_creation": 143,
+   "sink_mass_at_creation_msun": 1.9970539952098674,
+   "sink_mass_at_stop_msun": 106.05252420568748,
+   "start": "phase 1 deadline end state, no seed",
+   "steps": 216,
+   "t_since_sink_yr": 106.52140401896057,
+   "toolchain": {
+    "numpy": "2.5.3",
+    "python": "3.13.18",
+    "scipy": "1.18.1"
+   },
+   "wall_s": 11.635635097999966,
+   "window_rates_msun_per_yr": {
+    "0.1-1": null,
+    "1-10": 0.6675402908430672,
+    "10-42.5": 0.8614045398834027
+   }
+  },
+  "base_512": {
+   "b1": {
+    "budget_within_limit": true,
+    "budget_worst": 1.249933890687616e-16,
+    "rate_recorded_to_stop": true,
+    "sink_gain_msun": 100.39755818224315,
+    "sink_integral_relative": 0.0,
+    "sink_integral_within_limit": true,
+    "sink_rate_integral_msun": 100.39755818224315
+   },
+   "collapse_sha256": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+   "phase2_sha256": "602d78dc9ffb46da3e2dd7572dfe22e33c543abe9f954e7d75cfc63cae2ab414",
+   "qualification": {
+    "budget_within_limit": true,
+    "ledger_within_limit": true,
+    "ledger_worst": 3.217416194600649e-11,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "sink_integral_within_limit": true
+   },
+   "reason": "sink_mass_100",
+   "retries": 142,
+   "role": "scored",
+   "shells_at_creation": 289,
+   "sink_mass_at_creation_msun": 1.6963395694140513,
+   "sink_mass_at_stop_msun": 102.0938977516572,
+   "start": "first confirmed support",
+   "steps": 461,
+   "t_since_sink_yr": 56.49164129710311,
+   "toolchain": {
+    "numpy": "2.5.3",
+    "python": "3.13.18",
+    "scipy": "1.18.1"
+   },
+   "wall_s": 13.884570797999913,
+   "window_rates_msun_per_yr": {
+    "0.1-1": null,
+    "1-10": 0.953348560652693,
+    "10-42.5": 1.6145537351229617
+   }
+  },
+  "be_512": {
+   "b1": {
+    "budget_within_limit": true,
+    "budget_worst": 1.249933890687616e-16,
+    "rate_recorded_to_stop": true,
+    "sink_gain_msun": 101.32740118718698,
+    "sink_integral_relative": 0.0,
+    "sink_integral_within_limit": true,
+    "sink_rate_integral_msun": 101.32740118718698
+   },
+   "collapse_sha256": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+   "phase2_sha256": "602d78dc9ffb46da3e2dd7572dfe22e33c543abe9f954e7d75cfc63cae2ab414",
+   "qualification": {
+    "budget_within_limit": true,
+    "ledger_within_limit": true,
+    "ledger_worst": 5.412317431236316e-14,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "sink_integral_within_limit": true
+   },
+   "reason": "sink_mass_100",
+   "retries": 166,
+   "role": "information only (plan amendment 5)",
+   "shells_at_creation": 270,
+   "sink_mass_at_creation_msun": 0.7664965644702172,
+   "sink_mass_at_stop_msun": 102.0938977516572,
+   "start": "phase 1 deadline end state, no seed",
+   "steps": 566,
+   "t_since_sink_yr": 531.7390202366628,
+   "toolchain": {
+    "numpy": "2.5.3",
+    "python": "3.13.18",
+    "scipy": "1.18.1"
+   },
+   "wall_s": 13.285199750000174,
+   "window_rates_msun_per_yr": {
+    "0.1-1": 0.4724614684930247,
+    "1-10": 0.19606876538684317,
+    "10-42.5": 0.20092428645984203
+   }
+  }
+ },
+ "score": {
+  "b1": {
+   "passes": true,
+   "runs": {
+    "base_1024": {
+     "budget_within_limit": true,
+     "budget_worst": 2.499867781375232e-16,
+     "rate_recorded_to_stop": true,
+     "sink_gain_msun": 98.42606392392925,
+     "sink_integral_relative": 0.0,
+     "sink_integral_within_limit": true,
+     "sink_rate_integral_msun": 98.42606392392925
+    },
+    "base_512": {
+     "budget_within_limit": true,
+     "budget_worst": 1.249933890687616e-16,
+     "rate_recorded_to_stop": true,
+     "sink_gain_msun": 100.39755818224315,
+     "sink_integral_relative": 0.0,
+     "sink_integral_within_limit": true,
+     "sink_rate_integral_msun": 100.39755818224315
+    }
+   }
+  },
+  "b3_sink_windows": {
+   "0.1-1": {
+    "relative_difference_256_512": null,
+    "relative_difference_512_1024": null,
+    "values": {
+     "base_1024": null,
+     "base_256": null,
+     "base_512": null
+    },
+    "within_tolerance": false
+   },
+   "1-10": {
+    "relative_difference_256_512": 0.29979409589075406,
+    "relative_difference_512_1024": 0.4583583349981517,
+    "values": {
+     "base_1024": 1.7601093532002192,
+     "base_256": 0.6675402908430672,
+     "base_512": 0.953348560652693
+    },
+    "within_tolerance": false
+   },
+   "10-42.5": {
+    "relative_difference_256_512": 0.4664751496686485,
+    "relative_difference_512_1024": 0.40912308065521513,
+    "values": {
+     "base_1024": 2.732470472722674,
+     "base_256": 0.8614045398834027,
+     "base_512": 1.6145537351229617
+    },
+    "within_tolerance": false
+   }
+  },
+  "sink_rate_resolution_limited": true
+ }
+}
