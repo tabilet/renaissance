@@ -107,11 +107,11 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** Planned 2026-11-27 on Peter's approval. Read-only: public pages, documentation and file listings only; no data transfer, access request, account or contact without Peter's explicit approval. Runs after M17 closes; execution needs a separate request.
+**Disposition:** Planned 2026-11-27 on Peter's approval. Read-only: public pages, documentation and file listings only; no data transfer, access request, account or contact without Peter's explicit approval. Runs after M17 closes; execution needs a separate request. Started 2026-11-29 after M17 closed, under Peter's approved order (M17, then M18, then STG-07).
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the survey protocol: sources, inclusion rule, evidence rule, search-log format; M05 requirements and `gate.py` used unchanged | `[ ]` | |
+| Freeze the survey protocol: sources, inclusion rule, evidence rule, search-log format; M05 requirements and `gate.py` used unchanged | `[+]` | Frozen 2026-11-29 before any search in [protocol.json](../../experiments/m18/protocol.json): sources (M05's candidates, Peter's leads, 10 frozen web queries), navigation from search results only, limits (10 searches, 2 extra per candidate, 60 page reads), inclusion rule, evidence rule with documentation-only thresholds for `inadequate`, ranking and shortlist, minimal-sample-read form and search-log entry. Gate hashes recorded and checked against the files: `gate.py` ffa899d6…, `requirements.json` 47e4ab73…. Verification: JSON parses; hashes match (sha256sum). |
 | Survey: manifest in M05's schema with cited evidence and access dates, search log, gate decision from `gate.py`, tests | `[ ]` | |
 | Report, reconcile and review: shortlist or no-go with the proposed minimal sample read per route; S4-07 pointer; stages sentence; closure | `[ ]` | |
 

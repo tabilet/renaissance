@@ -1,0 +1,56 @@
+{
+ "schema_version": 1,
+ "milestone": "M18",
+ "frozen_utc": "2026-11-29",
+ "purpose": "Survey public cosmological simulation datasets against M05's data gate for M16 (S4-07). Read-only: public pages, documentation and file listings. No data file downloaded, no access request, no account, no contact.",
+ "gate": {
+  "requirements": "experiments/m05/requirements.json",
+  "requirements_sha256": "47e4ab734cdd4ee7960253f4ca8ad47408378724653c700c81bac3b83c07d22b",
+  "decision_rule": "experiments/m05/gate.py",
+  "decision_rule_sha256": "ffa899d6f5436b04ba59d2fcac3915a3373f59735657ec640023600f0c472b0b",
+  "use": "imported unchanged; the decision is gate.qualify's, applied to experiments/m18/assessments.json in M05's schema"
+ },
+ "sources": [
+  {"id": "m05_candidates", "what": "every candidate in experiments/m05/assessments.json, re-checked from its own documentation"},
+  {"id": "peter_leads", "what": "leads Peter supplies; so far CAMELS (Flatiron Institute), reported 2026-11-27. Each is assessed from its own documentation"},
+  {"id": "web_search", "what": "the frozen queries below, standard web search, reading the titles and summaries of the first 10 results of each",
+   "queries": [
+    "public data release Population III star formation cosmological simulation snapshots",
+    "minihalo first stars simulation data release HDF5 snapshots",
+    "Renaissance Simulations Laboratory data access",
+    "THESAN-ZOOM data release snapshots",
+    "CAMELS simulations data access documentation",
+    "Enzo primordial chemistry simulation data publicly available Zenodo",
+    "first galaxies simulation public snapshots molecular hydrogen high redshift data release",
+    "Hirano Sakai Umeda 2026 first stars simulation",
+    "AREPO Population III minihalo simulation data availability",
+    "yt sample data Enzo cosmology primordial chemistry"
+   ]}
+ ],
+ "navigation": "A page is opened only from a web search result on the source's own domain, or from a link on a page already opened on that same domain that leads to its documentation, data page or file listing. No address is typed, guessed or edited. A site that refuses automated reads is recorded as unreachable; bot or human checks are not worked or gone round. No data file is downloaded.",
+ "limits": {"web_searches": 10, "extra_searches_per_candidate": 2, "page_reads": 60},
+ "inclusion_rule": "A search hit enters the manifest when its documentation describes (a) a cosmological hydrodynamic simulation, or a cosmologically initialized zoom, that follows primordial gas at z >= 10 with molecular hydrogen chemistry or a documented equivalent cooling diagnostic, or the rerun inputs of one, and (b) states that its data are, or will be, public. M05's candidates and Peter's leads always enter. Every other opened hit is logged as excluded with its reason.",
+ "kinds": "M05's: target_simulation (could serve M16's comparison), reader_fixture, later_benchmark, rerun_inputs",
+ "evidence_rule": {
+  "documents": "Full documentation only: data pages, file listings, readmes and full paper texts, including data-availability sections. An abstract or a search summary is never evidence. Anything not shown is not_verified.",
+  "citation": "Each check's evidence names the page (its address as read) and the UTC access date.",
+  "verified": "The documentation shows the requirement met. raw_fields_read needs real files read, which this survey does not do, so it is never verified here.",
+  "inadequate": "The documentation shows the product cannot meet the requirement, by the thresholds below or by an explicit statement (for example no molecular chemistry, no gas fields, or aggregate products only).",
+  "not_verified": "Everything else.",
+  "thresholds": {
+   "precursor_cadence": "inadequate when the documentation shows fewer than two public full outputs at z >= 10 in the same volume",
+   "late_persistence_cadence": "inadequate when the documentation shows no public full output after the first at z >= 10 in the same volume",
+   "thermochemistry": "inadequate when the documentation states no molecular hydrogen chemistry and no equivalent cooling diagnostic",
+   "bound_core_resolution": "inadequate when the documented finest gas element mass exceeds 1e3 Msun, or the finest documented spatial resolution at z >= 10 is coarser than 1 pc proper: a loitering primordial cloud (about 1e3 Msun, about 1 pc at n about 1e4 cm^-3 and 200 K) is then not resolved by even one element",
+   "coordinates_and_velocity": "inadequate when the documentation shows no 3D gas density or velocity product",
+   "gravity_and_halos": "inadequate when the documentation shows no matter field, potential or halo catalogue product",
+   "tracking_and_coverage": "inadequate when the documentation shows only outcome-selected regions (for example halos chosen because they formed stars) with no comparable core-free region at the same resolution"
+  }
+ },
+ "ranking": "target_simulation entries only, by the number of inadequate checks (fewest first), then release status (released, then forthcoming, then not stated), then id. The shortlist is the target_simulation entries with no inadequate check.",
+ "minimal_sample_read": "For each shortlisted route: the smallest named files that would let raw_fields_read and the field checks be tested (two precursor and two later outputs of one region, or their smallest documented subset), with size, host and licence as the documentation gives them, or 'not stated'. A proposal for Peter's decision only; nothing is requested or downloaded.",
+ "search_log": {
+  "file": "experiments/m18/search-log.json",
+  "entry": {"seq": "integer, in order", "utc": "access time", "action": "search | read", "query_or_page": "the query, or the page address as read", "outcome": "read | no_relevant_result | unreachable | refused | bot_check", "candidates": "manifest ids this entry bears on", "note": "inclusion or exclusion reason, in our own words"}
+ }
+}
