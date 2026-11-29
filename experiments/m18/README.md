@@ -4,7 +4,7 @@
 
 The survey is read-only: public pages, documentation and file listings. No data file is downloaded, no access is requested, no account is made and no one is contacted. Each of those needs Peter's explicit approval and is outside M18.
 
-The report follows in row 3 of [status-M18.md](../../tabilet/memory-bank/status-M18.md).
+The [report](../../docs/m18-data-survey.md) and the closed record are in row 3 of [status-M18](../../tabilet/docs/history/status-M18.md).
 
 ## Reproduction
 

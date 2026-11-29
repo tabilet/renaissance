@@ -1,3 +1,46 @@
+# Retired milestone M18 - Survey public simulation datasets against the M05 data gate
+
+**Milestone.** M18
+**Outcome.** completed
+**Retired.** 2026-11-29
+**Source status.** tabilet/memory-bank/status-M18.md
+**Source specification.** tabilet/memory-bank/milestone.md#m18---survey-public-simulation-datasets-against-the-m05-data-gate
+**Evidence.** 9d15f68
+**Worktree.** includes uncommitted changes
+**Review.** passed
+**Review iterations.** 1
+**Verification.** Full regression (tech-stack loop, cloud machine, Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1): PASS, 20 directories, 340 tests, 2026-11-29 02:25:11–02:30:52 UTC, on `e1c6bd4` plus the row 3 edits that make up the evidence commit; only status, stage, lesson and README text changed after it, so the class O result is reused. `python -m experiments.m18.survey --check`: matches. No class R checks.
+**Consolidated into.** [M18 report](../../../docs/m18-data-survey.md), [M18 README](../../../experiments/m18/README.md), [stages](../../stages.md), [Stage 4 readiness](../../memory-bank/stage-4-readiness.md), [lessons](../../memory-bank/lessons.md)
+
+## Milestone specification
+
+````markdown
+## M18 - Survey public simulation datasets against the M05 data gate
+
+**Stage:** STG-04 · **Status:** [Planned](status-M18.md), approved by Peter 2026-11-27 · **Depends on:** M05 (read, not reopened). Runs after M17 closes.
+
+**Question:** Which public cosmological simulation datasets, if any, could meet M05's data gate for M16 (Stage 4 readiness item S4-07: same-region early and late gas outputs, cadence, native fields, gas tracking, and independent cooled and bound labels), and what is the smallest sample read that would test each?
+
+**Plan and deliverable.**
+- **Protocol first:** freeze the sources to search, the inclusion rule, the evidence rule (full documentation, never abstracts; anything not shown is "not verified") and the search-log format before searching.
+- **Gate unchanged:** M05's eight requirements (`experiments/m05/requirements.json`) and decision rule (`experiments/m05/gate.py`) are imported unchanged. The manifest uses M05's schema in `experiments/m18/assessments.json`.
+- **Candidates:** re-check M05's candidates (Renaissance Rarepeak_LWB, THESAN-ZOOM release status, Hirano et al. 2026), assess leads Peter supplies (so far CAMELS, Flatiron Institute, reported by Claude Duet on 2026-11-27; each lead is verified from its own documentation), and add new ones found by the frozen search.
+- **Report:** `docs/m18-data-survey.md` with a ranked shortlist, or a no-go with reopening conditions, and for each shortlisted route the proposed minimal sample read (files, size, host, licence) for Peter's decision.
+
+**Acceptance.**
+- Every candidate is assessed on all eight requirements with cited evidence and access dates; the search log is complete.
+- M05's gate and requirements are unchanged; the decision comes from `gate.py`.
+- A documentation survey cannot pass `raw_fields_read`, so no route is qualified and S4-07 stays open. The report says so.
+- No data transferred and no one contacted.
+
+**Limits and authority.** Reading public web pages, documentation and directory or file listings is in scope. Downloading data files, requesting access, creating accounts or contacting authors each needs Peter's explicit approval and is not part of this milestone. A site that refuses automated reads is recorded as unreachable; bot challenges are not worked around.
+
+**Verification.** `python -m unittest discover -s experiments/m18` (manifest schema and gate decisions); a link check of the report.
+````
+
+## Status at retirement
+
+````markdown
 # Status M18 - Survey public simulation datasets against the M05 data gate
 
 State of each M18 milestone item. Update as items complete. See
@@ -107,12 +150,13 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** Planned 2026-11-27 on Peter's approval. Read-only: public pages, documentation and file listings only; no data transfer, access request, account or contact without Peter's explicit approval. Runs after M17 closes; execution needs a separate request. Started 2026-11-29 after M17 closed, under Peter's approved order (M17, then M18, then STG-07).
+**Disposition:** Planned 2026-11-27 on Peter's approval. Read-only: public pages, documentation and file listings only; no data transfer, access request, account or contact without Peter's explicit approval. Runs after M17 closes; execution needs a separate request. Started 2026-11-29 after M17 closed, under Peter's approved order (M17, then M18, then STG-07). Completed and closed 2026-11-29 on Peter's word.
 
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the survey protocol: sources, inclusion rule, evidence rule, search-log format; M05 requirements and `gate.py` used unchanged | `[+]` | Frozen 2026-11-29 before any search in [protocol.json](../../experiments/m18/protocol.json): sources (M05's candidates, Peter's leads, 10 frozen web queries), navigation from search results only, limits (10 searches, 2 extra per candidate, 60 page reads), inclusion rule, evidence rule with documentation-only thresholds for `inadequate`, ranking and shortlist, minimal-sample-read form and search-log entry. Gate hashes recorded and checked against the files: `gate.py` ffa899d6…, `requirements.json` 47e4ab73…. Verification: JSON parses; hashes match (sha256sum). |
 | Survey: manifest in M05's schema with cited evidence and access dates, search log, gate decision from `gate.py`, tests | `[+]` | 2026-11-29: 10 frozen and 6 extra searches, 34 page reads, no refusal or bot check ([search-log.json](../../experiments/m18/search-log.json)). 14 candidates in [assessments.json](../../experiments/m18/assessments.json): M05's 7 (Lumina and Enzo/MUSIC carried forward, not returned by their searches; yt fixture listing not confirmed), CAMELS (Peter's lead), six more Renaissance runs. Decision from M05's `gate.py`, unchanged and hash-checked: no route qualifies ([survey-results.json](../../experiments/m18/survey-results.json)). Shortlist (no inadequate check): six Renaissance runs (public) and THESAN-ZOOM (forthcoming); CAMELS, Hirano 2026 and Rarepeak_LW each have an inadequate check. Verification (class O): `python -m unittest discover -s experiments/m18` PASS, 9 tests, under 1 s, 02:23 UTC; `python -m experiments.m18.survey --check` matches; `experiments/m05` PASS (unchanged). No data downloaded, no access requested, no account, no contact. |
-| Report, reconcile and review: shortlist or no-go with the proposed minimal sample read per route; S4-07 pointer; stages sentence; closure | `[~]` | Report [docs/m18-data-survey.md](../../docs/m18-data-survey.md): no route qualifies; ranked routes; proposed minimal reads (Renaissance Normal_BG at z = 22, 18, 16, 15, about 491 GB in full, after its ~500 MB ascii catalogues; THESAN-ZOOM after release), for Peter's decision only. S4-07 pointer added in [stage-4-readiness.md](stage-4-readiness.md); stages sentence added. Review iteration 1 of 10 (2026-11-29, about 02:24 UTC): acceptance checked item by item; one finding fixed (the search log did not say why the six extra Renaissance runs meet the inclusion rule's H2 condition; note added); one P2 finding open for Peter: Lumina and the Enzo/MUSIC inputs carry M05's 2026-11-21 evidence because the frozen searches did not return their pages. Full regression (class O): PASS, 20 directories, 340 tests, 02:25:11–02:30:52 UTC, source e1c6bd4 plus this row's edits; `python -m experiments.m18.survey --check` matches; report links checked. Closure and retirement wait on Peter's review (his instruction: do not close M18 without him). |
+| Report, reconcile and review: shortlist or no-go with the proposed minimal sample read per route; S4-07 pointer; stages sentence; closure | `[+]` | Report [docs/m18-data-survey.md](../../docs/m18-data-survey.md): no route qualifies; ranked routes; proposed minimal reads (Renaissance Normal_BG at z = 22, 18, 16, 15, about 491 GB in full, after its ~500 MB ascii catalogues; THESAN-ZOOM after release), for Peter's decision only. S4-07 pointer added in [stage-4-readiness.md](stage-4-readiness.md); stages sentence added. Review iteration 1 of 10 (2026-11-29, about 02:24 UTC): acceptance checked item by item; one finding fixed (the search log did not say why the six extra Renaissance runs meet the inclusion rule's H2 condition; note added); one P2 finding: Lumina and the Enzo/MUSIC inputs carry M05's 2026-11-21 evidence because the frozen searches did not return their pages; disposition: kept as labelled carried evidence, re-checked when the gate is next reopened, which Peter accepted by closing. Full regression (class O): PASS, 20 directories, 340 tests, 02:25:11–02:30:52 UTC, source e1c6bd4 plus this row's edits; `python -m experiments.m18.survey --check` matches; report links checked. Closed on Peter's word, 2026-11-29 04:43 UTC: "Close M18, start M19", with S4-07 left open. Review iterations 1 of 10. Environment retro: the page reader returns about the first 40,000 characters of a long paper verbatim, so data-availability statements at the end were missed for three papers (lesson added). |
 
 [Specification](milestone.md#m18---survey-public-simulation-datasets-against-the-m05-data-gate).
+````

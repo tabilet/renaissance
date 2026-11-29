@@ -272,7 +272,6 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M18 | [status-M18.md](status-M18.md) | Read-only survey of public simulation datasets against the M05 gate; planned. |
 | M19 | [status-M19.md](status-M19.md) | Bridge physics for a cloud with an optional host halo (STG-07); planned. |
 | M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); planned. |
 | M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
@@ -1472,25 +1471,3 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 **Scope:** Predeclare early candidate and late outcome windows. Find later cores independently of early geometry, motion or sink creation criteria; trace early gas to late cores across the same regions. Compare spherical Jeans, shape-aware density, nested flow and spherical-plus-nested selection at matched follow-up budgets, with common halo, tide and streaming controls. Preserve the M11 Jeans-missed example (early aperture about 0.40 of its spherical Jeans mass) as a separate hypothesis, not a rate estimate. Keep standard ΛCDM as the baseline; if suitable controlled model variants exist, compare changes in initial small-scale power at matched phases separately from changes in gas pressure/thermal history or measurement windows. Keep cores, protostars and sustained hydrogen-burning stars as distinct evidentiary claims.
 
 **Acceptance:** Reapply the M05 data gate to actual same-region sequences with independent evaluation regions. Report distinct cooled and persistently gas-bound outcome counts, incremental recovery and follow-up costs, false positives, null outcomes and unassessable cases. Audit resolution, cadence, chemistry, radiation, feedback and sink rules; label conclusions as supported across tested assumptions, conditional on the tested model, or unassessable. Treat simulations as tests, not observational facts. No data request, outreach or transfer is implied by this plan.
-
-## M18 - Survey public simulation datasets against the M05 data gate
-
-**Stage:** STG-04 · **Status:** [Planned](status-M18.md), approved by Peter 2026-11-27 · **Depends on:** M05 (read, not reopened). Runs after M17 closes.
-
-**Question:** Which public cosmological simulation datasets, if any, could meet M05's data gate for M16 (Stage 4 readiness item S4-07: same-region early and late gas outputs, cadence, native fields, gas tracking, and independent cooled and bound labels), and what is the smallest sample read that would test each?
-
-**Plan and deliverable.**
-- **Protocol first:** freeze the sources to search, the inclusion rule, the evidence rule (full documentation, never abstracts; anything not shown is "not verified") and the search-log format before searching.
-- **Gate unchanged:** M05's eight requirements (`experiments/m05/requirements.json`) and decision rule (`experiments/m05/gate.py`) are imported unchanged. The manifest uses M05's schema in `experiments/m18/assessments.json`.
-- **Candidates:** re-check M05's candidates (Renaissance Rarepeak_LWB, THESAN-ZOOM release status, Hirano et al. 2026), assess leads Peter supplies (so far CAMELS, Flatiron Institute, reported by Claude Duet on 2026-11-27; each lead is verified from its own documentation), and add new ones found by the frozen search.
-- **Report:** `docs/m18-data-survey.md` with a ranked shortlist, or a no-go with reopening conditions, and for each shortlisted route the proposed minimal sample read (files, size, host, licence) for Peter's decision.
-
-**Acceptance.**
-- Every candidate is assessed on all eight requirements with cited evidence and access dates; the search log is complete.
-- M05's gate and requirements are unchanged; the decision comes from `gate.py`.
-- A documentation survey cannot pass `raw_fields_read`, so no route is qualified and S4-07 stays open. The report says so.
-- No data transferred and no one contacted.
-
-**Limits and authority.** Reading public web pages, documentation and directory or file listings is in scope. Downloading data files, requesting access, creating accounts or contacting authors each needs Peter's explicit approval and is not part of this milestone. A site that refuses automated reads is recorded as unreachable; bot challenges are not worked around.
-
-**Verification.** `python -m unittest discover -s experiments/m18` (manifest schema and gate decisions); a link check of the report.
