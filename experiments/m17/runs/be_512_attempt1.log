@@ -1,0 +1,24 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/srv/kinet-data/renaissance/m17/code/experiments/m17/run.py", line 255, in <module>
+    main()
+    ~~~~^^
+  File "/srv/kinet-data/renaissance/m17/code/experiments/m17/run.py", line 251, in main
+    run(a.run, a.out, resume=a.resume, max_steps=a.max_steps)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/srv/kinet-data/renaissance/m17/code/experiments/m17/run.py", line 184, in run
+    dt = model.step()
+  File "/srv/kinet-data/renaissance/m17/code/experiments/m17/collapse.py", line 543, in step
+    self.radiation(dt)
+    ~~~~~~~~~~~~~~^^^^
+  File "/srv/kinet-data/renaissance/m17/code/experiments/m17/collapse.py", line 515, in radiation
+    E = solve_banded((1, 1), ab, rhs)
+  File "/srv/kinet-data/renaissance/venv/lib/python3.14/site-packages/scipy/linalg/_basic.py", line 473, in solve_banded
+    return _solve_banded(nlower, nupper, ab, b, overwrite_ab=overwrite_ab,
+                         overwrite_b=overwrite_b, check_finite=check_finite)
+  File "/srv/kinet-data/renaissance/venv/lib/python3.14/site-packages/scipy/_lib/_util.py", line 1138, in wrapper
+    return f(*arrays, *other_args, **kwargs)
+  File "/srv/kinet-data/renaissance/venv/lib/python3.14/site-packages/scipy/linalg/_basic.py", line 524, in _solve_banded
+    raise LinAlgError("singular matrix")
+numpy.linalg.LinAlgError: singular matrix

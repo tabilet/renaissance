@@ -136,6 +136,9 @@ It writes the results and scores the B3 seed terms. [test_run.py](test_run.py) c
 OPENBLAS_NUM_THREADS=2 nice -n 10 /srv/kinet-data/renaissance/venv/bin/python -m experiments.m17.run base_512 --out ../runs/base_512
 python -m experiments.m17.run base_512 --out ../runs/base_512 --resume      # only after a host interruption
 python -m experiments.m17.run score --runs ../runs/base_256 ../runs/base_512 ../runs/base_1024
+
+# in this repository, from the root: verify the copies in runs/ and rebuild the phase 1 record
+python -m experiments.m17.phase1 --check     # exit 0 when phase1-results.json matches a fresh summary
 ```
 
 **Outputs per run.**
@@ -175,3 +178,58 @@ Two class O tests went red on the original code and green after the change:
 - After 3,000 steps of `base_512` the two codes agree to 4e-15 in radius, 8e-12 in velocity and 4e-14 in temperature. The radiation energy differs by 4e-7, which is the original solve's error.
 
 Runs already under the original code are therefore kept. `base_256`, `base_512`, `base_1024`, `cia_lo_512`, and `cia_hi_512` (queued before the change) use `collapse.py` 7ed973ac…; all five start from the uniform grid, which is bit-identical on both hosts. `be_512` attempt 2 and the phase 2 runs use the amended module, from a separate code directory on yixin. Each `result.json` records its hashes. The new solve costs 2–5% per step.
+
+### Hot centre (diagnosis, 2026-11-27)
+
+While `base_256` stalled, its centre was found hotter than a free-fall parcel from about 10⁹ cm⁻³. Only comparison quantities were read; no seed mass or radius.
+- **Central track (`base_256`):** in chemical equilibrium from 10¹³ cm⁻³ (x_H₂ at its equilibrium value). H₂ is gone by 10¹⁷; the centre reaches 68,000 K at 10²¹ with x_e 0.87.
+- **Thermochemistry is not the cause:** M17's one-zone run on M14's free-fall path gives 2,085 K and x_H₂ 0.44 at 10¹⁵.
+- **Compression:** the centre compresses 2–4× faster than free fall at the same density; Larson–Penston theory gives about 3.
+- **Artificial viscosity:** its work is 3–7% of the pressure work in the collapsing centre (`base_512`, `base_1024` checkpoints), falling with resolution.
+
+No code defect was found: the hot path follows from the runaway compression of this starting state. Peter approved the remediation on 2026-11-27: keep the frozen rules, no code change or rerun, report the results as reduced-model-limited; any physics fix is a new milestone (M19 adds helium ionization).
+
+### Phase 1 results
+
+All six runs ended by 2026-11-28 14:02 UTC. Seed masses and radii were first read on 2026-11-29 at 00:44 UTC, after the last run ended. While runs were going, no seed mass or radius was read; the reads made for the diagnoses are recorded in the status file.
+
+**Run records.** [runs/](runs/) holds each run as written on yixin. [runs/SHA256SUMS](runs/SHA256SUMS) lists all 50 files there, hashed on yixin before copying. The copies match it. Two changes from yixin's layout:
+- each `history.json` is stored as `history.json.gz` (`gzip -n -9`), and its hash is checked after decompression;
+- the 30-minute checkpoints (`checkpoint.pkl`, `checkpoint_state.npz`) are not copied. They are superseded by `final_state.npz`, and for the two deadline runs `checkpoint_state.npz` is identical to it. The originals stay on yixin under `/srv/kinet-data/renaissance/m17/runs/`.
+
+`be_512_attempt1/` keeps the crashed attempt's `initial.npz` and log. [phase1.py](phase1.py) verifies the copies, applies the plan's qualification rule, scores B3 with `run.score` unchanged, and writes [phase1-results.json](phase1-results.json); [test_phase1.py](test_phase1.py) checks it and that the committed record matches a fresh summary.
+
+**Runs.** All six qualify under the plan (energy ledger ≤ 10⁻², radii increasing, every shell's mass unchanged, no non-finite state). The equilibrium solver's warm-start array `y` is NaN by design (`collapse.py`) on shells never in equilibrium; that is not state, and it is finite on every equilibrium shell.
+
+| Run | `collapse.py` | End | Steps | t / t_ff | Wall (h) | Retries | Worst ledger | Centre at end |
+|---|---|---|---|---|---|---|---|---|
+| `base_256` | 7ed973ac | 24 h wall limit, **no seed by deadline** | 4,969,134 | 0.5420 | 24.0 | 17 | 3.9 × 10⁻⁸ | 2.0 × 10²¹ cm⁻³, 128,000 K |
+| `base_512` | 7ed973ac | confirmed support | 355,169 | 0.5444 | 1.74 | 142 | 3.9 × 10⁻⁸ | 1.2 × 10²¹ cm⁻³, 104,000 K |
+| `base_1024` | 7ed973ac | confirmed support | 839,412 | 0.5456 | 4.87 | 1,006 | 2.3 × 10⁻⁷ | 1.6 × 10²¹ cm⁻³, 127,000 K |
+| `be_512` (attempt 2) | 7f5470f1 | 24 h wall limit, **no seed by deadline** | 4,406,736 | 0.3500 | 24.0 | 166 | 9.5 × 10⁻¹⁴ | 1.2 × 10²² cm⁻³, 148,000 K |
+| `cia_lo_512` | 7ed973ac | confirmed support | 363,191 | 0.5444 | 1.84 | 132 | 4.0 × 10⁻⁸ | 9.1 × 10²⁰ cm⁻³, 86,000 K |
+| `cia_hi_512` | 7ed973ac | confirmed support | 356,836 | 0.5444 | 1.54 | 139 | 4.0 × 10⁻⁸ | 1.0 × 10²¹ cm⁻³, 101,000 K |
+
+The two deadline runs reached high central density, but their time steps fell to about 15 s (`base_256`) and 3 s (`be_512`), and the support test never held in any saved history row. At its last step `be_512` failed on inner Mach (1.01; limit 0.25), with the force residual 0.022 and viscous fraction 0.034 passing; `base_256`'s test could not be evaluated (too few interior or rim edges at N = 256). Under `phase_1.deadline` both are recorded as no seed by deadline and are not rerun. Class R use: row 4 consumed 2 of its 3 attempts, and 7 of the plan's 12 solver runs: the 6 planned plus 1 spare for `be_512` attempt 2. Phase 2's 4 planned runs would leave 1 spare.
+
+**Seeds at first confirmed support.**
+
+| Run | Mass (M☉) | Radius (cm) | Shells | ρ_c (g cm⁻³) | T_c (K) | Model-limited mass | s(0)/R | s(edge)/R |
+|---|---|---|---|---|---|---|---|---|
+| `base_512` | 0.0598 | 3.52 × 10¹¹ (5.07 R☉) | 209 | 2.69 × 10⁻³ | 103,700 | 100% | 20.88 | 23.98 |
+| `base_1024` | 0.0592 | 2.83 × 10¹¹ (4.07 R☉) | 436 | 3.45 × 10⁻³ | 127,000 | 100% | 21.00 | 23.11 |
+| `cia_lo_512` | 0.0650 | 4.80 × 10¹¹ (6.90 R☉) | 211 | 2.03 × 10⁻³ | 85,700 | 100% | 20.83 | 25.17 |
+| `cia_hi_512` | 0.0650 | 3.91 × 10¹¹ (5.61 R☉) | 211 | 2.23 × 10⁻³ | 100,600 | 100% | 21.11 | 24.46 |
+
+**B3 (seed terms), scored by the frozen rule.**
+- Seed mass: |X(1024) − X(512)| / X(1024) = 1.0%, within the 20% tolerance.
+- Seed radius: 24.3%, outside the tolerance, so it is **resolution-limited**.
+- Because the radius is, the plan labels **the seed resolution-limited, and the literature seed stays the only usable one**.
+- The 256 to 512 trend (information) cannot be given: `base_256` has no seed.
+- The sink-rate windows of B3 belong to phase 2 (row 5).
+
+**Findings for the next rows (not scored here).**
+- **Model-limited seeds.** Every seed shell is between 39,000 and 127,000 K, above 2 × 10⁴ K, the plan's limit for omitted helium ionization, so 100% of each seed's mass is model-limited. That meets B2's fail clause ("more than half of the seed mass model-limited"); B2 is scored in row 5.
+- **CIA bracket.** Scaling the CIA Rosseland term by 0.1 or 10 moves the seed radius by +36% and +11% against `base_512`. Both variants hold two more shells than `base_512`, so their seed masses are equal at +8.7%. The tracked mass is a whole number of shells.
+- **Rotation bracket (information).** Each shell keeps the j of rigid rotation from the start. For the seed's own material at first support, the largest centrifugal radius j²/(Gm) is 3,000–5,000 × the seed radius at v_edge = 1 km/s and 48,000–79,000 × at 4 km/s; it equals the seed radius only below v_edge ≈ 0.014–0.018 km/s. The plan's B2 verdict uses the material that reaches the sink in phase 2, which starts farther out and so carries more j.
+- **Phase 2 starts.** The plan restarts `base_256`, `base_512`, `base_1024` and `be_512` from their phase 1 end states. Two of those end states have no confirmed support.

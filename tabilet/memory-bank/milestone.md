@@ -272,7 +272,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M17 | [status-M17.md](status-M17.md) | Envelope-to-seed bridge (B1–B3); planned. |
+| M17 | [status-M17.md](status-M17.md) | Envelope-to-seed bridge (B1–B3); in progress, phase 1 done. |
 | M18 | [status-M18.md](status-M18.md) | Read-only survey of public simulation datasets against the M05 gate; planned. |
 | M19 | [status-M19.md](status-M19.md) | Bridge physics for a cloud with an optional host halo (STG-07); planned. |
 | M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); planned. |
@@ -1408,7 +1408,7 @@ No qualified cosmological simulation dataset is required for M12–M14 or the st
 
 ## M17 - Bridge the bound envelope to a hydrostatic seed
 
-**Stage:** STG-03 · **Status:** [Planned](status-M17.md), approved by Peter 2026-11-26 ("draft b1-b3 plan", then plan approval) · **Depends on:** M13, M14 (read, not reopened).
+**Stage:** STG-03 · **Status:** [In progress](status-M17.md), approved by Peter 2026-11-26 ("draft b1-b3 plan", then plan approval) · **Depends on:** M13, M14 (read, not reopened).
 
 **Question:** Starting from M13's bound envelope, what reaches the centre, how fast, and what pressure-supported seed forms there? This is S04's bridge B1–B3 ([S04 report](../../docs/s04-patch-to-star-audit.md#the-missing-bridge-envelope-to-seed-links-8-and-9)).
 

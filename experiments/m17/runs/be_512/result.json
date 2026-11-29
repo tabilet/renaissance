@@ -1,0 +1,48 @@
+{
+ "run": "be_512",
+ "spec": {
+  "N": 512,
+  "profile": "bonnor_ebert_like",
+  "cia": 1.0
+ },
+ "code": {
+  "collapse.py": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+  "vec.py": "37b0a0a5640ffbf304f7625c077d5a04eee2638ff4e37d541f06980ece994e98",
+  "eos.py": "101416f918e0575114b0dccec2234d0f6321bc8b2c8e101935e9659f6c928bd3",
+  "opacity.py": "9f50dc0d19c14cb5a371afd08e06c3de9c1844673f74464c03692fcad206629f",
+  "run.py": "e19d0d95c496ff377fdb0f7fe22fa679080c431a9b1805598d616724a68cadc1"
+ },
+ "commit": null,
+ "numpy": "2.3.5",
+ "python": "3.14.4",
+ "deadline_s": 42220946232928.516,
+ "t_ff_s": 14073648744309.506,
+ "reason": "deadline_wall",
+ "steps": 4406736,
+ "t_s": 4925872818722.828,
+ "t_over_tff": 0.3500068040787603,
+ "wall_s": 86400.048512104,
+ "resumes": 0,
+ "retries": 166,
+ "ledger_worst": 9.52014557063148e-14,
+ "energy": {
+  "kinetic": 1.1794738384832584e+49,
+  "gravitational": -2.1783650715845124e+49,
+  "internal": 1.838358829052488e+48,
+  "radiation": 2.7303526028507774e+44,
+  "external": 0.0,
+  "radiated": 2.0847755790133816e+48,
+  "sink": 0.0,
+  "total": -6.065504887686384e+48
+ },
+ "central": {
+  "t": 4925872818722.828,
+  "steps": 4406736,
+  "n_c": 1.2292506640172634e+22,
+  "T_c": 147919.77337589872,
+  "x2_c": 4.1775316068447875e-05,
+  "xe_c": 0.818279216136501
+ },
+ "model_limited_mass_fraction_all": 6.409191799644645e-06,
+ "seed": null
+}

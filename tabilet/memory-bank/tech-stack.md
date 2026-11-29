@@ -78,7 +78,7 @@ M12 and M13).
 - **Testing profile**: `standard`.
 - **Risk-scaled verification contract**: none; the example tiers in test-policy.md are not in force.
 - **Focused tests**: `python -m unittest <module>.<Class>.<test>` for the changed module; hard limit 2 minutes.
-- **Row checks**: `python -m unittest discover -s experiments/<id>` for every milestone directory the row changes; hard limit 5 minutes per directory, except `experiments/m17`: 20 minutes. Its known-answer tests integrate collapses (Larson–Penston alone takes about 400 s); 67 tests took 686 s on 2026-11-27.
+- **Row checks**: `python -m unittest discover -s experiments/<id>` for every milestone directory the row changes; hard limit 5 minutes per directory, except `experiments/m17`: 20 minutes. Its known-answer tests integrate collapses (Larson–Penston alone takes about 400 s); 71 tests took 609 s on 2026-11-29.
 - **Full regression**: the loop in Common commands; hard limit 20 minutes (about 2 minutes measured on 2026-11-22; 653 s on 2026-11-26 with M17's collapse tests, which take most of it).
 - **Race/UI checks**: none; the project has no concurrency or UI code.
 - **Stage qualification**: none.

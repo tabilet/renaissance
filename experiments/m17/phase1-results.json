@@ -1,0 +1,317 @@
+{
+ "b3_seed_terms": {
+  "mass_msun": {
+   "relative_difference_256_512": null,
+   "relative_difference_512_1024": 0.010148740938913884,
+   "values": {
+    "base_1024": 0.05922226638215432,
+    "base_256": null,
+    "base_512": 0.05982329782148215
+   },
+   "within_tolerance": true
+  },
+  "radius_cm": {
+   "relative_difference_256_512": null,
+   "relative_difference_512_1024": 0.24345009260656855,
+   "values": {
+    "base_1024": 283400016946.33514,
+    "base_256": null,
+    "base_512": 352393777316.62354
+   },
+   "within_tolerance": false
+  },
+  "seed_resolution_limited": true
+ },
+ "files": {
+  "not_copied": [
+   "runs/base_1024/checkpoint.pkl",
+   "runs/base_1024/checkpoint_state.npz",
+   "runs/base_256/checkpoint.pkl",
+   "runs/base_256/checkpoint_state.npz",
+   "runs/base_512/checkpoint.pkl",
+   "runs/base_512/checkpoint_state.npz",
+   "runs/be_512/checkpoint.pkl",
+   "runs/be_512/checkpoint_state.npz",
+   "runs/cia_hi_512/checkpoint.pkl",
+   "runs/cia_hi_512/checkpoint_state.npz",
+   "runs/cia_lo_512/checkpoint.pkl",
+   "runs/cia_lo_512/checkpoint_state.npz"
+  ],
+  "ok": 38
+ },
+ "notes": [
+  "B3 seed terms only: the sink-rate windows are scored in phase 2 (row 5).",
+  "Only qualified runs enter B3 (plan qualification).",
+  "rotation_information is not the B2 verdict, which uses the material reaching the sink in phase 2."
+ ],
+ "runs": {
+  "base_1024": {
+   "central_at_end": {
+    "T_c": 126968.38654316434,
+    "n_c": 1.550059901586177e+21,
+    "steps": 839412,
+    "t": 7678337592377.394,
+    "x2_c": 4.451046619695893e-07,
+    "xe_c": 0.9548361771986895
+   },
+   "collapse_sha256": "7ed973ac052a4c3575d9e12ef630adb114f1c0d4518c57bbb8fe8118c148e2a1",
+   "label": "seed",
+   "qualification": {
+    "ledger_within_limit": true,
+    "ledger_worst": 2.3482883773388788e-07,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "shell_masses_unchanged": true
+   },
+   "reason": "confirmed_support",
+   "resumes": 0,
+   "retries": 1006,
+   "rotation_information": {
+    "0": {
+     "max_centrifugal_radius_cm": 0.0,
+     "over_seed_radius": 0.0
+    },
+    "1": {
+     "max_centrifugal_radius_cm": 1403938913132850.8,
+     "over_seed_radius": 4953.912594150274
+    },
+    "4": {
+     "max_centrifugal_radius_cm": 2.2463022610125612e+16,
+     "over_seed_radius": 79262.60150640439
+    },
+    "v_edge_kms_at_seed_radius": 0.014207767126118107
+   },
+   "seed": {
+    "T_c": 126968.38654316434,
+    "entropy_centre_over_R": 20.997738226664495,
+    "entropy_edge_over_R": 23.10577689883984,
+    "mass_msun": 0.05922226638215432,
+    "model_limited_mass_fraction": 1.0,
+    "n_c": 1.550059901586177e+21,
+    "radius_cm": 283400016946.33514,
+    "radius_rsun": 4.073595183934672,
+    "rho_c": 0.003453428685001346,
+    "saha_forced_shells": 0,
+    "shells": 436
+   },
+   "steps": 839412,
+   "t_over_tff": 0.5455825800314953,
+   "wall_s": 17539.495846938
+  },
+  "base_256": {
+   "central_at_end": {
+    "T_c": 128418.75899724547,
+    "n_c": 1.9907518885825287e+21,
+    "steps": 4969134,
+    "t": 7627846302614.204,
+    "x2_c": 8.339130869679392e-07,
+    "xe_c": 0.9448377854680206
+   },
+   "collapse_sha256": "7ed973ac052a4c3575d9e12ef630adb114f1c0d4518c57bbb8fe8118c148e2a1",
+   "label": "no seed by deadline",
+   "qualification": {
+    "ledger_within_limit": true,
+    "ledger_worst": 3.90973874547445e-08,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "shell_masses_unchanged": true
+   },
+   "reason": "deadline_wall",
+   "resumes": 0,
+   "retries": 17,
+   "steps": 4969134,
+   "t_over_tff": 0.5419949326004333,
+   "wall_s": 86400.050374715
+  },
+  "base_512": {
+   "central_at_end": {
+    "T_c": 103746.03212000018,
+    "n_c": 1.2074524006966375e+21,
+    "steps": 355169,
+    "t": 7662321079576.913,
+    "x2_c": 8.823672610428344e-07,
+    "xe_c": 0.9391159910987347
+   },
+   "collapse_sha256": "7ed973ac052a4c3575d9e12ef630adb114f1c0d4518c57bbb8fe8118c148e2a1",
+   "label": "seed",
+   "qualification": {
+    "ledger_within_limit": true,
+    "ledger_worst": 3.926918312143017e-08,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "shell_masses_unchanged": true
+   },
+   "reason": "confirmed_support",
+   "resumes": 0,
+   "retries": 142,
+   "rotation_information": {
+    "0": {
+     "max_centrifugal_radius_cm": 0.0,
+     "over_seed_radius": 0.0
+    },
+    "1": {
+     "max_centrifugal_radius_cm": 1403968238808582.8,
+     "over_seed_radius": 3984.0891899380117
+    },
+    "4": {
+     "max_centrifugal_radius_cm": 2.2463491820937324e+16,
+     "over_seed_radius": 63745.42703900819
+    },
+    "v_edge_kms_at_seed_radius": 0.01584292892602102
+   },
+   "seed": {
+    "T_c": 103746.03212000018,
+    "entropy_centre_over_R": 20.882616875620418,
+    "entropy_edge_over_R": 23.979267306506205,
+    "mass_msun": 0.05982329782148215,
+    "model_limited_mass_fraction": 1.0,
+    "n_c": 1.2074524006966375e+21,
+    "radius_cm": 352393777316.62354,
+    "radius_rsun": 5.06531230870524,
+    "rho_c": 0.002690122331448286,
+    "saha_forced_shells": 0,
+    "shells": 209
+   },
+   "steps": 355169,
+   "t_over_tff": 0.5444445302555296,
+   "wall_s": 6256.211382670997
+  },
+  "be_512": {
+   "central_at_end": {
+    "T_c": 147919.77337589872,
+    "n_c": 1.2292506640172634e+22,
+    "steps": 4406736,
+    "t": 4925872818722.828,
+    "x2_c": 4.1775316068447875e-05,
+    "xe_c": 0.818279216136501
+   },
+   "collapse_sha256": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+   "label": "no seed by deadline",
+   "qualification": {
+    "ledger_within_limit": true,
+    "ledger_worst": 9.52014557063148e-14,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "shell_masses_unchanged": true
+   },
+   "reason": "deadline_wall",
+   "resumes": 0,
+   "retries": 166,
+   "steps": 4406736,
+   "t_over_tff": 0.3500068040787603,
+   "wall_s": 86400.048512104
+  },
+  "cia_hi_512": {
+   "central_at_end": {
+    "T_c": 100600.77069362006,
+    "n_c": 9.999974827218985e+20,
+    "steps": 356836,
+    "t": 7662321445814.503,
+    "x2_c": 6.504732062224767e-07,
+    "xe_c": 0.9440899123228425
+   },
+   "collapse_sha256": "7ed973ac052a4c3575d9e12ef630adb114f1c0d4518c57bbb8fe8118c148e2a1",
+   "label": "seed",
+   "qualification": {
+    "ledger_within_limit": true,
+    "ledger_worst": 3.959617956107446e-08,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "shell_masses_unchanged": true
+   },
+   "reason": "confirmed_support",
+   "resumes": 0,
+   "retries": 139,
+   "rotation_information": {
+    "0": {
+     "max_centrifugal_radius_cm": 0.0,
+     "over_seed_radius": 0.0
+    },
+    "1": {
+     "max_centrifugal_radius_cm": 1443652398686242.0,
+     "over_seed_radius": 3695.9474865917946
+    },
+    "4": {
+     "max_centrifugal_radius_cm": 2.309843837897987e+16,
+     "over_seed_radius": 59135.15978546871
+    },
+    "v_edge_kms_at_seed_radius": 0.01644890922888507
+   },
+   "seed": {
+    "T_c": 100600.77069362006,
+    "entropy_centre_over_R": 21.110286695458736,
+    "entropy_edge_over_R": 24.46391290354809,
+    "mass_msun": 0.06504088041051578,
+    "model_limited_mass_fraction": 1.0,
+    "n_c": 9.999974827218985e+20,
+    "radius_cm": 390604142489.45435,
+    "radius_rsun": 5.614548548073226,
+    "rho_c": 0.0022279267970399443,
+    "saha_forced_shells": 0,
+    "shells": 211
+   },
+   "steps": 356836,
+   "t_over_tff": 0.5444445562784606,
+   "wall_s": 5536.090686868003
+  },
+  "cia_lo_512": {
+   "central_at_end": {
+    "T_c": 85682.81694311695,
+    "n_c": 9.095786394940684e+20,
+    "steps": 363191,
+    "t": 7662321087402.44,
+    "x2_c": 1.6201236240528478e-06,
+    "xe_c": 0.9193004950553277
+   },
+   "collapse_sha256": "7ed973ac052a4c3575d9e12ef630adb114f1c0d4518c57bbb8fe8118c148e2a1",
+   "label": "seed",
+   "qualification": {
+    "ledger_within_limit": true,
+    "ledger_worst": 4.014430681335451e-08,
+    "non_finite": [],
+    "qualifies": true,
+    "radii_increasing": true,
+    "shell_masses_unchanged": true
+   },
+   "reason": "confirmed_support",
+   "resumes": 0,
+   "retries": 132,
+   "rotation_information": {
+    "0": {
+     "max_centrifugal_radius_cm": 0.0,
+     "over_seed_radius": 0.0
+    },
+    "1": {
+     "max_centrifugal_radius_cm": 1443652398686242.0,
+     "over_seed_radius": 3008.709217597869
+    },
+    "4": {
+     "max_centrifugal_radius_cm": 2.309843837897987e+16,
+     "over_seed_radius": 48139.34748156591
+    },
+    "v_edge_kms_at_seed_radius": 0.018230974840471616
+   },
+   "seed": {
+    "T_c": 85682.81694311695,
+    "entropy_centre_over_R": 20.829761093792285,
+    "entropy_edge_over_R": 25.17251465860613,
+    "mass_msun": 0.06504088041051578,
+    "model_limited_mass_fraction": 1.0,
+    "n_c": 9.095786394940684e+20,
+    "radius_cm": 479824500899.7058,
+    "radius_rsun": 6.897003031474857,
+    "rho_c": 0.0020264797261570077,
+    "saha_forced_shells": 0,
+    "shells": 211
+   },
+   "steps": 363191,
+   "t_over_tff": 0.5444445308115707,
+   "wall_s": 6607.152145266999
+  }
+ }
+}
