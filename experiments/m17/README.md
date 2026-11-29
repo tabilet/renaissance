@@ -195,7 +195,7 @@ All six runs ended by 2026-11-28 14:02 UTC. Seed masses and radii were first rea
 
 **Run records.** [runs/](runs/) holds each run as written on yixin. [runs/SHA256SUMS](runs/SHA256SUMS) lists all 50 files there, hashed on yixin before copying. The copies match it. Two changes from yixin's layout:
 - each `history.json` is stored as `history.json.gz` (`gzip -n -9`), and its hash is checked after decompression;
-- the 30-minute checkpoints (`checkpoint.pkl`, `checkpoint_state.npz`) are not copied. They are superseded by `final_state.npz`, and for the two deadline runs `checkpoint_state.npz` is identical to it. The originals stay on yixin under `/srv/kinet-data/renaissance/m17/runs/`.
+- the 30-minute checkpoints (`checkpoint.pkl`, `checkpoint_state.npz`) are not copied. They are superseded by `final_state.npz`, and for the two deadline runs `checkpoint_state.npz` is identical to it. The originals were kept on yixin under `/srv/kinet-data/renaissance/m17/runs/` until 2026-11-29, when they were deleted on Peter's approval after `sha256sum -c` of [runs/SHA256SUMS](runs/SHA256SUMS) passed for every file there; their hashes stay in that manifest.
 
 `be_512_attempt1/` keeps the crashed attempt's `initial.npz` and log. [phase1.py](phase1.py) verifies the copies, applies the plan's qualification rule, scores B3 with `run.score` unchanged, and writes [phase1-results.json](phase1-results.json); [test_phase1.py](test_phase1.py) checks it and that the committed record matches a fresh summary.
 
