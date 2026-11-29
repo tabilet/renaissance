@@ -7,10 +7,12 @@ M17's terms (experiments/m17/opacity.py, imported unchanged) plus:
   Z^4, Gaunt factor 1);
 - He free-free on He+ (Z = 1) and He++ (Z^2 = 4), Kramers form as M17's H
   free-free;
-- He I bound-free: an estimate only, the ground state with two electrons in
-  the Kramers form at Z_eff^2 = chi_1 / chi_H. It is always counted as out
-  of range, so a shell where it carries 1% of a mean (and is not thin) is
-  model-limited.
+- He I bound-free (plan amendment 2): ground-state photoionization from the
+  analytic fit of Verner, Ferland, Korista & Yakovlev 1996, ApJ 465, 487,
+  Eq. 1 with the He I row of Table 1, a fit to the Samson et al. 1994
+  measurements, applied from M19's threshold chi_1 = 24.587389 eV. It is a
+  cited term within its range; above the fit's E_max = 50 keV it counts as
+  out of range, which the means here never reach (T <= 1e6 K).
 
 M17's monochromatic() reads the electron density as x_p - x_m, which omits
 helium's electrons, and M17's means() calls it, so this module writes its own
@@ -30,11 +32,13 @@ NU_LYMAN = op.NU_LYMAN
 H_LEVELS = op.H_LEVELS
 HE_LEVELS = 8
 NU_HE1 = eos.CHI_HE1/HP
-Z_EFF2_HE1 = eos.CHI_HE1/eos.CHI_H
+EV = 1.602176634e-12
+# Verner et al. 1996 Table 1, He I (Z = 2, N = 2): E_0 (eV), sigma_0 (Mb), y_a, P, y_w, y_0, y_1, E_max (eV).
+VERNER_HE1 = dict(E0=13.61, sigma0=949.2, ya=1.469, P=3.188, yw=2.039, y0=.4434, y1=2.136, Emax=5.0e4)
+NU_HE1_MAX = VERNER_HE1["Emax"]*EV/HP
 
 TERMS = op.TERMS+("he2_bf", "he_ff", "he1_bf")
 SCATTERING = op.SCATTERING
-ESTIMATES = ("he1_bf",)   # always treated as out of range (plan)
 
 
 def he2_bf_cross_section(nu, level):
@@ -50,9 +54,14 @@ def he2_bf_levels(nu, T):
 
 
 def he1_bf_cross_section(nu):
-    """Estimate: two ground-state electrons, Kramers at Z_eff^2 = chi_1 / chi_H, above chi_1 / h."""
+    """Verner et al. 1996 Eq. 1: sigma = sigma_0 F(y) Mb, x = E / E_0 - y_0, y = sqrt(x^2 + y_1^2),
+    F = [(x - 1)^2 + y_w^2] y^(P/2 - 5.5) (1 + sqrt(y / y_a))^-P, in cm^2, zero below chi_1 / h."""
     nu = np.asarray(nu, dtype=float)
-    return np.where(nu >= NU_HE1, 2*op.KRAMERS_BF*Z_EFF2_HE1**2/nu**3, 0.)
+    v = VERNER_HE1
+    x = nu*HP/EV/v["E0"]-v["y0"]
+    y = np.sqrt(x*x+v["y1"]**2)
+    F = ((x-1)**2+v["yw"]**2)*y**(.5*v["P"]-5.5)*(1+np.sqrt(y/v["ya"]))**-v["P"]
+    return np.where(nu >= NU_HE1, v["sigma0"]*1e-18*F, 0.)
 
 
 def h_bf_levels(nu, T):
@@ -142,13 +151,13 @@ def means(n_H, T, c, *, cia_rosseland_scale=1., terms=TERMS, grid=None):
 
 
 def out_of_range(T):
-    """M17's validity ranges (H- free-free, CIA) plus the He I estimate, always; no helium flag."""
-    bad = [t for t in op.out_of_range(T) if t != "helium_ionization"]
-    return bad+list(ESTIMATES)
+    """M17's validity ranges (H- free-free, CIA); no helium flag. The He I fit holds to 50 keV,
+    above any frequency these means weight at T <= 1e6 K (plan amendment 2), so it is not listed."""
+    return [t for t in op.out_of_range(T) if t != "helium_ionization"]
 
 
 def model_limited(result, optical_depth, *, share_limit=.01, depth_limit=.01):
-    """Plan model_limited (d): an out-of-range term or the He I estimate carrying at least
+    """Plan model_limited (d), as amended: an out-of-range term carrying at least
     1% of either mean in a shell whose Planck optical depth to the edge is at least 0.01."""
     if optical_depth < depth_limit:
         return False

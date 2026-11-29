@@ -155,6 +155,27 @@
       "original": "per the specification, yixin with at most three runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m19, copies hash-checked; or the cloud machine of this session if Peter approves that host for M19, with at most three concurrent runs at one thread",
       "replacement": "the cloud machine of this session, with at most three concurrent runs at one thread each; outputs under /mnt/project-files/m19, with copies of the recorded artifacts in experiments/m19/runs hash-checked. yixin is not used for M19's pilots. A run continued from its own checkpoint after the cloud machine is replaced is the same attempt, recorded as continued (pilot.checkpoints)",
       "reason": "the plan left the host to Peter's approval; he chose the cloud machine. Set before any pilot run."
+    },
+    {
+      "number": 2,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'Draft the amendment' (13:14 UTC), then 'Yes' (13:19 UTC) to 'Should I record this amendment, rebuild the opacity tables with the fit, and then start the nine pilots?' after the drafted wording below",
+      "touches": "physics.opacity_additions.he_i_bound_free, the He I clause of physics.model_limited.shell_rule (d), the He I wording in limits, and runs_and_limits.code_freeze (moved to the commit that implements this amendment); every other term, test, tolerance, run, budget and the scoring unchanged",
+      "original": {
+        "physics.opacity_additions.he_i_bound_free": "a hydrogenic estimate only: the ground state with its two electrons, the Kramers form at an effective charge Z_eff = sqrt(chi_1 / chi_H), threshold 24.587389 eV. It is not a cited fit, so it is always treated as an out-of-range term (model_limited below)",
+        "physics.model_limited.shell_rule (d)": "a term outside its validity range (H- free-free outside 1400-10080 K, CIA outside 400-7000 K) or the He I bound-free estimate carries at least 1% of either mean in a shell whose Planck optical depth to the edge is at least 0.01",
+        "limits": "gray opacity; the He I bound-free term is an estimate and counts as out of range; no deuterium or HD",
+        "runs_and_limits.code_freeze": "the physics modules are frozen by commit at the end of row 3, before the first pilot run; a later physics change invalidates the runs that used the old code and costs an attempt"
+      },
+      "replacement": {
+        "physics.opacity_additions.he_i_bound_free": "He I ground-state photoionization from the analytic fit of Verner, Ferland, Korista & Yakovlev 1996 (ApJ 465, 487, Eq. 1 and Table 1, He I row: E_0 = 13.61 eV, sigma_0 = 949.2 Mb, y_a = 1.469, P = 3.188, y_w = 2.039, y_0 = 0.4434, y_1 = 2.136, E_max = 50 keV), a fit to the Samson et al. 1994 measurements, which the paper states are accurate to better than 2% at low and 10% at high energy; applied from M19's threshold 24.587389 eV, ground state only, with stimulated emission as the other bound-free terms. Within its range (threshold to 50 keV) it is a cited term and not out of range; above 50 keV it counts as out of range",
+        "physics.model_limited.shell_rule (d)": "a term outside its validity range (H- free-free outside 1400-10080 K, CIA outside 400-7000 K, He I bound-free above 50 keV) carries at least 1% of either mean in a shell whose Planck optical depth to the edge is at least 0.01",
+        "limits": "gray opacity; He I bound-free from a cited fit to measurements (Verner et al. 1996), ground state only; no deuterium or HD",
+        "runs_and_limits.code_freeze": "the physics modules are frozen by the commit that implements amendment 2, before the first pilot run; a later physics change invalidates the runs that used the old code and costs an attempt"
+      },
+      "tests": "the cross-section equals Verner et al.'s Eq. 1 with the Table 1 He I values (to 1e-12) and is zero below threshold; the Planck and Rosseland tables are rebuilt with the fit and the existing table tests rerun at their frozen tolerances; the M19 and M17 suites rerun",
+      "effect_at_draft": "from the frozen code at two (n_H, T) points, no pilot run: at 1e22 cm^-3 and 1e5 K the He I share of the Rosseland mean goes from 21% to 32% and the mean rises 18%; at 1e20 cm^-3 and 5e4 K almost no change. The table digits were read from the arXiv v1 PDF text; the fit gives 7.43 Mb at threshold",
+      "reason": "the estimate alone could label a hot seed model-limited (row 2 finding); a cited fit removes that and puts the He I term on measured data. Set before any pilot run, so no attempt is consumed."
     }
   ]
 }

@@ -15,7 +15,8 @@ solver run. It fixes:
 - **Physics:** Saha equilibrium for He I and He II solved together with M17's
   hydrogen and H2 equilibrium, the ionization energy counted once inside the
   internal energy; He II bound-free and helium free-free opacities in Kramers
-  form, and a He I bound-free estimate that always counts as out of range.
+  form, and a He I bound-free estimate that always counts as out of range
+  (replaced by a cited fit in amendment 2).
 - **Host:** none; a static NFW or Burkert (cored) halo whose force acts on the
   gas with exact work; or the same halo as a no-force control.
 - **Starting profiles:** uniform or Bonnor–Ebert-like density, static or
@@ -43,7 +44,7 @@ function that replaces an M17 one, and the difference:
 | `vec.composition` | `m17.vec.composition` | same equilibrium as `eos.composition`, solved in logarithms by bracketed Newton in ln x_e, starting from M17's own solution. With `helium=False` it returns M17's result unchanged. |
 | `vec` energy, pressure, inversions, `cv_equilibrium` | `m17.vec` | as `eos`: stored x_e and helium's energy. Kinetic shells (no y1, y2) give M17's values bit for bit. |
 | `opacity.monochromatic`, `opacity.means` | `m17.opacity` | M17's `monochromatic` takes electrons as x_p − x_m, so M19 writes its own with the stored x_e and the helium terms; `means` is M17's quadrature on those terms. |
-| `opacity.out_of_range`, `opacity.model_limited` | `m17.opacity` | drop M17's helium flag; the He I estimate always counts as out of range. |
+| `opacity.out_of_range`, `opacity.model_limited` | `m17.opacity` | drop M17's helium flag. Since amendment 2 the He I term is Verner et al.'s fit and counts as out of range only above 50 keV, which the means never reach. |
 | `opacity.planck_mean` | `m17.vec.planck_mean` | M17's value (which already reads the stored x_e) plus helium's terms, tabulated in ln T. |
 | `opacity.rosseland_mean` | `m17.vec.rosseland_mean` | table rebuilt with helium at LTE composition, log T up to 6 (M17: 5.3); M17's interpolation. Building it takes about 20 s. |
 | `collapse.Collapse` | `m17.collapse.Collapse` | a subclass; with `helium=False` every physics method is M17's own (the host-off test), and the halo hooks below are the only change. |
@@ -80,12 +81,11 @@ difference, and `test_vec.py` checks that separately at M17's own 1e-7
 tolerance. The energy-once test measures the difference relative to the energy
 per H nucleus, where a double count would show up as the whole chemical term.
 
-**A finding from the opacity checks.** At the check points 10²⁰ cm⁻³ and
-5 × 10⁴ K, and 10²² cm⁻³ and 10⁵ K, the He I estimate carries 12% and 21% of
-the Rosseland mean. By the frozen rule (d), gas at such conditions that is not
-optically thin is model-limited, so a hot seed may be labelled model-limited
-on this term alone. Replacing the estimate with a cited fit would be a plan
-amendment and needs Peter's approval.
+**A finding from the opacity checks (row 2, before amendment 2).** At the
+check points 10²⁰ cm⁻³ and 5 × 10⁴ K, and 10²² cm⁻³ and 10⁵ K, the hydrogenic
+He I estimate carried 12% and 21% of the Rosseland mean, so by the frozen
+rule (d) a hot seed could have been labelled model-limited on that term alone.
+Amendment 2 replaced the estimate with a cited fit before any pilot run.
 
 ## Amendments
 
@@ -93,6 +93,19 @@ amendment and needs Peter's approval.
    machine, at most three at a time at one thread each, with outputs under
    `/mnt/project-files/m19` and hash-checked copies in `runs/`; yixin is not
    used. Set before any pilot run.
+2. **He I bound-free (2026-11-29, Peter).** The hydrogenic estimate is
+   replaced by the analytic fit of Verner, Ferland, Korista & Yakovlev 1996
+   (ApJ 465, 487, Eq. 1 with Table 1's He I row), a fit to the Samson et al.
+   1994 measurements, from M19's threshold 24.587389 eV (7.43 Mb there; the
+   estimate gave 8.76 Mb). The fit holds to 50 keV, above the means' grid
+   (60 kT, 5.2 keV at 10⁶ K), so the term is no longer out of range and rule
+   (d) no longer flags a shell on it. The Planck and Rosseland tables are
+   built from the fit. Before the change, at 10²² cm⁻³ and 10⁵ K the He I
+   share of the Rosseland mean went from 21% to 32% and the mean rose 18%;
+   at 10²⁰ cm⁻³ and 5 × 10⁴ K almost nothing changed. The code freeze moved
+   to the commit that implements this amendment. Set before any pilot run, so
+   no attempt was used. The table digits were read from the arXiv v1 PDF
+   text (astro-ph/9601009).
 
 ## Reproduction
 

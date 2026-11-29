@@ -39,12 +39,21 @@ class TermsTest(unittest.TestCase):
         h = o.monochromatic(nu, 1e10, 2e4, dict(c, xp=HE, y1=0.), terms=("h_ff",))["h_ff"]
         np.testing.assert_allclose(one, h, rtol=1e-14)
 
-    def test_he_i_estimate(self):
+    def test_he_i_verner_fit(self):
+        """Verner et al. 1996 Eq. 1 with Table 1's He I row, restated here (plan amendment 2)."""
         nu1 = o.NU_HE1
         self.assertEqual(float(o.he1_bf_cross_section(.999999*nu1)), 0.)
-        sigma = float(o.he1_bf_cross_section(nu1))
-        # Two electrons at Kramers' Z_eff^2 = chi_1 / chi_H: 2 x (Kramers H at threshold) / Z_eff^2.
-        self.assertAlmostEqual(sigma/(2*float(op.h_bf_cross_section(op.NU_LYMAN, 1))/o.Z_EFF2_HE1), 1., delta=1e-12)
+        E0, s0, ya, P, yw, y0, y1 = 13.61, 949.2, 1.469, 3.188, 2.039, .4434, 2.136
+        for E in (24.587389, 30., 50., 100., 1e3, 1e4, 4.9e4):
+            x = E/E0-y0
+            y = (x*x+y1*y1)**.5
+            want = s0*((x-1)**2+yw**2)*y**(.5*P-5.5)*(1+(y/ya)**.5)**(-P)*1e-18
+            got = float(o.he1_bf_cross_section(E*1.602176634e-12/o.HP))
+            self.assertAlmostEqual(got/want, 1., delta=1e-12)
+        # The fit's threshold value, 7.43 Mb.
+        self.assertAlmostEqual(float(o.he1_bf_cross_section(nu1))/1e-18, 7.43, delta=.01)
+        # The means' grid stops at 60 kT, below the fit's 50 keV limit for T <= 1e6 K.
+        self.assertLess(60*o.KB*1e6, o.NU_HE1_MAX*o.HP)
 
     def test_electrons_include_helium(self):
         c = eos.composition(1e20, 5e4)
@@ -55,7 +64,8 @@ class TermsTest(unittest.TestCase):
         self.assertAlmostEqual(th/(d["e"]*op.SIGMA_T), 1., delta=1e-14)
 
     def test_validity(self):
-        self.assertIn("he1_bf", o.out_of_range(5000.))
+        for T in (10., 5000., 1e5, 1e6):
+            self.assertNotIn("he1_bf", o.out_of_range(T))
         self.assertNotIn("helium_ionization", o.out_of_range(1e5))
         self.assertIn("hm_ff", o.out_of_range(2e4))
         res = dict(share_P={"he1_bf": .02}, share_R={"he1_bf": 0.}, out_of_range=["he1_bf"])
