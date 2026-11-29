@@ -128,7 +128,8 @@
  },
  "notes": [
   "B1 and B3 score base_512 and base_1024; base_256 and be_512 are information only (plan amendment 5).",
-  "The 0.1-1 Msun window is missing in every run: the sink is created above 1 Msun.",
+  "The 0.1-1 Msun window is missing in every base run: the sink is created above 1 Msun.",
+  "A scored window that starts below the sink's creation mass includes the mass taken at creation in zero time; window_rates_after_creation_information leaves it out (information).",
   "The sink-rate integral equals the sink mass gain by construction (README, row 5).",
   "B2's entropy contrast is given at the seed edge, where S01's curve is largest; the absolute value on OP03's zero point is information only and is not computed here."
  ],
@@ -169,6 +170,11 @@
     "scipy": "1.18.1"
    },
    "wall_s": 17.876796925999997,
+   "window_rates_after_creation_information": {
+    "0.1-1": null,
+    "1-10": 1.5002047512518162,
+    "10-42.5": 2.732470472722674
+   },
    "window_rates_msun_per_yr": {
     "0.1-1": null,
     "1-10": 1.7601093532002192,
@@ -211,6 +217,11 @@
     "scipy": "1.18.1"
    },
    "wall_s": 11.635635097999966,
+   "window_rates_after_creation_information": {
+    "0.1-1": null,
+    "1-10": 0.6007894692141943,
+    "10-42.5": 0.8614045398834027
+   },
    "window_rates_msun_per_yr": {
     "0.1-1": null,
     "1-10": 0.6675402908430672,
@@ -253,6 +264,11 @@
     "scipy": "1.18.1"
    },
    "wall_s": 13.884570797999913,
+   "window_rates_after_creation_information": {
+    "0.1-1": null,
+    "1-10": 0.8872613503926661,
+    "10-42.5": 1.6145537351229617
+   },
    "window_rates_msun_per_yr": {
     "0.1-1": null,
     "1-10": 0.953348560652693,
@@ -295,6 +311,11 @@
     "scipy": "1.18.1"
    },
    "wall_s": 13.285199750000174,
+   "window_rates_after_creation_information": {
+    "0.1-1": 0.1305497639380967,
+    "1-10": 0.19606876538684317,
+    "10-42.5": 0.20092428645984203
+   },
    "window_rates_msun_per_yr": {
     "0.1-1": 0.4724614684930247,
     "1-10": 0.19606876538684317,

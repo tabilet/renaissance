@@ -88,6 +88,13 @@ def b2(base=HERE):
                 eos_check="by construction; asserted by test_collapse SupportAndEOS.test_pressure_comes_from_the_coupled_eos")
 
 
+def after_creation(absorbed, t_creation):
+    """Information only (review finding, 2026-11-29): window rates from the absorptions
+    after sink creation, so a window no longer starts inside the mass the sink takes at
+    once when it is created. The scored rates are phase2.window_rates, frozen before the runs."""
+    return P2.window_rates([a for a in absorbed if a[1] > t_creation])
+
+
 def summarize(base=HERE):
     files = verify(base)
     results, runs = [], {}
@@ -99,13 +106,16 @@ def summarize(base=HERE):
                           shells_at_creation=r["creation"]["shells"], sink_mass_at_stop_msun=r["sink_mass"]/P2.cl.MSUN,
                           collapse_sha256=r["code"]["collapse.py"], phase2_sha256=r["code"]["phase2.py"],
                           toolchain=dict(python=r["python"], numpy=r["numpy"], scipy=r["scipy"]),
-                          qualification=r["qualification"], b1=r["b1"], window_rates_msun_per_yr=P2.window_rates(r["absorbed"]))
+                          qualification=r["qualification"], b1=r["b1"], window_rates_msun_per_yr=P2.window_rates(r["absorbed"]),
+                          window_rates_after_creation_information=after_creation(r["absorbed"], r["creation"]["t"]))
         results.append(r)
     return dict(files=dict(ok=sum(v == "ok" for v in files.values()),
                            not_copied=sorted(p for p, v in files.items() if v != "ok")),
                 runs=runs, score=P2.score(results), b2=b2(base),
                 notes=["B1 and B3 score base_512 and base_1024; base_256 and be_512 are information only (plan amendment 5).",
-                       "The 0.1-1 Msun window is missing in every run: the sink is created above 1 Msun.",
+                       "The 0.1-1 Msun window is missing in every base run: the sink is created above 1 Msun.",
+                       "A scored window that starts below the sink's creation mass includes the mass taken at "
+                       "creation in zero time; window_rates_after_creation_information leaves it out (information).",
                        "The sink-rate integral equals the sink mass gain by construction (README, row 5).",
                        "B2's entropy contrast is given at the seed edge, where S01's curve is largest; the absolute "
                        "value on OP03's zero point is information only and is not computed here."])

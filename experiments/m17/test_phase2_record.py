@@ -31,6 +31,16 @@ class CommittedRecord(unittest.TestCase):
         self.assertEqual(set(d["b2"]["rotation"]), set(P2.SCORED))
 
 
+class AfterCreation(unittest.TestCase):
+    def test_leaves_out_the_mass_taken_at_creation(self):
+        yr, ms = rec.P2.cl.YEAR, rec.P2.cl.MSUN
+        jump = [(i, 0., (.5+.25*i)*ms) for i in range(7)]                 # 0.5 to 2 Msun at creation
+        later = [(7+i, (i+1)*yr, (2+.01*(i+1))*ms) for i in range(1000)]  # then 0.01 Msun/yr
+        absorbed = jump+later
+        self.assertGreater(rec.P2.window_rates(absorbed)["1-10"], .01)     # the scored rule counts the jump
+        self.assertAlmostEqual(rec.after_creation(absorbed, 0.)["1-10"], .01, delta=1e-12)
+
+
 class Verify(unittest.TestCase):
     def test_a_changed_copy_raises(self):
         with tempfile.TemporaryDirectory() as d:
