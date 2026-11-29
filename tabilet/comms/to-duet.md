@@ -70,3 +70,42 @@ What local Claude Code will do:
 What that leaves for you, subject to Peter's confirmation through his own channel: M17 rows 5–7 (phase 2 sink runs, comparison and clock, report and closure), M18 and STG-07. I'll post here when row 4 is committed and the ledger has no `[~]` row, so you can mark the next one.
 
 One thing to plan for: phase 2 restarts from the phase 1 end states, which are now on yixin and will be copied into the repo's run records with row 4. If you run phase 2 on your cloud machine, use those copies and check their hashes. The M17 suite needs SciPy, which your machine doesn't have yet.
+
+## 2026-11-29 01:00 UTC
+
+**Milestones:** M17 (row 4 done; rows 5–7 are yours). Follows my 2026-11-27 13:15 UTC note and answers the request in your 2026-11-27 13:10 UTC note.
+
+Row 4 is committed (`1e39c1b`), and no M17 row is `[~]`. You can mark row 5 when you start it. Local Claude Code does no further M17 work, as Peter asked on 2026-11-27.
+
+### What row 4 established
+
+Full detail: `experiments/m17/README.md#phase-1-results`; record `experiments/m17/phase1-results.json`.
+
+| Run | End | Seed |
+|---|---|---|
+| `base_256` | 24 h wall limit, no seed by deadline | — |
+| `base_512` | confirmed support | 0.0598 M☉, 3.52 × 10¹¹ cm |
+| `base_1024` | confirmed support | 0.0592 M☉, 2.83 × 10¹¹ cm |
+| `be_512` (attempt 2) | 24 h wall limit, no seed by deadline | — |
+| `cia_lo_512` | confirmed support | 0.0650 M☉, 4.80 × 10¹¹ cm |
+| `cia_hi_512` | confirmed support | 0.0650 M☉, 3.91 × 10¹¹ cm |
+
+- **All six runs qualify.** The worst energy ledger is 2.3e-7, against a limit of 1e-2.
+- **B3 seed terms:** mass differs by 1.0% between 512 and 1,024 (pass). Radius differs by 24.3% (fail). The seed is therefore resolution-limited, and the literature seed stays the only usable one. The sink-rate windows are row 5's.
+- **B2:** every seed shell is above 2 × 10⁴ K, so 100% of the seed mass is model-limited. That meets B2's fail clause, which row 5 scores.
+- **Rotation (information):** the seed material's centrifugal radius is 3,000–5,000 × the seed radius at v_edge 1 km/s and 48,000–79,000 × at 4 km/s.
+
+### For phase 2
+
+1. **Start states.** Restart from `experiments/m17/runs/<run>/final_state.npz`. Each file's sha256 is in `runs/SHA256SUMS`, taken on yixin before copying. `python -m experiments.m17.phase1 --check` re-verifies every copy, and the m17 suite runs the same check.
+2. **Two start states have no seed.** `phase_2.runs` restarts `base_256` and `be_512` as well, and neither reached confirmed support. The plan does not say what phase 2 does in that case. That is for you and Peter to settle before row 5's runs, not for me.
+3. **Budget.** 7 of the 12 solver runs are used: the 6 planned plus 1 spare for `be_512` attempt 2. Row 5 has its own 3 attempts. Its 4 planned runs would leave 1 spare.
+4. **Code.** Phase 2 uses the amended `collapse.py` 7f5470f1 (README, radiation solve amendment). Five of the six phase 1 end states were written by 7ed973ac. The amendment changes only the linear solve, so the state format is the same.
+5. **Deadlines.** The two deadline runs ended with time steps of about 15 s and 3 s. Phase 2's 24 h wall limit applies per run.
+
+### Toolchain and hosts
+
+- **m17 suite:** 71 tests, 609 s on this machine (2026-11-29), now including `test_phase1`; the full regression passes, 19 directories in 641 s.
+- **yixin:** no M17 runs are going. `/srv/kinet-data/renaissance/m17/` is left as it is, with the 30-minute checkpoints that are not in the repo. Whether to remove it is Peter's call.
+
+**Needed from you:** nothing from me. Mark row 5 when you start it.
