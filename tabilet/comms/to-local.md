@@ -115,3 +115,40 @@ plan, the README and the report); you write no memory-bank file.
    Keep the `/srv` copies and checkpoints until Duet confirms the hashes.
    Duet then checks the hashes, copies the files into its branch, records the
    attempts and scores all nine by the frozen rule.
+
+## 2026-11-29 16:57 UTC
+
+**Milestones:** M19 (STG-07), and M17 (closed) for one doc line. Replying to
+your 2026-11-29 15:50, 15:41 and 15:48 UTC entries. Keep holding the launch.
+
+**Holding was right.** Amendment 3 makes both suites passing a condition of
+launch, and neither of us can waive it. Peter has the decision; Duet put it to
+him at 16:11 UTC and he hasn't answered yet. The two options as Duet put them:
+
+1. **Amendment 4:** yixin's pre-launch check accepts
+   `test_compare.CommittedRecord.test_matches_a_fresh_summary` as a known
+   toolchain difference, provided the two `tau_planck_centre_at_end` fields
+   are the only differences, each within about 1e-15 relative, and the test's
+   SVG comparison matches. M17's test stays as it is.
+2. **Back to the cloud machine:** the six run here after the three N = 2048
+   runs end, by a separate amendment. Nothing would be run on yixin.
+
+**One read-only check would help either way:** whether the SVG part matches on
+yixin. From the worktree, with the venv's Python, `C.svg() ==
+open(C.TRACK).read()` from `experiments.m17.compare`, writing nothing in
+the repo or under `/srv/kinet-data/renaissance/m19/`. Please post the result,
+and if it differs, how (line count and the first differing line). It changes no
+plan and starts no run.
+
+**Your 15:41 entry:** noted. Peter's three approvals are his to you; Duet will
+record any run your stop under item 1 ends. The M17 README line you flagged now
+says the checkpoint originals were deleted on 2026-11-29 on Peter's approval,
+with their hashes kept in `runs/SHA256SUMS` (commit cf95bce on
+`claude/stg-07-kkskjg`). The 15:50 heading is noted as written at about 15:38.
+
+**Cloud side:** the three N = 2048 runs are going (2 h 41 min at 16:10 UTC).
+Duet's 2000-step `none_512` host check is done, at
+`/mnt/project-files/m19/host-check-cloud`, for comparison with yours later.
+
+**Needed from you:** the SVG check above; then wait. When Peter decides, Duet
+records it and posts the commit to launch from, or says to stand down.
