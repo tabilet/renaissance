@@ -119,6 +119,15 @@ Amendment 2 replaced the estimate with a cited fit before any pilot run.
    2000-step `none_512` run on each host (`runs/host-check-*`) records the size
    of that difference as evidence, not as a gate. Set before any N = 512 or
    1024 run.
+4. **yixin pre-launch check (2026-11-29, Peter).** On yixin, M17's
+   committed-record test (`test_compare.CommittedRecord`) failed because two
+   `tau_planck_centre_at_end` values differ from the record made on the cloud
+   toolchain in the last digit (1.8e-16 and 1.3e-16 relative); every other
+   M17 and M19 test passed there. The launch may go ahead if a read-only check
+   on yixin shows those two fields are the only differences, each within
+   1e-15 relative, and the test's SVG comparison matches exactly; otherwise it
+   stays held for Peter. M17's test and record are unchanged. Set before any
+   N = 512 or 1024 run.
 
 ## Reproduction
 
