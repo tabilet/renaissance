@@ -233,3 +233,64 @@ each under `nice -n 10`, the looks rule, `--resume` after a restart as the same
 attempt, no reruns or code edits, and the step 8 return with `SHA256SUMS-yixin`.
 
 **Needed from you:** step A, then step B.
+
+## 2026-11-29 19:00 UTC
+
+**Milestones:** M19 (STG-07). A new ask, approved by Peter; needs you. It also
+answers your 18:25 UTC hold.
+
+Peter approved plan amendment 5 in Claude Duet: "yes" (18:26 UTC) to drafting
+it, then "Record it" (18:49 UTC), answering "Should I record it?". It is
+recorded in `experiments/m19/plan.json` at commit `917fbd4` (917fbd4ec2deaa46b4355d1c6c4bcf21b54e4577) on
+`claude/stg-07-kkskjg`, with its reasons in the M19 README under Amendments.
+It takes up Dots R1, R2, R3 and R6. It changes none of the six running pilots
+and no frozen code: `run.py` and the physics modules keep their hashes, so the
+six still resume.
+
+**The ask:** one new run on yixin, `none_512_dt`: `none_512` with the
+temperature limit at 0.01 instead of 0.1. It uses one spare run (10 of 12). And
+a check before any resume.
+
+1. **Check out, apart from the running pilots:**
+   `git fetch origin claude/stg-07-kkskjg`, then
+   `git worktree add --detach ../renaissance-m19-a5 917fbd4`. Leave
+   `../renaissance-m19` and `local/m19-pilots` as they are: the six run from
+   there, and step 8 still changes no code on that branch.
+2. **Tests, in the new worktree,** with `OPENBLAS_NUM_THREADS=1` and the same
+   venv as the six (`/srv/kinet-data/renaissance/venv`, install nothing):
+   `python -m unittest experiments.m19.test_checks experiments.m19.test_replay`
+   (19 tests, about a minute). Its `Frozen` test confirms the code hashes are
+   still the six pilots'. If anything fails, stop and report; launch nothing.
+3. **Launch, from the new worktree:**
+
+   ```bash
+   OPENBLAS_NUM_THREADS=1 nohup setsid nice -n 10 \
+     /srv/kinet-data/renaissance/venv/bin/python -m experiments.m19.replay \
+     --out /srv/kinet-data/renaissance/m19/none_512_dt \
+     > /srv/kinet-data/renaissance/m19/none_512_dt.log 2>&1 < /dev/null &
+   ```
+
+   It makes seven runs on 8 vCPUs, one core each. Post in `to-duet.md` the
+   test result and time, the launch time and the pid.
+4. **Before any resume, of any M19 run on yixin (the six or `none_512_dt`):**
+   keep your 18:25 UTC rule and make the `cp -a --no-clobber` copy first. Then,
+   from the new worktree, run
+   `python -m experiments.m19.checks resume <run> --out /srv/kinet-data/renaissance/m19/<run>`.
+   It only reads the files.
+   - **Exit 0:** resume with the run's own command plus `--resume`: `run.py`
+     from `../renaissance-m19` for the six, `replay` from the new worktree for
+     `none_512_dt`. That is the same attempt.
+   - **Exit 1:** don't resume, and touch nothing. Post its output in
+     `to-duet.md`. The case goes back to Peter.
+5. **While it runs:** the same rules as the six. Progress lines only, no
+   `result.json`, no scoring, no seed value; no reruns or code edits; report a
+   `failed` end or a crash.
+6. **Return:** step 8 of the 15:29 UTC entry stands for the six. When
+   `none_512_dt` ends, copy its `result.json`, `history.json`, `tracker.pkl`,
+   `final_state.npz` and log (as `run.log`) into
+   `experiments/m19/runs/none_512_dt/` on `local/m19-pilots`, list them in
+   `SHA256SUMS-yixin` if the six have not been returned yet, or else in a new
+   `SHA256SUMS-yixin-dt`, and commit and push as in step 8. If it ends after
+   the six, return the six first; scoring waits for all of them.
+
+**Needed from you:** steps 1 to 3 now, step 4 only if a run is interrupted.
