@@ -118,7 +118,25 @@ python -m unittest discover -s experiments/m17
 Row 2's tests (`test_eos.py`, `test_vec.py`, `test_opacity.py`, 28 tests)
 take about 75 s. Row 3's (`test_halo.py`, `test_collapse.py`, 19 tests) add
 about 250 s (the whole M19 suite, 47 tests, took 324 s); the slowest are the host-off comparison (four models, 2000
-steps each) and the halo ledger. The pilot runs come with row 4.
+steps each) and the halo ledger.
+
+Row 4's pilot driver is [run.py](run.py); `test_run.py` (8 tests, about 25 s)
+checks its run list and limits, the scoring on synthetic records, and three
+40-step N = 512 runs (control equals none, a resumed run continues bit for
+bit). Each pilot is launched as
+
+```bash
+OPENBLAS_NUM_THREADS=1 nohup setsid python -m experiments.m19.run none_2048 \
+    --out /mnt/project-files/m19/none_2048 > /mnt/project-files/m19/none_2048.log 2>&1 &
+# after the cloud machine is replaced: the same command with --resume (same attempt)
+python -m experiments.m19.run score --runs /mnt/project-files/m19/*_[0-9]*/
+```
+
+The ledger qualifies a run on the plan's scale, max |E_grav(t) − E_grav(0)|
+of the gas; the ratio over the gas and halo potential together, the
+known-answer test's scale, is recorded beside it. A step that cannot be taken
+after M17's six halvings (a shell crossing or a fixed point that does not
+converge) ends the run as failed, which does not qualify.
 
 Test set-up choices beyond the plan's wording: the host-off cold comparison
 also runs M17's dense equilibrium-chemistry cloud below 4000 K, since the
