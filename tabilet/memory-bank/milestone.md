@@ -272,7 +272,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M19 | [status-M19.md](status-M19.md) | Bridge physics for a cloud with an optional host halo (STG-07); planned. |
+| M19 | [status-M19.md](status-M19.md) | Bridge physics for a cloud with an optional host halo (STG-07); in progress, plan frozen. |
 | M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); planned. |
 | M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
@@ -1412,7 +1412,7 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 
 ## M19 - Bridge physics for a cloud with an optional host halo
 
-**Stage:** STG-07 · **Status:** [Planned](status-M19.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M17 closed (imported, not reopened); M18 closed (order).
+**Stage:** STG-07 · **Status:** [In progress](status-M19.md), approved by Peter 2026-11-27, started 2026-11-29 after M18 · **Depends on:** M17 closed (imported, not reopened); M18 closed (order).
 
 **Question:** With M17's model limits removed, does a metal-free cloud reach a hydrostatic seed that is not model-limited, with and without a host halo?
 

@@ -107,11 +107,11 @@ retired record; earlier rows, notes, and original path context must survive.
 Retirement follows the governing commit policy and never changes the task
 markers or permits reuse of this milestone ID.
 
-**Disposition:** Planned 2026-11-27 on Peter's approval, as part of STG-07. Starts after the milestone before it in the approved order (M17, M18, M19, M20, S08, M21) closes; execution needs a separate request.
+**Disposition:** Planned 2026-11-27 on Peter's approval, as part of STG-07. Started 2026-11-29 on Peter's "Close M18, start M19", after M18 closed.
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the plan: physics, known-answer tests and tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget | `[ ]` | |
+| Freeze the plan: physics, known-answer tests and tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget | `[+]` | [plan.json](../../experiments/m19/plan.json) (sha256 e5ea2c7434b03a62763f209020a7e23525d6d8c82235eddebfb0a894ba6af869), frozen 2026-11-29 before any M19 code, test or run; its numbers are the executor's choices within the specification, not yet reviewed by Peter. The pilot host is yixin per the specification unless Peter approves this cloud machine. Verification: `json.load` of the plan; no tests exist yet. |
 | Helium ionization EOS with tests (limits, energy counted once); M17 modules imported unchanged | `[ ]` | |
 | Halo potential (none, acting, no-gravity control) and starting-profile family, with tests; host off reproduces M17 | `[ ]` | |
 | Pilot runs, each host setting at three resolutions (class R, yixin); score by the frozen rule | `[ ]` | |
