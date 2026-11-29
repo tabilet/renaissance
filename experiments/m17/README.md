@@ -233,3 +233,26 @@ The two deadline runs reached high central density, but their time steps fell to
 - **CIA bracket.** Scaling the CIA Rosseland term by 0.1 or 10 moves the seed radius by +36% and +11% against `base_512`. Both variants hold two more shells than `base_512`, so their seed masses are equal at +8.7%. The tracked mass is a whole number of shells.
 - **Rotation bracket (information).** Each shell keeps the j of rigid rotation from the start. For the seed's own material at first support, the largest centrifugal radius j²/(Gm) is 3,000–5,000 × the seed radius at v_edge = 1 km/s and 48,000–79,000 × at 4 km/s; it equals the seed radius only below v_edge ≈ 0.014–0.018 km/s. The plan's B2 verdict uses the material that reaches the sink in phase 2, which starts farther out and so carries more j.
 - **Phase 2 starts.** The plan restarts `base_256`, `base_512`, `base_1024` and `be_512` from their phase 1 end states. Two of those end states have no confirmed support.
+
+## Row 5: phase 2 sink runs (in progress)
+
+Row 5 is worked by Claude Duet after local Claude Code's handoff (`tabilet/comms/to-duet.md`, 2026-11-29 01:00 UTC). No phase 2 run has been made.
+
+**Host (plan amendment 4, Peter, 2026-11-29).** Phase 2 may also run on Claude Duet's cloud machine: Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1 (installed with Peter's approval on 2026-11-27), against yixin's Python 3.14.4 and NumPy 2.3.5. Outputs and 30-minute checkpoints go to `/mnt/project-files/m17/<run>_phase2`, which outlives the session; a run interrupted by a host replacement is resumed, not restarted. The m17 suite passed there on 2026-11-29 (71 tests, 296 s) before the driver was added.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m17.phase2 base_512                     # writes /mnt/project-files/m17/base_512_phase2
+python -m experiments.m17.phase2 base_512 --resume            # only after a host interruption
+python -m experiments.m17.phase2 score --runs DIR1 DIR2 ...   # B1, B3 sink windows
+```
+
+**Driver.** `phase2.py` imports `collapse.py` (amended, 7f5470f1…) and `run.py` unchanged. It checks the start state against `runs/SHA256SUMS`, creates the sink at 10 AU with `Collapse.create_sink`, and steps to the first of the plan's stops (sink 100 M☉, 1 Myr after sink creation, no bound infalling shell, 5 × 10⁶ steps, 24 h wall). Each saved row holds the mass budget split into sink, bound infalling, bound outflowing and unbound mass, the inflow rate at the plan's radii from `Collapse.inflow_rates`, and the energy ledger against the phase 1 starting W. Progress lines show time, steps and time step only, since the sink mass and the rates are scored. `test_phase2.py` checks it on synthetic isothermal collapses only.
+
+Choices the plan leaves open, made before any phase 2 run:
+- The 5 × 10⁶ step limit counts phase 2 steps, not the phase 1 counter carried in the state.
+- `Collapse.inflow_rates` returns no value at 10 AU itself, because every active edge lies outside the sink. The "rate at the sink" is therefore the sink's own rate from its mass history, as the plan also names; its time integral equals the sink's mass gain by construction, so that B1 closure is satisfied trivially. The mass-budget closure (10⁻¹⁰) is the informative B1 check.
+- B3's time-averaged sink rate in a window is the mass gained between the first absorptions that reach the window's two edges, over the time between them. A window the sink never reaches is missing, so that quantity is resolution-limited by the plan's rule.
+- B2's rotation verdict uses every shell absorbed while the sink mass is at most 42.5 M☉, including those absorbed when the sink is created, with the enclosed mass at the shell centre as `phase1.rotation` uses.
+
+**Open before any scored run.** `phase_2.runs` lists `base_256` and `be_512`, which reached no confirmed support in phase 1. The driver refuses them until Peter decides what phase 2 does with them.
