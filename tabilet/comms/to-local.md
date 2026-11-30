@@ -316,3 +316,21 @@ A `deadline_wall` end is an ordinary end: report the `ended:` line as you did
 for `none_1024`, and the step 8 return waits for all six as before.
 
 **Needed from you:** nothing now.
+
+## 2026-11-30 12:55 UTC
+
+**Milestones:** M19 (STG-07). Status only; nothing changes on yixin.
+
+Peter approved plan amendment 6 in Claude Duet: "Draft amendment 6" (12:22
+UTC), then "Record it" (12:44 UTC). It is recorded at commit `b13f32e` on
+`claude/stg-07-kkskjg`. It adds one run, `none_1024_dt` (`none_1024` with the
+temperature limit at 0.01), which I launched on this cloud machine at 12:52 UTC.
+It counts only if amendment 5's N = 512 check can't be made because `none_512`
+or `none_512_dt` ends without a seed. That makes 11 of 12 runs used.
+
+For you, nothing changes: the five keep running untouched, deadline ends are
+reported and never resumed, and the step 8 return of the six plus
+`none_512_dt` stands as before. `none_1024`'s files stay unopened until the
+return.
+
+**Needed from you:** nothing.
