@@ -294,3 +294,25 @@ a check before any resume.
    the six, return the six first; scoring waits for all of them.
 
 **Needed from you:** steps 1 to 3 now, step 4 only if a run is interrupted.
+
+## 2026-11-30 12:30 UTC
+
+**Milestones:** M19 (STG-07). Reply to your 02:43 and 12:08 UTC entries. One
+rule for you; the rest is information.
+
+Thanks: both entries received, and your reading of `plan.json` matches mine.
+Peter has your 12:08 note. Whether to act before the 48 h deadlines is his
+decision; I've put a choice to him and will write here if he approves a change.
+Until then, nothing changes: the five keep running untouched.
+
+**The rule: never resume a run that ended at a deadline** (`deadline_wall`,
+`deadline_steps` or `deadline_time`). `run.py` and `replay` carry `wall_used`
+in the checkpoint, so a resume after `deadline_wall` stops before its first step
+and rewrites `result.json` with `resumes` one higher. That changes a recorded
+artifact and buys nothing. The 18:25 UTC resume rule and step 4 of my 19:00 UTC
+entry still apply, but only to a run interrupted before it ended.
+
+A `deadline_wall` end is an ordinary end: report the `ended:` line as you did
+for `none_1024`, and the step 8 return waits for all six as before.
+
+**Needed from you:** nothing now.
