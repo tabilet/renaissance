@@ -162,6 +162,28 @@ Amendment 2 replaced the estimate with a cited fit before any pilot run.
    R4 (the halo's shifted energy zero in the binding diagnostic, not used in
    M19's scoring) are for M20's plan; R5 (S06's MESA history reader) is for
    S08's. Set before any pilot ended or was scored.
+6. **Time-step fallback at N = 1024 (2026-11-30, Peter).** From progress
+   lines only, `none_512`, `control_512`, `acting_512`, `acting_1024` and
+   `none_512_dt` stayed near 10²¹ cm⁻³ for about 16 h, as M17's `base_256`
+   did, and may end at the 48 h wall limit with no seed. If `none_512` or
+   `none_512_dt` does, amendment 5's check is not evaluable and fails every
+   setting for a reason unrelated to the time step. One extra run,
+   `none_1024_dt`, is `none_1024` with the limit at 0.01
+   ([fallback.py](fallback.py), replay.py's loop with the base as a parameter;
+   `replay.py` is not edited, since `none_512_dt`'s result records its hash).
+   The N = 512 check decides whenever it is evaluable, pass or fail, and
+   `none_1024_dt` is then reported only. Only when the N = 512 check is not
+   evaluable does `none_1024` against `none_1024_dt` decide, by the same rule
+   (both qualify with a seed; mass and radius each within 0.1 relative);
+   otherwise every setting fails "seed not time-step converged at N = 1024",
+   and if neither pair is evaluable, "time-step check not evaluable at
+   N = 512 or N = 1024". `none_1024` ran on yixin and `none_1024_dt` runs on
+   the cloud machine, so the pair also differs by host; any difference counts
+   against convergence, so this can only make the check harder to pass. It
+   uses one spare run (11 of 12). `checks.py score` takes
+   `--timestep-fallback BASE_1024_DIR STRICT_1024_DIR`. Set before
+   `none_1024_dt` started and before any seed was read; `none_1024` had ended
+   and its seed was on yixin, unread.
 
 ## Reproduction
 

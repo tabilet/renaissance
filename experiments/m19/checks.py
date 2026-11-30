@@ -1,8 +1,10 @@
 """M19 plan amendment 5's checks (R2, R3 and R6 of the Dots review), all read-only, and the
-scoring that adds R1's time-step condition to run.score's frozen rule.
+scoring that adds R1's time-step condition to run.score's frozen rule, with amendment 6's
+N = 1024 fallback when the N = 512 check is not evaluable.
 
     python -m experiments.m19.checks resume none_1024 --out DIR     # before any --resume
-    python -m experiments.m19.checks score --runs DIR1 ... DIR9 --timestep BASE_DIR STRICT_DIR
+    python -m experiments.m19.checks score --runs DIR1 ... DIR9 --timestep BASE_DIR STRICT_DIR \
+        [--timestep-fallback BASE_1024_DIR STRICT_1024_DIR]
 
 resume exits 0 when the checkpoint may be continued and 1 otherwise; it reads the files
 and changes none of them. score validates every record first and scores nothing, exit 2,
@@ -18,7 +20,7 @@ import sys
 
 import numpy as np
 
-from experiments.m19 import collapse as cl, replay as rp, run as rn
+from experiments.m19 import collapse as cl, fallback as fb, replay as rp, run as rn
 
 TIMESTEP_TOLERANCE = .1          # amendment 5: seed mass and radius, relative
 SEED_KEYS = ("mass_msun", "radius_cm", "rho_c", "T_c", "support_time_s")
@@ -28,6 +30,8 @@ def expected(name):
     """(setting, N, temperature limit) of a named run."""
     if name == rp.NAME:
         return rn.RUNS[rp.BASE]["setting"], rn.RUNS[rp.BASE]["N"], rp.STRICT_T_CHANGE
+    if name == fb.NAME:
+        return rn.RUNS[fb.BASE]["setting"], rn.RUNS[fb.BASE]["N"], fb.STRICT_T_CHANGE
     if name not in rn.RUNS:
         raise KeyError(f"unknown run {name!r}")
     return rn.RUNS[name]["setting"], rn.RUNS[name]["N"], cl.Numerics().max_fractional_T_change
@@ -118,7 +122,7 @@ def check_record(record, out=None):
         p.append(f"{name}: host {(record.get('host') or {}).get('setting')!r} does not match its name")
     if record.get("code") != rn.code_hashes():
         p.append(f"{name}: code hashes differ from the frozen code")
-    if name == rp.NAME and (record.get("numerics") or {}).get("max_fractional_T_change") != limit:
+    if name in (rp.NAME, fb.NAME) and (record.get("numerics") or {}).get("max_fractional_T_change") != limit:
         p.append(f"{name}: temperature limit is not {limit}")
     if out is not None:
         try:
@@ -171,25 +175,41 @@ def validate(records, outs=None):
 
 
 # --- R1: the time-step condition ------------------------------------------------------------
-def timestep_check(base, strict):
-    """Amendment 5 time_step_check: none_512 against none_512_dt."""
-    out = dict(tolerance=TIMESTEP_TOLERANCE, step_temperature=(strict or {}).get("step_temperature"))
+def timestep_check(base, strict, n=512):
+    """Amendment 5 time_step_check: none_512 against none_512_dt (n = 1024: amendment 6's
+    none_1024 against none_1024_dt, by the same rule)."""
+    out = dict(N=n, tolerance=TIMESTEP_TOLERANCE, step_temperature=(strict or {}).get("step_temperature"))
     ok = all(r is not None and r.get("qualifies") and r.get("seed") is not None for r in (base, strict))
     if not ok:
         out.update(evaluable=False, converged=False,
-                   failed_condition="time-step check not evaluable at N = 512")
+                   failed_condition=f"time-step check not evaluable at N = {n}")
         return out
     diffs = {q: rn._rel(strict["seed"][q], base["seed"][q]) for q in ("mass_msun", "radius_cm")}
     conv = all(d <= TIMESTEP_TOLERANCE for d in diffs.values())
     out.update(evaluable=True, converged=conv, relative_difference=diffs,
-               failed_condition=None if conv else "seed not time-step converged at N = 512")
+               failed_condition=None if conv else f"seed not time-step converged at N = {n}")
     return out
 
 
-def score(records, base, strict):
-    """run.score's frozen rule, then amendment 5's time-step condition on every setting."""
+def timestep(base, strict, fb_base=None, fb_strict=None):
+    """Amendment 6: the N = 512 check decides whenever it is evaluable, converged or not, and the
+    N = 1024 pair is then reported only. Only when it is not evaluable does the N = 1024 pair
+    decide, by the same rule; if neither is evaluable, the condition names both."""
+    primary = timestep_check(base, strict)
+    given = fb_base is not None or fb_strict is not None
+    fallback = timestep_check(fb_base, fb_strict, n=1024) if given else None
+    if primary["evaluable"] or fallback is None:
+        return dict(primary, decided_by="N = 512", fallback_reported_only=fallback)
+    if fallback["evaluable"]:
+        return dict(fallback, decided_by="N = 1024", primary=primary)
+    return dict(fallback, decided_by=None, primary=primary,
+                failed_condition="time-step check not evaluable at N = 512 or N = 1024")
+
+
+def score(records, base, strict, fb_base=None, fb_strict=None):
+    """run.score's frozen rule, then the time-step condition (amendments 5 and 6) on every setting."""
     out = rn.score(records)
-    ts = timestep_check(base, strict)
+    ts = timestep(base, strict, fb_base, fb_strict)
     out["time_step"] = ts
     for s in rn.SETTINGS:
         if ts["failed_condition"]:
@@ -212,6 +232,7 @@ def main(argv=None):
     s = sub.add_parser("score")
     s.add_argument("--runs", nargs="+", required=True)
     s.add_argument("--timestep", nargs=2, metavar=("BASE_DIR", "STRICT_DIR"), required=True)
+    s.add_argument("--timestep-fallback", nargs=2, metavar=("BASE_DIR", "STRICT_DIR"))
     a = ap.parse_args(argv)
     if a.cmd == "resume":
         problems = check_resume(a.run, a.out)
@@ -226,10 +247,18 @@ def main(argv=None):
     if strict.get("run") != rp.NAME:
         problems.append(f"the time-step strict run must be {rp.NAME}")
     problems += check_record(strict, a.timestep[1])
+    fb_base = fb_strict = None
+    if a.timestep_fallback:
+        fb_base, fb_strict = (_load(d) for d in a.timestep_fallback)
+        if fb_base.get("run") != fb.BASE or os.path.realpath(a.timestep_fallback[0]) not in map(os.path.realpath, by_dir):
+            problems.append(f"the fallback time-step base must be {fb.BASE}'s directory among --runs")
+        if fb_strict.get("run") != fb.NAME:
+            problems.append(f"the fallback time-step strict run must be {fb.NAME}")
+        problems += check_record(fb_strict, a.timestep_fallback[1])
     if problems:
         print("invalid evidence; nothing scored:\n"+"\n".join(problems), file=sys.stderr)
         return 2
-    json.dump(score(records, base, strict), sys.stdout, indent=1)
+    json.dump(score(records, base, strict, fb_base, fb_strict), sys.stdout, indent=1)
     print()
     return 0
 

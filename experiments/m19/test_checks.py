@@ -228,5 +228,51 @@ class TimeStep(unittest.TestCase):
         self.assertFalse(sc["control"]["fit_for_m20"])
 
 
+class Fallback(unittest.TestCase):
+    """Amendment 6: N = 512 decides whenever evaluable; N = 1024 decides only when it is not."""
+
+    def records(self):
+        return [synthetic(f"{s}_{n}") for s in rn.SETTINGS for n in rn.RESOLUTIONS]
+
+    def test_primary_decides_when_evaluable(self):
+        ts = ck.timestep(synthetic("none_512"), synthetic("none_512_dt", .06, 4.5e11),     # 512 fails
+                         synthetic("none_1024"), synthetic("none_1024_dt"))                # 1024 would pass
+        self.assertEqual(ts["decided_by"], "N = 512")
+        self.assertEqual(ts["failed_condition"], "seed not time-step converged at N = 512")
+        self.assertTrue(ts["fallback_reported_only"]["converged"])
+        ts = ck.timestep(synthetic("none_512"), synthetic("none_512_dt"),
+                         synthetic("none_1024"), synthetic("none_1024_dt", .06, 4.5e11))
+        self.assertEqual((ts["decided_by"], ts["failed_condition"]), ("N = 512", None))
+
+    def test_fallback_decides_when_primary_not_evaluable(self):
+        for base, strict in ((synthetic("none_512", seed=False), synthetic("none_512_dt")),
+                             (synthetic("none_512"), synthetic("none_512_dt", seed=False)),
+                             (synthetic("none_512", qualifies=False), synthetic("none_512_dt"))):
+            ts = ck.timestep(base, strict, synthetic("none_1024"), synthetic("none_1024_dt", .065, 4.3e11))
+            self.assertEqual((ts["decided_by"], ts["N"], ts["failed_condition"]), ("N = 1024", 1024, None))
+            self.assertFalse(ts["primary"]["evaluable"])
+            sc = ck.score(self.records(), base, strict, synthetic("none_1024"), synthetic("none_1024_dt"))
+            self.assertTrue(all(sc[s]["fit_for_m20"] for s in rn.SETTINGS))
+            ts = ck.timestep(base, strict, synthetic("none_1024"), synthetic("none_1024_dt", .06, 4.5e11))
+            self.assertEqual(ts["failed_condition"], "seed not time-step converged at N = 1024")
+
+    def test_neither_evaluable(self):
+        ts = ck.timestep(synthetic("none_512", seed=False), synthetic("none_512_dt"),
+                         synthetic("none_1024"), synthetic("none_1024_dt", seed=False))
+        self.assertIsNone(ts["decided_by"])
+        self.assertEqual(ts["failed_condition"], "time-step check not evaluable at N = 512 or N = 1024")
+        sc = ck.score(self.records(), synthetic("none_512", seed=False), synthetic("none_512_dt"),
+                      synthetic("none_1024"), None)
+        self.assertIn("time-step check not evaluable at N = 512 or N = 1024", sc["none"]["failed_conditions"])
+
+    def test_without_fallback_is_amendment_5(self):
+        ts = ck.timestep(synthetic("none_512", seed=False), synthetic("none_512_dt"))
+        self.assertEqual(ts["failed_condition"], "time-step check not evaluable at N = 512")
+        self.assertIsNone(ts["fallback_reported_only"])
+
+    def test_expected(self):
+        self.assertEqual(ck.expected("none_1024_dt"), ("none", 1024, .01))
+
+
 if __name__ == "__main__":
     unittest.main()
