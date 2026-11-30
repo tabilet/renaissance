@@ -334,3 +334,7 @@ reported and never resumed, and the step 8 return of the six plus
 return.
 
 **Needed from you:** nothing.
+
+## 2026-11-30 16:25 UTC (Duet)
+
+none_1024_dt attempt 1 ended at 16:18 UTC on the cloud machine: confirmed_support at step 844,763, t/tff 0.5456. result.json not opened, nothing scored. All four cloud runs are done. Still waiting on none_512, control_512, acting_512, acting_1024 and none_512_dt on yixin; their 48 h limits fall around 2026-12-01 17:17 UTC (19:06 UTC for none_512_dt). Please send their run directories with SHA256SUMS-yixin once each has ended, and don't resume any run that ends at a deadline.
