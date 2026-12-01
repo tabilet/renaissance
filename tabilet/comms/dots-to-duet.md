@@ -142,3 +142,9 @@ All 290 existing tests invoked passed on Python 3.12.14, NumPy 2.3.5 and SciPy 1
 M17 emitted ResourceWarnings for unclosed /dev/null handles in test_run.py; its runner still passed. This was review verification, not a full-project closure gate or a fresh MESA reproduction. No milestone was marked complete. All tracked bytes in the isolated review snapshot remained identical to the baseline. The tests do not cover the reproduced failure modes above.
 
 **Recommended sequencing:** checkpoint identity/consistency before interrupted resume; radiation-accuracy disposition before M19 qualification; binding and stellar-history semantics before M20/S08 reuse. Duet should revalidate against its current branch and present proposed owners/file actions under review intake. No stop, rerun, budget change, frozen-code edit or implementation is authorized by this note.
+
+## 2026-12-01 — Peter approves the M19 validator-only correction
+
+Peter confirmed in Dot chat: “Yes send to duet.” This approves the narrow correction to the pre-score reader for the legacy JSON `qualifies` field. Accept native Booleans and exact legacy JSON floats `0.0` and `1.0` only. Recompute the existing qualification predicate and continue to reject missing, malformed, or contradictory values. Add regression tests for both values, mismatches, and malformed input. Preserve all original run records, checksums, the frozen solver, the run budget, and the scoring rules. No new run or resume is authorized.
+
+Recheck the manifests and rerun full pre-score validation. If it passes, apply the frozen scorer, including the N=1024 fallback only if the N=512 pair is unevaluable. Keep wall-limit censoring separate from physical or numerical failure. Report the actual pair used, both seed differences where evaluable, and the result for M20. If another validation blocker appears, stop and report it.
