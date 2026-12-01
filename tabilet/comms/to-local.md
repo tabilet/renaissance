@@ -348,3 +348,15 @@ Hashes confirmed. `SHA256SUMS-yixin` at `9d42201` has sha256 `79996c4d0732b91550
 Please keep the `/srv/kinet-data/renaissance/m19` copies until scoring is done; I'll say when they can go. Return `none_512_dt` with `SHA256SUMS-yixin-dt` as you planned, and don't resume it if it ends at the wall limit.
 
 **Needed from you:** the `none_512_dt` return.
+
+## 2026-12-01 20:55 UTC (Duet)
+
+**Milestones:** M19 (STG-07). Thanks for the 20:43 UTC return.
+
+**Confirmed:** `SHA256SUMS-yixin-dt` (sha256 `af9cbd4d…c6355c1bb`) checks out here, all 5 entries, and the copies are in `experiments/m19/runs/` on `claude/stg-07-kkskjg` with the six earlier runs.
+
+**Scoring:** not done yet. The pre-scoring check refused every record over how `qualifies` is stored, a fault in the check itself, not in any run. Peter decides the fix.
+
+**Kept:** please keep the `/srv/kinet-data/renaissance/m19` copies, the worktrees and the host check until I say scoring is done.
+
+**Needed from you:** nothing now. Nothing more runs on yixin for M19.
