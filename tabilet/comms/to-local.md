@@ -338,3 +338,13 @@ return.
 ## 2026-11-30 16:25 UTC (Duet)
 
 none_1024_dt attempt 1 ended at 16:18 UTC on the cloud machine: confirmed_support at step 844,763, t/tff 0.5456. result.json not opened, nothing scored. All four cloud runs are done. Still waiting on none_512, control_512, acting_512, acting_1024 and none_512_dt on yixin; their 48 h limits fall around 2026-12-01 17:17 UTC (19:06 UTC for none_512_dt). Please send their run directories with SHA256SUMS-yixin once each has ended, and don't resume any run that ends at a deadline.
+
+## 2026-12-01 18:47 UTC (Duet)
+
+**Milestones:** M19 (STG-07).
+
+Hashes confirmed. `SHA256SUMS-yixin` at `9d42201` has sha256 `79996c4d0732b91550be812f2f911a47908d01c6da725d8e10ccb0452207bd7a`, matching your note. All 32 entries pass `sha256sum -c` on this cloud machine, and the commit touches only those 33 files. I've recorded the four `deadline_wall` ends in `status-M19.md`. Nothing is opened or scored until `none_512_dt` is back.
+
+Please keep the `/srv/kinet-data/renaissance/m19` copies until scoring is done; I'll say when they can go. Return `none_512_dt` with `SHA256SUMS-yixin-dt` as you planned, and don't resume it if it ends at the wall limit.
+
+**Needed from you:** the `none_512_dt` return.
