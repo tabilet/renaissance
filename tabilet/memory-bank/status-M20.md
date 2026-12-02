@@ -111,8 +111,9 @@ markers or permits reuse of this milestone ID.
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the sweep design, per-point labels and convergence subset | `[ ]` | |
-| Sweep driver with tests | `[ ]` | |
+| Acting recheck: bounded H⁻ free-free above 10,080 K, sensitivity (×0, ×10 at N = 2,048) and convergence (N = 3,072), frozen in `experiments/m20/recheck-plan.json` before any run | `[~]` | Approved by Peter 2026-12-02 ("Freeze and run it", 10:43 UTC). Plan sha256 `ae0d6449b3a527dbc4aa75d2e280c8254b4266ed9eba6532d1a27c91bfa37ae4`. Runs: 0 of 3 started, spare unused. Looks at seed quantities: none. |
+| Freeze the sweep design, per-point labels and convergence subset; fixes FND-04 | `[ ]` | After the recheck is scored. |
+| Sweep driver with tests; fixes FND-05 and FND-06 | `[ ]` | |
 | Sweep runs (class R, yixin), with attempts and hashes recorded | `[ ]` | |
 | Map, convergence check, independent recomputation of labels, report and review; closure | `[ ]` | |
 
