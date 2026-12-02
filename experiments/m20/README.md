@@ -39,7 +39,7 @@ python -m unittest discover -s experiments/m20
 python -m experiments.m20.recheck run acting_2048_x0 --out /mnt/project-files/m20/acting_2048_x0
 python -m experiments.m20.recheck run acting_2048_x10 --out /mnt/project-files/m20/acting_2048_x10
 python -m experiments.m20.recheck run acting_3072 --out /mnt/project-files/m20/acting_3072
-python -m experiments.m20.recheck score --runs /mnt/project-files/m20 --write experiments/m20/recheck-score.json
+python -m experiments.m20.checks score --runs /mnt/project-files/m20 --write experiments/m20/recheck-score.json   # amendment 1
 ```
 
 Tests ([test_recheck.py](test_recheck.py)) check that at s = 1 the opacities, Rosseland columns,
@@ -48,6 +48,20 @@ matches M19's `run.run` bit for bit; that M20's code reproduces M19's recorded `
 labels from its saved final state; that the bounds change only the term above 10,080 K, by the
 right factor; the resume and refusal paths; and the scoring rule on synthetic records. They are
 code checks, not physical evidence.
+
+### Amendment 1: validation before scoring
+
+Recorded 2026-12-02 on Peter's "Record it now" (11:30 UTC), before any recheck run ended, from the
+Dots review of 2026-12-02 ([dots-to-duet.md](../../tabilet/comms/dots-to-duet.md), a3e1f8c). It is in
+[recheck-amendments.json](recheck-amendments.json), since the plan file's hash is bound into the
+running runs. Scoring goes through [checks.py](checks.py), which refuses to score when any record
+fails: a strictly read `qualifies` that must equal the recomputed predicate, consistent reasons and
+seeds, files matching a `SHA256SUMS` written beside the run directories when the runs end, seeds
+and model-limited labels recomputed exactly from the saved state and tracker, and M19's
+`acting_2048` verified and required to qualify. It also fixes the claim wording: the bounds are an
+imposed stress test, a pass waives rule (d) only conditionally beside M19's label, N = 2,048 against
+3,072 is agreement of two resolutions, and a deadline end is censored. Tests:
+[test_checks.py](test_checks.py).
 
 ### The `acting_1024` stall (from M19's saved records)
 
