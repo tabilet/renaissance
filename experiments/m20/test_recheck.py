@@ -282,6 +282,19 @@ class Score(unittest.TestCase):
                 rc.score(d, central=dict(self.CENTRAL))
 
 
+class Stall(unittest.TestCase):
+    def test_acting_1024_from_saved_records(self):
+        from experiments.m20 import stall
+        a, b = (stall.windows(r) for r in stall.RUNS)
+        self.assertEqual(a["reason"], "deadline_wall")
+        self.assertEqual([round(x["max_crossings"], 3) for x in a["windows"]], [.956, .577])
+        self.assertEqual(a["windows"][-1]["last_step"], 1_000_000)
+        self.assertFalse(a["last_support_test"]["qualifies"])
+        self.assertGreater(a["last_support_test"]["inner_max_mach"], .25)
+        self.assertEqual(b["reason"], "confirmed_support")
+        self.assertEqual(len(b["windows"]), 1)
+
+
 class Plan(unittest.TestCase):
     def test_plan_matches_code(self):
         with open(rc.PLAN) as fh:

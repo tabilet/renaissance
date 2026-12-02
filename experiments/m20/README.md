@@ -48,3 +48,24 @@ matches M19's `run.run` bit for bit; that M20's code reproduces M19's recorded `
 labels from its saved final state; that the bounds change only the term above 10,080 K, by the
 right factor; the resume and refusal paths; and the scoring rule on synthetic records. They are
 code checks, not physical evidence.
+
+### The `acting_1024` stall (from M19's saved records)
+
+`python -m experiments.m20.stall` reads M19's `acting_1024` and `acting_2048` history, result and
+tracker files; no run is involved. Measured from those records:
+
+- `acting_1024` reached the same central state as `acting_2048` (log n_c ≈ 21.6, T_c ≈ 1.1–1.2 ×
+  10⁵ K) after 7.7 hours of wall time, with no failed step.
+- The support test then qualified in two windows. The first lasted 0.65 days of model time and
+  reached 0.956 of the one sound-crossing time that confirmation needs before it broke, at step
+  907,000; the second reached 0.577. After step 1,000,000 (10.9 hours) it never qualified again in
+  the remaining 37 hours.
+- At the end the test's core is 1.7 × 10¹² cm across 463 shells, and its inner Mach number is 0.56
+  against the 0.25 limit, so the inner gas was still moving too fast to count as supported.
+- `acting_2048` confirmed in its only window.
+
+So the stall is a near miss of the support confirmation, not a numerical failure. The records do
+not show which test ended the first window: the history keeps a row every 1,000 steps and the
+tracker keeps only its last test. Since `acting` confirmation sits near that margin, `acting_3072`
+may also end without a seed, which would leave the recheck's convergence check not evaluable. The
+stall stays unresolved, as the plan says; this note proposes no change.
