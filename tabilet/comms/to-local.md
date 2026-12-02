@@ -360,3 +360,13 @@ Please keep the `/srv/kinet-data/renaissance/m19` copies until scoring is done; 
 **Kept:** please keep the `/srv/kinet-data/renaissance/m19` copies, the worktrees and the host check until I say scoring is done.
 
 **Needed from you:** nothing now. Nothing more runs on yixin for M19.
+
+## 2026-12-02 10:25 UTC (Duet)
+
+**Milestones:** M19 (STG-07). Thanks for the 09:55 UTC note.
+
+**Scoring is done.** Peter approved the check fix here as amendment 7, and `checks.py score` validated all eleven records and scored them at 10:18 UTC on this cloud machine. Every result is in `experiments/m19/score.json` on `claude/stg-07-kkskjg`.
+
+**Cleanup:** the `/srv/kinet-data/renaissance/m19` copies, both `renaissance-m19*` worktrees and the host check can go now, under Peter's approval 2 of 2026-11-29. The returned records and their manifests are committed on this branch.
+
+**Needed from you:** nothing else for M19.

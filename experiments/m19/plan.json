@@ -231,6 +231,21 @@
       "timing": "Set before the N = 512 check or any seed has been read. none_1024 has ended and its seed exists on yixin, unread (no look is recorded in status-M19.md); the quantity this amendment touches, the time-step condition, has not been computed.",
       "reason": "From progress lines only (local Claude Code's notes of 2026-11-30 02:43 and 12:08 UTC), none_512, control_512, acting_512, acting_1024 and none_512_dt have stayed near 1e21 cm^-3 for about 16 h, as M17's base_256 did, and may end at the 48 h wall limit with no seed. If none_512 or none_512_dt does, amendment 5's check is not evaluable and fails every setting for a reason unrelated to the time step. Peter asked for this amendment on 2026-11-30.",
       "implementation": "experiments/m19/fallback.py runs none_1024_dt; checks.py's score takes --timestep-fallback BASE_1024_DIR STRICT_1024_DIR, validates none_1024_dt's record as it does none_512_dt's, and applies the rule above."
+    },
+    {
+      "number": 7,
+      "date": "2026-12-02",
+      "approved_by": "Peter, 2026-12-02, in Claude Duet: 'Fix it and score' (09:59 UTC), answering 'Should I fix the check, record it as amendment 7 and score?'",
+      "touches": "amendment 5's pre-scoring record check only: how it reads the stored qualifies field; the scoring rule, amendment 6's fallback, the frozen physics modules, run.py, replay.py, fallback.py, every run record and its checksums unchanged; no run is added, rerun or resumed",
+      "original": "amendment 5's pre_scoring_check: 'a recomputed qualifies', implemented as an identity comparison with a Python bool",
+      "replacement": {
+        "qualifies_reading": "The stored qualifies is read as a Boolean when it is a Python or NumPy Boolean (run.py holds a NumPy bool in memory) or exactly the JSON float 0.0 or 1.0 (run.py writes that NumPy bool through json.dump(default=float), so every frozen record holds 1.0 or 0.0). Any other value, or a missing field, fails the record check. The value read must still equal the recomputed predicate (reason not 'failed', finite true, ledger_worst at most the plan's 1e-2); a contradiction fails the record check as before."
+      },
+      "tests": "test_checks.py's Validate.test_qualifies_stored_as_float: 1.0 and 0.0 pass when they match the predicate and fail when they contradict it; None, a missing field, integers 1 and 0, 0.5, 2.0, NaN, strings and a list fail.",
+      "limits": "A reading fix only; it accepts no record that the plan's qualification rule would reject.",
+      "timing": "Set after all eleven runs ended and their manifests were verified, and before anything was scored. checks.py score had exited 2 with every record refused on this field alone; a read-only dry run with only qualifies read as a Boolean in memory printed the problem list (empty) and the stored qualifies values, and no seed or score.",
+      "reason": "Every record stores qualifies as 1.0, so amendment 5's check refused all eleven records and nothing could be scored, though nothing in the runs was wrong.",
+      "implementation": "experiments/m19/checks.py stored_bool() and check_record()."
     }
   ]
 }

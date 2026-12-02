@@ -191,6 +191,29 @@ class Validate(unittest.TestCase):
         r[0]["reason"] = "failed"
         self.assertTrue(any("qualifies" in x for x in ck.validate(r, self.dirs)))
 
+    def test_qualifies_stored_as_float(self):
+        """Amendment 7: run.py stores qualifies as 1.0 or 0.0; each passes when it matches reason,
+        finite and ledger_worst and fails when it contradicts them; nothing else is accepted."""
+        r = self.recs()
+        assert all(x["qualifies"] is True for x in r)
+        for x in r:
+            x["qualifies"] = 1.0
+        self.assertEqual(ck.validate(r, self.dirs), [])
+        r[0]["reason"] = "failed"
+        self.assertTrue(any("qualifies does not match" in x for x in ck.validate(r, self.dirs)))
+        r[0]["qualifies"] = 0.0
+        self.assertEqual(ck.validate(r, self.dirs), [])
+        r[0]["reason"] = "confirmed_support"
+        self.assertTrue(any("qualifies does not match" in x for x in ck.validate(r, self.dirs)))
+        for bad in (None, "missing", 1, 0, 0.5, 2.0, float("nan"), "true", "1.0", [1.0]):
+            r = self.recs()
+            if bad == "missing":
+                del r[0]["qualifies"]
+            else:
+                r[0]["qualifies"] = bad
+            p = ck.validate(r, self.dirs)
+            self.assertTrue(any("qualifies is not a Boolean" in x for x in p), (bad, p))
+
 
 def synthetic(name, mass=.06, radius=4e11, seed=True, qualifies=True):
     s = dict(mass_msun=mass, radius_cm=radius, T_c=1e5, support_time_s=1e13,

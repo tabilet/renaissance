@@ -107,6 +107,17 @@ def _finite_number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
+def stored_bool(x):
+    """Amendment 7: the Boolean a record stores, or None when it stores none. run.py holds a NumPy
+    bool and writes it through json.dump(default=float), so a frozen record holds 1.0 or 0.0; a
+    Python or NumPy Boolean and exactly those two floats are accepted, anything else is not."""
+    if isinstance(x, (bool, np.bool_)):
+        return bool(x)
+    if type(x) is float and x in (0.0, 1.0):
+        return x == 1.0
+    return None
+
+
 def check_record(record, out=None):
     """Problems with one pilot or replay record (and its final_state.npz when out is given)."""
     name = record.get("run")
@@ -139,9 +150,12 @@ def check_record(record, out=None):
     worst = record.get("ledger_worst")
     if not _finite_number(worst):
         p.append(f"{name}: ledger_worst is not a finite number")
-    elif record.get("qualifies") is not (record.get("reason") != "failed" and record.get("finite") is True
-                                         and worst <= rn.LEDGER):
-        p.append(f"{name}: qualifies does not match reason, finite and ledger_worst")
+    else:
+        q = stored_bool(record.get("qualifies"))
+        if q is None:
+            p.append(f"{name}: qualifies is not a Boolean or the JSON float 0.0 or 1.0")
+        elif q is not bool(record.get("reason") != "failed" and record.get("finite") is True and worst <= rn.LEDGER):
+            p.append(f"{name}: qualifies does not match reason, finite and ledger_worst")
     for key in ("steps", "t_s"):
         if not _finite_number(record.get(key)):
             p.append(f"{name}: {key} is not a finite number")

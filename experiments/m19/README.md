@@ -184,6 +184,17 @@ Amendment 2 replaced the estimate with a cited fit before any pilot run.
    `--timestep-fallback BASE_1024_DIR STRICT_1024_DIR`. Set before
    `none_1024_dt` started and before any seed was read; `none_1024` had ended
    and its seed was on yixin, unread.
+7. **Reading `qualifies` (2026-12-02, Peter).** All eleven runs ended and
+   their manifests checked, but `checks.py score` refused every record:
+   `run.py` stores `qualifies` as 1.0 or 0.0 (a NumPy bool through
+   `json.dump(default=float)`), and amendment 5's check compared it by
+   identity with a Python bool. The check now reads a Python or NumPy Boolean
+   or exactly 1.0 or 0.0 as that Boolean, rejects anything else or a missing field, and
+   still requires it to match the recomputed predicate (not failed, finite,
+   ledger within 1e-2). Nothing else changes: no scoring rule, run, record,
+   checksum or frozen file. Set before anything was scored; a read-only dry
+   run with only this field read as a Boolean showed no other problem and
+   read no seed.
 
 ## Reproduction
 
