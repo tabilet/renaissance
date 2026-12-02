@@ -111,7 +111,7 @@ markers or permits reuse of this milestone ID.
 
 | Item | State | Evidence |
 |---|---|---|
-| Acting recheck: bounded H⁻ free-free above 10,080 K, sensitivity (×0, ×10 at N = 2,048) and convergence (N = 3,072), frozen in `experiments/m20/recheck-plan.json` before any run | `[~]` | Approved by Peter 2026-12-02 ("Freeze and run it", 10:43 UTC). Plan sha256 `ae0d6449b3a527dbc4aa75d2e280c8254b4266ed9eba6532d1a27c91bfa37ae4`. Runs: 0 of 3 started, spare unused. Looks at seed quantities: none. |
+| Acting recheck: bounded H⁻ free-free above 10,080 K, sensitivity (×0, ×10 at N = 2,048) and convergence (N = 3,072), frozen in `experiments/m20/recheck-plan.json` before any run | `[~]` | Approved by Peter 2026-12-02 ("Freeze and run it", 10:43 UTC). Plan sha256 `ae0d6449b3a527dbc4aa75d2e280c8254b4266ed9eba6532d1a27c91bfa37ae4`. Code and 25 tests at e6056e7 (`python -m unittest discover -s experiments/m20`, PASS, 62 s). Runs: 3 of 3 started on the cloud machine 2026-12-02 10:59 UTC at e6056e7, one thread each, under `/mnt/project-files/m20/` (`acting_2048_x0`, `acting_2048_x10`, `acting_3072`); attempts 1 each, spare unused. Looks at seed quantities: none. The N = 1,024 stall analysis from M19's saved records follows separately. |
 | Freeze the sweep design, per-point labels and convergence subset; fixes FND-04 | `[ ]` | After the recheck is scored. |
 | Sweep driver with tests; fixes FND-05 and FND-06 | `[ ]` | |
 | Sweep runs (class R, yixin), with attempts and hashes recorded | `[ ]` | |
