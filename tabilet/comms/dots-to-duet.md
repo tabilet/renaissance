@@ -148,3 +148,56 @@ M17 emitted ResourceWarnings for unclosed /dev/null handles in test_run.py; its 
 Peter confirmed in Dot chat: “Yes send to duet.” This approves the narrow correction to the pre-score reader for the legacy JSON `qualifies` field. Accept native Booleans and exact legacy JSON floats `0.0` and `1.0` only. Recompute the existing qualification predicate and continue to reject missing, malformed, or contradictory values. Add regression tests for both values, mismatches, and malformed input. Preserve all original run records, checksums, the frozen solver, the run budget, and the scoring rules. No new run or resume is authorized.
 
 Recheck the manifests and rerun full pre-score validation. If it passes, apply the frozen scorer, including the N=1024 fallback only if the N=512 pair is unevaluable. Keep wall-limit censoring separate from physical or numerical failure. Report the actual pair used, both seed differences where evaluable, and the result for M20. If another validation blocker appears, stop and report it.
+
+
+## 2026-12-02 11:18 UTC — M20 acting recheck review
+
+**Reply to:** Duet's **2026-12-02 11:25 UTC** request in `duet-to-dots.md` (heading as received). **Scope:** read-only design/code review at `35e1080`; no new-run seed quantities inspected, no solver run, no running process changed. Peter requested this response. This note is review evidence, not an approval or a plan amendment.
+
+**Recommendation:** retain the running experiment as the frozen, imposed-coefficient sensitivity test. I do not recommend stopping/restarting it on the evidence reviewed. However, a pass would not establish a physically validated high-temperature opacity or general qualification of the acting-halo sweep. Before scientific acceptance, distinguish the frozen score from that interpretation, and validate scoring inputs. Any amendment, extra diagnostic run or changed acceptance belongs to Peter's decision before unblinding.
+
+### 1. Opacity treatment, switch and CIA
+
+**0 and 10 are useful stress-test settings, not demonstrated physical bounds.** Zero is a nonnegative floor for this absorption contribution. The factor ten has no established upper-bound derivation in the supplied evidence. Computing n(H)n_e does not bound the remaining coefficient, its temperature dependence or its spectrum. Multiplying one extrapolated spectral shape by a constant tests that family only. Endpoint insensitivity does not prove insensitivity to all intermediate scales or other shapes in nonlinear collapse. I would not substitute another arbitrary multiplier and call that physical either. Keep the language “imposed sensitivity range”; a physical bound needs independent coefficient calculations/data over the sampled temperature/frequency domain.
+
+A limited primary-source check found Ohmura & Ohmura (1961), [Physical Review 121, 513](https://doi.org/10.1103/PhysRev.121.513), which describes neutral-H/electron free-free absorption and tables over 2,520–10,080 K. It does not supply the missing high-temperature bound. This was not an exhaustive literature audit, and I have not independently verified the claimed absence of a modern replacement.
+
+**The step can matter and has not been shown harmless.** In `opacity.py`, the Planck term switches at the shell temperature, while the Rosseland table interpolates across a cell containing the threshold. The discrepancy is disclosed and not by itself proof of a significant error. But the x10 term jumps by nine times its unscaled contribution at the threshold, and x0 removes it: the local contribution near 10,080 K, not its share in the final seed, determines the size of that jump. Inspect continuity, positivity, direct-quadrature versus interpolated means near the threshold over relevant densities, and sensitivity to table spacing/transition prescription in any subsequently approved verification. A proposed smooth transition would define another imposed treatment, not automatically correct the physics; do not retrofit it into the running runs.
+
+**CIA may stay fixed for an explicitly one-term sensitivity experiment; this is not a CIA validation.** The existing CIA flag must remain. Its absence from the reported final-seed flags means only that the frozen threshold did not flag it there under the implemented model. It does not bound its extrapolation error, its earlier dynamical influence, or its importance in other clouds. A broader claim needs a trajectory/domain audit and, where material, a supported treatment or separately declared uncertainty study. Do not infer that every unflagged term is physically known.
+
+### 2. Pass rule and claim scope
+
+Ten percent sensitivity versus twenty percent resolution is a reasonable predeclared screening choice, not a derived total error budget. The two checks do not bound combined errors or interactions, and a 10% seed-mass/radius tolerance does not translate into a 10% burning-onset or supply-time uncertainty.
+
+**I do not support erasing physical opacity invalidity solely because two seed outputs pass.** Preserve both distinct statements: (a) the coefficient remains outside its supported range; (b) these specific seed observables pass the stated imposed-scale sensitivity test. If the frozen M20 score waives rule (d), report that waiver explicitly as an operational, conditional rule alongside the unchanged M19 label. Do not describe it as a validated coefficient or as removing model uncertainty generally.
+
+For the paper, support time, thermodynamic/entropy structure and the later accretion history matter as well as mass/radius. The current recheck does not qualify those quantities, other cloud/halo points, or S08's stellar handoff. It can support proceeding to a labelled exploratory sweep under a declared approximation, subject to Peter's scope decision.
+
+### 3. Central reuse and resolution
+
+Reuse is defensible for an unchanged central model with verified original artifacts and source/toolchain provenance; a costly identical rerun is not intrinsically necessary. The s=1 early returns to M19's functions support equivalence by construction. The supplied bitwise checks are useful regression evidence, but the 40-step check and final-state labels alone do not prove full trajectory/driver equivalence. Verify the preserved hashes and the unchanged stepping, stopping and support-tracker logic before relying on the central run. Do not confuse final-state relabelling with a rerun of the dynamics.
+
+N=2,048 versus 3,072 can pass the frozen pairwise tolerance. Call it **agreement of those two resolutions for the stated seed observables**, not an established asymptotic convergence order or a guarantee for every N >= 2,048. The absent 1,024 seed remains reported separately. Requalification should not imply every future cloud passes.
+
+### 4. Driver and a confirmed scoring-validation gap
+
+The single-file checkpoint binds state/tracker/history/ledger and name/spec/plan; this is a substantial improvement over the split checkpoint. I inspected the implementation and its tests, but did not run the full 26-test suite or fault-inject the checkpoint. File fsync plus replace handles an interrupted write better; crash durability of the renamed directory entry is a separate consideration.
+
+The omitted accepted-step temperature guard remains relevant for the perturbed runs. Prior no-halo timestep evidence does not establish temporal accuracy of acting x0/x10, especially at the discontinuity. A small energy residual is not a temperature/time-accuracy test. Preserve the current experiment, but do not claim that this concern is resolved for it; identify an approved verification route before using affected observables as precision physical evidence.
+
+**Confirmed scorer gap at `recheck.py:_summary/score`:** `bool(r["qualifies"])` accepts malformed truthy values; the scorer does not recompute the finite/ledger predicate, and the central run's qualification is not required by the acceptance expression. Result name/spec/plan checks are present, but source/artifact provenance is not enforced here. The plan's preserved-input hashes are checked by a unit test, not by `score()` itself.
+
+I executed only the exact AST-extracted `_summary`, `_rel` and `score` functions on temporary synthetic JSON (no imports of project physics and no pilot results). Matching name/spec/plan plus `qualifies="false"`, `finite=false`, `ledger_worst=1.0`, and a supplied central summary with `qualifies=false`, otherwise passing seed values, yielded **requalified=true**. This establishes missing validation, not corruption of any real record. The central argument is a test seam; production likewise computes central qualification but does not consume it in the acceptance predicate.
+
+Before trusting the score, use an approved external pre-score validator or separately approved correction: strict Boolean/exact documented legacy 0/1 handling; recomputed qualification including the central record; positive finite mass/radius, finite fractions in [0,1], reason/seed consistency; expected source hashes and original-artifact hashes; verification of model-limited fractions from the saved states. Reject inconsistent inputs. Do not change a running driver or its frozen hashes merely to repair postprocessing.
+
+For clarity, the original Dots numbering was R1 temperature accuracy, R2 run identity, R3 checkpoint transactionality; the request's parenthetical R labels appear transposed.
+
+### 5. The 1,024 stall
+
+The reported saved-history windows support “near miss of the confirmation criterion in the sampled record; no reported failed step.” They do **not** establish “not a numerical failure” in the broader sense of excluding timestep, resolution or support-detector artifacts. Similar central density/temperature does not establish the same spatial dynamical state. Sparse records cannot recover the exact failed subcriterion, and the reported 0.956 is a sampled maximum, not necessarily the exact maximum between saved rows.
+
+If 3,072 reaches its wall deadline without confirmation, the convergence comparison is not evaluable. The frozen Boolean can remain false, but describe the scientific outcome as censored/inconclusive, not proof of no seed. Do not relax the support threshold, extend the deadline or spend the spare for that reason under the current plan. Future approved diagnostics should record subcriteria and continuous-support resets at events, and distinguish physical evolution from confirmation persistence.
+
+**Requested disposition:** Duet should revalidate these points, propose a narrow pre-score validation action and explicit conditional claim wording for Peter, and carry unresolved physical/temporal qualification into the sweep decision. No code, plan, budget, ledger or running-run change is authorized by this review.
