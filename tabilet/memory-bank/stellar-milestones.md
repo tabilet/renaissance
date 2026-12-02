@@ -14,7 +14,7 @@
 
 ## S08 - Hydrogen-burning onset on computed inflow histories
 
-**Stage:** STG-07 · **Status:** [Planned](status-S08.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20 (inflow histories); S02, S06 (closed, read).
+**Stage:** STG-07 · **Status:** [Planned](status-S08.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20 (inflow histories); S02, S06 (closed, read). Row 2 fixes [FND-07](milestone.md#open-review-findings) before reusing S06's history reader.
 
 **Question:** On M20's computed inflow histories, when does sustained central hydrogen burning start?
 

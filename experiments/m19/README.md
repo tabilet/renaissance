@@ -196,6 +196,33 @@ Amendment 2 replaced the estimate with a cited fit before any pilot run.
    run with only this field read as a Boolean showed no other problem and
    read no seed.
 
+## Results
+
+Scored 2026-12-02 by `checks.py score` with all eleven records valid; the full
+output is [score.json](score.json) and the findings are in the
+[M19 report](../../docs/m19-bridge-physics.md). `none` and `control` are fit for
+M20; `acting` is not (`acting_1024` reached no support by the wall limit, and
+`acting_2048`'s seed is 0.935 model-limited by the H⁻ free-free validity rule).
+The time-step check was decided by the N = 1024 pair (amendment 6) and passes.
+
+Recorded artifacts are in [runs/](runs/): each run's `result.json`,
+`history.json`, `tracker.pkl`, `final_state.npz` and `run.log`, with three
+manifests: `SHA256SUMS-yixin` (the six yixin pilots and yixin's host check,
+returned in `9d42201` on `local/m19-pilots`), `SHA256SUMS-yixin-dt`
+(`none_512_dt`, returned in `718e771`) and `SHA256SUMS-cloud` (the three
+N = 2048 pilots, `none_1024_dt` and the cloud host check, copied from
+`/mnt/project-files/m19`, launch logs renamed `run.log`). Checkpoints and
+`initial.npz` are not kept. Check them with `sha256sum -c` from `runs/`.
+Scoring reproduces with
+
+```bash
+R=experiments/m19/runs
+python -m experiments.m19.checks score \
+    --runs $R/none_512 $R/control_512 $R/acting_512 $R/none_1024 $R/control_1024 \
+           $R/acting_1024 $R/none_2048 $R/control_2048 $R/acting_2048 \
+    --timestep $R/none_512 $R/none_512_dt --timestep-fallback $R/none_1024 $R/none_1024_dt
+```
+
 ## Reproduction
 
 ```bash

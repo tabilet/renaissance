@@ -369,13 +369,17 @@ Non-blocking review findings carried past their milestone's review gate. This
 register is approved planning state, never retired with a milestone, and not a
 review copy: one line per finding.
 
-Last used ID: FND-03
+Last used ID: FND-07
 
 | ID | Finding | Severity | Origin | Fix owner | Disposition |
 |---|---|---|---|---|---|
 | FND-01 | `experiments/m12/cooling_clock.py` `clock()` omits `final_local_cooling_myr` when `x_H2 = 0`, so zero-H₂ records have fewer keys. No archived report calls it with zero H₂. The fix (return `final_local_cooling_myr=None`) changes a source whose hash is recorded in `cooling-results.json` and inside `cooling-histories.json.gz`, so make it only while regenerating M12 on its original toolchain and update both hashes then. | Lower | M12; whole-project code review, 2026-11-22 | unassigned (next M12 regeneration) | open |
 | FND-02 | S05 schema version 1 requires a number for `L_shock_lsun`, so the recorded baseline stores `0.0` for an unavailable quantity. A consumer reading only the number could take it for a measured zero. Fix in a new schema version that allows an explicit unavailable state; do not edit the recorded export. | P2 | S05 review iteration 1 | first S06 task that reads the export | fixed in S06: schema version 2 (`experiments/s06/validate.py`) has an explicit unavailable state; a real S06 export passes it |
 | FND-03 | `experiments/s05/validate.py` intrinsic-power and central-H-1 closure pass by construction, because gravothermal power and transport are exported as remainders. The `yx_energy` replay supplies the independent evidence, but the schema cannot carry it. Add energy-error and mixing fields in the new schema version. | P2 | S05 review iteration 1 | first S06 task that reads the export | fixed in S06: schema version 2 carries energy-error and mixing fields and checks them; a real S06 export passes it |
+| FND-04 | `experiments/m19/run.py` `score()` labels a setting `resolution_limited` whenever its N = 1024 or 2048 run has no seed, so a run censored at the wall limit reads as a resolution failure (`acting` in M19's `score.json`). M19's report states the cause. M20's labels must keep "no seed by deadline" separate from "resolution-limited". | P2 | M19 review iteration 1 | M20 row 1 (freeze the sweep design and labels) | open |
+| FND-05 | `experiments/m19/run.py` `_control_identical()` compares end reason, steps and time, so a control and `none` pair cut by the wall clock at different steps reads as not identical although every shared history row matches (M19 N = 512). Compare on the shared history, or only between runs that end by their own rule. | P2 | M19 review iteration 1 | M20 row 2 (sweep driver) | open |
+| FND-06 | Dots review of 2026-11-29 (R2, R3 and R1 inside the driver, and R4), deferred to M20's plan by plan amendment 5 (Peter, 2026-11-29): bind run identity into the checkpoint, write the model state and `checkpoint.pkl` as one atomic generation, enforce the temperature limit on the accepted step, and correct the halo's shifted energy zero in the binding diagnostic before M20 uses it. M19's `checks.py` and `replay.py`/`fallback.py` stand in for these outside the frozen hashes. | P2 | M19 plan amendment 5 | M20 row 2 (sweep driver) | open |
+| FND-07 | Dots review of 2026-11-29 R5, deferred to S08's plan by plan amendment 5 (Peter, 2026-11-29): S06's MESA history reader, before S08 reuses it. | P2 | M19 plan amendment 5 | S08 row 2 (MESA driver) | open |
 
 The separate [Stage 4 readiness checklist](stage-4-readiness.md) keeps its own
 `S4-nn` items for M16 and is not part of this register.
@@ -1433,7 +1437,7 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 
 ## M20 - Sweep cloud and host properties to a seed and inflow map
 
-**Stage:** STG-07 · **Status:** [Planned](status-M20.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M19.
+**Stage:** STG-07 · **Status:** [Planned](status-M20.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M19. M19 (closed 2026-12-02) found the code fit for this sweep in the `none` and `control` settings at N ≥ 1024, and not in `acting`: at the pilot cloud its N = 2048 seed is model-limited by the H⁻ free-free validity rule and its N = 1024 run reached no support by the wall limit ([M19 report](../../docs/m19-bridge-physics.md)). Row 1 settles how `acting` points are run and labelled, with Peter, and fixes FND-04 to FND-06.
 
 **Question:** Across cloud mass, density, temperature, infall and rotation, and across host settings (none, halo mass and concentration, and the no-gravity control), what seed forms, what inflow onto it follows over time, and when does the supply end?
 
