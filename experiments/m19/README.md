@@ -3,9 +3,9 @@
 M19 removes M17's main model limit, neutral helium, and adds a host option, so
 that a metal-free cloud can be followed to a hydrostatic seed with and without
 a dark-matter halo. It reuses M17's code unchanged. The milestone
-specification is in
-[milestone.md](../../tabilet/memory-bank/milestone.md#m19---bridge-physics-for-a-cloud-with-an-optional-host-halo)
-and its state in [status-M19.md](../../tabilet/memory-bank/status-M19.md).
+specification and final state are in its retired record,
+[status-M19.md](../../tabilet/docs/history/status-M19.md); the findings are in
+the [M19 report](../../docs/m19-bridge-physics.md).
 
 ## Frozen plan
 

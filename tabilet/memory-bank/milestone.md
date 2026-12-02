@@ -272,7 +272,6 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M19 | [status-M19.md](status-M19.md) | Bridge physics for a cloud with an optional host halo (STG-07); in progress, code frozen; pilot runs next. |
 | M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); planned. |
 | M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
@@ -1413,27 +1412,6 @@ No qualified cosmological simulation dataset is required for M12–M14 or the st
 The gas-to-star study ([STG-07](../stages.md#stg-07---gas-to-star-study-across-cosmological-and-inflow-models)) states its result conditionally, so it holds across cosmological and inflow models. The gas is always self-gravitating; the host is an option: no halo, a static halo potential acting on the gas, or the same halo contributing no gravity to the gas (a control). Order (Peter, 2026-11-27): M17, then M18, then M19, M20, S08 and M21. Each STG-07 milestone starts only when the one before it closes. The stellar milestone S08 is specified in [stellar-milestones.md](stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories).
 
 Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tests, three-resolution convergence, hashed artifacts and recorded attempts, the conditional framing, and cores, protostars and burning stars as distinct claims. Simplify: literature windows are comparison only. Defer, stated as limits: 3D and fragmentation, seed feedback, a dark-matter halo that responds to the gas, magnetic fields, external UV, and HD and deuterium chemistry.
-
-## M19 - Bridge physics for a cloud with an optional host halo
-
-**Stage:** STG-07 · **Status:** [In progress](status-M19.md), approved by Peter 2026-11-27, started 2026-11-29 after M18 · **Depends on:** M17 closed (imported, not reopened); M18 closed (order).
-
-**Question:** With M17's model limits removed, does a metal-free cloud reach a hydrostatic seed that is not model-limited, with and without a host halo?
-
-**Plan and deliverable.**
-- **Helium ionization:** Saha equilibrium for He I and He II, with its energy counted once in the internal-energy equation.
-- **Starting profiles:** static uniform, static Bonnor–Ebert-like, and M17's homologous infall, each set by cloud mass, radius, temperature, composition, infall speed and spin rather than by M13's envelope.
-- **Host option:** none; a static NFW or cored halo of stated mass and concentration whose gravity acts on the gas; or the same halo with its gravity switched off (control).
-- **Code:** M17's modules are imported, never edited. Where a frozen function must differ, M19 writes its own and states the difference in its README.
-
-**Acceptance.**
-- Freeze the plan (physics, tests, tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget) before any solver run.
-- New known-answer tests with frozen tolerances: helium ionization limits; gas in hydrostatic equilibrium inside a halo potential; host off reproduces M17 within a frozen tolerance; M17's own tests rerun unchanged.
-- Pilot runs at one frozen cloud for each host setting and three resolutions. Report the seed, its convergence, and its model-limited mass fraction against the frozen threshold. A seed above the threshold is labelled model-limited, not tuned.
-
-**Limits.** Spherical and 1D; the halo is a fixed potential; no feedback. The pilot shows the code is fit for M20's sweep; it is not itself the study's result.
-
-**Verification.** `python -m unittest discover -s experiments/m19`; M17's suite; pilot scoring by the frozen rule. Runs over 20 minutes go on yixin within its limits.
 
 ## M20 - Sweep cloud and host properties to a seed and inflow map
 

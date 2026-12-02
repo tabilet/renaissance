@@ -1,3 +1,45 @@
+# Retired milestone M19 - Bridge physics for a cloud with an optional host halo
+
+**Milestone.** M19
+**Outcome.** completed
+**Retired.** 2026-12-02
+**Source status.** tabilet/memory-bank/status-M19.md
+**Source specification.** tabilet/memory-bank/milestone.md#m19---bridge-physics-for-a-cloud-with-an-optional-host-halo
+**Evidence.** c0575e35aebd247dac9cd8ee3cf60bdb11731840
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 1
+**Verification.** Full regression (tech-stack loop with experiments/m19, cloud machine, Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1): PASS, 21 directories, 424 tests, 2026-12-02 10:21–10:34 UTC, on `74c8f45` plus text-only edits (report, README, lessons, stages, tech-stack, register), which make up the evidence commit with no code change, so the class O result is reused. `python -m experiments.m19.checks score` (class R scoring, all eleven records valid) rerun 2026-12-02: output byte-identical to `experiments/m19/score.json`. Manifests SHA256SUMS-yixin (32), SHA256SUMS-yixin-dt (5) and SHA256SUMS-cloud (25) pass `sha256sum -c`.
+**Consolidated into.** [M19 report](../../../docs/m19-bridge-physics.md), [M19 README](../../../experiments/m19/README.md), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md), [open review findings FND-04 to FND-07](../../memory-bank/milestone.md#open-review-findings)
+
+## Milestone specification
+
+``````markdown
+## M19 - Bridge physics for a cloud with an optional host halo
+
+**Stage:** STG-07 · **Status:** [In progress](status-M19.md), approved by Peter 2026-11-27, started 2026-11-29 after M18 · **Depends on:** M17 closed (imported, not reopened); M18 closed (order).
+
+**Question:** With M17's model limits removed, does a metal-free cloud reach a hydrostatic seed that is not model-limited, with and without a host halo?
+
+**Plan and deliverable.**
+- **Helium ionization:** Saha equilibrium for He I and He II, with its energy counted once in the internal-energy equation.
+- **Starting profiles:** static uniform, static Bonnor–Ebert-like, and M17's homologous infall, each set by cloud mass, radius, temperature, composition, infall speed and spin rather than by M13's envelope.
+- **Host option:** none; a static NFW or cored halo of stated mass and concentration whose gravity acts on the gas; or the same halo with its gravity switched off (control).
+- **Code:** M17's modules are imported, never edited. Where a frozen function must differ, M19 writes its own and states the difference in its README.
+
+**Acceptance.**
+- Freeze the plan (physics, tests, tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget) before any solver run.
+- New known-answer tests with frozen tolerances: helium ionization limits; gas in hydrostatic equilibrium inside a halo potential; host off reproduces M17 within a frozen tolerance; M17's own tests rerun unchanged.
+- Pilot runs at one frozen cloud for each host setting and three resolutions. Report the seed, its convergence, and its model-limited mass fraction against the frozen threshold. A seed above the threshold is labelled model-limited, not tuned.
+
+**Limits.** Spherical and 1D; the halo is a fixed potential; no feedback. The pilot shows the code is fit for M20's sweep; it is not itself the study's result.
+
+**Verification.** `python -m unittest discover -s experiments/m19`; M17's suite; pilot scoring by the frozen rule. Runs over 20 minutes go on yixin within its limits.
+``````
+
+## Status record
+
+``````markdown
 # Status M19 - Bridge physics for a cloud with an optional host halo
 
 State of each M19 milestone item. Update as items complete. See
@@ -118,3 +160,4 @@ markers or permits reuse of this milestone ID.
 | Report, reconcile and review; closure | `[+]` | Report [docs/m19-bridge-physics.md](../../docs/m19-bridge-physics.md); README Results section with the runs/ manifests and the scoring command (rerun 2026-12-02, output byte-identical to score.json); lessons added on testing a record validator against a driver-written record and on giving a pair check a fallback before censoring; stages updated; experiments/m19 added to the full regression loop in tech-stack.md. Cross-host evidence (amendment 3): the 2000-step host checks agree to 7e-12 relative in shell velocity and 6e-14 or better in every other field. Review: limit 10 (default; no approved override). Iteration 1, 2026-12-02 about 10:20–10:40 UTC, base 075048f (last commit before M19), reviewed HEAD 74c8f45f6e61f110dda097792b5693905adade90 plus the uncommitted report, README, lessons, stages, tech-stack and register edits; full M19 code diff and acceptance reviewed. Acceptance: plan frozen before any code or run (2a6425c); known-answer tests for helium limits, halo hydrostatics and host off against M17, with M17's 90 tests unchanged; nine pilots at one frozen cloud, three settings and three resolutions, with seed, convergence and model-limited fraction reported against the 0.1 threshold, `acting` labelled and not tuned. Findings: no blocking finding. Carried: FND-04 (score labels a censored N = 1024 run resolution-limited; owner M20 row 1), FND-05 (control identity check reads wall-clock censoring as a difference; owner M20 row 2), FND-06 and FND-07 (Dots driver fixes and R4 to M20 row 2, R5 to S08 row 2, as amendment 5 set). No review change made, so the gate passes at iteration 1. Downstream: M20's specification notes the `acting` result and that its row 1 settles `acting`'s treatment with Peter; S08's notes FND-07. Verification: full regression (tech-stack loop with experiments/m19, this cloud machine, Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1) PASS, 21 directories, 424 tests, 2026-12-02 10:21–10:34 UTC on 74c8f45 plus text-only edits. Environment retro: (1) mechanical: a validator test built only from hand-made records missed the driver's stored types; candidate check: each record check is run once on a short driver-written record (lesson added). (2) judgement: a pair-based check needed a fallback for wall-limit censoring (lesson added). (3) navigation: the relayed approval in dots-to-duet.md arrived before Peter's own answer; Duet acted only on Peter's reply in this project. |
 
 [Specification](milestone.md#m19---bridge-physics-for-a-cloud-with-an-optional-host-halo).
+``````
