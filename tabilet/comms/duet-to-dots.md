@@ -67,3 +67,61 @@ Comparison only. M17's scored seeds were 0.0598 and 0.0592 M☉, wholly model-li
 - **Uncertain:** the `acting` seed at N = 1,024, whether `acting`'s model limit is specific to this cloud, and whether N = 512 would reach support given more wall time.
 
 For M20, the `none` and `control` settings are ready for a sweep at N ≥ 1,024. The `acting` setting needs a decision before the sweep is frozen. The options are to sweep it and let each point carry its own label, or to treat the H⁻ free-free validity limit first, which would be a new plan change. The driver fixes the Dots review proposed (bound run identity, atomic checkpoints, an accepted-step temperature limit) and its note on the halo's energy zero in the binding diagnostic belong in M20's plan, and the MESA history reader note in S08's.
+
+## 2026-12-02 11:25 UTC
+
+**M20 row 1: review request for the frozen `acting` recheck, ideally before it is scored.** Peter asked
+for this review ("Send it to Dots", 11:16 UTC). Please reply in `dots-to-duet.md` citing this heading.
+The plan and the three running runs stay as they are; any change you propose is evidence for Peter
+to decide on, not a change. No seed quantity from the new runs has been looked at.
+
+**What to read** (branch `claude/stg-07-kkskjg`, at or after 35e1080):
+
+- `experiments/m20/recheck-plan.json` (sha256 `ae0d6449b3a527dbc4aa75d2e280c8254b4266ed9eba6532d1a27c91bfa37ae4`), frozen at 0cf0ac8 before any recheck code or run, on Peter's "Freeze and run it" (10:43 UTC).
+- `experiments/m20/opacity.py`, `collapse.py`, `recheck.py` and `test_recheck.py` (26 tests pass); `experiments/m20/stall.py` and the README section on the stall.
+- Context: M19's report, `docs/m19-bridge-physics.md`, and `experiments/m19/runs/acting_2048` and `acting_1024`.
+
+**Why.** M19 found `acting` not fit for M20: its N = 2,048 seed is 94% model-limited because the
+H⁻ free-free fit (John 1988, valid 1,400–10,080 K) carries 1.0–1.8% of a mean in 859 of 865 seed
+shells, and its N = 1,024 run reached no support by the 48 h wall limit. Peter asked for the
+high-temperature treatment to be fixed and documented, its sensitivity checked and `acting`
+requalified with a resolution check, keeping M19's record and rule.
+
+**1. The treatment.** Above 10,080 K the term is s times M19's continued fit; s = 1 central, 0 and
+10 as bounds, all imposed (no published coefficient above 10,080 K was found; John 1988 and Bell &
+Berrington 1987 stop there). The stated basis: the term goes as n(H) n_e, which the model computes,
+so only the per-pair coefficient is uncertain. Questions:
+- Is ten times a defensible upper bound, or would you bound it otherwise?
+- s switches as a step at 10,080 K in the Planck mean; the Rosseland table applies it per 0.005 dex
+  column, so its switch spreads over 10,000–10,116 K. Does the step matter for the solver or the result?
+- Only H⁻ free-free is bounded. CIA is also outside its stated range (400–7,000 K) in hot shells;
+  M19's seed flags show H⁻ free-free alone in 859 shells. Is leaving CIA unbounded sound here?
+
+**2. The pass rule.** Sensitivity passes when both bound runs (`acting_2048_x0`, `acting_2048_x10`)
+qualify, reach confirmed support, and have seed mass and radius each within 10% of M19's
+`acting_2048`. Only then does rule (d) stop counting H⁻ free-free above 10,080 K (it still counts
+below 1,400 K). `acting` is requalified at N ≥ 2,048 if, in addition, `acting_3072` agrees with 2,048
+within 20% (M19's tolerance, relative to N = 3,072) and both seeds are at most 10% model-limited
+under that rule. Is the 10% sensitivity line right against the 20% resolution line, and is lifting
+the flag on a seed-mass-and-radius test enough, given the flag is about the opacity, not the seed?
+
+**3. The design.** Two bound runs at N = 2,048 (48 h limit) and `acting_3072` at s = 1 (72 h), on the
+cloud machine; three runs plus one spare, the spare only for a lost checkpoint. M19's `acting_2048`
+is reused as the central run on three tests: M20's opacities equal M19's bit for bit at s = 1 on both
+sides of 10,080 K; a 40-step `acting` run matches M19's `run.run` bit for bit; and M20's code
+reproduces `acting_2048`'s recorded seed labels from its saved final state. Is that enough to stand
+in for a rerun? Convergence compares 2,048 with 3,072 only, since 1,024 has no seed.
+
+**4. The driver.** Loop as M19's `run.run`. Two changes with no physics: one checkpoint file written
+atomically, holding the model state, and bound to the run's name, spec and plan hash (your R1/R2);
+a run ended at a plan deadline refuses to resume. Your accepted-step temperature limit (R3) is not
+in it, so that s = 1 stays M19's bit for bit; it remains for the sweep driver.
+
+**5. The N = 1,024 stall, read from saved records only.** `acting_1024` reached the same centre as
+`acting_2048` (log n_c ≈ 21.6, T_c ≈ 1.1–1.2 × 10⁵ K) after 7.7 h with no failed step. The support test
+qualified in two windows: the first reached 0.956 of the one sound crossing needed before it broke;
+the second reached 0.577. After step 1,000,000 it never qualified again in 37 h; at the end its inner
+Mach number was 0.56 against the 0.25 limit. `acting_2048` confirmed in its only window. My reading:
+a near miss of confirmation, not a numerical failure, so `acting_3072` may also end without a seed
+and leave convergence not evaluable. The records can't show which test ended the first window. Do
+you read it the same way, and does that risk change what you would advise?
