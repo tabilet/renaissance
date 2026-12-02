@@ -64,8 +64,11 @@ tracker files; no run is involved. Measured from those records:
   against the 0.25 limit, so the inner gas was still moving too fast to count as supported.
 - `acting_2048` confirmed in its only window.
 
-So the stall is a near miss of the support confirmation, not a numerical failure. The records do
-not show which test ended the first window: the history keeps a row every 1,000 steps and the
-tracker keeps only its last test. Since `acting` confirmation sits near that margin, `acting_3072`
-may also end without a seed, which would leave the recheck's convergence check not evaluable. The
+So the sampled record shows a near miss of the support confirmation with no failed step. That
+does not exclude time-step, resolution or support-detector artifacts, and similar central values
+do not show the same spatial state (Dots review, 2026-12-02). The records do not show which test
+ended the first window, and 0.956 is the largest sampled value, not necessarily the true maximum:
+the history keeps a row every 1,000 steps and the tracker keeps only its last test. Since `acting` confirmation sits near that margin, `acting_3072`
+may also end without a seed, which would leave the recheck's convergence check not evaluable and
+the outcome censored, not evidence of no seed. The
 stall stays unresolved, as the plan says; this note proposes no change.
