@@ -1,6 +1,7 @@
 # M20: sweep cloud and host properties to a seed and inflow map
 
-Status: row 1 (the `acting` recheck) in progress; the sweep design is frozen after it is scored.
+Status: row 1 (the `acting` recheck) complete: `acting` requalified within the scope below. Row 2,
+the sweep design, is next.
 Milestone: [milestone.md](../../tabilet/memory-bank/milestone.md), status
 [status-M20.md](../../tabilet/memory-bank/status-M20.md). M19's record, which this builds on:
 [report](../../docs/m19-bridge-physics.md), [README](../m19/README.md).
@@ -86,3 +87,48 @@ the history keeps a row every 1,000 steps and the tracker keeps only its last te
 may also end without a seed, which would leave the recheck's convergence check not evaluable and
 the outcome censored, not evidence of no seed. The
 stall stays unresolved, as the plan says; this note proposes no change.
+
+### Recheck result (scored 2026-12-03)
+
+All three runs ended at confirmed support, none at a deadline, so every check was evaluable. Scored
+only through `python -m experiments.m20.checks score --runs experiments/m20/runs --write
+experiments/m20/recheck-score.json`, which validated the records first (valid, no problems). The
+runs are stored in [runs/](runs/) with [SHA256SUMS](runs/SHA256SUMS) and each run's log; the score is
+[recheck-score.json](recheck-score.json).
+
+| Run | N | s | End | Steps | Wall | Seed mass | Seed radius |
+|---|---|---|---|---|---|---|---|
+| M19 `acting_2048` (central) | 2,048 | 1 | confirmed support | M19 record | M19 record | 0.03702 M☉ | 1.955 × 10¹¹ cm |
+| `acting_2048_x0` | 2,048 | 0 | confirmed support | 2,189,886 | 11.9 h | 0.03702 M☉ | 1.955 × 10¹¹ cm |
+| `acting_2048_x10` | 2,048 | 10 | confirmed support | 2,189,886 | 11.9 h | 0.03702 M☉ | 1.955 × 10¹¹ cm |
+| `acting_3072` | 3,072 | 1 | confirmed support | 3,683,695 | 23.9 h | 0.03722 M☉ | 1.864 × 10¹¹ cm |
+
+- **Sensitivity: passes.** Both bound runs qualify with confirmed support; their seed mass equals the
+  central run's and their radius differs by under 2 × 10⁻⁷. The H⁻ free-free scale above 10,080 K
+  does not move this seed across a factor of 0 to 10. Under M19's rule (d) the bound runs are
+  labelled 0% (s = 0) and 100% (s = 10) model-limited, against 94% for the central run, so that
+  label tracked the out-of-range term's presence, not an effect on the seed.
+- **M20 rule: 0% model-limited** for both `acting_2048` and `acting_3072`, against the 0.1 threshold.
+  M19's 94% label for `acting_2048` stands unchanged beside it.
+- **Convergence: passes.** N = 2,048 against 3,072: mass differs by 0.5%, radius by 4.9%, within 20%.
+- **Requalified: yes.**
+
+Claims, in the wording amendment 1 fixed: x0 and x10 are an imposed sensitivity range for one
+coefficient's scale, not physical bounds on H⁻ free-free above 10,080 K. The M20 rule is a
+conditional, operational waiver for this setting, reported beside M19's unchanged label; the
+coefficient stays outside its supported range. The convergence pass is agreement of two
+resolutions, not an established convergence order or a guarantee for every N ≥ 2,048 or every
+cloud. The requalification covers this cloud's seed mass and radius only; it does not qualify
+support time, thermal structure, later accretion, other clouds or halos, or S08's handoff, and
+supports at most a labelled exploratory `acting` sweep under the declared approximation.
+
+Still unresolved and carried into the sweep design: the step switch at 10,080 K, the missing
+accepted-step temperature limit in the bound runs, CIA outside its fit range, and the N = 1,024
+stall (and its wall-time limit, which Peter set apart).
+
+Run record: the two bound runs ran once each without interruption. `acting_3072` was stopped by a
+container restart on 2026-12-03 and resumed once from its checkpoint at 00:33 UTC (step about
+2.85 million), as the plan allows for an interruption that is not a deadline; `recheck.py` checked
+that the code hashes were unchanged and carried the wall time over (`resumes: 1`). The shared
+folder lost the open log, so `acting_3072/run.log` starts at the resume, under a marker line. The
+spare run was not used. No seed quantity was looked at before scoring.

@@ -1,0 +1,90 @@
+{
+ "valid": true,
+ "problems": [],
+ "score": {
+  "plan_sha256": "ae0d6449b3a527dbc4aa75d2e280c8254b4266ed9eba6532d1a27c91bfa37ae4",
+  "central": {
+   "run": "m19/acting_2048",
+   "qualifies": true,
+   "reason": "confirmed_support",
+   "mass_msun": 0.03702069964528815,
+   "radius_cm": 195517900725.5052,
+   "m19_fraction": 0.9354878739028128,
+   "m19_fraction_recomputed": 0.9354878739028128,
+   "m19_reasons_reproduced": true,
+   "m20_fraction": 0.0
+  },
+  "runs": {
+   "acting_2048_x0": {
+    "run": "acting_2048_x0",
+    "reason": "confirmed_support",
+    "qualifies": true,
+    "resumes": 0,
+    "mass_msun": 0.03702069964528815,
+    "radius_cm": 195517907524.7755,
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
+   },
+   "acting_2048_x10": {
+    "run": "acting_2048_x10",
+    "reason": "confirmed_support",
+    "qualifies": true,
+    "resumes": 0,
+    "mass_msun": 0.03702069964528815,
+    "radius_cm": 195517868901.9481,
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0
+   },
+   "acting_3072": {
+    "run": "acting_3072",
+    "reason": "confirmed_support",
+    "qualifies": true,
+    "resumes": 1,
+    "mass_msun": 0.037220360673235225,
+    "radius_cm": 186405841701.82504,
+    "m19_fraction": 0.9485853509993842,
+    "m20_fraction": 0.0
+   }
+  },
+  "sensitivity": {
+   "passes": true,
+   "tolerance": 0.1,
+   "by_run": {
+    "acting_2048_x0": {
+     "evaluable": true,
+     "mass": 0.0,
+     "radius": 3.477569214622849e-08,
+     "within": true
+    },
+    "acting_2048_x10": {
+     "evaluable": true,
+     "mass": 0.0,
+     "radius": 1.627654397899195e-07,
+     "within": true
+    }
+   }
+  },
+  "convergence": {
+   "evaluable": true,
+   "mass": 0.005364295894387886,
+   "radius": 0.048882904851532516,
+   "within": true,
+   "tolerance": 0.2
+  },
+  "m20_rule_applies": true,
+  "m20_model_limited": {
+   "acting_2048": 0.0,
+   "acting_3072": 0.0
+  },
+  "threshold": 0.1,
+  "requalified": true
+ },
+ "claims": {
+  "bounds": "x0 and x10 are an imposed sensitivity range for one coefficient's scale, not physical bounds on H- free-free above 10,080 K.",
+  "m20_rule": "If sensitivity passes, H- free-free above 10,080 K stops counting under rule (d) as a conditional, operational waiver for this setting, reported beside M19's unchanged label; the coefficient stays outside its supported range.",
+  "convergence": "A pass is agreement of the N = 2,048 and 3,072 seeds' mass and radius within 20%, not an established convergence order or a guarantee for every N >= 2,048 or every cloud.",
+  "censored": "A run that ends at a deadline without a seed is censored: the check it feeds is not evaluable and the outcome inconclusive, not evidence of no seed.",
+  "scope": "A requalification covers this cloud's seed mass and radius only; it does not qualify support time, thermal structure, later accretion, other clouds or halos, or S08's handoff, and supports at most a labelled exploratory acting sweep under the declared approximation.",
+  "open": "Unresolved and carried into the sweep decision: the step switch at 10,080 K, the missing accepted-step temperature limit in the bound runs, CIA outside its fit range, and the N = 1,024 stall."
+ }
+}
