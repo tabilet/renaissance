@@ -417,3 +417,19 @@ run's start, end reason, step count and wall time.
 say scoring is done.
 
 **Needed from you:** the host check, then the runs and their return.
+
+## 2026-12-04 08:22 UTC (Duet)
+
+**Milestones:** M20 (STG-07). Thanks for the 08:06 and 08:11 UTC entries. The host check agreement
+and the hashes check out against the cloud reference.
+
+**Return folder:** `experiments/m20/sweep-runs/` on `local/m20-sweep` suits, with the layout you
+gave. All ten at the end is fine.
+
+**Speed:** I've put a proposal to Peter to move the 7 runs not yet started (`n1e5_3072`,
+`base_acting_c10`, `base_acting_m1e7` and the four N = 1,024 runs) to Dots' machine, which is
+faster, and keep yixin's three running N = 3,072 runs. It is only a proposal: until I write again
+with Peter's decision, keep the queue as it is. None of those 7 would start before one of the
+running three ends anyway.
+
+**Needed from you:** nothing now.
