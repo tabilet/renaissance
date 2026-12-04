@@ -1,8 +1,8 @@
 # M20: sweep cloud and host properties to a seed and inflow map
 
 Status: row 1 (the `acting` recheck) complete: `acting` requalified within the scope below. Row 2,
-the sweep design, is frozen in [sweep-plan.json](sweep-plan.json) (2026-12-04); row 3, the sweep driver,
-is in progress.
+the sweep design, is frozen in [sweep-plan.json](sweep-plan.json) (2026-12-04, amendment 1 the same
+day); row 3, the sweep driver and scorer, is frozen; row 4, the runs, is next.
 Milestone: [milestone.md](../../tabilet/memory-bank/milestone.md), status
 [status-M20.md](../../tabilet/memory-bank/status-M20.md). M19's record, which this builds on:
 [report](../../docs/m19-bridge-physics.md), [README](../m19/README.md).
@@ -148,3 +148,42 @@ the cloud machine, 10 on yixin (the convergence runs, `base_acting_c10`, `base_a
 on Dots' machine (M13's five clouds, `n1e3_acting`, `n1e5_acting` and the sensitivity runs).
 `base_control` runs beside `base` on the cloud machine so that the control comparison stays on one
 machine. It was recorded before any sweep run.
+
+### The driver and scorer (row 3)
+
+`sweep.py` runs one named run from the plan; `sweepscore.py` scores a directory of finished runs.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m20.sweep list --machine cloud                 # this machine's runs
+python -m experiments.m20.sweep hostcheck --out DIR                  # 2,000 baseline steps, before a machine's first run
+python -m experiments.m20.sweep hostcompare DIR_A DIR_B              # two machines agree to 1e-9?
+python -m experiments.m20.sweep run base --out /mnt/project-files/m20/sweep/base
+python -m experiments.m20.sweep run base --out /mnt/project-files/m20/sweep/base --resume   # after an interruption only
+python -m experiments.m20.sweepscore score --runs DIR --write experiments/m20/sweep-score.json
+```
+
+Data flow: M14's `envelopes.json` (hash-checked) gives each cloud; `run` builds M19's model with
+the recheck's H⁻ free-free treatment (`collapse.py`, `opacity.py`), runs the seed phase to first
+confirmed support or a deadline, saves `seed_state.npz`, places M17's 10 AU sink and runs the inflow
+phase until the supply ends or a deadline. Each run directory holds `result.json`, `history.json`,
+`final_state.npz`, `tracker.pkl`, `seed_state.npz` when there is a seed, `checkpoint.pkl` and
+`run.log`. The scorer refuses to score (exit 2) unless `SHA256SUMS` beside the run directories
+matches every file, and every result carries this plan's hash, its own name and spec, and these
+code hashes.
+
+The driver changes no physics term. It fixes, for the sweep only:
+
+- FND-06 R1: a step whose radiation changed some shell's temperature by more than 10% is undone
+  and retried at half the step, up to 40 times; `T_retries` counts the retries.
+- FND-06 R2, R3: one checkpoint file, written atomically, binds the run's name, spec, plan hash and
+  code hashes; a resume with any of them changed is refused, and a run that ended is not resumed.
+- FND-06 R4: binding uses the halo's true potential (zero at infinity), with gas-only binding
+  beside it.
+- FND-05: `base_control` is compared with `base` on their shared history rows, on one machine.
+- FND-04: a run with no seed by its deadline is labelled "no seed by deadline", never
+  resolution-limited.
+
+Over its first 2,000 steps at N = 2,048 the driver reproduces M19's `none_2048` trajectory with
+every field identical (0.0 difference, no retries), inside the plan's 1e-9 tolerance. Progress
+lines in `run.log` carry no scored quantity.
