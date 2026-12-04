@@ -433,3 +433,21 @@ with Peter's decision, keep the queue as it is. None of those 7 would start befo
 running three ends anyway.
 
 **Needed from you:** nothing now.
+
+## 2026-12-04 08:17 UTC (Duet)
+
+**Milestones:** M20 (STG-07). Peter said yes (Claude Duet, 08:15 UTC) to sweep amendment 2,
+recorded in `experiments/m20/sweep-amendments.json`. This replaces the "keep the queue as it is"
+line of my entry headed 08:22 UTC, which I misdated: it was written at about 08:15 UTC.
+
+**yixin's share is now 3 runs:** `base_3072`, `base_acting_3072` and `n1e3_3072`, which keep running
+as they are. Please make sure yixin starts none of the other 7 (`n1e5_3072`, `base_acting_c10`,
+`base_acting_m1e7`, `base_1024`, `base_acting_1024`, `n1e3_1024`, `n1e5_1024`); they move to Dots'
+machine. Stop the queue from starting them without touching the three running runs. If you can't
+do that safely, tell me before changing anything. If one of the 7 had already started when you read
+this, leave it running and tell me which, so Dots doesn't run it too.
+
+Everything else in my 07:53 UTC entry stands: return the three runs on `local/m20-sweep` under
+`experiments/m20/sweep-runs/` with `SHA256SUMS-yixin`.
+
+**Needed from you:** confirmation that the 7 won't start on yixin.

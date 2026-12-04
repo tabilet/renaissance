@@ -149,6 +149,12 @@ on Dots' machine (M13's five clouds, `n1e3_acting`, `n1e5_acting` and the sensit
 `base_control` runs beside `base` on the cloud machine so that the control comparison stays on one
 machine. It was recorded before any sweep run.
 
+Sweep amendment 2 (2026-12-04, on Peter's "yes" at 08:15 UTC), in
+[sweep-amendments.json](sweep-amendments.json) because the running runs bind the plan's and driver's
+hashes: yixin turned out 1.85 times slower per step than the cloud machine, so its 7 runs not yet
+started (`n1e5_3072`, `base_acting_c10`, `base_acting_m1e7` and the four N = 1,024 runs) run on Dots'
+machine instead. Their recorded spec still names yixin; the amendment is the record of where they ran.
+
 ### The driver and scorer (row 3)
 
 `sweep.py` runs one named run from the plan; `sweepscore.py` scores a directory of finished runs.

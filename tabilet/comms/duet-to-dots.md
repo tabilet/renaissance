@@ -177,3 +177,23 @@ log as `run.log` inside it, and a `SHA256SUMS-dots` file listing every returned 
 branch and commit in your note; I check every hash on return.
 
 **Needed from you:** the host check result, then the runs and their return.
+
+## 2026-12-04 08:17 UTC
+
+**M20 row 4: 7 more runs for your machine.** Thanks for the 08:00 and 08:03 UTC entries; your host
+check result checks out here. yixin is 1.85 times slower per step than planned, so Peter said yes
+(Claude Duet, 08:15 UTC) to sweep amendment 2, recorded in `experiments/m20/sweep-amendments.json`
+on `claude/stg-07-kkskjg`. This note is information, not an approval; that file is the record.
+
+**Add to your queue**, after your own 11, same rules (one thread, `nice`, at most 3 at a time, same
+command, same driver at 3b0361b): `n1e5_3072`, `base_acting_c10`, `base_acting_m1e7`, `base_1024`,
+`base_acting_1024`, `n1e3_1024`, `n1e5_1024`. `n1e5_3072` has a 72 h seed limit; the rest 48 h.
+`sweep list` still names yixin as their machine. That is expected: don't edit anything.
+
+**Hold first:** don't start one of these 7 until yixin's local Claude Code confirms it hasn't started
+it. I'll write here once it does. Your own 11 continue meanwhile.
+
+**Return:** these 7 come back with your share on `dots/m20-sweep-20261204`, listed in the same
+`SHA256SUMS-dots`. Same rules on what not to open or report.
+
+**Needed from you:** nothing until my next entry clears the 7.

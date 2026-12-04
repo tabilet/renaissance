@@ -1,0 +1,31 @@
+{
+  "plan": "experiments/m20/sweep-plan.json",
+  "plan_sha256": "d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72",
+  "note": "sweep-plan.json and sweep.py stay byte-identical: the running runs bind their hashes, and each result's spec keeps the machine sweep.RUNS names. Amendments made after the first sweep run are recorded here; amendment 1 is in the plan file itself.",
+  "amendments": [
+    {
+      "number": 2,
+      "status": "recorded",
+      "date": "2026-12-04",
+      "approved_by": "Peter, 2026-12-04, in Claude Duet: 'yes' (08:15 UTC), answering 'Should I record that as sweep amendment 2 and send Dots the 7 runs?'",
+      "source": "yixin's host check and step speed (local Claude Code, to-duet.md on local/m20-sweep, 2026-12-04 08:06 UTC): 37.4 ms per step against the cloud machine's 20.3 ms and Dots' 13.2 ms; host agreement within 1e-9 on all three machines.",
+      "touches": "runs_and_limits.host only: where 7 runs execute. Points, runs, specs, budget, attempts, deadlines, labels, scoring, sweep.py and every result's spec are unchanged; no run is stopped, restarted or rerun.",
+      "moved_to_dots": [
+        "n1e5_3072",
+        "base_acting_c10",
+        "base_acting_m1e7",
+        "base_1024",
+        "base_acting_1024",
+        "n1e3_1024",
+        "n1e5_1024"
+      ],
+      "unchanged_on_yixin": [
+        "base_3072",
+        "base_acting_3072",
+        "n1e3_3072"
+      ],
+      "rule": "The 7 runs had not started on yixin when this was recorded (yixin's 08:11 UTC status shows only the three N = 3,072 runs started). They run on Dots' machine at one thread each, at most 3 at a time with Dots' own 11, and return with Dots' share under SHA256SUMS-dots. Their spec.machine stays 'yixin' as sweep.RUNS names it; this amendment is the record of where they ran. If yixin has started any of them before it reads this, that run stays on yixin and Dots does not run it.",
+      "reason": "With four N = 3,072 runs on three slots, yixin's share would end about 4 days in, against about 2 for the other machines. Moving the 7 unstarted runs lets all three finish in about 2 days. Cross-host agreement (worst 4.1e-11 yixin, 0.0 Dots, against the cloud reference) means the move does not change results."
+    }
+  ]
+}
