@@ -91,11 +91,12 @@
   "count": "20 sweep points at N = 2,048, 8 convergence runs, 4 sensitivity runs: 32 runs, plus 4 spares; at most 3 attempts per run. A run that ends at a deadline is final and is never resumed or rerun",
   "estimated_wall": "about 440 single-core hours from M19's and the recheck's run times (N = 1,024 about 8 h, 2,048 about 13 h, 3,072 about 24 h); the inflow phase took seconds in M17 but has no cap on sink mass here, so it is bounded by its 24 h wall",
   "host": {
-   "split": "Peter's choice: both machines. Each run is assigned before any run starts and is not moved; a spare may run on either.",
-   "cloud": "this session's cloud machine, at most 3 runs at one thread each (OPENBLAS_NUM_THREADS=1); outputs under /mnt/project-files/m20/sweep/<run>. Runs: base, n1e3, n1e5, T200, T600, v0, v2p5, M4750, M76000; the five m13_states; base_acting, n1e3_acting, n1e5_acting (17 runs, about 221 single-core hours)",
-   "yixin": "Peter's yixin through local Claude Code, at most 3 runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m20/<run>, returned with SHA256SUMS and hash-checked on return. Runs: the 8 convergence-subset runs, the 4 sensitivity runs, base_acting_c10, base_acting_m1e7, base_control (15 runs, about 220 single-core hours)",
-   "duration": "about 3 days with 3 runs at a time on each machine, if yixin's per-run speed is close to the cloud machine's; the N = 3,072 runs set the tail",
-   "cross_host": "M19 showed the two hosts agree to 7e-12 over 2,000 steps; the driver's host check repeats that 2,000-step comparison at the baseline on both machines before their first run"
+   "split": "Peter's choice: three machines (amendment 1). Each run is assigned before any run starts and is not moved; a spare may run on any of them.",
+   "cloud": "this session's cloud machine, at most 3 runs at one thread each (OPENBLAS_NUM_THREADS=1); outputs under /mnt/project-files/m20/sweep/<run>. Runs: base, base_control, base_acting, n1e3, n1e5, T200, T600, v0, v2p5, M4750, M76000 (11 runs, about 143 single-core hours)",
+   "yixin": "Peter's yixin through local Claude Code, at most 3 runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m20/<run>, returned with SHA256SUMS and hash-checked on return. Runs: the 8 convergence-subset runs, base_acting_c10, base_acting_m1e7 (10 runs, about 154 single-core hours)",
+   "dots": "Dots' Linux cloud computer (9 logical CPUs, 9.7 GiB) through Dots, at most 3 runs at one thread each, outputs returned with SHA256SUMS and hash-checked on return. Runs: the five m13_states, n1e3_acting, n1e5_acting, and the 4 sensitivity runs (11 runs, about 143 single-core hours)",
+   "duration": "about 2 days with 3 runs at a time on each machine, if their per-run speeds are close; the N = 3,072 runs set the tail",
+   "cross_host": "M19 showed the cloud machine and yixin agree to 7e-12 over 2,000 steps; the driver's host check repeats that 2,000-step comparison at the baseline on every machine before its first run, which also measures its step time and memory"
   },
   "looks": "no seed or inflow quantity is read before all runs end; any look is recorded in status-M20.md",
   "checkpoints": "hourly; a run continued from its own checkpoint after a host interruption is the same attempt"
@@ -114,5 +115,22 @@
   "starting profiles are imposed; one-at-a-time points vary one input around one baseline, and the M13 states are M13 outputs, not measured clouds",
   "no feedback from the seed, so the inflow and supply end are upper bounds on delivery",
   "the map is conditional on the cloud and host inputs and gives no abundance of such clouds"
+ ],
+ "amendments": [
+  {
+   "number": 1,
+   "date": "2026-12-04",
+   "approved_by": "Peter, 2026-12-04, in Claude Duet: 'yes' (07:34 UTC) to 'Should I record this as sweep amendment 1 and send Dots its share?', after his suggestion (07:30 UTC) to run part of the sweep on Dots' cloud computer",
+   "touches": "runs_and_limits.host only; points, runs, budget, attempts, deadlines, labels and scoring unchanged",
+   "original": {
+    "split": "Peter's choice: both machines. Each run is assigned before any run starts and is not moved; a spare may run on either.",
+    "cloud": "this session's cloud machine, at most 3 runs at one thread each (OPENBLAS_NUM_THREADS=1); outputs under /mnt/project-files/m20/sweep/<run>. Runs: base, n1e3, n1e5, T200, T600, v0, v2p5, M4750, M76000; the five m13_states; base_acting, n1e3_acting, n1e5_acting (17 runs, about 221 single-core hours)",
+    "yixin": "Peter's yixin through local Claude Code, at most 3 runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m20/<run>, returned with SHA256SUMS and hash-checked on return. Runs: the 8 convergence-subset runs, the 4 sensitivity runs, base_acting_c10, base_acting_m1e7, base_control (15 runs, about 220 single-core hours)",
+    "duration": "about 3 days with 3 runs at a time on each machine, if yixin's per-run speed is close to the cloud machine's; the N = 3,072 runs set the tail",
+    "cross_host": "M19 showed the two hosts agree to 7e-12 over 2,000 steps; the driver's host check repeats that 2,000-step comparison at the baseline on both machines before their first run"
+   },
+   "replacement": "runs_and_limits.host as now written: three machines, 11 runs on the cloud machine, 10 on yixin, 11 on Dots' machine",
+   "reason": "a third machine shortens the sweep from about 3 days to about 2. base_control moves to the cloud machine beside base, so that FND-05's control comparison stays on one machine. Recorded before any sweep run."
+  }
  ]
 }

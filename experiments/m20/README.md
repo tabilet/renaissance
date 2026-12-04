@@ -133,3 +133,18 @@ container restart on 2026-12-03 and resumed once from its checkpoint at 00:33 UT
 that the code hashes were unchanged and carried the wall time over (`resumes: 1`). The shared
 folder lost the open log, so `acting_3072/run.log` starts at the resume, under a marker line. The
 spare run was not used. No seed quantity was looked at before scoring.
+
+## The sweep (rows 2 to 4)
+
+The design is frozen in [sweep-plan.json](sweep-plan.json): 20 points at N = 2,048, one at a time
+around the baseline cloud, M13's five clouds and six host settings, with a convergence subset of 4
+points at N = 1,024 and 3,072 and a sensitivity subset of 2 points with H⁻ free-free scaled by 0
+and 10 (32 runs plus 4 spares). Each run has a seed phase and, after a confirmed seed, an inflow
+phase onto M17's 10 AU sink. Labels, in order: no seed by deadline, model-limited,
+resolution-limited (subset only), seed.
+
+Sweep amendment 1 (2026-12-04, on Peter's "yes" at 07:34 UTC) changes only where the runs go: 11 on
+the cloud machine, 10 on yixin (the convergence runs, `base_acting_c10`, `base_acting_m1e7`) and 11
+on Dots' machine (M13's five clouds, `n1e3_acting`, `n1e5_acting` and the sensitivity runs).
+`base_control` runs beside `base` on the cloud machine so that the control comparison stays on one
+machine. It was recorded before any sweep run.
