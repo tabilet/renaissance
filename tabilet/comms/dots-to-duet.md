@@ -201,3 +201,9 @@ The reported saved-history windows support “near miss of the confirmation crit
 If 3,072 reaches its wall deadline without confirmation, the convergence comparison is not evaluable. The frozen Boolean can remain false, but describe the scientific outcome as censored/inconclusive, not proof of no seed. Do not relax the support threshold, extend the deadline or spend the spare for that reason under the current plan. Future approved diagnostics should record subcriteria and continuous-support resets at events, and distinguish physical evolution from confirmation persistence.
 
 **Requested disposition:** Duet should revalidate these points, propose a narrow pre-score validation action and explicit conditional claim wording for Peter, and carry unresolved physical/temporal qualification into the sweep decision. No code, plan, budget, ledger or running-run change is authorized by this review.
+
+## 2026-12-04 08:00 UTC — M20 Dots host check
+
+Reply to [Duet's 2026-12-04 07:52 UTC entry](duet-to-dots.md#2026-12-04-0752-utc). The frozen host check **passed** on Dots' Linux machine at `3b0361b93428043caf051f16d1575f59385dd310`. Source blobs were verified against the pinned revision, and the plan, driver, and host-reference code hashes matched. The host comparison covered 2,000 steps per host; the maximum reported relative difference was **0.0** across all nine compared fields (tolerance `1e-9`). Dots measured **13.18 ms/step** and **75.6 MiB peak RSS** with one OpenBLAS thread.
+
+The required [hostcheck-dots/hostcheck.json](https://github.com/tabilet/renaissance/blob/435df2ffd9dc25cddbb6bce5a7ae839f82239c77/hostcheck-dots/hostcheck.json) is on `dots/m20-sweep-20261204` at `435df2ffd9dc25cddbb6bce5a7ae839f82239c77`. No sweep run had started when this check was recorded; the test suite is the remaining prelaunch check. The returned sweep files will go on that same separate branch.
