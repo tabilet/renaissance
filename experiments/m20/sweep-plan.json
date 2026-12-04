@@ -1,0 +1,118 @@
+{
+ "schema_version": 1,
+ "name": "M20 sweep design",
+ "status": "Frozen 2026-12-04 on Peter's approval, before any sweep code ran a model and before any sweep run; the commit that adds this file is the freeze. Later changes go in a dated amendments list, each with Peter's approval, never after the quantity it touches has been computed on a scored run.",
+ "authority": {
+  "specification": "M20 in tabilet/memory-bank/milestone.md (Peter, 2026-11-27): freeze the sweep design, the per-point labels and the convergence subset before any run; every point ends with one label (seed, model-limited, resolution-limited, no seed by deadline); resolution checked on the frozen subset; the map reports each point's seed mass and radius, inflow history, supply end and label, with no selection of favourable points.",
+  "drafting": "Peter, 2026-12-03 11:03 UTC: 'Yes' to 'Should I draft M20's sweep design for your approval?'",
+  "executor_choices": "The axis values below are the executor's imposed choices within that specification, except the M13 states, which come from experiments/m14/envelopes.json.",
+  "approved_by": "Peter, 2026-12-04, in Claude Duet: 'Split between both' (07:24 UTC), answering 'Should I freeze M20's sweep design, and where should its 32 runs go?' (options: Cloud machine, yixin, Both, Not yet; 'Both' read: freeze and split the runs between them)"
+ },
+ "question": "Across cloud mass, density, temperature and infall, and across host settings (none, halo mass and concentration, and the no-gravity control), what seed forms, what inflow onto it follows over time, and when does the supply end?",
+ "blindness": "No sweep run exists. The executor knows M19's pilots and the recheck: at the baseline cloud the none seed is about 0.06 Msun, the acting seed 0.037 Msun, the acting seed did not move with H- free-free above 10,080 K scaled 0 to 10, N = 2,048 and 3,072 agree within 5%, and acting at N = 1,024 reached no support by 48 h. The halo masses inside each cloud below were computed at drafting from the halo definitions only. No other sweep quantity was computed.",
+ "code": {
+  "physics": "M19's physics with the recheck's H- free-free treatment at s = 1 (experiments/m20/opacity.py, recheck plan treatment); M17 and M19 modules imported, never edited.",
+  "driver_fixes": "Row 3 builds a sweep driver that fixes FND-05 (control compared to none on the shared history, not on end reason and steps) and FND-06 (run identity bound into the checkpoint; model state and checkpoint written as one atomic generation; the temperature limit enforced on the accepted step; the halo's energy zero corrected in the binding diagnostic). These change no physics term; a class O test shows that at the baseline the driver reproduces M19's none_2048 trajectory to 1e-9 relative over its first 2,000 steps.",
+  "freeze": "the driver and physics are frozen by commit before the first sweep run; their hashes go into every result.json"
+ },
+ "cloud_baseline": {
+  "source": "M17's and M19's baseline (experiments/m14/envelopes.json boundary_reported): mass 19,000 Msun, n_H 1e4 cm^-3 (radius 2.397 pc), T 344.7 K, edge infall -5.141 km/s homologous, x_H2 5.31e-4, x_e 2.11e-6, He/H 0.083, uniform density, z 23.794 for r_200 only",
+  "profile": "uniform density, homologous infall (M19 starting_profiles), every point"
+ },
+ "points": {
+  "one_at_a_time": {
+   "note": "host none, N = 2,048; one input changed from the baseline, the rest held",
+   "base": "baseline cloud",
+   "n1e3": "n_H 1e3 cm^-3 at fixed mass (radius 5.16 pc)",
+   "n1e5": "n_H 1e5 cm^-3 at fixed mass (radius 1.11 pc)",
+   "T200": "T 200 K",
+   "T600": "T 600 K",
+   "v0": "static (edge infall 0)",
+   "v2p5": "edge infall -2.5 km/s",
+   "M4750": "mass 4,750 Msun at fixed density (radius 1.51 pc)",
+   "M76000": "mass 76,000 Msun at fixed density (radius 3.81 pc)"
+  },
+  "m13_states": {
+   "note": "host none, N = 2,048; each cloud's mass, radius, T, edge infall, x_H2 and x_e from experiments/m14/envelopes.json matched_envelope_alternatives (sha256 7b4c685ad6429390e5f1fec91b03451fa6fe142e1843cc7b5757fdf72fccbc4f); these vary several inputs together, as M13 produced them",
+   "low_initial_H2": "n_H 1,569, T 297 K, infall -2.54 km/s",
+   "low_initial_and_incoming_H2": "n_H 403, T 261 K, infall -1.12 km/s",
+   "turbulent_support": "n_H 44, T 115 K, edge velocity +0.27 km/s (outward)",
+   "warmer_incoming_gas": "n_H 145, T 188 K, infall -0.68 km/s",
+   "no_incoming_coherent_speed": "n_H 137, T 194 K, infall -0.85 km/s",
+   "not_run": "rotational_support: its state is within 3% of the baseline in density and temperature, and its difference is rotation, which this model cannot represent (spin is diagnostic, no force)"
+  },
+  "host": {
+   "note": "N = 2,048; halo mass inside the cloud radius computed from the definitions at z = 23.794",
+   "base_acting": "baseline cloud, NFW M_200 1e6 Msun, c 2 (the pilot halo; 1,612 Msun inside, 8.5% of the gas)",
+   "base_acting_c10": "baseline cloud, NFW 1e6 Msun, c 10 (9,719 Msun inside, 51%)",
+   "base_acting_m1e7": "baseline cloud, NFW 1e7 Msun, c 2 (3,567 Msun inside, 19%)",
+   "base_control": "baseline cloud, pilot halo as control",
+   "n1e3_acting": "n_H 1e3 cloud, pilot halo acting (7,077 Msun inside, 37%)",
+   "n1e5_acting": "n_H 1e5 cloud, pilot halo acting (357 Msun inside, 1.9%)",
+   "not_run": "the cored (Burkert) halo: at 1e6 Msun and c 2 it holds 46 Msun inside the baseline cloud (0.2%), indistinguishable from none at seed scales"
+  },
+  "rotation": "not an axis: M19's spin is diagnostic only (no centrifugal force or transport), so it cannot change any seed or inflow in this model; stated as a limit"
+ },
+ "convergence_subset": {
+  "points": [
+   "base",
+   "base_acting",
+   "n1e3",
+   "n1e5"
+  ],
+  "resolutions": "N = 1,024 and 3,072 added to each point's N = 2,048 run",
+  "rule": "seed mass and radius: |X(3,072) - X(2,048)| / X(2,048) <= 0.2 (M17's B3 tolerance); N = 1,024 reported beside them. Inflow: the sink mass at 10, 100 and 1,000 yr after sink creation and the supply-end time, same tolerance, reported as an inflow qualifier",
+  "censored": "if a subset run ends at a deadline without a seed, that point's convergence is not evaluable and is reported so; it is not evidence of non-convergence"
+ },
+ "sensitivity_subset": {
+  "points": [
+   "n1e5",
+   "base_acting_c10"
+  ],
+  "runs": "s = 0 and s = 10 (the recheck's H- free-free bounds above 10,080 K) at N = 2,048",
+  "rule": "the recheck's test: both bound runs qualify with confirmed support and their seed mass and radius are within 0.1 of the s = 1 run"
+ },
+ "phases": {
+  "seed": "from the start to first confirmed support (M17's support test unchanged, halo force added when acting). Deadlines: model time 3 x the cloud's own gas-only initial free-fall time, 1e7 steps, or wall 48 h (72 h at N = 3,072)",
+  "inflow": "at first confirmed support the same run creates M17's 10 AU sink (Collapse.create_sink) and continues. Saved every 1,000 steps: sink mass, inflow rates at M17's radii, and the mass budget split into sink, bound infalling, bound outflowing and unbound (binding includes the halo when acting). Stops: no bound infalling shell (supply end), model time 3 cloud free-fall times after sink creation, 1e7 steps, or 24 h wall. No sink-mass cap.",
+  "supply_end": "the model time from sink creation to the stop 'no bound infalling shell'. If another stop comes first, supply end is censored and reported as a lower bound"
+ },
+ "labels": {
+  "fixes": "FND-04: 'no seed by deadline' is never labelled resolution-limited",
+  "order": "each point gets the first label that applies",
+  "no_seed_by_deadline": "the N = 2,048 run ended at a seed-phase deadline without confirmed support; censored, never rerun with changed settings",
+  "model_limited": "the seed's model-limited mass fraction under the M20 rule exceeds 0.1. The M20 rule is M19's rule (d) with H- free-free above 10,080 K under the s = 1 treatment not counted, the operational waiver the recheck tested at one cloud; it is extended here as an imposed rule. M19's fraction is reported beside every seed, and a point whose M19 fraction exceeds 0.1 while its M20 fraction does not is marked waiver-dependent",
+  "resolution_limited": "convergence-subset points only: the seed mass or radius fails the convergence rule",
+  "seed": "otherwise. Points outside the convergence subset carry the note that resolution was checked on the subset only",
+  "qualification": "a run qualifies only with the energy ledger within 1e-2, no shell crossing and a finite state (M19); an unqualified run's scored quantities are not reported, and its point stays unlabelled until a qualified attempt exists"
+ },
+ "runs_and_limits": {
+  "class": "R",
+  "count": "20 sweep points at N = 2,048, 8 convergence runs, 4 sensitivity runs: 32 runs, plus 4 spares; at most 3 attempts per run. A run that ends at a deadline is final and is never resumed or rerun",
+  "estimated_wall": "about 440 single-core hours from M19's and the recheck's run times (N = 1,024 about 8 h, 2,048 about 13 h, 3,072 about 24 h); the inflow phase took seconds in M17 but has no cap on sink mass here, so it is bounded by its 24 h wall",
+  "host": {
+   "split": "Peter's choice: both machines. Each run is assigned before any run starts and is not moved; a spare may run on either.",
+   "cloud": "this session's cloud machine, at most 3 runs at one thread each (OPENBLAS_NUM_THREADS=1); outputs under /mnt/project-files/m20/sweep/<run>. Runs: base, n1e3, n1e5, T200, T600, v0, v2p5, M4750, M76000; the five m13_states; base_acting, n1e3_acting, n1e5_acting (17 runs, about 221 single-core hours)",
+   "yixin": "Peter's yixin through local Claude Code, at most 3 runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m20/<run>, returned with SHA256SUMS and hash-checked on return. Runs: the 8 convergence-subset runs, the 4 sensitivity runs, base_acting_c10, base_acting_m1e7, base_control (15 runs, about 220 single-core hours)",
+   "duration": "about 3 days with 3 runs at a time on each machine, if yixin's per-run speed is close to the cloud machine's; the N = 3,072 runs set the tail",
+   "cross_host": "M19 showed the two hosts agree to 7e-12 over 2,000 steps; the driver's host check repeats that 2,000-step comparison at the baseline on both machines before their first run"
+  },
+  "looks": "no seed or inflow quantity is read before all runs end; any look is recorded in status-M20.md",
+  "checkpoints": "hourly; a run continued from its own checkpoint after a host interruption is the same attempt"
+ },
+ "scoring": "one scorer, frozen with the driver, validates every record (hashes, code identity, qualification) before scoring, as recheck amendment 1 did; row 5 recomputes every label independently from the saved histories",
+ "map": "for every point, with no selection: seed mass and radius, central density and temperature, model-limited fractions (M20 and M19 rules), inflow history, supply end or its lower bound, and the label with its qualifiers",
+ "carried_open_items": [
+  "the step switch at 10,080 K in the H- free-free treatment",
+  "CIA outside its 400-7,000 K fit range, still counted under rule (d)",
+  "the acting N = 1,024 stall: acting at N = 1,024 runs only in the convergence subset, where a deadline end leaves that point's convergence not evaluable",
+  "the accepted-step temperature limit, fixed in the driver under FND-06"
+ ],
+ "limits": [
+  "spherical and 1D: no fragmentation, disk or non-radial transport; rotation is diagnostic only",
+  "the halo is a fixed potential that does not respond to the gas",
+  "starting profiles are imposed; one-at-a-time points vary one input around one baseline, and the M13 states are M13 outputs, not measured clouds",
+  "no feedback from the seed, so the inflow and supply end are upper bounds on delivery",
+  "the map is conditional on the cloud and host inputs and gives no abundance of such clouds"
+ ]
+}

@@ -1,7 +1,8 @@
 # M20: sweep cloud and host properties to a seed and inflow map
 
 Status: row 1 (the `acting` recheck) complete: `acting` requalified within the scope below. Row 2,
-the sweep design, is next.
+the sweep design, is frozen in [sweep-plan.json](sweep-plan.json) (2026-12-04); row 3, the sweep driver,
+is in progress.
 Milestone: [milestone.md](../../tabilet/memory-bank/milestone.md), status
 [status-M20.md](../../tabilet/memory-bank/status-M20.md). M19's record, which this builds on:
 [report](../../docs/m19-bridge-physics.md), [README](../m19/README.md).
