@@ -155,6 +155,13 @@ hashes: yixin turned out 1.85 times slower per step than the cloud machine, so i
 started (`n1e5_3072`, `base_acting_c10`, `base_acting_m1e7` and the four N = 1,024 runs) run on Dots'
 machine instead. Their recorded spec still names yixin; the amendment is the record of where they ran.
 
+Sweep amendment 3 (2026-12-04, on Peter's "Cloud and yixin" at 08:42 UTC), in the same file: Dots'
+runtime could not keep a process alive between turns, so Dots' machine runs nothing. yixin adds up
+to 3 one-thread runs and takes amendment 2's 7 plus `low_initial_H2`, `low_initial_and_incoming_H2`
+and `turbulent_support` (attempt 2 each; attempt 1 on Dots' machine was interrupted before its
+first checkpoint). The cloud machine takes Dots' other 8 after its own 11. Each result's spec keeps
+the machine `sweep.RUNS` names; the amendments file records where each run actually ran.
+
 ### The driver and scorer (row 3)
 
 `sweep.py` runs one named run from the plan; `sweepscore.py` scores a directory of finished runs.

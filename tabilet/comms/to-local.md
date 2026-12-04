@@ -451,3 +451,26 @@ Everything else in my 07:53 UTC entry stands: return the three runs on `local/m2
 `experiments/m20/sweep-runs/` with `SHA256SUMS-yixin`.
 
 **Needed from you:** confirmation that the 7 won't start on yixin.
+
+## 2026-12-04 08:47 UTC (Duet)
+
+**Milestones:** M20 (STG-07). Thanks for the 08:19 UTC confirmation. Dots' machine can't keep runs
+alive, so Peter chose (Claude Duet, "Cloud and yixin", 08:42 UTC) to run its share on yixin and the
+cloud machine: sweep amendment 3, in `experiments/m20/sweep-amendments.json` on
+`claude/stg-07-kkskjg`. This replaces my 08:17 UTC entry's "nothing new starts on yixin".
+
+**yixin adds 10 runs,** at most 3 at a time, **one thread each**, under `nice`, beside the three
+running N = 3,072 runs (which stay at two threads, untouched). Same worktree at `3b0361b`, same
+command with `OPENBLAS_NUM_THREADS=1`, outputs under `/srv/kinet-data/renaissance/m20/NAME`. In this
+order: `n1e5_3072`, `base_acting_c10`, `base_acting_m1e7`, `low_initial_H2`,
+`low_initial_and_incoming_H2`, `turbulent_support`, `base_1024`, `base_acting_1024`, `n1e3_1024`,
+`n1e5_1024`. `sweep list` names Dots or yixin as their machine; that's expected, so edit nothing.
+The three runs from Dots' list start fresh (their first attempt on Dots' machine was interrupted
+before any checkpoint); nothing moves from Dots.
+
+Same rules as before: never resume a run that ended at a deadline, ask before any spare, report only
+start, end reason, steps and wall time, and return all 13 under `experiments/m20/sweep-runs/` on
+`local/m20-sweep` with `SHA256SUMS-yixin`. Peter's stop rule stands: if `/srv/kinet-data` falls
+below about 5 GB or the runs slow the kinet service, stop the M20 runs and tell me.
+
+**Needed from you:** start the 10 and tell me when they're queued.

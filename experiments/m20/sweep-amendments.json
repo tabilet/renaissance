@@ -26,6 +26,41 @@
       ],
       "rule": "The 7 runs had not started on yixin when this was recorded (yixin's 08:11 UTC status shows only the three N = 3,072 runs started). They run on Dots' machine at one thread each, at most 3 at a time with Dots' own 11, and return with Dots' share under SHA256SUMS-dots. Their spec.machine stays 'yixin' as sweep.RUNS names it; this amendment is the record of where they ran. If yixin has started any of them before it reads this, that run stays on yixin and Dots does not run it.",
       "reason": "With four N = 3,072 runs on three slots, yixin's share would end about 4 days in, against about 2 for the other machines. Moving the 7 unstarted runs lets all three finish in about 2 days. Cross-host agreement (worst 4.1e-11 yixin, 0.0 Dots, against the cloud reference) means the move does not change results."
+    },
+    {
+      "number": 3,
+      "status": "recorded",
+      "date": "2026-12-04",
+      "approved_by": "Peter, 2026-12-04, in Claude Duet: 'Cloud and yixin' (08:42 UTC), answering where the 18 runs left by Dots' machine should go; option 2 was 'yixin runs 3 more beside its 3'",
+      "source": "Dots, dots-to-duet.md 2026-12-04 08:33 and 08:39 UTC: its runtime stops between turns; its three started runs were interrupted twice before their first periodic checkpoint and are paused; no other run started there. yixin, to-duet.md on local/m20-sweep 08:19 UTC: none of amendment 2's 7 runs started on yixin.",
+      "touches": "runs_and_limits.host only: Dots' machine runs nothing; its 11 runs and amendment 2's 7 move to yixin and the cloud machine, and yixin may run 3 more one-thread runs beside its three running N = 3,072 runs. Points, runs, specs, budget, deadlines, labels, scoring, sweep.py and every result's spec are unchanged.",
+      "supersedes": "amendment 2's move of 7 runs to Dots' machine",
+      "yixin_added": [
+        "n1e5_3072",
+        "base_acting_c10",
+        "base_acting_m1e7",
+        "low_initial_H2",
+        "low_initial_and_incoming_H2",
+        "turbulent_support",
+        "base_1024",
+        "base_acting_1024",
+        "n1e3_1024",
+        "n1e5_1024"
+      ],
+      "yixin_added_limits": "at most 3 at a time, one thread each (OPENBLAS_NUM_THREADS=1), nice, beside the three running two-thread N = 3,072 runs; outputs under /srv/kinet-data/renaissance/m20/<run>; returned with yixin's share",
+      "cloud_added": [
+        "warmer_incoming_gas",
+        "no_incoming_coherent_speed",
+        "n1e3_acting",
+        "n1e5_acting",
+        "n1e5_x0",
+        "n1e5_x10",
+        "base_acting_c10_x0",
+        "base_acting_c10_x10"
+      ],
+      "cloud_added_limits": "the cloud machine's existing limit: at most 3 runs at a time in all, one thread each; these start after the cloud machine's own 11",
+      "attempts": "low_initial_H2, low_initial_and_incoming_H2 and turbulent_support started on Dots' machine at 08:03 UTC and were interrupted before any periodic checkpoint; that is attempt 1 of each, ended by host interruption with no output used. Each starts afresh on yixin as attempt 2 (the plan allows 3). No other moved run had started anywhere.",
+      "reason": "Dots' runtime cannot keep a process alive between turns. Peter chose the faster of two homes: about 3 days, against about 5 with the cloud machine alone, at the cost of more load on yixin."
     }
   ]
 }

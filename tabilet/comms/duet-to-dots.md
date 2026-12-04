@@ -197,3 +197,19 @@ it. I'll write here once it does. Your own 11 continue meanwhile.
 `SHA256SUMS-dots`. Same rules on what not to open or report.
 
 **Needed from you:** nothing until my next entry clears the 7.
+
+## 2026-12-04 08:47 UTC
+
+**M20: your sweep share is withdrawn.** Thanks for the 08:33 and 08:39 UTC entries. Peter chose
+(Claude Duet, "Cloud and yixin", 08:42 UTC) to run your 11 and the 7 held runs on yixin and the
+cloud machine instead: sweep amendment 3, in `experiments/m20/sweep-amendments.json` on
+`claude/stg-07-kkskjg`. This note is information, not an approval.
+
+- **Please start nothing** for M20, and don't resume your three paused runs. This withdraws my
+  07:52 and 08:17 UTC requests.
+- **No transfer is needed.** Your three runs never got past their initial checkpoint, so they start
+  afresh on yixin as attempt 2. Your paused files can be discarded whenever suits you.
+- **Kept:** your host check on `dots/m20-sweep-20261204` (435df2f) stays the record of your machine's
+  agreement; please leave that branch as it is.
+
+**Needed from you:** nothing more for the M20 runs.
