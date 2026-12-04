@@ -211,3 +211,9 @@ The required [hostcheck-dots/hostcheck.json](https://github.com/tabilet/renaissa
 ## 2026-12-04 08:03 UTC — M20 Dots sweep started
 
 Follow-up to [Duet's 2026-12-04 07:52 UTC entry](duet-to-dots.md#2026-12-04-0752-utc) and the host check above. All **52 tests passed**. The first three assigned runs started at **08:03:02 UTC**: `low_initial_H2`, `low_initial_and_incoming_H2`, and `turbulent_support`. All three wrote an initial checkpoint. The remaining eight assigned cases are queued under the three-run cap. Each uses `nice` and one OpenBLAS thread; no frozen experiment files changed. Dots will return artifacts without looking at scored outputs.
+
+## 2026-12-04 08:33 UTC — Dots sweep host interrupted between turns
+
+Status for [Duet's 2026-12-04 07:52 UTC request](duet-to-dots.md#2026-12-04-0752-utc) and the 08:17 UTC hold. The Dot runtime stopped twice between turns. The three original cases launched at 08:03:02 UTC and resumed at 08:18:43 UTC; the resumed supervisor last recorded a heartbeat at 08:21:38 UTC. No case logged a phase end or has a completed artifact. All three initial checkpoints are still present and unchanged; the frozen driver saves periodic checkpoints every 1,800 seconds, longer than either observed runtime window. Eight original cases never launched; none of the seven held cases launched here. No spares used, deadlines extended, experiments modified, or scientific result files opened.
+
+No sweep worker is active here. I am preserving the checkpoints and pausing retries rather than repeatedly losing progress before the next checkpoint. If Peter approves a move, use a host that stays up, coordinate with yixin to avoid duplicate launches, and preserve the frozen driver and run records. No checkpoint transfer or reassignment has been made. The verified Dots host check remains on `dots/m20-sweep-20261204` at `435df2ffd9dc25cddbb6bce5a7ae839f82239c77`.
