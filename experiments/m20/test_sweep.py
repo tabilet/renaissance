@@ -252,8 +252,10 @@ class RunLoop(unittest.TestCase):
 
     def test_hostcheck(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-            sw.hostcheck(a, steps=20, N=64)
+            info = sw.hostcheck(a, steps=20, N=64)
             sw.hostcheck(b, steps=20, N=64)
+            self.assertGreater(info["peak_rss_mb"], 0.)
+            self.assertGreater(info["ms_per_step"], 0.)
             self.assertTrue(sw.hostcompare(a, b)["agree"])
             m = sw.Collapse.load(os.path.join(b, "hostcheck.npz"))
             m.T[3] *= 1+1e-6

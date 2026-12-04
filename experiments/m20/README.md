@@ -157,7 +157,7 @@ machine. It was recorded before any sweep run.
 export OPENBLAS_NUM_THREADS=1
 python -m experiments.m20.sweep list --machine cloud                 # this machine's runs
 python -m experiments.m20.sweep hostcheck --out DIR                  # 2,000 baseline steps, before a machine's first run
-python -m experiments.m20.sweep hostcompare DIR_A DIR_B              # two machines agree to 1e-9?
+python -m experiments.m20.sweep hostcompare experiments/m20/hostcheck/cloud DIR   # agrees with the cloud machine to 1e-9?
 python -m experiments.m20.sweep run base --out /mnt/project-files/m20/sweep/base
 python -m experiments.m20.sweep run base --out /mnt/project-files/m20/sweep/base --resume   # after an interruption only
 python -m experiments.m20.sweepscore score --runs DIR --write experiments/m20/sweep-score.json
@@ -186,4 +186,6 @@ The driver changes no physics term. It fixes, for the sweep only:
 
 Over its first 2,000 steps at N = 2,048 the driver reproduces M19's `none_2048` trajectory with
 every field identical (0.0 difference, no retries), inside the plan's 1e-9 tolerance. Progress
-lines in `run.log` carry no scored quantity.
+lines in `run.log` carry no scored quantity. The host check records the step time and peak memory;
+the cloud machine's (20.3 ms per step, 90 MB) is in [hostcheck/cloud](hostcheck/cloud) as the
+reference for the other two machines.

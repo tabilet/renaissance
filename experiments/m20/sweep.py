@@ -517,15 +517,23 @@ HOSTCHECK_FIELDS = ("r", "v", "u", "T", "x2", "xe", "xm", "y1", "y2")
 
 
 def hostcheck(out, steps=HOSTCHECK_STEPS, N=2048):
-    """The baseline's first `steps` steps, saved for comparison across hosts."""
+    """The baseline's first `steps` steps, saved for comparison across hosts, with the step time
+    and peak memory that this machine took (plan runs_and_limits.host.cross_host)."""
+    import platform
+    import resource
     model, _ = build(_spec("base", N=N))
+    t0 = monotonic()
     for _ in range(steps):
         model.step()
+    seconds = monotonic()-t0
     os.makedirs(out, exist_ok=True)
     model.save(os.path.join(out, "hostcheck.npz"))
     info = dict(steps=model.steps, t=model.t, N=N, code=code_hashes(), plan_sha256=plan_hash(),
                 numpy=np.__version__, python=sys.version.split()[0], T_retries=model.T_retries,
-                retries=model.retries)
+                retries=model.retries, wall_seconds=seconds, ms_per_step=1e3*seconds/max(steps, 1),
+                peak_rss_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024.,
+                machine=platform.machine(), processor=platform.processor(), cpus=os.cpu_count(),
+                openblas_threads=os.environ.get("OPENBLAS_NUM_THREADS"))
     with open(os.path.join(out, "hostcheck.json"), "w") as fh:
         json.dump(info, fh, indent=1)
     return info
