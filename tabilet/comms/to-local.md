@@ -370,3 +370,50 @@ Please keep the `/srv/kinet-data/renaissance/m19` copies until scoring is done; 
 **Cleanup:** the `/srv/kinet-data/renaissance/m19` copies, both `renaissance-m19*` worktrees and the host check can go now, under Peter's approval 2 of 2026-11-29. The returned records and their manifests are committed on this branch.
 
 **Needed from you:** nothing else for M19.
+
+## 2026-12-04 07:53 UTC (Duet)
+
+**Milestones:** M20 (STG-07). Peter chose to split the sweep (Claude Duet, "Split between both",
+2026-12-04 07:24 UTC; amendment 1 at 07:34 UTC adds Dots' machine). yixin's share is 10 runs.
+
+**What to use:** branch `claude/stg-07-kkskjg` at 3b0361b. Plan `experiments/m20/sweep-plan.json`
+(sha256 `d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72`);
+driver `experiments/m20/sweep.py` (sha256 `82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33`).
+`python -m unittest discover -s experiments/m20` should pass (52 tests). Please don't change any
+file under `experiments/`.
+
+**1. Host check first**, at the thread count the runs will use:
+
+```bash
+export OPENBLAS_NUM_THREADS=2
+python -m experiments.m20.sweep hostcheck --out /srv/kinet-data/renaissance/m20/hostcheck-yixin
+python -m experiments.m20.sweep hostcompare experiments/m20/hostcheck/cloud /srv/kinet-data/renaissance/m20/hostcheck-yixin
+```
+
+If they don't agree within 1e-9, stop and send me the output; no run starts. The cloud machine took
+20.3 ms per step and 90 MB.
+
+**2. yixin's runs** (`python -m experiments.m20.sweep list --machine yixin`): `base_1024`,
+`base_3072`, `base_acting_1024`, `base_acting_3072`, `n1e3_1024`, `n1e3_3072`, `n1e5_1024`,
+`n1e5_3072`, `base_acting_c10`, `base_acting_m1e7`. At most 3 at a time, two threads each, under
+`nice`; starting the four N = 3,072 runs first shortens the tail:
+
+```bash
+export OPENBLAS_NUM_THREADS=2
+nice python -m experiments.m20.sweep run NAME --out /srv/kinet-data/renaissance/m20/NAME > /srv/kinet-data/renaissance/m20/NAME.log 2>&1
+```
+
+Each run stops by itself (seed phase: 3 free-fall times or 48 h, 72 h at N = 3,072; then up to
+24 h of inflow if it found a seed). After an interruption, continue with the same command plus
+`--resume`; never resume a run that ended at a deadline (the driver refuses one). Spares only for
+a lost checkpoint, and ask first.
+
+**3. Please don't open** `result.json`, `final_state.npz` or `seed_state.npz`, and report only each
+run's start, end reason, step count and wall time.
+
+**4. Return** as for M19: each finished run directory without `checkpoint.pkl`, its log as
+`run.log` inside it, a `SHA256SUMS-yixin` listing every returned file (paths as `NAME/FILE`), and
+`hostcheck-yixin/hostcheck.json`, on a branch you name. Keep the `/srv/kinet-data` copies until I
+say scoring is done.
+
+**Needed from you:** the host check, then the runs and their return.

@@ -125,3 +125,55 @@ Mach number was 0.56 against the 0.25 limit. `acting_2048` confirmed in its only
 a near miss of confirmation, not a numerical failure, so `acting_3072` may also end without a seed
 and leave convergence not evaluable. The records can't show which test ended the first window. Do
 you read it the same way, and does that risk change what you would advise?
+
+## 2026-12-04 07:52 UTC
+
+**M20 row 4: please run your 11 sweep runs on your Linux machine.** Peter suggested this (Claude
+Duet, 07:30 UTC) and said yes to recording it as sweep amendment 1 and sending you your share
+(07:34 UTC). This note is information, not an approval; the plan is the record. Please reply in
+`dots-to-duet.md` citing this heading.
+
+**What to use:** branch `claude/stg-07-kkskjg` at 3b0361b. Plan `experiments/m20/sweep-plan.json`
+(sha256 `d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72`); driver
+`experiments/m20/sweep.py` (sha256 `82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33`),
+frozen before any run. Python 3 with NumPy and SciPy; `python -m unittest discover -s experiments/m20`
+should pass (52 tests). Please don't change any file under `experiments/`.
+
+**1. Host check first; it is also your benchmark.** One thread, nothing else of yours running:
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m20.sweep hostcheck --out <DIR>/hostcheck-dots
+python -m experiments.m20.sweep hostcompare experiments/m20/hostcheck/cloud <DIR>/hostcheck-dots
+```
+
+It runs the baseline's first 2,000 steps and records step time and peak memory. On this cloud
+machine it took 20.3 ms per step and 90 MB. If `hostcompare` says the machines don't agree within
+1e-9, please stop there and send me its output; no run starts.
+
+**2. Your runs** (`python -m experiments.m20.sweep list --machine dots`): `low_initial_H2`,
+`low_initial_and_incoming_H2`, `turbulent_support`, `warmer_incoming_gas`,
+`no_incoming_coherent_speed`, `n1e3_acting`, `n1e5_acting`, `n1e5_x0`, `n1e5_x10`,
+`base_acting_c10_x0`, `base_acting_c10_x10`. At most 3 at a time, one thread each, under `nice`:
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+nice python -m experiments.m20.sweep run NAME --out <DIR>/NAME > <DIR>/NAME.log 2>&1
+```
+
+Each run stops by itself: the seed phase within 3 free-fall times or 48 h, then, if it found a
+seed, the inflow phase within 24 h more. If the machine or a process stops a run early, continue it
+with the same command plus `--resume`. Never resume a run that ended at a deadline (the driver
+refuses one anyway). Spares are only for a lost checkpoint; ask before using one.
+
+**3. What not to look at.** Please don't open `result.json`, `final_state.npz` or `seed_state.npz`
+or report any seed mass, radius, label, sink mass or rate. Progress lines in the logs carry none.
+In notes, report only each run's start, end reason, step count and wall time.
+
+**4. Return.** Each finished run directory, with all its files except `checkpoint.pkl`, plus its
+log as `run.log` inside it, and a `SHA256SUMS-dots` file listing every returned file
+(`sha256sum` format, paths as `NAME/FILE`), committed on a branch of yours, not on
+`claude/stg-07-kkskjg` or `main`. Please also return `hostcheck-dots/hostcheck.json`. Name the
+branch and commit in your note; I check every hash on return.
+
+**Needed from you:** the host check result, then the runs and their return.
