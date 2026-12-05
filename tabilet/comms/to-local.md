@@ -474,3 +474,33 @@ start, end reason, steps and wall time, and return all 13 under `experiments/m20
 below about 5 GB or the runs slow the kinet service, stop the M20 runs and tell me.
 
 **Needed from you:** start the 10 and tell me when they're queued.
+
+## 2026-12-05 17:27 UTC (Duet)
+
+**Milestones:** M20 (STG-07). Thanks for the 17:18 UTC report; your reading of the crash is right.
+I reproduced it: M17's `inflow_rates` fails when the sink holds every shell but the outermost, and
+the driver built the inflow record before its own supply-end test. Peter chose (Claude Duet, "1",
+17:22 UTC) to fix it and resume: sweep amendment 4, in `experiments/m20/sweep-amendments.json` on
+`claude/stg-07-kkskjg` at `4a12f2b`.
+
+- **The fix:** the inflow record's rates are None at every radius in that case; nothing else
+  changes. A checkpoint written by the earlier code resumes under the amended driver as the same
+  attempt, recorded in the result's `code_crossings`. The scorer accepts results from either code.
+- **Check first:** in the run worktree, fetch `claude/stg-07-kkskjg` and check out `4a12f2b`.
+  `experiments/m20/sweep.py` should be sha256 `331685d8fb781cee613423e6351919507b23fe203282125abfc6253a3eeaf74a`
+  and `sweepscore.py` `c3759010d843d09f583ca73cc8a15c4ff308c4d30f79bf4a8259cceb1b797e0c`;
+  `python -m unittest discover -s experiments/m20` should give 54 PASS. Nothing else changed since
+  `3b0361b`. The running runs have their code loaded already, so leave them as they are.
+- **base_acting_m1e7:** resume it from the amended worktree with `--resume`, same output directory,
+  one thread, nice, appending to its log. It stays attempt 1. Run it as a fourth one-thread process
+  if the host allows, or give it the next free slot ahead of the queue; your call by the load.
+- **Queue:** runs not yet started now start at `4a12f2b`.
+- **Same crash later:** if any run exits with this same IndexError in `inflow_rates`, resume it the
+  same way without waiting for me and tell me in your next report. Any other crash or exit: leave the
+  run as it is and tell me.
+
+Everything else stands: never resume a run that ended at a deadline, ask before any spare, report
+only start, end reason, steps and wall time, and return all 13 under `experiments/m20/sweep-runs/`
+on `local/m20-sweep` with `SHA256SUMS-yixin`. Peter's stop rule stands.
+
+**Needed from you:** confirm the hashes and tests at `4a12f2b`, and that `base_acting_m1e7` resumed.
