@@ -19,6 +19,12 @@ term. It fixes, for the sweep only (FND-06):
 - R4: binding uses the halo's true potential Phi(r) = psi(r) + Phi(0) (zero at infinity), not
   the shifted psi(r) the work ledger uses; the gas-only binding is recorded beside it.
 Progress lines carry no scored quantity (no seed mass, radius, label, sink mass or rate).
+
+Sweep amendment 4 (2026-12-05, sweep-amendments.json): the inflow record's rates are None at every
+radius once the sink holds every shell but the outermost (no interior active edge is left), where
+M17's inflow_rates fails on an empty edge set; and a run whose checkpoint carries the code identity
+before this amendment (prior_code_hashes) resumes under it as the same attempt, the crossing
+recorded. Nothing else changes.
 """
 import argparse
 import hashlib
@@ -57,6 +63,9 @@ CHECKPOINT_SECONDS = rn.CHECKPOINT_SECONDS
 LEDGER = rn.LEDGER
 HOSTCHECK_STEPS = 2000
 HOSTCHECK_TOLERANCE = 1e-9
+AMENDMENT4_PRIOR = {             # sweep amendment 4: the driver and scorer hashes before it
+    "m20/sweep.py": "82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33",
+    "m20/sweepscore.py": "7809a2741960dfe292210c9db1d3950dc966d64d4265d377e3f8bb9b7c31214a"}
 T_LIMIT_HALVINGS = 40             # FND-06 R1: retries of a step that breaks the temperature limit
 
 # --- the plan's points (sweep-plan.json points) ------------------------------------------
@@ -123,6 +132,18 @@ def code_hashes():
     for name in M20_CODE:
         out["m20/"+name] = sha256(os.path.join(HERE, name))
     return out
+
+
+def prior_code_hashes():
+    """The code identity before sweep amendment 4: today's other hashes, the driver's and scorer's earlier ones."""
+    return dict(code_hashes(), **AMENDMENT4_PRIOR)
+
+
+def inflow_rates(model):
+    """Sweep amendment 4: M17's rates, or None at every radius when no interior active edge is left."""
+    if model.k >= model.dm.size-1:
+        return {R: None for R in RADII}
+    return model.inflow_rates(RADII)
 
 
 def plan_hash():
@@ -326,7 +347,8 @@ def run(name, out, *, resume=False, spec=None, max_steps=MAX_STEPS, seed_wall=No
     if resume:
         with open(ckpt, "rb") as fh:
             saved = pickle.load(fh)
-        if saved["code"] != code_hashes():
+        crossed = saved["code"] != code_hashes()
+        if crossed and saved["code"] != prior_code_hashes():
             raise SystemExit("code changed since the checkpoint; this is a new attempt, not a resume")
         if saved["identity"] != identity:
             raise SystemExit("the checkpoint belongs to another run, spec or plan")
@@ -335,6 +357,9 @@ def run(name, out, *, resume=False, spec=None, max_steps=MAX_STEPS, seed_wall=No
         model = Collapse.load(io.BytesIO(saved["state"]))
         st = saved["run_state"]
         st["resumes"] += 1
+        if crossed:
+            st.setdefault("code_crossings", []).append(
+                dict(amendment=4, resume=st["resumes"], phase=st["phase"], steps=int(model.steps)))
     else:
         if os.path.exists(ckpt):
             raise SystemExit(f"{out} already holds a checkpoint; resume it or use a new directory")
@@ -372,7 +397,7 @@ def run(name, out, *, resume=False, spec=None, max_steps=MAX_STEPS, seed_wall=No
         row = dict(t=model.t, t_since_sink=model.t-st["creation"]["t"], steps=model.steps-st["steps0"],
                    k=int(model.k), sink_mass=model.sink_mass, dt=model.last_dt, retries=model.retries,
                    T_retries=model.T_retries, ledger=ledger(model), wall=wall(), budget=budget(model, M0),
-                   mdot={f"{R:.6e}": v for R, v in model.inflow_rates(RADII).items()})
+                   mdot={f"{R:.6e}": v for R, v in inflow_rates(model).items()})
         st["inflow_history"].append(row)
         return row
 
@@ -500,7 +525,7 @@ def run(name, out, *, resume=False, spec=None, max_steps=MAX_STEPS, seed_wall=No
     result = dict(meta, seed_reason=st["seed_reason"], seed_failure=st["seed_failure"], seed_qualifies=seed_q,
                   seed_finite=st["seed_finite"], seed_ledger_worst=st["seed_ledger"], seed_wall_s=st["seed_wall"],
                   seed_steps=st["seed_history"][-1]["steps"], seed=st["seed"], inflow=inflow,
-                  resumes=st["resumes"], retries=model.retries, T_retries=model.T_retries,
+                  resumes=st["resumes"], code_crossings=st.get("code_crossings", []), retries=model.retries, T_retries=model.T_retries,
                   ledger_worst=ledger.worst, ledger_worst_with_halo=ledger.worst_with_halo, energy=model.energy())
     with open(os.path.join(out, "history.json"), "w") as fh:
         json.dump(dict(seed=st["seed_history"], inflow=st["inflow_history"]), fh)

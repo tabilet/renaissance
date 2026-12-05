@@ -162,6 +162,14 @@ and `turbulent_support` (attempt 2 each; attempt 1 on Dots' machine was interrup
 first checkpoint). The cloud machine takes Dots' other 8 after its own 11. Each result's spec keeps
 the machine `sweep.RUNS` names; the amendments file records where each run actually ran.
 
+Sweep amendment 4 (2026-12-05, on Peter's "1", Fix and resume, at 17:22 UTC), in the same file:
+yixin's `base_acting_m1e7` crashed in its inflow phase when its sink took the last active shell,
+because M17's `inflow_rates` fails on an empty edge set and the driver built the inflow record
+before its own supply-end test. The amended driver records the rates as None at every radius in that
+case and nothing else changes. A checkpoint from the earlier code identity resumes under the amended
+driver as the same attempt, recorded in the result's `code_crossings`; the scorer accepts either
+identity. Hashes before and after are in the amendment.
+
 ### The driver and scorer (row 3)
 
 `sweep.py` runs one named run from the plan; `sweepscore.py` scores a directory of finished runs.

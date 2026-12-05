@@ -250,6 +250,44 @@ class RunLoop(unittest.TestCase):
             self.assertEqual((r2["inflow"]["steps"], r2["resumes"]), (80, 1))
             self.assertEqual(r2["seed"], r["seed"])
 
+    def test_supply_end_when_the_sink_takes_every_shell(self):
+        """Sweep amendment 4: yixin's base_acting_m1e7 crashed here (IndexError in M17's inflow_rates)."""
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(c17, "SupportTracker", FakeTracker), \
+                mock.patch.object(sw, "SINK_RADIUS", 1e30):
+            r = sw.run("base_acting", d, spec=small("base_acting"), inflow_max_steps=50, log=io.StringIO())
+            inflow = r["inflow"]
+            self.assertEqual(inflow["reason"], "supply_end")
+            self.assertEqual(inflow["creation"]["shells"], small("base_acting")["N"]-1)
+            self.assertIsNotNone(inflow["supply_end_s"])
+            with open(os.path.join(d, "history.json")) as fh:
+                rows = json.load(fh)["inflow"]
+            self.assertTrue(rows and all(v is None for row in rows for v in row["mdot"].values()))
+            model = sw.Collapse.load(os.path.join(d, "final_state.npz"))
+            model.k = model.dm.size-2
+            self.assertEqual(sw.inflow_rates(model), model.inflow_rates(sw.RADII))
+
+    def test_resume_across_amendment_4(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = small()
+            sw.run("base", d, spec=spec, max_steps=20, log=io.StringIO())
+            ckpt = os.path.join(d, "checkpoint.pkl")
+            with open(ckpt, "rb") as fh:
+                saved = pickle.load(fh)
+            prior = sw.prior_code_hashes()
+            self.assertNotEqual(prior, sw.code_hashes())
+            self.assertEqual(set(k for k in prior if prior[k] != sw.code_hashes()[k]), set(sw.AMENDMENT4_PRIOR))
+            with open(ckpt, "wb") as fh:
+                pickle.dump(dict(saved, code=dict(prior, **{"m20/opacity.py": "0"*64})), fh)
+            with self.assertRaises(SystemExit):
+                sw.run("base", d, spec=spec, resume=True, max_steps=40, log=io.StringIO())
+            with open(ckpt, "wb") as fh:
+                pickle.dump(dict(saved, code=prior), fh)
+            r = sw.run("base", d, spec=spec, resume=True, max_steps=40, log=io.StringIO())
+            self.assertEqual((r["resumes"], r["seed_steps"]), (1, 40))
+            self.assertEqual(r["code"], sw.code_hashes())
+            self.assertEqual(r["code_crossings"], [dict(amendment=4, resume=1, phase="seed", steps=20)])
+
     def test_hostcheck(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             info = sw.hostcheck(a, steps=20, N=64)
@@ -347,6 +385,16 @@ class Scoring(unittest.TestCase):
                     fh.write(f"{sw.sha256(os.path.join(sub, f))}  base/{f}\n")
             self.assertEqual(sc.validate(d, runs), [])
             self.assertTrue(sc.validate(d, {"base": small(N=128)}))
+            path = os.path.join(sub, "result.json")
+            with open(path) as fh:
+                result = json.load(fh)
+            for code, ok in ((dict(sw.code_hashes(), **{"m20/sweep.py": "0"*64}), False), (sw.prior_code_hashes(), True)):
+                with open(path, "w") as fh:
+                    json.dump(dict(result, code=code), fh)
+                with open(os.path.join(d, "SHA256SUMS"), "w") as fh:
+                    for f in sc.FILES+(sc.SEED_FILE,):
+                        fh.write(f"{sw.sha256(os.path.join(sub, f))}  base/{f}\n")
+                self.assertEqual(sc.validate(d, runs) == [], ok)
             with open(os.path.join(sub, "tracker.pkl"), "ab") as fh:
                 fh.write(b"x")
             self.assertEqual(sc.validate(d, runs), ["base: tracker.pkl does not match SHA256SUMS"])

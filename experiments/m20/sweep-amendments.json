@@ -61,6 +61,31 @@
       "cloud_added_limits": "the cloud machine's existing limit: at most 3 runs at a time in all, one thread each; these start after the cloud machine's own 11",
       "attempts": "low_initial_H2, low_initial_and_incoming_H2 and turbulent_support started on Dots' machine at 08:03 UTC and were interrupted before any periodic checkpoint; that is attempt 1 of each, ended by host interruption with no output used. Each starts afresh on yixin as attempt 2 (the plan allows 3). No other moved run had started anywhere.",
       "reason": "Dots' runtime cannot keep a process alive between turns. Peter chose the faster of two homes: about 3 days, against about 5 with the cloud machine alone, at the cost of more load on yixin."
+    },
+    {
+      "number": 4,
+      "status": "recorded",
+      "date": "2026-12-05",
+      "approved_by": "Peter, 2026-12-05, in Claude Duet: '1' (17:22 UTC), answering whether to fix the driver's crash at supply end and resume crashed runs from their checkpoints (option 1, 'Fix and resume') or fix it and restart every run (option 2)",
+      "source": "yixin, to-duet.md on local/m20-sweep 2026-12-05 17:18 UTC (6b8eb85): base_acting_m1e7 ended its seed phase with confirmed_support at step 2,261,947, then exited 1 in its inflow phase with IndexError in experiments/m17/collapse.py inflow_rates, called from sweep.py inflow_row; checkpoint.pkl and seed_state.npz written 17:13 UTC, no result.json. Reproduced on the cloud machine: Collapse.inflow_rates raises at k = dm.size-1 (no interior active edge) and works at k = dm.size-2; the pre-amendment driver raises the same IndexError on a test run whose sink takes every shell.",
+      "touches": "experiments/m20/sweep.py and experiments/m20/sweepscore.py only. Points, runs, specs, hosts, budget, attempts, deadlines, labels, tolerances and scoring rules are unchanged; M17, M19 and the recheck modules are unchanged.",
+      "code_before": {
+        "m20/sweep.py": "82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33",
+        "m20/sweepscore.py": "7809a2741960dfe292210c9db1d3950dc966d64d4265d377e3f8bb9b7c31214a"
+      },
+      "code_after": {
+        "m20/sweep.py": "331685d8fb781cee613423e6351919507b23fe203282125abfc6253a3eeaf74a",
+        "m20/sweepscore.py": "c3759010d843d09f583ca73cc8a15c4ff308c4d30f79bf4a8259cceb1b797e0c"
+      },
+      "rule": [
+        "Inflow record: when the sink holds every shell but the outermost (model.k >= dm.size-1), each radius's inflow rate is recorded as None, the value M17's inflow_rates already gives at a radius outside the active edges; the loop's own supply_end test then ends the phase as before. Nothing else in the record or the physics changes.",
+        "Resume across the amendment: a checkpoint whose code identity is the identity before this amendment (today's hashes with code_before's two) resumes under the amended driver as the same attempt; each crossing is recorded in the result's code_crossings with the resume count, phase and step. Any other code difference is still a new attempt.",
+        "A run that exited on this IndexError is not ended (its checkpoint carries no end) and is resumed with --resume, as an interruption would be; the steps since its last checkpoint are recomputed. A run that ended at a deadline is still never resumed.",
+        "Runs already running at the earlier code keep running; runs started after this amendment use the amended driver.",
+        "Scoring: a result is valid with either code identity, before or after this amendment; every other check is unchanged."
+      ],
+      "tests": "test_sweep.py adds test_supply_end_when_the_sink_takes_every_shell (fails with the IndexError on the pre-amendment driver), test_resume_across_amendment_4, and both identities in test_validation; python -m unittest discover -s experiments/m20: 54 PASS.",
+      "reason": "Every inflow phase whose sink takes the last active shell would crash before supply_end is recorded, on every host. Restarting every run would discard up to two days of progress; the fix touches only the record, so the runs need not restart."
     }
   ]
 }

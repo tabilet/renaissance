@@ -3,7 +3,8 @@
     python -m experiments.m20.sweepscore score --runs DIR [--write experiments/m20/sweep-score.json]
 
 Validates every record before scoring (SHA256SUMS beside the run directories, each run's plan
-hash, name, spec and code identity, and the files it must hold), as recheck amendment 1 did,
+hash, name, spec and code identity, and the files it must hold; sweep amendment 4 admits the
+code identity before it as well as today's), as recheck amendment 1 did,
 and exits 2 without scoring when any record is invalid. Labels follow the plan's order; a run
 that ends at a deadline without a seed is labelled 'no seed by deadline' and never
 'resolution-limited' (FND-04). Row 5 recomputes the labels independently from the saved states.
@@ -49,7 +50,7 @@ def validate(runs_dir, runs=None):
     if sums is None:
         return ["no SHA256SUMS beside the run directories"]
     plan = sw.plan_hash()
-    code = sw.code_hashes()
+    codes = (sw.code_hashes(), sw.prior_code_hashes())     # sweep amendment 4
     problems = []
     for name, spec in runs.items():
         d = os.path.join(runs_dir, name)
@@ -71,7 +72,7 @@ def validate(runs_dir, runs=None):
             problems.append(f"{name}: result from another plan")
         if r.get("run") != name or r.get("spec") != spec:
             problems.append(f"{name}: result does not match the run's name and spec")
-        if r.get("code") != code:
+        if r.get("code") not in codes:
             problems.append(f"{name}: result from other code")
     return problems
 
