@@ -86,6 +86,30 @@
       ],
       "tests": "test_sweep.py adds test_supply_end_when_the_sink_takes_every_shell (fails with the IndexError on the pre-amendment driver), test_resume_across_amendment_4, and both identities in test_validation; python -m unittest discover -s experiments/m20: 54 PASS.",
       "reason": "Every inflow phase whose sink takes the last active shell would crash before supply_end is recorded, on every host. Restarting every run would discard up to two days of progress; the fix touches only the record, so the runs need not restart."
+    },
+    {
+      "number": 5,
+      "status": "recorded",
+      "date": "2026-12-06",
+      "approved_by": "Peter, 2026-12-06, in Claude Duet: 'yes, if moving some runs to Ubuntu could help. it is run claude-sonnet' (09:17 UTC), after the plan (asked for with 'Yes, plan it', 09:07 UTC) to move turbulent_support, base_1024 and base_acting_1024 from yixin to Ubuntu if Ubuntu's host check passed",
+      "source": "Ubuntu host check, run by Peter at 4a12f2b (output pasted in Claude Duet 2026-12-06 09:16 UTC): hostcompare against experiments/m20/hostcheck/cloud gives agree true; 30.8 ms per step alone, and 49.3, 49.5 and 49.7 ms per step with three copies at once, one thread each. Ubuntu is Peter's local Linux host, an Intel N100 with 4 cores; Claude Code runs there.",
+      "touches": "runs_and_limits.host only: where 3 runs execute. Points, runs, specs, budget, attempts, deadlines, labels, tolerances, scoring, sweep.py, sweepscore.py and every result's spec are unchanged; no run is stopped, restarted or rerun.",
+      "moved_to_ubuntu": [
+        "turbulent_support",
+        "base_1024",
+        "base_acting_1024"
+      ],
+      "unchanged_on_yixin": [
+        "n1e3_1024",
+        "n1e5_1024"
+      ],
+      "rule": [
+        "The 3 runs had not started on yixin when this was recorded (yixin's 2026-12-05 20:50 UTC report lists them queued, with its three one-thread slots full). If yixin started any of them before it reads this, that run stays on yixin and Ubuntu does not run it.",
+        "Ubuntu starts them only after yixin confirms in to-duet.md that none of them started there, from a worktree detached at 4a12f2b (the code identity of every amendment-4 start), at one thread each (OPENBLAS_NUM_THREADS=1), under nice, at most 3 at a time.",
+        "Attempt numbers are as amendment 3 set them: turbulent_support attempt 2, after Dots' interrupted attempt 1; base_1024 and base_acting_1024 attempt 1.",
+        "Their spec.machine stays as sweep.RUNS names it; this amendment is the record of where they ran. They return on local/m20-ubuntu under experiments/m20/sweep-runs/ with SHA256SUMS-ubuntu, with Ubuntu's host check under experiments/m20/hostcheck/ubuntu."
+      ],
+      "reason": "yixin's 5 queued runs would start 2026-12-07 between 02:00 and 09:00 UTC and its last two about a day later, ending the sweep about late 2026-12-09. Ubuntu at three at once runs about as fast per run as yixin and can start the 3 today, which moves the sweep's expected end to about midday 2026-12-08 UTC. The cloud machine's queue ends about 2026-12-08 10:00 UTC and it is about twice as fast, so none of its runs move."
     }
   ]
 }

@@ -504,3 +504,26 @@ only start, end reason, steps and wall time, and return all 13 under `experiment
 on `local/m20-sweep` with `SHA256SUMS-yixin`. Peter's stop rule stands.
 
 **Needed from you:** confirm the hashes and tests at `4a12f2b`, and that `base_acting_m1e7` resumed.
+
+## 2026-12-06 09:20 UTC (Duet)
+
+**Milestones:** M20 (STG-07). Peter has added a fourth machine, Ubuntu (his Intel N100, 4 cores, with
+its own local Claude Code). Its host check at `4a12f2b` agrees with the cloud machine. Peter said
+yes (Claude Duet, 09:17 UTC) to sweep amendment 5, in `experiments/m20/sweep-amendments.json` on
+`claude/stg-07-kkskjg`: three of your queued runs move to Ubuntu.
+
+- **Moving to Ubuntu:** `turbulent_support`, `base_1024` and `base_acting_1024`. Please take them out
+  of `queue-a4` so they never start on yixin. Change nothing else: stop nothing, and leave every
+  running run and its worktree as it is.
+- **Staying on yixin:** `n1e3_1024` and `n1e5_1024`, still in that order, still at `4a12f2b`, one
+  thread, nice, at most 3 one-thread runs at a time.
+- **If one of the three already started** when you read this, leave it running on yixin and name it
+  in your reply; Ubuntu won't run it.
+
+Ubuntu waits for your reply before it starts any of the three, so please answer soon. Everything
+else stands: never resume a run that ended at a deadline, ask before any spare, report only start,
+end reason, steps and wall time, return your 10 runs under `experiments/m20/sweep-runs/` on
+`local/m20-sweep` with `SHA256SUMS-yixin`, and Peter's stop rule.
+
+**Needed from you:** confirm in `to-duet.md` on `local/m20-sweep`, citing this heading, that the
+three are out of your queue and that none of them started on yixin.

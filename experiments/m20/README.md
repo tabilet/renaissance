@@ -170,6 +170,13 @@ case and nothing else changes. A checkpoint from the earlier code identity resum
 driver as the same attempt, recorded in the result's `code_crossings`; the scorer accepts either
 identity. Hashes before and after are in the amendment.
 
+Sweep amendment 5 (2026-12-06, on Peter's yes at 09:17 UTC), in the same file: a fourth host,
+Ubuntu (Peter's Intel N100, 4 cores), takes `turbulent_support`, `base_1024` and `base_acting_1024`
+from yixin's queue, where they had not started. Its host check at `4a12f2b` agrees with the cloud
+machine and took 30.8 ms per step alone and about 49.5 ms with three at once. It runs them at one
+thread each, at most 3 at a time, from a worktree at `4a12f2b`, once yixin confirms none started
+there, and returns them on `local/m20-ubuntu` with `SHA256SUMS-ubuntu`.
+
 ### The driver and scorer (row 3)
 
 `sweep.py` runs one named run from the plan; `sweepscore.py` scores a directory of finished runs.
