@@ -68,7 +68,8 @@ module run_star_extras
    real(dp) :: tau(n_share) = 0d0
    logical :: conf(n_pair) = .false.
 
-   integer :: state_unit = -1
+   integer :: state_unit = 0
+   logical :: state_open = .false.   ! newunit numbers are negative, so the unit's sign says nothing
    character(len=64) :: stop_reason = ''
 
 contains
@@ -149,7 +150,8 @@ contains
          open(newunit=state_unit, file=trim(s% log_directory) // '/s08_state.dat', &
               status='replace', action='write', iostat=ierr)
       end if
-      if (ierr /= 0) write(*, '(A)') 'S08: cannot open LOGS/s08_state.dat'
+      state_open = (ierr == 0)
+      if (.not. state_open) write(*, '(A)') 'S08: cannot open LOGS/s08_state.dat'
       wall_now = wall_base
    end subroutine extras_startup
 
@@ -458,7 +460,7 @@ contains
       type (star_info), pointer :: s
       real(dp) :: v(n_state)
       integer :: i
-      if (state_unit < 0) return
+      if (.not. state_open) return
       v(1) = wall_now; v(2) = m_seed; v(3) = h1_c_first; v(4) = run_dh1_nuc; v(5) = run_dh1_mix
       v(6) = run_E_err; v(7) = max_rel_E_err_L; v(8) = dble(consec_small_dt); v(9) = sustained_kh
       v(10) = b2r(have_h0); v(11) = on_h0; v(12) = prev_age; v(13) = prev_tkh
@@ -619,9 +621,9 @@ contains
             s% entropy(s% nz), s% xa(s% net_iso(ih1), s% nz)
          return
       end if
-      if (state_unit >= 0) then
+      if (state_open) then
          close(state_unit)
-         state_unit = -1
+         state_open = .false.
       end if
       if (len_trim(stop_reason) == 0) stop_reason = 'mesa'
       open(newunit=u, file=trim(s% log_directory) // '/s08_stop.txt', position='append', action='write', iostat=ierr)

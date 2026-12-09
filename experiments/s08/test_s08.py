@@ -271,6 +271,12 @@ class MesaInputs(unittest.TestCase):
                 out[m.group(1)] = m.group(2)
         return out
 
+    def test_no_unit_number_sign_tests(self):
+        # newunit= gives negative unit numbers, so "unit < 0" means nothing (the smoke check's
+        # restart found an empty LOGS/s08_state.dat because of exactly that test)
+        src = (HERE/"mesa"/"run_star_extras.f90").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"\w*unit\w*\s*(<|>|<=|>=|==|/=)\s*-?\d", src))
+
     def test_each_run_has_an_inlist_differing_from_f0_only_where_s08_says(self):
         f0 = self.keys(ROOT/"experiments"/"s06"/"mesa"/"inlist_f0")
         setup = (HERE/"mesa"/"setup.sh").read_text(encoding="utf-8")
