@@ -12,8 +12,8 @@ at most 4 at once at 2 threads each; nothing else changes.
 
 Status: row 1 (plan) complete. Row 2 (the driver) is in progress: the code and its tests below
 are written and pass here, and the yixin build and driver check passed on 2026-12-09 at 6d46bae (after a
-restart-state fix); `c_slow` and `h_qual` are outstanding. No
-plan run has started.
+restart-state fix). `c_slow` started on yixin on 2026-12-09 at about 18:52 UTC from 6d46bae;
+`h_qual` waits on its cold-feasibility gate.
 
 ## Driver (row 2)
 
