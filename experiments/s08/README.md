@@ -10,6 +10,70 @@ before the freeze; its `review` field maps each review point to the part that an
 Amendment 1 ([plan-amendments.json](plan-amendments.json), Peter 2026-12-09): all runs on yixin,
 at most 4 at once at 2 threads each; nothing else changes.
 
-Status: row 1 (plan) complete. Row 2 (the MESA driver for tabulated inflow, the hot boundary,
-the restart-safe history reader that fixes FND-07, and their tests) is next. No run may start
-before row 2 is complete. Later sections will record inputs, commands and results.
+Status: row 1 (plan) complete. Row 2 (the driver) is in progress: the code and its tests below
+are written and pass here; the yixin build, the driver check and `h_qual` are outstanding. No
+plan run has started.
+
+## Driver (row 2)
+
+Data flow: M20 `sweep-runs/<point>/history.json` → `histories.py` → `inputs/<role>.dat` (one
+per selected history, hashes in `inputs/manifest.json`) → copied as `inflow.dat` into a MESA run
+directory by `mesa/setup.sh` → `mesa/run_star_extras.f90` drives the accretion → `LOGS/history.data`
+→ `reader.py` (retained branch) → `checks.py` (driver checks) and row 4's scoring.
+
+| File | Role |
+|---|---|
+| `histories.py` | Driver tables: delivered gain (Msun) against time since sink creation (yr), one row per M20 inflow row; checks each source's plan hash; `write` and `check` |
+| `inputs/` | The four tables (`slow`, `middle`, `fast`, `fast_3072`) and their manifest |
+| `reader.py` | Restart-safe history reader (FND-07): a rewind drops the abandoned rows; the retained branch must increase strictly in model number and age |
+| `online.py` | Python mirror of the extras' follow-through stop and hot-boundary deposition, for tests |
+| `recompute.py` | Independent nine-pair S02 verdicts (no import of `classify.py`, S06's `score.py` or S08's reader); finds the retained branch by a backward scan |
+| `checks.py` | Per-run driver checks: mass to 1e-6 at every row, no step across a table edge, heating integral to 1e-6, online against offline follow-through, recorded stops |
+| `mesa/run_star_extras.f90` | S06's extras copied and extended (header lists every change) |
+| `mesa/inlist_<run>` | One per plan run; each differs from S06's `inlist_f0` only in the keys `test_s08.py` allows |
+| `mesa/setup.sh`, `launch.sh`, `restart.sh` | Build a run directory, start a fresh attempt, continue after a host interruption; `attempts.log` and `LOGS/s08_stop.txt` record every attempt |
+| `mesa/smoke.sh` | Driver check on yixin (not a plan run): `h_fast` inputs stopped at model 300, restarted from the photo before the last |
+
+Tables (`inputs/manifest.json`): mean rate over the first 100 M☉ 0.0936, 0.469, 5.83 and 8.43
+M☉/yr for slow, middle, fast and fast_3072, matching the plan's ranks; the supplied histories end
+at 4,746, 76.9, 78.2 and 86.9 kyr after delivering 18,789, 18,789, 18,787 and 18,853 M☉.
+M20 writes each terminal inflow record twice; the exact repeat is read as one row.
+
+Choices made in the driver, within the frozen plan:
+- Units are M20's (M17's MSUN = 1.98847e33 g, Julian year). MESA's own Msun differs by 3e-5
+  relative, so the table's numbers are delivered as MESA solar masses and every mass check is in
+  solar masses, not grams.
+- Each step's Mdot is the table slope of the interval it starts in; `dt_next` is cut to end the
+  step on the next row edge, and a remainder under two steps is split into two equal steps.
+- The stall guard counts a step as stalled when it is shorter than min(1e-3 yr, 1e-3 of the
+  step the mass-change limit allows). S06's fixed 1e-3 yr would stop the fast histories, where
+  the mass-change limit alone sets steps near 1e-4 yr while the star is small. 200 consecutive
+  stalled models end the run as not computed.
+- `max_number_retries = 300` (plan run_rules), `star_mass_max_limit = 1e6` for the history runs
+  (no mass cap; `h_qual` keeps 100), `photo_interval = 1000` (S06: 5000) to lose less work on a
+  host interruption. S06's export, 16 M☉ checkpoint and burst history are not carried over.
+- Run state per accepted model goes to `LOGS/s08_state.dat`; a restart resumes the retained
+  branch's state from it, and the 72 h wall clock continues from its last line, abandoned work
+  included.
+- The online follow-through stop is a trigger only. Verdicts are scored offline from the retained
+  rows, and `checks.py` compares the run's final online mask with `recompute.py`.
+- On the hot boundary the deposited heat is added to `s05_L_other_internal_lsun`, so it is counted
+  once inside L_intrinsic and not as gravothermal power.
+
+Verification here: `python -m unittest discover -s experiments/s08` (21 tests) and
+`python -m experiments.s08.histories check`. The Fortran is compiled and exercised only on yixin.
+
+yixin steps for row 2, in order (outputs under `/srv/kinet-data/renaissance/s08/`, amendment 1):
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+mkdir -p /srv/kinet-data/renaissance/s08
+python3 -m unittest discover -s experiments/s08
+python3 -m experiments.s08.histories check
+experiments/s08/mesa/smoke.sh /srv/kinet-data/renaissance/s08/smoke
+python3 -m experiments.s08.checks /srv/kinet-data/renaissance/s08/smoke --smoke
+```
+
+Then, once the driver check passes, the plan order: `c_slow` first (cold feasibility), then
+`h_qual`, each built with `setup.sh RUN_NAME /srv/kinet-data/renaissance/s08/RUN_NAME` and
+started with `launch.sh` under `nohup`.

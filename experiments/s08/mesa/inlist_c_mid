@@ -1,0 +1,62 @@
+&star_job
+   show_log_description_at_start = .false.
+   load_saved_model = .true.
+   load_model_filename = 'seed_1msun.mod'
+   set_initial_age = .true.
+   initial_age = 0d0
+   set_initial_model_number = .true.
+   initial_model_number = 0
+   set_initial_dt = .true.
+   years_for_initial_dt = 1d-2
+   set_initial_cumulative_energy_error = .true.
+   new_cumulative_energy_error = 0d0
+   save_model_when_terminate = .true.
+   save_model_filename = 'final_c_mid.mod'
+   pgstar_flag = .false.
+/ ! end of star_job
+
+&eos
+/ ! end of eos
+
+&kap
+   Zbase = 0d0
+/ ! end of kap
+
+&controls
+   initial_mass = 1.0d0
+   initial_y = 0.247d0
+   initial_z = 0d0
+   MLT_option = 'Cox'
+   mixing_length_alpha = 2.0d0
+   mass_change = 0d0
+   accrete_same_as_surface = .false.
+   accrete_given_mass_fractions = .false.
+   accretion_h1 = 0.753d0
+   accretion_h2 = 0d0
+   accretion_he3 = 0d0
+   accretion_he4 = 0.247d0
+   accretion_zfracs = 3
+   star_mass_max_limit = 1d6
+   use_gold2_tolerances = .true.
+   varcontrol_target = 1d-4
+   mesh_delta_coeff = 1.0d0
+   delta_lg_star_mass_limit = 5d-4
+   delta_lg_star_mass_hard_limit = 1d-3
+   max_number_retries = 300
+   x_logical_ctrl(1) = .true.
+   x_ctrl(1) = 0.1d0
+   x_ctrl(5) = 1d9
+   x_logical_ctrl(4) = .true.
+   x_logical_ctrl(5) = .false.
+   x_logical_ctrl(6) = .true.
+   x_ctrl(10) = 72d0
+   log_directory = 'LOGS'
+   photo_interval = 1000
+   profile_interval = 200
+   max_num_profile_models = 500
+   history_interval = 1
+   terminal_interval = 50
+/ ! end of controls
+
+&pgstar
+/ ! end of pgstar

@@ -1,0 +1,358 @@
+import importlib.util
+import json
+import math
+import random
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from experiments.s08 import checks, histories, online, reader, recompute
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+PLAN = json.loads((HERE/"plan.json").read_text(encoding="utf-8"))
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+classify = _load("s02_classify_for_s08", ROOT/"experiments"/"s02"/"classify.py")
+s06_score = _load("s06_score_for_s08", ROOT/"experiments"/"s06"/"score.py")
+
+COLS = ("model_number", "star_age", "star_mass", "log_LH", "s05_L_intrinsic_lsun", "s05_dh1_nuc_rate_msun_yr",
+        "s05_h1_central_msun", "s05_t_kh_yr", "s05_max_rel_E_err_Ldt", "s05_run_dh1_nuc_msun",
+        "s05_run_dh1_mix_msun")
+H0 = 0.07
+TABLE = [(0.0, 0.0), (0.35, 0.7), (0.9, 0.7), (1.6, 3.5), (10.0, 4.0)]
+
+
+def row(model, share, gamma, fuel, dt=0.1, tkh=1.0):
+    """One synthetic history row with S02's share, gamma and fuel set exactly."""
+    age = dt*model
+    mass = 1.0+histories.target(TABLE, age)
+    lh = share
+    pc = gamma*0.1*lh/mass
+    h = H0*(1-fuel)
+    return {"model_number": float(model), "star_age": age, "star_mass": mass, "log_LH": math.log10(lh),
+            "s05_L_intrinsic_lsun": 1.0, "s05_dh1_nuc_rate_msun_yr": -pc/online.Q, "s05_h1_central_msun": h,
+            "s05_t_kh_yr": tkh, "s05_max_rel_E_err_Ldt": 1e-6, "s05_run_dh1_nuc_msun": h-H0,
+            "s05_run_dh1_mix_msun": 0.0}
+
+
+def branch(first, last, spec):
+    """Rows first..last; spec(model) -> (share, gamma, fuel)."""
+    return [row(m, *spec(m)) for m in range(first, last+1)]
+
+
+def burning(m):
+    return 0.95, 2.0, 0.002*m
+
+
+def cool(m):
+    return 0.3, 0.1, 0.0
+
+
+def write(rows):
+    d = Path(tempfile.mkdtemp())
+    lines = ["                                         1                                         2",
+             " ".join(COLS)]
+    lines += [" ".join(f"{r[c]:.17e}" for c in COLS) for r in rows]
+    (d/"history.data").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    return d/"history.data"
+
+
+def grid_offline(rows):
+    return {key: classify.verdict(rows, f, k)["verdict"] for key, (f, k) in
+            {f"{f}/{k}": (f, k) for f, k in online.PAIRS}.items()}
+
+
+# The plan's five restart fixtures, each a list of rows in the order MESA wrote them.
+FIXTURES = {
+    "partial_restart": branch(1, 12, burning)+branch(8, 40, burning),
+    "repeated_backup": branch(1, 9, burning)+branch(6, 14, burning)+branch(3, 35, burning),
+    "abandoned_branch_confirmed": branch(1, 40, burning)+branch(10, 20, cool),
+    "rewind_to_duplicate_model": branch(1, 15, burning)+branch(15, 40, burning),
+    "replacement_never_confirms": branch(1, 25, burning)+branch(5, 30, lambda m: (0.85, 0.5, 0.0)),
+}
+
+
+class DriverTables(unittest.TestCase):
+    def test_tables_match_sources_and_plan_ranks(self):
+        manifest, texts = histories.build()
+        saved = json.loads((HERE/"inputs"/"manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved, manifest)
+        for role in histories.ROLES:
+            self.assertEqual(histories.sha256(HERE/"inputs"/f"{role}.dat"), manifest["tables"][role]["table_sha256"])
+        rates = {r: manifest["tables"][r]["mean_rate_first_100_msun_per_yr"] for r in histories.ROLES}
+        self.assertAlmostEqual(rates["slow"], 0.094, delta=5e-4)       # plan histories.ranks
+        self.assertAlmostEqual(rates["middle"], 0.469, delta=5e-4)
+        self.assertAlmostEqual(rates["fast"], 5.83, delta=5e-3)
+
+    def test_units_are_m20s(self):
+        m17 = _load("m17_collapse_for_s08", ROOT/"experiments"/"m17"/"collapse.py")
+        self.assertEqual(histories.MSUN, m17.MSUN)
+        self.assertEqual(histories.YEAR, m17.YEAR)
+
+    def test_table_reaches_history_end_and_starts_at_zero(self):
+        for role in histories.ROLES:
+            rows = histories.load_table(HERE/"inputs"/f"{role}.dat")
+            src, _ = histories.source(role)
+            inflow = json.loads(src.read_text(encoding="utf-8"))["inflow"]
+            self.assertEqual(rows[0], (0.0, 0.0))
+            self.assertAlmostEqual(rows[-1][0], inflow[-1]["t_since_sink"]/histories.YEAR, delta=1e-9*rows[-1][0])
+            self.assertAlmostEqual(rows[-1][1], (inflow[-1]["sink_mass"]-inflow[0]["sink_mass"])/histories.MSUN,
+                                   delta=1e-12*rows[-1][1])
+
+    def test_target_is_linear_between_rows(self):
+        self.assertEqual(histories.target(TABLE, 0.35), 0.7)
+        self.assertAlmostEqual(histories.target(TABLE, 0.175), 0.35)
+        self.assertEqual(histories.target(TABLE, 0.5), 0.7)
+        self.assertEqual(histories.target(TABLE, 99.0), 4.0)
+
+
+class Reader(unittest.TestCase):
+    def test_fnd07_s06_reader_keeps_an_abandoned_branch(self):
+        path = write(FIXTURES["abandoned_branch_confirmed"])
+        old = s06_score.read_history(path)
+        new = reader.read_history(path)
+        self.assertEqual(max(r["model_number"] for r in old), 40)       # the bug: models 21-40 survive
+        self.assertEqual([int(r["model_number"]) for r in new], list(range(1, 21)))
+        self.assertEqual(classify.verdict(old, 0.8, 1.0)["verdict"], "sustained")
+        self.assertNotEqual(classify.verdict(new, 0.8, 1.0)["verdict"], "sustained")
+
+    def test_fixtures_strict_order_and_same_branch_both_methods(self):
+        for name, rows in FIXTURES.items():
+            with self.subTest(name):
+                path = write(rows)
+                kept, rewinds = reader.retained(reader.parse(path))
+                self.assertTrue(rewinds)
+                self.assertTrue(all(b["star_age"] > a["star_age"] and b["model_number"] > a["model_number"]
+                                    for a, b in zip(kept, kept[1:])))
+                self.assertEqual(kept, recompute.branch(path))
+                self.assertEqual(int(kept[-1]["model_number"]), int(rows[-1]["model_number"]))
+
+    def test_duplicate_model_takes_the_replacement_row(self):
+        rows = FIXTURES["rewind_to_duplicate_model"]
+        kept, rewinds = reader.retained(rows)
+        self.assertEqual(rewinds[0]["to_model"], 15)
+        self.assertIs(next(r for r in kept if r["model_number"] == 15), rows[15])
+
+    def test_unordered_retained_branch_is_refused(self):
+        rows = branch(1, 10, burning)
+        rows[5]["star_age"] = rows[4]["star_age"]
+        with self.assertRaises(ValueError):
+            reader.retained(rows)
+
+    def test_mass_across_restart_edges(self):
+        for name, rows in FIXTURES.items():
+            with self.subTest(name):
+                kept = reader.read_history(write(rows))
+                self.assertTrue(histories.mass_check(TABLE, kept)["pass"])
+        rows = [dict(r) for r in FIXTURES["partial_restart"]]
+        rows[14]["star_mass"] += 1e-5                    # a replacement row that lost mass
+        self.assertFalse(histories.mass_check(TABLE, reader.read_history(write(rows)))["pass"])
+
+
+class OnlineAgreesWithOffline(unittest.TestCase):
+    def check(self, rows):
+        kept = reader.retained(rows)[0]
+        state, _ = online.run_stream(rows)
+        off = grid_offline(kept)
+        rec = recompute.recompute(kept)
+        for i, (f, k) in enumerate(online.PAIRS):
+            key = f"{f}/{k}"
+            self.assertEqual(state.confirmed[i], off[key] == "sustained", key)
+            self.assertEqual(rec[key]["verdict"], off[key], key)
+        return state, off
+
+    def test_restart_fixtures(self):
+        for name, rows in FIXTURES.items():
+            with self.subTest(name):
+                self.check(rows)
+
+    def test_abandoned_confirmation_does_not_count(self):
+        rows = FIXTURES["abandoned_branch_confirmed"]
+        stream = online.OnlineS02()
+        for r in rows[:40]:
+            stream.step(r)
+        self.assertTrue(stream.all_confirmed())             # the abandoned branch had confirmed
+        state, off = self.check(rows)
+        self.assertFalse(state.all_confirmed())
+        self.assertEqual(off["0.8/1.0"], "transient")
+
+    def test_replacement_never_confirms(self):
+        state, off = self.check(FIXTURES["replacement_never_confirms"])
+        self.assertFalse(any(state.confirmed))              # restored state at model 4 confirmed nothing
+        self.assertEqual(set(off.values()), {"transient"})
+
+    def test_varied_tracks_without_restart(self):
+        rnd = random.Random(8)
+        for trial in range(200):
+            spans = []
+            while len(spans) < 120:
+                share = rnd.choice((0.3, 0.55, 0.82, 0.95))
+                gamma = rnd.choice((0.5, 1.0, 3.0))
+                spans += [(share, gamma)]*rnd.randint(1, 30)
+            fuel0 = rnd.choice((0.0, 2e-4))
+            rows = [row(m, s, g, fuel0+5e-5*m, tkh=rnd.choice((0.5, 1.0, 4.0)) if trial % 3 == 0 else 1.0)
+                    for m, (s, g) in enumerate(spans[:120], start=1)]
+            with self.subTest(trial=trial):
+                state, off = self.check(rows)
+                _, stop_at = online.run_stream(rows)
+                self.assertEqual(stop_at is not None, all(v == "sustained" for v in off.values()))
+
+
+class Recompute(unittest.TestCase):
+    def test_full_classification_matches_and_tags(self):
+        rows = branch(1, 8, cool)+branch(9, 14, burning)+branch(15, 20, cool)+branch(21, 80, burning)
+        kept = reader.retained(rows)[0]
+        rec = recompute.recompute(kept)
+        grid = {f"{f}/{k}": classify.verdict(kept, f, k) for f, k in online.PAIRS}
+        for key, v in grid.items():
+            self.assertEqual(rec[key]["verdict"], v["verdict"], key)
+            if v["verdict"] == "sustained":
+                self.assertEqual(rec[key]["onset_mass_msun"], v["onset_mass_msun"])
+                self.assertEqual(rec[key]["confirm_mass_msun"], v["confirm_mass_msun"])
+                self.assertEqual(rec[key]["qualifiers"], v["qualifiers"])
+        self.assertEqual(rec["0.8/1.0"]["onset_mass_msun"], kept[20]["star_mass"])
+
+    def test_deadline_limited_and_none(self):
+        self.assertEqual(recompute.recompute(branch(1, 30, cool))["0.5/0.5"]["verdict"], "none")
+        tail = branch(1, 10, cool)+branch(11, 14, burning)
+        self.assertEqual(recompute.recompute(tail)["0.8/1.0"]["verdict"], "deadline-limited")
+        self.assertEqual(classify.verdict(tail, 0.8, 1.0)["verdict"], "deadline-limited")
+
+    def test_model_limited_qualifier(self):
+        rows = branch(1, 40, burning)
+        rows[10]["s05_max_rel_E_err_Ldt"] = 1e-2
+        self.assertIn("model-limited", recompute.recompute(rows)["0.8/1.0"]["qualifiers"])
+        self.assertIn("model-limited", classify.verdict(rows, 0.8, 1.0)["qualifiers"])
+
+
+class HotBoundary(unittest.TestCase):
+    def test_deposited_heat_integrates_to_L_on_changing_meshes(self):
+        rnd = random.Random(1)
+        mstar, L = 2e35, 3.7e38
+        for trial in range(300):
+            nz = rnd.randint(2, 2000)
+            w = [rnd.random()**rnd.choice((1, 3, 8)) for _ in range(nz)]
+            if trial % 5 == 0:
+                w[0] = 50*sum(w[1:])                         # one outer cell holds the whole heated layer
+            dm = [x/sum(w)*mstar for x in w]
+            m_outer, m = [], mstar
+            for d in dm:
+                m_outer.append(m)
+                m -= d
+            heat = online.deposit(m_outer, dm, mstar, L)
+            with self.subTest(trial=trial, nz=nz):
+                self.assertLess(abs(sum(h*d for h, d in zip(heat, dm))/L-1), 1e-6)
+                cut = 0.99*mstar
+                self.assertTrue(all(h == 0 for h, mo in zip(heat, m_outer) if mo <= cut))
+                self.assertTrue(all(h <= L/(0.01*mstar)*(1+1e-12) for h in heat))
+
+
+class MesaInputs(unittest.TestCase):
+    ALLOWED = {"save_model_filename", "mass_change", "star_mass_max_limit", "max_number_retries", "photo_interval",
+               "mesh_delta_coeff", "delta_lg_star_mass_limit", "delta_lg_star_mass_hard_limit", "x_ctrl(2)",
+               "x_ctrl(3)", "x_ctrl(4)", "x_ctrl(10)", "x_logical_ctrl(4)", "x_logical_ctrl(5)", "x_logical_ctrl(6)",
+               "use_other_energy"}
+
+    @staticmethod
+    def keys(path):
+        out = {}
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s*([\w()]+)\s*=\s*(.+?)\s*$", line)
+            if m:
+                out[m.group(1)] = m.group(2)
+        return out
+
+    def test_each_run_has_an_inlist_differing_from_f0_only_where_s08_says(self):
+        f0 = self.keys(ROOT/"experiments"/"s06"/"mesa"/"inlist_f0")
+        setup = (HERE/"mesa"/"setup.sh").read_text(encoding="utf-8")
+        for run in PLAN["runs"]:
+            if run == "order":
+                continue
+            with self.subTest(run):
+                k = self.keys(HERE/"mesa"/f"inlist_{run}")
+                diff = {key for key in set(f0) | set(k) if f0.get(key) != k.get(key)}
+                self.assertLessEqual(diff, self.ALLOWED)
+                self.assertEqual(k["max_number_retries"], "300")
+                self.assertEqual(k["x_ctrl(10)"], "72d0")
+                hot = run.startswith("h_")
+                self.assertEqual(k["x_logical_ctrl(5)"], ".true." if hot else ".false.")
+                self.assertEqual(k.get("use_other_energy"), ".true." if hot else None)
+                self.assertIn(run, setup)
+                if run == "h_qual":
+                    self.assertEqual((k["mass_change"], k["star_mass_max_limit"], k["x_logical_ctrl(4)"]),
+                                     ("4.41d-3", "100.0d0", ".false."))
+                else:
+                    self.assertEqual((k["x_logical_ctrl(4)"], k["x_logical_ctrl(6)"]), (".true.", ".true."))
+        self.assertEqual(self.keys(HERE/"mesa"/"inlist_c_mid_mesh")["mesh_delta_coeff"], "0.5d0")
+        dt = self.keys(HERE/"mesa"/"inlist_c_mid_dt")
+        self.assertEqual((dt["delta_lg_star_mass_limit"], dt["delta_lg_star_mass_hard_limit"]), ("2.5d-4", "5d-4"))
+
+    def test_extras_mirror_s02_constants_and_declare_their_columns(self):
+        f90 = (HERE/"mesa"/"run_star_extras.f90").read_text(encoding="utf-8")
+        c = online.C
+        self.assertIn(f"q_lsun = 6d18 * 1.98847d33 / 31557600d0 / 3.828d33", f90)
+        self.assertEqual((c["Q_H_erg_per_g"], c["Msun_g"], c["yr_s"], c["Lsun_erg_s"]), (6e18, 1.98847e33, 31557600.0, 3.828e33))
+        self.assertIn("shares(n_share) = [0.5d0, 0.8d0, 0.9d0]", f90)
+        self.assertIn("times(n_time) = [0.5d0, 1.0d0, 2.0d0]", f90)
+        self.assertEqual((online.SHARES, online.TIMES), ((0.5, 0.8, 0.9), (0.5, 1.0, 2.0)))
+        self.assertIn("heated_fraction = 0.01d0", f90)
+        names = re.findall(r"names\((\d+)\) = '(\w+)'", f90)
+        self.assertEqual([int(i) for i, _ in names], list(range(1, 26)))
+        self.assertIn("how_many_extra_history_columns = 25", f90)
+        s06 = (ROOT/"experiments"/"s06"/"mesa"/"run_star_extras.f90").read_text(encoding="utf-8")
+        self.assertEqual([n for _, n in names[:15]], re.findall(r"names\(\d+\) = '(\w+)'", s06))
+
+
+class RunChecks(unittest.TestCase):
+    EXTRA = ("s08_delivered_msun", "s08_target_msun", "s08_L_acc_used_lsun", "s08_L_heat_lsun",
+             "s05_L_shock_scale_lsun", "s08_pairs_mask")
+
+    def rundir(self, ages, rewind_at=None, heat_error=0.0):
+        rows = []
+        state = online.OnlineS02()
+        for m, age in enumerate(ages, start=1):
+            r = row(m, *burning(m))
+            r["star_age"] = age
+            r["star_mass"] = 1.0+histories.target(TABLE, age)
+            state.step(r)
+            r.update(s08_delivered_msun=r["star_mass"]-1.0, s08_target_msun=histories.target(TABLE, age),
+                     s08_L_acc_used_lsun=5.0, s08_L_heat_lsun=5.0*(1+heat_error), s05_L_shock_scale_lsun=5.0,
+                     s08_pairs_mask=float(state.mask()))
+            rows.append(r)
+        if rewind_at:
+            rows += [dict(r) for r in rows[rewind_at-1:]]
+        d = Path(tempfile.mkdtemp())
+        (d/"LOGS").mkdir()
+        cols = COLS+self.EXTRA
+        text = ["1 2", " ".join(cols)]+[" ".join(f"{r[c]:.17e}" for c in cols) for r in rows]
+        (d/"LOGS"/"history.data").write_text("\n".join(text)+"\n", encoding="utf-8")
+        (d/"inflow.dat").write_text(histories.format_table("fast", TABLE, "0"*64), encoding="utf-8")
+        (d/"LOGS"/"s08_stop.txt").write_text("mesa 0 0 300 1 1 1\nmesa 0 0 300 1 1 1\n", encoding="utf-8")
+        return d
+
+    def test_steps_ending_on_edges_pass(self):
+        ages = sorted({round(0.05*i, 10) for i in range(1, 60)} | {0.35, 0.9, 1.6})
+        out = checks.check(self.rundir(ages, rewind_at=30))
+        self.assertTrue(out["pass"], out["failures"])
+        self.assertEqual(out["edges_reached"], 3)
+        self.assertEqual(len(out["rewinds"]), 1)
+        self.assertTrue(out["follow_through"]["agree"])
+
+    def test_edge_crossing_and_heat_error_fail(self):
+        out = checks.check(self.rundir([0.1*i for i in range(1, 30)], heat_error=2e-6))
+        self.assertIn("edge_crossing", out["failures"])
+        self.assertIn("heat_integral", out["failures"])
+        self.assertEqual(out["edge_crossings"][0]["edge_yr"], 0.35)
+
+
+if __name__ == "__main__":
+    unittest.main()
