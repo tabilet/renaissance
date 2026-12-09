@@ -272,7 +272,6 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); completed 2026-12-09. |
 | M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
 | S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); planned. |
@@ -1413,21 +1412,6 @@ No qualified cosmological simulation dataset is required for M12–M14 or the st
 The gas-to-star study ([STG-07](../stages.md#stg-07---gas-to-star-study-across-cosmological-and-inflow-models)) states its result conditionally, so it holds across cosmological and inflow models. The gas is always self-gravitating; the host is an option: no halo, a static halo potential acting on the gas, or the same halo contributing no gravity to the gas (a control). Order (Peter, 2026-11-27): M17, then M18, then M19, M20, S08 and M21. Each STG-07 milestone starts only when the one before it closes. The stellar milestone S08 is specified in [stellar-milestones.md](stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories).
 
 Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tests, three-resolution convergence, hashed artifacts and recorded attempts, the conditional framing, and cores, protostars and burning stars as distinct claims. Simplify: literature windows are comparison only. Defer, stated as limits: 3D and fragmentation, seed feedback, a dark-matter halo that responds to the gas, magnetic fields, external UV, and HD and deuterium chemistry.
-
-## M20 - Sweep cloud and host properties to a seed and inflow map
-
-**Stage:** STG-07 · **Status:** [Completed](status-M20.md) 2026-12-09, approved by Peter 2026-11-27, after M18 · **Depends on:** M19. M19 (closed 2026-12-02) found the code fit for this sweep in the `none` and `control` settings at N ≥ 1024, and not in `acting`: at the pilot cloud its N = 2048 seed is model-limited by the H⁻ free-free validity rule and its N = 1024 run reached no support by the wall limit ([M19 report](../../docs/m19-bridge-physics.md)). Row 1 rechecks `acting` under a bounded H⁻ free-free treatment above 10,080 K before the sweep design is frozen (Peter, 2026-12-02; [recheck plan](../../experiments/m20/recheck-plan.json)); `acting` stays in the sweep only if that recheck requalifies it. Row 2 fixes FND-04 and row 3 FND-05 and FND-06.
-
-**Question:** Across cloud mass, density, temperature, infall and rotation, and across host settings (none, halo mass and concentration, and the no-gravity control), what seed forms, what inflow onto it follows over time, and when does the supply end?
-
-**Acceptance.**
-- Freeze the sweep design, the per-point labels and the convergence subset before any run. Every point ends with one label: seed, model-limited, resolution-limited, or no seed by deadline.
-- Resolution is checked on the frozen subset; results are stored with hashes and attempt counts.
-- The map reports each point's seed mass and radius, inflow history, supply end and label, with no selection of favourable points.
-
-**Limits.** As M19. The map is conditional on the cloud and host inputs; it gives no abundance of such clouds.
-
-**Verification.** `python -m unittest discover -s experiments/m20`; scoring by the frozen rule; independent recomputation of the labels from saved histories.
 
 ## M21 - Supply clock and the gas-to-star paper draft
 

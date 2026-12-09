@@ -1,3 +1,39 @@
+# Retired milestone M20 - Sweep cloud and host properties to a seed and inflow map
+
+**Milestone.** M20
+**Outcome.** completed
+**Retired.** 2026-12-09
+**Source status.** tabilet/memory-bank/status-M20.md
+**Source specification.** tabilet/memory-bank/milestone.md#m20---sweep-cloud-and-host-properties-to-a-seed-and-inflow-map
+**Evidence.** a79d571eb2fc1d30882dffae6b9958d2590807de
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 1
+**Verification.** Full regression (tech-stack loop, cloud machine, Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1): PASS, 22 directories, 481 tests, 2026-12-09 06:18–06:35 UTC, on `c0ecf0b` plus text-only edits (report, README, lessons, stages, register, S08 note, status), which make up the evidence commit with no code change, so the class O result is reused. `python -m experiments.m20.sweepscore score --runs experiments/m20/sweep-runs --write experiments/m20/sweep-score.json`: valid, no problems. `python -m experiments.m20.relabel --runs experiments/m20/sweep-runs --score experiments/m20/sweep-score.json --write experiments/m20/relabel.json`: agrees, no differences. `sha256sum -c` over `experiments/m20/sweep-runs/SHA256SUMS` (222 files): OK.
+**Consolidated into.** [M20 report](../../../docs/m20-sweep-map.md), [M20 README](../../../experiments/m20/README.md), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md), [open review findings FND-08](../../memory-bank/milestone.md#open-review-findings), [S08 specification](../../memory-bank/stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories)
+
+## Milestone specification
+
+``````markdown
+## M20 - Sweep cloud and host properties to a seed and inflow map
+
+**Stage:** STG-07 · **Status:** [Completed](status-M20.md) 2026-12-09, approved by Peter 2026-11-27, after M18 · **Depends on:** M19. M19 (closed 2026-12-02) found the code fit for this sweep in the `none` and `control` settings at N ≥ 1024, and not in `acting`: at the pilot cloud its N = 2048 seed is model-limited by the H⁻ free-free validity rule and its N = 1024 run reached no support by the wall limit ([M19 report](../../docs/m19-bridge-physics.md)). Row 1 rechecks `acting` under a bounded H⁻ free-free treatment above 10,080 K before the sweep design is frozen (Peter, 2026-12-02; [recheck plan](../../experiments/m20/recheck-plan.json)); `acting` stays in the sweep only if that recheck requalifies it. Row 2 fixes FND-04 and row 3 FND-05 and FND-06.
+
+**Question:** Across cloud mass, density, temperature, infall and rotation, and across host settings (none, halo mass and concentration, and the no-gravity control), what seed forms, what inflow onto it follows over time, and when does the supply end?
+
+**Acceptance.**
+- Freeze the sweep design, the per-point labels and the convergence subset before any run. Every point ends with one label: seed, model-limited, resolution-limited, or no seed by deadline.
+- Resolution is checked on the frozen subset; results are stored with hashes and attempt counts.
+- The map reports each point's seed mass and radius, inflow history, supply end and label, with no selection of favourable points.
+
+**Limits.** As M19. The map is conditional on the cloud and host inputs; it gives no abundance of such clouds.
+
+**Verification.** `python -m unittest discover -s experiments/m20`; scoring by the frozen rule; independent recomputation of the labels from saved histories.
+``````
+
+## Status record
+
+``````markdown
 # Status M20 - Sweep cloud and host properties to a seed and inflow map
 
 State of each M20 milestone item. Update as items complete. See
@@ -118,3 +154,4 @@ markers or permits reuse of this milestone ID.
 | Map, convergence check, independent recomputation of labels, report and review; closure | `[+]` || Score, 2026-12-09 06:10 UTC, after all 32 runs ended: the 32 run directories (cloud 19 from `/mnt/project-files/m20/sweep/`, compared file by file; yixin 10 checked against `SHA256SUMS-yixin`; Ubuntu 3 checked against `SHA256SUMS-ubuntu`; checkpoints not kept) are in `experiments/m20/sweep-runs/` with `SHA256SUMS` over 222 files (sha256 `21012c9c…f946a`). `python -m experiments.m20.sweepscore score --runs experiments/m20/sweep-runs --write experiments/m20/sweep-score.json`: valid, no problems; `sweep-score.json` sha256 `6e83f402…59b6`. Labels: 19 points seed, 1 (`turbulent_support`) no seed by deadline, none model-limited or resolution-limited. Convergence subset: seed mass and radius within 0.2 at all four points; inflow outside 0.2 at `base`, `n1e3` and `n1e5` (sink mass at 10 yr), within at `base_acting`; `base_acting_1024` censored, so that point's N = 1,024 value is not reported. Sensitivity passes at both points; `base_control` matches `base` exactly on 2,042 shared rows. Independent recomputation, 2026-12-09: `experiments/m20/relabel.py` (does not import the scorer; reads the plan's point lists and rules, recomputes each run's end, qualification, seed, both model-limited fractions, supply end and sink masses from the saved tracker, histories and states) `python -m experiments.m20.relabel --runs experiments/m20/sweep-runs --score experiments/m20/sweep-score.json --write experiments/m20/relabel.json`: agrees, no differences at relative 1e-12 (128 s); `relabel.json` sha256 `2d0f93eb…`. Tests: `python -m unittest discover -s experiments/m20`, 57 PASS (121 s; 3 new in `test_relabel.py`), at the commit that adds `relabel.py`. Report [docs/m20-sweep-map.md](../../docs/m20-sweep-map.md) with the full map (20 points, no selection); README rows 4 and 5 with the runs, manifests and both commands; lessons added (record which condition ended a phase; keep blinded quantities out of log lines; the deadline lesson extended to the slowest sweep point); stages updated; FND-08 added to the register. Review: limit 10 (default; no approved override). Iteration 1, 2026-12-09 about 06:15–06:40 UTC, base 525302c (M19's retirement), reviewed HEAD c0ecf0b plus the uncommitted report, README, lessons, stages and register edits; the full M20 code diff (checks, collapse, opacity, recheck, relabel, stall, sweep, sweepscore and their tests) and acceptance reviewed. Acceptance: design, labels and convergence subset frozen in sweep-plan.json before any run (2026-12-04); every one of the 20 points ends with one label (19 seed, 1 no seed by deadline); resolution checked on the frozen subset; all 32 runs stored with SHA256SUMS and their attempts, resumes and code crossings recorded in row 4 and the amendments; the map reports every point's seed mass and radius, inflow history (history.json and the sink masses at 10, 100 and 1,000 yr), supply end and label. Rotation, named in the question, is not swept: the approved plan leaves it diagnostic only (no centrifugal force) and does not run `rotational_support`; the report says so. Findings: no blocking finding. Carried: FND-08 (P2): the inflow phase records `supply_end` for the last-shell stop that amendment 4 names, which ended 29 of 30 inflow phases with the outermost shell (0.75–2.1% of the gas) still bound and infalling; owner S08's plan; recorded artifacts unchanged, report and README state it. Fixed in review: the README said progress lines carry no scored quantity, but the seed-phase end line gives the support time in free-fall units; reworded (text only). Downstream: S08's specification notes FND-08 and the unconverged early inflow; M21 reads M20 artifacts only, unchanged. Verification: full regression (tech-stack loop, this cloud machine, Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1) PASS, 22 directories, 481 tests, 2026-12-09 06:18–06:35 UTC (17.6 min) on c0ecf0b plus text-only edits; `sweepscore score` and `relabel` as above. |
 
 [Specification](milestone.md#m20---sweep-cloud-and-host-properties-to-a-seed-and-inflow-map).
+``````

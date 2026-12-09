@@ -5,7 +5,7 @@ scope below; the sweep design ([sweep-plan.json](sweep-plan.json)), driver and s
 32 sweep runs ended and are stored with hashes; the frozen score and an independent recomputation
 agree. Findings are in the [M20 report](../../docs/m20-sweep-map.md).
 Milestone: [milestone.md](../../tabilet/memory-bank/milestone.md), status
-[status-M20.md](../../tabilet/memory-bank/status-M20.md). M19's record, which this builds on:
+[status-M20.md](../../tabilet/docs/history/status-M20.md). M19's record, which this builds on:
 [report](../../docs/m19-bridge-physics.md), [README](../m19/README.md).
 
 ## Row 1: the `acting` recheck
@@ -227,7 +227,7 @@ All 32 runs ended: 19 on the cloud machine, 10 on yixin (returned on `local/m20-
 3 on Ubuntu (returned on `local/m20-ubuntu`, 32636e1). 30 ended at confirmed support and then the
 inflow stop; `turbulent_support` and `base_acting_1024` ended at the seed-phase wall limit and are
 final (censored). Attempts, resumes, code crossings and each run's end are recorded in
-[status-M20.md](../../tabilet/memory-bank/status-M20.md) row 4.
+[status-M20.md](../../tabilet/docs/history/status-M20.md) row 4.
 
 The runs are stored in [sweep-runs/](sweep-runs/), one directory each with `result.json`,
 `history.json`, `initial.npz`, `final_state.npz`, `tracker.pkl`, `seed_state.npz` when there is a
