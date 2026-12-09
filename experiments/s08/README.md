@@ -11,7 +11,8 @@ Amendment 1 ([plan-amendments.json](plan-amendments.json), Peter 2026-12-09): al
 at most 4 at once at 2 threads each; nothing else changes.
 
 Status: row 1 (plan) complete. Row 2 (the driver) is in progress: the code and its tests below
-are written and pass here; the yixin build, the driver check and `h_qual` are outstanding. No
+are written and pass here, and the yixin build and driver check passed on 2026-12-09 at 6d46bae (after a
+restart-state fix); `c_slow` and `h_qual` are outstanding. No
 plan run has started.
 
 ## Driver (row 2)
@@ -60,7 +61,7 @@ Choices made in the driver, within the frozen plan:
 - On the hot boundary the deposited heat is added to `s05_L_other_internal_lsun`, so it is counted
   once inside L_intrinsic and not as gravothermal power.
 
-Verification here: `python -m unittest discover -s experiments/s08` (21 tests) and
+Verification here: `python -m unittest discover -s experiments/s08` (22 tests) and
 `python -m experiments.s08.histories check`. The Fortran is compiled and exercised only on yixin.
 
 yixin steps for row 2, in order (outputs under `/srv/kinet-data/renaissance/s08/`, amendment 1):
