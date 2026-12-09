@@ -111,7 +111,7 @@ markers or permits reuse of this milestone ID.
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the plan: histories, boundaries, classifier, validation windows, uncertainty, run budget | `[ ]` | |
+| Freeze the plan: histories, boundaries, classifier, validation windows, uncertainty, run budget | `[~]` | Draft [plan-draft.json](../../experiments/s08/plan-draft.json), 2026-12-09, on Peter's request "Draft S08 plan". Not frozen: four choices wait on Peter (histories, no 100 M☉ cap, hot boundary and its qualification, budget). On approval it becomes `plan.json`, whose commit is the freeze. |
 | MESA driver for time-varying inflow, with tests; hot-boundary qualification or its recorded failure | `[ ]` | |
 | Runs (class R, yixin), with attempts and hashes recorded | `[ ]` | |
 | Onset scoring by S02's rule and validation against S06's windows | `[ ]` | |
