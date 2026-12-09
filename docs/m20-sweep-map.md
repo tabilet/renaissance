@@ -19,6 +19,7 @@ The plan, [sweep-plan.json](../experiments/m20/sweep-plan.json), was frozen on 2
   - Nine vary one input at a time around M17's baseline cloud of 19,000 M☉ at n_H = 10⁴ cm⁻³, 345 K and −5.1 km/s edge infall. The inputs are density, temperature, infall and mass.
   - Five are M13's cloud states, which vary several inputs together.
   - Six are host settings: the pilot halo (10⁶ M☉, c = 2) acting on three clouds, c = 10 and 10⁷ M☉ halos on the baseline cloud, and the no-gravity control.
+  - Rotation is not swept, although the milestone's question names it. The model has no centrifugal force, so spin is only diagnostic, and the plan does not run M13's `rotational_support` state. A cored halo is not run either: it holds 0.2% of the gas mass inside the baseline cloud.
 - **Labels (frozen order):** no seed by deadline, then model-limited (M20-rule fraction above 0.1), then resolution-limited (convergence points only), then seed.
   - The M20 rule is M19's rule (d) with H⁻ free-free above 10,080 K not counted. The recheck tested this waiver at one cloud, and the sweep extends it as an imposed rule.
   - M19's fraction is reported beside every seed. A point that passes only under the waiver is marked "waiver-dependent".

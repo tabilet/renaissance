@@ -215,7 +215,9 @@ The driver changes no physics term. It fixes, for the sweep only:
 
 Over its first 2,000 steps at N = 2,048 the driver reproduces M19's `none_2048` trajectory with
 every field identical (0.0 difference, no retries), inside the plan's 1e-9 tolerance. Progress
-lines in `run.log` carry no scored quantity. The host check records the step time and peak memory;
+lines in `run.log` carry no seed mass or radius, but they show the central state as the run goes, and
+the line that ends the seed phase gives its time in free-fall units, which is the map's support time
+(review finding, 2026-12-09). The host check records the step time and peak memory;
 the cloud machine's (20.3 ms per step, 90 MB) is in [hostcheck/cloud](hostcheck/cloud) as the
 reference for the other two machines.
 

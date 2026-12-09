@@ -272,7 +272,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); planned. |
+| M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); completed 2026-12-09. |
 | M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
 | S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); planned. |
@@ -368,7 +368,7 @@ Non-blocking review findings carried past their milestone's review gate. This
 register is approved planning state, never retired with a milestone, and not a
 review copy: one line per finding.
 
-Last used ID: FND-07
+Last used ID: FND-08
 
 | ID | Finding | Severity | Origin | Fix owner | Disposition |
 |---|---|---|---|---|---|
@@ -379,6 +379,7 @@ Last used ID: FND-07
 | FND-05 | `experiments/m19/run.py` `_control_identical()` compares end reason, steps and time, so a control and `none` pair cut by the wall clock at different steps reads as not identical although every shared history row matches (M19 N = 512). Compare on the shared history, or only between runs that end by their own rule. | P2 | M19 review iteration 1 | M20 row 3 (sweep driver) | fixed in M20 row 3 (2026-12-04): `sweepscore.control_check` compares control with none on their shared history rows, both on one machine |
 | FND-06 | Dots review of 2026-11-29 (R2, R3 and R1 inside the driver, and R4), deferred to M20's plan by plan amendment 5 (Peter, 2026-11-29): bind run identity into the checkpoint, write the model state and `checkpoint.pkl` as one atomic generation, enforce the temperature limit on the accepted step, and correct the halo's shifted energy zero in the binding diagnostic before M20 uses it. M19's `checks.py` and `replay.py`/`fallback.py` stand in for these outside the frozen hashes. | P2 | M19 plan amendment 5 | M20 row 3 (sweep driver) | fixed in M20 row 3 (2026-12-04): `sweep.py` has one atomic checkpoint bound to name, spec, plan and code; temperature limit enforced on the accepted step by undo and halve; halo binding with the zero at infinity; each tested |
 | FND-07 | Dots review of 2026-11-29 R5, deferred to S08's plan by plan amendment 5 (Peter, 2026-11-29): S06's MESA history reader, before S08 reuses it. | P2 | M19 plan amendment 5 | S08 row 2 (MESA driver) | open |
+| FND-08 | M20's inflow phase reports `supply_end` when the sink holds every shell but the outermost (`experiments/m20/sweep.py`, the stop sweep amendment 4 names), which ended 29 of its 30 inflow phases. The outermost shell, 0.75%, 1.1% and 2.1% of the gas at N = 3,072, 2,048 and 1,024, is then still bound and infalling, and its arrival is not computed. So the recorded supply end is the time the sink takes all but that shell, not the plan's 'no bound infalling shell'. Recorded artifacts are not edited; the M20 report and README state it. A consumer of the supply end or the late inflow must read it that way and treat the edge shell's mass as resolution-dependent. | P2 | M20 review iteration 1 | S08 (frozen plan, when it chooses histories) | open |
 
 The separate [Stage 4 readiness checklist](stage-4-readiness.md) keeps its own
 `S4-nn` items for M16 and is not part of this register.
@@ -1415,7 +1416,7 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 
 ## M20 - Sweep cloud and host properties to a seed and inflow map
 
-**Stage:** STG-07 · **Status:** [Planned](status-M20.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M19. M19 (closed 2026-12-02) found the code fit for this sweep in the `none` and `control` settings at N ≥ 1024, and not in `acting`: at the pilot cloud its N = 2048 seed is model-limited by the H⁻ free-free validity rule and its N = 1024 run reached no support by the wall limit ([M19 report](../../docs/m19-bridge-physics.md)). Row 1 rechecks `acting` under a bounded H⁻ free-free treatment above 10,080 K before the sweep design is frozen (Peter, 2026-12-02; [recheck plan](../../experiments/m20/recheck-plan.json)); `acting` stays in the sweep only if that recheck requalifies it. Row 2 fixes FND-04 and row 3 FND-05 and FND-06.
+**Stage:** STG-07 · **Status:** [Completed](status-M20.md) 2026-12-09, approved by Peter 2026-11-27, after M18 · **Depends on:** M19. M19 (closed 2026-12-02) found the code fit for this sweep in the `none` and `control` settings at N ≥ 1024, and not in `acting`: at the pilot cloud its N = 2048 seed is model-limited by the H⁻ free-free validity rule and its N = 1024 run reached no support by the wall limit ([M19 report](../../docs/m19-bridge-physics.md)). Row 1 rechecks `acting` under a bounded H⁻ free-free treatment above 10,080 K before the sweep design is frozen (Peter, 2026-12-02; [recheck plan](../../experiments/m20/recheck-plan.json)); `acting` stays in the sweep only if that recheck requalifies it. Row 2 fixes FND-04 and row 3 FND-05 and FND-06.
 
 **Question:** Across cloud mass, density, temperature, infall and rotation, and across host settings (none, halo mass and concentration, and the no-gravity control), what seed forms, what inflow onto it follows over time, and when does the supply end?
 
