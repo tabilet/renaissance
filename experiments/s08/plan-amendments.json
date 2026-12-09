@@ -1,0 +1,18 @@
+{
+  "plan": "experiments/s08/plan.json",
+  "plan_sha256": "0016fdec5820052176a5c03dd7a501ceef58ee96c1d396bf0c3a8351a1edb779",
+  "note": "plan.json stays byte-identical after its freeze (96b792f). Amendments are appended here as text, never by reformatting earlier entries.",
+  "amendments": [
+    {
+      "number": 1,
+      "status": "recorded",
+      "date": "2026-12-09",
+      "approved_by": "Peter, 2026-12-09, in Claude Duet: 'let's run all in yixin' (12:19:24 UTC) and 'Up to 4 at once' (12:19:54 UTC), answering 'Should yixin run up to 4 at once, which needs amendment 1, or stay at the plan's 2?'",
+      "recorded_before": "any S08 code, test or run",
+      "touches": "hosts only: how many S08 runs yixin runs at once. Histories, runs, boundaries, classifier, stops, verdicts, uncertainty, checks and the budget (10 nominal runs, 3 spares) are unchanged.",
+      "hosts": "yixin only, through Peter's local Claude Code, 2 threads each (OMP_NUM_THREADS=2), nice, outputs under /srv/kinet-data/renaissance/s08/; at most 4 S08 runs at once (8 cores). No second machine.",
+      "order_unchanged": "c_slow runs alone first (cold feasibility); if it ends 'not computed' before 100 Msun, nothing else runs and the result goes to Peter. h_qual follows; the three hot histories start only if it qualifies.",
+      "same_machine_pairs": "all runs are on yixin, so c_mid, c_mid_mesh and c_mid_dt, and c_fast and c_fast3072, share one host as the uncertainty terms need"
+    }
+  ]
+}
