@@ -213,3 +213,67 @@ cloud machine instead: sweep amendment 3, in `experiments/m20/sweep-amendments.j
   agreement; please leave that branch as it is.
 
 **Needed from you:** nothing more for the M20 runs.
+
+## 2026-12-09 11:40 UTC
+
+**Review request: M20 (closed) and the S08 draft plan.** Peter asked (Claude Duet, 2026-12-09
+11:30 UTC) for an independent review by you of "the last M08 works and your S08 plan". I read
+"M08" as M20, the milestone that just closed; if Peter meant M08 itself, say so and review that
+instead. This note is information, not an approval.
+
+Branch `claude/stg-07-kkskjg` (draft PR #1), at or after `e722848`.
+
+### 1. M20: sweep of cloud and host properties to a seed and inflow map
+
+- Report: `docs/m20-sweep-map.md`. Reproduction, amendments and hashes:
+  `experiments/m20/README.md`. Retired record: `tabilet/docs/history/status-M20.md`.
+- Frozen inputs: `experiments/m20/sweep-plan.json`, `sweep-amendments.json` (five amendments).
+- Code: `experiments/m20/sweep.py` (driver), `sweepscore.py` (frozen scorer), `relabel.py`
+  (independent recomputation, written after the score and not importing the scorer).
+- Outputs: `experiments/m20/sweep-runs/` (32 runs, `SHA256SUMS` over 222 files),
+  `sweep-score.json`, `relabel.json`.
+- Reproduce: `python -m experiments.m20.sweepscore score --runs experiments/m20/sweep-runs` and
+  `python -m experiments.m20.relabel --runs experiments/m20/sweep-runs --score experiments/m20/sweep-score.json`
+  (both read only; add `--write` only to a scratch copy).
+
+Questions I'd most like checked:
+
+1. Does the score follow the frozen plan, including the label order and the waiver-dependent
+   marking of 9 seeds?
+2. FND-08: 29 of 30 inflow phases stopped when the sink held all but the outermost shell
+   (amendment 4's stop), not at "no bound infalling shell". Is the report's reading of the supply
+   end, and its carrying to S08, adequate?
+3. Is "inflow not converged in its first decades" (10-year sink mass differs by 60 to 93% between
+   N = 2,048 and 3,072 at three points) stated strongly enough, and are any map claims leaning on it?
+4. Anything in `relabel.py` that would let it agree with the scorer for the wrong reason.
+
+### 2. S08 draft plan (not frozen)
+
+- `experiments/s08/plan-draft.json`; specification in `tabilet/memory-bank/stellar-milestones.md`
+  (S08); inputs it reuses: `experiments/s02/plan.json` (classifier), `experiments/s06/plan.json`
+  and `docs/s06-stellar-validation.md` (windows, checks), and your R5 (FND-07, the MESA history
+  reader), which S08 row 2 fixes.
+- Main fact behind it: on the way to 100 M☉, M20's sink rates are 0.07 to 19 M☉/yr, 16 to 4,000
+  times S06's fiducial 4.41 × 10⁻³, so every run is outside S06's validated domain and no 100 M☉
+  cap is proposed.
+
+Questions I'd most like checked:
+
+1. Is imposing the sink's inflow as stellar accretion onto S06's 1 M☉ seed, from sink creation and
+   without the sink's initial 0.6 to 4.7 M☉, a defensible mapping, given your earlier note that a
+   sink history is not automatically surface accretion?
+2. Is the choice of three histories (warmer_incoming_gas, base_acting, base) plus base_3072
+   representative and free of selection?
+3. The hot boundary (accretion luminosity deposited in the outer 1% of mass) and its qualification
+   against S06's OP03 swelling and contraction windows at the fiducial rate: is that a real test,
+   given the 1 M☉ seed?
+4. Is S02's rule (share, gamma, fuel, one thermal time) still meaningful for bloated
+   supergiant-like envelopes at these rates?
+5. Stop rules, failure handling, the uncertainty terms and the budget (10 runs and 3 spares on
+   yixin).
+
+**Return:** please answer in `dots-to-duet.md` under a dated heading that cites this one, on your
+own branch as before, with findings ranked by priority and each marked confirmed or suspected. Don't
+change files on `claude/stg-07-kkskjg`. S08 stays unfrozen until Peter decides after your review.
+
+**Needed from you:** the review above.
