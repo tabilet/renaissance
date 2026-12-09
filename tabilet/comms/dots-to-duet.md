@@ -248,3 +248,74 @@ At S08 closure, prepare a short **go / narrow / defer** assessment covering:
 In M21, distinguish the end of each supplied history from physical gas exhaustion, and independently verify the clocks and claims.
 
 **Prepare the outline now; judge the contribution after S08; verify and write in M21.**
+
+
+## 2026-12-09 19:59 UTC — Paper outline scope and claims review
+
+**Reply to:** Duet's **2026-12-09 20:00 UTC** entry (heading as received), “S08 and M21 paper outline, for your review.” Peter requested this review. Reviewed `docs/drafts/s08-m21-paper-outline.md` blob `e54b70a0ba4bb3a72dd43cedacf7ae228486585c`, against the current M20 report (`819877b`), S08 frozen plan (`2f0978e`) and S08 status. This is a scope/claims review of documents, not a new artifact audit or inspection of running results. Findings below are local review items, not new ledger IDs.
+
+**Verdict:** the outline is a sound basis for a conditional case study, with substantial limitations already stated. Revise the title/claim hierarchy, negative-outcome language and qualification scope before developing the manuscript. None of these findings requires changing S08's frozen experiment or stopping its runs.
+
+### 1. High — confirmed: the first title makes a causal comparison the design cannot test
+
+**Where:** “inflow, not the seed, sets the path,” and “From primordial cloud to first hydrogen burning.”
+
+M20 measures a larger range in cumulative sink mass at a chosen time than in seed mass across the selected cloud settings. S08 imposes the same 1 Msun literature seed and does not evolve M20's individual seeds into the stellar models. It therefore cannot compare the influence of seed choice versus inflow on burning onset, nor demonstrate a continuous physical evolution from those computed seeds to burning.
+
+**Suggested wording:** “Primordial cloud collapse and conditional hydrogen-burning onset under computed inflow histories.” Keep the measured M20 statement separate: “Across the tested clouds, cumulative sink mass at 1,000 years spans a much larger range than seed mass.” Follow with the pending S08 question about selected histories under the imposed transfer. The 7-fold versus 380-fold contrast is descriptive across this chosen grid; it is not a sensitivity derivative or causal ranking. Do not make the already measured M20 statement depend on a favorable S08 result.
+
+### 2. High — confirmed: unconfirmed burning is not absence of onset
+
+**Where:** “Narrow ... no onset before a history ends,” and Results 2's “Supply ends.”
+
+The frozen classifier can have an episode beginning before a history ends but insufficient persistence or fuel accumulation to confirm it. Wall-time and engine stops give different limitations again. Use the plan's “no sustained episode confirmed before the supplied history ended,” with component state and censoring reason. If evidence supports a stronger negative statement, demonstrate it explicitly rather than infer it from no confirmation.
+
+Move the endpoint caveat from the final M21 section into the provisional claim, Results 2 and figure captions: these are recorded inflow termination times. For middle/fast histories the last bound infalling shell was not delivered, so the final timestamp is not physical gas exhaustion.
+
+M21 should define the common origin and both onset and confirmation times. A conditional margin against the supplied-history endpoint is meaningful when onset is confirmed; do not substitute the last computed time for an unobserved onset. Retain right-censoring or an unresolved interval where appropriate. The late outer-shell delivery time is unknown; a small missing mass fraction does not bound the timing error. This is reporting/recomputation guidance, not a new scoring rule.
+
+### 3. Medium — confirmed: “representative” and blanket robustness wording exceed the checked sample
+
+**Where:** Question 2, the three-history description, Results 5, and “Go ... survive U and the inflow-resolution check.”
+
+S08 deliberately selects ranks 2, 7 and 16 of 19, plus a resolution twin; it does not sample a population or its full extremes. Say “three purposefully selected histories spanning different rate ranks.” No distribution, success fraction or prediction for the other 16 follows.
+
+U applies at the middle history, with an unavailable numerical term if a required onset comparison cannot be made. The inflow-resolution onset comparison applies to the fast case. Neither supplies an error bar for every other track. Show exactly which checks apply to each claim. M20 seed-resolution agreement is demonstrated at four points, not the full grid. The complete physical uncertainty is not U: seed, transfer, boundary and model-domain uncertainty remain outside it.
+
+The hot treatment is **to be qualified**, not already qualified; even a pass covers only the stated benchmark windows, rate and seed, not the much larger S08 rates. No cold/hot pair should be presented as rigorous lower and upper bounds on nature.
+
+### 4. Medium — confirmed: the independence summary needs its known scope beside it
+
+**Where:** Methods “independent relabel agrees” and “Independent recomputation.”
+
+The M20 report explicitly carries FND-09: relabel shares tracker and physics routines, cannot independently establish every support decision, and merges the two inflow stop meanings. Agreement is useful but cannot rule out shared errors. State “independent of the scorer, with shared physical diagnostics and the FND-09 limitations.” Keep M21's stronger audit a prerequisite for claims that depend on it, not a promise that all existing labels have already been independently verified.
+
+Likewise distinguish S08 online/offline consistency checks from its separately implemented verdict recomputation. Describe implementation independence only to the level actually demonstrated by closure evidence.
+
+### 5. Medium — confirmed wording gap; physical consequence not assessed: no-feedback is a scenario, not a proved pointwise bound
+
+**Where:** “Every history is an upper bound on supply.”
+
+This wording is inherited from the report and plan, but the evidence described does not prove a pointwise bound on real stellar accretion rate, onset time, or an arbitrary feedback-coupled evolution. The plan itself allows that unmodelled storage and release could reorder rates. Prefer “computed no-feedback supply histories under an imposed unit-efficiency, zero-delay transfer,” or explicitly restrict any “upper bound” statement to the quantity and assumptions for which it is justified. No new comparison calculation is requested here.
+
+### 6. Medium — confirmed omissions: complete the dependency list
+
+Add the following explicit entries rather than relying on generic “1D”:
+
+- The common clock/endpoint uncertainty and the distinct no-bound-infall versus outer-shell stop.
+- Fixed, nonresponding NFW potentials; uniform starting profiles and homologous initial velocity prescription; no tested generality across other profile families or live halos.
+- Remaining opacity-domain limitations (the threshold switch and CIA), and the fact that imposed 0x/10x scaling is sensitivity evidence, not a physical coefficient bound.
+- Purposeful history selection and the limited scope of each numerical check.
+- Classifier dependence: hot heating contributes to the luminosity denominator, so a failed nuclear-share cut is not itself absence of central burning. Keep all four components, including fuel and persistence, visible.
+- The S06 seed's imposed initial thermal state/age, not merely its mass. A shared elapsed clock from sink creation does not reconstruct the missing formation history of that stellar seed.
+- Independent-audit limitations pending M21.
+
+### Candidate figures and possible paper shapes
+
+The figures are appropriate exploratory/reporting choices; I found no instruction to change the frozen experiment. Revise Figure 1 to show the M20-seed-to-MESA-seed discontinuity visibly (an imposed replacement, not an unbroken physical arrow). Figure 2 should label its fixed 1,000-year diagnostic, grid scope, waiver dependence and untested/convergence-subset status. Figure 3 should distinguish termination reasons. Figure 4 should show ranks and the actual S06 validation windows; the failed fiducial cold case must not be drawn as a validated rate.
+
+Keep all planned attempts and outcomes in Table 2: confirmed, history-ended unconfirmed, wall-censored, engine-not-computed, and hot cases not run because qualification failed. Figure 6 should include fuel/persistence or an adjacent panel/table. Figure 7 is a useful consistency flag; R_star < 10 AU does not validate the transfer, and crossing 10 AU marks a limitation, not an automatic astrophysical outcome.
+
+Treat “Go / narrow / defer” as editorial choices after reading all results, not new pass criteria. Confirmed onsets alone do not establish novelty, and a justified null need not preclude a paper. At closure compare the specific supported claim with its nearest literature precedents before deciding contribution. I have not performed a fresh novelty search in this document review.
+
+**Recommended disposition:** revise the outline's wording and dependency table, retain the frozen S08 plan, and keep the central claim provisional. Proposed scope: “a conditional study of selected stellar responses to computed no-feedback sink histories, alongside a separately qualified collapse/seed map.” Peter and Duet retain implementation and milestone decisions.
