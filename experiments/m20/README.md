@@ -1,8 +1,9 @@
 # M20: sweep cloud and host properties to a seed and inflow map
 
-Status: row 1 (the `acting` recheck) complete: `acting` requalified within the scope below. Row 2,
-the sweep design, is frozen in [sweep-plan.json](sweep-plan.json) (2026-12-04, amendment 1 the same
-day); row 3, the sweep driver and scorer, is frozen; row 4, the runs, is next.
+Status: rows 1 to 4 complete and row 5 scored: the `acting` recheck requalified `acting` within the
+scope below; the sweep design ([sweep-plan.json](sweep-plan.json)), driver and scorer are frozen; all
+32 sweep runs ended and are stored with hashes; the frozen score and an independent recomputation
+agree. Findings are in the [M20 report](../../docs/m20-sweep-map.md).
 Milestone: [milestone.md](../../tabilet/memory-bank/milestone.md), status
 [status-M20.md](../../tabilet/memory-bank/status-M20.md). M19's record, which this builds on:
 [report](../../docs/m19-bridge-physics.md), [README](../m19/README.md).
@@ -217,3 +218,45 @@ every field identical (0.0 difference, no retries), inside the plan's 1e-9 toler
 lines in `run.log` carry no scored quantity. The host check records the step time and peak memory;
 the cloud machine's (20.3 ms per step, 90 MB) is in [hostcheck/cloud](hostcheck/cloud) as the
 reference for the other two machines.
+
+## Rows 4 and 5: the runs, the score and the recomputation
+
+All 32 runs ended: 19 on the cloud machine, 10 on yixin (returned on `local/m20-sweep`, 23c5c92) and
+3 on Ubuntu (returned on `local/m20-ubuntu`, 32636e1). 30 ended at confirmed support and then the
+inflow stop; `turbulent_support` and `base_acting_1024` ended at the seed-phase wall limit and are
+final (censored). Attempts, resumes, code crossings and each run's end are recorded in
+[status-M20.md](../../tabilet/memory-bank/status-M20.md) row 4.
+
+The runs are stored in [sweep-runs/](sweep-runs/), one directory each with `result.json`,
+`history.json`, `initial.npz`, `final_state.npz`, `tracker.pkl`, `seed_state.npz` when there is a
+seed, and the log as `run.log`. Checkpoints are not kept. [sweep-runs/SHA256SUMS](sweep-runs/SHA256SUMS)
+covers all 222 files. The returned manifests stay beside it: `SHA256SUMS-yixin` (71 files) and
+`SHA256SUMS-ubuntu` (22 files, which also lists the three Ubuntu checkpoints not kept here). The
+cloud runs were compared file by file with their sources under `/mnt/project-files/m20/sweep/`.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m20.sweepscore score --runs experiments/m20/sweep-runs --write experiments/m20/sweep-score.json
+python -m experiments.m20.relabel --runs experiments/m20/sweep-runs --score experiments/m20/sweep-score.json --write experiments/m20/relabel.json
+(cd experiments/m20/sweep-runs && sha256sum -c SHA256SUMS)
+```
+
+The frozen scorer validated every record (valid, no problems) and wrote
+[sweep-score.json](sweep-score.json). [relabel.py](relabel.py) recomputes every label without
+importing the scorer: it reads the point lists and rules from the plan, and from each run's saved
+tracker, histories and states it recomputes the seed phase's end, qualification, seed mass, radius,
+central density and temperature, both model-limited fractions (through the model's own
+`limitations()`), the supply end and the sink masses at 10, 100 and 1,000 years, then convergence,
+sensitivity and the labels. [relabel.json](relabel.json) agrees with the frozen score on every
+label, qualifier and number to a relative 1e-12 (about 2 minutes). Its tests are in
+[test_relabel.py](test_relabel.py).
+
+Reading the supply end: in 29 of the 30 inflow phases the stop was the last-shell test that sweep
+amendment 4 names (the sink holds every shell but the outermost). The outermost shell, 0.75%, 1.1%
+and 2.1% of the gas at N = 3,072, 2,048 and 1,024, was still bound and infalling, and its arrival is
+not computed. `warmer_incoming_gas` stopped because no bound infalling shell was left. So the
+reported supply end is the time the sink takes all but that shell.
+
+Before scoring, one non-scored value was seen early: the end lines of `n1e5_x10`'s log showed its
+seed's support time in free-fall units. No rule, tolerance or label changed; status row 4 records it.
+
