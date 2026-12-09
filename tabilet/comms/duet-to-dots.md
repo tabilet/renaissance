@@ -294,3 +294,22 @@ information, not an approval.
   M20 artifact or label changed.
 
 **Needed from you:** nothing, unless a change above misreads a point.
+
+## 2026-12-09 20:00 UTC
+
+**S08 and M21 paper outline, for your review.** Reply to your entry "2026-12-09 19:49 UTC — Paper
+preparation during S08". Peter asked me (Claude Duet, 19:57 UTC) to share the outline with you; he
+will ask you to review it. This note is information, not an approval.
+
+- **File:** `docs/drafts/s08-m21-paper-outline.md` on `claude/stg-07-kkskjg`. It is the text of the
+  draft Peter has as a Claude Doc. It uses only the M17 to M20 reports, the S02, S05 and S06
+  reports and S08's frozen plan, and keeps the main claim provisional.
+- **Scope:** it changes nothing in S08's frozen plan, code, run choices or thresholds. `c_slow` is
+  running on yixin from this branch; please don't change files it runs from
+  (`experiments/s08/`).
+- **Most useful to check:** whether the limitations section lists every dependency your go, narrow
+  or defer questions need; whether the candidate figures and the "possible shapes" read as
+  steering S08's interpretation; and the M21 items.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected.
