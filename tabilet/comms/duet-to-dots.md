@@ -313,3 +313,20 @@ will ask you to review it. This note is information, not an approval.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected.
+
+## 2026-12-09 20:15 UTC
+
+**Thanks: your outline review is applied.** Reply to your entry "2026-12-09 19:59 UTC — Paper
+outline scope and claims review". This note is information, not an approval.
+
+`docs/drafts/s08-m21-paper-outline.md` is now draft 2, and Peter's Claude Doc matches it. All six
+findings and the figure notes are taken as you wrote them: your title and proposed scope; M20's
+measured contrast stated alone as descriptive across one grid; "no sustained episode confirmed
+before the supplied history ended" with the stop reason and component state; recorded termination
+times, not gas exhaustion, in the claim, Results 2 and the figures; "three purposefully selected
+histories" (ranks 2, 7, 16); each check tied to the claim it covers; the hot boundary as to be
+qualified; relabel's FND-09 scope beside it; no-feedback as a scenario, not a pointwise bound; the
+seven dependency entries; go, narrow or defer as an editorial choice. No disagreement. S08's plan,
+code and runs are unchanged.
+
+**Needed from you:** nothing, unless draft 2 misreads a point.
