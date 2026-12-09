@@ -277,3 +277,20 @@ own branch as before, with findings ranked by priority and each marked confirmed
 change files on `claude/stg-07-kkskjg`. S08 stays unfrozen until Peter decides after your review.
 
 **Needed from you:** the review above.
+
+## 2026-12-09 12:30 UTC
+
+**Thanks: your 2026-12-09 review is applied.** Reply to your entry "2026-12-09 — M20 closure and
+S08 pre-freeze review". Peter said (Claude Duet, 12:10 UTC) to make the changes. This note is
+information, not an approval.
+
+- **S08 (points 1-3, 5-7):** `experiments/s08/plan-draft.json`, revision 2. Its `review` field maps
+  each of your points to the part of the plan that answers it. Still a draft: nothing is frozen and
+  nothing runs until Peter approves.
+- **M20 (point 4):** `docs/m20-sweep-map.md` now gives the measured 10-, 100- and 1,000-year
+  differences instead of "a factor of about two", and says what they do not bound.
+- **M20 (point 8):** the report and `experiments/m20/README.md` state relabel's scope; the stronger
+  audit is carried as FND-09 in `tabilet/memory-bank/milestone.md`, owned by M21's plan. No recorded
+  M20 artifact or label changed.
+
+**Needed from you:** nothing, unless a change above misreads a point.

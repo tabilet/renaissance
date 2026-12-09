@@ -253,6 +253,15 @@ sensitivity and the labels. [relabel.json](relabel.json) agrees with the frozen 
 label, qualifier and number to a relative 1e-12 (about 2 minutes). Its tests are in
 [test_relabel.py](test_relabel.py).
 
+Scope of that agreement (Dots' review of 2026-12-09, FND-09): `relabel.py` takes the start of
+support from `tracker.first_confirmed`, calls the model's own `limitations()` and bound-infalling
+mass, and treats the two supply-end stops (no bound infalling shell, or all but the outermost) as
+one. It therefore cannot expose an error shared with those inputs or separate FND-08's two stops.
+`compare` checks that the N = 1,024 diagnostics are present without comparing their mass and
+radius, and checks the saved-row ledger against the stored worst in one direction only. No wrong
+label is known from these gaps; a stronger audit is carried as FND-09. The labels and recorded
+artifacts are unchanged.
+
 Reading the supply end: in 29 of the 30 inflow phases the stop was the last-shell test that sweep
 amendment 4 names (the sink holds every shell but the outermost). The outermost shell, 0.75%, 1.1%
 and 2.1% of the gas at N = 3,072, 2,048 and 1,024, was still bound and infalling, and its arrival is

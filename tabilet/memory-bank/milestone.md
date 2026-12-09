@@ -367,7 +367,7 @@ Non-blocking review findings carried past their milestone's review gate. This
 register is approved planning state, never retired with a milestone, and not a
 review copy: one line per finding.
 
-Last used ID: FND-08
+Last used ID: FND-09
 
 | ID | Finding | Severity | Origin | Fix owner | Disposition |
 |---|---|---|---|---|---|
@@ -379,6 +379,7 @@ Last used ID: FND-08
 | FND-06 | Dots review of 2026-11-29 (R2, R3 and R1 inside the driver, and R4), deferred to M20's plan by plan amendment 5 (Peter, 2026-11-29): bind run identity into the checkpoint, write the model state and `checkpoint.pkl` as one atomic generation, enforce the temperature limit on the accepted step, and correct the halo's shifted energy zero in the binding diagnostic before M20 uses it. M19's `checks.py` and `replay.py`/`fallback.py` stand in for these outside the frozen hashes. | P2 | M19 plan amendment 5 | M20 row 3 (sweep driver) | fixed in M20 row 3 (2026-12-04): `sweep.py` has one atomic checkpoint bound to name, spec, plan and code; temperature limit enforced on the accepted step by undo and halve; halo binding with the zero at infinity; each tested |
 | FND-07 | Dots review of 2026-11-29 R5, deferred to S08's plan by plan amendment 5 (Peter, 2026-11-29): S06's MESA history reader, before S08 reuses it. | P2 | M19 plan amendment 5 | S08 row 2 (MESA driver) | open |
 | FND-08 | M20's inflow phase reports `supply_end` when the sink holds every shell but the outermost (`experiments/m20/sweep.py`, the stop sweep amendment 4 names), which ended 29 of its 30 inflow phases. The outermost shell, 0.75%, 1.1% and 2.1% of the gas at N = 3,072, 2,048 and 1,024, is then still bound and infalling, and its arrival is not computed. So the recorded supply end is the time the sink takes all but that shell, not the plan's 'no bound infalling shell'. Recorded artifacts are not edited; the M20 report and README state it. A consumer of the supply end or the late inflow must read it that way and treat the edge shell's mass as resolution-dependent. | P2 | M20 review iteration 1 | S08 (frozen plan, when it chooses histories) | open |
+| FND-09 | M20's independent relabel (`experiments/m20/relabel.py`) agrees with the frozen score but shares inputs with it: it trusts `tracker.first_confirmed`, calls the same `model.limitations()` and bound-infalling mass, and treats FND-08's two supply-end stops as one. Its `compare` checks only that the N = 1,024 diagnostics exist, not their values, and checks the ledger in one direction. A common error there would not show; none is known. Proposed stronger audit: compare the N = 1,024 values, split the two stop predicates, and rebuild support episodes from step diagnostics where saved. Recorded artifacts and labels are not edited. | P3 | Dots review of 2026-12-09, point 8 | M21 plan (before M21 relies on M20's labels) | open |
 
 The separate [Stage 4 readiness checklist](stage-4-readiness.md) keeps its own
 `S4-nn` items for M16 and is not part of this register.
@@ -1415,7 +1416,7 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 
 ## M21 - Supply clock and the gas-to-star paper draft
 
-**Stage:** STG-07 · **Status:** [Planned](status-M21.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20, S08.
+**Stage:** STG-07 · **Status:** [Planned](status-M21.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20, S08. Its plan settles [FND-09](#open-review-findings), the scope of M20's independent relabel, before relying on M20's labels.
 
 **Question:** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
 
