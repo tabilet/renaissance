@@ -1,6 +1,7 @@
 {
  "schema_version": 1,
- "status": "DRAFT for Peter's approval, not frozen. Revision 2, after Dots' review. On approval it is renamed plan.json with the authority filled in; the commit that adds plan.json is the freeze. No S08 code, test or run exists yet.",
+ "frozen": "2026-12-09, before any S08 code, test or run; the commit that adds this file is the freeze. Revision 2 of the draft (plan-draft.json, commits e722848 and 731950e), unchanged apart from this header and the approved choices.",
+ "authority": "Peter, 2026-12-09 12:16 UTC: 'Freeze S08 plan', in answer to 'Should I freeze it? That commits 10 MESA runs plus 3 spares on yixin, each up to 72 hours.' Earlier: 'Draft S08 plan' (11:22 UTC) and 'Make the changes' (12:10 UTC) for Dots' review.",
  "drafted": "2026-12-09, on Peter's request 'Draft S08 plan' (11:22 UTC); revised on his 'Make the changes' (12:10 UTC) for Dots' review (tabilet/comms/dots-to-duet.md, '2026-12-09 — M20 closure and S08 pre-freeze review', branch dots/m20-s08-review-20261209, commit 9aa43ee)",
  "review": {
   "1_transfer": "supply_scenario, outputs.per_track, checks.mass",
@@ -27,10 +28,33 @@
   "rate_statistic": "mean rate over the sink's first 100 Msun of gain = 100 Msun / time to gain it",
   "ranks": "among the 19 seeded points, slowest first: 1 no_incoming_coherent_speed 0.093, 2 warmer_incoming_gas 0.094, 3 low_initial_and_incoming_H2 0.113, 4 base_acting_c10 0.148, 5 n1e3_acting 0.205, 6 base_acting_m1e7 0.288, 7 base_acting 0.469, 8 M4750 0.565, 9 low_initial_H2 0.744, 10 n1e5_acting 1.45, 11 n1e3 2.63, 12 v0 4.06, 13 M76000 5.38, 14 v2p5 5.62, 15 T600 5.80, 16 base 5.83, 17 base_control 5.83, 18 T200 5.85, 19 n1e5 10.4 Msun/yr",
   "selected": {
-   "slow": {"point": "warmer_incoming_gas", "rank": 2, "sha256": "f5165077b84ce025e595ef6b04aad4296ff4b7d2c4fbbe7ddfb17035a441a89a", "terminal": "supply_end by 'no bound infalling shell' (the only point so ended), 0 Msun bound infalling left, 4,746 kyr after sink creation", "note": "seed waiver-dependent"},
-   "middle": {"point": "base_acting", "rank": 7, "sha256": "dfd8e7f5540c9f2f1a738f777f0ba0b7be60beef43e3eddb330c0e5966de59ed", "terminal": "supply_end by 'all but the outermost shell' (FND-08), 210 Msun bound infalling left, 77 kyr", "note": "seed waiver-dependent; sink masses at 10, 100 and 1,000 yr within 1-2% of N = 3,072 and supply end within 17%; that does not bound every interval rate"},
-   "fast": {"point": "base", "rank": 16, "sha256": "d3dd2da1c6fd38ddd01e99a13b410a7453fc47330fbc71fc5b2b96575d75d30b", "terminal": "supply_end by 'all but the outermost shell', 210 Msun left, 78 kyr", "note": "reaches about 10 Msun/yr by 100 Msun; the pool's fastest (n1e5) reaches 19. Early inflow not converged: 47.5 against 81.1 Msun at 10 yr, 29% apart at 100 yr"},
-   "fast_3072": {"point": "base_3072", "sha256": "f0fa242710723bde6ef272cad5853bc76f6d3fa7ee6f757252236224f11cb378", "terminal": "supply_end by 'all but the outermost shell', 143 Msun left, 87 kyr", "note": "same cloud at N = 3,072: how forcing resolution moves onset in this one cloud"}
+   "slow": {
+    "point": "warmer_incoming_gas",
+    "rank": 2,
+    "sha256": "f5165077b84ce025e595ef6b04aad4296ff4b7d2c4fbbe7ddfb17035a441a89a",
+    "terminal": "supply_end by 'no bound infalling shell' (the only point so ended), 0 Msun bound infalling left, 4,746 kyr after sink creation",
+    "note": "seed waiver-dependent"
+   },
+   "middle": {
+    "point": "base_acting",
+    "rank": 7,
+    "sha256": "dfd8e7f5540c9f2f1a738f777f0ba0b7be60beef43e3eddb330c0e5966de59ed",
+    "terminal": "supply_end by 'all but the outermost shell' (FND-08), 210 Msun bound infalling left, 77 kyr",
+    "note": "seed waiver-dependent; sink masses at 10, 100 and 1,000 yr within 1-2% of N = 3,072 and supply end within 17%; that does not bound every interval rate"
+   },
+   "fast": {
+    "point": "base",
+    "rank": 16,
+    "sha256": "d3dd2da1c6fd38ddd01e99a13b410a7453fc47330fbc71fc5b2b96575d75d30b",
+    "terminal": "supply_end by 'all but the outermost shell', 210 Msun left, 78 kyr",
+    "note": "reaches about 10 Msun/yr by 100 Msun; the pool's fastest (n1e5) reaches 19. Early inflow not converged: 47.5 against 81.1 Msun at 10 yr, 29% apart at 100 yr"
+   },
+   "fast_3072": {
+    "point": "base_3072",
+    "sha256": "f0fa242710723bde6ef272cad5853bc76f6d3fa7ee6f757252236224f11cb378",
+    "terminal": "supply_end by 'all but the outermost shell', 143 Msun left, 87 kyr",
+    "note": "same cloud at N = 3,072: how forcing resolution moves onset in this one cloud"
+   }
   },
   "selection_scope": "purposeful examples spanning the rate ranks, not a sample: no weights, no ensemble onset distribution and no statement about the other 16 points follow",
   "fiducial_reference": "S06's existing f0 track (4.41e-3 Msun/yr, cold, to 100 Msun, history sha256 7a51a31c...) classified by S02's rule through the new reader; no new run",
@@ -67,11 +91,16 @@
   "hot": "per row: heating injected, surface luminosity, intrinsic luminosity, nuclear and hydrogen-burning power, central H-1 mass, share, gamma, t_KH and each threshold's pass or fail"
  },
  "runs": {
-  "c_slow": "cold, slow", "c_mid": "cold, middle", "c_fast": "cold, fast", "c_fast3072": "cold, fast_3072",
+  "c_slow": "cold, slow",
+  "c_mid": "cold, middle",
+  "c_fast": "cold, fast",
+  "c_fast3072": "cold, fast_3072",
   "c_mid_mesh": "cold, middle, mesh_delta_coeff = 0.5",
   "c_mid_dt": "cold, middle, delta_lg_star_mass_limit and its hard limit halved (2.5e-4 and 5e-4), the control that sets the step at these rates",
   "h_qual": "hot, constant 4.41e-3 Msun/yr to 100 Msun",
-  "h_slow": "hot, slow (only if h_qual qualifies)", "h_mid": "hot, middle (only if qualified)", "h_fast": "hot, fast (only if qualified)",
+  "h_slow": "hot, slow (only if h_qual qualifies)",
+  "h_mid": "hot, middle (only if qualified)",
+  "h_fast": "hot, fast (only if qualified)",
   "order": "c_slow first (cold feasibility); then h_qual; then the rest, at most two at once"
  },
  "uncertainty": {
@@ -94,7 +123,7 @@
   "status": "executor's proposal"
  },
  "limits": "1D, no rotation, no feedback on the inflow (every history is an upper bound on supply), the no-feedback supply scenario above, 1 Msun seed instead of M20's 0.009-0.065 Msun seeds, no deuterium, one engine, a global thermal time. Protostar and sustained hydrogen-burning star stay distinct claims.",
- "open_decisions_for_peter": [
+ "approved_choices": [
   "the three histories plus base_3072, and S06's f0 as the fiducial reference",
   "no 100 Msun cap; follow-through until all nine sensitivity pairs confirm, the history ends or 72 h",
   "the hot boundary as defined, qualified once at the fiducial rate, with the narrowed claim",
