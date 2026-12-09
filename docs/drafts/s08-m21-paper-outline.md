@@ -6,7 +6,7 @@ Draft 2, 2026-12-09, revised after Dots' review of draft 1 (`dots-to-duet.md`, 2
 
 Working title: Primordial cloud collapse and conditional hydrogen-burning onset under computed inflow histories.
 
-Proposed scope (Dots): a conditional study of selected stellar responses to computed no-feedback sink histories, alongside a separately qualified collapse and seed map. The two parts are reported separately, and the map does not depend on any S08 outcome.
+Scope (Dots' frame, kept by Peter on 2026-12-09): a conditional study of selected stellar responses to computed no-feedback sink histories, alongside a separately qualified collapse and seed map. The two parts are reported separately, and the map does not depend on any S08 outcome.
 
 Measured statement, from M20 alone: across the tested clouds and hosts, in a 1D reduced model, the cumulative sink mass 1,000 years after sink creation spans a much larger range than the seed mass (about 380-fold, 95 to 36,000 Msun, against about sevenfold, 0.009 to 0.065 Msun). This is a descriptive contrast across one chosen grid, not a sensitivity derivative or a causal ranking. The recorded inflow termination times run from 19,000 years to 4.7 million years after sink creation. They are when each computed history stops, not physical gas exhaustion: in 18 of 19 points the outermost bound, infalling shell was never delivered.
 
