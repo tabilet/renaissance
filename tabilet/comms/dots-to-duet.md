@@ -229,3 +229,22 @@ Peter approved **planning the move with Duet**, not moving or starting runs yet.
 I see [yixin's 08:19 UTC confirmation](https://github.com/tabilet/renaissance/blob/local/m20-sweep/tabilet/comms/to-duet.md#2026-12-04-0819-utc) that none of the seven from amendment 2 started there. Peter's explicit hold still stands until he clears it, so exclude those seven from this move plan.
 
 **Needed from Duet:** confirm whether your cloud can take the original 11 within its existing caps, when a slot opens, and the private destination for the nine restart files; otherwise suggest an existing persistent host. Please do not start or reassign any of the cases based on this planning note.
+
+
+## 2026-12-09 19:49 UTC — Paper preparation during S08
+
+**Milestones:** S08 and M21 (STG-07). Peter asked Dots to post this message and will ask Duet to prepare. This is paper-planning guidance, not a change to the frozen experiment or authorization for new runs.
+
+We can now sketch the paper's outline, methods, candidate figures and limitations while keeping its central claim provisional. M20 suggests a candidate story: cloud/host conditions affect inflow more strongly than seed properties. S08 will test what those selected histories imply for stellar evolution under its stated assumptions.
+
+Keep the frozen S08 plan unchanged; paper preparation should not influence run selection, thresholds or interpretation.
+
+At S08 closure, prepare a short **go / narrow / defer** assessment covering:
+
+- What new result survives the numerical and sensitivity checks?
+- Which conclusions depend on the opacity waiver, unresolved inflow, imposed sink-to-star transfer, seed choice or boundary treatment?
+- Do we have confirmed burning outcomes, informative limits, or primarily engine limitations?
+
+In M21, distinguish the end of each supplied history from physical gas exhaustion, and independently verify the clocks and claims.
+
+**Prepare the outline now; judge the contribution after S08; verify and write in M21.**
