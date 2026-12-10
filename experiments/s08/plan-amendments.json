@@ -13,6 +13,33 @@
       "hosts": "yixin only, through Peter's local Claude Code, 2 threads each (OMP_NUM_THREADS=2), nice, outputs under /srv/kinet-data/renaissance/s08/; at most 4 S08 runs at once (8 cores). No second machine.",
       "order_unchanged": "c_slow runs alone first (cold feasibility); if it ends 'not computed' before 100 Msun, nothing else runs and the result goes to Peter. h_qual follows; the three hot histories start only if it qualifies.",
       "same_machine_pairs": "all runs are on yixin, so c_mid, c_mid_mesh and c_mid_dt, and c_fast and c_fast3072, share one host as the uncertainty terms need"
+    },
+    {
+      "number": 2,
+      "status": "recorded",
+      "date": "2026-12-10",
+      "approved_by": "Peter, 2026-12-10, in Claude Duet: 'Plan a numerical fix' (17:26:02 UTC), answering 'Should S08 end at c_slow's stop, or should I plan a numerical fix?', then 'Record it' (17:31:36 UTC), answering 'Should I record amendment 2?'",
+      "recorded_before": "any trial run, the diagnosis, c_ref or c_slow attempt 2",
+      "why": "c_slow attempt 1 (from 6d46bae, yixin) ended at MESA's run-total retry limit: model 4446, 24.478 yr, 3.9530 Msun (the slow table's 1 + 2.953 Msun, so delivery was right), 71 min wall, 301 of 300 retries. The last retries were Newton iterates outside MESA's logT limits (below 1 or above 12, defaults) and adjust_correction failures inside the star (cells 73 and 100), not a cold surface. Under run_rules this is 'not computed' before 100 Msun, so the cold-feasibility gate failed. The slow table reaches 100 Msun at 1,054 yr.",
+      "attempt_1_stays": "c_slow attempt 1 is kept in the record as 'not computed by this engine at 3.95 Msun, 24.5 yr, retry limit', with its files and hashes. It is not rescored or replaced.",
+      "touches": "run_rules (the retry stop and the numerical controls of every S08 run) and the run budget (up to three unscored trials and one reference run). Histories, boundaries, classifier, verdict wording, follow-through, the 72 h clock, checks, uncertainty and hosts are unchanged.",
+      "stage_a_diagnosis": "Read-only, on attempt 1's files: retries against model, age and mass (history num_retries, cumulative in MESA); radius, luminosity and L over the electron-scattering Eddington luminosity; and where cells 73 and 100 sat in mass and temperature in the last profile. Recorded as information. It does not choose the candidate: the order below is fixed now.",
+      "stage_b_trials": {
+        "what": "Unscored trials on the slow table from the same 1 Msun seed, stopped at 20 Msun (star_mass_max_limit = 20, about 152 yr). No classifier output is computed or looked at; only the checks below.",
+        "candidates_in_order": [
+          "T1: max_number_retries = -1 (MESA's run-total retry stop off); everything else as frozen. A run is still 'not computed' when the stall guard (200 consecutive short steps), MESA's min_timestep_limit or a solver failure ends it. Accepted steps must meet the same tolerances, so T1 changes no accepted model before the point where the old cap would have stopped it.",
+          "T2, only if T1 fails: T1 plus delta_lg_star_mass_limit = 2.5e-4 and delta_lg_star_mass_hard_limit = 5e-4 (c_mid_dt's values), smaller mass steps.",
+          "T3, only if T2 fails: T2 plus use_superad_reduction = .true. (MESA's implicit MLT++) and Pextra_factor = 2, MESA's documented help for near-Eddington outer layers. This changes envelope physics; every S08 result would then be stated as conditional on it."
+        ],
+        "pass": "reaches 20 Msun with no 'not computed' stop; S06's bookkeeping (energy error <= 1e-3 per step, central H-1 closure); delivered mass to 1e-6 relative at every row; wall clock under 24 h.",
+        "stop_rule": "the first candidate that passes is the S08 setting; later candidates are not run. If T3 fails, S08 records 'not computed by this engine' on the slow history and comes back to Peter."
+      },
+      "stage_c_reference": "Only if the setting is T2 or T3: rerun S06's f0 (cold, 4.41e-3 Msun/yr, to 100 Msun) with it as c_ref. Pass if cno_over_pp, share_0.5 and fuel_1e-3 move from f0's recorded masses (77.16, 80.84, 81.51 Msun) by at most 3 x S06's fiducial largest mesh or dt shift (3 x 0.234% = 0.70%). T1 needs no reference run, by the argument above.",
+      "stage_d_c_slow_attempt_2": "A fresh c_slow from the seed with the chosen setting; the cold-feasibility gate applies again. If it passes, h_qual and the rest follow in the plan order, all with the same setting. If it ends 'not computed' before 100 Msun, nothing else runs and it comes back to Peter; no further candidate without a new decision.",
+      "run_rules_text_change": "not_computed: 'a solver stall, nonconvergence, MESA's minimum timestep, or the stall guard; under T1-T3 the run-total retry count is recorded, not a stop'. Under T2/T3 the named controls are added to every S08 inlist, including c_mid_dt, which keeps its own halving relative to the new values.",
+      "budget": "Trials (at most 3) and c_ref are outside the 10 nominal runs and 3 spares. c_slow attempt 2 is a new attempt, recorded beside attempt 1.",
+      "code": "Trial inlists mesa/inlist_c_slow_t1, _t2, _t3 (slow table, 20 Msun stop) and their setup.sh cases; diagnose.py (stage A, read-only); tests in test_s08.py. Under the chosen setting, the S08 inlists change only in the named controls, in a later commit before c_slow attempt 2. The extras, reader and checks are unchanged.",
+      "sources": "MESA 26.4.1 star/defaults/controls.defaults: hydro_mtx_min_allowed_logT = 1 and hydro_mtx_max_allowed_logT = 12 (defaults); max_number_retries 'Stop if the number of retries exceeds this value. Ignore if < 0'; history column num_retries 'total during the run'; use_superad_reduction 'Implicit alternative to okay_to_reduce_gradT_excess'; Pextra_factor 'For certain situations such super eddington L, you may need to increase Pextra to help convergence. e.g. try Pextra_factor = 2'."
     }
   ]
 }

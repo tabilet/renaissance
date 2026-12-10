@@ -360,5 +360,53 @@ class RunChecks(unittest.TestCase):
         self.assertEqual(out["edge_crossings"][0]["edge_yr"], 0.35)
 
 
+class Amendment2(unittest.TestCase):
+    """Plan amendment 2: the c_slow numerics trials and the read-only diagnosis."""
+
+    def test_trials_differ_from_c_slow_only_in_their_candidates(self):
+        keys = MesaInputs.keys
+        base = keys(HERE/"mesa"/"inlist_c_slow")
+        setup = (HERE/"mesa"/"setup.sh").read_text(encoding="utf-8")
+        t1 = {"max_number_retries": "-1"}
+        t2 = {**t1, "delta_lg_star_mass_limit": "2.5d-4", "delta_lg_star_mass_hard_limit": "5d-4"}
+        t3 = {**t2, "use_superad_reduction": ".true.", "Pextra_factor": "2d0"}
+        for name, want in (("c_slow_t1", t1), ("c_slow_t2", t2), ("c_slow_t3", t3)):
+            with self.subTest(name):
+                k = keys(HERE/"mesa"/f"inlist_{name}")
+                diff = {key: k.get(key) for key in set(base) | set(k) if base.get(key) != k.get(key)}
+                self.assertEqual(diff, {**want, "save_model_filename": f"'final_{name}.mod'",
+                                        "star_mass_max_limit": "20d0"})
+                self.assertIn(name, setup)
+        self.assertNotIn("c_slow_t1", PLAN["runs"])
+
+    def test_amendment_2_is_recorded_after_1_and_plan_unchanged(self):
+        import hashlib
+        am = json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))
+        self.assertEqual([a["number"] for a in am["amendments"]], [1, 2])
+        self.assertEqual(hashlib.sha256((HERE/"plan.json").read_bytes()).hexdigest(), am["plan_sha256"])
+        a2 = am["amendments"][1]
+        self.assertEqual([c[:3] for c in a2["stage_b_trials"]["candidates_in_order"]], ["T1:", "T2,", "T3,"])
+
+    def test_diagnose_counts_retries_by_mass_and_reads_the_last_profile(self):
+        from experiments.s08 import diagnose
+        d = Path(tempfile.mkdtemp())
+        (d/"LOGS").mkdir()
+        hist = ["a b", "1 2", "", "1 2 3 4 5 6", "model_number star_age star_mass num_retries log_L log_R"]
+        for m, (age, mass, ret) in enumerate([(0.1, 1.0, 0), (1, 1.4, 2), (2, 1.6, 5), (3, 2.1, 5), (4, 2.2, 9)], 1):
+            hist.append(f"{m} {age} {mass} {ret} 4.0 1.5")
+        (d/"LOGS"/"history.data").write_text("\n".join(hist)+"\n", encoding="utf-8")
+        prof = ["model_number star_mass", "5 2.2", "", "1 2 3 4", "zone mass logT logRho"]
+        prof += [f"{z} {2.2-z*0.01} {3+z*0.01} {-8+z*0.01}" for z in range(1, 120)]
+        (d/"LOGS"/"profile1.data").write_text("x\n", encoding="utf-8")
+        (d/"LOGS"/"profile2.data").write_text("\n".join(prof)+"\n", encoding="utf-8")
+        out = diagnose.diagnose(d)
+        self.assertEqual(out["last"]["num_retries"], 9)
+        self.assertEqual([(b["mass_from"], b["retries"]) for b in out["retries_by_mass"]], [(1, 2), (1.5, 3), (2, 4)])
+        self.assertAlmostEqual(out["last"]["L_over_LEdd_es"], 1e4/(diagnose.LEDD_PER_MSUN*2.2))
+        self.assertEqual(out["profile"]["file"], "profile2.data")
+        self.assertEqual([z["zone"] for z in out["profile"]["zones"]], [73, 100])
+        self.assertAlmostEqual(out["profile"]["zones"][0]["logT"], 3.73)
+
+
 if __name__ == "__main__":
     unittest.main()

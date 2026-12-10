@@ -8,7 +8,7 @@ export MESASDK_ROOT=$HOME/mesasdk; source $MESASDK_ROOT/bin/mesasdk_init.sh
 export MESA_DIR=$HOME/mesa/mesa-26.04.1 OMP_NUM_THREADS=2
 name=$1; run=$2
 case $name in
-   c_slow|h_slow) table=slow ;;
+   c_slow|h_slow|c_slow_t1|c_slow_t2|c_slow_t3) table=slow ;;
    c_mid|c_mid_mesh|c_mid_dt|h_mid) table=middle ;;
    c_fast|h_fast) table=fast ;;
    c_fast3072) table=fast_3072 ;;
