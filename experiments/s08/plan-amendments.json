@@ -40,6 +40,32 @@
       "budget": "Trials (at most 3) and c_ref are outside the 10 nominal runs and 3 spares. c_slow attempt 2 is a new attempt, recorded beside attempt 1.",
       "code": "Trial inlists mesa/inlist_c_slow_t1, _t2, _t3 (slow table, 20 Msun stop) and their setup.sh cases; diagnose.py (stage A, read-only); tests in test_s08.py. Under the chosen setting, the S08 inlists change only in the named controls, in a later commit before c_slow attempt 2. The extras, reader and checks are unchanged.",
       "sources": "MESA 26.4.1 star/defaults/controls.defaults: hydro_mtx_min_allowed_logT = 1 and hydro_mtx_max_allowed_logT = 12 (defaults); max_number_retries 'Stop if the number of retries exceeds this value. Ignore if < 0'; history column num_retries 'total during the run'; use_superad_reduction 'Implicit alternative to okay_to_reduce_gradT_excess'; Pextra_factor 'For certain situations such super eddington L, you may need to increase Pextra to help convergence. e.g. try Pextra_factor = 2'."
+    },
+    {
+      "number": 3,
+      "status": "recorded",
+      "date": "2026-12-10",
+      "approved_by": "Peter, 2026-12-10, in Claude Duet: 'Record it' (17:47:31 UTC), answering 'Should I record Dots' plan points as amendment 3?'",
+      "recorded_before": "any trial run, the diagnosis, c_ref or c_slow attempt 2",
+      "why": "Dots' review of amendment 2 (tabilet/comms/dots-to-duet.md, 2026-12-10 17:41 UTC, commit 43fd15c). Dots judged T1 a reasonable trial and asked that the scored attempt wait until the trial gate and time limits are verified. The code changes Dots asked for are in commit a19f4c4; this amendment records the plan points.",
+      "touches": "amendment 2's stages B to D only. plan.json and amendment 1 are unchanged.",
+      "stage_b_trials": {
+        "classifier": "Trials run with the follow-through stop off (x_logical_ctrl(6) = .false.), so the online classifier cannot end a trial before 20 Msun. No classifier output is computed or used to judge a trial.",
+        "clock": "Each trial runs under an outside elapsed-time supervisor (mesa/trial.sh, timeout 24 h), which also stops a stalled solve. A trial cut off by it is 'wall-censored', kept apart from an engine failure, and does not pass.",
+        "pass": "Decided by trial.py, not by MESA's exit status or checks.py: ended at MESA's 20 Msun stop; not wall-censored; finite values; delivered mass to 1e-6 relative at every row and no step across a table edge; S06's energy check (<= 1e-3 per step); S06's central H-1 closure (<= 1e-3 of the nuclear term) on rows where the cumulative nuclear change exceeds 1e-9 Msun, reported 'unevaluated' (not a failure) when no row does.",
+        "earlier_t1": "A T1 started before a19f4c4 (classifier stop on, 72 h clock) keeps its files and is recorded with a note on whether the follow-through stop could have affected it; T1 is then run again from a19f4c4."
+      },
+      "stage_c_reference": {
+        "t1_waiver": "T1 needs no c_ref only if its inputs, seed and driver match attempt 1's and it reproduces attempt 1's retained models through model 4446 (star age, mass, timestep, radius, central temperature and H-1 where saved) to 1e-10 relative (trial.py --prefix). Wall time is not compared. If T1 passes the trial gate but not this check, it needs c_ref like T2 and T3.",
+        "c_ref_pass": "c_ref must also reach 100 Msun with finite marks and S06's bookkeeping, in addition to the 0.70% limit on the three marks. The 0.70% limit applies at f0's rate only."
+      },
+      "t2_t3": {
+        "c_mid_dt": "Under T2, c_mid_dt keeps half of the new baseline mass-step limits, hard limit included (1.25e-4 and 2.5e-4).",
+        "t3": "If T3 is tried, its report states the effective atmosphere option and whether the superadiabatic reduction was active. If T3 is chosen, every S08 result is reported as conditional on it, and the hot-boundary qualification (h_qual) still applies."
+      },
+      "stage_d_c_slow_attempt_2": "Starts only after the outside supervisor for scored runs is in place and tested: the frozen cumulative 72 h per run, counted across restarts, enforced from outside MESA. The 100 Msun cold-feasibility gate is kept. After a scored failure, no further candidate is run without a new decision by Peter.",
+      "stage_a_diagnosis": "Reports the profile's model number and mass and the zone coordinates. The Newton-iterate messages and the electron-scattering Eddington ratio are clues to where the solve failed, not proof.",
+      "code": "a19f4c4: trial inlists (follow-through stop off, 24 h), mesa/trial.sh, trial.py with tests, diagnose.py labels, README steps. Still to come, before c_slow attempt 2: the outside 72 h supervisor for scored runs, and the S08 inlists under the chosen setting."
     }
   ]
 }

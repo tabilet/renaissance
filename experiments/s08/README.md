@@ -110,7 +110,8 @@ When it has stopped (`tail -2 $S/c_slow_t1/trial.log` shows a `trial end` line):
 $P -m experiments.s08.trial $S/c_slow_t1 --prefix $S/c_slow
 ```
 
-Changes from Dots' review (2026-12-10 17:41 UTC, `tabilet/comms/dots-to-duet.md`):
+Changes from Dots' review (2026-12-10 17:41 UTC, `tabilet/comms/dots-to-duet.md`), recorded as
+amendment 3 (Peter, 2026-12-10, "Record it"):
 
 - The trial inlists turn the follow-through stop off (`x_logical_ctrl(6) = .false.`), so the
   online classifier cannot end a trial before 20 M☉, and set the extras' wall limit to 24 h.
@@ -128,3 +129,9 @@ Changes from Dots' review (2026-12-10 17:41 UTC, `tabilet/comms/dots-to-duet.md`
 If T1 was started from commit 3047488 with `launch.sh`, its classifier stop was on and its clock
 was 72 h: keep its directory, record its `s08_stop.txt`, and rerun it from this commit in a new
 directory such as `$S/c_slow_t1b`.
+
+Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
+limits; T3's report states the atmosphere and whether the reduction was active, and its results
+are conditional on it; `c_ref` must reach 100 M☉ with finite marks and bookkeeping; and `c_slow`
+attempt 2 waits for an outside supervisor holding each scored run to 72 h across restarts. After a
+scored failure no further candidate runs without Peter's decision.

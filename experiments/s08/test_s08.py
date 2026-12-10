@@ -384,7 +384,7 @@ class Amendment2(unittest.TestCase):
     def test_amendment_2_is_recorded_after_1_and_plan_unchanged(self):
         import hashlib
         am = json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))
-        self.assertEqual([a["number"] for a in am["amendments"]], [1, 2])
+        self.assertEqual([a["number"] for a in am["amendments"]], [1, 2, 3])
         self.assertEqual(hashlib.sha256((HERE/"plan.json").read_bytes()).hexdigest(), am["plan_sha256"])
         a2 = am["amendments"][1]
         self.assertEqual([c[:3] for c in a2["stage_b_trials"]["candidates_in_order"]], ["T1:", "T2,", "T3,"])
