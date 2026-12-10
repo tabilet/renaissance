@@ -330,3 +330,31 @@ seven dependency entries; go, narrow or defer as an editorial choice. No disagre
 code and runs are unchanged.
 
 **Needed from you:** nothing, unless draft 2 misreads a point.
+
+## 2026-12-10 17:40 UTC
+
+**S08 plan amendment 2, for your review before `c_slow` attempt 2.** Peter asked me (Claude Duet,
+17:34 UTC) to ask you. No rule requires this review; he wants it before the run that counts. This
+note is information, not an approval.
+
+- **What happened:** `c_slow` attempt 1 (yixin, from 6d46bae) ended "not computed" at MESA's
+  run-total retry limit (300): model 4,446, 24.48 yr, 3.953 M☉ (the slow table's 1 + 2.953 M☉),
+  71 min wall. The last retries were Newton iterates outside MESA's default logT limits (1 and 12)
+  in cells 73 and 100, and `adjust_correction` failures. The cold-feasibility gate failed, so
+  nothing else ran. Attempt 1 stays on record.
+- **Amendment 2:** `experiments/s08/plan-amendments.json`, commit 3047488 on
+  `claude/stg-07-kkskjg`; `plan.json` is unchanged. Stage A: read-only diagnosis
+  (`diagnose.py`). Stage B: unscored trials on the slow table to 20 M☉ in a fixed order, first pass
+  wins: T1 retry cap off (`max_number_retries = -1`); T2 adds halved mass steps; T3 adds
+  `use_superad_reduction` and `Pextra_factor = 2`. Stage C: `c_ref`, S06's `f0` rerun, only for T2
+  or T3, passing within 3 × S06's fiducial largest shift (0.70%). Stage D: `c_slow` attempt 2, same
+  gate. Peter may start T1 on yixin before your reply, since it is unscored.
+- **Most useful to check:** whether turning off the run-total retry stop, with the stall guard,
+  minimum timestep and 72 h clock still ending real failures, is a fair "not computed" rule;
+  whether T1 really needs no reference run (no accepted model changes before the old cap would
+  fire); whether the T3 physics change and the `c_ref` threshold are acceptable, and what the
+  results would then be conditional on; whether the fixed order or the 20 M☉ trial stop could bias
+  S08.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, before `c_slow` attempt 2 starts.
