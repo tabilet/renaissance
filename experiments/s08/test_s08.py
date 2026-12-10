@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import math
+import os
 import random
 import re
 import tempfile
@@ -375,7 +376,8 @@ class Amendment2(unittest.TestCase):
                 k = keys(HERE/"mesa"/f"inlist_{name}")
                 diff = {key: k.get(key) for key in set(base) | set(k) if base.get(key) != k.get(key)}
                 self.assertEqual(diff, {**want, "save_model_filename": f"'final_{name}.mod'",
-                                        "star_mass_max_limit": "20d0"})
+                                        "star_mass_max_limit": "20d0", "x_logical_ctrl(6)": ".false.",
+                                        "x_ctrl(10)": "24d0"})
                 self.assertIn(name, setup)
         self.assertNotIn("c_slow_t1", PLAN["runs"])
 
@@ -406,6 +408,55 @@ class Amendment2(unittest.TestCase):
         self.assertEqual(out["profile"]["file"], "profile2.data")
         self.assertEqual([z["zone"] for z in out["profile"]["zones"]], [73, 100])
         self.assertAlmostEqual(out["profile"]["zones"][0]["logT"], 3.73)
+        self.assertEqual(out["profile"]["zones_numbered_from_surface"], 119)
+        self.assertIn("clues only", out["note"])
+
+    def test_trial_runs_under_an_outside_24_hour_clock(self):
+        sh = (HERE/"mesa"/"trial.sh").read_text(encoding="utf-8")
+        self.assertIn('timeout -k 5m 24h "$here/launch.sh" "$run"', sh)
+        self.assertTrue(os.access(HERE/"mesa"/"trial.sh", os.X_OK))
+
+    def _trial_run(self, masses, stop, exit_code=0, nuc=0.0):
+        d = Path(tempfile.mkdtemp())
+        (d/"LOGS").mkdir()
+        (d/"inflow.dat").write_text("# t_yr gain_msun\n2\n0 0\n100 100\n", encoding="utf-8")
+        cols = ("model_number star_age star_mass log_dt log_R s05_max_rel_E_err_Ldt s05_h1_central_msun "
+                "s05_run_dh1_nuc_msun s05_run_dh1_mix_msun s08_delivered_msun s08_wall_s s08_pairs_confirmed")
+        hist = ["a", "1", "", "1 2", cols]
+        for m, mass in enumerate(masses, 1):
+            age = mass-1.0
+            hist.append(f"{m} {age} {mass} -1 1 1e-6 {0.7*mass} {nuc*m} 0 {age} {60.0*m} 3")
+        (d/"LOGS"/"history.data").write_text("\n".join(hist)+"\n", encoding="utf-8")
+        (d/"LOGS"/"s08_stop.txt").write_text(stop+"\n", encoding="utf-8")
+        (d/"trial.log").write_text(f"trial start x\ntrial end x exit {exit_code}\n", encoding="utf-8")
+        return d
+
+    def test_trial_gate_is_blind_to_the_classifier_and_needs_the_20_msun_stop(self):
+        from experiments.s08 import trial
+        ok = self._trial_run([1.0, 5.0, 12.0, 20.0], "mesa 7 0 4 1.9E+01 2.0E+01 240")
+        out = trial.check(ok)
+        self.assertTrue(out["gate"]["terminal"], out)
+        self.assertEqual(out["central_h1"]["state"], "unevaluated")
+        self.assertNotIn("pairs", json.dumps(out["gate"]))
+        short = trial.check(self._trial_run([1.0, 5.0, 12.0], "follow_through_nine_pairs 0 0 3 1.1E+01 1.2E+01 180"))
+        self.assertFalse(short["gate"]["terminal"])
+        self.assertFalse(short["pass"])
+        cut = trial.check(self._trial_run([1.0, 5.0, 12.0], "mesa 0 0 3 1.1E+01 1.2E+01 180", exit_code=124))
+        self.assertTrue(cut["gate"]["wall_censored"])
+        self.assertFalse(cut["pass"])
+
+    def test_trial_prefix_matches_attempt_1_only_where_attempt_1_went(self):
+        from experiments.s08 import trial
+        a1 = self._trial_run([1.0, 5.0, 12.0], "mesa 106 3 3 1.1E+01 1.2E+01 180")
+        t1 = self._trial_run([1.0, 5.0, 12.0, 20.0], "mesa 7 0 4 1.9E+01 2.0E+01 240")
+        p = trial.prefix(trial.reader.retained(trial.reader.parse(t1/"LOGS"/"history.data"))[0],
+                         trial.reader.retained(trial.reader.parse(a1/"LOGS"/"history.data"))[0])
+        self.assertTrue(p["pass"], p)
+        self.assertEqual((p["models_compared"], p["through_model"]), (3, 3))
+        moved = self._trial_run([1.0, 5.0, 12.000001, 20.0], "mesa 7 0 4 1.9E+01 2.0E+01 240")
+        p = trial.prefix(trial.reader.retained(trial.reader.parse(moved/"LOGS"/"history.data"))[0],
+                         trial.reader.retained(trial.reader.parse(a1/"LOGS"/"history.data"))[0])
+        self.assertFalse(p["pass"])
 
 
 if __name__ == "__main__":

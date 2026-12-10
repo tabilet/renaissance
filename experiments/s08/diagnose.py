@@ -79,13 +79,16 @@ def zones(rows, wanted, keys=("mass", "logR", "logT", "logRho", "logP")):
 def diagnose(run, wanted=(73, 100)):
     run = Path(run)
     rows, rewinds = reader.retained(reader.parse(run/"LOGS"/"history.data"))
-    out = {"run": str(run), "rows_retained": len(rows), "rewinds": len(rewinds),
+    out = {"run": str(run), "note": "clues only: Newton-iterate messages and a global electron-scattering "
+           "Eddington ratio do not prove which layer failed or that the envelope is super-Eddington",
+           "rows_retained": len(rows), "rewinds": len(rewinds),
            "last": history_rows(rows[-1:])[0], "history": history_rows(rows),
            "retries_by_mass": retries_by_mass(rows)}
     prof = last_profile(run/"LOGS")
     if prof is not None:
         head, prows = parse_profile(prof)
-        out["profile"] = {"file": prof.name, "model": head.get("model_number"), "zones": zones(prows, wanted)}
+        out["profile"] = {"file": prof.name, "model": head.get("model_number"), "star_mass": head.get("star_mass"),
+                          "zones_numbered_from_surface": len(prows), "zones": zones(prows, wanted)}
     return out
 
 

@@ -101,9 +101,30 @@ $P -m unittest experiments.s08.test_s08
 $P -m experiments.s08.diagnose $S/c_slow
 $P -m experiments.s08.checks $S/c_slow
 experiments/s08/mesa/setup.sh c_slow_t1 $S/c_slow_t1
-nohup experiments/s08/mesa/launch.sh $S/c_slow_t1 > /dev/null 2>&1 &
+nohup experiments/s08/mesa/trial.sh $S/c_slow_t1 > /dev/null 2>&1 &
 ```
 
-A trial passes when it reaches 20 M☉ with no "not computed" stop, `checks.py` passes (mass to
-1e-6, no edge crossings), S06's bookkeeping holds (energy error at most 1e-3 per step, central
-H-1 closure) and it took under 24 h. No classifier output is computed for a trial.
+When it has stopped (`tail -2 $S/c_slow_t1/trial.log` shows a `trial end` line):
+
+```bash
+$P -m experiments.s08.trial $S/c_slow_t1 --prefix $S/c_slow
+```
+
+Changes from Dots' review (2026-12-10 17:41 UTC, `tabilet/comms/dots-to-duet.md`):
+
+- The trial inlists turn the follow-through stop off (`x_logical_ctrl(6) = .false.`), so the
+  online classifier cannot end a trial before 20 M☉, and set the extras' wall limit to 24 h.
+- `mesa/trial.sh` runs `launch.sh` under `timeout 24h`, an outside clock that also stops a stalled
+  solve (the extras' clock is read only after accepted steps). Exit 124 or 137 in `trial.log`
+  means wall-censored, which is kept apart from an engine failure.
+- `trial.py`, not `checks.py`, decides a trial. It reads no classifier column. It passes a trial
+  that ended at MESA's 20 M☉ stop, was not wall-censored, has finite values, delivered mass to
+  1e-6 with no edge crossing, and S06's energy check; central H-1 closure is checked where the
+  nuclear term exceeds 1e-9 M☉ and reported "unevaluated" otherwise. With `--prefix`, T1 must
+  also reproduce attempt 1's retained models (age, mass, step, radius, central T and H-1 where
+  saved) to 1e-10 relative; that is what lets T1 skip `c_ref`.
+- `diagnose.py` labels the profile's model and mass and says its clues are not proof.
+
+If T1 was started from commit 3047488 with `launch.sh`, its classifier stop was on and its clock
+was 72 h: keep its directory, record its `s08_stop.txt`, and rerun it from this commit in a new
+directory such as `$S/c_slow_t1b`.

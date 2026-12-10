@@ -48,8 +48,8 @@
    x_ctrl(5) = 1d9
    x_logical_ctrl(4) = .true.
    x_logical_ctrl(5) = .false.
-   x_logical_ctrl(6) = .true.
-   x_ctrl(10) = 72d0
+   x_logical_ctrl(6) = .false.
+   x_ctrl(10) = 24d0
    log_directory = 'LOGS'
    photo_interval = 1000
    profile_interval = 200
