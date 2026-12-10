@@ -42,6 +42,7 @@ directory by `mesa/setup.sh` → `mesa/run_star_extras.f90` drives the accretion
 | `mesa/run_star_extras.f90` | S06's extras copied and extended (header lists every change) |
 | `mesa/inlist_<run>` | One per plan run; each differs from S06's `inlist_f0` only in the keys `test_s08.py` allows |
 | `mesa/setup.sh`, `launch.sh`, `restart.sh` | Build a run directory, start a fresh attempt, continue after a host interruption; `attempts.log` and `LOGS/s08_stop.txt` record every attempt |
+| `mesa/trial.sh`, `scored.sh` | Outside clocks (amendment 3): a trial under 24 h; a scored run, fresh or restarted, under the cumulative 72 h, with `supervised.log` and a beat file |
 | `mesa/smoke.sh` | Driver check on yixin (not a plan run): `h_fast` inputs stopped at model 300, restarted from the photo before the last |
 
 Tables (`inputs/manifest.json`): mean rate over the first 100 M☉ 0.0936, 0.469, 5.83 and 8.43
@@ -86,7 +87,10 @@ python3 -m experiments.s08.checks /srv/kinet-data/renaissance/s08/smoke --smoke
 
 Then, once the driver check passes, the plan order: `c_slow` first (cold feasibility), then
 `h_qual`, each built with `setup.sh RUN_NAME /srv/kinet-data/renaissance/s08/RUN_NAME` and
-started with `launch.sh` under `nohup`.
+started with `launch.sh` under `nohup`. From `c_slow` attempt 2 on (amendment 3), every scored run
+starts with `setsid nohup mesa/scored.sh RUN_DIR fresh > /dev/null 2>&1 < /dev/null &` and, after
+a host interruption only, continues with `scored.sh RUN_DIR restart [PHOTO]`, which counts the
+time already used.
 
 ## Amendment 2 steps on yixin
 

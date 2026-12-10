@@ -416,6 +416,32 @@ class Amendment2(unittest.TestCase):
         self.assertIn('timeout -k 5m 24h "$here/launch.sh" "$run"', sh)
         self.assertTrue(os.access(HERE/"mesa"/"trial.sh", os.X_OK))
 
+    def test_scored_runs_keep_a_cumulative_outside_clock_across_restarts(self):
+        import subprocess
+        fake, run = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        for name, body in (("launch.sh", "sleep 5"), ("restart.sh", "exit 0")):
+            (fake/name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
+            (fake/name).chmod(0o755)
+        env = {**os.environ, "S08_SCRIPTS": str(fake), "S08_LIMIT_S": "3", "S08_BEAT_S": "1"}
+        sh = str(HERE/"mesa"/"scored.sh")
+        first = subprocess.run([sh, str(run), "fresh"], env=env, capture_output=True)
+        self.assertEqual(first.returncode, 124)
+        log = (run/"supervised.log").read_text(encoding="utf-8").splitlines()
+        self.assertTrue(log[-1].startswith("supervised end ") and log[-1].endswith("exit 124"), log)
+        again = subprocess.run([sh, str(run), "restart"], env=env, capture_output=True)
+        self.assertEqual(again.returncode, 124)
+        self.assertIn("supervised refused", (run/"supervised.log").read_text(encoding="utf-8"))
+        # a session that a host interruption ended is counted up to its last beat
+        run2 = Path(tempfile.mkdtemp())
+        (run2/"supervised.log").write_text("supervised start 1000 mode fresh used 0 left 10 host x\n", encoding="utf-8")
+        (run2/"supervised.beat").write_text("1008\n", encoding="utf-8")
+        env["S08_LIMIT_S"] = "10"
+        ok = subprocess.run([sh, str(run2), "restart"], env=env, capture_output=True)
+        self.assertEqual(ok.returncode, 0)
+        text = (run2/"supervised.log").read_text(encoding="utf-8")
+        self.assertIn("supervised closed_by_beat 1008", text)
+        self.assertIn("mode restart used 8 left 2", text)
+
     def _trial_run(self, masses, stop, exit_code=0, nuc=0.0):
         d = Path(tempfile.mkdtemp())
         (d/"LOGS").mkdir()
