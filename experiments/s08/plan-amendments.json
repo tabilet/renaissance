@@ -66,6 +66,18 @@
       "stage_d_c_slow_attempt_2": "Starts only after the outside supervisor for scored runs is in place and tested: the frozen cumulative 72 h per run, counted across restarts, enforced from outside MESA. The 100 Msun cold-feasibility gate is kept. After a scored failure, no further candidate is run without a new decision by Peter.",
       "stage_a_diagnosis": "Reports the profile's model number and mass and the zone coordinates. The Newton-iterate messages and the electron-scattering Eddington ratio are clues to where the solve failed, not proof.",
       "code": "a19f4c4: trial inlists (follow-through stop off, 24 h), mesa/trial.sh, trial.py with tests, diagnose.py labels, README steps. Still to come, before c_slow attempt 2: the outside 72 h supervisor for scored runs, and the S08 inlists under the chosen setting."
+    },
+    {
+      "number": 4,
+      "status": "recorded",
+      "date": "2026-12-11",
+      "approved_by": "Peter, 2026-12-11, in Claude Duet: 'Record it, start T3' (10:32:40 UTC), answering 'Should the task record amendment 4 and start T3 now?'. Before it (10:26:47 UTC): 'note we reached the timeout few times before. yixin is a less powerful and so you may need to consider a longer timeout or a bigger step'.",
+      "recorded_before": "T3, T1's end and T1's trial.py result",
+      "why": "yixin's status (tabilet/comms/to-duet.md, 2026-12-11 10:20 UTC, local/m20-sweep 8abf39c): T1 passed attempt 1's stop but at 16 h 24 min stood at model 56,498, 29.078 yr, 4.5504 Msun, 5,383 retries, gaining about 0.04 Msun an hour, with retries now logT above the solver's limit in cells 104 and 119. Its steps shrank about 60 times past 3.95 Msun (about 5.5e-3 yr a model up to then, about 8.8e-5 yr a model after), so the step is set by solver failures in the outer layers, not by host speed or the mass-step limit. At that pace 20 Msun would take about 16 days, so a longer limit does not help, a bigger step cannot be forced, and T2's smaller mass-step limit is unlikely to be the one acting.",
+      "change": "Amendment 2's fixed order T1, T2, T3 becomes T1, T3. T2 is not run. T3 starts now on yixin beside T1, as defined in amendment 2 and inlist_c_slow_t3 (T2's mass-step limits plus use_superad_reduction = .true. and Pextra_factor = 2), unchanged, with the 24 h outside clock and trial.py's gate from amendment 3.",
+      "unchanged": "T1 runs to its 24 h limit and is recorded with trial.py; the trial limit stays 24 h and the scored runs' cumulative 72 h stays as frozen; amendment 3's rules for T3 hold (effective atmosphere and reduction reported, results conditional on T3, h_qual still applies, c_ref required with its 100 Msun and 0.70% checks).",
+      "if_t3_fails": "S08 records 'not computed by this engine' on the slow history and comes back to Peter; no further candidate without a new decision.",
+      "t2_later": "T2 may be run later only by a new decision; if T3 passes, it is not needed."
     }
   ]
 }

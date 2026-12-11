@@ -134,6 +134,19 @@ If T1 was started from commit 3047488 with `launch.sh`, its classifier stop was 
 was 72 h: keep its directory, record its `s08_stop.txt`, and rerun it from this commit in a new
 directory such as `$S/c_slow_t1b`.
 
+Amendment 4 (Peter, 2026-12-11, "Record it, start T3"): T2 is skipped and T3 starts beside T1,
+since T1's steps shrank about 60 times past 3.95 M☉ (solver failures in the outer layers, not host
+speed). T3's steps, from the same worktree at this commit:
+
+```bash
+experiments/s08/mesa/setup.sh c_slow_t3 $S/c_slow_t3
+setsid nohup experiments/s08/mesa/trial.sh $S/c_slow_t3 > /dev/null 2>&1 < /dev/null &
+# when $S/c_slow_t3/trial.log shows `trial end`:
+$P -m experiments.s08.trial $S/c_slow_t3
+```
+
+`trial.py` lists the atmosphere and envelope controls a run used under `controls`.
+
 Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
 limits; T3's report states the atmosphere and whether the reduction was active, and its results
 are conditional on it; `c_ref` must reach 100 M☉ with finite marks and bookkeeping; and `c_slow`

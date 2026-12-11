@@ -43,6 +43,25 @@ def trial_exit(run):
     return int(ends[-1][ends[-1].index("exit")+1]) if ends else None
 
 
+CONTROLS = ("atm_option", "atm_T_tau_relation", "atm_T_tau_opacity", "use_superad_reduction", "Pextra_factor",
+            "delta_lg_star_mass_limit", "delta_lg_star_mass_hard_limit", "max_number_retries")
+
+
+def controls(run):
+    """The controls amendment 3 asks a trial to report, from the run's inlist_run; 'default' when
+    absent (MESA 26.4.1 defaults: atm_option 'T_tau', relation 'Eddington', opacity 'fixed')."""
+    path = Path(run)/"inlist_run"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    found = {}
+    for line in text.splitlines():
+        line = line.split("!")[0]
+        if "=" in line:
+            k, v = (x.strip() for x in line.split("=", 1))
+            if k in CONTROLS:
+                found[k] = v
+    return {k: found.get(k, "default") for k in CONTROLS}
+
+
 def central_h1(rows):
     h0 = rows[0]["s05_h1_central_msun"]
     n0, m0 = rows[0]["s05_run_dh1_nuc_msun"], rows[0]["s05_run_dh1_mix_msun"]
@@ -86,7 +105,8 @@ def check(run, prefix_run=None):
     ex = trial_exit(run)
     out = {"run": str(run), "rows_retained": len(rows), "rewinds": len(rewinds), "stops": stops,
            "trial_exit": ex, "final_mass_msun": last["star_mass"], "final_age_yr": last["star_age"],
-           "final_model": int(last["model_number"]), "retries": last.get("num_retries"), "gate": {}}
+           "final_model": int(last["model_number"]), "retries": last.get("num_retries"),
+           "controls": controls(run), "gate": {}}
     g = out["gate"]
     g["wall_censored"] = ex in (124, 137)
     g["terminal"] = (reason == "mesa" and last["star_mass"] >= STOP_MASS*(1-1e-9) and not g["wall_censored"])
