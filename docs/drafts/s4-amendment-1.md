@@ -1,7 +1,8 @@
-# S4 readiness plan: pre-run amendment 1 (proposed)
+# S4 readiness plan: pre-run amendment 1 (approved)
 
-**Status:** accepted by Dots (080eafa, 2026-12-12) for the 54-scene development calibration
-and precision runs. Not yet approved: it takes effect only with Peter's word. It changes the
+**Status:** approved. Accepted by Dots (080eafa, 2026-12-12) for the 54-scene development
+calibration and precision runs; approved by Peter on 2026-12-12 at 23:36 UTC ("Approve
+amendment 1"). It changes the
 accepted plan (`docs/drafts/s4-readiness-plan.md`, draft 4, sha256 in
 `experiments/s4/plan-freeze.json`) before any calibration, precision run or holdout. No
 calibration, precision or holdout result exists that it could favour; the development tuning

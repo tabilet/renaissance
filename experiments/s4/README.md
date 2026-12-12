@@ -1,10 +1,10 @@
 # S4: closing S4-01 to S4-04
 
 Implements the accepted readiness plan, [`docs/drafts/s4-readiness-plan.md`](../../docs/drafts/s4-readiness-plan.md)
-(draft 4, frozen in `plan-freeze.json`), with the proposed pre-run amendment 1
+(draft 4, frozen in `plan-freeze.json`), with pre-run amendment 1
 ([`docs/drafts/s4-amendment-1.md`](../../docs/drafts/s4-amendment-1.md): raw-score ranking across
-scenes, the revised sphere-control ranking and the divergence label), which awaits Dots' review and
-Peter's word (Dots accepted it in 080eafa). Everything here runs on development scenes only. No new
+scenes, the revised sphere-control ranking and the divergence label), accepted by Dots
+(080eafa) and approved by Peter on 2026-12-12. Everything here runs on development scenes only. No new
 holdout seed has been drawn, frozen or scored, and the archived M10 and M11 files are untouched.
 
 ## Modules

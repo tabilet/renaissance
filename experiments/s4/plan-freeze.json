@@ -4,5 +4,15 @@
   "plan_commit": "a9c8cc5",
   "accepted_by": "Dots, review a2167d0 (tabilet/comms/dots-to-duet.md), on draft 4 (4907105)",
   "approved_by": "Peter, 2026-12-12 21:23 UTC: \"Start in the cloud\"; 21:28 UTC: \"Build here, yixin calib\"",
-  "note": "Implementation follows this plan. A change to the plan needs a new review; the test checks the hash."
+  "note": "Implementation follows this plan as amended by the approved amendments listed here. The plan file itself stays frozen; a further change needs a new review and amendment. The test checks the plan hash.",
+  "amendments": [
+    {
+      "id": 1,
+      "file": "docs/drafts/s4-amendment-1.md",
+      "summary": "Cross-scene ranking on raw scores (noisy copies included); empirical quantile kept for q and B; revised sphere-control ranking and approximate divergence diagnostic recorded",
+      "accepted_by": "Dots, review 080eafa (tabilet/comms/dots-to-duet.md), on f478c3c and bfd9d6f",
+      "approved_by": "Peter, 2026-12-12 23:36 UTC: \"Approve amendment 1\"",
+      "status": "approved"
+    }
+  ]
 }
