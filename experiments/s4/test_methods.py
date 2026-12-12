@@ -1,0 +1,143 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from experiments.m10 import scenes
+from experiments.s4 import calibrate as cb
+from experiments.s4 import methods as me
+from experiments.s4 import scoring as sc
+
+HOLDOUT = Path(__file__).resolve().parents[1]/"m10"/"holdout-seeds.json"
+
+
+class Seeds(unittest.TestCase):
+    def test_spaces_disjoint(self):
+        spaces = {}
+        for space in me.SEED_BASE:
+            spaces[space] = {s for i in (0, 1, 999) for _, s in me.scene_seeds(space, i, 12)}
+        names = list(spaces)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                self.assertFalse(spaces[a] & spaces[b], (a, b))
+        archived = set(scenes.DEVELOPMENT_SEEDS.values())
+        holdout = {s for v in json.loads(HOLDOUT.read_text()).values() for s in v}
+        for space, seeds in spaces.items():
+            self.assertFalse(seeds & archived, space)
+            self.assertFalse(seeds & holdout, space)
+            self.assertLess(max(seeds), min(holdout))
+
+    def test_layout(self):
+        got = me.scene_seeds("calibration", 3, 6)
+        self.assertEqual(len(got), 54)
+        self.assertEqual(got[0], ("nested", 200_030_000))
+        self.assertEqual(got[-1], ("transient", 200_038_005))
+        self.assertEqual(me.scene_seeds("calibration", 3, 12)[:6], got[:6])
+        with self.assertRaises(ValueError):
+            me.scene_seeds("tuning", 0, 1000)
+
+
+class DevFit(unittest.TestCase):
+    """A small fit on one tuning scene per kind: identity, invariance, budget."""
+
+    @classmethod
+    def setUpClass(cls):
+        seeds = me.scene_seeds("tuning", 0, 1)
+        cls.standard = me.fit_standard(me.collect_strengths(seeds))
+        cls.records = [me.process(k, s, cls.standard) for k, s in seeds]
+        cls.fit = me.fit(cls.records, cls.standard)
+
+    def test_identity(self):
+        res = me.identity_check(self.records, self.fit, self.fit.budget(len(self.records)))
+        self.assertTrue(res["passed"], res)
+
+    def test_r5_disabled_is_r4(self):
+        zero = dict.fromkeys(me.pl.VELOCITY_FEATURES, 0.)
+        for r in self.records:
+            a = me.score(r, self.fit, "R4")
+            b, _ = me.score(r, self.fit, "R5", velocity_weights=zero)
+            self.assertTrue(np.array_equal(a, b))
+
+    def test_missing_velocity_is_neutral_and_flagged(self):
+        r = next(r for r in self.records if len(r["features"]))
+        bad = dict(r, velocity=np.full_like(r["velocity"], np.nan))
+        s, flagged = me.score(bad, self.fit, "R5")
+        self.assertTrue(flagged.all())
+        self.assertTrue(np.array_equal(s, me.score(r, self.fit, "R4")))
+
+    def test_fit_round_trip(self):
+        again = me.Fit.from_json(self.fit.to_json())
+        self.assertEqual(again.digest(), self.fit.digest())
+        self.assertEqual(self.fit.budget(54), round(self.fit.mean_selections["R4"]*54))
+
+    def test_prior_is_setting_zero(self):
+        w = me._settings(me.pl.R4_FEATURES, me.PRIOR, 1)
+        self.assertEqual(len(w), me.SETTINGS)
+        self.assertEqual(w[0]["density"], 1.)
+        self.assertEqual(w[0]["tide"], 0.)
+
+    def test_invariance(self):
+        self.assertEqual(me.r4_invariance("knot", me.scene_seeds("tuning", 0, 1)[6][1], self.standard),
+                         dict(random=True, nan=True, inf=True))
+
+
+class Summary(unittest.TestCase):
+    def write(self, out, kind, rows):
+        with open(Path(out)/f"{kind}-54.jsonl", "w") as fh:
+            for r in rows:
+                fh.write(json.dumps(r) + "\n")
+
+    def setup(self, cal, pre):
+        out = tempfile.mkdtemp()
+        fit = me.Fit(standard={}, feature_mu=[], feature_sd=[], velocity_mu=[], velocity_sd=[],
+                     weights={}, velocity_weights={}, q={}, dev_scores={}, mean_selections={"R4": 1.},
+                     report={})
+        (Path(out)/"fit.json").write_text(fit.to_json())
+        d = fit.digest()
+        self.write(out, "calibration", [dict(r, fit_digest=d, sigma=.3) for r in cal])
+        self.write(out, "precision", [dict(r, fit_digest=d) for r in pre])
+        return out
+
+    def cal(self, n, **over):
+        base = dict(two_sided=False, positive=False, harm=False, subset_claim=False,
+                    changed_recovery=True, changed_selection=True)
+        return [dict(base, index=i, **({k: v(i) for k, v in over.items()})) for i in range(n)]
+
+    def pre(self, n, hw):
+        sub = dict(half_width=1., N_S=6)
+        return [dict(index=i, half_width=hw, n_truth=48, flagged_share=0., subsets=dict(S1=sub, S2=sub))
+                for i in range(n)]
+
+    def test_pass_and_size(self):
+        res = cb.summarize(self.setup(self.cal(1000), self.pre(200, 4.)), 54)
+        self.assertTrue(res["calibration"]["passed"])
+        self.assertEqual(res["holdout_size"], 54)
+
+    def test_incomplete_decides_nothing(self):
+        res = cb.summarize(self.setup(self.cal(10), self.pre(200, 4.)), 54)
+        self.assertFalse(res["calibration"]["passed"])
+        self.assertTrue(res["holdout_size"].startswith("not decided"))
+
+    def test_degenerate_null_fails(self):
+        res = cb.summarize(self.setup(self.cal(1000, changed_recovery=lambda i: i % 10 == 0),
+                                      self.pre(200, 4.)), 54)
+        self.assertFalse(res["calibration"]["nondegenerate"])
+        self.assertFalse(res["calibration"]["passed"])
+
+    def test_rate_limit(self):
+        res = cb.summarize(self.setup(self.cal(1000, two_sided=lambda i: i % 10 == 0),
+                                      self.pre(200, 4.)), 54)
+        self.assertFalse(res["calibration"]["passed"])
+
+    def test_wide_intervals_go_to_108(self):
+        res = cb.summarize(self.setup(self.cal(1000), self.pre(200, 6.)), 54)
+        self.assertEqual(res["holdout_size"], "repeat calibration and precision at 108")
+
+    def test_subset_target(self):
+        self.assertEqual(sc.target(6), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

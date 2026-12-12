@@ -52,21 +52,25 @@ class Scene:
         self.flagged = (np.zeros(len(self.scores), dtype=bool) if self.flagged is None
                         else np.asarray(self.flagged, dtype=bool))
 
-    def matched(self, chosen):
-        """Truth objects recovered by a set of candidate indices."""
-        key = frozenset(int(i) for i in chosen)
-        if key in self._cache:
-            return self._cache[key]
-        # Evaluator duplicate rule: higher score kept; equal scores keep the
-        # lower index. The pair's outcome is the same either way (same axis
-        # count, the kept one is matched in its place).
-        ordered = sorted(key, key=lambda i: (-self.scores[i], i))
+    def kept(self, chosen):
+        """Evaluator duplicate rule: higher score kept; equal scores keep the
+        lower index. The pair's outcome is the same either way (same axis
+        count, the kept one is matched in its place)."""
+        ordered = sorted({int(i) for i in chosen}, key=lambda i: (-self.scores[i], i))
         kept = []
         for i in ordered:
             if any(self.axis_counts[k] == self.axis_counts[i] and self.cand_cand_iou[i, k] >= DUPLICATE_IOU
                    for k in kept):
                 continue
             kept.append(i)
+        return kept
+
+    def matched(self, chosen):
+        """Truth objects recovered by a set of candidate indices."""
+        key = frozenset(int(i) for i in chosen)
+        if key in self._cache:
+            return self._cache[key]
+        kept = self.kept(key)
         if not kept or not self.n_truth:
             value = 0
         else:
@@ -208,7 +212,10 @@ def paired_draw(r4, r5, budget, idx, subsets=None):
         dD = bounds(b, sb, wD)[0] - bounds(a, sa, wD)[1]
         uC = bounds(b, sb, wC)[1] - bounds(a, sa, wC)[0]
         lC = bounds(b, sb, wC)[0] - bounds(a, sa, wC)[1]
-        out[name] = dict(min_gS=gS, min_delta=dD, U_C=uC, L_C=lC, N_S=nS, N_C=nC)
+        w1 = [1. if m else 0. for m in inS]
+        uS = bounds(b, sb, w1)[1] - bounds(a, sa, w1)[0]
+        lS = bounds(b, sb, w1)[0] - bounds(a, sa, w1)[1]
+        out[name] = dict(min_gS=gS, min_delta=dD, U_C=uC, L_C=lC, U_S=uS, L_S=lS, N_S=nS, N_C=nC)
     return out
 
 
@@ -230,6 +237,8 @@ def bootstrap(r4, r5, budget, draws, seed, subsets=None, alpha=.05):
             p_delta=float(np.mean([v["min_delta"] <= 0 for v in vals])),
             U_C=float(np.quantile([v["U_C"] for v in vals], 1 - alpha/2)),
             L_C=float(np.quantile([v["L_C"] for v in vals], alpha/2)),
+            U_S=float(np.quantile([v["U_S"] for v in vals], 1 - alpha/2)),
+            L_S=float(np.quantile([v["L_S"] for v in vals], alpha/2)),
             used_draws=len(vals))
         result[name]["p"] = max(result[name]["p_gain"], result[name]["p_delta"])
     return result
