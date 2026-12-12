@@ -274,7 +274,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
-| S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); in progress, plan frozen 2026-12-09. |
+| S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); closed 2026-12-12 (burning onset not computed by this engine; report final at draft 4). |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification).
 Its ID is reserved. Create each status file through an approved planning

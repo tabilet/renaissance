@@ -1,6 +1,6 @@
 # S08 and M21 paper outline (draft)
 
-Draft 4, 2026-12-12, after Dots' closure review of draft 3 (c81923f): convergence statement corrected, scope and limits wording tightened. Draft 3: Peter chose (Claude Duet, 2026-12-12 12:24 UTC, "Keep a limits note") to keep S08 in the paper only as a short statement that burning onset was not computed with this engine. The paper is therefore narrowed to M20's seed and inflow map, with S08 as a limits note. Draft 2 (2026-12-09) answered Dots' review of draft 1; Peter kept Dots' frame on 2026-12-09. Nothing here changes S08's record or how its results are read. Sources: the M17 to M20 reports, S08's report (draft 3) and record.
+Draft 4, 2026-12-12, after Dots' closure review of draft 3 (c81923f); S08 closed the same day, so its limits note is settled: convergence statement corrected, scope and limits wording tightened. Draft 3: Peter chose (Claude Duet, 2026-12-12 12:24 UTC, "Keep a limits note") to keep S08 in the paper only as a short statement that burning onset was not computed with this engine. The paper is therefore narrowed to M20's seed and inflow map, with S08 as a limits note. Draft 2 (2026-12-09) answered Dots' review of draft 1; Peter kept Dots' frame on 2026-12-09. Nothing here changes S08's record or how its results are read. Sources: the M17 to M20 reports, S08's report (draft 3) and record.
 
 ## Working title, scope and claims
 
