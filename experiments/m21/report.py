@@ -37,6 +37,19 @@ def rng(values):
     return [min(values), max(values)]
 
 
+def s08_history():
+    """The history S08 attempted: the slow history its frozen plan selected, which must agree
+    with the history its record gives for the scored c_slow attempt."""
+    plan = load("experiments/s08/plan.json")
+    rec = load("experiments/s08/record.json")
+    h = plan["histories"]["selected"]["slow"]["point"]
+    scored = [t["run"].split()[0] for t in rec["attempts"] if t["scored"]]
+    if rec["verdicts"]["c_slow"]["history"].split()[0] != h or scored != ["c_slow"]:
+        raise ValueError(f"S08 plan history {h!r} disagrees with its record "
+                         f"({rec['verdicts']['c_slow']['history']!r}, scored {scored})")
+    return h
+
+
 def numbers():
     a = load("experiments/m21/audit.json")
     a4 = load("experiments/m21/audit-a4.json")["runs"]
@@ -84,7 +97,8 @@ def numbers():
                        sink_10yr=c["sink_10yr"][2], sink_100yr=c["sink_100yr"][2],
                        sink_1000yr=c["sink_1000yr"][2], supply_end=c["supply_end"][2])
     c_slow = s08["verdicts"]["c_slow"]["at"]
-    w = s["warmer_incoming_gas"]
+    s08h = s08_history()
+    w = s[s08h]
     summary = dict(
         grid_entries=len(GRID), seeded=len(seeded), censored=[p for p in GRID if p not in seeded],
         seed_msun=m, seed_fold=m[1] / m[0],
@@ -105,7 +119,7 @@ def numbers():
         base_control_equals_base=all(s["base"][x] == s["base_control"][x]
                                      for x in ("seed_msun", "seed_radius_1e11cm", "supply_end_kyr")),
         convergence=conv,
-        s08=dict(history="warmer_incoming_gas", verdict=s08["verdicts"]["c_slow"]["verdict"],
+        s08=dict(history=s08h, verdict=s08["verdicts"]["c_slow"]["verdict"],
                  stop_age_yr=c_slow["age_yr_since_sink_creation"],
                  stop_star_msun=c_slow["star_mass_msun"],
                  supply_end_kyr=w["supply_end_kyr"],
@@ -183,6 +197,7 @@ def fig2(n):
 
 
 def fig3(n):
+    s08h = n["summary"]["s08"]["history"]
     X, Y, out = _axes(0, 7, -1, 5, "time since sink creation (yr)", "sink mass (Msun)")
     for p, r in n["grid"].items():
         if "seed_msun" not in r or p == "base_control":
@@ -198,7 +213,7 @@ def fig3(n):
         pts = pts[::step] + [pts[-1]]
         d = " ".join(f"{X(t):.1f},{Y(mm):.1f}" for t, mm in pts)
         dash = ' stroke-dasharray="5,3"' if r["stop"] == "both" else ""
-        width = "2.4" if p == "warmer_incoming_gas" else "1.1"
+        width = "2.4" if p == s08h else "1.1"
         out.append(f'<polyline points="{d}" fill="none" stroke="{COL[r["group"]]}" stroke-width="{width}"'
                    f'{dash}><title>{p}</title></polyline>')
     for p in CONV:
@@ -211,8 +226,9 @@ def fig3(n):
         d = " ".join(f"{X(t):.1f},{Y(mm):.1f}" for t, mm in pts)
         out.append(f'<polyline points="{d}" fill="none" stroke="#000000" stroke-width="0.9" '
                    f'stroke-dasharray="1.5,2"><title>{p}_3072</title></polyline>')
-    out += _legend(["thick: warmer_incoming_gas (the history S08 attempted)",
-                    "dashed: met both stops (warmer_incoming_gas)",
+    both = [p for p, r in n["grid"].items() if r.get("stop") == "both"]
+    out += _legend([f"thick: {s08h} (the history S08 attempted)",
+                    f"dashed: met both stops ({', '.join(both)})",
                     "dotted black: N = 3,072 reruns of base, base_acting, n1e3, n1e5"])
     return _svg("".join(out), "Figure 3. Sink mass against time since sink creation (18 distinct seeded points and 4 convergence reruns)")
 

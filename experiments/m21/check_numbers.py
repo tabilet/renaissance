@@ -13,8 +13,10 @@ and format column by column. A bound ("within 5.1%", "never exceeds 1.1 x 10^-7"
 the stated inequality. A count is tested for equality.
 
 Coverage: every numeral, every spelled count from "one" to "twenty" (the group name "one at a
-time" excepted), every identifier with a digit (FND-10, A7), every code span (run and file
-names), every commit hash and every date must be accounted for. Table 1 is parsed cell by cell.
+time" excepted), every code span (run and file names), every commit hash and every date must be
+accounted for. Finding IDs are bound to their findings through the open review findings register
+(see finding_ids). Other identifiers with a digit (A7, M20, C1b) are checked for format only: a
+valid-looking but wrong one would pass. Table 1 is parsed cell by cell.
 Everything else must sit inside a registry entry below that declares each of its tokens and how
 it is checked. A token in no entry, an entry whose text is no longer in the draft, or an entry
 whose declared tokens differ from those in its text, fails. Each check is one of:
@@ -90,6 +92,31 @@ def printed_value(printed):
 
 # ---------------------------------------------------------------- sources
 
+def register():
+    """The open review findings register: {"FND-08": row text, ...}."""
+    rows = {}
+    for line in read("tabilet/memory-bank/milestone.md").split("\n"):
+        m = re.match(r"\| (FND-\d\d) \|", line)
+        if m:
+            rows[m.group(1)] = line
+    return rows
+
+
+def register_claim(row):
+    m = re.search(r"Claim `([^`]+)`", row)
+    return m.group(1) if m else None
+
+
+def figure3_lines(svg):
+    """{title: attribute text} for each polyline Figure 3 draws."""
+    return {t: a for a, t in re.findall(r"<polyline ([^>]*)><title>([^<]*)</title>", svg)}
+
+
+def figure4_labels(svg):
+    """{entry: rank label} for each entry Figure 4 labels."""
+    return dict(re.findall(r"<text[^>]*>(\w+) \(([^)]*)\)</text>", svg))
+
+
 def sources():
     r = load("experiments/m21/report-numbers.json")
     a = load("experiments/m21/audit.json")
@@ -102,6 +129,7 @@ def sources():
                S8=load("experiments/s08/record.json"),
                S8P=load("experiments/s08/plan.json"))
     src["text"] = {k: json.dumps(src[k], ensure_ascii=False) for k in ("P20", "C21", "S8", "S8P")}
+    src["register"] = register()
     src["fig3"] = read("experiments/m21/fig3-inflow-histories.svg")
     src["fig4"] = read("experiments/m21/fig4-rate-ranks.svg")
     return src
@@ -135,6 +163,7 @@ def registry(s):
     trigger = {round(A4[r]["m19_largest_share"]["hm_ff"]["share"]
                      - A4[r]["m19_largest_share"]["hm_ff"]["margin"], 12) for r in A4}
     unscaled = [r for r in A4 if A4[r]["hm_ff_scale"] == 1.0]
+    by_hm = sorted(unscaled, key=lambda r: -hm[r])
     cia_max = max(A4[r]["m19_largest_share"]["cia"]["share"] for r in A4)
     a3_qual = sorted(r for r, v in A["A3"].items() if not v["reproduction_passed"])
     a3_rotor = sorted(r for r in a3_qual if A["A3"][r]["h2_rotor_outside_tolerance"])
@@ -142,6 +171,12 @@ def registry(s):
     s8 = S["s08"]
     attempts = S8["attempts"]
     scored = [t for t in attempts if t["scored"]]
+    s08h = s["S8P"]["histories"]["selected"]["slow"]["point"]
+    s08_ok = (S8["verdicts"]["c_slow"]["history"].split()[0] == s08h
+              and [t["run"].split()[0] for t in scored] == ["c_slow"]
+              and s8["history"] == s08h and s8["supply_end_kyr"] == G[s08h]["supply_end_kyr"])
+    s08_ratio = s8["stop_age_yr"] / (G[s08h]["supply_end_kyr"] * 1e3)
+    s08_is = lambda name: s08_ok and name == s08h
     trials = {t["run"].split()[0]: t for t in attempts}
     wall_h = A["A2"]["turbulent_support"]["censored"]["limit_s"] / 3600
     sens = A10["P.sens_10pct"]["value"]["base_acting_c10/base_acting_c10_x0"][0]
@@ -154,6 +189,8 @@ def registry(s):
     oaat = next(c for c in s["C21"]["prose"] if c["id"] == "P.seed_oaat_1pct")
     host = P20["points"]["host"]
     f4 = A["figure4"]["ranked"]
+    fig3 = figure3_lines(s["fig3"])
+    fig4 = figure4_labels(s["fig4"])
     qsum = A["qualification"]["summary"]
     contradicted = A["A10"]["summary"]["contradicted"]
     wide = sorted(p for p in seeded if G[p]["rate_rank_interval"][1] > G[p]["rate_rank_interval"][0])
@@ -207,11 +244,22 @@ def registry(s):
         ("the A4 trigger is 0.01 in every run", trigger == {0.01}),
         ("the four named shares are the four unscaled runs nearest the trigger",
          sorted(r for r in unscaled if abs(hm[r] - 0.01) <= far) == sorted(nearest4)),
-        ("Figure 3 draws the four N = 3,072 reruns",
-         all(f"<title>{p}_3072</title>" in s["fig3"] for p in convpts)),
-        ("Figure 3 dashes warmer_incoming_gas for its two stops", "stroke-dasharray" in s["fig3"]),
-        ("Figure 4 flags the two wide rank intervals",
-         "; 1-2)" in s["fig4"] and s["fig4"].count("; 15-18)") == 4),
+        ("S08's plan, its record's c_slow verdict and its one scored attempt name the same history, "
+         "and the report's supply time is that history's", s08_ok),
+        ("Figure 3 draws exactly the 18 distinct histories and the four N = 3,072 reruns",
+         sorted(fig3) == sorted(distinct + [p + "_3072" for p in convpts])),
+        ("Figure 3 dashes exactly the histories that met both stops",
+         all(("stroke-dasharray" in fig3.get(p, "")) == (G[p]["stop"] == "both") for p in distinct)),
+        ("Figure 3 draws exactly S08's history thick",
+         all(('stroke-width="2.4"' in fig3.get(p, "")) == (p == s08h) for p in distinct)),
+        ("Figure 3 draws each N = 3,072 rerun dotted black",
+         all('stroke="#000000"' in fig3.get(p + "_3072", "") and "stroke-dasharray" in fig3.get(p + "_3072", "")
+             for p in convpts)),
+        ("Figure 4 labels each of the 19 entries with its saved rank, tie and rank interval",
+         fig4 == {p: e["display_rank"].replace(" (tie)", "")
+                     + (f"; {e['rank_interval'][0]}-{e['rank_interval'][1]}"
+                        if e["rank_interval"][1] > e["rank_interval"][0] else "")
+                  for p, e in f4.items()}),
         ("S08 transfers only the sink's gains after creation",
          "1 Msun + sink_mass(t) - sink_mass(0)" in s["text"]["S8P"]),
         ("S08 never ran the hot boundary",
@@ -225,8 +273,8 @@ def registry(s):
 
     E = [
         # status, answer, sources
-        ("Status: draft 2, 2026-12-12", [(F, "2", "draft number")]),
-        ("`check_numbers.py` ties every number here to one of these sources",
+        ("Status: draft 3, 2026-12-12", [(F, "3", "draft number")]),
+        ("`check_numbers.py` ties every number and run name here to one of these sources",
          [("t", "`check_numbers.py`", exists("check_numbers.py")), (F, "one", "one source per number")]),
         ("Not yet done: Figure 1,", [(F, "1", "figure number")]),
         ("In 19 of the 20 grid entries, including the duplicate control `base_control`",
@@ -243,7 +291,7 @@ def registry(s):
          [("e", "18", len(distinct)), ("t", "one", one_out)]),
         ("records 3.95 M☉ at 24.5 years", [("v", "3.95", s8["stop_star_msun"]),
                                            ("v", "24.5", s8["stop_age_yr"])]),
-        ("supply runs to 4.75 Myr", [("v", "4.75", G["warmer_incoming_gas"]["supply_end_kyr"] / 1e3)]),
+        ("that history's supply runs to 4.75 Myr", [("v", "4.75", G[s08h]["supply_end_kyr"] / 1e3)]),
         ("the sink mass 1,000 years after sink creation spans 381-fold while the seed mass spans 7.4-fold",
          [(F, "1,000", D), ("v", "381", S["sink_1000yr_fold"]), ("v", "7.4", S["seed_fold"])]),
         ("the frozen outline is [draft 4]", [(F, "4", "draft number of the outline")]),
@@ -294,7 +342,7 @@ def registry(s):
             max(distinct, key=lambda p: G[p]["outer_travel_kyr"]) == "warmer_incoming_gas"
             and max(distinct, key=lambda p: G[p]["outer_arrival_estimate_kyr"]) == "warmer_incoming_gas")]),
         ("records 24.478 years after sink creation, about 5 × 10⁻⁶ of",
-         [("v", "24.478", s8["stop_age_yr"]), ("v", "5 × 10⁻⁶", s8["stop_over_supply_end"])]),
+         [("v", "24.478", s8["stop_age_yr"]), ("v", "5 × 10⁻⁶", s08_ratio)]),
         # seeds
         ("Over the 18 distinct seeded points (19 grid entries",
          [("e", "18", len(distinct)), ("e", "19", len(seeded))]),
@@ -421,10 +469,10 @@ def registry(s):
          [("v", "3.953", s8["stop_star_msun"]), ("v", "24.478", s8["stop_age_yr"])]),
         ("Two unscored trials with other solver settings slowed near 3.935 M☉ and timed out at 4.694 and 4.67 M☉ after 24 hours",
          [("e", "two", sum(not t["scored"] for t in attempts)),
-          ("p", "3.935", "at 3.935 Msun in both trials", "S8"),
+          ("t", "3.935", "at 3.935 Msun in both trials" in s["text"]["S8"]),
           ("v", "4.694", trials["c_slow_t1"]["last_accepted"]["star_mass_msun"]),
           ("v", "4.67", trials["c_slow_t3"]["last_accepted"]["star_mass_msun"]),
-          ("p", "24", "exit 124 at 24 h", "S8")]),
+          ("t", "24", all("exit 124 at 24 h" in t["ended"] for t in attempts if not t["scored"]))]),
         # limitations
         ("9 of 19 seeds depend on the H⁻ free-free waiver. The 0 and 10 scaling is tested at two points",
          [("e", "9", len(waiver)), ("e", "19", len(seeded)), ("p", "0", "s = 0 and s = 10", "P20"),
@@ -451,13 +499,13 @@ def registry(s):
           T("low_initial_H2", hm["low_initial_H2"] > 0.01), ("v", "0.0104", hm["low_initial_H2"]),
           T("n1e3_1024", hm["n1e3_1024"] < 0.01), ("v", "0.00968", hm["n1e3_1024"]),
           T("n1e5_acting", hm["n1e5_acting"] < 0.01), ("v", "0.00962", hm["n1e5_acting"])]),
-        ("The largest share across all 30 runs is 0.30664, in `base_acting_c10_x10`, where H⁻ free-free is scaled by 10. Among the unscaled runs the largest is 0.0503, in `no_incoming_coherent_speed` and `warmer_incoming_gas`",
+        ("The largest share across all 30 runs is 0.30664, in `base_acting_c10_x10`, where H⁻ free-free is scaled by 10. Among the unscaled runs the largest is in `no_incoming_coherent_speed`, with `warmer_incoming_gas` just below it; both round to 0.0503",
          [("e", "30", len(A4)), ("v", "0.30664", max(hm.values())),
           T("base_acting_c10_x10", max(hm, key=hm.get) == "base_acting_c10_x10"),
           ("e", "10", A4["base_acting_c10_x10"]["hm_ff_scale"]),
-          ("v", "0.0503", max(hm[r] for r in unscaled)),
-          T("no_incoming_coherent_speed", half_unit("0.0503", hm["no_incoming_coherent_speed"])),
-          T("warmer_incoming_gas", half_unit("0.0503", hm["warmer_incoming_gas"]))]),
+          T("no_incoming_coherent_speed", by_hm[0] == "no_incoming_coherent_speed"),
+          T("warmer_incoming_gas", by_hm[1] == "warmer_incoming_gas"),
+          ("v", "0.0503", hm[by_hm[0]]), ("v+", "0.0503", hm[by_hm[1]])]),
         ("never exceeds 1.1 × 10⁻⁷", [("le", "1.1 × 10⁻⁷", [cia_max])]),
         ("**Contradicted (9).**", [("e", "9", len(contradicted))]),
         ("| `base_acting` supply end, N = 2,048 vs 3,072 | 17% | 16.4% |",
@@ -505,16 +553,17 @@ def registry(s):
     ]
     sup = "the support test's span (M17)"
     E += [
-        ("revised after Dots' review of draft 1", [(F, "1", "draft number")]),
+        ("revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d)",
+         [(F, "1", "draft number"), (F, "2", "draft number")]),
         ("S08's one scored attempt to follow a star on one of these histories (`warmer_incoming_gas`)",
          [("e", "one", len(scored)), (F, "one", "one history"),
-          T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas")]),
+          T("warmer_incoming_gas", s08_is("warmer_incoming_gas"))]),
         ("That is a descriptive contrast over one chosen grid", [(F, "one", "the single grid")]),
         ("held for one sound crossing is not auditable", [(F, "one", sup)]),
         ("These two stop predicates mean different things",
          [(F, "two", "the two stops named in the sentence before")]),
         ("The one scored attempt, on `warmer_incoming_gas`, stopped",
-         [("e", "one", len(scored)), T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas")]),
+         [("e", "one", len(scored)), T("warmer_incoming_gas", s08_is("warmer_incoming_gas"))]),
         ("with `base_control` identical to `base`)",
          [T("base_control", S["base_control_equals_base"]), T("base", S["base_control_equals_base"])]),
         ("The one remaining point, `turbulent_support`, reached no seed",
@@ -530,9 +579,11 @@ def registry(s):
         ("The seed masses there are equal exactly for `n1e5`",
          [T("n1e5", all(sens_mass[k]["equal_mass"] for k in sens_mass if k.startswith("n1e5/")))]),
         ("with `warmer_incoming_gas`, the history S08 attempted, drawn thick and dashed for its two stops, and the N = 3,072 reruns of the four convergence points dotted",
-         [T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas"),
+         [T("warmer_incoming_gas", s08_is("warmer_incoming_gas")),
           ("t", "two", G["warmer_incoming_gas"]["stop"] == "both"),
           ("p", "3,072", "3,072", "P20"), ("e", "four", len(convpts))]),
+        ("the relative changes between the two resolutions are under Checks",
+         [(F, "two", "the pair compared, N = 2,048 and 3,072, named in the Checks")]),
         ("mean rate over the first 100 M☉ gained for the 19 seeded entries, slowest first, with each rank, the exact tie, and the rank interval wherever it is wider than one place (1 to 2, and 15 to 18)",
          [(F, "100", "the rate's definition"), ("e", "19", len(f4)), (F, "one", "one rank place"),
           ("e", "1", 1), ("e", "2", 2), ("e", "15", 15), ("e", "18", 18),
@@ -540,7 +591,7 @@ def registry(s):
         ("| Support held for one sound crossing", [(F, "one", sup)]),
         ("on one selected history, `warmer_incoming_gas`, with unit-efficiency instantaneous transfer of what the 10 AU sink gained after creation",
          [("e", "one", len({t["run"].split()[0] for t in scored})),
-          T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas"),
+          T("warmer_incoming_gas", s08_is("warmer_incoming_gas")),
           ("p", "10", "10 AU", "S8P")]),
         ("The 10 AU sink is the supply boundary", [("p", "10", "10 AU", "S8P")]),
         ("In all 18 distinct points the last shell's fate", [("e", "18", len(distinct))]),
@@ -710,6 +761,70 @@ def links(text, problems):
     return n
 
 
+# ---------------------------------------------------------------- finding IDs
+
+# Each row of the draft's contradicted-claims table, by its first cell, and the A10 claim it reports.
+CONTRADICTED_ROWS = {
+    "`base_acting` supply end, N = 2,048 vs 3,072": "P.conv_base_acting_inflow",
+    "M13 sparse clouds' central temperature": "P.m13_sparse",
+    "Seeds within 1% of the baseline (`T200`, `T600`, `v0`, `v2p5`, `M76000`)": "P.seed_oaat_1pct",
+    "Seed mass unchanged when H⁻ free-free is scaled": "P.sens_mass",
+    "Waiver-dependent seeds named as a set": "P.waiver_set_named",
+    "`M76000` sink at 10 yr": "T.M76000.sink_10_100_1000.10yr",
+    "`n1e3_acting` sink at 10 yr": "T.n1e3_acting.sink_10_100_1000.10yr",
+    "`v0` sink at 10 yr": "T.v0.sink_10_100_1000.10yr",
+    "`warmer_incoming_gas` seed radius": "T.warmer_incoming_gas.seed_radius",
+}
+# A finding ID named in prose: what its register row must say, and a word its line must hold.
+PROSE_FINDINGS = {"FND-08": ("outermost", ("shell", "both")),
+                  "FND-09": ("relabel", ("relabel", "decisions")),
+                  "FND-13": ("Claim `P.sens_mass`", ("base_acting_c10",))}
+RANGE = "FND-10 to FND-18"
+
+
+def finding_ids(lines, reg, contradicted, problems):
+    """Bind every finding ID in the draft to the finding it names. In the contradicted-claims
+    table, each row's ID must be the register entry for that row's claim, and the rows must be
+    exactly A10's contradicted claims. "FND-10 to FND-18" must be exactly those findings. Any
+    other ID must be one of PROSE_FINDINGS, on a line about its subject. Returns IDs checked."""
+    n = 0
+    head = next((i for i, l in enumerate(lines) if l.startswith("| Claim | Printed | Recomputed | Finding |")), None)
+    table = set()
+    if head is None:
+        problems.append("contradicted-claims table not found")
+    else:
+        claims = []
+        for i in range(head + 2, len(lines)):
+            if not lines[i].startswith("|"):
+                break
+            table.add(i)
+            cells = [c.strip() for c in lines[i].strip()[1:-1].split("|")]
+            claim = CONTRADICTED_ROWS.get(cells[0])
+            ids = re.findall(r"FND-\d\d", cells[-1])
+            n += len(ids)
+            if claim is None or len(ids) != 1:
+                problems.append(f"contradicted table row {cells[0]!r}: unknown row or not one finding ID")
+                continue
+            claims.append(claim)
+            if register_claim(reg.get(ids[0], "")) != claim:
+                problems.append(f"{ids[0]} in row {cells[0]!r} is not the register entry for {claim}")
+        if sorted(claims) != sorted(contradicted):
+            problems.append("contradicted table rows are not exactly A10's contradicted claims")
+    rng = sorted(register_claim(reg.get(f"FND-{k}", "")) or "" for k in range(10, 19))
+    for i, line in enumerate(lines):
+        if i in table:
+            continue
+        if RANGE in line and rng != sorted(contradicted):
+            problems.append(f"line {i + 1}: {RANGE} is not exactly the contradicted claims")
+        for fid in re.findall(r"FND-\d\d", line.replace(RANGE, "")):
+            n += 1
+            rule = PROSE_FINDINGS.get(fid)
+            if rule is None or rule[0] not in reg.get(fid, "") or not any(w in line for w in rule[1]):
+                problems.append(f"line {i + 1}: {fid} is not bound to what this line describes")
+        n += 2 * line.count(RANGE)
+    return n
+
+
 # ---------------------------------------------------------------- the check
 
 SOURCE_KINDS = {"v", "e", "le", "t"}
@@ -727,6 +842,8 @@ def check(text=None):
     wall_h = s["A"]["A2"]["turbulent_support"]["censored"]["limit_s"] / 3600
     t1_rows, t1_checked = table1(lines, s["G"], wall_h, problems)
 
+    n_ids = finding_ids(blank(text, []).split("\n"), s["register"],
+                        s["A"]["A10"]["summary"]["contradicted"], problems)
     known = set(s["G"]) | set(s["A4"]) | FILES
     offsets = [0]
     for l in lines:
@@ -773,7 +890,7 @@ def check(text=None):
             a, _, t = toks[k]
             problems.append(f"line {prose.count(chr(10), 0, a) + 1}: {t!r} is not checked")
     return dict(problems=problems, table1_values=t1_checked, counts=counts, claims=len(claims),
-                tokens=len(toks), links=n_links)
+                tokens=len(toks), links=n_links, finding_ids=n_ids)
 
 
 def main():
@@ -782,7 +899,8 @@ def main():
     print(f"Table 1 values checked against report-numbers.json: {r['table1_values']}")
     print(f"tokens outside Table 1: {r['tokens']}; their checks: {c['source']} against saved results, "
           f"{c['imposed']} against frozen plan text, {c['definitional']} definitional")
-    print(f"claims checked: {r['claims']}; relative links checked: {r['links']}")
+    print(f"claims checked: {r['claims']}; finding IDs bound to their findings: {r['finding_ids']}; "
+          f"relative links checked: {r['links']}")
     for p in r["problems"]:
         print("FAIL", p)
     print("all numbers and links check" if not r["problems"] else f"{len(r['problems'])} problems")

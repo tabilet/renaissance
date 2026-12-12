@@ -1,8 +1,11 @@
 """Tests that the number check passes on the draft and catches planted errors."""
 
+import copy
 import unittest
+from unittest import mock
 
 from experiments.m21 import check_numbers as cn
+from experiments.m21 import report
 
 
 def draft():
@@ -74,6 +77,52 @@ class CheckNumbers(unittest.TestCase):
 
     def test_broken_link(self):
         self.assertTrue(self.planted("(../experiments/m21/plan.json)", "(../experiments/m21/plan2.json)"))
+
+    def with_sources(self, change):
+        """Problems when the draft is checked against sources altered in memory by `change`."""
+        real = cn.sources()
+        altered = copy.deepcopy(real)
+        change(altered)
+        with mock.patch.object(cn, "sources", return_value=altered):
+            return cn.check()["problems"]
+
+    def test_s08_record_disagrees_with_plan(self):
+        # Dots' draft 2 finding 1: S08's history was a literal compared with itself.
+        def change(s):
+            s["S8"]["verdicts"]["c_slow"]["history"] = "base_acting (middle, rank 7)"
+        self.assertTrue(any("S08's plan" in p for p in self.with_sources(change)))
+
+    def test_report_rejects_mismatched_s08_record(self):
+        real = report.load
+
+        def fake(path):
+            data = real(path)
+            if path.endswith("s08/record.json"):
+                data = copy.deepcopy(data)
+                data["verdicts"]["c_slow"]["history"] = "base (fast, rank 16)"
+            return data
+        with mock.patch.object(report, "load", side_effect=fake):
+            with self.assertRaises(ValueError):
+                report.s08_history()
+
+    def test_figure3_dash_removed(self):
+        # Dots' draft 2 finding 2: removing only this dash used to pass.
+        def change(s):
+            s["fig3"] = s["fig3"].replace(' stroke-dasharray="5,3"><title>warmer_incoming_gas',
+                                          '><title>warmer_incoming_gas')
+        self.assertTrue(any("dashes" in p for p in self.with_sources(change)))
+
+    def test_figure4_flag_removed(self):
+        def change(s):
+            s["fig4"] = s["fig4"].replace("warmer_incoming_gas (2; 1-2)", "warmer_incoming_gas (2)")
+        self.assertTrue(any("Figure 4" in p for p in self.with_sources(change)))
+
+    def test_finding_id_swapped(self):
+        # Dots' draft 2 finding 3: FND-10 relabelled FND-11 used to pass.
+        self.assertTrue(self.planted("16.4% | [FND-10]", "16.4% | [FND-11]"))
+
+    def test_prose_finding_id_swapped(self):
+        self.assertTrue(self.planted("about 2 × 10⁻¹⁴ (FND-13)", "about 2 × 10⁻¹⁴ (FND-14)"))
 
     def test_rounding_rule(self):
         self.assertTrue(cn.half_unit("53,100", 53141.8, 100))
