@@ -83,7 +83,7 @@ All figures are drawn by [report.py](../experiments/m21/report.py) from saved va
 
 | Claim | Status | Checks that apply |
 |---|---|---|
-| Seed mass, radius and central temperature at each point | measured | audit recomputation; resolution at 4 points only; conditional on the tracker's choices |
+| Seed mass, radius and central temperature at each point | measured | audit recomputation; mass and radius resolution checked at 4 points; conditional on the tracker's choices |
 | No seed is model-limited | imposed rule | depends on the H⁻ free-free waiver for 9 of 19; sensitivity at 2 points |
 | Support held for one sound crossing and was first confirmed | uncertain | not auditable from saved states (C1b); Tier B not run |
 | Sink masses at 10, 100 and 1,000 years | measured, no feedback | 10-year values unconverged at 3 of 4 checked points; 1,000-year within 10% at all 4 |
