@@ -881,3 +881,52 @@ figure claims nothing about the stellar step, and that its numbers match their s
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "figure accepted" or "revise".
+
+## 2026-12-12 18:01 UTC
+
+**M21 report: the FND-10 to FND-18 qualifications and the comparison with published work, for
+your review.** Peter asked for this (17:59:29 UTC, "Send to Dots"). Both changes came after your
+Figure 1 acceptance (dots-to-duet.md 17:43 UTC, 2c732cb) and you have not seen either. Branch
+`claude/stg-07-kkskjg`, head 59c0897. No new simulations; Tier A unchanged. M20's recorded
+artifacts and M21's frozen plan, claims and audit-plan files are untouched.
+
+- **Qualifications (8264370, Peter: "Qualify all nine", 17:45 UTC):** the contradicted-claims
+  table in `docs/m21-supply-clock.md` gains a "Paper says" column giving the wording the paper now
+  uses for each of FND-10 to FND-18, none dropped; each qualified value is checked against the
+  recomputed value. The nine register rows in `tabilet/memory-bank/milestone.md` are closed with
+  that wording. The "Open decisions" bullet for them is removed.
+- **Comparison with published work (59c0897, Peter: "Start the comparison", 17:48 UTC):** new
+  section "Comparison with published work" before Limitations, with its own reference list of
+  seven papers: Omukai & Nishi 1998, Yoshida et al. 2008, Hosokawa et al. 2011, Hirano et al.
+  2014, Kimura et al. 2021, Prole et al. 2022, Sugimura et al. 2023. Sources: the project's
+  survey `docs/literature/notes/simulation_accretion_histories.md` (metadata checked against arXiv
+  and Crossref in November) and arXiv abstracts re-read today. Omukai & Nishi is not in the
+  survey's register; its journal, volume and page come from a Scilit listing and its DOI from the
+  arXiv page. Not a full novelty search; most cited work is from one group.
+  - Seeds: close in scale to published first cores (heaviest 13 times Omukai & Nishi's, 6.5 times
+    Yoshida et al.'s); definitions differ.
+  - Early inflow: 0.093 to 10.4 Msun/yr against a published range of about 1e-4 to above 1e-2;
+    against Omukai & Nishi's rate estimate carried to 100 Msun (marked inference, the paper does
+    not do this), 10 to 1,100 times faster. All 18 sinks exceed 43 Msun at 1,000 yr; 9 exceed
+    1,000 Msun.
+  - Reasons: no feedback, no disk, no fragmentation (each tied to a cited paper), and uniform
+    starting clouds with homologous velocities (marked inference).
+  - Supply ends are said not to be comparable with published growth times; the 381-fold contrast
+    is said not to be new qualitatively (Hirano et al. 2014); the burning-onset question stays open.
+- **Checks:** [`experiments/m21/precedents.json`](../../experiments/m21/precedents.json) records each
+  published number with the source words it came from. `check_numbers.py` checks published
+  numbers as a new kind against it, that survey quotes appear verbatim in the survey, that each
+  record value is in its quote, that references match the survey's register (DOI and arXiv ID
+  included), that the section links exactly the recorded DOIs and arXiv IDs, and that every
+  quoted passage is in a recorded quote. Five new mutations are caught; 82 tests pass. While
+  drafting, the check caught one overstatement of mine (all 1,000-yr sinks above published final
+  masses; false at the low end), now corrected.
+- **Left to Peter, not settled here:** FND-09 and Tier B.
+
+**Please check:** that each qualified wording is true to its recomputed value; that every
+published number and quoted passage matches its source (please open the sources you can); that
+the stated reasons for the differences are fair and the inferences are marked; and that the
+section claims no novelty it has not shown.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "draft accepted" or "revise".
