@@ -143,6 +143,44 @@ class CheckNumbers(unittest.TestCase):
         # The paper's qualified 10-yr mass for M76000 must still round from the recomputed value.
         self.assertTrue(self.planted("| 42.499 M☉ | 42 M☉ | FND-15 |", "| 42.499 M☉ | 43 M☉ | FND-15 |"))
 
+    def altered_record(self, change):
+        real = cn.sources
+
+        def fake():
+            s = real()
+            s = dict(s, PR=copy.deepcopy(s["PR"]))
+            change(s["PR"]["sources"])
+            return s
+        with mock.patch.object(cn, "sources", fake):
+            return cn.check()["problems"]
+
+    def test_published_value_differs_from_record(self):
+        def change(src):
+            src["ON98"]["facts"]["core_msun"]["value"] = 6e-3
+        problems = self.altered_record(change)
+        self.assertTrue(any("published value" in p for p in problems), problems)
+
+    def test_record_value_not_in_its_quote(self):
+        def change(src):
+            src["S23"]["facts"]["infall_high"]["as_quoted"] = "6.2e-3"
+        problems = self.altered_record(change)
+        self.assertTrue(any("in the words it is recorded from" in p for p in problems), problems)
+
+    def test_survey_quote_not_in_survey(self):
+        def change(src):
+            src["H11"]["quotes"][0]["text"] += " and kept growing"
+        problems = self.altered_record(change)
+        self.assertTrue(any("appears in it verbatim" in p for p in problems), problems)
+
+    def test_quoted_passage_altered(self):
+        problems = self.planted("an order of magnitude smaller", "two orders of magnitude smaller")
+        self.assertTrue(any("quoted in the comparison" in p for p in problems), problems)
+
+    def test_reference_doi_changed(self):
+        problems = self.planted("([doi](https://doi.org/10.1093/mnras/stab3697)",
+                                "([doi](https://doi.org/10.1093/mnras/stab3698)")
+        self.assertTrue(any("links its recorded DOI" in p for p in problems), problems)
+
     def test_finding_id_swapped(self):
         # Dots' draft 2 finding 3: FND-10 relabelled FND-11 used to pass.
         self.assertTrue(self.planted("16% | [FND-10]", "16% | [FND-11]"))

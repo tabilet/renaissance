@@ -72,7 +72,7 @@ def parse(printed, unit=None):
     if "×10" in t:
         t, e = t.split("×10")
         exp = int(e.translate(SUP))
-    elif not t.lstrip("-").replace(".", "").isdigit():
+    elif not t.lstrip("-").replace(".", "").isdigit() or any(c in "⁰¹²³⁴⁵⁶⁷⁸⁹⁻" for c in t):
         return 10.0 ** int(t[2:].translate(SUP)), 0.0
     if unit is None:
         unit = 10.0 ** -len(t.split(".")[1]) if "." in t else 1.0
@@ -142,6 +142,10 @@ def sources():
                S8P=load("experiments/s08/plan.json"))
     src["text"] = {k: json.dumps(src[k], ensure_ascii=False) for k in ("P20", "C21", "S8", "S8P")}
     src["register"] = register()
+    src["PR"] = load("experiments/m21/precedents.json")
+    src["survey_text"] = read(src["PR"]["survey"])
+    with open(DRAFT) as f:
+        src["draft_text"] = f.read()
     src["fig1"] = read("experiments/m21/fig1-pipeline.svg")
     src["fig3"] = read("experiments/m21/fig3-inflow-histories.svg")
     src["fig4"] = read("experiments/m21/fig4-rate-ranks.svg")
@@ -158,6 +162,8 @@ def registry(s):
     ("t", token, holds)            source-verified name or count: `holds` states what the draft
                                    says of it, checked against the saved result
     ("p", printed, text, where)    imposed: `text` appears in frozen source `where`
+    ("q", printed, value[, unit])  published: the value recorded in precedents.json, half-unit rule
+                                   (a spelled count by equality)
     ("f", printed, reason)         definitional
     A kind ending in "+" is a further check on a token already declared in the same entry.
     A claim is (statement, holds)."""
@@ -701,6 +707,97 @@ def registry(s):
         ("clouds: `low_initial_and_incoming_H2`, `no_incoming_coherent_speed` and `warmer_incoming_gas`.",
          [T(p, p in a3_rotor) for p in sparse]),
     ]
+    # comparison with published work: published numbers are kind "q", read from precedents.json
+    PR = s["PR"]["sources"]
+    fact = lambda k, f: PR[k]["facts"][f]["value"]
+    Q = lambda printed, k, f, unit=None: ("q", printed, fact(k, f), unit)
+    yr = lambda k: Q(str(fact(k, "year")), k, "year")
+    on_mean = 100 / (100 ** (1 - fact("ON98", "rate_exp")) / ((1 - fact("ON98", "rate_exp")) * fact("ON98", "rate_coeff")))
+    on_time = 100 / on_mean
+    rate_lo, rate_hi = S["rate_100msun_per_yr"]
+    fold = lambda a, b: a / b
+    E += [
+        ("whose metadata were checked against arXiv and Crossref in November 2026",
+         [Q("2026", "survey", "checked_year")]),
+        ("Most of the cited work comes from one group of authors", [(F, "one", "a single group")]),
+        ("M20's seeds, 0.0088 to 0.065 M☉, are close in scale to published first hydrostatic cores: about 5 × 10⁻³ M☉ in the 1D collapse of [Omukai & Nishi (1998)](https://doi.org/10.1086/306395) and about one percent of a solar mass in the cosmological simulation of [Yoshida et al. (2008)](https://doi.org/10.1126/science.1160259)",
+         [("v", "0.0088", seed_lo), ("v", "0.065", seed_hi), Q("5 × 10⁻³", "ON98", "core_msun"),
+          yr("ON98"), ("q", "one", 100 * fact("Y08", "core_msun")), yr("Y08")]),
+        ("Most of M20's are larger: the heaviest is 13 times the first and 6.5 times the second",
+         [("v", "13", fold(seed_hi, fact("ON98", "core_msun"))), ("v", "6.5", fold(seed_hi, fact("Y08", "core_msun")))]),
+        ("M20's mean rates over the first 100 M☉ gained, 0.093 to 10.4 M☉/yr, lie above the published range",
+         [(F, "100", "the rate's definition"), ("v", "0.093", rate_lo), ("v", "10.4", rate_hi)]),
+        ("The survey finds simulated rates onto Pop III protostars of about 10⁻⁴ to above 10⁻² M☉/yr, and [Sugimura et al. (2023)](https://doi.org/10.3847/1538-4357/ad02fc) give cloud-scale infall rates of 7.6 × 10⁻⁴ to 5.2 × 10⁻³ M☉/yr for their three clouds",
+         [Q("10⁻⁴", "survey", "rate_low"), Q("10⁻²", "survey", "rate_high"), yr("S23"),
+          Q("7.6 × 10⁻⁴", "S23", "infall_low"), Q("5.2 × 10⁻³", "S23", "infall_high"), Q("three", "S23", "clouds")]),
+        ("Omukai & Nishi estimate the rate as 3.7 × 10⁻² M☉/yr scaled by the core mass in solar masses to the power −0.37",
+         [Q("3.7 × 10⁻²", "ON98", "rate_coeff"), Q("−0.37", "ON98", "rate_exp")]),
+        ("carried to 100 M☉, which the paper does not do, that estimate takes about 1.1 × 10⁴ years from zero mass, a mean of about 9 × 10⁻³ M☉/yr; M20's slowest mean is about 10 times that and its fastest about 1,100 times",
+         [(F, "100", "the endpoint of the rate's definition"), ("v", "1.1 × 10⁴", on_time), ("v", "9 × 10⁻³", on_mean),
+          ("v", "10", fold(rate_lo, on_mean)), ("v", "1,100", fold(rate_hi, on_mean), 100)]),
+        ("The sink masses 1,000 years after sink creation, 95 to 36,308 M☉, already reach published final masses: all 18 exceed the 43 M☉ star of [Hosokawa et al. (2011)](https://doi.org/10.1126/science.1207433), which took about 0.1 Myr to grow, and 9 exceed the top of the 10 to 1,000 M☉ range in [Hirano et al. (2014)](https://doi.org/10.1088/0004-637X/781/2/60)",
+         [(F, "1,000", D), ("v", "95", G[sink1000[0]]["sink_msun"]["1000"]),
+          ("v", "36,308", G[sink1000[-1]]["sink_msun"]["1000"]), ("e", "18", len(distinct)),
+          ("t+", "18", all(G[p]["sink_msun"]["1000"] > fact("H11", "final_msun") for p in distinct)),
+          Q("43", "H11", "final_msun"), yr("H11"), Q("0.1", "H11", "duration_myr"),
+          ("e", "9", sum(G[p]["sink_msun"]["1000"] > fact("H14", "final_high") for p in distinct)),
+          Q("10", "H14", "final_low"), Q("1,000", "H14", "final_high"), yr("H14")]),
+        ("the disk in Hosokawa et al. (2011) is evaporated at 43 M☉, about 0.1 Myr after the protostar forms; Hirano et al. (2014) stop accretion once its rate falls below 10⁻⁴ M☉/yr; Sugimura et al. (2023) follow growth for about 10⁵ years",
+         [yr("H11"), Q("43", "H11", "final_msun"), Q("0.1", "H11", "duration_myr"), yr("H14"),
+          Q("10⁻⁴", "H14", "cutoff_rate"), yr("S23"), Q("10⁵", "S23", "duration_yr")]),
+        ("[Kimura et al. (2021)](https://doi.org/10.3847/1538-4357/abe866) find", [yr("K21")]),
+        ("Hosokawa et al. (2011) also measure the rate through a sink cell of about 10 AU, as M20 does",
+         [yr("H11"), Q("10", "H11", "sink_au"), ("p+", "10", "10 AU sink", "P20")]),
+        ("M20 has one sink. [Prole et al. (2022)](https://doi.org/10.1093/mnras/stab3697) find that more sinks starve the most massive one",
+         [(F, "one", "the model's single sink"), yr("P22"), (F, "one", "a pronoun for a sink")]),
+        ("would lower the mass of any one star", [(F, "one", "any single star")]),
+        ("so their shells share one free-fall time and much of each cloud arrives close together; `base`'s sink holds 5,383 M☉, 28% of its 19,000 M☉ cloud, 1,000 years after sink creation",
+         [(F, "one", "a uniform sphere's single free-fall time"), T("base"), ("v", "5,383", G["base"]["sink_msun"]["1000"]),
+          ("v", "28", 100 * G["base"]["sink_msun"]["1000"] / 19000), ("p", "19,000", "mass 19,000 Msun", "P20"), (F, "1,000", D)]),
+        ("`v0`, started at rest, holds 392 M☉ at 100 years against `base`'s 1,517 M☉",
+         [T("v0", G["v0"]["sink_msun"]["100"] < G["base"]["sink_msun"]["100"]), ("v", "392", G["v0"]["sink_msun"]["100"]),
+          (F, "100", D), T("base"), ("v", "1,517", G["base"]["sink_msun"]["100"])]),
+        ("M20's recorded stops, 18.6 kyr to 4.75 Myr, overlap published growth times, about 0.1 Myr in Hosokawa et al. (2011) and about 10⁵ years in Sugimura et al. (2023)",
+         [("v", "18.6", sup_lo), ("v", "4.75", sup_hi / 1e3), Q("0.1", "H11", "duration_myr"), yr("H11"),
+          Q("10⁵", "S23", "duration_yr"), yr("S23")]),
+        ("with no feedback and one shell still outside", [("t", "one", one_out)]),
+        ("agrees with Hirano et al. (2014):", [yr("H14")]),
+        ("M21's 381-fold against 7.4-fold contrast", [("v", "381", S["sink_1000yr_fold"]), ("v", "7.4", S["seed_fold"])]),
+        ("Hosokawa et al. (2011), for example, have hydrogen burning begin at 35 M☉, before growth ends at 43 M☉",
+         [yr("H11"), Q("35", "H11", "burning_msun"), Q("43", "H11", "final_msun")]),
+        ("comparison with published work draws on the project's November 2026 survey", [Q("2026", "survey", "checked_year")]),
+        ("most of the cited work comes from one group.", [(F, "one", "a single group")]),
+    ]
+    for k, src in PR.items():
+        if "ref" in src:
+            E.append((f"- {src['ref']} ([doi]",
+                      [yr(k), Q(str(fact(k, "volume")), k, "volume"), Q(str(fact(k, "page")), k, "page")]))
+    survey_text = s["survey_text"]
+    quotes = [q["text"] for src in PR.values() for q in src["quotes"]]
+    section = s["draft_text"].split("## Comparison with published work", 1)[-1].split("\n## ", 1)[0]
+    claims += [
+        ("every quote marked as from the survey appears in it verbatim",
+         all(q["text"] in survey_text for src in PR.values() for q in src["quotes"] if q["where"] == s["PR"]["survey"])),
+        ("every published number is in the words it is recorded from",
+         all(f["as_quoted"] in src["quotes"][f["quote"]]["text"]
+             for src in PR.values() for f in src["facts"].values() if "quote" in f)),
+        ("every reference's year, volume and page are in its recorded citation",
+         all(all(str(src["facts"][f]["value"]) in src["ref"] for f in ("year", "volume", "page"))
+                 for src in PR.values() if "ref" in src)),
+        ("every reference from the survey's register matches its line there, DOI and arXiv ID included",
+         all(any(src["ref"] in line and f"doi:{src['doi']}" in line and f"arXiv:{src['arxiv']}" in line
+                 for line in survey_text.split("\n"))
+             for src in PR.values() if src.get("metadata") == "the survey's register")),
+        ("every reference links its recorded DOI and arXiv ID, and no other source is linked",
+         all(f"https://doi.org/{src['doi']}" in section and f"https://arxiv.org/abs/{src['arxiv']}" in section
+             for src in PR.values() if "ref" in src)
+         and set(re.findall(r"https://doi\.org/([^)]+)\)", section)) == {src["doi"] for src in PR.values() if "ref" in src}
+         and set(re.findall(r"https://arxiv\.org/abs/([^)]+)\)", section)) == {src["arxiv"] for src in PR.values() if "ref" in src}),
+        ("every passage quoted in the comparison is in a recorded quote",
+         all(any(q.rstrip(".") in rq for rq in quotes) for q in re.findall(r"\"([^\"]+)\"", section))),
+        ("1,000 years is shorter than the published growth time it is set against",
+         1000 < fact("H11", "duration_myr") * 1e6),
+    ]
     return E, claims
 
 
@@ -919,6 +1016,7 @@ def check(text=None):
     if text is None:
         with open(DRAFT) as f:
             text = f.read()
+    s["draft_text"] = text
     lines = text.split("\n")
     problems = []
     n_links = links(text, problems)
@@ -935,7 +1033,7 @@ def check(text=None):
     toks = tokens(prose, problems, known)
     covered = [False] * len(toks)
 
-    counts = dict(source=0, imposed=0, definitional=0)
+    counts = dict(source=0, imposed=0, definitional=0, published=0)
     entries, claims = registry(s)
     for snippet, items in entries:
         starts = [m.start() for m in re.finditer(re.escape(snippet), prose)]
@@ -953,10 +1051,13 @@ def check(text=None):
         for it in items:
             kind, printed = it[0].rstrip("+"), it[1]
             counts["source" if kind in SOURCE_KINDS else "imposed" if kind == "p"
-                   else "definitional"] += 1
+                   else "published" if kind == "q" else "definitional"] += 1
             where = f"{printed!r} in {snippet[:50]!r}"
             if kind == "v" and not half_unit(printed, it[2], it[3] if len(it) > 3 else None):
                 problems.append(f"{where}: recomputed {it[2]!r}")
+            elif kind == "q" and not (printed_value(printed) == it[2] if printed.lower() in WORD_VALUE
+                                      else half_unit(printed, it[2], it[3])):
+                problems.append(f"{where}: published value is {it[2]!r}")
             elif kind == "e" and printed_value(printed) != it[2]:
                 problems.append(f"{where}: count is {it[2]!r}")
             elif kind == "le" and not all(x <= printed_value(printed) * (1 + 1e-12) for x in it[2]):
@@ -981,7 +1082,8 @@ def main():
     c = r["counts"]
     print(f"Table 1 values checked against report-numbers.json: {r['table1_values']}")
     print(f"tokens outside Table 1: {r['tokens']}; their checks: {c['source']} against saved results, "
-          f"{c['imposed']} against frozen plan text, {c['definitional']} definitional")
+          f"{c['imposed']} against frozen plan text, {c['published']} against the published-work record, "
+          f"{c['definitional']} definitional")
     print(f"claims checked: {r['claims']}; finding IDs bound to their findings: {r['finding_ids']}; "
           f"relative links checked: {r['links']}")
     for p in r["problems"]:

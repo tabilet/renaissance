@@ -63,7 +63,13 @@ quantity it touches has been computed.
   to the hundred, a missing sink value, an extra cell, swapped run names, unchecked numbers and
   words, an unknown code span, a broken link, an S08 record that disagrees with its plan, a removed figure
   dash or rank flag, swapped finding IDs, a wrong qualified value, and in Figure 1 a solid stellar arrow, a changed seed range,
-  a link marked imposed instead of measured and a stray number, and checks that each is caught.
+  a link marked imposed instead of measured and a stray number, and for the comparison with published work a value
+  that differs from its record, a record value not in its quote, a survey quote not in the survey, an altered quoted
+  passage and a changed DOI, and checks that each is caught.
+- [`precedents.json`](precedents.json): the published work cited in the report's comparison section, each
+  number with the source words it comes from and where they were read (the project's survey of accretion
+  histories, checked verbatim, or an arXiv abstract read on 2026-12-12). Published numbers in the draft are
+  checked against it as their own kind.
 
 Method notes recorded with the results: the A3 sound speed omits the internal heat capacity of
 H2 (M14's level table needs SciPy); a rigid-rotor diagnostic (k per molecule) is reported beside
