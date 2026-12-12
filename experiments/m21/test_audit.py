@@ -226,19 +226,44 @@ class SinkSeries(unittest.TestCase):
             if i % 100 == 99:
                 rows.append(row(i, float(i), i+1, m))
         rows.insert(0, row(0, 0., 1, float(dm[0])))
-        creation = dict(shells=1, sink_mass=float(dm[0]))
-        probs, wi, wc = A.sink_checks(rows, dm, creation)
+        creation = dict(shells=1, sink_mass=float(dm[0]), t=0.)
+        probs, wi, wc, cc = A.sink_checks(rows, dm, creation)
         self.assertEqual(probs, [])
         self.assertLessEqual(wc, 1.)
 
     def test_allowance_catches_a_missing_shell(self):
         dm = np.full(10, 1e30)
         rows = [row(0, 0., 2, 2e30), row(5, 1., 6, 5e30)]
-        probs, _, _ = A.sink_checks(rows, dm, dict(shells=2, sink_mass=2e30))
+        probs, _, _, _ = A.sink_checks(rows, dm, dict(shells=2, sink_mass=2e30, t=0.))
         self.assertTrue(any(p[0] == "interval" for p in probs))
 
     def test_exact_when_nothing_added(self):
         self.assertEqual(A.allowance(0, 1e33), 0.)
+
+    def test_cumulative_reference_is_the_saved_creation_mass(self):
+        # the saved creation mass differs from the rounded fsum of its shells by one ulp-scale amount:
+        # the creation check sees the difference within its allowance, and the cumulative check measures
+        # every later mass from the saved creation mass, exactly at n = 0
+        dm = np.array([1e30, 3e30+1e15, 7e29, 5e30, 2e30])
+        cre = math.fsum(dm[:3].tolist())
+        m0 = float(np.nextafter(cre, math.inf))
+        m1 = math.fsum([m0, dm[3]])
+        rows = [row(0, 0., 3, m0), row(1, 1., 4, m1)]
+        probs, wi, wc, cc = A.sink_checks(rows, dm, dict(shells=3, sink_mass=m0, t=0.))
+        self.assertEqual(probs, [])
+        self.assertTrue(cc["within"])
+        self.assertGreater(cc["difference"], 0.)
+        self.assertEqual(wc, 0.)
+        # a first row that differs from the saved creation mass at n = 0 fails, however small the gap
+        rows = [row(0, 0., 3, cre), row(1, 1., 4, m1)]
+        probs, _, _, _ = A.sink_checks(rows, dm, dict(shells=3, sink_mass=m0, t=0.))
+        self.assertTrue(probs)
+
+    def test_creation_time_mismatch(self):
+        dm = np.full(4, 1e30)
+        rows = [dict(row(0, 0., 1, 1e30), t=5.)]
+        probs, _, _, _ = A.sink_checks(rows, dm, dict(shells=1, sink_mass=1e30, t=4.))
+        self.assertTrue(any(p[0] == "first row" for p in probs))
 
     def test_duplicates(self):
         a = row(5, 1., 3, 1.)
@@ -305,6 +330,207 @@ class Figure4(unittest.TestCase):
         self.assertTrue(rk["mid"]["unresolved"])
         self.assertAlmostEqual(rk["slow"]["time_s"], 100*yr)
         self.assertEqual(rk["slow"]["bracket"], [100/120, 100/80])
+
+
+class Figure4Ties(unittest.TestCase):
+    def test_exact_tie_shares_a_position(self):
+        yr, m = A.YEAR, A.MSUN
+        s = [row(0, 0., 1, 0.), row(1, 40*yr, 2, 50*m), row(2, 60*yr, 3, 150*m)]
+        f = A.figure4(dict(a=s, b=[dict(x) for x in s]))
+        self.assertEqual(f["exact_ties"], [["a", "b"]])
+        self.assertEqual(f["ranked"]["a"]["display_rank"], f["ranked"]["b"]["display_rank"])
+
+
+# --- qualification and label rebuild ----------------------------------------------------------
+def q_state(n=6, k=0):
+    r = np.linspace(1., 2., n+1)
+    return {f: np.ones(n+1) if f != "r" else r for f in A.STATE_FIELDS}, dict(k=k)
+
+
+def q_result(N=2048, seed_reason="confirmed_support", wall=10.):
+    return dict(spec=dict(N=N), seed_wall_s=wall, t_ff_s=1., deadline_s=3., seed_wall_limit_s=172800,
+                inflow_wall_limit_s=86400, inflow=dict(steps=10, wall_s=1., reason="supply_end"),
+                seed_reason=seed_reason)
+
+
+def q_hist(ledger=1e-4, steps=100, t=1.):
+    return dict(seed=[dict(ledger=ledger, steps=steps, t=t)],
+                inflow=[dict(ledger=ledger, t_since_sink=.5)])
+
+
+class Qualification(unittest.TestCase):
+    def test_qualified(self):
+        q = A.qualify_run(q_result(), q_hist(), dict(time=1.), q_state(), q_state(), 1.)
+        self.assertEqual(q["seed_reason"], "confirmed_support")
+        self.assertTrue(q["seed_qualifies"] and q["inflow"]["qualifies"])
+
+    def test_failed_ledger(self):
+        q = A.qualify_run(q_result(), q_hist(ledger=2e-2), dict(time=1.), q_state(), q_state(), 1.)
+        self.assertFalse(q["seed_qualifies"])
+        self.assertFalse(q["inflow"]["qualifies"])
+
+    def test_non_finite_and_crossing(self):
+        s, m = q_state()
+        bad = dict(s, T=np.array([1., 1., np.nan, 1., 1., 1., 1.]))
+        self.assertFalse(A.qualify_run(q_result(), q_hist(), dict(time=1.), (bad, m), q_state(), 1.)["seed_qualifies"])
+        crossed = dict(s, r=np.array([1., 1.2, 1.1, 1.3, 1.4, 1.5, 1.6]))
+        q = A.qualify_run(q_result(), q_hist(), dict(time=1.), (crossed, m), q_state(), 1.)
+        self.assertFalse(q["ordered"])
+        self.assertFalse(q["seed_qualifies"])
+
+    def test_deadlines_from_limits(self):
+        q = A.qualify_run(q_result(wall=172800.), q_hist(), None, None, q_state(), 1.)
+        self.assertEqual(q["seed_reason"], "deadline_wall")
+        q = A.qualify_run(q_result(N=3072, wall=172800.), q_hist(), None, None, q_state(), 1.)
+        self.assertIsNone(q["seed_reason"])           # 48 h is short of the 72 h limit at N = 3,072
+        q = A.qualify_run(q_result(), q_hist(t=3.), None, None, q_state(), 1.)
+        self.assertEqual(q["seed_reason"], "deadline_time")
+        q = A.qualify_run(q_result(), q_hist(steps=10_000_000), None, None, q_state(), 1.)
+        self.assertEqual(q["seed_reason"], "deadline_steps")
+
+
+def lab(p="x", reason="confirmed_support", qual=True, inflow=True):
+    q = dict(seed_reason=reason, seed_qualifies=qual)
+    if inflow is not None:
+        q["inflow"] = dict(qualifies=inflow)
+    return {p: q}
+
+
+class Labels(unittest.TestCase):
+    def test_failed_qualification_is_unlabelled(self):
+        L = A.rebuild_label("x", lab(qual=False), (0., 0.), {}, [], True)
+        self.assertEqual((L["label"], L["qualifiers"]), (None, ["unqualified: scored quantities not reported"]))
+        self.assertEqual(A.label_diff(L, dict(label="seed", qualifiers=[])), "contradicted")
+
+    def test_order_and_waiver(self):
+        L = A.rebuild_label("x", lab(), (.5, .05), {}, [], True)
+        self.assertEqual((L["label"], L["qualifiers"]), ("seed", ["waiver-dependent", "resolution checked on the subset only"]))
+        self.assertEqual(A.printed_label(L), "seed, waiver-dependent")
+        L = A.rebuild_label("x", lab(), (.5, .5), {}, [], True)
+        self.assertEqual((L["label"], L["qualifiers"]), ("model-limited", []))
+        L = A.rebuild_label("x", lab(reason="deadline_wall"), None, {}, [], False)
+        self.assertEqual((L["label"], L["qualifiers"]), ("no seed by deadline", ["censored at deadline_wall"]))
+
+    def test_resolution_and_inflow(self):
+        conv = dict(x=dict(evaluable=True, within=False))
+        L = A.rebuild_label("x", lab(), (0., 0.), conv, ["x"], True)
+        self.assertEqual(L["label"], "resolution-limited")
+        conv = dict(x=dict(evaluable=True, within=True, inflow=dict(within=False)))
+        L = A.rebuild_label("x", lab(), (0., 0.), conv, ["x"], False)
+        self.assertEqual(L["qualifiers"], ["supply end censored (lower bound)", "inflow not converged"])
+        L = A.rebuild_label("x", lab(inflow=False), (0., 0.), {}, [], True)
+        self.assertIn("inflow unqualified", L["qualifiers"])
+
+    def test_changed_qualifier_is_contradicted(self):
+        L = A.rebuild_label("x", lab(), (0., 0.), {}, [], True)
+        self.assertEqual(A.label_diff(L, dict(label="seed", qualifiers=["resolution checked on the subset only"])), "audited")
+        self.assertEqual(A.label_diff(L, dict(label="seed", qualifiers=["inflow not converged"])), "contradicted")
+        self.assertEqual(A.label_diff(L, dict(label="seed", qualifiers=["waiver-dependent",
+                                                                        "resolution checked on the subset only"])), "contradicted")
+
+    def test_pending_a4(self):
+        L = A.rebuild_label("x", lab(), None, {}, [], True)
+        self.assertEqual(A.label_diff(L, dict(label="seed", qualifiers=["waiver-dependent",
+                                                                        "resolution checked on the subset only"])), "pending A4")
+        self.assertEqual(A.label_diff(L, dict(label="seed", qualifiers=["inflow unqualified"])), "contradicted")
+
+    def test_convergence(self):
+        Q = {**lab("p"), **lab("p_3072")}
+        c = A.convergence_rebuild("p", Q, dict(p=(1., 1.), p_3072=(1.1, 1.3)), {})
+        self.assertTrue(c["evaluable"])
+        self.assertFalse(c["within"])
+
+
+class Precedence(unittest.TestCase):
+    def test_order(self):
+        comps = dict(a=A.part(True), b=A.part("not auditable", "x"), c=A.part(True, None))
+        self.assertEqual(A.summary_of(comps)["verdict"], "not auditable")
+        comps["d"] = A.part(False)
+        self.assertEqual(A.summary_of(comps)["verdict"], "contradicted")
+        q = A.summary_of(dict(a=A.part("audited with a qualifier", "why")))
+        self.assertEqual(q["qualifier"], "a: why")
+        self.assertEqual(A.vq(True, "why"), dict(verdict="audited with a qualifier", qualifier="why"))
+
+
+class A4Check(unittest.TestCase):
+    def setUp(self):
+        self.plan = dict(independence=dict(a4_helper=dict(dependencies={"m.py": "h"}, requires="scipy 1.18.1; numpy")))
+        self.results = dict(a=dict(seed_reason="confirmed_support",
+                                   seed=dict(model_limited_mass_fraction=.2, m20_rule=dict(model_limited_mass_fraction=0.))),
+                            b=dict(seed_reason="deadline_wall"))
+        run = dict(m19_fraction=.2, m20_fraction=0., m19_largest_share={}, m20_largest_share={}, rules_abc={})
+        self.a4 = dict(helper="m21 a4 v2: x", plan_sha256="P", dependencies={"m.py": "h"}, scipy="1.18.1", runs=dict(a=run))
+
+    def test_valid(self):
+        v = A.a4_validate(self.a4, self.plan, "P", self.results, {"m.py": "h"})
+        self.assertTrue(v["usable"], v)
+
+    def test_missing_recorded_value_is_not_a_match(self):
+        r = copy.deepcopy(self.results)
+        r["a"]["seed"]["m20_rule"] = None
+        v = A.a4_validate(self.a4, self.plan, "P", r, {"m.py": "h"})
+        self.assertFalse(v["usable"])
+        self.assertEqual(v["status"], "invalid")
+
+    def test_coverage_hash_and_version(self):
+        a4 = copy.deepcopy(self.a4)
+        a4["runs"] = {}
+        self.assertFalse(A.a4_validate(a4, self.plan, "P", self.results, {"m.py": "h"})["usable"])
+        self.assertFalse(A.a4_validate(self.a4, self.plan, "Q", self.results, {"m.py": "h"})["usable"])
+        self.assertFalse(A.a4_validate(self.a4, self.plan, "P", self.results, {"m.py": "other"})["usable"])
+        a4 = dict(self.a4, scipy="1.17.0")
+        self.assertFalse(A.a4_validate(a4, self.plan, "P", self.results, {"m.py": "h"})["usable"])
+
+    def test_first_helper_output_is_superseded(self):
+        a4 = copy.deepcopy(self.a4)
+        del a4["helper"]
+        for v in a4["runs"].values():
+            del v["m19_largest_share"]
+        v = A.a4_validate(a4, self.plan, "P", self.results, {"m.py": "h"})
+        self.assertEqual((v["status"], v["usable"]), ("superseded", False))
+
+
+class A4Rules(unittest.TestCase):
+    """The helper's range tests and waiver, written from the plan text (no SciPy needed)."""
+    def setUp(self):
+        from experiments.m21 import audit_opacity as O
+        self.O = O
+
+    def test_ranges_and_waiver(self):
+        O = self.O
+        self.assertEqual(O.out_of_range(5000., "m19"), [])
+        self.assertEqual(O.out_of_range(10080., "m19"), ["cia"])
+        self.assertEqual(O.out_of_range(10081., "m19"), ["hm_ff", "cia"])
+        self.assertEqual(O.out_of_range(10081., "m20"), ["cia"])
+        self.assertEqual(O.out_of_range(1000., "m20"), ["hm_ff"])          # the waiver covers only the hot side
+        self.assertEqual(O.out_of_range(300., "m19"), ["hm_ff", "cia"])
+        self.assertEqual(O.out_of_range(7000., "m19"), [])
+
+    def test_limitations_with_stub_fits(self):
+        O = self.O
+        n = 4
+        s = {f: np.ones(n) for f in ("xa", "x2", "xp", "xm", "y1", "y2")}
+        s["xe"] = np.full(n, 1e-4)
+        s["T"] = np.array([5000., 20000., 20000., 300.])
+        meta = dict(k=0, hm_ff_scale=1., physics=dict(cia_rosseland_scale=1.))
+        shares = {5000.: dict(hm_ff=.5, cia=.5), 20000.: dict(hm_ff=.3, cia=.005), 300.: dict(hm_ff=.001, cia=.2)}
+
+        class Fits:
+            @staticmethod
+            def means(nj, Tj, c, **kw):
+                return dict(share_P=shares[Tj], share_R={})
+        old = O.shell_inputs
+        O.shell_inputs = lambda *a: (0, np.full(n, 1e4), np.array([1., 1., .001, 1.]))
+        try:
+            why, big, ext = O.limitations(s, meta, range(n), Fits, None)
+        finally:
+            O.shell_inputs = old
+        self.assertEqual(why["m19"], [[], ["d:hm_ff"], [], ["d:cia"]])     # shell 2 is optically thin
+        self.assertEqual(why["m20"], [[], [], [], ["d:cia"]])
+        self.assertEqual(big["m19"]["hm_ff"][:2], (.3, 1))
+        self.assertEqual(big["m20"]["cia"][:2], (.2, 3))
+        self.assertEqual(big["m20"]["hm_ff"][:2], (.001, 3))           # cold-side H- free-free still counts
+        self.assertEqual(ext["max_T"], 20000.)
 
 
 class Rounding(unittest.TestCase):

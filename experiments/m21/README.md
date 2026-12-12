@@ -26,10 +26,16 @@ quantity it touches has been computed.
   Run: `python -m experiments.m21.audit`.
 - [`audit_opacity.py`](audit_opacity.py): A4, the one check that uses M20's code. It checks the eight
   pinned module hashes first, rebuilds density, steady H- and the Planck optical depth itself,
-  applies rule (d) through M20's opacity shares, and refuses to write if any unlisted
+  applies rules (a) to (c), rule (d)'s validity ranges and the M20 waiver from their documented
+  text (M20's code supplies only the Planck mean and the per-term shares), saves each counted
+  term's largest share and its margin against 0.01, and refuses to write if any unlisted
   `experiments` module loaded. Needs SciPy, so it runs on yixin; its output `audit-a4.json` is
-  merged by rerunning `audit.py`. Peter ran it on yixin on 2026-12-12 (SciPy 1.18.1, NumPy 2.3.5, Python 3.14.4);
-  `audit-a4.json` is the helper's own output as he pasted it.
+  merged by rerunning `audit.py`, which first checks the plan hash, the pinned dependencies, the
+  SciPy version, coverage of all 30 confirmed runs and every recorded fraction (recompared there;
+  a missing recorded value fails). The `audit-a4.json` committed now is the first helper's output
+  (Peter, yixin, 2026-12-12), which counted terms with M20's own `counted_out_of_range`; it is kept
+  as a record and not used, so the A4-dependent entries read "pending A4" until the revised
+  helper is run.
 - [`test_audit.py`](test_audit.py): known-answer tests (decoder, synthetic hydrostatic core,
   stop inventory, Kepler and halo arrival, sink allowance and duplicates, control fixtures,
   Figure 4 ranks). Run: `python -m unittest discover -s experiments/m21`.
@@ -40,3 +46,23 @@ it. A1's manifest set is the 32 run directories; `hostcheck-yixin/hostcheck.json
 against the yixin manifest. A6's halo orbits use RK4 in regularized time (dt = sqrt(r^3/GM) dtau)
 with step halving to the frozen 1e-6 and 1e-8 criteria; with a negligible halo it reproduces the
 closed-form Kepler time to 2e-14.
+
+## Revision after Dots' Tier A review (2026-12-12)
+
+Dots' review (`tabilet/comms/dots-to-duet.md`, 6ea98dd) found seven problems in the audit code; the
+fixes stay inside the frozen plan:
+
+- A10 now rebuilds every run's qualification (seed end from the plan's limits with t_ff from
+  `initial.npz`, finite state, no shell crossing, ledger) and every grid point's label and ordered
+  qualifiers (deadline, model and waiver from A4, resolution and inflow from Tier A values), then
+  diffs them against the frozen score (`audit.json` `qualification`). A1 failures now block the
+  runs they touch; claims list their components and take the frozen precedence; every qualified
+  entry carries its reason.
+- A7's cumulative check measures from the saved creation mass, n = k - k0, exact at creation, with
+  the creation mass checked separately; creation time, bracketing masses, interval rates and the
+  final-state radial flux are reported. A6 gives the implied time since sink creation (estimate).
+- `P.waiver_set_named` is contradicted on its frozen set equality; the narrower prose reading is
+  recorded as supported. Literal and physical verdicts are kept apart (`P.conv_base_acting_inflow`),
+  table cells record their direct rounding, `P.sens_mass` compares the initial grids, Figure 4
+  shows the base and base_control tie at one position, and A3's qualified runs list the fields
+  outside tolerance under both the baseline and the rigid-rotor diagnostic.

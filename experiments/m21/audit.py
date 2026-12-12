@@ -297,7 +297,7 @@ def code_identities(keys):
 def a1_runs(results, plan20, plan_sha):
     grid, conv, sens = expected_runs(plan20)
     names = set(results)
-    out = dict(expected=len(grid)+len(conv)+len(sens), present=len(names), problems=[])
+    out = dict(expected=len(grid)+len(conv)+len(sens), present=len(names), problems=[], run_problems={})
     exp = set(grid+conv+sens)
     if names != exp:
         out["problems"].append(f"run set differs: missing {sorted(exp-names)}, extra {sorted(names-exp)}")
@@ -326,6 +326,10 @@ def a1_runs(results, plan20, plan_sha):
         for c in crossings:
             if c.get("amendment") != 4 or not 1 <= c.get("resume", 0) <= r.get("resumes", 0) or tag != "current":
                 out["problems"].append(f"{name}: code crossing {c} inconsistent with resumes {r.get('resumes')}")
+    for p in out["problems"]:
+        run = p.split(":", 1)[0]
+        if run in names:
+            out["run_problems"].setdefault(run, []).append(p)
     out["code_identity"] = ids
     out["crossed"] = sorted(n for n, r in results.items() if r.get("code_crossings"))
     out["ok"] = not out["problems"]
@@ -500,9 +504,19 @@ def a3_run(name, s, meta, tracker):
         verdict = "audited"
     else:
         verdict = "audited with a qualifier"
+    outside = sorted(k for k, x in repro.items() if not x["within"])
+    rotor_outside = sorted(k for k, x in rotor.items() if not x["within"])
+    note = None
+    if verdict == "audited with a qualifier":
+        note = (f"same support decision, reproduction outside tolerance for {outside}; with the h2_cv = 1 diagnostic "
+                f"(a fully excited rigid rotor, k per H2 molecule, not the temperature-dependent H2 heat capacity) "
+                f"outside for {rotor_outside}")
     return dict(run=name, decision=decision, requirements=req, recorded_decision=recorded_decision,
-                reproduction_passed=reproduced, reproduction=repro,
-                max_x2_to_twice_rim=x2max, h2_rotor_diagnostic=rotor, halo=halo is not None, verdict=verdict)
+                reproduction_passed=reproduced, reproduction=repro, outside_tolerance=outside,
+                max_x2_to_twice_rim=x2max, h2_rotor_diagnostic=rotor, h2_rotor_outside_tolerance=rotor_outside,
+                h2_rotor_is="a fully excited rigid rotor (k per H2 molecule), a limiting case, not the "
+                            "temperature-dependent H2 heat capacity",
+                halo=halo is not None, verdict=verdict, qualifier=note)
 
 
 # --- A5 stop inventory and binding --------------------------------------------------------
@@ -731,14 +745,20 @@ def allowance(n, S):
 
 
 def sink_checks(rows, dm, creation):
-    """Per-interval and cumulative sink-mass checks against fsum references."""
+    """Plan A7. The creation record against the first inflow row, and separately the creation mass
+    against the fsum of the creation shells. Per interval: the saved ending mass against
+    fsum([starting mass] + newly absorbed shells), n = shells absorbed. Cumulative: each saved mass
+    against fsum([creation mass] + every shell absorbed since creation), n = k - k0, which must be
+    exact when n = 0. The allowance is (gamma_n + 4u) S."""
     probs = []
     k0 = creation["shells"]
     m0 = creation["sink_mass"]
     cre = math.fsum(dm[:k0].tolist())
-    if abs(m0-cre) > allowance(k0, cre):
+    creation_check = dict(saved=m0, fsum_of_creation_shells=cre, n=k0, difference=abs(m0-cre),
+                          allowance=allowance(k0, cre), within=abs(m0-cre) <= allowance(k0, cre))
+    if not creation_check["within"]:
         probs.append(("creation", m0, cre))
-    if rows[0]["k"] != k0 or rows[0]["sink_mass"] != m0 or rows[0]["t_since_sink"] != 0.:
+    if rows[0]["k"] != k0 or rows[0]["sink_mass"] != m0 or rows[0]["t_since_sink"] != 0. or rows[0]["t"] != creation["t"]:
         probs.append(("first row", rows[0]["k"], k0))
     worst_interval = worst_cum = 0.
     for a, b in zip(rows[:-1], rows[1:]):
@@ -753,13 +773,50 @@ def sink_checks(rows, dm, creation):
             probs.append(("interval", b["steps"], d, tol))
         worst_interval = max(worst_interval, d/tol if tol else (0. if d == 0 else math.inf))
     for b in rows:
-        S = math.fsum(dm[:b["k"]].tolist())
+        n = b["k"]-k0
+        S = math.fsum([m0]+dm[k0:b["k"]].tolist())
         d = abs(b["sink_mass"]-S)
-        tol = allowance(b["k"], S)
+        tol = allowance(n, S)
         if d > tol:
             probs.append(("cumulative", b["steps"], d, tol))
         worst_cum = max(worst_cum, d/tol if tol else (0. if d == 0 else math.inf))
-    return probs, worst_interval, worst_cum
+    return probs, worst_interval, worst_cum, creation_check
+
+
+def interval_rates(rows):
+    """Interval mean sink-gain rates (g/s) between saved rows, kept apart from the saved radial mdot."""
+    rates = [(b["sink_mass"]-a["sink_mass"])/(b["t_since_sink"]-a["t_since_sink"])
+             for a, b in zip(rows[:-1], rows[1:]) if b["t_since_sink"] > a["t_since_sink"]]
+    return dict(intervals=len(rates), max_g_s=max(rates) if rates else None, min_g_s=min(rates) if rates else None)
+
+
+def radial_flux(r, v, dm, k, radii):
+    """M17's B1 radial rate, -4 pi r^2 rho v on interior active edges, linear in log r; null outside."""
+    e = np.arange(k+1, dm.size)
+    out = {}
+    if e.size == 0:
+        return {R: None for R in radii}
+    rho = np.zeros(dm.size)
+    rho[k:] = density(r[k:], dm[k:])
+    rho_e = .5*(rho[e-1]+rho[e])
+    mdot = -4*math.pi*r[e]**2*rho_e*v[e]
+    lr = np.log(r[e])
+    for R in radii:
+        x = math.log(R)
+        out[R] = float(np.interp(x, lr, mdot)) if lr[0] <= x <= lr[-1] else None
+    return out
+
+
+def flux_check(row, state, k):
+    """Compare a row's saved mdot with the radial rate recomputed from a full state at the same time."""
+    radii = {key: float(key) for key in row["mdot"]}
+    got = radial_flux(state["r"], state["v"], state["dm"], k, list(radii.values()))
+    res = {}
+    for key, R in radii.items():
+        a, b = got[R], row["mdot"][key]
+        res[key] = dict(recomputed=a, saved=b,
+                        agrees=(a is None and b is None) or (a is not None and b is not None and close(a, b, "rate")))
+    return dict(radii=res, agrees=all(x["agrees"] for x in res.values()))
 
 
 def interpolate(rows, t):
@@ -774,18 +831,32 @@ def interpolate(rows, t):
     return a["sink_mass"]+w*(b["sink_mass"]-a["sink_mass"]), (a["t_since_sink"], b["t_since_sink"])
 
 
-def a7_phase(name, r, hist, s_final, score_run):
+def a7_phase(name, r, hist, s_final, score_run, s_seed=None):
     rows, bad = dedupe(hist["inflow"])
     dm = s_final["dm"]
-    probs, wi, wc = sink_checks(rows, dm, r["inflow"]["creation"])
+    cr = r["inflow"]["creation"]
+    probs, wi, wc, cc = sink_checks(rows, dm, cr)
     v = dict(run=name, rows=len(hist["inflow"]), collapsed=len(hist["inflow"])-len(rows),
              differing_duplicates=[list(map(str, b)) for b in bad], problems=[list(map(str, p)) for p in probs],
-             worst_interval_ratio=wi, worst_cumulative_ratio=wc, at_yr={})
+             worst_interval_ratio=wi, worst_cumulative_ratio=wc, creation_mass_check=cc,
+             creation_time=dict(saved=cr["t"], first_row=rows[0]["t"], support_time=r["seed"]["support_time_s"],
+                                equal=cr["t"] == rows[0]["t"] == r["seed"]["support_time_s"]),
+             interval_rates=interval_rates(rows), at_yr={})
+    if not v["creation_time"]["equal"]:
+        probs.append(("creation time",))
+    # radial rates only where a full state matches a saved row: the final state at the last row. The seed
+    # state is not the creation row's state (its recomputed rates differ by about 1e-7 relative), so the
+    # creation row's rates are not compared
+    v["radial_flux"] = dict(final=flux_check(rows[-1], s_final, int(rows[-1]["k"])),
+                            other_rows="no matching full state saved")
     rec = (score_run or {}).get("inflow", {}).get("sink_mass_at_yr", {})
     for yr in (10, 100, 1000):
         m, br = interpolate(rows, yr*YEAR)
         recorded = rec.get(str(yr))
         entry = dict(msun=None if m is None else m/MSUN, bracket_s=br)
+        if br is not None:
+            ms = {x["t_since_sink"]: x["sink_mass"]/MSUN for x in rows if x["t_since_sink"] in br}
+            entry["bracket_msun"] = [ms[br[0]], ms[br[1]]]
         if recorded is not None and m is not None:
             entry["recorded_msun"] = recorded
             entry["matches_record"] = close(m, recorded*MSUN, "mass")
@@ -795,6 +866,7 @@ def a7_phase(name, r, hist, s_final, score_run):
     v["final_sink_msun"] = rows[-1]["sink_mass"]/MSUN
     v["final_sink_matches"] = close(rows[-1]["sink_mass"], r["inflow"]["sink_mass_msun"]*MSUN, "mass") and \
         close(rows[-1]["sink_mass"], float(s_final["meta_sink"]), "mass")
+    v["problems"] = [list(map(str, p)) for p in probs]
     v["ok"] = not probs and not bad and v["supply_end_matches"] and v["final_sink_matches"] and \
         all(e.get("matches_record", True) for e in v["at_yr"].values())
     return v, rows
@@ -892,7 +964,15 @@ def figure4(entries):
     for pos, n in enumerate(order, 1):
         ranked[n]["point_rank"] = pos
     ties = [[a, b] for a in names for b in names if a < b and ranked[a]["rate_msun_per_yr"] == ranked[b]["rate_msun_per_yr"]]
-    return dict(ranked=ranked, non_crossers=non, exact_ties=ties, control_marked="base_control")
+    # an exact tie shares one position for display; point_rank alone would separate the pair by sort order
+    for a, b in ties:
+        shared = min(ranked[a]["point_rank"], ranked[b]["point_rank"])
+        ranked[a]["display_rank"] = ranked[b]["display_rank"] = f"{shared}= (tie)"
+        ranked[a]["tied_with"], ranked[b]["tied_with"] = b, a
+    for n in names:
+        ranked[n].setdefault("display_rank", str(ranked[n]["point_rank"]))
+    return dict(ranked=ranked, non_crossers=non, exact_ties=ties, control_marked="base_control",
+                display_note="Figure 4 shows each exact tie at one shared position (base and base_control)")
 
 
 # --- driver -----------------------------------------------------------------------------
@@ -923,8 +1003,16 @@ def audit(a4_path=None):
     a1, bad_files = a1_integrity(plan21)
     results, hists, trackers, seeds, finals = load_all()
     out["A1"] = dict(files=a1, runs=a1_runs(results, plan20, plan_sha))
-    blocked = {p.split(os.sep)[0] for p in bad_files}
+    # A1 blocks every physical verdict that depends on a failed file or run: a bad file hash, a run whose
+    # identity, spec, plan hash or code identity fails, and every run if the manifest set or a pinned
+    # input fails
+    blocked = {p.split(os.sep)[0] for p in bad_files} | set(out["A1"]["runs"]["run_problems"])
+    global_block = bool(a1["missing"] or a1["extra"] or not all(a1["pinned_inputs_match"].values())
+                        or a1["host_manifest_disagreements"])
+    if global_block:
+        blocked |= set(results)
     out["blocked_runs"] = sorted(blocked)
+    out["A1"]["blocks_all"] = global_block
     out["A2"], out["A3"], out["A5"], out["A6"], out["A7"], out["A8"] = {}, {}, {}, {}, {}, {}
     inflow_rows = {}
     for name, r in results.items():
@@ -940,15 +1028,70 @@ def audit(a4_path=None):
             fs = dict(fs, meta_sink=fm["sink_mass"])
             out["A5"][name] = a5_phase(name, fs, fm, r, hists[name])
             out["A6"][name] = a6_phase(name, fs, fm)
-            out["A7"][name], inflow_rows[name] = a7_phase(name, r, hists[name], fs, score["runs"].get(name))
+            out["A7"][name], inflow_rows[name] = a7_phase(name, r, hists[name], fs, score["runs"].get(name), s)
+            if out["A6"][name].get("travel_s") is not None:
+                # estimate only: the time since sink creation the arrival would imply
+                out["A6"][name]["since_creation_s"] = out["A7"][name]["supply_end_s"]+out["A6"][name]["travel_s"]
     out["A9"] = a9_control(results["base"], results["base_control"], hists["base"], hists["base_control"])
     grid, conv, sens = expected_runs(plan20)
     seeded = [g for g in grid if g in inflow_rows]
     out["figure4"] = figure4({g: inflow_rows[g] for g in seeded})
     out["A4"] = load_json(a4_path) if a4_path and os.path.exists(a4_path) else "pending: run experiments/m21/audit_opacity.py on a host with SciPy 1.18.1"
+    deps = plan21["independence"]["a4_helper"]["dependencies"]
+    deps_now = {d: sha256(os.path.join(ROOT, d)) if os.path.exists(os.path.join(ROOT, d)) else None for d in deps}
+    out["A4_check"] = a4_validate(out["A4"], plan21, out["plan_sha256"], results, deps_now)
+    if out["A4_check"]["usable"]:
+        out["A4_check"]["largest_shares"] = a4_share_summary(out["A4"])
+    out["qualification"] = qualification(out, results, hists, trackers, seeds, finals, score, plan20, grid, blocked)
     out["convergence"] = convergence(out, score)
     out["A10"] = evaluate(out, results, plan21, os.path.join(HERE, "claims.json"))
     return out
+
+
+def qualification(out, results, hists, trackers, seeds, finals, score, plan20, grid, blocked):
+    """Rebuild every run's qualification and every grid point's label from raw values, then diff them
+    against the frozen score. Runs blocked by A1 are not rebuilt."""
+    Q, runs = {}, {}
+    for name, r in results.items():
+        if name in blocked:
+            continue
+        z = np.load(os.path.join(RUNS, name, "initial.npz"), allow_pickle=False)
+        Q[name] = qualify_run(r, hists[name], trackers[name]["first_confirmed"], seeds.get(name), finals.get(name),
+                              free_fall_time(z["r"], z["dm"]))
+        f = score["runs"].get(name, {})
+        d = dict(seed_reason=Q[name]["seed_reason"] == r["seed_reason"] == f.get("seed_reason"),
+                 seed_qualifies=Q[name]["seed_qualifies"] == r["seed_qualifies"] == f.get("seed_qualifies"))
+        if "inflow" in Q[name]:
+            d["inflow_qualifies"] = Q[name]["inflow"]["qualifies"] == r["inflow"]["qualifies"] == (f.get("inflow") or {}).get("qualifies")
+        runs[name] = dict(Q[name], agrees_with_saved_and_score=d)
+    seeds_mr = {n: (out["A2"][n]["mass_msun"], out["A2"][n]["radius_cm"]) for n in Q if out["A2"].get(n, {}).get("mass_msun")}
+    ended = {n: bool(out["A5"][n]["P1"] or out["A5"][n]["P2"]) for n in out["A5"]}
+    inflow = {n: dict({t: out["A7"][n]["at_yr"][t]["msun"] for t in SINK_YEARS},
+                      supply_end_s=out["A7"][n]["supply_end_s"] if ended.get(n) else None) for n in out["A7"]}
+    conv_points = plan20["convergence_subset"]["points"]
+    conv = {p: convergence_rebuild(p, Q, seeds_mr, inflow) for p in conv_points
+            if p in Q and p+"_3072" in Q}
+    a4ok = out["A4_check"]["usable"]
+    labels = {}
+    for p in grid:
+        need = [p] + ([p+"_3072"] if p in conv_points else [])
+        if any(n in blocked for n in need):
+            labels[p] = dict(verdict="not auditable", note="blocked by A1")
+            continue
+        frac = None
+        if a4ok and Q[p]["seed_reason"] == "confirmed_support":
+            v = out["A4"]["runs"][p]
+            frac = (v["m19_fraction"], v["m20_fraction"])
+        mine = rebuild_label(p, Q, frac, conv, conv_points, ended.get(p, False))
+        frozen = score["points"][p]
+        labels[p] = dict(mine, frozen=dict(label=frozen["label"], qualifiers=frozen["qualifiers"]),
+                         verdict=label_diff(mine, frozen),
+                         condition=TRACKER_CONDITION if mine["label"] in ("seed", "model-limited", "resolution-limited") else None)
+    from collections import Counter
+    return dict(runs=runs, convergence=conv, labels=labels,
+                summary=dict(runs_rebuilt=len(Q),
+                             run_disagreements=sorted(n for n, v in runs.items() if not all(v["agrees_with_saved_and_score"].values())),
+                             label_verdicts=dict(Counter(v["verdict"] for v in labels.values()))))
 
 
 def convergence(out, score):
@@ -983,6 +1126,227 @@ def convergence(out, score):
             e["supply_end"] = [x, y, abs(y-x)/x]
         res[p] = e
     return res
+
+
+# --- independent qualification and label rebuild ---------------------------------------------
+# M20's frozen rules, written out from sweep-plan.json's text (phases.seed, phases.inflow,
+# labels.qualification, labels.model_limited, labels.order, convergence_subset) rather than taken from
+# the scorer or relabel.py: A10 rebuilds qualification, the ordered labels, the waiver flag and the
+# inflow qualifiers from raw values and only then compares them with the frozen score.
+SEED_DEADLINE_TFF = 3.             # model time, in the cloud's own gas-only initial free-fall time
+MAX_STEPS = 10_000_000             # seed and inflow phases
+SEED_WALL_S = 48*3600              # 72 h at N = 3,072
+SEED_WALL_S_3072 = 72*3600
+INFLOW_DEADLINE_TFF = 3.           # after sink creation
+INFLOW_WALL_S = 24*3600
+LEDGER_LIMIT = 1e-2
+MODEL_LIMITED = .1
+CONVERGENCE_TOL = .2
+DEADLINES = ("deadline_time", "deadline_steps", "deadline_wall")
+STATE_FIELDS = ("r", "v", "T", "x2", "xe", "y1", "y2")
+SINK_YEARS = ("10", "100", "1000")
+TRACKER_CONDITION = "conditional on the tracker's chosen shells, edges and time (C1a); C1b is not auditable"
+
+
+def free_fall_time(r0, dm0):
+    """Gas-only initial free-fall time of the cloud, from the initial grid."""
+    M = math.fsum(np.asarray(dm0).tolist())
+    rho = M/(4*math.pi/3*float(r0[-1])**3)
+    return math.sqrt(3*math.pi/(32*G*rho))
+
+
+def state_checks(s, k):
+    """Finite state from the first active shell on, and no shell crossing (radii strictly increasing)."""
+    finite = bool(all(np.isfinite(np.asarray(s[f])[k:]).all() for f in STATE_FIELDS))
+    ordered = bool(np.all(np.diff(np.asarray(s["r"])[k:]) > 0))
+    return finite, ordered
+
+
+def qualify_run(r, hist, first_confirmed, seed, final, t_ff):
+    """One run's seed end and qualification, and its inflow qualification, from raw values.
+    seed and final are (state, meta) or None; t_ff comes from the initial grid."""
+    rows = hist["seed"]
+    last = rows[-1]
+    N = int(r["spec"]["N"])
+    lim = dict(t_ff_s=t_ff, deadline_s=SEED_DEADLINE_TFF*t_ff, max_steps=MAX_STEPS,
+               wall_s=SEED_WALL_S_3072 if N == 3072 else SEED_WALL_S)
+    if first_confirmed is not None:
+        reason = "confirmed_support"
+    elif last["steps"] >= MAX_STEPS:
+        reason = "deadline_steps"
+    elif last["t"] >= lim["deadline_s"]:
+        reason = "deadline_time"
+    elif r["seed_wall_s"] >= lim["wall_s"]:
+        reason = "deadline_wall"
+    else:
+        reason = None
+    st = seed if first_confirmed is not None else final
+    finite, ordered = state_checks(st[0], int(st[1]["k"])) if st is not None else (None, None)
+    ledger = max(x["ledger"] for x in rows)
+    q = None if finite is None else bool(reason is not None and finite and ordered and ledger <= LEDGER_LIMIT)
+    out = dict(seed_reason=reason, finite=finite, ordered=ordered, seed_ledger_max=ledger, seed_qualifies=q,
+               limits=lim,
+               stored_limits_match=dict(t_ff=close(r["t_ff_s"], t_ff, "time"),
+                                        deadline=close(r["deadline_s"], lim["deadline_s"], "time"),
+                                        seed_wall=r["seed_wall_limit_s"] == lim["wall_s"]),
+               evidence=dict(last_seed_t_over_deadline=last["t"]/lim["deadline_s"], last_seed_steps=last["steps"],
+                             seed_wall_over_limit=r["seed_wall_s"]/lim["wall_s"]))
+    irows = hist.get("inflow") or []
+    if first_confirmed is not None and irows and final is not None:
+        fin, ford = state_checks(final[0], int(final[1]["k"]))
+        il = max(max(x["ledger"] for x in irows), ledger)
+        lastrow = irows[-1]
+        out["inflow"] = dict(finite=fin, ordered=ford, ledger_max=il, qualifies=bool(fin and ford and il <= LEDGER_LIMIT),
+                             stored_wall_matches=r["inflow_wall_limit_s"] == INFLOW_WALL_S,
+                             evidence=dict(t_since_sink_over_deadline=lastrow["t_since_sink"]/(INFLOW_DEADLINE_TFF*t_ff),
+                                           steps=r["inflow"]["steps"], wall_over_limit=r["inflow"]["wall_s"]/INFLOW_WALL_S,
+                                           recorded_reason=r["inflow"]["reason"]))
+    return out
+
+
+def seeded_q(q):
+    return q is not None and q["seed_qualifies"] and q["seed_reason"] == "confirmed_support"
+
+
+def convergence_rebuild(p, Q, seeds, inflow):
+    """The frozen convergence rule for one subset point: 3,072 vs 2,048 seed mass and radius within 0.2,
+    and the inflow comparison (sink mass at 10, 100, 1,000 yr and supply end) when both inflows qualify."""
+    hi = p+"_3072"
+    c = dict(evaluable=seeded_q(Q.get(p)) and seeded_q(Q.get(hi)))
+    if c["evaluable"]:
+        (m0, r0), (m1, r1) = seeds[p], seeds[hi]
+        c.update(mass=abs(m1-m0)/m0, radius=abs(r1-r0)/r0)
+        c["within"] = c["mass"] <= CONVERGENCE_TOL and c["radius"] <= CONVERGENCE_TOL
+    a, b = (Q.get(p) or {}).get("inflow"), (Q.get(hi) or {}).get("inflow")
+    if a and b and a["qualifies"] and b["qualifies"] and p in inflow and hi in inflow:
+        x, y = inflow[p], inflow[hi]
+        vals = {f"sink_mass_{t}yr": None if x[t] in (None, 0) or y[t] is None else abs(y[t]-x[t])/x[t] for t in SINK_YEARS}
+        se0, se1 = x["supply_end_s"], y["supply_end_s"]
+        vals["supply_end"] = None if se0 is None or se1 is None else abs(se1-se0)/se0
+        got = [v for v in vals.values() if v is not None]
+        vals["within"] = bool(got) and all(v <= CONVERGENCE_TOL for v in got)
+        c["inflow"] = vals
+    return c
+
+
+def rebuild_label(p, Q, frac, conv, conv_points, supply_ended):
+    """The frozen label order for one point: unqualified, deadline, model-limited (with the waiver flag
+    first), resolution-limited on the subset, then seed with its qualifiers. frac is (m19, m20) or None
+    while A4 is pending; then the model and waiver steps are left open ("pending A4") and the rest is
+    rebuilt on the assumption that the M20 fraction is <= 0.1."""
+    q, quals = Q.get(p), []
+    comp = {}
+    if q is None or not q["seed_qualifies"]:
+        return dict(label=None, qualifiers=["unqualified: scored quantities not reported"], components=comp)
+    if q["seed_reason"] in DEADLINES:
+        return dict(label="no seed by deadline", qualifiers=["censored at "+q["seed_reason"]], components=comp)
+    if frac is None:
+        comp["model"] = comp["waiver"] = "pending A4"
+    else:
+        m19, m20 = frac
+        if m19 > MODEL_LIMITED and m20 <= MODEL_LIMITED:
+            quals.append("waiver-dependent")
+        if m20 > MODEL_LIMITED:
+            return dict(label="model-limited", qualifiers=quals, components=comp)
+    c = conv.get(p)
+    if p in conv_points:
+        if not c["evaluable"]:
+            quals.append("convergence not evaluable")
+        elif not c["within"]:
+            return dict(label="resolution-limited", qualifiers=quals, components=comp)
+    else:
+        quals.append("resolution checked on the subset only")
+    inf = q.get("inflow")
+    if inf is None or not inf["qualifies"]:
+        quals.append("inflow unqualified")
+    elif not supply_ended:
+        quals.append("supply end censored (lower bound)")
+    if c is not None and c.get("inflow") is not None and not c["inflow"]["within"]:
+        quals.append("inflow not converged")
+    return dict(label="seed", qualifiers=quals, components=comp)
+
+
+def label_diff(mine, frozen):
+    """Compare a rebuilt label with the frozen score's. With A4 pending, the waiver flag is set aside and
+    a frozen 'model-limited' cannot be judged."""
+    pending = mine["components"].get("model") == "pending A4"
+    fq = list(frozen["qualifiers"])
+    if pending:
+        if frozen["label"] == "model-limited":
+            return "pending A4"
+        fq = [x for x in fq if x != "waiver-dependent"]
+    same = mine["label"] == frozen["label"] and mine["qualifiers"] == fq
+    if not same:
+        return "contradicted"
+    return "pending A4" if pending else "audited"
+
+
+def printed_label(mine):
+    if mine["label"] == "seed" and "waiver-dependent" in mine["qualifiers"]:
+        return "seed, waiver-dependent"
+    return mine["label"]
+
+
+# --- A4 output check at merge ----------------------------------------------------------------
+A4_FIELDS = ("m19_fraction", "m20_fraction", "m19_largest_share", "m20_largest_share", "rules_abc")
+
+
+def a4_validate(a4, plan21, plan_sha, results, deps_now):
+    """Check the helper's output before any of it is used: plan hash, pinned dependencies, SciPy version,
+    every confirmed run present, the required fields, and each recorded fraction recompared here against
+    result.json (the helper's own match flags are not trusted). A missing recorded value is a failure."""
+    if not isinstance(a4, dict):
+        return dict(status="pending", usable=False, problems=["no A4 output"])
+    probs = []
+    helper = plan21["independence"]["a4_helper"]
+    want_scipy = helper["requires"].split()[1].rstrip(";")
+    if a4.get("plan_sha256") != plan_sha:
+        probs.append("plan hash")
+    if a4.get("dependencies") != helper["dependencies"]:
+        probs.append("dependency list or hashes")
+    if any(deps_now.get(p) != h for p, h in helper["dependencies"].items()):
+        probs.append("a pinned dependency differs in this checkout")
+    if a4.get("scipy") != want_scipy:
+        probs.append(f"SciPy {a4.get('scipy')}, plan names {want_scipy}")
+    confirmed = sorted(n for n, r in results.items() if r["seed_reason"] == "confirmed_support")
+    runs = a4.get("runs") or {}
+    if sorted(runs) != confirmed:
+        probs.append(f"run coverage: missing {sorted(set(confirmed)-set(runs))}, extra {sorted(set(runs)-set(confirmed))}")
+    fraction_problems, missing_fields = [], {}
+    for n in confirmed:
+        v = runs.get(n) or {}
+        seed = results[n]["seed"]
+        rec = dict(m19_fraction=seed.get("model_limited_mass_fraction"),
+                   m20_fraction=(seed.get("m20_rule") or {}).get("model_limited_mass_fraction"))
+        for key, x in rec.items():
+            got = v.get(key)
+            if x is None or got is None or not close(got, x, "dimensionless"):
+                fraction_problems.append(f"{n}: {key} {got} vs recorded {x}")
+        miss = [f for f in A4_FIELDS if f not in v]
+        if miss:
+            missing_fields[n] = miss
+    probs += fraction_problems
+    independent = not missing_fields and str(a4.get("helper", "")).startswith("m21 a4 v2")
+    usable = not probs and independent
+    status = "valid" if usable else "invalid" if probs else "superseded"
+    note = None
+    if not probs and not independent:
+        note = ("this output comes from the first helper, which counted out-of-range terms with M20's own "
+                "counted_out_of_range and saved no share margins; it is kept as a record and not used")
+    return dict(status=status, usable=usable, problems=probs, missing_fields=missing_fields, note=note)
+
+
+def a4_share_summary(a4):
+    """Each term's largest share against its 0.01 trigger, per rule, across the seeds."""
+    out = {}
+    for rule in ("m19", "m20"):
+        terms = {}
+        for n, v in a4["runs"].items():
+            for t, x in v[f"{rule}_largest_share"].items():
+                if t not in terms or x["share"] > terms[t]["share"]:
+                    terms[t] = dict(x, run=n)
+        out[rule] = terms
+    return out
 
 
 # --- A10 claim comparison ---------------------------------------------------------------
@@ -1024,6 +1388,32 @@ def verdict(ok, qualifier=None):
     return "audited with a qualifier" if qualifier else "audited"
 
 
+def vq(ok, qualifier=None):
+    """A verdict that keeps its qualifier's text: an entry audited with a qualifier always says why."""
+    v = verdict(ok, qualifier)
+    return dict(verdict=v, qualifier=qualifier if v == "audited with a qualifier" else None)
+
+
+RANK = {"contradicted": 0, "not auditable": 1, "unavailable": 1, "pending A4": 2, "audited with a qualifier": 3,
+        "audited": 4, "expected null": 4}
+
+
+def summary_of(components, **extra):
+    """The frozen precedence over a claim's components (contradicted, then not auditable, then audited with
+    a qualifier, then audited; unavailable ranks with not auditable and pending A4 just after it). The
+    components are always listed."""
+    worst = min((c["verdict"] for c in components.values()), key=lambda v: RANK[v])
+    quals = [f"{k}: {c['note']}" for k, c in components.items() if c["verdict"] == "audited with a qualifier"]
+    return dict(verdict=worst, components=components, qualifier="; ".join(quals) if worst == "audited with a qualifier" else None,
+                **extra)
+
+
+def part(v, note=None):
+    if isinstance(v, bool) or v is None:
+        v = verdict(v)
+    return dict(verdict=v, note=note)
+
+
 def ctx_build(out, results, plan21):
     """Gather the raw values A10 compares, all from Tier A's own recomputation."""
     plan20 = A.load_json(os.path.join(A.M20, "sweep-plan.json"))
@@ -1041,7 +1431,8 @@ def ctx_build(out, results, plan21):
     for n in results:
         host.setdefault(n, "cloud")
     return dict(plan20=plan20, grid=grid, conv=conv, sens=sens, seeded=seeded, hists=hists, host=host,
-                a2=a2, a5=a5, a7=a7, results=results)
+                a2=a2, a3=out["A3"], a5=a5, a7=a7, results=results, labels=out["qualification"]["labels"],
+                qual=out["qualification"], blocked=set(out["blocked_runs"]), a4_check=out["A4_check"])
 
 
 def seed(ctx, p, key="mass_msun"):
@@ -1068,6 +1459,8 @@ def a4_value(a4, p, key):
 
 def table_entry(e, ctx, a4):
     p, f, kind = e["point"], e["field"], e["kind"]
+    if p in ctx["blocked"]:
+        return dict(verdict="not auditable", value=None, note="blocked by A1")
     if kind == "expected_null":
         ok = not ctx["a2"][p].get("confirmed")
         return dict(verdict="expected null" if ok else "contradicted", value=None)
@@ -1080,7 +1473,7 @@ def table_entry(e, ctx, a4):
         if v is None:
             return dict(verdict="pending A4", value=None)
         ok = v == 0. if kind == "exact_zero" else within(v, e["value"], e["last_digit_unit"])
-        return dict(verdict=verdict(ok), value=v)
+        return dict(**vq(ok), value=v)
     if f == "seed_mass":
         v = a2["mass_msun"]
     elif f == "seed_radius":
@@ -1096,7 +1489,11 @@ def table_entry(e, ctx, a4):
     else:
         return dict(verdict="unavailable", value=None, note=f"no computation for field {f}")
     lo, hi = e["interval"]
-    return dict(verdict=verdict(lo <= v <= hi), value=v)
+    u = e.get("last_digit_unit")
+    direct = None
+    if u:
+        direct = f"{round(v/u)*u:.{max(0, -int(math.floor(math.log10(u))))}f}"
+    return dict(**vq(lo <= v <= hi), value=v, rounds_directly_to=direct)
 
 
 def resolution_ok(ctx, p):
@@ -1108,24 +1505,25 @@ def resolution_ok(ctx, p):
 
 
 def label_entry(e, ctx, a4):
+    """The printed label against the label rebuilt from raw values (qualification, deadline, model and
+    waiver from A4, resolution and inflow from Tier A), and separately the rebuilt label and ordered
+    qualifiers against the frozen score."""
     p = e["point"]
-    a2 = ctx["a2"][p]
-    if not a2.get("confirmed"):
-        ok = e["printed"] == "no seed by deadline" and a2.get("censored", {}).get("at_or_past_limit")
-        return dict(verdict=verdict(ok), value="no seed by deadline", rebuilt_without_a4=True)
-    res_limited = p in ctx["plan20"]["convergence_subset"]["points"] and resolution_ok(ctx, p) is False
-    m20 = a4_value(a4, p, "m20_fraction")
-    if m20 is None:
-        if res_limited:
-            return dict(verdict="contradicted", value="model-limited or resolution-limited",
-                        note="fails the convergence rule, so it cannot be 'seed' whatever A4 gives")
-        return dict(verdict="pending A4", value=f"{e['printed']} if the M20 fraction is <= 0.1",
-                    conditional_label="seed" if not res_limited else None)
-    label = "model-limited" if m20 > .1 else "resolution-limited" if res_limited else "seed"
-    m19 = a4_value(a4, p, "m19_fraction")
-    if label == "seed" and m19 is not None and m19 > .1:
-        label = "seed, waiver-dependent"
-    return dict(verdict=verdict(label == e["printed"]), value=label, m19_fraction=m19, m20_fraction=m20)
+    L = ctx["labels"].get(p) or {}
+    if "label" not in L:
+        return dict(verdict="not auditable", value=None, note=L.get("note", "not rebuilt"))
+    mine = printed_label(L)
+    if L["components"].get("model") == "pending A4":
+        base = e["printed"].split(",")[0]
+        printed = part("pending A4") if base in (L["label"], "model-limited") else part(False)
+        note = f"rebuilt '{L['label']}' if the M20 fraction is <= 0.1; the model and waiver steps wait for A4"
+    else:
+        printed = part(mine == e["printed"])
+        note = None
+    comps = dict(printed_text=dict(printed, note=note),
+                 rebuilt_vs_frozen_score=part(L["verdict"], f"rebuilt {L['label']!r} {L['qualifiers']}, "
+                                                            f"frozen {L['frozen']['label']!r} {L['frozen']['qualifiers']}"))
+    return summary_of(comps, value=mine, condition=L.get("condition"))
 
 
 # --- prose entries ---------------------------------------------------------------------
@@ -1146,7 +1544,7 @@ def rng(values, e, scale=1.):
     units = e["last_digit_unit"]
     units = units if isinstance(units, list) else [units, units]
     plo, phi = num(e["printed"][0]), num(e["printed"][1])
-    return dict(verdict=verdict(within(lo, plo, units[0]) and within(hi, phi, units[1])), value=[lo, hi])
+    return dict(**vq(within(lo, plo, units[0]) and within(hi, phi, units[1])), value=[lo, hi])
 
 
 def seeded_values(ctx, fn):
@@ -1155,14 +1553,14 @@ def seeded_values(ctx, fn):
 
 def p_counts_seeded(e, ctx, a4, out):
     n = len(ctx["seeded"])
-    return dict(verdict=verdict(n == e["value"] and len(ctx["grid"]) == 20), value=n)
+    return dict(**vq(n == e["value"] and len(ctx["grid"]) == 20), value=n)
 
 
 def p_counts_censored(e, ctx, a4, out):
     c = ctx["a2"]["turbulent_support"].get("censored", {})
     r = ctx["results"]["turbulent_support"]
     ok = c.get("reason") == "deadline_wall" and c.get("at_or_past_limit") and r["seed_wall_limit_s"] == 172800
-    return dict(verdict=verdict(ok), value=[c.get("wall_s"), r["seed_wall_limit_s"]])
+    return dict(**vq(ok), value=[c.get("wall_s"), r["seed_wall_limit_s"]])
 
 
 def p_seed_mass_range(e, ctx, a4, out):
@@ -1179,7 +1577,7 @@ def p_central_density(e, ctx, a4, out):
 
 def p_none_resolution(e, ctx, a4, out):
     res = {p: resolution_ok(ctx, p) for p in ctx["plan20"]["convergence_subset"]["points"]}
-    return dict(verdict=verdict(all(res.values())), value=res)
+    return dict(**vq(all(res.values())), value=res)
 
 
 def final_sink(ctx, p):
@@ -1198,21 +1596,21 @@ def p_seed_fold(e, ctx, a4, out):
     v = seeded_values(ctx, lambda p: seed(ctx, p))
     x = max(v)/min(v)
     lo, hi = e["interval"]
-    return dict(verdict=verdict(lo <= x < hi), value=x)
+    return dict(**vq(lo <= x < hi), value=x)
 
 
 def p_sink_fold(e, ctx, a4, out):
     v = seeded_values(ctx, lambda p: sink_at(ctx, p, 1000))
     x = max(v)/min(v)
     lo, hi = e["interval"]
-    return dict(verdict=verdict(lo <= x < hi), value=x)
+    return dict(**vq(lo <= x < hi), value=x)
 
 
 def p_dots_folds(e, ctx, a4, out):
     s = seeded_values(ctx, lambda p: sink_at(ctx, p, 1000))
     m = seeded_values(ctx, lambda p: seed(ctx, p))
     a, b = max(s)/min(s), max(m)/min(m)
-    return dict(verdict=verdict(within(a, 381, 1) and within(b, 7.39, .01)), value=[a, b])
+    return dict(**vq(within(a, 381, 1) and within(b, 7.39, .01)), value=[a, b])
 
 
 def pending(e, ctx, a4, out):
@@ -1226,27 +1624,28 @@ def a4_prose(e, ctx, a4):
     m19 = {p: a4_value(a4, p, "m19_fraction") for p in ctx["seeded"]}
     m20 = {p: a4_value(a4, p, "m20_fraction") for p in ctx["seeded"]}
     if None in m19.values() or None in m20.values():
-        return dict(verdict="pending A4", value=None, note="A4 output lacks a seeded run")
+        return dict(verdict="pending A4", value=None, note=ctx["a4_check"].get("note") or "A4 output lacks a seeded run")
     waiver = sorted(p for p in ctx["seeded"] if m19[p] > .1 and m20[p] <= .1)
     i = e["id"]
     if i == "P.none_model_limited":
-        return dict(verdict=verdict(all(m20[p] == 0. for p in pop)), value=m20)
+        return dict(**vq(all(m20[p] == 0. for p in pop)), value=m20)
     if i == "P.waiver_count":
-        return dict(verdict=verdict(len(waiver) == e["value"]), value=waiver)
+        return dict(**vq(len(waiver) == e["value"]), value=waiver)
     if i == "P.waiver_members":
         ok = all(p in waiver for p in e["includes"]) and not any(p in waiver for p in e["excludes"])
-        return dict(verdict=verdict(ok), value=waiver)
+        return dict(**vq(ok), value=waiver)
     if i == "P.waiver_set_named":
         named = set(e["runs"])-set(e["excludes"])
         extra = sorted(set(waiver)-named)
-        ok = named <= set(waiver) and not set(e["excludes"]) & set(waiver)
-        return dict(verdict=verdict(ok, extra), value=waiver,
-                    note=f"the quote holds (every named seed but n1e5_acting is waiver-dependent); the set is not "
-                         f"equal to the named one, as claims.json's computation says, because {extra} are also "
-                         f"waiver-dependent" if extra else None)
+        prose = named <= set(waiver) and not set(e["excludes"]) & set(waiver)
+        return dict(verdict="contradicted" if set(waiver) != named else "audited", value=waiver,
+                    narrower_prose_statement="supported" if prose else "contradicted",
+                    note=f"claims.json freezes this as set equality, which fails: {extra} are also waiver-dependent. "
+                         f"The narrower prose reading (every named seed but n1e5_acting is waiver-dependent) "
+                         f"{'holds' if prose else 'fails'}" if extra else None)
     if i == "P.sens_c10_m19":
         v = 100*m19["base_acting_c10"]
-        return dict(verdict=verdict(v >= 99.5), value=v)
+        return dict(**vq(v >= 99.5), value=v)
     return dict(verdict="pending A4", value=None)
 
 
@@ -1257,8 +1656,7 @@ def p_conv_seed(e, ctx, a4, out):
     x = max(vals)
     q = x > e["value"]
     ok = x <= e["value"]+.5*e["last_digit_unit"]
-    return dict(verdict=verdict(ok, q), value=x,
-                note="holds to the printed precision but exceeds the literal 5.1%" if ok and q else None)
+    return dict(**vq(ok, "holds to the printed precision but exceeds the literal 5.1%" if q else None), value=x)
 
 
 def conv_sink(ctx, p, yr):
@@ -1274,16 +1672,41 @@ def p_conv_10yr_range(e, ctx, a4, out):
 
 
 def p_deadlines(e, ctx, a4, out):
-    bad = [n for n, r in ctx["results"].items()
-           if abs(r["deadline_s"]-3*r["t_ff_s"]) > 1e-9*r["deadline_s"]
-           or r["seed_wall_limit_s"] != (259200 if r["spec"]["N"] == 3072 else 172800)]
-    return dict(verdict=verdict(not bad, "the 1e7-step limit is not in the saved results"), value=bad)
+    runs = ctx["qual"]["runs"]
+    text = ctx["plan20"]["phases"]["seed"]
+    documented = "3 x the cloud's own gas-only initial free-fall time, 1e7 steps, or wall 48 h (72 h at N = 3,072)" in text
+    stored = [n for n, q in runs.items() if not all(q["stored_limits_match"].values())]
+    ev = {n: q["evidence"] for n, q in runs.items()}
+    wall_hit = sorted(n for n, x in ev.items() if x["seed_wall_over_limit"] >= 1)
+    comps = dict(
+        documented_in_plan=part(documented, "sweep-plan.json phases.seed"),
+        stored_limits=part(not stored, "deadline_s = 3 t_ff (t_ff rebuilt from initial.npz) and seed_wall_limit_s "
+                                       "against 48 h or 72 h, in every result"),
+        wall_enforced=part(bool(wall_hit) and all(runs[n]["seed_reason"] == "deadline_wall" for n in wall_hit),
+                           f"{wall_hit} ended at or past the wall limit with the deadline_wall reason"),
+        time_and_steps_enforced=part("not auditable", "no run reached 3 t_ff (largest last seed time "
+                                     f"{max(x['last_seed_t_over_deadline'] for x in ev.values()):.3f} of it) or 1e7 steps "
+                                     f"(largest {max(x['last_seed_steps'] for x in ev.values())}), so enforcement is not shown; "
+                                     "the step limit is not stored in the results"))
+    return summary_of(comps, value=dict(stored_mismatch=stored, wall_hit=wall_hit))
 
 
 def p_inflow_stops(e, ctx, a4, out):
-    bad = [n for n, r in ctx["results"].items() if r["inflow_wall_limit_s"] != 86400]
-    return dict(verdict=verdict(not bad, "the 3 t_ff and 1e7-step inflow limits are not in the saved results"),
-                value=bad)
+    runs = {n: q["inflow"] for n, q in ctx["qual"]["runs"].items() if "inflow" in q}
+    text = ctx["plan20"]["phases"]["inflow"]
+    documented = "model time 3 cloud free-fall times after sink creation, 1e7 steps, or 24 h wall" in text
+    stored = sorted(n for n, r in ctx["results"].items() if r["inflow_wall_limit_s"] != INFLOW_WALL_S)
+    reasons = sorted({x["evidence"]["recorded_reason"] for x in runs.values()})
+    worst = dict(time=max(x["evidence"]["t_since_sink_over_deadline"] for x in runs.values()),
+                 steps=max(x["evidence"]["steps"] for x in runs.values()),
+                 wall=max(x["evidence"]["wall_over_limit"] for x in runs.values()))
+    comps = dict(
+        documented_in_plan=part(documented, "sweep-plan.json phases.inflow"),
+        stored_wall=part(not stored, "inflow_wall_limit_s = 86400 in every result"),
+        enforced=part("not auditable", f"every inflow phase ended by {reasons}; none reached 3 t_ff "
+                      f"({worst['time']:.3f} of it), 1e7 steps ({worst['steps']}) or 24 h ({worst['wall']:.3f} of it), "
+                      "so enforcement is not shown; the time and step limits are not stored in the results"))
+    return summary_of(comps, value=worst)
 
 
 def p_save_every(e, ctx, a4, out):
@@ -1296,26 +1719,29 @@ def p_save_every(e, ctx, a4, out):
                 continue
             worst = max(worst, y["steps"]-x["steps"])
         gaps[p] = worst
-    return dict(verdict=verdict(max(gaps.values()) <= 1000), value=max(gaps.values()))
+    return dict(**vq(max(gaps.values()) <= 1000), value=max(gaps.values()))
 
 
 def p_plan_frozen(e, ctx, a4, out):
-    ok = out["A1"]["runs"]["ok"]
-    return dict(verdict=verdict(ok, "plan hash only; the freeze date is a git-history fact"), value=None)
+    hashes = not any("plan" in x for v in out["A1"]["runs"].get("run_problems", {}).values() for x in v)
+    comps = dict(plan_hash=part(hashes and out["A1"]["runs"]["ok"], "plan hash in every result equals sweep-plan.json"),
+                 freeze_date_and_order=part("not auditable", "the 2026-12-04 freeze and its order before any model "
+                                            "ran are git-history facts outside the saved data"))
+    return summary_of(comps, value=None)
 
 
 def p_amendments(e, ctx, a4, out):
     am = A.load_json(os.path.join(A.M20, "sweep-amendments.json"))["amendments"]
     nums = sorted([a["number"] for a in ctx["plan20"]["amendments"]]+[a["number"] for a in am])
     host_only = [a["number"] for a in ctx["plan20"]["amendments"]+am if a["touches"].startswith("runs_and_limits.host only")]
-    return dict(verdict=verdict(nums == [1, 2, 3, 4, 5] and len(host_only) == 4), value=dict(numbers=nums, host_only=host_only),
+    return dict(**vq(nums == [1, 2, 3, 4, 5] and len(host_only) == 4), value=dict(numbers=nums, host_only=host_only),
                 note="'changes only machines' read from each amendment's touches field")
 
 
 def p_points(e, ctx, a4, out):
     pts = ctx["plan20"]["points"]
     c = [len(ctx["grid"])]+[len([k for k in pts[g] if k not in ("note", "not_run")]) for g in ("one_at_a_time", "m13_states", "host")]
-    return dict(verdict=verdict(c == e["value"] and out["A1"]["runs"]["ok"],
+    return dict(**vq(c == e["value"] and out["A1"]["runs"]["ok"],
                                 "the plan's nine one-at-a-time points include base, which varies nothing"), value=c)
 
 
@@ -1330,7 +1756,7 @@ def p_baseline_cloud(e, ctx, a4, out):
     vals = dict(mass_msun=float(dm.sum())/A.MSUN, n_H=row["n_c"], T=row["T_c"], edge_kms=float(v[-1])/1e5)
     ok = within(vals["mass_msun"], 19000, 1000) and within(vals["n_H"], 1e4, 1e3) and within(vals["T"], 345, 1) \
         and within(vals["edge_kms"], -5.1, .1)
-    return dict(verdict=verdict(ok), value=vals, note="initial n_H and T from the seed history's first row")
+    return dict(**vq(ok), value=vals, note="initial n_H and T from the seed history's first row")
 
 
 def p_halos(e, ctx, a4, out):
@@ -1342,55 +1768,79 @@ def p_halos(e, ctx, a4, out):
         h = ctx["results"][p]["host"]
         got[p] = (h["setting"], h["halo"]["m200"]/A.MSUN, h["halo"]["concentration"])
     ok = all(got[p][0] == w[0] and abs(got[p][1]/w[1]-1) < 1e-9 and got[p][2] == w[2] for p, w in want.items())
-    return dict(verdict=verdict(ok), value=got)
+    return dict(**vq(ok), value=got)
 
 
 def p_label_threshold(e, ctx, a4, out):
     score = A.load_json(os.path.join(A.M20, "sweep-score.json"))["score"]
     ok = score["thresholds"]["model_limited"] == .1 and "exceeds 0.1" in ctx["plan20"]["labels"]["model_limited"]
-    return dict(verdict=verdict(ok), value=score["thresholds"]["model_limited"])
+    return dict(**vq(ok), value=score["thresholds"]["model_limited"])
 
 
 def p_runs_hosts(e, ctx, a4, out):
     from collections import Counter
     c = Counter(ctx["host"].values())
     v = [len(ctx["results"]), c["cloud"], c["yixin"], c["ubuntu"]]
-    return dict(verdict=verdict(v == e["value"], "hosts read from the per-host manifests, not spec.machine (the planned host)"),
+    return dict(**vq(v == e["value"], "hosts read from the per-host manifests, not spec.machine (the planned host)"),
                 value=v)
 
 
 def p_runs_ended(e, ctx, a4, out):
     done = [n for n, r in ctx["results"].items() if r["seed_reason"] == "confirmed_support" and (r["inflow"] or {}).get("reason")]
     cens = sorted(n for n, r in ctx["results"].items() if r["seed_reason"] != "confirmed_support")
-    return dict(verdict=verdict(len(done) == 30 and cens == sorted(e["runs"])), value=[len(done), cens])
+    return dict(**vq(len(done) == 30 and cens == sorted(e["runs"])), value=[len(done), cens])
 
 
 def p_ledger(e, ctx, a4, out):
     x = max(v["union_max"] for v in out["A8"].values())
-    return dict(verdict=verdict(x < e["value"] and all(v["ok"] for v in out["A8"].values())), value=x)
+    return dict(**vq(x < e["value"] and all(v["ok"] for v in out["A8"].values())), value=x)
 
 
 def p_restarts(e, ctx, a4, out):
     cross = [n for n, r in ctx["results"].items() if r.get("code_crossings")]
     yix = all(ctx["host"][n] == "yixin" for n in cross)
     resumes = {n: r["resumes"] for n, r in ctx["results"].items() if r["resumes"] and ctx["host"][n] == "cloud"}
-    return dict(verdict=verdict(len(cross) == 7 and yix, "the four machine restarts are a host record; cloud runs' resumes are listed"),
-                value=dict(crossings=sorted(cross), cloud_resumes=resumes))
+    comps = dict(crossings=part(len(cross) == 7 and yix, "seven code_crossings, all yixin runs"),
+                 four_host_restarts=part("not auditable", "a host record; the cloud runs' resumes are listed, and "
+                                         "a resume count is not a restart count"))
+    return summary_of(comps, value=dict(crossings=sorted(cross), cloud_resumes=resumes))
 
 
 def p_relabel(e, ctx, a4, out):
     rl = A.load_json(os.path.join(A.M20, "relabel.json"))
     score = A.load_json(os.path.join(A.M20, "sweep-score.json"))["score"]
-    same = all(rl["labels"][p]["label"] == score["points"][p]["label"] and
-               rl["labels"][p]["qualifiers"] == score["points"][p]["qualifiers"] for p in score["points"])
-    return dict(verdict=verdict(rl["agrees"] and not rl["differences"] and same,
-                                "record only: relabel shares inputs with the scorer (FND-09)"), value=rl["agrees"])
+    record = rl["agrees"] and not rl["differences"] and all(
+        rl["labels"][p]["label"] == score["points"][p]["label"] and rl["labels"][p]["qualifiers"] == score["points"][p]["qualifiers"]
+        for p in score["points"])
+    lv = [v["verdict"] for v in ctx["labels"].values()]
+    labels = min(lv, key=lambda v: RANK[v])
+    worst, missing = 0., []
+    for n, f in score["runs"].items():
+        a2, a7 = ctx["a2"].get(n, {}), ctx["a7"].get(n)
+        pairs = [(a2.get("mass_msun"), f.get("mass_msun")), (a2.get("radius_cm"), f.get("radius_cm")),
+                 (a2.get("rho_c"), f.get("rho_c")), (a2.get("T_c"), f.get("T_c")), (a2.get("support_time_s"), f.get("support_time_s"))]
+        if f.get("inflow") and a7:
+            pairs += [(a7["at_yr"][t]["msun"], f["inflow"]["sink_mass_at_yr"].get(t)) for t in SINK_YEARS]
+            pairs += [(a7["final_sink_msun"], f["inflow"]["sink_mass_msun"])]
+        for x, y in pairs:
+            if y is None:
+                continue
+            if x is None:
+                missing.append(n)
+                continue
+            worst = max(worst, abs(x-y)/abs(y) if y else abs(x))
+    comps = dict(relabel_record=part(record, "relabel.json records agreement; it shares inputs with the scorer (FND-09)"),
+                 labels_rebuilt_here=part(labels, "labels and ordered qualifiers rebuilt from raw values against the score"),
+                 numbers_rebuilt_here=part(not missing and worst <= 1e-12,
+                                           f"seed and inflow numbers rebuilt here, largest relative difference {worst:.2e} "
+                                           "against 1e-12; the model-limited fractions are in the A4 entries"))
+    return summary_of(comps, value=dict(largest_relative_difference=worst, missing=sorted(set(missing))))
 
 
 def p_seed_oaat(e, ctx, a4, out):
     d = {b: 100*rel(seed(ctx, b), seed(ctx, a)) for a, b in e["runs"]}
     ok = max(d.values()) <= 1. and within(seed(ctx, "base"), .062, .001)
-    return dict(verdict=verdict(ok), value=d)
+    return dict(**vq(ok), value=d)
 
 
 def p_seed_density(e, ctx, a4, out):
@@ -1400,7 +1850,7 @@ def p_seed_density(e, ctx, a4, out):
 
 def p_seed_m4750(e, ctx, a4, out):
     v = 100*(seed(ctx, "base")-seed(ctx, "M4750"))/seed(ctx, "base")
-    return dict(verdict=verdict(within(v, e["value"], 1)), value=v)
+    return dict(**vq(within(v, e["value"], 1)), value=v)
 
 
 def p_halo_seed_range(e, ctx, a4, out):
@@ -1409,7 +1859,7 @@ def p_halo_seed_range(e, ctx, a4, out):
 
 def p_halo_monotone(e, ctx, a4, out):
     m = [seed(ctx, p) for p in e["order"]]
-    return dict(verdict=verdict(all(x > y for x, y in zip(m[:-1], m[1:]))), value=dict(zip(e["order"], m)),
+    return dict(**vq(all(x > y for x, y in zip(m[:-1], m[1:]))), value=dict(zip(e["order"], m)),
                 note="the halo-inside-cloud fractions are the plan's drafting values, checked as quoted")
 
 
@@ -1418,7 +1868,7 @@ def p_halo_tc(e, ctx, a4, out):
     t = [seed(ctx, p, "T_c") for p in acting]
     hi, lo, b = max(t), min(t), seed(ctx, "base", "T_c")
     ok = within(hi, 131000, 1000) and within(lo, 60000, 1000) and within(b, 144000, 1000)
-    return dict(verdict=verdict(ok), value=[hi, lo, b])
+    return dict(**vq(ok), value=[hi, lo, b])
 
 
 def p_m13_sparse(e, ctx, a4, out):
@@ -1429,7 +1879,7 @@ def p_m13_sparse(e, ctx, a4, out):
     lightest = sorted(ctx["seeded"], key=lambda p: seed(ctx, p))[:3]
     ok = within(min(n0), 137, 1) and within(max(n0), 403, 1) and within(min(m), .009, .001) and \
         within(max(m), .010, .001) and 54500 <= t < 55500 and set(lightest) == set(runs)
-    return dict(verdict=verdict(ok), value=dict(n_H=n0, seed_msun=m, mean_T=t, lightest=lightest))
+    return dict(**vq(ok), value=dict(n_H=n0, seed_msun=m, mean_T=t, lightest=lightest))
 
 
 def p_sink_1000(e, ctx, a4, out):
@@ -1437,7 +1887,7 @@ def p_sink_1000(e, ctx, a4, out):
     lo, hi = min(v.values()), max(v.values())
     am = max(v, key=v.get)
     ok = within(lo, 95, 1) and within(hi, 36000, 1000) and am == e["argmax"]
-    return dict(verdict=verdict(ok), value=dict(min=lo, max=hi, argmax=am, argmin=min(v, key=v.get)))
+    return dict(**vq(ok), value=dict(min=lo, max=hi, argmax=am, argmin=min(v, key=v.get)))
 
 
 def p_supply_tff(e, ctx, a4, out):
@@ -1448,7 +1898,7 @@ def p_halo_slows(e, ctx, a4, out):
     v = [sink_at(ctx, "base_acting", 100), sink_at(ctx, "base", 100), supply_end(ctx, "base_acting")/KYR,
          supply_end(ctx, "base")/KYR]
     ok = all(within(x, num(p), 1) for x, p in zip(v, e["printed"]))
-    return dict(verdict=verdict(ok), value=v)
+    return dict(**vq(ok), value=v)
 
 
 def p_stop_inventory(e, ctx, a4, out):
@@ -1457,7 +1907,7 @@ def p_stop_inventory(e, ctx, a4, out):
     both = [p for p in ctx["seeded"] if a5[p]["both"]]
     w = a5["warmer_incoming_gas"]
     ok = len(p1_only) == 18 and both == ["warmer_incoming_gas"] and w["outer"]["velocity_class"] == "outward"
-    return dict(verdict=verdict(ok, "warmer_incoming_gas meets both stop conditions; no exclusive cause is assigned (FND-08)"),
+    return dict(**vq(ok, "warmer_incoming_gas meets both stop conditions; no exclusive cause is assigned (FND-08)"),
                 value=dict(P1_only=len(p1_only), both=both))
 
 
@@ -1474,7 +1924,7 @@ def p_outer_frac(e, ctx, a4, out):
 def p_last_shell(e, ctx, a4, out):
     v = [ctx["a5"][p]["outer"]["dm_g"]/A.MSUN for p in e["runs"]]
     lo, hi = e["interval"]
-    return dict(verdict=verdict(all(lo <= x < hi for x in v)), value=v)
+    return dict(**vq(all(lo <= x < hi for x in v)), value=v)
 
 
 def p_conv_pairs(e, ctx, a4, out):
@@ -1484,7 +1934,7 @@ def p_conv_pairs(e, ctx, a4, out):
         r = 100*rel(seed(ctx, p+"_3072", "radius_cm"), seed(ctx, p, "radius_cm"))
         got[p] = [m, r]
         ok &= within(m, num(pm), .1) and within(r, num(pr), .1)
-    return dict(verdict=verdict(ok), value=got)
+    return dict(**vq(ok), value=got)
 
 
 def p_conv_1024(e, ctx, a4, out):
@@ -1501,7 +1951,13 @@ def p_conv_ba_inflow(e, ctx, a4, out):
     s = [conv_sink(ctx, "base_acting", y) for y in (10, 100, 1000)]
     se = conv_supply(ctx, "base_acting")
     ok = within(min(s), 1, 1) and within(max(s), 2, 1) and within(se, 17, 1)
-    return dict(verdict=verdict(ok), value=dict(sink=s, supply_end=se))
+    # literal and physical verdicts kept apart (plan: threshold_vs_literal)
+    return dict(**vq(ok), value=dict(sink=s, supply_end=se),
+                physical=dict(within_20pct=max(s+[se]) <= 100*CONVERGENCE_TOL,
+                              sink_1000yr_within_10pct=s[2] <= 10.),
+                note=f"literal: the printed 17% {'holds' if within(se, 17, 1) else 'fails'} ({se:.1f}%); physical: "
+                     f"the 20% inflow test {'passes' if max(s+[se]) <= 100*CONVERGENCE_TOL else 'fails'} and the separate "
+                     f"10% test on the 1,000-yr mass {'passes' if s[2] <= 10. else 'fails'}")
 
 
 def p_conv_10yr_masses(e, ctx, a4, out):
@@ -1510,7 +1966,7 @@ def p_conv_10yr_masses(e, ctx, a4, out):
         x, y, z = sink_at(ctx, p, 10), sink_at(ctx, p+"_3072", 10), conv_sink(ctx, p, 10)
         got[p] = [x, y, z]
         ok &= within(x, num(a), .1) and within(y, num(b), .1) and within(z, num(d), 1)
-    return dict(verdict=verdict(ok), value=got)
+    return dict(**vq(ok), value=got)
 
 
 def p_conv_100_1000(e, ctx, a4, out):
@@ -1522,19 +1978,33 @@ def p_conv_100_1000(e, ctx, a4, out):
     ok = all(within(x, num(y), 1) for x, y in zip(d100, pr["100yr"])) and \
         all(within(x, num(y), 1) for x, y in zip(d1000, pr["1000yr"])) and \
         within(min(se), num(pr["supply_end"][0]), 1) and within(max(se), num(pr["supply_end"][1]), 1)
-    return dict(verdict=verdict(ok), value=dict(d100=d100, d1000=d1000, supply_end=se))
+    return dict(**vq(ok), value=dict(d100=d100, d1000=d1000, supply_end=se))
 
 
 def p_conv_1000_within(e, ctx, a4, out):
     v = {p: conv_sink(ctx, p, 1000) for p in ctx["plan20"]["convergence_subset"]["points"]}
-    return dict(verdict=verdict(max(v.values()) <= e["value"]), value=v)
+    return dict(**vq(max(v.values()) <= e["value"]), value=v)
 
 
 def p_sens_mass(e, ctx, a4, out):
-    pairs = {f"{a}/{b}": (ctx["a2"][a]["tracked"] == ctx["a2"][b]["tracked"], seed(ctx, a) == seed(ctx, b))
-             for a, b in e["runs"]}
-    ok = all(x and y for x, y in pairs.values())
-    return dict(verdict=verdict(ok), value=pairs, note="needs no opacity value; computed from the seed states")
+    pairs = {}
+    for a, b in e["runs"]:
+        ga, gb = initial(a)[2], initial(b)[2]
+        same_grid = ga.size == gb.size and bool(np.array_equal(ga, gb))
+        pairs[f"{a}/{b}"] = dict(same_index=ctx["a2"][a]["tracked"] == ctx["a2"][b]["tracked"],
+                                 same_initial_dm=same_grid,
+                                 initial_dm_max_rel=None if ga.size != gb.size else float(np.max(np.abs(ga-gb)/np.abs(gb))),
+                                 equal_mass=seed(ctx, a) == seed(ctx, b),
+                                 hosts=[ctx["host"][a], ctx["host"][b]],
+                                 numpy=[ctx["results"][a]["numpy"], ctx["results"][b]["numpy"]])
+    ok = all(x["same_index"] and x["equal_mass"] for x in pairs.values())
+    diff = [k for k, x in pairs.items() if not x["same_initial_dm"]]
+    note = "needs no opacity value; computed from the seed states"
+    if diff:
+        note += (f". The premise 'same initial grid' fails for {diff}: their initial.npz dm arrays differ (see "
+                 "initial_dm_max_rel), and the runs ran on different hosts with different NumPy versions; no cause "
+                 "is assigned beyond those facts")
+    return dict(**vq(ok), value=pairs, note=note)
 
 
 def sens_pairs():
@@ -1544,14 +2014,14 @@ def sens_pairs():
 
 def p_sens_radius(e, ctx, a4, out):
     v = max(rel(seed(ctx, b, "radius_cm"), seed(ctx, a, "radius_cm")) for a, b in sens_pairs())
-    return dict(verdict=verdict(v < e["value"]), value=v, note="needs no opacity value; computed from the seed states")
+    return dict(**vq(v < e["value"]), value=v, note="needs no opacity value; computed from the seed states")
 
 
 def p_sens_10pct(e, ctx, a4, out):
     v = {f"{a}/{b}": [rel(seed(ctx, b), seed(ctx, a)), rel(seed(ctx, b, "radius_cm"), seed(ctx, a, "radius_cm"))]
          for a, b in sens_pairs()}
     conf = all(ctx["a2"][b]["confirmed"] for _, b in sens_pairs())
-    return dict(verdict=verdict(conf and max(max(x) for x in v.values()) <= .1), value=v,
+    return dict(**vq(conf and max(max(x) for x in v.values()) <= .1), value=v,
                 note="needs no opacity value; computed from the seed states")
 
 
@@ -1559,7 +2029,7 @@ def p_control(e, ctx, a4, out):
     a9 = out["A9"]
     shared = a9["history"]["seed_shared"] if "seed_shared" in a9["history"] else None
     ok = a9["equal"] and shared == e["value"]
-    return dict(verdict=verdict(ok), value=shared)
+    return dict(**vq(ok), value=shared)
 
 
 def p_turbulent(e, ctx, a4, out):
@@ -1573,7 +2043,7 @@ def p_turbulent(e, ctx, a4, out):
     vals = [row["n_c"], row["T_c"], meta["t"]/r["t_ff_s"], r["seed_steps"], float(rho[0]/A.MASS_PER_H), float(z["T"][0])]
     ok = all(within(x, num(s), unit_of(s)) for x, s in zip(vals, e["printed"])) and float(v[-1]) > 0
     q = f"'no failed step': seed_failure is {r['seed_failure']} and T_retries {r['T_retries']}, with {r['retries']} step retries recorded"
-    return dict(verdict=verdict(ok, q), value=vals, note=q)
+    return dict(**vq(ok, q), value=vals, note=q)
 
 
 def p_ba1024(e, ctx, a4, out):
@@ -1581,12 +2051,16 @@ def p_ba1024(e, ctx, a4, out):
     rho = A.density(z["r"], z["dm"])
     vals = [float(rho[0]/A.MASS_PER_H), float(z["T"][0])]
     ok = all(within(x, num(s), unit_of(s)) for x, s in zip(vals, e["printed"]))
-    return dict(verdict=verdict(ok), value=vals)
+    return dict(**vq(ok), value=vals)
 
 
 def p_hostcheck(e, ctx, a4, out):
-    return dict(verdict="unavailable", value=None,
-                note="hostcheck.json holds yixin's 2,000-step state summary only; the cloud reference it was compared with is not saved")
+    cloud = os.path.exists(os.path.join(A.M20, "hostcheck", "cloud", "hostcheck.npz"))
+    yix = os.path.exists(os.path.join(A.RUNS, "hostcheck-yixin", "hostcheck.npz"))
+    return dict(verdict="not auditable" if not (cloud and yix) else "unavailable", value=None,
+                note=f"the cloud reference {'is' if cloud else 'is not'} saved (experiments/m20/hostcheck/cloud/hostcheck.npz), "
+                     f"but sweep-runs/hostcheck-yixin {'has' if yix else 'lacks'} the state NPZ the nine-field comparison needs; "
+                     "its hostcheck.json gives only the summary")
 
 
 PROSE = {
@@ -1628,30 +2102,62 @@ def named(c, ctx):
                 m = (seed(ctx, a), seed(ctx, b))
                 t = (seed(ctx, a, "T_c"), seed(ctx, b, "T_c"))
                 res[f"{a}/{b}"] = dict(mass=m, T_c=t, holds=m[1] < m[0] and t[1] < t[0])
-        out[key] = dict(pairs=res, verdict=verdict(all(x["holds"] for x in res.values())))
+        runs = sorted({x for pr in n["pairs"] for x in pr})
+        a3 = {r: ctx["a3"].get(r, {}).get("verdict") for r in runs}
+        out[key] = dict(pairs=res, verdict=verdict(all(x["holds"] for x in res.values())),
+                        condition=TRACKER_CONDITION, a3_support_states=a3)
     return out
+
+
+def entry_runs(e, ctx):
+    """The runs a claim depends on, for A1 blocking: its point, its listed runs, else every result."""
+    if "point" in e:
+        return {e["point"]}
+    runs = set()
+    for x in e.get("runs", []):
+        runs |= set(x) if isinstance(x, (list, tuple)) else {x}
+    return runs or set(ctx["results"])
 
 
 def evaluate(out, results, plan21, claims_path):
     c = A.load_json(claims_path)
     ctx = ctx_build(out, results, plan21)
-    a4 = out.get("A4") if isinstance(out.get("A4"), dict) else None
+    a4 = out["A4"] if out["A4_check"]["usable"] else None
     entries = {}
     for e in c["table"]:
         entries[e["id"]] = dict(printed=e.get("printed"), **table_entry(e, ctx, a4))
+        a3 = ctx["a3"].get(e["point"], {})
+        if e.get("component") in ("C2",) and a3.get("verdict") == "audited with a qualifier":
+            entries[e["id"]]["a3_support_state"] = a3["qualifier"]
     for e in c["prose"]:
+        if entry_runs(e, ctx) & ctx["blocked"] and e["kind"] not in ("not_auditable", "outside_scope"):
+            entries[e["id"]] = dict(printed=e.get("printed", e.get("value")), verdict="not auditable", value=None,
+                                    note=f"blocked by A1: {sorted(entry_runs(e, ctx) & ctx['blocked'])}")
+            continue
         try:
             entries[e["id"]] = dict(printed=e.get("printed", e.get("value")), **prose_entry(e, ctx, a4, out))
         except Exception as exc:          # an entry that cannot be computed is unavailable, never passed
             entries[e["id"]] = dict(verdict="unavailable", value=None, note=f"{type(exc).__name__}: {exc}")
+    # every qualified entry carries its reason
+    silent = sorted(k for k, v in entries.items() if v["verdict"] == "audited with a qualifier"
+                    and not (v.get("qualifier") or v.get("note")))
     nc = named(c, ctx)
     nc["base_control_duplicate"] = dict(verdict=out["A9"]["verdict"])
     from collections import Counter
+    with_components = {k: dict(summary=v["verdict"], components={n: x["verdict"] for n, x in v["components"].items()})
+                       for k, v in entries.items() if "components" in v}
     summary = dict(entries=len(entries), verdicts=dict(Counter(v["verdict"] for v in entries.values())),
                    named_comparisons={k: v["verdict"] for k, v in nc.items()},
                    contradicted=sorted(k for k, v in entries.items() if v["verdict"] == "contradicted"),
-                   qualified=sorted(k for k, v in entries.items() if v["verdict"] == "audited with a qualifier"),
-                   unavailable=sorted(k for k, v in entries.items() if v["verdict"] == "unavailable"))
+                   qualified={k: v.get("qualifier") or v.get("note") for k, v in entries.items()
+                              if v["verdict"] == "audited with a qualifier"},
+                   not_auditable=sorted(k for k, v in entries.items() if v["verdict"] == "not auditable"),
+                   pending_A4=sorted(k for k, v in entries.items() if v["verdict"] == "pending A4"),
+                   unavailable=sorted(k for k, v in entries.items() if v["verdict"] == "unavailable"),
+                   qualified_without_reason=silent,
+                   claims_with_components=with_components,
+                   label_rebuild=out["qualification"]["summary"],
+                   A4_status=out["A4_check"]["status"])
     return dict(entries=entries, named_comparisons=nc, summary=summary)
 
 
