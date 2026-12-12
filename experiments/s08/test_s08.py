@@ -513,7 +513,7 @@ class Amendment2(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
-    """S08's run record after amendment 4: c_slow 'not computed', nothing else scored."""
+    """S08's run record: c_slow 'not computed', nothing else scored; amendment 5 stopped at A2."""
 
     def test_record_matches_the_plan_and_the_trials(self):
         import hashlib
@@ -530,8 +530,19 @@ class Record(unittest.TestCase):
                 self.assertIn(run, not_run)
         self.assertEqual([a["scored"] for a in rec["attempts"]], [True, False, False])
         numbers = [a["number"] for a in json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))["amendments"]]
-        self.assertEqual(rec["amendments"], numbers[:len(rec["amendments"])])   # recorded under 1-4
-        self.assertEqual(rec["amendments"], [1, 2, 3, 4])
+        self.assertEqual(rec["amendments"], numbers[:len(rec["amendments"])])   # recorded under 1-5
+        self.assertEqual(rec["amendments"], [1, 2, 3, 4, 5])
+
+    def test_amendment_5_stopped_at_a2(self):
+        rec = json.loads((HERE/"record.json").read_text(encoding="utf-8"))
+        a = rec["amendment_5"]
+        self.assertEqual(a["c_slow"]["by_status"], {"needs replay": 4, "indeterminate": 1})
+        self.assertEqual(a["c_slow"]["indeterminate_event"]["attempted_model"], 4446)
+        self.assertEqual(a["c_slow"]["history"]["last_model"], 4445)
+        self.assertTrue(a["c_slow"]["verdict"].startswith("stop:"))
+        for phrase in ("rule 9", "T4 was not considered", "no replay was run", "closed"):
+            self.assertIn(phrase, a["result"])
+        self.assertIn("4445", rec["verdicts"]["c_slow"]["model_note"])
 
 
 def _profile(path, rows, head=("model_number", "1")):

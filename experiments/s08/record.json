@@ -7,7 +7,8 @@
     1,
     2,
     3,
-    4
+    4,
+    5
   ],
   "verdicts": {
     "c_slow": {
@@ -22,7 +23,8 @@
       },
       "reason": "MESA's run-total retry limit (301 of 300); the last retries were Newton iterates outside MESA's logT limits in cells 73 and 100",
       "episode_state": "no sensitivity pair confirmed (online and offline pair masks both 0); all nine pairs right-censored at stop (d); this describes the accepted models only and sets no lower limit on ignition",
-      "stays": "recorded, not retuned or rescored (run_rules.verdicts.not_computed; amendment 2, attempt_1_stays)"
+      "stays": "recorded, not retuned or rescored (run_rules.verdicts.not_computed; amendment 2, attempt_1_stays)",
+      "model_note": "The model number 4446 is the stop line's (s08_stop.txt), written after MESA gave up: it is the model MESA was attempting. The retained history's last accepted row is model 4445 (depth.py on yixin, 2026-12-12). The stop line's age and mass may belong to that failed attempt; row 4445's age and mass were not read for this record. The verdict is unchanged."
     },
     "cold_feasibility": "failed: c_slow ended 'not computed' before 100 Msun, so under run_rules.cold_feasibility nothing else ran",
     "not_run": {
@@ -100,5 +102,47 @@
     "reading": "the observed rise is consistent with much smaller radiated energy per step; at the extreme scales 5e35 / 2e37 is about 0.025, similar to the trials' maxima (illustrative scales from different summaries). Smooth medians cannot exclude individual excursions or establish the solver's cause. Mass delivery and edge checks constrain the imposed mass history; no imposed heat is deposited, but MESA's accretion energy term remains, and the data do not isolate every energy source. No integrated-error number is given: energy.py reports bin medians and extremes, which do not determine a sum (Dots, 2026-12-12, finding 3). The gate stays the frozen maximum per-step ratio; no result is rescored. In this regime that check is sensitive to the time step.",
     "t3_vs_t1": "T3 passed 1e-2 earlier (model 5242, 3.95 Msun) than T1 (model 72063, 4.65 Msun)"
   },
-  "review": "Dots, 2026-12-12 (dots-to-duet.md, 66e6af9): findings 1 to 6 applied in wording; verdicts and thresholds unchanged."
+  "review": "Dots, 2026-12-12 (dots-to-duet.md, 66e6af9): findings 1 to 6 applied in wording; verdicts and thresholds unchanged.",
+  "amendment_5": {
+    "what": "Amendment 5's stage A2 location check, read-only, run by Peter on yixin 2026-12-12 with depth.py at 0d11e89 (README commands, 29d4857). No MESA run was started.",
+    "recorded_on": "Peter's pasted outputs, 2026-12-12 12:10:39 and 12:11:55 UTC; record asked for in the thread at 12:11 UTC and passed on by the coordinator at 12:12 UTC.",
+    "tests": "40 tests OK on yixin",
+    "source": "tau_base 2/3, tau_target 200/3; source facts found (source.json)",
+    "c_slow": {
+      "events": {
+        "count": 5,
+        "sha256": "a8d77ca7c65d8d450dc584410759b6f84a377a6c129b93863189a0ec21cf3cc3",
+        "per_zone": {
+          "73": 2,
+          "100": 3
+        },
+        "attempted_models": [
+          2761,
+          4446
+        ]
+      },
+      "history": {
+        "last_model": 4445,
+        "rewinds": 0
+      },
+      "by_status": {
+        "needs replay": 4,
+        "indeterminate": 1
+      },
+      "indeterminate_event": {
+        "run_log_line": 2484,
+        "zone": 100,
+        "attempted_model": 4446,
+        "reason": "the attempted model was never accepted, so its mesh was never saved"
+      },
+      "verdict": "stop: 1 event(s) failed or indeterminate"
+    },
+    "c_slow_t1": {
+      "verdict": "replay needed before A2 can decide",
+      "models_to_replay": 79563,
+      "note": "not run; a replay of that length could not finish within A2's 2 h replay clock"
+    },
+    "result": "A2 stopped under its rule 9 (any indeterminate event stops A2). T4 was not considered. The relaxed seed (stage S), T4, c_ref_t4 and c_slow attempt 3 were not run, and no replay was run. A replay could not help: the indeterminate event is at a model that was never accepted. Amendment 5's sequence is closed and S08 came back to Peter. No other tau_factor value follows (amendment 5).",
+    "outputs": "/srv/kinet-data/renaissance/s08/a2/source.json, c_slow.json, c_slow_t1.json on yixin; not copied here"
+  }
 }

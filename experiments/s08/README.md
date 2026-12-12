@@ -173,6 +173,10 @@ $P -m experiments.s08.depth check $S/c_slow --zones 73 100 --mesa-dir $HOME/mesa
 $P -m experiments.s08.depth check $S/c_slow_t1 --zones 104 119 --mesa-dir $HOME/mesa/mesa-26.04.1 > $S/a2/c_slow_t1.json
 ```
 
+Result (Peter, yixin, 2026-12-12): A2 stopped. One attempt 1 event (zone 100, attempted model 4,446) was
+never accepted, so it cannot be placed; T1 would need a replay of 79,563 models. Nothing else under
+amendment 5 ran ([record.json](record.json) `amendment_5`).
+
 Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
 limits; T3's report states the atmosphere and whether the reduction was active, and its results
 are conditional on it; `c_ref` must reach 100 M☉ with finite marks and bookkeeping; and `c_slow`

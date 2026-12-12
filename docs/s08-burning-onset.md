@@ -1,10 +1,10 @@
 # S08: Hydrogen-burning onset on computed inflow histories
 
-**Status: draft 2 for review, 2026-12-12, after Dots' review of draft 1.**
+**Status: draft 3, 2026-12-12. Adds amendment 5, which stopped at its read-only location check. Draft 2 answered Dots' review of draft 1.**
 
 **Question.** On M20's computed inflow histories, when does sustained central hydrogen burning start?
 
-**Answer: not computed by this engine.** S08 gives no onset mass or time for any history. The sole scored attempt, cold `c_slow` on M20's `warmer_incoming_gas` history (a mean 0.094 M☉/yr over the sink's first 100 M☉), stopped at MESA's retry limit at 3.953 M☉ and 24.478 yr after sink creation. Its verdict is "not computed by this engine." None of the nine classifier pairs had confirmed by that stop. The other nine nominal runs were never started, because the frozen plan stops every other run when this cold-feasibility run fails before 100 M☉; that includes the hot-boundary qualification. Two unscored feasibility trials agreed by Peter (amendments 2 to 4) also timed out short of their 20 M☉ target, at 4.69 and 4.67 M☉ after 24 hours; they do not extend the scored track. This is a statement about this calculation with these settings, not about when such stars start burning hydrogen.
+**Answer: not computed by this engine.** S08 gives no onset mass or time for any history. The sole scored attempt, cold `c_slow` on M20's `warmer_incoming_gas` history (a mean 0.094 M☉/yr over the sink's first 100 M☉), stopped at MESA's retry limit at 3.953 M☉ and 24.478 yr after sink creation. Its verdict is "not computed by this engine." None of the nine classifier pairs had confirmed by that stop. The other nine nominal runs were never started, because the frozen plan stops every other run when this cold-feasibility run fails before 100 M☉; that includes the hot-boundary qualification. Two unscored feasibility trials agreed by Peter (amendments 2 to 4) also timed out short of their 20 M☉ target, at 4.69 and 4.67 M☉ after 24 hours; they do not extend the scored track. A later trial with a deeper outer boundary (amendment 5) stopped at its read-only location check, so no run was started under it. This is a statement about this calculation with these settings, not about when such stars start burning hydrogen.
 
 Reproduction steps, hashes and every frozen choice are in the [experiment README](../experiments/s08/README.md), the [plan](../experiments/s08/plan.json) (sha256 0016fdec…) and its [amendments](../experiments/s08/plan-amendments.json). The run record is [record.json](../experiments/s08/record.json). Results here are measured by S08's code on yixin unless marked imposed or literature.
 
@@ -18,12 +18,13 @@ Reproduction steps, hashes and every frozen choice are in the [experiment README
 
 ## Runs
 
-| Run | Scored | Code | End | Last accepted model | Age after sink creation (yr) | Mass (M☉) | Retries |
+| Run | Scored | Code | End | Model at end | Age after sink creation (yr) | Mass (M☉) | Retries |
 |---|---|---|---|---|---|---|---|
-| `c_slow` attempt 1 | yes | 6d46bae | retry limit, "not computed" | 4,446 | 24.478 | 3.9530 | 301 of 300 |
+| `c_slow` attempt 1 | yes | 6d46bae | retry limit, "not computed" | 4,446 (attempted; last accepted 4,445) | 24.478 | 3.9530 | 301 of 300 |
 | T1 (`c_slow_t1`) | no | 7ef2a35 | 24 h outside clock (exit 124) | 80,725 | 30.19 | 4.694 | 7,752 |
 | T3 (`c_slow_t3`) | no | 7648bfd | 24 h outside clock (exit 124) | 81,488 | 30.00 | 4.670 | 7,787 |
 
+- **Model numbers:** for `c_slow`, 4,446 is the model on the stop line, the one MESA was attempting when it gave up; its retained history ends at model 4,445. The stop line's age and mass were written after that failed attempt, and row 4,445's age and mass were not read for this report. For the trials, the model is the last one reached at the clock.
 - **`c_slow` attempt 1** passed S08's run checks: delivered mass matched the history to 6.8 × 10⁻¹⁴, no step crossed a row edge, and the online and offline classifiers agreed. No sensitivity pair had confirmed an episode, so all nine are right-censored at the numerical stop. That describes the accepted models only; it sets no lower limit on ignition.
 - **Trials (amendment 2):** T1 turns off MESA's run-total retry stop and nothing else. It matched attempt 1 exactly through model 4,445. T3 adds smaller mass steps (2.5 × 10⁻⁴, hard 5 × 10⁻⁴), `use_superad_reduction` (MESA's implicit MLT++) and `Pextra_factor` 2. Whether the reduction was active was not checked. T2 was skipped by amendment 4 once T1's steps were seen to be set by solver failures, not by the mass-step limit. Both trials passed the mass, finiteness and edge checks and failed the trial gate: neither reached 20 M☉, and each failed the frozen maximum per-step energy ratio (0.0284 and 0.0171 against 10⁻³). Central H-1 closure was unevaluated: the cumulative nuclear H-1 change never passed the check's 10⁻⁹ M☉ floor.
 - **Not run:** `c_mid`, `c_fast`, `c_fast3072`, `c_mid_mesh`, `c_mid_dt` and `h_qual` (cold-feasibility gate); `h_slow`, `h_mid` and `h_fast` (need `h_qual`); `c_ref` and `c_slow` attempt 2 (need a passing trial). No spare was used. Unrun histories count as unrun, not as negative results.
@@ -47,11 +48,19 @@ Peter chose a read-only check before recording the result ([energy.py](../experi
 
 The plan's check is the maximum per-step ratio and stays as frozen; no result is rescored. In this regime that check is sensitive to the time step, which a later plan could address.
 
+## Amendment 5: a deeper boundary, stopped at its location check
+
+Peter asked whether S08 could still give a computed result. Amendment 5 (recorded 2026-12-12 after four Dots reviews) proposed one trial value, MESA's `tau_factor = 100`, which moves the outer boundary to an optical depth of 200/3. A read-only check (stage A2) came first: every retry event in attempt 1 (zones 73 and 100) and in T1 (zones 104 and 119) had to lie strictly outside the new boundary, and any event it could not place would stop the sequence.
+
+- **Facts checked in MESA r26.04.1's source:** the model number on a retry line is the model being attempted; the zone index belongs to that attempt's new grid, because MESA regrids once per step and does not restore the old grid on a retry; optical depth is defined at each zone's outer face; the default atmosphere's base depth is 2/3.
+- **Result** ([depth.py](../experiments/s08/depth.py), run by Peter on yixin, 40 tests passing there): attempt 1 has five listed events (two in zone 73, three in zone 100). Four would need a replay, because the saved profiles hold neither optical depth nor opacity. The fifth, in zone 100 at model 4,446, cannot be placed at all: MESA never accepted that model, so its grid was never saved, and a replay would fail at the same step. Under the amendment's rule, one such event stops A2. T1 would have needed a replay of about 80,000 models, far beyond the 2 h the amendment allowed for it.
+- **What follows:** T4, its relaxed seed, the reference rerun and `c_slow` attempt 3 were not run, and no replay was run. The sequence is closed, and no other boundary depth follows from it. This says nothing about whether a deeper boundary would help; it was not tested.
+
 ## What this does and does not show
 
 - **Shown:** the scored cold calculation on the slow history stopped at 3.953 M☉ at MESA's retry limit. In unscored trials with the tested settings (no retry cap; smaller mass steps with T3's envelope controls enabled), the calculation did not get past about 4.7 M☉ in 24 hours.
 - **Not shown:** anything about real protostars at these rates, about the hot boundary, about the middle and fast histories, about boundary dependence or about any onset trend.
-- **Not tried (no decision taken):** other routes would each need a new plan decision by Peter. Examples are a different outer boundary or atmosphere treatment, a seed closer to M20's, a different stellar code, or a different supply scenario. None is recommended or ranked here.
+- **Not tried (no decision taken):** other routes would each need a new plan decision by Peter. Examples are a different outer boundary or atmosphere treatment (amendment 5's single value stopped before any run), a seed closer to M20's, a different stellar code, or a different supply scenario. None is recommended or ranked here.
 - **Literature (comparison only):** at a constant 3 × 10⁻² M☉/yr, onset is reported near 200 M☉; at constant 0.1 to 0.3 M☉/yr, none by 10³ M☉ (`docs/literature/notes/burning_onset_criteria.md`). S08's slow history, at a mean 0.094 M☉/yr, sits just below that second range. Constant-rate results cannot locate onset on a varying history like this one.
 
 ## Limits
