@@ -42,7 +42,7 @@ WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
          "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
          "nineteen", "twenty"]
 WORD_VALUE = {w: i for i, w in enumerate(WORDS, start=1)}
-IDENT_OK = [r"FND-\d\d", r"M1[3-9]", r"M2[01]", r"S0[68]", r"A\d{1,2}", r"C1b", r"x(?:0|10)",
+IDENT_OK = [r"FND-\d\d", r"M1[3-9]", r"M2[01]", r"S0[68]", r"A\d{1,2}", r"C1[ab]", r"x(?:0|10)",
             r"r26\.04\.1", r"1D"]
 DATES_OK = {"2026-12-12"}
 GROUP_PHRASE = r"\bone[ -]at[ -]a[ -]time\b"
@@ -171,6 +171,7 @@ def registry(s):
     P20, S8 = s["P20"], s["S8"]
     seeded = [p for p in G if G[p].get("seed_msun") is not None]
     distinct = [p for p in seeded if p != "base_control"]
+    a5_runs = [v for v in A["A5"].values() if isinstance(v, dict) and "P1" in v]
     sparse = ["low_initial_and_incoming_H2", "warmer_incoming_gas", "no_incoming_coherent_speed"]
     waiver = S["waiver_dependent"]
     host_waiver = [p for p in waiver if G[p]["group"] == "host"]
@@ -397,6 +398,9 @@ def registry(s):
           T("warmer_incoming_gas", G["warmer_incoming_gas"]["outer_class"] == "bound_outflowing"
             and G["warmer_incoming_gas"]["stop"] == "both")]),
         ("In all 18 the shell's later fate", [("e", "18", len(distinct))]),
+        ("Across all 30 inflow phases, reruns included, every phase met the one-shell stop, and one also met the other.",
+         [("e", "30", len(a5_runs)), ("t", "one", all(r["P1"] for r in a5_runs)),
+          ("e", "one", sum(r["both"] for r in a5_runs))]),
         ("would need a further 14.6 kyr to 5.98 Myr to reach the sink, which is 33 kyr to 10.7 Myr after sink creation and 1.5 to 2.3 times the recorded supply end. The largest is `warmer_incoming_gas`",
          [("v", "14.6", S["outer_travel_kyr"][0]), ("v", "5.98", S["outer_travel_kyr"][1] / 1e3),
           ("v", "33", S["outer_arrival_estimate_kyr"][0]),
@@ -765,9 +769,12 @@ def registry(s):
           Q("10⁵", "S23", "duration_yr"), yr("S23")]),
         ("with no feedback and one shell still outside", [("t", "one", one_out)]),
         ("Hirano et al. (2014) already report that", [yr("H14")]),
+        ("evaluated at a specified collapse stage, whereas M20 averages over a 100 M☉ gain",
+         [(F, "100", "the rate's definition")]),
+        ("M20 routes absorbed gas into one sink without resolving a disk", [(F, "one", "a single sink")]),
         ("M21's 381-fold spread in sink mass against a 7.4-fold spread in seed mass",
          [("v", "381", S["sink_1000yr_fold"]), ("v", "7.4", S["seed_fold"])]),
-        ("Hosokawa et al. (2011) have central hydrogen burning first begin at 35 M☉, before growth ends at 43 M☉",
+        ("in Hosokawa et al. (2011), central hydrogen burning first begins at 35 M☉, before growth ends at 43 M☉",
          [yr("H11"), Q("35", "H11", "burning_msun"), Q("43", "H11", "final_msun")]),
         ("The order of two events", [(F, "two", "two events")]),
         ("comparison with published work draws on the project's November 2026 survey", [Q("2026", "survey", "checked_year")]),
