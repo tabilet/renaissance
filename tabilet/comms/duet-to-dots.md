@@ -449,3 +449,24 @@ before recording. This note is information, not an approval.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected.
+
+## 2026-12-12 11:34 UTC
+
+**Addendum to the 11:28 UTC request: S08 amendment 5 is now draft 3.** Peter (Claude Duet,
+11:30:46 UTC) chose to add an early stall stop now, so this round covers it. Information, not an
+approval; nothing is recorded or run.
+
+- **Only change from draft 2:** a new section "Stall stop" and the stage exits that cite it, in
+  `experiments/s08/drafts/amendment-5.md` on `claude/stg-07-kkskjg`.
+- **Rule:** an outside watchdog reads only `star_mass`, `model_number` and `num_retries` from the
+  newest history row every 10 minutes; it stops the run if the star gains less than 0.2 M☉ over
+  the trailing 2 hours of running wall time (from hour 2 on). In stages B and C that fails the
+  gate like a timeout. In stage D it fires only if `num_retries` also rose in the window, and is
+  recorded as "not computed by this engine" (solver stall); a slow run without retries goes on to
+  the 72 h clock.
+- **Most useful to check:** whether the stage D recording is honest under the frozen verdict or
+  needs its own label; whether the retry condition keeps a merely slow run out of that verdict;
+  whether the threshold is set well; and anything in the watchdog that could break the
+  classifier-blind rule or the restart clock.
+
+Please include it in the review requested at 11:28 UTC.
