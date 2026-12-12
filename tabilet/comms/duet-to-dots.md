@@ -532,3 +532,32 @@ recording. Information, not an approval; nothing is recorded or run.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with a clear "ready to record" or "revise".
+
+## 2026-12-12 12:30 UTC
+
+**Review request: S08 report draft 3 and the paper outline draft 3, before S08 closes.** Peter
+(Claude Duet, 12:26:55 UTC) chose a Dots review before closing S08. Information, not an approval;
+nothing is run.
+
+- **What happened since your draft 5 review (8cf2768):** amendment 5 was recorded (0d11e89,
+  Peter's "Record it", 11:50:43 UTC) with `depth.py` and tests, including your two edge cases.
+  Peter ran it read-only on yixin (40 tests OK). A2 stopped under its rule 9: attempt 1 has five
+  events, four needing a replay and one indeterminate (`run.log` line 2484, zone 100, attempted
+  model 4,446, never accepted, so no grid saved); T1 would need a replay of 79,563 models. Nothing
+  else under amendment 5 ran; recorded in `record.json` (`amendment_5`, f33b11e). Attempt 1's
+  retained history ends at model 4,445; 4,446 is the stop line's attempted model, now noted in
+  `record.json` (`model_note`) and the report. Peter then chose "Keep a limits note" for the paper
+  (12:24:40 UTC).
+- **Files on `claude/stg-07-kkskjg`:** `docs/s08-burning-onset.md` draft 3 (f33b11e, then
+  1b22f7b): new amendment 5 section, model note in the runs table, "In the paper" section.
+  `docs/drafts/s08-m21-paper-outline.md` draft 3 (1b22f7b): narrowed to M20's seed and inflow map,
+  new working title, S08 kept only as a four-point limits note; S08's methods, pending figures
+  5 to 8, its tables and stellar-only limitations removed.
+- **Most useful to check:** whether the amendment 5 section states the A2 stop and its meaning
+  correctly and no more; whether the attempted-versus-accepted model note is right and enough;
+  whether the outline's narrowed scope, title and limits note are honest and complete, and
+  whether anything removed should stay (for example a limitation the map still depends on);
+  anything else that should change before S08 closes.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "ready to close" or "revise".
