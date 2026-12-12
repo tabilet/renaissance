@@ -1,0 +1,60 @@
+{
+ "schema_version": 1,
+ "status": "DRAFT for Peter's approval, not frozen. On approval it is renamed plan.json with the authority filled in; the commit that adds plan.json is the freeze. No S08 code, test or run exists yet.",
+ "drafted": "2026-12-09, on Peter's request 'Draft S08 plan' (2026-12-09 11:22 UTC)",
+ "question": "On M20's computed inflow histories, when does sustained central hydrogen burning start?",
+ "blindness": "Not blind. M20's histories and rates, S06's tracks and S02's quarter-rate onset (42.5 Msun) are known. The literature puts these rates in the bloated 'supergiant protostar' regime with hydrogen burning far above 100 Msun (docs/literature/notes/burning_onset_criteria.md: about 200 Msun at 3e-2 Msun/yr, none by 1e3 Msun at 0.1-0.3, about 4e3 Msun at supermassive-star rates; classic_accreting_models.md R4). Nothing here is fitted to those values; they are comparison only.",
+ "why_this_regime": "Onto the 10 AU sink, M20's rates while the sink grows from 1 to 100 Msun are 0.07 to 19 Msun/yr: 16 to 4,000 times S06's fiducial 4.41e-3 and 60 to 17,000 times the quarter rate where S02 found onset. S06's first bursty trial failed near the Eddington limit at 8.82e-3. Every S08 history is therefore outside every window S06 validated.",
+ "engine": "MESA r26.04.1, SDK 26.6.1, OMP_NUM_THREADS=2, S06's controls (inlist_f0) except where a run says otherwise; a copy of S06's run_star_extras.f90 (sha256 30a570788452be5c...) extended in experiments/s08/mesa/ by row 2; S06's frozen files are not edited",
+ "seed": "S05 seed_1msun.mod recipe (experiments/s06/mesa/inlist_seed), M = 1 Msun, the seed S06 used",
+ "histories": {
+  "source": "experiments/m20/sweep-runs/<point>/history.json, inflow rows (t_since_sink, sink_mass), scored in sweep-score.json (sha256 6e83f402...)",
+  "mapping": "imposed: the star accretes the sink's inflow. Star mass(t) = 1 Msun + sink_mass(t) - sink_mass(0), t from sink creation; Mdot is piecewise constant between saved rows so that delivered mass equals the sink's gain at every row time; timesteps end at each row edge. The sink's content at creation (0.6 to 4.7 Msun inside 10 AU) and the seed's own mass are not added.",
+  "selected": {
+   "slow": {"point": "warmer_incoming_gas", "sha256": "f5165077b84ce025e595ef6b04aad4296ff4b7d2c4fbbe7ddfb17035a441a89a", "mdot_1_to_100_msun_yr": "0.07 to 0.13", "why": "slowest supply in M20 (M13 cloud state); seed waiver-dependent"},
+   "middle": {"point": "base_acting", "sha256": "dfd8e7f5540c9f2f1a738f777f0ba0b7be60beef43e3eddb330c0e5966de59ed", "mdot_1_to_100_msun_yr": "0.34 to 0.50", "why": "baseline cloud in the pilot halo; its inflow converged within 17% between N = 2,048 and 3,072"},
+   "fast": {"point": "base", "sha256": "d3dd2da1c6fd38ddd01e99a13b410a7453fc47330fbc71fc5b2b96575d75d30b", "mdot_1_to_100_msun_yr": "2.5 to 10", "why": "M20's baseline cloud; inflow not converged in its first decades"},
+   "fast_3072": {"point": "base_3072", "sha256": "f0fa242710723bde6ef272cad5853bc76f6d3fa7ee6f757252236224f11cb378", "why": "same cloud at N = 3,072, to measure how M20's unconverged early inflow moves the onset"}
+  },
+  "fiducial_reference": "S06's existing f0 track (4.41e-3 Msun/yr, cold, to 100 Msun, history sha256 7a51a31c...) classified by S02's rule; no new run",
+  "supply_end": "read as FND-08 says: the history ends when the sink holds all but the outermost shell (1.0 to 1.2% of the gas at N = 2,048). That shell is not appended. A track that reaches the history's end without onset is deadline-limited with reason 'supply ended'."
+ },
+ "boundaries": {
+  "cold": "S06's: accreted gas takes the surface state; accretion luminosity is radiated away. Every history runs cold.",
+  "hot": "the accretion luminosity G M Mdot / R is deposited as heat, uniform per unit mass, in the outer 1% of the star's mass (MESA other_energy). Row 2 implements and tests it before any run.",
+  "hot_qualification": "one run, constant 4.41e-3 Msun/yr from the 1 Msun seed to 100 Msun. It qualifies if S06's OP03 swelling (8-15 Msun) and contraction (20-40 Msun) windows both pass at S06's tolerance (0.1 dex in R and L, S06's anchors and interpolation). The early window (1-5 Msun) is reported only, because the seed differs from OP03's. The late window was opened in S06 and is reported only.",
+  "hot_runs": "only if qualified: the slow, middle and fast histories hot. If not qualified, that is recorded and only the cold boundary is reported, as the specification says."
+ },
+ "classifier": "S02's frozen rule unchanged (experiments/s02/plan.json sha256 165e00e4..., classify.py 0282b711...): share >= 0.8 and gamma >= 1, sustained after one thermal time and fuel >= 1e-3, with its model-limited and sampling-limited qualifiers and the nine-pair sensitivity. Applied through a new history reader (row 2) that fixes FND-07; classify.py itself is not edited.",
+ "history_reader": "row 2, fixes FND-07: on a model-number rewind (restart), rows after the restart point are dropped, not kept; age must then increase strictly. Tests include partial-restart and repeated-backup fixtures. S06's score.py is not edited.",
+ "run_rules": {
+  "stop": "the first of: S02 confirmation of a sustained episode; the history's end; 72 h wall clock on yixin. No 100 Msun cap.",
+  "deadline": "a track stopped by the history's end or the wall clock without confirmation is deadline-limited and reported with its last mass and episode state",
+  "failure": "nonconvergence, the stall guard or the retry limit (300) ends the run; it is recorded at its mass and not retuned; that history's onset is 'not computed by this engine'",
+  "replacement": "a spare only for a host interruption, resumed from the run's own last photo as the same attempt where possible",
+  "deuterium": "none, as S06 and S02"
+ },
+ "runs": {
+  "c_slow": "cold, slow", "c_mid": "cold, middle", "c_fast": "cold, fast", "c_fast3072": "cold, fast_3072",
+  "c_mid_mesh": "cold, middle, mesh_delta_coeff = 0.5", "c_mid_dt": "cold, middle, delta_lg_star_mass_limit and its hard limit halved (2.5e-4 and 5e-4), the control that sets the step at these rates",
+  "h_qual": "hot, constant 4.41e-3 Msun/yr to 100 Msun",
+  "h_slow": "hot, slow (only if h_qual qualifies)", "h_mid": "hot, middle (only if qualified)", "h_fast": "hot, fast (only if qualified)",
+  "order": "c_slow first, as the feasibility check at the lowest rate; then h_qual; then the rest"
+ },
+ "uncertainty": {
+  "U": "S06's definition: 20% first term (definitional, from S02's spread); second term 3 x the largest onset shift between c_mid and c_mid_mesh, c_mid_dt",
+  "inflow_resolution": "onset shift between c_fast and c_fast3072, reported beside U and not folded into it",
+  "literature": "comparison with the R4 values above is information only"
+ },
+ "validation": "Cold at the fiducial rate already failed S06's windows (S06 report); not rerun. h_qual is S08's only validation (S04 ranks 2-4 through S06's windows). Every onset at M20 rates is labelled outside the validated domain, as S02 labelled its own.",
+ "checks": "S06's bookkeeping checks on every run (energy error <= 1e-3 per step; central H-1 closure to 1e-3 of the nuclear term) as S02's model-limited qualifier; delivered mass against the history at every row to 1e-6 relative; independent recomputation of every verdict from the saved histories without importing the classifier.",
+ "hosts": "yixin only, through Peter's local Claude Code, 2 threads, nice, outputs under /srv/kinet-data/renaissance/s08/; at most two runs at once",
+ "run_budget": {"runs": 10, "spares": 3, "status": "executor's proposal"},
+ "limits": "1D, no rotation, no feedback on the inflow (every history is an upper bound), sink inflow imposed as stellar accretion, 1 Msun seed instead of M20's 0.009-0.065 Msun seeds, no deuterium, one engine. Protostar and sustained hydrogen-burning star stay distinct claims.",
+ "open_decisions_for_peter": [
+  "the three histories (slow, middle, fast) plus base_3072, and S06's f0 as the fiducial reference",
+  "no 100 Msun cap: run to confirmation, the history's end or 72 h, because the literature expects onset far above 100 Msun at these rates",
+  "the hot boundary as defined, qualified once at the fiducial rate before any hot history",
+  "10 runs and 3 spares on yixin"
+ ]
+}

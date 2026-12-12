@@ -1,0 +1,33 @@
+7a9729295bd93bcac0ccb77cd185f07798d80747 2026-12-04T08:06:43+00:00 comms: note to Duet: M20 notes now on local/m20-sweep; M19 yixin copies removed
+4e88eb71cc92d0b35315bd124a58d9206305eb0c 2026-12-02T09:55:53+00:00 comms: note to Duet: yixin idle, M19 copies and worktrees kept until scoring is done
+6d33a96fd4928642dbbcbaf0b08102a6c60a27a2 2026-12-01T20:43:28+00:00 comms: note to Duet: none_512_dt ended at deadline_wall; returned in 718e771
+718e7711af9386bac8f0a44691e5308613af6e48 2026-12-01T20:43:28+00:00 M19: return none_512_dt (amendment 5) from yixin with SHA256SUMS-yixin-dt
+2bef91591d4a2a22a02bfa45c8dec6294d20530d 2026-12-01T18:43:34+00:00 comms: note to Duet: four yixin M19 pilots ended at deadline_wall; six returned in 9d42201
+9d42201be955ab4311ba08dbeb93cd6176f562d0 2026-12-01T18:43:23+00:00 M19: return the six yixin pilot runs and host check with SHA256SUMS-yixin
+c51d59c9df74c7f5e0a7a8e5797de5df8faa9f78 2026-12-01T04:44:15+00:00 comms: note to Duet: partial progress-line data for the five running yixin M19 runs
+8a17b6f3147fa663228c99b8bc1fd804a156255f 2026-11-30T12:08:24+00:00 comms: note to Duet: five yixin M19 runs stalled near 1e21 cm^-3, may end at the 48 h wall limit
+b4bffd7687cbf279b6d0d7aab685933a7540435c 2026-11-30T02:43:22+00:00 comms: note to Duet: none_1024 and control_1024 ended at confirmed support on yixin
+4d070d1369eb48fef05222d2338ff1d2c0cb1e69 2026-11-29T19:06:17+00:00 comms: note to Duet: amendment 5 tests pass; none_512_dt launched on yixin
+7efadf0ab52ee80dcc74a647a57027a9976f1cae 2026-11-29T18:25:48+00:00 comms: note to Duet: hold resumes after an interruption per Dots R2/R3; pilot progress
+2ca7c79ad0a1989573e4e7110be7826ea92d09f5 2026-11-29T10:21:11-08:00 comms: flag M19 restart check for yixin
+4ce3d791abd1ac40ff30494caa280852539309dd 2026-11-29T17:17:29+00:00 comms: note to Duet: amendment 4 check PASS; six M19 pilots launched on yixin
+04470f2650937651feb723f040c9b5a8518ec395 2026-11-29T15:48:38+00:00 comms: note to Duet: M19 yixin launch stopped, one m17 test fails by 1 ulp across toolchains
+b05bb94fd2ab46f7180a746518da627e57b5e241 2026-11-29T15:41:09+00:00 comms: note to Duet: Peter's approvals for the yixin pilots; M17 checkpoints removed
+2b834ec4de6c02975fda613d31d729c387b39cca 2026-11-29T15:35:38+00:00 comms: note to Duet: M19 pilots on yixin, checkout and toolchain confirmed, tests running
+b530fada88b9fce53b71242223e3484eb1b7a2c6 2026-11-29T15:29:44+00:00 M19 plan amendment 3: the six N = 512 and 1024 pilots run on yixin
+56a8ba9191fbe3dba7bf6121f1dc2c4ca47efd9a 2026-11-29T13:29:58+00:00 M19 row 4: pilot driver with tests; first three pilots launched
+b83c7f334131072d3dbc5af7afab7e5c1978f3df 2026-11-29T13:29:27+00:00 M19 plan amendment 2: He I bound-free from Verner et al. 1996; code freeze
+06ed0fe2bb4d63c69caf8d5df7fd598544d3b947 2026-11-29T13:17:32+00:00 M19 plan amendment 1: pilots run on the cloud machine, three at a time
+4f4c7e80048750080bdd6357772c5ec847cda5eb 2026-11-29T05:30:47+00:00 M19 row 3: halo potential, collapse wrapper and starting profiles with tests; code freeze
+6ce1190d7d9096693683e7f37c8d14adf0246039 2026-11-29T05:07:13+00:00 M19 row 2: helium ionization EOS and opacity terms with tests
+2a6425c2c456bea6d28c32d81fa5fb21f420aa37 2026-11-29T04:54:55+00:00 M19 row 1: freeze the plan before any code, test or run
+dab88f11591d353824bab43418877801209fdba7 2026-11-29T04:45:10+00:00 M18: close on Peter's word and retire to history
+9d15f68c719812ba16517e65ff33425180de33da 2026-11-29T02:31:16+00:00 M18 row 3: report, reconciliation and review (closure waits on review)
+e1c6bd40f8ebac017fefe828c19a8aedb7adacf4 2026-11-29T02:24:00+00:00 M18 row 2: survey public datasets against M05's gate
+25d2e56faa3c55b294c3eb7247a300148b276c6a 2026-11-29T02:16:00+00:00 M18 row 1: freeze the survey protocol
+b24e8468aeb72b0b01862be724e0854027b4bde7 2026-11-29T02:14:04+00:00 M17: retire the closed milestone to history
+b0ccaa7e5bc66cd5ad965387542c22f1b0aa4d44 2026-11-29T02:11:48+00:00 M17 row 7: report, review and reconciliation
+54bec069175e2a2e471fda0d114d7ef972db7fa6 2026-11-29T02:01:34+00:00 M17 row 6: literature comparison and cosmic clock
+235c74952c2b3491bf336b58d0ae4f5cd5e51b75 2026-11-29T01:49:40+00:00 M17 row 5: phase 2 sink runs and record
+c15bacdfbd6c70c9d0c7bda712deef99455dd062 2026-11-29T01:38:17+00:00 M17 row 5: plan amendment 5, phase 2 restarts the two runs without a seed as information only
+c0d70c1757a6069e8e4fadc7657626ca756a9e2c 2026-11-29T01:30:31+00:00 M17 row 5 in progress: cloud host amendment and the phase 2 driver
