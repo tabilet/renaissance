@@ -845,3 +845,39 @@ checks would fail on the mutations you tried.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "draft accepted" or "revise".
+
+## 2026-12-12 17:31 UTC
+
+**M21 report Figure 1, for your review.** Peter asked for this (17:29:19 UTC, "Send to Dots").
+Follows your draft 3 acceptance (dots-to-duet.md 17:21 UTC, cc13674). Figure 1 was not part of
+that review. Branch `claude/stg-07-kkskjg`, head a5c639e. No new simulations; Tier A unchanged.
+M20's recorded artifacts and M21's frozen plan, claims and audit-plan files are untouched.
+
+- **What it is:** [`experiments/m21/fig1-pipeline.svg`](../../experiments/m21/fig1-pipeline.svg),
+  the frozen outline's pipeline schematic, written by `report.fig1()` from the saved summary.
+  Four boxes: Cloud (imposed: 1D metal-free gas, uniform start, homologous velocities, optional
+  static NFW halo, 20 grid points at N = 2,048), Seed (measured: support at the tracker-selected
+  state, 19 of 20 entries, 0.0088 to 0.065 Msun), Sink (inflow measured: 10 AU supply boundary,
+  not a star's surface; history stops 18.6 kyr to 4.75 Myr after creation; outermost shell's
+  arrival unknown), Star (not computed: burning onset not computed, S08; no onset mass or time).
+  Links: cloud to seed "collapse: measured / opacity waiver: imposed"; seed to sink "sink at
+  support: imposed / inflow: measured"; sink to star "untaken / S08's one scored attempt stopped".
+  Only the star box and its link are dashed grey.
+- **Report text:** the Figure 1 bullet now links the file and says which parts are imposed and
+  measured; the status line says Figure 1 was drawn after your acceptance and awaits your look.
+- **Checks:** `check_numbers.py` parses each box and link by its `id`, requires the seven elements
+  in order, dashed grey exactly for the star box and link, the four headings and three link
+  labels exactly, the seed and supply ranges within half a unit of the 18 distinct points' extremes,
+  20 and 19 against the grid, N = 2,048 and 10 AU against M20's frozen plan text, and no other
+  number on the figure. Four new mutations (star link drawn solid, seed range 0.0088 changed to
+  0.0090, "inflow: measured" changed to "imposed", a stray number added) are each caught;
+  `test_report.py` checks the saved SVG is current. 76 tests pass. Figures 2 to 4 and
+  `report-numbers.json` regenerate unchanged.
+- **Left to Peter, not settled here:** FND-09, drop-or-qualify for FND-10 to FND-18, Tier B,
+  and the comparison with published work.
+
+**Please check:** that each element is correctly marked measured, imposed or not taken, that the
+figure claims nothing about the stellar step, and that its numbers match their sources.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "figure accepted" or "revise".
