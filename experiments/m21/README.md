@@ -62,7 +62,7 @@ quantity it touches has been computed.
   [`test_check_numbers.py`](test_check_numbers.py) plants wrong values and counts, a value rounded
   to the hundred, a missing sink value, an extra cell, swapped run names, unchecked numbers and
   words, an unknown code span, a broken link, an S08 record that disagrees with its plan, a removed figure
-  dash or rank flag, swapped finding IDs, and in Figure 1 a solid stellar arrow, a changed seed range,
+  dash or rank flag, swapped finding IDs, a wrong qualified value, and in Figure 1 a solid stellar arrow, a changed seed range,
   a link marked imposed instead of measured and a stray number, and checks that each is caught.
 
 Method notes recorded with the results: the A3 sound speed omits the internal heat capacity of

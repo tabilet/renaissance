@@ -1,6 +1,6 @@
 # M21: Supply clock and the gas-to-star paper draft
 
-**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Figure 1 was drawn after that acceptance and accepted by Dots separately (2c732cb). Not yet done: the comparison with published work and Peter's decisions on FND-09, FND-10 to FND-18 and Tier B. Nothing here is submitted or shared outside the project.**
+**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Figure 1 was drawn after that acceptance and accepted by Dots separately (2c732cb), and FND-10 to FND-18 were then qualified on Peter's decision. Not yet done: the comparison with published work and Peter's decisions on FND-09 and Tier B. Nothing here is submitted or shared outside the project.**
 
 **Question.** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
 
@@ -122,7 +122,6 @@ S08 tried to follow an imposed 1 M☉ starting star (S06's model, not M20's seed
 
 These are Peter's and are not settled by this draft.
 
-- **FND-10 to FND-18:** whether each contradicted M20 claim is dropped or qualified in the paper. This draft already uses the recomputed values.
 - **FND-09:** whether M21's audit settles the limits of M20's own relabel.
 - **Tier B:** whether to replay one case to check support over time, which needs its own frozen amendment.
 
@@ -134,19 +133,19 @@ These are Peter's and are not settled by this draft.
 
 **Opacity margins.** The four H⁻ free-free shares nearest the 0.01 trigger at the unscaled opacity are `M4750` (0.0107) and `low_initial_H2` (0.0104) just above it, and `n1e3_1024` (0.00968) and `n1e5_acting` (0.00962) just below it. These are the cases nearest the threshold, not the largest shares. The largest share across all 30 runs is 0.30664, in `base_acting_c10_x10`, where H⁻ free-free is scaled by 10. Among the unscaled runs the largest is in `no_incoming_coherent_speed`, with `warmer_incoming_gas` just below it; both round to 0.0503. Collision-induced absorption never exceeds 1.1 × 10⁻⁷.
 
-**Contradicted (9).** Each is a new entry in the [open review findings](../tabilet/memory-bank/milestone.md#open-review-findings) register. Whether each claim is dropped or qualified in the paper is Peter's decision.
+**Contradicted (9).** Each is an entry in the [open review findings](../tabilet/memory-bank/milestone.md#open-review-findings) register. Peter decided on 2026-12-12 to qualify all nine and drop none; the fourth column gives what the paper says, and this draft uses those values.
 
-| Claim | Printed | Recomputed | Finding |
-|---|---|---|---|
-| `base_acting` supply end, N = 2,048 vs 3,072 | 17% | 16.4% | [FND-10](../tabilet/memory-bank/milestone.md#open-review-findings) |
-| M13 sparse clouds' central temperature | about 55,000 K | 54,310 K | FND-11 |
-| Seeds within 1% of the baseline (`T200`, `T600`, `v0`, `v2p5`, `M76000`) | within 1% | `v0`, `v2p5` 1.105% | FND-12 |
-| Seed mass unchanged when H⁻ free-free is scaled | exactly equal | `base_acting_c10` initial grids differ by 2.0 × 10⁻¹⁴ | FND-13 |
-| Waiver-dependent seeds named as a set | the named set | also `M4750`, `low_initial_H2` | FND-14 |
-| `M76000` sink at 10 yr | 43 M☉ | 42.499 M☉ | FND-15 |
-| `n1e3_acting` sink at 10 yr | 3 M☉ | 2.486 M☉ | FND-16 |
-| `v0` sink at 10 yr | 37 M☉ | 36.465 M☉ | FND-17 |
-| `warmer_incoming_gas` seed radius | 1.51 × 10¹¹ cm | 1.5045 × 10¹¹ cm | FND-18 |
+| Claim | Printed | Recomputed | Paper says | Finding |
+|---|---|---|---|---|
+| `base_acting` supply end, N = 2,048 vs 3,072 | 17% | 16.4% | 16% | [FND-10](../tabilet/memory-bank/milestone.md#open-review-findings) |
+| M13 sparse clouds' central temperature | about 55,000 K | 54,310 K | 54,310 K on average (53,100 to 56,200 K) | FND-11 |
+| Seeds within 1% of the baseline (`T200`, `T600`, `v0`, `v2p5`, `M76000`) | within 1% | `v0`, `v2p5` 1.105% | within 1% for `T200`, `T600` and `M76000`; 1.1% for `v0` and `v2p5` | FND-12 |
+| Seed mass unchanged when H⁻ free-free is scaled | exactly equal | `base_acting_c10` initial grids differ by 2.0 × 10⁻¹⁴ | equal for `n1e5`; agree to 3 × 10⁻¹⁶ for `base_acting_c10` | FND-13 |
+| Waiver-dependent seeds named as a set | the named set | also `M4750`, `low_initial_H2` | all nine named, `M4750` and `low_initial_H2` included | FND-14 |
+| `M76000` sink at 10 yr | 43 M☉ | 42.499 M☉ | 42 M☉ | FND-15 |
+| `n1e3_acting` sink at 10 yr | 3 M☉ | 2.486 M☉ | 2 M☉ | FND-16 |
+| `v0` sink at 10 yr | 37 M☉ | 36.465 M☉ | 36 M☉ | FND-17 |
+| `warmer_incoming_gas` seed radius | 1.51 × 10¹¹ cm | 1.5045 × 10¹¹ cm | 1.50 × 10¹¹ cm | FND-18 |
 
 Two of these are literal failures whose physical claims hold. The `base_acting` inflow passes the 20% convergence test and the separate 10% test on the 1,000-yr sink mass. The narrower waiver statement, that every named seed except `n1e5_acting` is waiver-dependent, holds.
 

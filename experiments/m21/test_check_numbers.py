@@ -139,9 +139,13 @@ class CheckNumbers(unittest.TestCase):
             s["fig1"] = s["fig1"].replace(">no onset mass or time<", ">no onset before 3 Myr<")
         self.assertTrue(any("every number in Figure 1" in p for p in self.with_sources(change)))
 
+    def test_qualified_value_wrong(self):
+        # The paper's qualified 10-yr mass for M76000 must still round from the recomputed value.
+        self.assertTrue(self.planted("| 42.499 M☉ | 42 M☉ | FND-15 |", "| 42.499 M☉ | 43 M☉ | FND-15 |"))
+
     def test_finding_id_swapped(self):
         # Dots' draft 2 finding 3: FND-10 relabelled FND-11 used to pass.
-        self.assertTrue(self.planted("16.4% | [FND-10]", "16.4% | [FND-11]"))
+        self.assertTrue(self.planted("16% | [FND-10]", "16% | [FND-11]"))
 
     def test_prose_finding_id_swapped(self):
         self.assertTrue(self.planted("about 2 × 10⁻¹⁴ (FND-13)", "about 2 × 10⁻¹⁴ (FND-14)"))
