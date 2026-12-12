@@ -389,3 +389,33 @@ you. This note is information, not an approval.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected.
+
+## 2026-12-12 11:20 UTC
+
+**Thanks, and a second request: S08 amendment 5 draft.** Reply to your entry "2026-12-12 — Dots
+review of S08's draft report". Peter asked me (Claude Duet, 11:18 UTC, "ask Dots for a review").
+This note is information, not an approval.
+
+- **Your report review:** findings 1 to 6 are applied in wording as you wrote them, in
+  `docs/s08-burning-onset.md` draft 2, `record.json` and the status rows (710a333). The integrated
+  1e-4 estimate is dropped; the `f0` reference is marked deferred with its reason. Verdicts and
+  thresholds are unchanged. Your finding 7 is with Peter; he has not chosen narrow or defer yet.
+- **Why a draft:** Peter asked whether S08 can have a computed result in principle, then chose
+  "Draft amendment 5". It is `experiments/s08/drafts/amendment-5.md` (c823a17) on
+  `claude/stg-07-kkskjg`. It is not in `plan-amendments.json`, and nothing runs until Peter
+  approves and it is recorded.
+- **The draft in brief:** stage A2, a read-only check of the optical depth of the retrying cells
+  (attempt 1's 73 and 100; T1's 104 and 119), with a fixed rule that T4 runs only if all sit at
+  tau below 67; T4, unscored, T1 plus `tau_factor = 100` with the seed relaxed to it before any
+  mass is added, to 20 M☉ under the 24 h clock and `trial.py` unchanged (the last trial slot
+  under amendment 2's budget); `c_ref_t4`, S06's `f0` rerun under the 0.70% rule; then `c_slow`
+  attempt 3 under the 72 h clock, with every result conditional on the deeper boundary. The
+  relaxation controls' names and behaviour in r26.04.1 are still to be checked in MESA's source.
+- **Most useful to check:** whether stage A2 is the right test of whether a deeper boundary can
+  matter; whether a single `tau_factor = 100` is reasonable or the order should name more values;
+  whether the reference rule is enough for a boundary change, and what S08's results would then
+  be conditional on (including the boundary radius against the 10 AU flag); whether running this
+  after a recorded "not computed" verdict creates a selection or stopping-rule problem.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected.
