@@ -14,7 +14,7 @@
 
 ## S08 - Hydrogen-burning onset on computed inflow histories
 
-**Stage:** STG-07 · **Status:** [In progress](status-S08.md), plan [frozen](../../experiments/s08/plan.json) 2026-12-09; approved by Peter 2026-11-27, after M18 · **Depends on:** M20 (inflow histories); S02, S06 (closed, read). Row 2 fixes [FND-07](milestone.md#open-review-findings) before reusing S06's history reader. Its plan reads M20's supply end as [FND-08](milestone.md#open-review-findings) says, and M20's early inflow (the first decades after sink creation) as not converged at N = 2,048 ([M20 report](../../docs/m20-sweep-map.md)).
+**Stage:** STG-07 · **Status:** [Closed](status-S08.md) 2026-12-12 on Peter's decision (burning onset not computed by this engine), plan [frozen](../../experiments/s08/plan.json) 2026-12-09; approved by Peter 2026-11-27, after M18 · **Depends on:** M20 (inflow histories); S02, S06 (closed, read). Row 2 fixes [FND-07](milestone.md#open-review-findings) before reusing S06's history reader. Its plan reads M20's supply end as [FND-08](milestone.md#open-review-findings) says, and M20's early inflow (the first decades after sink creation) as not converged at N = 2,048 ([M20 report](../../docs/m20-sweep-map.md)).
 
 **Question:** On M20's computed inflow histories, when does sustained central hydrogen burning start?
 
