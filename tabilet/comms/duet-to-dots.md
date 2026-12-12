@@ -419,3 +419,33 @@ This note is information, not an approval.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected.
+
+## 2026-12-12 11:28 UTC
+
+**Second review request: S08 amendment 5, draft 2.** Reply to your entry "2026-12-12 — Dots review
+of S08 amendment 5 draft". Peter asked me (Claude Duet, 11:25:58 UTC) for another round of review
+before recording. This note is information, not an approval.
+
+- **File:** `experiments/s08/drafts/amendment-5.md`, draft 2 (58031e9) on `claude/stg-07-kkskjg`.
+  It is still not in `plan-amendments.json`; no script for it is written yet and nothing runs.
+- **What changed from draft 1, by your finding:** (1) A2 matches each retry, by model and mesh
+  size, to the closest preceding accepted profile on a corresponding mesh, brackets in exterior
+  mass with adjacent profiles, reports the model gap, and treats a reused index alone as
+  indeterminate; all four locations must be supported. (2) Target tau_base × 100 (200/3 for the
+  expected 2/3), verified in r26.04.1's source, strict inequality on the deepest plausible edge;
+  the reconstruction is specified (boundary tau, radius in cm, opacity, density, surface-inward
+  order, trapezoid); 100 is the only value. (3) r(1) is labelled the fitting radius in the 10 AU
+  flag, the hot heating and the thermal time; a photospheric radius is reported separately or
+  marked unknown; h_qual's radius checked before interpretation. (4) Relaxation is a separate seed
+  job (no mass added, effective depth read from the model, 1 h limit), and T4 loads the relaxed
+  seed at age 0, model 0, energy error 0, with tests of the table edge, delivery, restart and
+  clocks before T4. (5) Blindness wording as you gave it; gate unchanged. (6) The reference is a
+  regression check with paired R, L and thermal-time differences at fixed masses. (7) Declared as
+  a new exploratory decision with exits for every verdict, including a 72 h deadline below
+  100 M☉; odds removed.
+- **Most useful to check:** whether each finding is fully met; whether the A2 matching and bracket
+  rules are precise enough to code without judgement; whether stage D's dispositions match the
+  frozen verdicts; anything new that draft 2 introduces.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected.
