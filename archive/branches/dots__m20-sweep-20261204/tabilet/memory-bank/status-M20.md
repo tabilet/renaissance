@@ -1,0 +1,120 @@
+# Status M20 - Sweep cloud and host properties to a seed and inflow map
+
+State of each M20 milestone item. Update as items complete. See
+[`milestone.md`](milestone.md) for milestone definitions and for the status ID
+pattern that names this file.
+
+Status markers:
+
+| Symbol | Suggested Status | Interpretation |
+|---|---|---|
+| `[ ]` | Pending | Item is actionable when its dependencies pass. |
+| `[+]` | Completed | Item finished or done. |
+| `[~]` | In Progress | Item is the one general row currently being worked. |
+| `[!]` | Blocked | A current unresolved blocker still prevents progress. |
+| `[X]` | Cancelled | The approved item was withdrawn; any later replacement needs fresh planning. Cancellation does not prove delivery. |
+| `[-]` | Closed Historical | A consumed failed attempt or superseded row retained for audit; it is never retried and does not block its accepted successor. |
+
+Write markers with backticks, exactly as in the table above: `` `[ ]` ``, not
+`[ ]`. If you use the API runner, use a current version: it rejects malformed
+task markers with exit `11`, including `| Item | [ ] | Notes |`. Older runners
+could silently ignore them. Check the separately installed runner as well as
+the row syntax when that runner is part of your workflow.
+
+Across the active ledger, zero or one general row may be `[~]`. Resume it before
+selecting another row. An operational launcher additionally requires its exact
+authorized operation row to be `[~]` before invocation; the marker records the
+selected operation but does not grant missing external-mutation authority.
+
+Read this milestone's optional `AUTHORIZATION_REQUIREMENTS` in
+[`milestone.md`](milestone.md#authorization-requirements); do not duplicate its
+declaration here. Check protected actions against the current human-approved
+request and effective grants before acting. Notes may record a grant ID,
+performed-action evidence, or a missing-authority blocker; they never prove
+approval. Required unperformed actions prevent closure. No new task marker is
+introduced, and absent authorization metadata grants no additional authority.
+
+Repairs under human-approved `CORRECTIVE_PLANNING: auto` suspend and resume an
+in-progress row as [standing corrective planning](milestone.md#standing-corrective-planning)
+describes. Preserve review counts and frozen history.
+
+Each table row is a commit unit: after changing its state, verify the change,
+update the memory bank/docs, and make a scoped `git commit` before starting the
+next row, except the scoped repair suspension bookkeeping above. A `[-]` row's
+notes must record the consumed attempt or supersession
+and identify its accepted successor. If two rows are inseparable, redefine them
+as one row before starting rather than closing several rows in one commit.
+During a goal run, the resolved `COMMIT_POLICY` governs instead; `none` means
+no commits even when a requirement or grant mentions `git.commit`.
+
+For substantial discoveries, use [milestone families](milestone.md#milestone-families).
+Link required amendments and deferred options here; keep their work in their own files.
+
+Keep this file a current-state record, not a log. Replace a superseded checkpoint
+instead of appending dated narrative, and link per-attempt detail in evidence
+files. A row whose acceptance depends on a class R check, or on an explicit
+grant budget, records its attempt count here under the
+[verification-attempt gate](milestone.md#verification-attempt-gate). A class O
+gate under the [test policy](test-policy.md) records the command, the source
+revision or saved diff hash (and artifact identity when one is qualified), PASS
+or FAIL, the elapsed wall-clock time and one log link; a reused result says its
+inputs are unchanged and keeps its original time. A row's
+focused verification is recorded the same way, and says so when its result came
+from the toolchain's cache. A row that fixes a carried review finding says "fixes FND-nn" in its
+notes (see [Open review findings](milestone.md#open-review-findings)).
+
+For interactive Goal/Next, persist [required gate recovery](milestone.md#required-gate-recovery)
+state beside review counters, before dispatch, using this checkpoint shape
+(replace placeholders; keep one entry per gate/key/waiter, not a dated log):
+
+```text
+Review iterations: <consumed>/<effective limit>; approval: <source>
+REVIEW_MAX_GATE_ITERATIONS: <effective positive integer; default 3>; approval: <source>
+Gate: <milestone + command + cwd + variant + required scope>
+Gate keys: <package-qualified test or stable failure ID>: charged <n>, remaining <n>
+Gate runs: <per run: failing keys and their signatures>
+Gate chain: <distinct signatures since last clean pass>; ceiling: <effective limit; default 3>
+Gate chain approval: <source for any explicit extension; preserve seen keys>
+Gate assessment: <read-only reviewer findings and proposed correction; none charged>
+Gate recovery proposal: <diagnosis/evidence, exact edits, usage, proposed limits/remaining attempts, risks/permissions>
+Gate recovery approval: <pending question or actual human approval source and old/new limits>
+Gate attempt: <ID>; state: <started|PASS|FAIL|interrupted>; known key: <key or unknown>
+Gate inputs/evidence: <full HEAD + saved diff/hash, result log, elapsed time>
+Diagnostics: <finding/key>: <0..2 since the last charged attempt>; none charge an attempt
+Waiter: <stable file/symbol identity>; original T: <value>; current: <value>
+Waiter doublings: <0..3>; ceiling: <8T or stricter approved value>
+Waiter prior evidence: <recovered active/retired status links and stable identity/aliases>
+Waiter maintained reference: <entry in tech-stack.md Test waiter ceiling references>
+Waiter evidence: <measured completion, independent assessment, approval source>
+Waiter exact edits: <old -> new per charged attempt; whole-review brief link>
+Updated expectations: <test/fixture; cited spec or repair line; whole-review brief link>
+Runner timeout: <old -> new, once per gate; progress evidence; hard limit>
+```
+
+A clean complete gate pass resets gate keys and chain state, never waiter
+ceilings or original values. Preserve evidence and interrupted reservations;
+compaction, resume and repairs never reset counters. Every resume summary shows
+this state beside review counters. Exhaustion leaves affected work `[!]` pending
+a concrete recovery proposal and renewed human approval; retain the active,
+incomplete goal and resume its checkpoint after approval, preserving usage.
+Routine focused checks and Python API paths
+do not acquire these interactive counters.
+
+After the milestone's review, consolidation, and downstream reconciliation
+pass, follow [the retirement procedure](milestone.md#long-term-memory-and-retirement).
+Preserve this complete document and the full milestone specification in its
+retired record; earlier rows, notes, and original path context must survive.
+Retirement follows the governing commit policy and never changes the task
+markers or permits reuse of this milestone ID.
+
+**Disposition:** Planned 2026-11-27 on Peter's approval, as part of STG-07. Starts after the milestone before it in the approved order (M17, M18, M19, M20, S08, M21) closes; execution needs a separate request.
+
+| Item | State | Evidence |
+|---|---|---|
+| Acting recheck: bounded H⁻ free-free above 10,080 K, sensitivity (×0, ×10 at N = 2,048) and convergence (N = 3,072), frozen in `experiments/m20/recheck-plan.json` before any run | `[+]` | Approved by Peter 2026-12-02 ("Freeze and run it", 10:43 UTC). Plan sha256 `ae0d6449b3a527dbc4aa75d2e280c8254b4266ed9eba6532d1a27c91bfa37ae4`. Code and 25 tests at e6056e7 (`python -m unittest discover -s experiments/m20`, PASS, 62 s). Runs: 3 of 3 started on the cloud machine 2026-12-02 10:59 UTC at e6056e7, one thread each, under `/mnt/project-files/m20/` (`acting_2048_x0`, `acting_2048_x10`, `acting_3072`); attempts 1 each, spare unused. All three ended at confirmed support (x0 and x10 at 11.9 h, 3,072 at 23.9 h). `acting_3072` was interrupted by a container restart and resumed once from its checkpoint on 2026-12-03 00:33 UTC (not a deadline; code hashes unchanged); its log before the resume was lost by the shared-folder mount. Looks at seed quantities before scoring: none. Score (class R, attempt 1): `python -m experiments.m20.checks score --runs experiments/m20/runs --write experiments/m20/recheck-score.json`, records valid, PASS: sensitivity passes, M20-rule model-limited 0.0 for both seeds, convergence mass 0.5% and radius 4.9% (tolerance 20%), requalified; within amendment 1's claim scope (README). Runs and `SHA256SUMS` in `experiments/m20/runs/`. Tests 34 PASS (59 s). The N = 1,024 stall, read from M19's saved records (`experiments/m20/stall.py`, README): a sampled near miss of support confirmation (0.956 of one sound crossing), no failed step; artifacts not excluded; unresolved. Dots review 2026-12-02 (a3e1f8c): keep the runs; scorer input validation gap confirmed; recheck amendment 1 (pre-score validation and claim wording, `experiments/m20/recheck-amendments.json` sha256 `27c65fd641a7eca4d578fd63596b05ab86da791bc11e594938fb37186238c92f`) recorded on Peter's "Record it now" (11:30 UTC), before any run ended. |
+| Freeze the sweep design, per-point labels and convergence subset; fixes FND-04 | `[+]` | Drafted on Peter's "Yes" (2026-12-03 11:03 UTC); frozen on his "Split between both" (2026-12-04 07:24 UTC) as `experiments/m20/sweep-plan.json` (sha256 `f0629d8ac52509f8f570c6cb5b4f33eb82259487f131537ccdb09784bd0924a9`), before any sweep code or run. 20 points at N = 2,048, convergence subset of 4 points at N = 1,024 and 3,072, sensitivity subset of 2 points at s = 0 and 10: 32 runs plus 4 spares, 17 on the cloud machine and 15 on yixin. Labels keep no seed by deadline apart from resolution-limited (FND-04; row 3's scorer applies them). `acting` enters as the recheck allowed: a labelled exploratory setting. Sweep amendment 1 (host only), on Peter's "yes" (2026-12-04 07:34 UTC) after his suggestion (07:30 UTC) to use Dots' machine: three machines, 11 runs on the cloud machine, 10 on yixin and 11 on Dots' machine; `base_control` moves beside `base` on the cloud machine for FND-05; points, runs, budget, deadlines, labels and scoring unchanged; recorded before any sweep code was frozen or any run started; plan sha256 now `d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72`. |
+| Sweep driver and scorer with tests; fixes FND-04, FND-05 and FND-06 | `[+]` | Built 2026-12-04 after the design freeze and amendment 1, before any sweep run. `experiments/m20/sweep.py` (sha256 `82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33`; its first freeze `a44c321…` lacked the host check's step time and peak memory, which the plan's cross-host check asks for, and was replaced before any run) and `sweepscore.py` (`7809a2741960dfe292210c9db1d3950dc966d64d4265d377e3f8bb9b7c31214a`); results bind these and M19's code hashes. Class O: over the first 2,000 steps at N = 2,048 the driver reproduces M19's `none_2048` with every field identical (0.0 difference, `T_retries` 0; plan tolerance 1e-9). Tests: `python -m unittest discover -s experiments/m20`, 52 PASS (105 s), of which 18 in `test_sweep.py`: plan and three-machine assignment, M19 reproduction, temperature limit on the accepted step (Dots' R1 fixture), halo binding zero (R4), resume and identity (R2, R3), no resume after an end, seed then inflow, host check, labels (FND-04), control on shared history (FND-05), convergence, inflow and sensitivity rules, record validation. Looks at scored quantities: none. |
+| Sweep runs (class R; cloud machine, yixin and Dots' machine per sweep amendment 1), with attempts and hashes recorded | `[~]` | Host check, cloud machine, 2026-12-04: 2,000 baseline steps at N = 2,048, no retries, 20.3 ms per step, peak 90 MB (`experiments/m20/hostcheck/cloud/`, the reference that yixin and Dots compare to with `hostcompare`). |
+| Map, convergence check, independent recomputation of labels, report and review; closure | `[ ]` | |
+
+[Specification](milestone.md#m20---sweep-cloud-and-host-properties-to-a-seed-and-inflow-map).
