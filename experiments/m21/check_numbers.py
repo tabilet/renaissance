@@ -522,7 +522,7 @@ def registry(s):
         ("| Sink at 10 / 100 / 1,000 yr (M☉) |", [(F, "10", D), (F, "100", D), (F, "1,000", D)]),
         # table 2
         ("**Table 2. What is measured, imposed and uncertain.**", [(F, "2", "table number")]),
-        ("resolution at 4 points only", [("e", "4", len(convpts))]),
+        ("mass and radius resolution checked at 4 points", [("e", "4", len(convpts))]),
         ("waiver for 9 of 19; sensitivity at 2 points",
          [("e", "9", len(waiver)), ("e", "19", len(seeded)), ("e", "2", len(senspts))]),
         ("| Sink masses at 10, 100 and 1,000 years | measured, no feedback | 10-year values unconverged at 3 of 4 checked points; 1,000-year within 10% at all 4 |",

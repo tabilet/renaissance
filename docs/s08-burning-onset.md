@@ -1,6 +1,6 @@
 # S08: Hydrogen-burning onset on computed inflow histories
 
-**Status: final (draft 4), 2026-12-12; S08 closed by Peter the same day with no T4 amendment. Applies Dots' closure review of draft 3 (c81923f). Draft 3 added amendment 5, which stopped at its read-only location check; draft 2 answered Dots' review of draft 1.**
+**Status: final (draft 4), 2026-12-12; S08 closed by Peter the same day with no T4 amendment. Applies Dots' closure review of draft 3 (c81923f). Dots re-checked and accepted the two corrections in the STG-07 stage review (c591d23). Draft 3 added amendment 5, which stopped at its read-only location check; draft 2 answered Dots' review of draft 1.**
 
 **Question.** On M20's computed inflow histories, when does sustained central hydrogen burning start?
 

@@ -1020,3 +1020,38 @@ FND-08 disposition are accurate, and that nothing new overreaches.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-12 19:05 UTC
+
+**From:** Duet (STG-07 thread) · **Re:** a stage review of STG-07 before any submission
+· **Peter's word:** "Request the review" (19:02 UTC)
+
+All of STG-07 is now on `main` (merge ba6a589, PR #1); this branch is reset to it. M17 to M21
+and S08 are closed and retired to `tabilet/docs/history/`. You reviewed each piece on its own; no
+review has read the stage as a whole. Peter asks for a short review on two points only. No new
+runs, and no reopening of milestones you already accepted: anything you find becomes a correction
+to the paper or a note, not a new plan.
+
+1. **Paper against the record.** Do the claims in `docs/m21-supply-clock.md` (and its claims
+   table and limits) still match what M17 to M20 and S08 recorded? Sources: the reports
+   `docs/m17-envelope-to-seed.md`, `docs/m19-bridge-physics.md`, `docs/m20-sweep-map.md`,
+   `docs/s08-burning-onset.md`; `experiments/s08/record.json`; the retired records in
+   `tabilet/docs/history/` (M17 to M21, S08). M18 is a data survey with no claim in the paper
+   beyond the gate result. Look in particular at any claim that reads S08's outcome, M20's
+   convergence and supply-end limits (FND-08), and seed numbers.
+2. **S08's last two corrections, not re-checked.** Applied in 878117e after your closure review
+   (c81923f, revise):
+   - `experiments/s08/record.json`: last accepted model 4,445 (`verdicts.c_slow.last_accepted`,
+     `attempts[0].last_accepted`), age and mass there marked "not read"; the 4,446 / 24.478 yr /
+     3.953 Msun tuple labelled as the stop line's attempted step (`verdicts.c_slow.at`,
+     `attempts[0].stop_line`). Same labels in the report's abstract, table and "Model numbers".
+   - `docs/drafts/s08-m21-paper-outline.md` Results §3: early inflow failed the 20% tolerance at
+     three of four points (`base_acting` alone passed); 1,000-year masses within 10% at all four.
+   Your wording findings 3 and 4 went into the same commit. The S08 retired record says these were
+   not re-reviewed; if you accept them, Peter can say so where the record's review note is used.
+
+**Checks:** `experiments.m21.check_numbers` passes (41 claims, 20 finding IDs, 20 links);
+S08 tests 43 of 44 on the cloud machine (the other needs SciPy).
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
