@@ -1,7 +1,8 @@
 # M21: independent audit of M20's map (draft plan)
 
-Draft 3, 2026-12-12. Answers Dots' second review (045736c), six findings; draft 2 answered the
-seven findings on draft 1 (0cb4a69). "Changes from draft 2" at the end maps each finding. Nothing
+Draft 4, 2026-12-12. Applies Dots' draft 3 review (ec27112), which left one freeze blocker in A7;
+draft 3 answered Dots' second review (045736c) and draft 2 the seven findings on draft 1 (0cb4a69).
+"Changes from draft 3" and "Changes from draft 2" at the end map each finding. Nothing
 here is frozen, recorded or run; M21's status rows are unchanged. Once approved, the rules below go
 into M21's frozen plan (`experiments/m21/plan.json`) together with its claim list
 (`experiments/m21/claims.json`) before any audit value is computed.
@@ -150,11 +151,18 @@ there.
   Kepler orbit (no halo), and one acting-halo case checked by halving the step until the arrival
   time changes by less than 1e-6 relative and the orbital energy is conserved to 1e-8.
 - **A7 Sink series (C3, C6).** The sink creation record (time, mass, shells) against the first inflow
-  row; nondecreasing k and sink mass; each sink-mass gain between consecutive rows equal to the sum
-  of the newly absorbed shells' masses, within a floating-point allowance of
-  4 x 2^-52 x (sink before + sink after + absorbed mass); the cumulative sink mass against an
-  exactly rounded sum (`math.fsum`) of the creation mass and all absorbed shells, within the same
-  kind of allowance. The saved radial rates (`mdot`, an instantaneous flux at fixed radii, null
+  row; nondecreasing k and sink mass; the shell indices absorbed in each interval (from the k
+  change). Two mass comparisons, neither of which subtracts large totals:
+  - **Per interval:** the saved ending sink mass against S = `math.fsum` of the saved starting sink
+    mass and the masses of the shells newly absorbed in that interval.
+  - **Cumulative:** each saved sink mass against S = `math.fsum` of the creation mass and every
+    shell absorbed since creation.
+  - **Allowance.** M20 adds shells one at a time (`sink_mass += dm[j]` in the inherited M17
+    `_absorb` loop), so in each comparison let n be its number of additions, u = 2^-53 and
+    gamma_n = n u / (1 - n u). The saved value passes if its absolute difference from S is at most
+    (gamma_n + 4u) S, in grams, for normal finite binary64 masses; with n = 0 it must equal S
+    exactly. This rule is fixed now, before any result is seen.
+  The saved radial rates (`mdot`, an instantaneous flux at fixed radii, null
   where no interior edge remains) are not compared with the sink's gain; interval mean rates are
   computed separately; radial flux is recomputed only where a matching full state exists.
   - **Duplicate rows.** Rows with equal step and physical time are compared on every field except
@@ -210,7 +218,7 @@ there.
   conversion: mass 1e15 g, radius 1 cm, time 1e-3 s, velocity 1e-6 cm/s, density 1e-30 g/cm3,
   temperature 1e-6 K, specific energy 1 erg/g, rates 1e10 g/s, dimensionless quantities (fractions,
   opacity shares, Mach numbers, residuals) 1e-12. A3's reproduction diagnostic and A7's
-  floating-point allowance use their own rules above.
+  accumulation allowance use their own rules above.
 - Expected nulls (an unavailable radial flux, a censored seed, a 1,024 value that M20 does not
   report) are recorded as expected and are not failures. Missing required evidence or a non-finite
   value makes that component "not auditable", never passed.
@@ -261,6 +269,18 @@ from the raw files and record before any diff:
 3. FND-09's disposition from that result; Tier B only through its own amendment.
 4. Then row 2 (the supply clock, which uses A5 and A6), row 3's remaining number checks and the
    manuscript.
+
+## Changes from draft 3
+
+1. **A7 accumulation allowance (Dots' draft 3 review, finding 1).** The fixed 4 x 2^-52 allowance
+   did not grow with the number of additions, so a correctly accumulated history over thousands of
+   shells could have been flagged. A7 now compares each saved sink mass directly with an `fsum`
+   reference, per interval and cumulatively, with the allowance (gamma_n + 4u) S that Dots
+   specified, n being the number of additions in that comparison, and exact equality when n = 0.
+   The shell-index and monotonicity checks stay. Of Dots' two options this is the primary one; the
+   alternative (an ordered binary64 sum compared exactly) is not used.
+2. Nothing else changed. Dots found the rest of draft 3 resolved, including the SciPy pin for A4,
+   whose placement (cloud install or yixin) stays Peter's choice at run time.
 
 ## Changes from draft 2
 
