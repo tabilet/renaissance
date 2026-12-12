@@ -12,7 +12,7 @@ at most 4 at once at 2 threads each; nothing else changes.
 
 Amendment 2 ([plan-amendments.json](plan-amendments.json), Peter 2026-12-10): a numerical fix
 after `c_slow` attempt 1 ended "not computed" at MESA's run-total retry limit (300) at
-3.953 M☉, 24.48 yr, model 4,446, after 71 min. Attempt 1 stays on record. Stage A diagnoses it
+3.953 M☉, 24.48 yr, model 4,446 by its stop line (last accepted model 4,445), after 71 min. Attempt 1 stays on record. Stage A diagnoses it
 read-only (`diagnose.py`); stage B runs unscored trials on the slow table to 20 M☉ in a fixed
 order (`c_slow_t1`: retry cap off; `_t2`: plus halved mass steps; `_t3`: plus MESA's implicit
 MLT++ and `Pextra_factor = 2`), the first to pass becoming every S08 run's setting; stage C reruns

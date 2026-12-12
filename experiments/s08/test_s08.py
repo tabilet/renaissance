@@ -543,6 +543,10 @@ class Record(unittest.TestCase):
         for phrase in ("rule 9", "T4 was not considered", "no replay was run", "closed"):
             self.assertIn(phrase, a["result"])
         self.assertIn("4445", rec["verdicts"]["c_slow"]["model_note"])
+        self.assertEqual(rec["attempts"][0]["last_accepted"]["model"], 4445)       # Dots, c81923f, finding 1
+        self.assertEqual(rec["verdicts"]["c_slow"]["last_accepted"]["model"], 4445)
+        self.assertIn("stop line", rec["verdicts"]["c_slow"]["at"]["source"])
+        self.assertEqual(rec["attempts"][0]["stop_line"]["model_attempted"], 4446)
 
 
 def _profile(path, rows, head=("model_number", "1")):
