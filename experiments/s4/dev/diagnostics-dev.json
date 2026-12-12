@@ -1,0 +1,87 @@
+{
+ "budget": 72,
+ "created": "2026-12-12T22:12:00+00:00",
+ "divergence_removed": {
+  "interval": {
+   "L": -2.0,
+   "U": 2.0,
+   "draws": 1000,
+   "seed": 5103
+  },
+  "point": [
+   43.0,
+   43.0
+  ]
+ },
+ "divergence_solves": {
+  "all_converged": true,
+  "max_face_divergence_after": 9.990896962050367e-09,
+  "max_residual": 9.990896957309712e-09
+ },
+ "draws": 1000,
+ "env": {
+  "commit": "90d7fd0e024e66fc5bb375d6807d9a3780a57026",
+  "numpy": "2.3.5",
+  "python": "3.13.18",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "fit_digest": "d93cdf07747f210b228abc74cb5262d22a26ec9fe155302f30ab31f3cb9ce74f",
+ "note": "Development scenes only; diagnostics are not gates (plan \u00a75.2).",
+ "observed": {
+  "interval": {
+   "L": -1.0,
+   "U": 7.0,
+   "draws": 1000,
+   "seed": 5103
+  },
+  "point": {
+   "R4": [
+    43.0,
+    43.0
+   ],
+   "R5": [
+    45.0,
+    45.0
+   ]
+  }
+ },
+ "rotation": {
+  "interval": {
+   "L": -2.75,
+   "U": 0.8,
+   "draws": 1000
+  },
+  "point_mean": [
+   41.25,
+   41.25
+  ]
+ },
+ "shuffle": {
+  "interval": {
+   "L": -4.70125,
+   "U": 0.8512499999999988,
+   "draws": 1000
+  },
+  "point_mean": [
+   40.4,
+   40.4
+  ]
+ },
+ "zero": {
+  "interval": {
+   "L": -2.0,
+   "U": 1.0,
+   "draws": 1000,
+   "seed": 5103
+  },
+  "point": [
+   42.0,
+   42.0
+  ]
+ }
+}
