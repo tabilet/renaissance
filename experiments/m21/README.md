@@ -16,6 +16,26 @@ exists yet and no audit value has been computed.
   copied from the two documents by script; no data file value was read to build it.
 
 Changes go in `plan.json`'s dated `amendments` list, each with Peter's approval, never after the
-quantity it touches has been computed. Next: Tier A (`audit.py`, `audit_opacity.py` and their
-known-answer tests) on Peter's go. A4 needs SciPy 1.18.1, installed here with Peter's yes or run
-on yixin.
+quantity it touches has been computed.
+
+## Tier A (2026-12-12, Peter: "Opacity on yixin")
+
+- [`audit.py`](audit.py): A1 to A3, A5 to A10 and Figure 4. Imports nothing from `experiments/`
+  (checked at exit); reads `.npz` without pickles and the tracker pickles through a data-only
+  decoder that admits two class names and builds inert records. Writes [`audit.json`](audit.json).
+  Run: `python -m experiments.m21.audit`.
+- [`audit_opacity.py`](audit_opacity.py): A4, the one check that uses M20's code. It checks the eight
+  pinned module hashes first, rebuilds density, steady H- and the Planck optical depth itself,
+  applies rule (d) through M20's opacity shares, and refuses to write if any unlisted
+  `experiments` module loaded. Needs SciPy, so it runs on yixin; its output `audit-a4.json` is
+  merged by rerunning `audit.py`. Until then 43 claim entries read "pending A4".
+- [`test_audit.py`](test_audit.py): known-answer tests (decoder, synthetic hydrostatic core,
+  stop inventory, Kepler and halo arrival, sink allowance and duplicates, control fixtures,
+  Figure 4 ranks). Run: `python -m unittest discover -s experiments/m21`.
+
+Method notes recorded with the results: the A3 sound speed omits the internal heat capacity of
+H2 (M14's level table needs SciPy); a rigid-rotor diagnostic (k per molecule) is reported beside
+it. A1's manifest set is the 32 run directories; `hostcheck-yixin/hostcheck.json` is checked
+against the yixin manifest. A6's halo orbits use RK4 in regularized time (dt = sqrt(r^3/GM) dtau)
+with step halving to the frozen 1e-6 and 1e-8 criteria; with a negligible halo it reproduces the
+closed-form Kepler time to 2e-14.

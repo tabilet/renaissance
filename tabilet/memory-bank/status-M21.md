@@ -113,7 +113,7 @@ markers or permits reuse of this milestone ID.
 |---|---|---|
 | Freeze the claims and the paper outline | `[+]` | Frozen 2026-12-12 on Peter's approval ("Freeze it", 13:19 UTC) after Dots' "ready to freeze" (b9ef84d): [`experiments/m21/plan.json`](../../experiments/m21/plan.json), [`claims.json`](../../experiments/m21/claims.json) and the rules text [`audit-plan.md`](../../experiments/m21/audit-plan.md); outline draft 4 pinned by hash. Sets the audit that FND-09's disposition waits on; FND-09 stays open until Tier A. No audit value computed. |
 | Supply clock from M20 and S08 artifacts | `[ ]` | |
-| Independent recomputation of every reported number | `[ ]` | |
+| Independent recomputation of every reported number | `[~]` | Tier A run 2026-12-12 in the cloud except A4 (Peter: "Opacity on yixin"): [`experiments/m21/audit.json`](../../experiments/m21/audit.json) from `audit.py`; 24 known-answer tests pass. Of 258 claim entries: 188 audited, 9 audited with a qualifier, 8 contradicted (printed values off by rounding or a literal bound), 43 pending A4, 7 expected nulls, 1 unavailable, 1 not auditable, 1 outside scope. A4 waits on Peter's yixin run of `audit_opacity.py`. FND-09 stays open until A4 is merged. |
 | Manuscript draft and scripted figures in `docs/`, claims table and limits | `[ ]` | |
 | Review, reconcile and closure | `[ ]` | |
 
