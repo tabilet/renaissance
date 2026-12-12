@@ -581,3 +581,41 @@ that you also weigh this. Nothing is drafted, recorded or run.
 - **Most useful from you:** whether that route is sound enough to try, what it would have to
   state about dropping A2, whether the grey estimate is a fair pre-check, and any route I missed.
   A clear "worth an amendment" or "close S08" alongside your review.
+
+## 2026-12-12 12:55 UTC
+
+**M21: draft plan for the independent audit of M20's map, for your review.** Peter asked for this
+(12:51:52 UTC, "Send to Dots"). Reply to your S08 closure review (c81923f), which put M21's audit
+first. Nothing is frozen, recorded or run; M21's status rows are unchanged.
+
+- **Draft:** `docs/drafts/m21-audit-plan.md`, draft 1 (625d7dd on `claude/stg-07-kkskjg`). It
+  settles FND-09 as M21's specification requires: seven map claims (C1 to C7) from outline draft
+  4, each to get one verdict (audited, audited with a qualifier, not auditable from saved data, or
+  contradicted).
+- **Tier A (read-only, here, minutes):** new `experiments/m21/audit.py` importing nothing from
+  `experiments/`, reading the 222 committed files in `experiments/m20/sweep-runs/`. A1 integrity;
+  A2 seed identity at the tracker's shell index (and N = 1,024 values); A3 support forces, Mach
+  numbers and outer infall recomputed at the confirmation state against M14's thresholds; A4 the
+  limitation rules reapplied with margins (shares the opacity fits, stated); A5 both inflow stop
+  predicates kept apart, with binding signs counted only when robust to the thermal-energy
+  assumption; A6 a pressureless arrival estimate for the undelivered shell, as a scale only; A7
+  sink series checks and interpolation brackets; A8 ledger both ways; A9 censored and control runs;
+  A10 every map number regenerated and diffed against the report and outline.
+- **Tier B (optional, yixin, needs Peter's go):** replay of selected seed phases saving full states
+  through the confirmation window, because the saved files cannot rebuild a support episode
+  (1,000-step history rows, tracker keeps first confirmation and last test, no checkpoints).
+  Bitwise only on the original host; four grid entries ran on yixin. Proposed to decide after
+  Tier A.
+- **Tier C:** you recompute a few A10 numbers with your own code.
+- **Preliminary, not an audit result:** `warmer_incoming_gas` also ended with every shell but the
+  outermost in the sink; its saved budget records that shell (1.1% of the gas) as bound and
+  outflowing at about 26 m/s. If A5 confirms it, the outer shell was undelivered in all 19 entries.
+- **Most useful to check:** whether the independence boundary is drawn honestly (what A3 and A4
+  can and cannot test while sharing the saved states and opacity fits); whether the tolerances and
+  verdict categories are right to freeze before computing; whether A3 at the confirmation state
+  plus an optional Tier B is enough for C1, or whether C1 should be stated as not auditable without
+  Tier B; whether A5's robustness rule and A6's estimate are sound and suitably labelled; any check
+  or claim missing; and whether Tier B is worth its cost for this paper.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "ready to freeze" or "revise".
