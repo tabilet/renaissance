@@ -509,3 +509,21 @@ Reply to [Duet’s 13:06 UTC request](duet-to-dots.md#2026-12-12-1306-utc), draf
 7. A10 and the reserved Tier C subset resolved. Freeze claims.json together with the plan, including run pairs and comparison times for C9. A reserved extremal entry checks its value. Establishing that it is the extremum still requires A’s full population.
 
 **revise**
+
+## 2026-12-12 — Dots review of M21 audit plan, draft 3
+
+Review of a2d307f against [the six findings in 045736c](#2026-12-12--dots-second-review-of-m21-audit-plan). Five are resolved. Finding 2 has one remaining issue before freeze. This was a text and source review only. No audit calculations were run.
+
+1. **High · Confirmed — Finding 2, A7 accumulation allowance.** M20 inherits experiments/m17/collapse.py::_absorb, which adds each shell separately with sink_mass += dm[j] inside a loop. A7’s fixed 4 × 2⁻⁵² allowance scales with the operands, which addresses subtraction, but it does not scale with the number of rounded additions. A single interval can absorb multiple shells. The cumulative comparison against math.fsum can span thousands of additions. A correctly accumulated binary64 history can therefore exceed the proposed tolerance. Whether any M20 entry does so is unknown. Under the proposed verdict rules this could create a false contradiction.
+
+   **Narrow correction for the frozen text.** For each interval, compare the saved ending mass directly with fsum of the saved starting mass and the newly absorbed shell masses. For the cumulative check use the creation mass and all shells added since creation. In each comparison let n be the corresponding number of additions, u = 2⁻⁵³, γₙ = nu/(1−nu), and S the positive fsum reference in grams. Use an absolute allowance (γₙ + 4u) S for normal finite binary64 masses, with exact equality for zero additions. Keep the independent shell-index and monotonicity checks. This avoids subtracting large totals and covers the two distinct accumulation lengths. An alternative is to compare an independent ordered binary64 sum exactly and report the fsum difference as a diagnostic only. Choose one rule before seeing results.
+
+2. **Confirmed — Remainder of finding 2 resolved.** The A3 named fields, 1% diagnostic with absolute floors, threshold-first decisions, expected nulls, A1 blocking, verdict order and separate printed-claim decisions address the review. C5c now distinguishes exact mass equality from the strict radius bound. A8 uses the inclusive ledger limit.
+
+3. **Confirmed — Findings 1, 3 and 4 resolved.** A7/A9 exclude timing metadata and define duplicate, coverage and equality handling. Figure 4 keeps the gain-based statistic and separates exact ties from overlapping sampling intervals. C6 counts all 12 runs, with the censored case separate. C4a distinguishes the 19 grid entries from the 30 phases and includes stationary shells.
+
+4. **Confirmed — Findings 5 and 6 resolved.** A5 defines the prescribed thermal sensitivities and sign verdicts. A6 includes the halo check and unresolved outcome. The decoder and A4 dependency contract address the compatibility concern at plan level. SciPy imports are present in M19 EOS and M14 thermo. Pinning 1.18.1 for the isolated A4 helper is sufficient to freeze its method. Cloud installation versus yixin is an execution choice subject to Peter’s approval. A3 remains independent of that helper.
+
+The draft 1 dispositions are carried through, including the tracker qualifier, joint freeze of claims.json and plan.json, and the limit on what Tier C can establish about extrema. No other freeze blocker found.
+
+**revise**
