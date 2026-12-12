@@ -1,0 +1,4742 @@
+{
+ "schema_version": 1,
+ "name": "M21 claim list for the independent audit of M20",
+ "status": "Frozen 2026-12-12 with experiments/m21/plan.json, before any audit value was computed. Printed values were copied from the two documents below by script; no data file value was read to build this list.",
+ "documents": {
+  "docs/m20-sweep-map.md": "1cbf88f776eea4ea4504f67452e53010505f7fe74fa9ee5b2894c08fb843ee77",
+  "docs/drafts/s08-m21-paper-outline.md": "1e57baeca0f544f962ff63231a1580968d109fcf28c2c008af14f4627634b186"
+ },
+ "rules": {
+  "rounded_estimate": "within half a unit of the last printed digit, in the printed unit, endpoints inclusive",
+  "rounded_range": "each endpoint as a rounded estimate of the population minimum or maximum",
+  "approximate": "the interval given in the entry",
+  "bound": "the stated inequality with its endpoints",
+  "exact": "exact equality as defined in the plan",
+  "exact_zero": "recomputed value equals 0 exactly",
+  "expected_null": "no value printed or expected; recorded as expected, not a failure",
+  "not_auditable": "outside saved data; reported as not auditable",
+  "outside_scope": "not an M20 claim; handled where the entry says",
+  "threshold_vs_literal": "a literal printed number and the threshold behind it get separate verdicts"
+ },
+ "table": [
+  {
+   "id": "T.base.label",
+   "point": "base",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.base.seed_mass",
+   "point": "base",
+   "field": "seed_mass",
+   "printed": "0.0617",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0617,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06165,
+    0.06175
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.seed_radius",
+   "point": "base",
+   "field": "seed_radius",
+   "printed": "2.41",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.41,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.405,
+    2.415
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.central_T",
+   "point": "base",
+   "field": "central_T",
+   "printed": "143,700",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 143700.0,
+   "last_digit_unit": 100,
+   "interval": [
+    143650.0,
+    143750.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.m19_fraction",
+   "point": "base",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.base.support_tff",
+   "point": "base",
+   "field": "support_tff",
+   "printed": "0.546",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.546,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.5455,
+    0.5465
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.sink_10_100_1000.10yr",
+   "point": "base",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "48",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 48.0,
+   "last_digit_unit": 1,
+   "interval": [
+    47.5,
+    48.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.sink_10_100_1000.100yr",
+   "point": "base",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "1,517",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 1517.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1516.5,
+    1517.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.sink_10_100_1000.1000yr",
+   "point": "base",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "5,383",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 5383.0,
+   "last_digit_unit": 1,
+   "interval": [
+    5382.5,
+    5383.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base.supply_end",
+   "point": "base",
+   "field": "supply_end",
+   "printed": "78",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 78.0,
+   "last_digit_unit": 1,
+   "interval": [
+    77.5,
+    78.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.label",
+   "point": "n1e3",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.n1e3.seed_mass",
+   "point": "n1e3",
+   "field": "seed_mass",
+   "printed": "0.0584",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0584,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.05835,
+    0.05845
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.seed_radius",
+   "point": "n1e3",
+   "field": "seed_radius",
+   "printed": "2.37",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.37,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.365,
+    2.375
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.central_T",
+   "point": "n1e3",
+   "field": "central_T",
+   "printed": "136,800",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 136800.0,
+   "last_digit_unit": 100,
+   "interval": [
+    136750.0,
+    136850.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.m19_fraction",
+   "point": "n1e3",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.n1e3.support_tff",
+   "point": "n1e3",
+   "field": "support_tff",
+   "printed": "0.447",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.447,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.4465,
+    0.4475
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.sink_10_100_1000.10yr",
+   "point": "n1e3",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "21",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 21.0,
+   "last_digit_unit": 1,
+   "interval": [
+    20.5,
+    21.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.sink_10_100_1000.100yr",
+   "point": "n1e3",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "281",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 281.0,
+   "last_digit_unit": 1,
+   "interval": [
+    280.5,
+    281.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.sink_10_100_1000.1000yr",
+   "point": "n1e3",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "1,703",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 1703.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1702.5,
+    1703.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3.supply_end",
+   "point": "n1e3",
+   "field": "supply_end",
+   "printed": "306",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 306.0,
+   "last_digit_unit": 1,
+   "interval": [
+    305.5,
+    306.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.label",
+   "point": "n1e5",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.n1e5.seed_mass",
+   "point": "n1e5",
+   "field": "seed_mass",
+   "printed": "0.0653",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0653,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06525,
+    0.06535
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.seed_radius",
+   "point": "n1e5",
+   "field": "seed_radius",
+   "printed": "2.44",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.44,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.435,
+    2.445
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.central_T",
+   "point": "n1e5",
+   "field": "central_T",
+   "printed": "152,400",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 152400.0,
+   "last_digit_unit": 100,
+   "interval": [
+    152350.0,
+    152450.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.m19_fraction",
+   "point": "n1e5",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.n1e5.support_tff",
+   "point": "n1e5",
+   "field": "support_tff",
+   "printed": "0.641",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.641,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.6405,
+    0.6415
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.sink_10_100_1000.10yr",
+   "point": "n1e5",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "112",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 112.0,
+   "last_digit_unit": 1,
+   "interval": [
+    111.5,
+    112.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.sink_10_100_1000.100yr",
+   "point": "n1e5",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "5,002",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 5002.0,
+   "last_digit_unit": 1,
+   "interval": [
+    5001.5,
+    5002.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.sink_10_100_1000.1000yr",
+   "point": "n1e5",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "10,524",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 10524.0,
+   "last_digit_unit": 1,
+   "interval": [
+    10523.5,
+    10524.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5.supply_end",
+   "point": "n1e5",
+   "field": "supply_end",
+   "printed": "19",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 19.0,
+   "last_digit_unit": 1,
+   "interval": [
+    18.5,
+    19.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.label",
+   "point": "T200",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.T200.seed_mass",
+   "point": "T200",
+   "field": "seed_mass",
+   "printed": "0.0617",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0617,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06165,
+    0.06175
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.seed_radius",
+   "point": "T200",
+   "field": "seed_radius",
+   "printed": "2.41",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.41,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.405,
+    2.415
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.central_T",
+   "point": "T200",
+   "field": "central_T",
+   "printed": "143,800",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 143800.0,
+   "last_digit_unit": 100,
+   "interval": [
+    143750.0,
+    143850.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.m19_fraction",
+   "point": "T200",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.T200.support_tff",
+   "point": "T200",
+   "field": "support_tff",
+   "printed": "0.546",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.546,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.5455,
+    0.5465
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.sink_10_100_1000.10yr",
+   "point": "T200",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "48",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 48.0,
+   "last_digit_unit": 1,
+   "interval": [
+    47.5,
+    48.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.sink_10_100_1000.100yr",
+   "point": "T200",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "1,714",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 1714.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1713.5,
+    1714.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.sink_10_100_1000.1000yr",
+   "point": "T200",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "5,998",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 5998.0,
+   "last_digit_unit": 1,
+   "interval": [
+    5997.5,
+    5998.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T200.supply_end",
+   "point": "T200",
+   "field": "supply_end",
+   "printed": "54",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 54.0,
+   "last_digit_unit": 1,
+   "interval": [
+    53.5,
+    54.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.label",
+   "point": "T600",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.T600.seed_mass",
+   "point": "T600",
+   "field": "seed_mass",
+   "printed": "0.0617",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0617,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06165,
+    0.06175
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.seed_radius",
+   "point": "T600",
+   "field": "seed_radius",
+   "printed": "2.41",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.41,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.405,
+    2.415
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.central_T",
+   "point": "T600",
+   "field": "central_T",
+   "printed": "143,500",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 143500.0,
+   "last_digit_unit": 100,
+   "interval": [
+    143450.0,
+    143550.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.m19_fraction",
+   "point": "T600",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.T600.support_tff",
+   "point": "T600",
+   "field": "support_tff",
+   "printed": "0.546",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.546,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.5455,
+    0.5465
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.sink_10_100_1000.10yr",
+   "point": "T600",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "47",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 47.0,
+   "last_digit_unit": 1,
+   "interval": [
+    46.5,
+    47.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.sink_10_100_1000.100yr",
+   "point": "T600",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "1,415",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 1415.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1414.5,
+    1415.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.sink_10_100_1000.1000yr",
+   "point": "T600",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "5,087",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 5087.0,
+   "last_digit_unit": 1,
+   "interval": [
+    5086.5,
+    5087.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.T600.supply_end",
+   "point": "T600",
+   "field": "supply_end",
+   "printed": "102",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 102.0,
+   "last_digit_unit": 1,
+   "interval": [
+    101.5,
+    102.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.label",
+   "point": "v0",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.v0.seed_mass",
+   "point": "v0",
+   "field": "seed_mass",
+   "printed": "0.0610",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.061,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06095,
+    0.06105
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.seed_radius",
+   "point": "v0",
+   "field": "seed_radius",
+   "printed": "2.40",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.4,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.395,
+    2.405
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.central_T",
+   "point": "v0",
+   "field": "central_T",
+   "printed": "142,800",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 142800.0,
+   "last_digit_unit": 100,
+   "interval": [
+    142750.0,
+    142850.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.m19_fraction",
+   "point": "v0",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.v0.support_tff",
+   "point": "v0",
+   "field": "support_tff",
+   "printed": "0.999",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.999,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.9985,
+    0.9995
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.sink_10_100_1000.10yr",
+   "point": "v0",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "37",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 37.0,
+   "last_digit_unit": 1,
+   "interval": [
+    36.5,
+    37.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.sink_10_100_1000.100yr",
+   "point": "v0",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "392",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 392.0,
+   "last_digit_unit": 1,
+   "interval": [
+    391.5,
+    392.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.sink_10_100_1000.1000yr",
+   "point": "v0",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "1,959",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 1959.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1958.5,
+    1959.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v0.supply_end",
+   "point": "v0",
+   "field": "supply_end",
+   "printed": "299",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 299.0,
+   "last_digit_unit": 1,
+   "interval": [
+    298.5,
+    299.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.label",
+   "point": "v2p5",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.v2p5.seed_mass",
+   "point": "v2p5",
+   "field": "seed_mass",
+   "printed": "0.0610",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.061,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06095,
+    0.06105
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.seed_radius",
+   "point": "v2p5",
+   "field": "seed_radius",
+   "printed": "2.37",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.37,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.365,
+    2.375
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.central_T",
+   "point": "v2p5",
+   "field": "central_T",
+   "printed": "145,100",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 145100.0,
+   "last_digit_unit": 100,
+   "interval": [
+    145050.0,
+    145150.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.m19_fraction",
+   "point": "v2p5",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.v2p5.support_tff",
+   "point": "v2p5",
+   "field": "support_tff",
+   "printed": "0.716",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.716,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.7155,
+    0.7165
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.sink_10_100_1000.10yr",
+   "point": "v2p5",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "45",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 45.0,
+   "last_digit_unit": 1,
+   "interval": [
+    44.5,
+    45.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.sink_10_100_1000.100yr",
+   "point": "v2p5",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "909",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 909.0,
+   "last_digit_unit": 1,
+   "interval": [
+    908.5,
+    909.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.sink_10_100_1000.1000yr",
+   "point": "v2p5",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "3,603",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 3603.0,
+   "last_digit_unit": 1,
+   "interval": [
+    3602.5,
+    3603.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.v2p5.supply_end",
+   "point": "v2p5",
+   "field": "supply_end",
+   "printed": "137",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 137.0,
+   "last_digit_unit": 1,
+   "interval": [
+    136.5,
+    137.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.label",
+   "point": "M4750",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.M4750.seed_mass",
+   "point": "M4750",
+   "field": "seed_mass",
+   "printed": "0.0506",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0506,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.05055,
+    0.05065
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.seed_radius",
+   "point": "M4750",
+   "field": "seed_radius",
+   "printed": "2.22",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.22,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.215,
+    2.225
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.central_T",
+   "point": "M4750",
+   "field": "central_T",
+   "printed": "126,400",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 126400.0,
+   "last_digit_unit": 100,
+   "interval": [
+    126350.0,
+    126450.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.m19_fraction",
+   "point": "M4750",
+   "field": "m19_fraction",
+   "printed": "0.40",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 0.4,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.395,
+    0.405
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.support_tff",
+   "point": "M4750",
+   "field": "support_tff",
+   "printed": "0.427",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.427,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.4265,
+    0.4275
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.sink_10_100_1000.10yr",
+   "point": "M4750",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "5",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 5.0,
+   "last_digit_unit": 1,
+   "interval": [
+    4.5,
+    5.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.sink_10_100_1000.100yr",
+   "point": "M4750",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "56",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 56.0,
+   "last_digit_unit": 1,
+   "interval": [
+    55.5,
+    56.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.sink_10_100_1000.1000yr",
+   "point": "M4750",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "480",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 480.0,
+   "last_digit_unit": 1,
+   "interval": [
+    479.5,
+    480.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M4750.supply_end",
+   "point": "M4750",
+   "field": "supply_end",
+   "printed": "114",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 114.0,
+   "last_digit_unit": 1,
+   "interval": [
+    113.5,
+    114.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.label",
+   "point": "M76000",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.M76000.seed_mass",
+   "point": "M76000",
+   "field": "seed_mass",
+   "printed": "0.0612",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0612,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06115,
+    0.06125
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.seed_radius",
+   "point": "M76000",
+   "field": "seed_radius",
+   "printed": "2.41",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.41,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.405,
+    2.415
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.central_T",
+   "point": "M76000",
+   "field": "central_T",
+   "printed": "142,300",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 142300.0,
+   "last_digit_unit": 100,
+   "interval": [
+    142250.0,
+    142350.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.m19_fraction",
+   "point": "M76000",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.M76000.support_tff",
+   "point": "M76000",
+   "field": "support_tff",
+   "printed": "0.659",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.659,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.6585,
+    0.6595
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.sink_10_100_1000.10yr",
+   "point": "M76000",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "43",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 43.0,
+   "last_digit_unit": 1,
+   "interval": [
+    42.5,
+    43.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.sink_10_100_1000.100yr",
+   "point": "M76000",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "2,249",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 2249.0,
+   "last_digit_unit": 1,
+   "interval": [
+    2248.5,
+    2249.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.sink_10_100_1000.1000yr",
+   "point": "M76000",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "36,308",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 36308.0,
+   "last_digit_unit": 1,
+   "interval": [
+    36307.5,
+    36308.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.M76000.supply_end",
+   "point": "M76000",
+   "field": "supply_end",
+   "printed": "48",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 48.0,
+   "last_digit_unit": 1,
+   "interval": [
+    47.5,
+    48.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.label",
+   "point": "low_initial_H2",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.low_initial_H2.seed_mass",
+   "point": "low_initial_H2",
+   "field": "seed_mass",
+   "printed": "0.0517",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0517,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.05165,
+    0.05175
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.seed_radius",
+   "point": "low_initial_H2",
+   "field": "seed_radius",
+   "printed": "2.26",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.26,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.255,
+    2.265
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.central_T",
+   "point": "low_initial_H2",
+   "field": "central_T",
+   "printed": "126,600",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 126600.0,
+   "last_digit_unit": 100,
+   "interval": [
+    126550.0,
+    126650.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.m19_fraction",
+   "point": "low_initial_H2",
+   "field": "m19_fraction",
+   "printed": "0.20",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 0.2,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.195,
+    0.205
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.support_tff",
+   "point": "low_initial_H2",
+   "field": "support_tff",
+   "printed": "0.644",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.644,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.6435,
+    0.6445
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.sink_10_100_1000.10yr",
+   "point": "low_initial_H2",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "6",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 6.0,
+   "last_digit_unit": 1,
+   "interval": [
+    5.5,
+    6.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.sink_10_100_1000.100yr",
+   "point": "low_initial_H2",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "73",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 73.0,
+   "last_digit_unit": 1,
+   "interval": [
+    72.5,
+    73.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.sink_10_100_1000.1000yr",
+   "point": "low_initial_H2",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "724",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 724.0,
+   "last_digit_unit": 1,
+   "interval": [
+    723.5,
+    724.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_H2.supply_end",
+   "point": "low_initial_H2",
+   "field": "supply_end",
+   "printed": "460",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 460.0,
+   "last_digit_unit": 1,
+   "interval": [
+    459.5,
+    460.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.label",
+   "point": "low_initial_and_incoming_H2",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.seed_mass",
+   "point": "low_initial_and_incoming_H2",
+   "field": "seed_mass",
+   "printed": "0.0101",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0101,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.01005,
+    0.01015
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.seed_radius",
+   "point": "low_initial_and_incoming_H2",
+   "field": "seed_radius",
+   "printed": "1.62",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 1.62,
+   "last_digit_unit": 0.01,
+   "interval": [
+    1.615,
+    1.625
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.central_T",
+   "point": "low_initial_and_incoming_H2",
+   "field": "central_T",
+   "printed": "56,200",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 56200.0,
+   "last_digit_unit": 100,
+   "interval": [
+    56150.0,
+    56250.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.m19_fraction",
+   "point": "low_initial_and_incoming_H2",
+   "field": "m19_fraction",
+   "printed": "1.00",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 1.0,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.995,
+    1.005
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.support_tff",
+   "point": "low_initial_and_incoming_H2",
+   "field": "support_tff",
+   "printed": "0.775",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.775,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.7745,
+    0.7755
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.sink_10_100_1000.10yr",
+   "point": "low_initial_and_incoming_H2",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "2",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 2.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1.5,
+    2.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.sink_10_100_1000.100yr",
+   "point": "low_initial_and_incoming_H2",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "15",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 15.0,
+   "last_digit_unit": 1,
+   "interval": [
+    14.5,
+    15.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.sink_10_100_1000.1000yr",
+   "point": "low_initial_and_incoming_H2",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "111",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 111.0,
+   "last_digit_unit": 1,
+   "interval": [
+    110.5,
+    111.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.low_initial_and_incoming_H2.supply_end",
+   "point": "low_initial_and_incoming_H2",
+   "field": "supply_end",
+   "printed": "2,241",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 2241.0,
+   "last_digit_unit": 1,
+   "interval": [
+    2240.5,
+    2241.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.turbulent_support.label",
+   "point": "turbulent_support",
+   "field": "label",
+   "printed": "no seed by deadline",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.turbulent_support.seed_mass",
+   "point": "turbulent_support",
+   "field": "seed_mass",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.turbulent_support.seed_radius",
+   "point": "turbulent_support",
+   "field": "seed_radius",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.turbulent_support.central_T",
+   "point": "turbulent_support",
+   "field": "central_T",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.turbulent_support.m19_fraction",
+   "point": "turbulent_support",
+   "field": "m19_fraction",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.turbulent_support.support_tff",
+   "point": "turbulent_support",
+   "field": "support_tff",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.turbulent_support.sink_10_100_1000",
+   "point": "turbulent_support",
+   "field": "sink_10_100_1000",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.turbulent_support.supply_end",
+   "point": "turbulent_support",
+   "field": "supply_end",
+   "printed": "",
+   "kind": "expected_null",
+   "note": "censored point: no value is printed or expected"
+  },
+  {
+   "id": "T.warmer_incoming_gas.label",
+   "point": "warmer_incoming_gas",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.warmer_incoming_gas.seed_mass",
+   "point": "warmer_incoming_gas",
+   "field": "seed_mass",
+   "printed": "0.0088",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0088,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.00875,
+    0.00885
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.seed_radius",
+   "point": "warmer_incoming_gas",
+   "field": "seed_radius",
+   "printed": "1.51",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 1.51,
+   "last_digit_unit": 0.01,
+   "interval": [
+    1.505,
+    1.515
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.central_T",
+   "point": "warmer_incoming_gas",
+   "field": "central_T",
+   "printed": "53,600",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 53600.0,
+   "last_digit_unit": 100,
+   "interval": [
+    53550.0,
+    53650.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.m19_fraction",
+   "point": "warmer_incoming_gas",
+   "field": "m19_fraction",
+   "printed": "1.00",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 1.0,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.995,
+    1.005
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.support_tff",
+   "point": "warmer_incoming_gas",
+   "field": "support_tff",
+   "printed": "0.844",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.844,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.8435,
+    0.8445
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.sink_10_100_1000.10yr",
+   "point": "warmer_incoming_gas",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "2",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 2.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1.5,
+    2.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.sink_10_100_1000.100yr",
+   "point": "warmer_incoming_gas",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "14",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 14.0,
+   "last_digit_unit": 1,
+   "interval": [
+    13.5,
+    14.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.sink_10_100_1000.1000yr",
+   "point": "warmer_incoming_gas",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "95",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 95.0,
+   "last_digit_unit": 1,
+   "interval": [
+    94.5,
+    95.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.warmer_incoming_gas.supply_end",
+   "point": "warmer_incoming_gas",
+   "field": "supply_end",
+   "printed": "4,746",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 4746.0,
+   "last_digit_unit": 1,
+   "interval": [
+    4745.5,
+    4746.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.label",
+   "point": "no_incoming_coherent_speed",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.seed_mass",
+   "point": "no_incoming_coherent_speed",
+   "field": "seed_mass",
+   "printed": "0.0093",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0093,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.00925,
+    0.00935
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.seed_radius",
+   "point": "no_incoming_coherent_speed",
+   "field": "seed_radius",
+   "printed": "1.67",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 1.67,
+   "last_digit_unit": 0.01,
+   "interval": [
+    1.665,
+    1.675
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.central_T",
+   "point": "no_incoming_coherent_speed",
+   "field": "central_T",
+   "printed": "53,100",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 53100.0,
+   "last_digit_unit": 100,
+   "interval": [
+    53050.0,
+    53150.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.m19_fraction",
+   "point": "no_incoming_coherent_speed",
+   "field": "m19_fraction",
+   "printed": "1.00",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 1.0,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.995,
+    1.005
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.support_tff",
+   "point": "no_incoming_coherent_speed",
+   "field": "support_tff",
+   "printed": "0.808",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.808,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.8075,
+    0.8085
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.sink_10_100_1000.10yr",
+   "point": "no_incoming_coherent_speed",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "2",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 2.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1.5,
+    2.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.sink_10_100_1000.100yr",
+   "point": "no_incoming_coherent_speed",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "13",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 13.0,
+   "last_digit_unit": 1,
+   "interval": [
+    12.5,
+    13.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.sink_10_100_1000.1000yr",
+   "point": "no_incoming_coherent_speed",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "95",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 95.0,
+   "last_digit_unit": 1,
+   "interval": [
+    94.5,
+    95.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.no_incoming_coherent_speed.supply_end",
+   "point": "no_incoming_coherent_speed",
+   "field": "supply_end",
+   "printed": "4,613",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 4613.0,
+   "last_digit_unit": 1,
+   "interval": [
+    4612.5,
+    4613.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.label",
+   "point": "base_acting",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.base_acting.seed_mass",
+   "point": "base_acting",
+   "field": "seed_mass",
+   "printed": "0.0370",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.037,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.03695,
+    0.03705
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.seed_radius",
+   "point": "base_acting",
+   "field": "seed_radius",
+   "printed": "1.96",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 1.96,
+   "last_digit_unit": 0.01,
+   "interval": [
+    1.955,
+    1.965
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.central_T",
+   "point": "base_acting",
+   "field": "central_T",
+   "printed": "110,500",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 110500.0,
+   "last_digit_unit": 100,
+   "interval": [
+    110450.0,
+    110550.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.m19_fraction",
+   "point": "base_acting",
+   "field": "m19_fraction",
+   "printed": "0.94",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 0.94,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.935,
+    0.945
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.support_tff",
+   "point": "base_acting",
+   "field": "support_tff",
+   "printed": "0.530",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.53,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.5295,
+    0.5305
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.sink_10_100_1000.10yr",
+   "point": "base_acting",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "4",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 4.0,
+   "last_digit_unit": 1,
+   "interval": [
+    3.5,
+    4.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.sink_10_100_1000.100yr",
+   "point": "base_acting",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "43",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 43.0,
+   "last_digit_unit": 1,
+   "interval": [
+    42.5,
+    43.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.sink_10_100_1000.1000yr",
+   "point": "base_acting",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "661",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 661.0,
+   "last_digit_unit": 1,
+   "interval": [
+    660.5,
+    661.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting.supply_end",
+   "point": "base_acting",
+   "field": "supply_end",
+   "printed": "77",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 77.0,
+   "last_digit_unit": 1,
+   "interval": [
+    76.5,
+    77.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.label",
+   "point": "base_acting_c10",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.base_acting_c10.seed_mass",
+   "point": "base_acting_c10",
+   "field": "seed_mass",
+   "printed": "0.0125",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0125,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.01245,
+    0.01255
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.seed_radius",
+   "point": "base_acting_c10",
+   "field": "seed_radius",
+   "printed": "1.82",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 1.82,
+   "last_digit_unit": 0.01,
+   "interval": [
+    1.815,
+    1.825
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.central_T",
+   "point": "base_acting_c10",
+   "field": "central_T",
+   "printed": "59,700",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 59700.0,
+   "last_digit_unit": 100,
+   "interval": [
+    59650.0,
+    59750.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.m19_fraction",
+   "point": "base_acting_c10",
+   "field": "m19_fraction",
+   "printed": "1.00",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 1.0,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.995,
+    1.005
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.support_tff",
+   "point": "base_acting_c10",
+   "field": "support_tff",
+   "printed": "0.450",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.45,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.4495,
+    0.4505
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.sink_10_100_1000.10yr",
+   "point": "base_acting_c10",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "2",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 2.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1.5,
+    2.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.sink_10_100_1000.100yr",
+   "point": "base_acting_c10",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "18",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 18.0,
+   "last_digit_unit": 1,
+   "interval": [
+    17.5,
+    18.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.sink_10_100_1000.1000yr",
+   "point": "base_acting_c10",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "142",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 142.0,
+   "last_digit_unit": 1,
+   "interval": [
+    141.5,
+    142.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_c10.supply_end",
+   "point": "base_acting_c10",
+   "field": "supply_end",
+   "printed": "88",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 88.0,
+   "last_digit_unit": 1,
+   "interval": [
+    87.5,
+    88.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.label",
+   "point": "base_acting_m1e7",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.base_acting_m1e7.seed_mass",
+   "point": "base_acting_m1e7",
+   "field": "seed_mass",
+   "printed": "0.0225",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0225,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.02245,
+    0.02255
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.seed_radius",
+   "point": "base_acting_m1e7",
+   "field": "seed_radius",
+   "printed": "1.71",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 1.71,
+   "last_digit_unit": 0.01,
+   "interval": [
+    1.705,
+    1.715
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.central_T",
+   "point": "base_acting_m1e7",
+   "field": "central_T",
+   "printed": "92,000",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 92000.0,
+   "last_digit_unit": 100,
+   "interval": [
+    91950.0,
+    92050.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.m19_fraction",
+   "point": "base_acting_m1e7",
+   "field": "m19_fraction",
+   "printed": "0.98",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 0.98,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.975,
+    0.985
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.support_tff",
+   "point": "base_acting_m1e7",
+   "field": "support_tff",
+   "printed": "0.513",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.513,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.5125,
+    0.5135
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.sink_10_100_1000.10yr",
+   "point": "base_acting_m1e7",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "3",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 3.0,
+   "last_digit_unit": 1,
+   "interval": [
+    2.5,
+    3.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.sink_10_100_1000.100yr",
+   "point": "base_acting_m1e7",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "28",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 28.0,
+   "last_digit_unit": 1,
+   "interval": [
+    27.5,
+    28.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.sink_10_100_1000.1000yr",
+   "point": "base_acting_m1e7",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "310",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 310.0,
+   "last_digit_unit": 1,
+   "interval": [
+    309.5,
+    310.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_acting_m1e7.supply_end",
+   "point": "base_acting_m1e7",
+   "field": "supply_end",
+   "printed": "78",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 78.0,
+   "last_digit_unit": 1,
+   "interval": [
+    77.5,
+    78.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.label",
+   "point": "base_control",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.base_control.seed_mass",
+   "point": "base_control",
+   "field": "seed_mass",
+   "printed": "0.0617",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0617,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.06165,
+    0.06175
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.seed_radius",
+   "point": "base_control",
+   "field": "seed_radius",
+   "printed": "2.41",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.41,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.405,
+    2.415
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.central_T",
+   "point": "base_control",
+   "field": "central_T",
+   "printed": "143,700",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 143700.0,
+   "last_digit_unit": 100,
+   "interval": [
+    143650.0,
+    143750.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.m19_fraction",
+   "point": "base_control",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.base_control.support_tff",
+   "point": "base_control",
+   "field": "support_tff",
+   "printed": "0.546",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.546,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.5455,
+    0.5465
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.sink_10_100_1000.10yr",
+   "point": "base_control",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "48",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 48.0,
+   "last_digit_unit": 1,
+   "interval": [
+    47.5,
+    48.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.sink_10_100_1000.100yr",
+   "point": "base_control",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "1,517",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 1517.0,
+   "last_digit_unit": 1,
+   "interval": [
+    1516.5,
+    1517.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.sink_10_100_1000.1000yr",
+   "point": "base_control",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "5,383",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 5383.0,
+   "last_digit_unit": 1,
+   "interval": [
+    5382.5,
+    5383.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.base_control.supply_end",
+   "point": "base_control",
+   "field": "supply_end",
+   "printed": "78",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 78.0,
+   "last_digit_unit": 1,
+   "interval": [
+    77.5,
+    78.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.label",
+   "point": "n1e3_acting",
+   "field": "label",
+   "printed": "seed, waiver-dependent",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.n1e3_acting.seed_mass",
+   "point": "n1e3_acting",
+   "field": "seed_mass",
+   "printed": "0.0164",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.0164,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.01635,
+    0.01645
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.seed_radius",
+   "point": "n1e3_acting",
+   "field": "seed_radius",
+   "printed": "2.12",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.12,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.115,
+    2.125
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.central_T",
+   "point": "n1e3_acting",
+   "field": "central_T",
+   "printed": "62,900",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 62900.0,
+   "last_digit_unit": 100,
+   "interval": [
+    62850.0,
+    62950.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.m19_fraction",
+   "point": "n1e3_acting",
+   "field": "m19_fraction",
+   "printed": "0.96",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "rounded_estimate",
+   "value": 0.96,
+   "last_digit_unit": 0.01,
+   "interval": [
+    0.955,
+    0.965
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.support_tff",
+   "point": "n1e3_acting",
+   "field": "support_tff",
+   "printed": "0.414",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.414,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.4135,
+    0.4145
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.sink_10_100_1000.10yr",
+   "point": "n1e3_acting",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "3",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 3.0,
+   "last_digit_unit": 1,
+   "interval": [
+    2.5,
+    3.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.sink_10_100_1000.100yr",
+   "point": "n1e3_acting",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "22",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 22.0,
+   "last_digit_unit": 1,
+   "interval": [
+    21.5,
+    22.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.sink_10_100_1000.1000yr",
+   "point": "n1e3_acting",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "201",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 201.0,
+   "last_digit_unit": 1,
+   "interval": [
+    200.5,
+    201.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e3_acting.supply_end",
+   "point": "n1e3_acting",
+   "field": "supply_end",
+   "printed": "285",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 285.0,
+   "last_digit_unit": 1,
+   "interval": [
+    284.5,
+    285.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.label",
+   "point": "n1e5_acting",
+   "field": "label",
+   "printed": "seed",
+   "kind": "discrete",
+   "rule": "exact",
+   "source": "sweep-score.json score.points.<p>.label; rebuilt by A10 from raw values",
+   "check": "A2,A10",
+   "component": "C1a"
+  },
+  {
+   "id": "T.n1e5_acting.seed_mass",
+   "point": "n1e5_acting",
+   "field": "seed_mass",
+   "printed": "0.0540",
+   "unit": "Msun",
+   "source": "m_edge at the tracker's tracked index in sweep-runs/<p>/seed_state.npz (recorded: result.json seed.mass_msun)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 0.054,
+   "last_digit_unit": 0.0001,
+   "interval": [
+    0.05395,
+    0.05405
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.seed_radius",
+   "point": "n1e5_acting",
+   "field": "seed_radius",
+   "printed": "2.29",
+   "unit": "1e11 cm",
+   "source": "r at the tracked index in seed_state.npz (recorded: seed.radius_cm)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 2.29,
+   "last_digit_unit": 0.01,
+   "interval": [
+    2.285,
+    2.295
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.central_T",
+   "point": "n1e5_acting",
+   "field": "central_T",
+   "printed": "130,800",
+   "unit": "K",
+   "source": "central temperature under M20's own definition, recomputed from seed_state.npz (recorded: seed.T_c)",
+   "check": "A2",
+   "component": "C2",
+   "kind": "rounded_estimate",
+   "value": 130800.0,
+   "last_digit_unit": 100,
+   "interval": [
+    130750.0,
+    130850.0
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.m19_fraction",
+   "point": "n1e5_acting",
+   "field": "m19_fraction",
+   "printed": "0",
+   "unit": "mass fraction",
+   "source": "M19 rule over tracked shells, A4 helper (recorded: seed.model_limited_mass_fraction)",
+   "check": "A4",
+   "component": "C5a",
+   "kind": "exact_zero",
+   "rule": "recomputed value equals 0 exactly"
+  },
+  {
+   "id": "T.n1e5_acting.support_tff",
+   "point": "n1e5_acting",
+   "field": "support_tff",
+   "printed": "0.634",
+   "unit": "initial free-fall times",
+   "source": "first_confirmed.time divided by result.json t_ff_s (recorded: seed.support_time_s / t_ff_s)",
+   "check": "A2",
+   "component": "C1a",
+   "kind": "rounded_estimate",
+   "value": 0.634,
+   "last_digit_unit": 0.001,
+   "interval": [
+    0.6335,
+    0.6345
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.sink_10_100_1000.10yr",
+   "point": "n1e5_acting",
+   "field": "sink_10_100_1000_10yr",
+   "printed": "10",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 10.0,
+   "last_digit_unit": 1,
+   "interval": [
+    9.5,
+    10.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.sink_10_100_1000.100yr",
+   "point": "n1e5_acting",
+   "field": "sink_10_100_1000_100yr",
+   "printed": "169",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 169.0,
+   "last_digit_unit": 1,
+   "interval": [
+    168.5,
+    169.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.sink_10_100_1000.1000yr",
+   "point": "n1e5_acting",
+   "field": "sink_10_100_1000_1000yr",
+   "printed": "8,466",
+   "unit": "Msun",
+   "source": "linear interpolation of inflow sink_mass at 10, 100, 1,000 yr after creation, matching duplicates collapsed (recorded: score sink_mass_at_yr)",
+   "check": "A7",
+   "component": "C3",
+   "kind": "rounded_estimate",
+   "value": 8466.0,
+   "last_digit_unit": 1,
+   "interval": [
+    8465.5,
+    8466.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  },
+  {
+   "id": "T.n1e5_acting.supply_end",
+   "point": "n1e5_acting",
+   "field": "supply_end",
+   "printed": "19",
+   "unit": "kyr",
+   "source": "inflow t_since_sink at the recorded inflow stop (recorded: inflow.supply_end_s)",
+   "check": "A5,A7",
+   "component": "C4b",
+   "kind": "rounded_estimate",
+   "value": 19.0,
+   "last_digit_unit": 1,
+   "interval": [
+    18.5,
+    19.5
+   ],
+   "endpoints": "both inclusive",
+   "rule": "recomputed value, in the printed unit, within half a unit of the last printed digit"
+  }
+ ],
+ "prose": [
+  {
+   "id": "P.counts.seeded",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "In 19 of the 20 points the cloud reaches a hydrostatic seed",
+   "kind": "count",
+   "component": "C1a",
+   "check": "A2",
+   "computation": "count grid entries whose seed_reason is confirmed support",
+   "value": 19,
+   "population": "20 grid entries"
+  },
+  {
+   "id": "P.counts.censored",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "M13's `turbulent_support` cloud, reached no seed by its 48-hour wall limit",
+   "kind": "statement",
+   "component": "C1a",
+   "check": "A2",
+   "computation": "turbulent_support seed_reason is the seed wall limit; seed_wall_s >= seed_wall_limit_s = 172800 s",
+   "runs": [
+    "turbulent_support"
+   ]
+  },
+  {
+   "id": "P.seed_mass_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "0.009 to 0.065 M☉",
+   "kind": "rounded_range",
+   "component": "C2",
+   "check": "A2",
+   "computation": "min and max seed mass over the 19 seeded grid entries",
+   "printed": [
+    "0.009",
+    "0.065"
+   ],
+   "last_digit_unit": 0.001,
+   "unit": "Msun",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.seed_radius_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "1.5 to 2.4 × 10¹¹ cm",
+   "kind": "rounded_range",
+   "component": "C2",
+   "check": "A2",
+   "computation": "min and max seed radius over the 19 seeded grid entries",
+   "printed": [
+    "1.5",
+    "2.4"
+   ],
+   "last_digit_unit": 0.1,
+   "unit": "1e11 cm",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.none_model_limited",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "None of these seeds is model-limited ... Every seed's M20-rule fraction is 0.",
+   "kind": "exact_zero",
+   "component": "C5a",
+   "check": "A4",
+   "computation": "M20-rule limited fraction of each of the 19 seeds equals 0 exactly",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ]
+  },
+  {
+   "id": "P.none_resolution_limited",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "resolution does not limit any of them",
+   "kind": "statement",
+   "component": "C6",
+   "check": "A2,A10",
+   "computation": "no grid entry carries the resolution-limited label; convergence points pass the 20% seed test",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ]
+  },
+  {
+   "id": "P.gas_fraction",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "98.8 to 99.0% of the gas",
+   "kind": "rounded_range",
+   "component": "C4b",
+   "check": "A5,A7",
+   "computation": "final sink mass divided by total gas mass (result.json mass_g), per inflow phase of the 19 grid entries; min and max",
+   "printed": [
+    "98.8",
+    "99.0"
+   ],
+   "last_digit_unit": 0.1,
+   "unit": "percent",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.supply_end_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "19,000 years to 4.7 million years",
+   "kind": "rounded_range",
+   "component": "C4b",
+   "check": "A5,A7",
+   "computation": "min and max recorded inflow termination time since sink creation over the 19 seeded grid entries",
+   "printed": [
+    "19",
+    "4700"
+   ],
+   "last_digit_unit": [
+    1,
+    100
+   ],
+   "unit": "kyr",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.seed_fold",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Seed mass varies about sevenfold",
+   "kind": "approximate",
+   "component": "C2",
+   "check": "A2",
+   "computation": "max/min seed mass over the 19 seeded grid entries; \"about sevenfold\" means the ratio rounds to 7 (6.5 <= ratio < 7.5)",
+   "interval": [
+    6.5,
+    7.5
+   ],
+   "endpoints": "lower inclusive, upper exclusive",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.sink_fold",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "the sink mass at 1,000 years varies about 380-fold",
+   "kind": "approximate",
+   "component": "C3",
+   "check": "A7",
+   "computation": "max/min 1,000-yr sink mass over the 19 seeded grid entries; \"about 380-fold\" means it rounds to 380 at two significant figures (375 <= ratio < 385)",
+   "interval": [
+    375,
+    385
+   ],
+   "endpoints": "lower inclusive, upper exclusive",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.dots_folds",
+   "doc": "docs/drafts/s08-m21-paper-outline.md",
+   "quote": "Dots independently got 381-fold and 7.39-fold",
+   "kind": "rounded_estimate",
+   "component": "C2,C3",
+   "check": "A2,A7",
+   "computation": "same ratios; 381 within 0.5, 7.39 within 0.005; these came from the score summaries, not raw files (Tier C covers raw files)",
+   "printed": [
+    "381",
+    "7.39"
+   ],
+   "last_digit_unit": [
+    1,
+    0.01
+   ]
+  },
+  {
+   "id": "P.waiver_count",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Nine seeds count as not model-limited only through M20's imposed waiver",
+   "kind": "count",
+   "component": "C5a",
+   "check": "A4",
+   "computation": "count seeds with M19 fraction > 0.1 and M20 fraction <= 0.1",
+   "value": 9,
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.waiver_members",
+   "doc": "docs/drafts/s08-m21-paper-outline.md",
+   "quote": "9 of 19 seeds depend on the H- free-free waiver, including `warmer_incoming_gas` and `base_acting`; `base` does not",
+   "kind": "statement",
+   "component": "C5a",
+   "check": "A4",
+   "computation": "membership of the waiver-dependent set",
+   "includes": [
+    "warmer_incoming_gas",
+    "base_acting"
+   ],
+   "excludes": [
+    "base"
+   ]
+  },
+  {
+   "id": "P.waiver_set_named",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Every one of these seeds except `n1e5_acting`'s is waiver-dependent",
+   "kind": "statement",
+   "component": "C5a",
+   "check": "A4",
+   "computation": "waiver-dependent set equals acting points and the three sparse M13 clouds minus n1e5_acting",
+   "runs": [
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "n1e3_acting",
+    "n1e5_acting",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed"
+   ],
+   "excludes": [
+    "n1e5_acting"
+   ]
+  },
+  {
+   "id": "P.conv_seed_5p1",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Seed mass and radius agree between N = 2,048 and 3,072 within 5.1% at all four checked points",
+   "kind": "bound",
+   "component": "C6",
+   "check": "A2",
+   "computation": "max over 4 points of |3072 - 2048| / 2048 for seed mass and radius",
+   "value": 5.1,
+   "last_digit_unit": 0.1,
+   "unit": "percent",
+   "runs": [
+    [
+     "base",
+     "base_3072"
+    ],
+    [
+     "base_acting",
+     "base_acting_3072"
+    ],
+    [
+     "n1e3",
+     "n1e3_3072"
+    ],
+    [
+     "n1e5",
+     "n1e5_3072"
+    ]
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.conv_10yr_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "the sink mass 10 years after sink creation differs by 60 to 93% at three of the four",
+   "kind": "rounded_range",
+   "component": "C6",
+   "check": "A7",
+   "computation": "|3072 - 2048| / 2048 of the 10-yr sink mass at base, n1e3, n1e5",
+   "printed": [
+    "60",
+    "93"
+   ],
+   "last_digit_unit": 1,
+   "unit": "percent",
+   "comparison_time_yr": 10
+  },
+  {
+   "id": "P.deadlines",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Its deadlines are 3 initial free-fall times, 10⁷ steps, or 48 hours of wall time (72 hours at N = 3,072)",
+   "kind": "statement",
+   "component": "C1a",
+   "check": "A1,A2",
+   "computation": "result.json deadline_s = 3 t_ff_s, seed_wall_limit_s = 172800 (259200 at N = 3,072), against sweep-plan.json"
+  },
+  {
+   "id": "P.inflow_stops",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "The other stops are 3 free-fall times after sink creation, 10⁷ steps, or 24 hours of wall time",
+   "kind": "statement",
+   "component": "C4b",
+   "check": "A1",
+   "computation": "result.json inflow_wall_limit_s = 86400 and the plan's inflow limits"
+  },
+  {
+   "id": "P.save_every",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "the sink mass and mass budget are saved every 1,000 steps",
+   "kind": "statement",
+   "component": "C3",
+   "check": "A7",
+   "computation": "inflow history rows at most 1,000 steps apart except k-change and terminal rows"
+  },
+  {
+   "id": "P.plan_frozen",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "The plan ... was frozen on 2026-12-04, before any sweep code ran a model",
+   "kind": "record",
+   "component": "C9",
+   "check": "A1",
+   "computation": "plan hash in every result equals sweep-plan.json; freeze order is a git-history fact outside saved data",
+   "auditable": "plan hash only"
+  },
+  {
+   "id": "P.amendments",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Five amendments ... Four change only which machine ran which run",
+   "kind": "count",
+   "component": "C9",
+   "check": "A1",
+   "computation": "entries in sweep-amendments.json and their scope",
+   "value": 5
+  },
+  {
+   "id": "P.points",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "there are 20 points at N = 2,048 ... Nine vary one input ... Five are M13's cloud states ... Six are host settings",
+   "kind": "count",
+   "component": "C9",
+   "check": "A1",
+   "computation": "run-to-spec mapping against the plan point lists",
+   "value": [
+    20,
+    9,
+    5,
+    6
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.baseline_cloud",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "M17's baseline cloud of 19,000 M☉ at n_H = 10⁴ cm⁻³, 345 K and −5.1 km/s edge infall",
+   "kind": "statement",
+   "component": "C9",
+   "check": "A1",
+   "computation": "base initial.npz total mass, density, temperature and edge velocity against the plan",
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.halos",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "the pilot halo (10⁶ M☉, c = 2) acting on three clouds, c = 10 and 10⁷ M☉ halos on the baseline cloud, and the no-gravity control",
+   "kind": "statement",
+   "component": "C9",
+   "check": "A1",
+   "computation": "result.json host settings and halo parameters against the plan"
+  },
+  {
+   "id": "P.cored_halo",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "it holds 0.2% of the gas mass inside the baseline cloud",
+   "kind": "not_auditable",
+   "component": "C9",
+   "check": null,
+   "computation": "the cored halo was not run; the value is a drafting computation recorded in sweep-plan.json, not a saved run quantity",
+   "auditable": false
+  },
+  {
+   "id": "P.label_threshold",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "model-limited (M20-rule fraction above 0.1)",
+   "kind": "statement",
+   "component": "C5a",
+   "check": "A10",
+   "computation": "threshold strictly greater than 0.1, from the plan"
+  },
+  {
+   "id": "P.runs_hosts",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "All 32 runs ran: 19 on this project's cloud machine, 10 on yixin and 3 on Ubuntu",
+   "kind": "count",
+   "component": "C9",
+   "check": "A1",
+   "computation": "run count and per-host counts from result.json spec.machine and the three SHA256SUMS manifests",
+   "value": [
+    32,
+    19,
+    10,
+    3
+   ]
+  },
+  {
+   "id": "P.runs_ended",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "30 ended at confirmed support and then at the inflow stop. Two ended at the seed-phase wall limit",
+   "kind": "count",
+   "component": "C1a,C4b",
+   "check": "A2,A5",
+   "computation": "seed_reason and inflow.reason over 32 runs",
+   "value": [
+    30,
+    2
+   ],
+   "runs": [
+    "turbulent_support",
+    "base_acting_1024"
+   ]
+  },
+  {
+   "id": "P.ledger",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "All 32 qualify by the energy ledger, whose worst value is below 3 × 10⁻¹⁰ against a limit of 10⁻²",
+   "kind": "bound",
+   "component": "C9",
+   "check": "A8",
+   "computation": "max of ledger_worst over 32 runs, from seed and inflow rows",
+   "value": 3e-10,
+   "endpoints": "strict upper",
+   "limit": 0.01
+  },
+  {
+   "id": "P.restarts",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "The cloud machine restarted four times ... Seven yixin runs crossed amendment 4's code change",
+   "kind": "count",
+   "component": "C9",
+   "check": "A1",
+   "computation": "resumes and code_crossings fields",
+   "value": [
+    4,
+    7
+   ],
+   "auditable": "crossing count from code_crossings; restart count is a host record, compared with resumes only"
+  },
+  {
+   "id": "P.relabel_agree",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "agrees with the frozen score on every label, qualifier and number, to a relative 10⁻¹²",
+   "kind": "record",
+   "component": "C9",
+   "check": "A10",
+   "computation": "relabel.json against sweep-score.json; scope limited by FND-09"
+  },
+  {
+   "id": "P.central_density",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Central densities are 5.2 to 11 × 10⁻³ g cm⁻³",
+   "kind": "rounded_range",
+   "component": "C2",
+   "check": "A2",
+   "computation": "min and max central density under M20's own definition, from seed_state.npz, over the 19 seeds",
+   "printed": [
+    "5.2",
+    "11"
+   ],
+   "last_digit_unit": [
+    0.1,
+    1
+   ],
+   "unit": "1e-3 g/cm3",
+   "population": [
+    "base",
+    "n1e3",
+    "n1e5",
+    "T200",
+    "T600",
+    "v0",
+    "v2p5",
+    "M4750",
+    "M76000",
+    "low_initial_H2",
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed",
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "base_control",
+    "n1e3_acting",
+    "n1e5_acting"
+   ]
+  },
+  {
+   "id": "P.seed_oaat_1pct",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Temperature, infall and a fourfold larger mass leave the seed within 1% of the baseline's 0.062 M☉",
+   "kind": "bound",
+   "component": "C9",
+   "check": "A2",
+   "computation": "|seed(p) - seed(base)| / seed(base) <= 1% for T200, T600, v0, v2p5, M76000; baseline 0.062 within 0.0005",
+   "runs": [
+    [
+     "base",
+     "T200"
+    ],
+    [
+     "base",
+     "T600"
+    ],
+    [
+     "base",
+     "v0"
+    ],
+    [
+     "base",
+     "v2p5"
+    ],
+    [
+     "base",
+     "M76000"
+    ]
+   ],
+   "comparison": "seed at first confirmation"
+  },
+  {
+   "id": "P.seed_density_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "A hundredfold range in density moves it by −5% to +6%",
+   "kind": "rounded_range",
+   "component": "C9",
+   "check": "A2",
+   "computation": "(seed(p) - seed(base)) / seed(base) for n1e3 and n1e5",
+   "printed": [
+    "-5",
+    "+6"
+   ],
+   "last_digit_unit": 1,
+   "unit": "percent",
+   "runs": [
+    [
+     "base",
+     "n1e3"
+    ],
+    [
+     "base",
+     "n1e5"
+    ]
+   ]
+  },
+  {
+   "id": "P.seed_M4750",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "The smaller 4,750 M☉ cloud gives a seed 18% lighter",
+   "kind": "rounded_estimate",
+   "component": "C9",
+   "check": "A2",
+   "computation": "(seed(base) - seed(M4750)) / seed(base)",
+   "value": 18,
+   "last_digit_unit": 1,
+   "unit": "percent",
+   "runs": [
+    [
+     "base",
+     "M4750"
+    ]
+   ]
+  },
+  {
+   "id": "P.halo_seed_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "The halo seeds range from 0.012 to 0.054 M☉",
+   "kind": "rounded_range",
+   "component": "C9",
+   "check": "A2",
+   "computation": "min and max seed mass over the five acting points",
+   "printed": [
+    "0.012",
+    "0.054"
+   ],
+   "last_digit_unit": 0.001,
+   "unit": "Msun",
+   "runs": [
+    "base_acting",
+    "base_acting_c10",
+    "base_acting_m1e7",
+    "n1e3_acting",
+    "n1e5_acting"
+   ]
+  },
+  {
+   "id": "P.halo_monotone",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Across the five acting points, seed mass falls steadily as the halo mass inside the cloud rises from 1.9% to 51% of the gas",
+   "kind": "statement",
+   "component": "C9",
+   "check": "A2",
+   "computation": "seed mass strictly decreasing in the plan's halo-inside-cloud fraction (n1e5_acting 1.9%, base_acting 8.5%, base_acting_m1e7 19%, n1e3_acting 37%, base_acting_c10 51%); the fractions are sweep-plan.json drafting values, checked as quoted",
+   "order": [
+    "n1e5_acting",
+    "base_acting",
+    "base_acting_m1e7",
+    "n1e3_acting",
+    "base_acting_c10"
+   ]
+  },
+  {
+   "id": "P.halo_Tc",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Their central temperatures fall from 131,000 to 60,000 K, against 144,000 K for the baseline without a halo",
+   "kind": "rounded_range",
+   "component": "C9",
+   "check": "A2",
+   "computation": "central T of acting points (max, min) and of base, in the same order as P.halo_monotone",
+   "printed": [
+    "131000",
+    "60000",
+    "144000"
+   ],
+   "last_digit_unit": 1000,
+   "unit": "K"
+  },
+  {
+   "id": "P.m13_sparse",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Three of M13's clouds (n_H 137 to 403 cm⁻³) give the lightest seeds, 0.009 to 0.010 M☉ at about 55,000 K",
+   "kind": "rounded_range",
+   "component": "C9",
+   "check": "A1,A2",
+   "computation": "initial n_H range from initial.npz; seed mass range; central T rounds to 55,000 at two significant figures (54,500 <= T < 55,500 for their mean)",
+   "printed": [
+    "137",
+    "403",
+    "0.009",
+    "0.010",
+    "55000"
+   ],
+   "runs": [
+    "low_initial_and_incoming_H2",
+    "warmer_incoming_gas",
+    "no_incoming_coherent_speed"
+   ]
+  },
+  {
+   "id": "P.sink_1000_range",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "The sink mass at 1,000 years ranges from 95 M☉ for the sparse M13 clouds to 36,000 M☉ for the 76,000 M☉ cloud",
+   "kind": "rounded_range",
+   "component": "C3",
+   "check": "A7",
+   "computation": "min and max 1,000-yr sink mass and which entries attain them",
+   "printed": [
+    "95",
+    "36000"
+   ],
+   "last_digit_unit": [
+    1,
+    1000
+   ],
+   "unit": "Msun",
+   "argmax": "M76000",
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.supply_end_tff",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "That is 0.11 to 1.3 of each cloud's own initial free-fall time, and longest for the static and slowly infalling clouds",
+   "kind": "rounded_range",
+   "component": "C4b",
+   "check": "A7",
+   "computation": "supply_end_s / t_ff_s, min and max over the 19 seeded grid entries",
+   "printed": [
+    "0.11",
+    "1.3"
+   ],
+   "last_digit_unit": [
+    0.01,
+    0.1
+   ]
+  },
+  {
+   "id": "P.halo_slows",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "At the baseline cloud the pilot halo slows the early inflow, to 43 against 1,517 M☉ at 100 years. It leaves the supply end nearly unchanged, at 77 against 78 kyr",
+   "kind": "rounded_estimate",
+   "component": "C9",
+   "check": "A7",
+   "computation": "100-yr sink mass and supply end of base_acting and base",
+   "printed": [
+    "43",
+    "1517",
+    "77",
+    "78"
+   ],
+   "last_digit_unit": 1,
+   "runs": [
+    [
+     "base",
+     "base_acting"
+    ]
+   ],
+   "comparison_time_yr": 100
+  },
+  {
+   "id": "P.stop_inventory",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "In 18 of the 19 seeded points, the stop came when the sink held every shell but the outermost ... `warmer_incoming_gas` stopped because no bound infalling shell was left, with that outer shell moving outward",
+   "kind": "statement",
+   "component": "C4a,C4c",
+   "check": "A5",
+   "computation": "P1/P2 Booleans per inflow phase of the 19 grid entries; outer shell velocity sign; reported without exclusive cause",
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.outer_shell_frac",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "That shell holds 1.0–1.2% of the gas at N = 2,048 and was still bound and infalling",
+   "kind": "rounded_range",
+   "component": "C4a,C4c",
+   "check": "A5",
+   "computation": "outer-shell dm / total gas mass for the 18 entries; binding sign under M20's definition and the three sensitivities",
+   "printed": [
+    "1.0",
+    "1.2"
+   ],
+   "last_digit_unit": 0.1,
+   "unit": "percent"
+  },
+  {
+   "id": "P.last_shell_210",
+   "doc": "docs/drafts/s08-m21-paper-outline.md",
+   "quote": "For `base_acting` and `base` the last bound infalling shell (about 210 Msun) was not delivered",
+   "kind": "approximate",
+   "component": "C4a,C4c",
+   "check": "A5",
+   "computation": "outer-shell dm of base and base_acting; \"about 210\" means it rounds to 210 at two significant figures (205 <= m < 215)",
+   "runs": [
+    "base",
+    "base_acting"
+   ],
+   "interval": [
+    205,
+    215
+   ],
+   "unit": "Msun"
+  },
+  {
+   "id": "P.conv_pairs",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "`base`: mass 3.0%, radius 2.6%; `base_acting`: 0.5% and 4.7%; `n1e3`: 2.5% and 3.2%; `n1e5`: 5.1% and 0.2%",
+   "kind": "rounded_estimate",
+   "component": "C6",
+   "check": "A2",
+   "computation": "|3072 - 2048| / 2048 for seed mass and radius at each point",
+   "printed": {
+    "base": [
+     "3.0",
+     "2.6"
+    ],
+    "base_acting": [
+     "0.5",
+     "4.7"
+    ],
+    "n1e3": [
+     "2.5",
+     "3.2"
+    ],
+    "n1e5": [
+     "5.1",
+     "0.2"
+    ]
+   },
+   "last_digit_unit": 0.1,
+   "unit": "percent"
+  },
+  {
+   "id": "P.conv_1024",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "N = 1,024 differs from 2,048 by 4 to 7% where it has a seed",
+   "kind": "rounded_range",
+   "component": "C6",
+   "check": "A2",
+   "computation": "|1024 - 2048| / 2048 for seed mass and radius at base, n1e3, n1e5 (base_acting_1024 censored, an expected null)",
+   "printed": [
+    "4",
+    "7"
+   ],
+   "last_digit_unit": 1,
+   "unit": "percent"
+  },
+  {
+   "id": "P.conv_base_acting_inflow",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "its sink masses at 10, 100 and 1,000 years differ by 1 to 2% between N = 2,048 and 3,072, and its supply end by 17%",
+   "kind": "rounded_range",
+   "component": "C6",
+   "check": "A7",
+   "computation": "base_acting vs base_acting_3072",
+   "printed": [
+    "1",
+    "2",
+    "17"
+   ],
+   "last_digit_unit": 1,
+   "unit": "percent",
+   "comparison_time_yr": [
+    10,
+    100,
+    1000
+   ]
+  },
+  {
+   "id": "P.conv_10yr_masses",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "47.5 and 81.1 M☉, 21.4 and 34.2 M☉, and 112.1 and 216.9 M☉ at 10 years (differences of 71%, 60% and 93%)",
+   "kind": "rounded_estimate",
+   "component": "C6",
+   "check": "A7",
+   "computation": "10-yr sink masses at N = 2,048 and 3,072 for base, n1e3, n1e5 and their relative differences",
+   "printed": {
+    "base": [
+     "47.5",
+     "81.1",
+     "71"
+    ],
+    "n1e3": [
+     "21.4",
+     "34.2",
+     "60"
+    ],
+    "n1e5": [
+     "112.1",
+     "216.9",
+     "93"
+    ]
+   },
+   "last_digit_unit": [
+    0.1,
+    0.1,
+    1
+   ],
+   "also_in": [
+    "docs/drafts/s08-m21-paper-outline.md"
+   ]
+  },
+  {
+   "id": "P.conv_100_1000",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "differ by 29%, 34% and 10% at 100 years. At 1,000 years they differ by 4%, 9% and 1%, and the supply ends by 11 to 18%",
+   "kind": "rounded_estimate",
+   "component": "C6",
+   "check": "A7",
+   "computation": "relative differences at 100 and 1,000 yr and of supply end, base, n1e3, n1e5",
+   "printed": {
+    "100yr": [
+     "29",
+     "34",
+     "10"
+    ],
+    "1000yr": [
+     "4",
+     "9",
+     "1"
+    ],
+    "supply_end": [
+     "11",
+     "18"
+    ]
+   },
+   "last_digit_unit": 1,
+   "unit": "percent"
+  },
+  {
+   "id": "P.conv_1000_within10",
+   "doc": "docs/drafts/s08-m21-paper-outline.md",
+   "quote": "the 1,000-year cumulative masses agreed within 10% at all four",
+   "kind": "bound",
+   "component": "C6",
+   "check": "A7",
+   "computation": "max over four points of the 1,000-yr relative difference <= 10%",
+   "value": 10,
+   "endpoints": "inclusive"
+  },
+  {
+   "id": "P.sens_mass",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "scaled by 0 and 10 leaves the seed mass unchanged",
+   "kind": "exact",
+   "component": "C5c",
+   "check": "A4",
+   "computation": "same tracked shell index on the same initial grid, so tracked mass equal exactly, for n1e5 and base_acting_c10 x0 and x10 against s = 1",
+   "runs": [
+    [
+     "n1e5",
+     "n1e5_x0"
+    ],
+    [
+     "n1e5",
+     "n1e5_x10"
+    ],
+    [
+     "base_acting_c10",
+     "base_acting_c10_x0"
+    ],
+    [
+     "base_acting_c10",
+     "base_acting_c10_x10"
+    ]
+   ]
+  },
+  {
+   "id": "P.sens_radius",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "moves the radius by under 6 × 10⁻⁶",
+   "kind": "bound",
+   "component": "C5c",
+   "check": "A4",
+   "computation": "max relative radius change over the same four pairs",
+   "value": 6e-06,
+   "endpoints": "strict upper"
+  },
+  {
+   "id": "P.sens_10pct",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "Sensitivity: passes at both points",
+   "kind": "bound",
+   "component": "C5b",
+   "check": "A4",
+   "computation": "the frozen 10% test, s = 0 and s = 10 each against s = 1, seed mass and radius",
+   "value": 10,
+   "endpoints": "inclusive"
+  },
+  {
+   "id": "P.sens_c10_m19",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "At `base_acting_c10` the seed is 100% model-limited under M19's rule",
+   "kind": "rounded_estimate",
+   "component": "C5a",
+   "check": "A4",
+   "computation": "M19 fraction of base_acting_c10; 100% means >= 99.5%",
+   "value": 100,
+   "last_digit_unit": 1,
+   "unit": "percent"
+  },
+  {
+   "id": "P.control",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "`base_control` matches `base` exactly on all 2,042 shared seed history rows, on one machine, and gives the same seed and inflow",
+   "kind": "exact",
+   "component": "C7",
+   "check": "A9",
+   "computation": "A9 field set and row rule; shared seed rows counted",
+   "value": 2042
+  },
+  {
+   "id": "P.turbulent",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "`turbulent_support` starts at n_H = 44 cm⁻³ and 115 K with slight outward motion. At the wall limit it had run 1.32 of its 3 free-fall times in 7.7 million steps and reached a central density of 1.6 × 10²¹ cm⁻³ at 36,500 K, with no failed step",
+   "kind": "rounded_estimate",
+   "component": "C1a",
+   "check": "A1,A2",
+   "computation": "initial.npz n_H, T, edge velocity sign; final_state time / t_ff_s; seed_steps; central n and T under M20's definition; retries",
+   "printed": [
+    "44",
+    "115",
+    "1.32",
+    "7.7e6",
+    "1.6e21",
+    "36500"
+   ],
+   "runs": [
+    "turbulent_support"
+   ]
+  },
+  {
+   "id": "P.base_acting_1024",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "`base_acting_1024` stalled near 4.8 × 10²¹ cm⁻³ and 126,000 K",
+   "kind": "approximate",
+   "component": "C6",
+   "check": "A2",
+   "computation": "final_state central n and T of base_acting_1024 under M20's definition; \"near\" read as rounding to the printed figures",
+   "printed": [
+    "4.8e21",
+    "126000"
+   ],
+   "runs": [
+    "base_acting_1024"
+   ]
+  },
+  {
+   "id": "P.hostcheck",
+   "doc": "docs/m20-sweep-map.md",
+   "quote": "yixin's worst field difference was 4 × 10⁻¹¹",
+   "kind": "rounded_estimate",
+   "component": "C9",
+   "check": "A1",
+   "computation": "sweep-runs/hostcheck-yixin/hostcheck.json worst difference",
+   "value": 4e-11,
+   "last_digit_unit": 1e-11
+  },
+  {
+   "id": "P.s08_numbers",
+   "doc": "docs/drafts/s08-m21-paper-outline.md",
+   "quote": "S08 numbers (3.95 Msun, 24.5 years, 3.935, 4.694 and 4.670 Msun)",
+   "kind": "outside_scope",
+   "component": null,
+   "check": null,
+   "computation": "S08 artifacts, not M20 data; checked against S08's record in row 3, not by Tier A",
+   "auditable": "row 3"
+  }
+ ],
+ "named_comparisons": {
+  "deeper_halo_lighter_cooler_seed": {
+   "quote": "a deeper halo ... gives a lighter, cooler seed",
+   "comparison": "seed mass and central T at first confirmation",
+   "pairs": [
+    [
+     "base",
+     "base_acting"
+    ],
+    [
+     "base_acting",
+     "base_acting_m1e7"
+    ],
+    [
+     "base_acting",
+     "base_acting_c10"
+    ],
+    [
+     "n1e3",
+     "n1e3_acting"
+    ],
+    [
+     "n1e5",
+     "n1e5_acting"
+    ]
+   ],
+   "test": "second member has strictly smaller seed mass and central T"
+  },
+  "cooler_sparser_m13_lighter_cooler_seed": {
+   "quote": "a cooler, sparser M13 cloud gives a lighter, cooler seed",
+   "comparison": "seed mass and central T at first confirmation",
+   "pairs": [
+    [
+     "base",
+     "low_initial_and_incoming_H2"
+    ],
+    [
+     "base",
+     "warmer_incoming_gas"
+    ],
+    [
+     "base",
+     "no_incoming_coherent_speed"
+    ]
+   ],
+   "test": "second member has strictly smaller seed mass and central T"
+  },
+  "halo_slows_early_inflow": {
+   "quote": "the halo slows early inflow at the baseline",
+   "comparison": "sink mass at 10 and 100 yr after sink creation",
+   "pairs": [
+    [
+     "base",
+     "base_acting"
+    ]
+   ],
+   "comparison_time_yr": [
+    10,
+    100
+   ],
+   "test": "base_acting sink mass strictly smaller at both times"
+  },
+  "base_control_duplicate": {
+   "quote": "`base_control` duplicates the baseline as a control, so it adds no spread of its own",
+   "pairs": [
+    [
+     "base",
+     "base_control"
+    ]
+   ],
+   "test": "A9"
+  }
+ }
+}

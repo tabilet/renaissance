@@ -111,7 +111,7 @@ markers or permits reuse of this milestone ID.
 
 | Item | State | Evidence |
 |---|---|---|
-| Freeze the claims and the paper outline | `[ ]` | |
+| Freeze the claims and the paper outline | `[+]` | Frozen 2026-12-12 on Peter's approval ("Freeze it", 13:19 UTC) after Dots' "ready to freeze" (b9ef84d): [`experiments/m21/plan.json`](../../experiments/m21/plan.json), [`claims.json`](../../experiments/m21/claims.json) and the rules text [`audit-plan.md`](../../experiments/m21/audit-plan.md); outline draft 4 pinned by hash. Sets the audit that FND-09's disposition waits on; FND-09 stays open until Tier A. No audit value computed. |
 | Supply clock from M20 and S08 artifacts | `[ ]` | |
 | Independent recomputation of every reported number | `[ ]` | |
 | Manuscript draft and scripted figures in `docs/`, claims table and limits | `[ ]` | |
