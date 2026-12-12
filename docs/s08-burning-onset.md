@@ -63,6 +63,10 @@ Peter asked whether S08 could still give a computed result. Amendment 5 (recorde
 - **Not tried (no decision taken):** other routes would each need a new plan decision by Peter. Examples are a different outer boundary or atmosphere treatment (amendment 5's single value stopped before any run), a seed closer to M20's, a different stellar code, or a different supply scenario. None is recommended or ranked here.
 - **Literature (comparison only):** at a constant 3 × 10⁻² M☉/yr, onset is reported near 200 M☉; at constant 0.1 to 0.3 M☉/yr, none by 10³ M☉ (`docs/literature/notes/burning_onset_criteria.md`). S08's slow history, at a mean 0.094 M☉/yr, sits just below that second range. Constant-rate results cannot locate onset on a varying history like this one.
 
+## In the paper
+
+Peter chose (2026-12-12, "Keep a limits note") to keep S08 in the paper only as a short statement that burning onset was not computed with this engine ([outline, draft 3](drafts/s08-m21-paper-outline.md)).
+
 ## Limits
 
 1D, no rotation, no feedback on the inflow, the imposed no-feedback supply with instantaneous transfer onto the chosen 1 M☉ seed instead of M20's 0.009 to 0.065 M☉ seeds, no deuterium, one engine and one host. M20's early inflow is not converged at N = 2,048 (M20 report). Protostars and sustained hydrogen-burning stars stay distinct claims; S08 reaches neither verdict.
