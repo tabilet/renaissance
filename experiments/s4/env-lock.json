@@ -1,0 +1,12 @@
+{
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "source": "PyPI wheels, versions pinned in experiments/m01/requirements.txt",
+  "threads": {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"},
+  "setup": [
+    "python3 -m venv ~/s4env",
+    "~/s4env/bin/python -m pip install numpy==2.3.5 scipy==1.17.0"
+  ],
+  "note": "Outside the repository. The minor Python version may differ by host; experiments.s4.archive records the versions actually used."
+}

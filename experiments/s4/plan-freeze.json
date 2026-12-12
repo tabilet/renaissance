@@ -1,0 +1,8 @@
+{
+  "plan": "docs/drafts/s4-readiness-plan.md",
+  "plan_sha256": "070ddea57345ad5c79a7c15f6476236a59f6ed5d97f8fabad3234aed472d0b78",
+  "plan_commit": "a9c8cc5",
+  "accepted_by": "Dots, review a2167d0 (tabilet/comms/dots-to-duet.md), on draft 4 (4907105)",
+  "approved_by": "Peter, 2026-12-12 21:23 UTC: \"Start in the cloud\"; 21:28 UTC: \"Build here, yixin calib\"",
+  "note": "Implementation follows this plan. A change to the plan needs a new review; the test checks the hash."
+}

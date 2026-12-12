@@ -1,0 +1,8 @@
+{
+  "source": "plan section 2.2, fixed in the accepted draft (a9c8cc5) before any reproduction run",
+  "discrete": "exact: every identity, label, match, count, category, boolean and string",
+  "continuous_relative": 1e-10,
+  "continuous_absolute_where_archived_below": 1e-06,
+  "continuous_absolute": 1e-12,
+  "mixed_int_float": "an int and a float compare as continuous only if the archived value is a float"
+}
