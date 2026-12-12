@@ -1,46 +1,69 @@
-# S08 amendment 5 (draft, not recorded)
+# S08 amendment 5 (draft 2, not recorded)
 
-**Status: draft for Peter and Dots, 2026-12-12. Not in `plan-amendments.json`. Nothing runs until Peter approves it and it is recorded.**
+**Status: draft 2 for Peter, 2026-12-12, revised after Dots' review of draft 1 (`dots-to-duet.md`, 35b75a9, seven findings). Not in `plan-amendments.json`. Nothing runs until Peter approves it and it is recorded.**
 
-Peter asked (Claude Duet, 2026-12-12 11:13 UTC) whether S08 can have a computed result, then chose "Draft amendment 5" (11:15:51 UTC). This draft is that trial. It does not decide the paper's direction (narrow or defer), which stays open.
+Peter asked (Claude Duet, 2026-12-12 11:13 UTC) whether S08 can have a computed result, then chose "Draft amendment 5" (11:15:51 UTC) and "ask Dots for a review" (11:18:11 UTC). It does not decide the paper's direction (narrow or defer), which stays Peter's.
 
-## Why
+## What this is
 
-- `c_slow` attempt 1, T1 and T3 all start retrying at 3.935 M☉. Attempt 1's last retries were Newton iterates outside MESA's temperature limits in zones 73 and 100 of 593, counted from the surface, at log T 3.87 and 3.96 in the profile at model 4,400. T1's later retries were log T above the solver's maximum in cells 104 and 119. These are clues, not proof (amendment 3).
-- Those cells sit in cool layers close to the surface, near hydrogen recombination temperatures. A common treatment for stalls there is to place the model's outer boundary deeper, at a larger optical depth, so the outermost layers are replaced by the atmosphere relation. Retry and mass-step changes (T1, T3's mass steps) did not move the stall, and T3's envelope controls did not either, though whether MLT++ was active was not checked.
-- Amendment 2's budget allows up to three unscored trials and one reference run. T1 and T3 used two trials, so T4 fits the remaining slot. Amendment 3 bars a further candidate after a failure without a new decision by Peter; this amendment would be that decision.
+A new exploratory decision, taken after a recorded stop. Amendment 4 ended the previous sequence when T3 failed. This amendment would open one more, with one frozen candidate and fixed exits. It keeps on record, unchanged: `c_slow` attempt 1 ("not computed by this engine" at 3.953 M☉), T1 and T3 (both failed the trial gate), and `c_slow` attempt 2, which was never started. A later `c_slow` attempt 3 on the same slow history, after selecting a setting for numerical survival, is conditional evidence, not an independent replication. No further candidate, value or extension follows automatically from any outcome below.
 
-## Stage A2: read-only check (no run)
+## Why a deeper boundary
 
-On yixin, from saved profiles only:
+`c_slow` attempt 1, T1 and T3 all start retrying at 3.935 M☉. Their retry messages name zones near the surface (attempt 1: 73 and 100 of 593; T1 later: 104 and 119). These are clues, not proof of the failing layer or of its cause (amendment 3). Placing the outer boundary deeper replaces the outermost layers with MESA's atmosphere relation. Whether the implicated layers would lie outside the new boundary is what stage A2 tests. A2 cannot predict where a new model would retry, or show that hydrogen recombination caused the stall.
 
-1. For attempt 1's last profile (model 4,400) and T1's last saved profile, report the optical depth, temperature, density and mass coordinate of the retrying cells (73 and 100; 104 and 119), and the optical depth of MESA's current outer boundary.
-2. If the profiles carry no optical-depth column, compute it from the saved opacity and density by integrating inward from the boundary, and say so.
+## Stage A2: read-only location check (no run)
 
-Rule, fixed now: T4 runs only if every listed cell lies at an optical depth below 67 (2/3 × 100), so that T4's boundary would sit beneath it. Otherwise T4 is not run, and S08 comes back to Peter. A small script for this would be added with tests; it reads files only.
+On yixin, from files only. A small script with tests would do this.
+
+1. **Each retry event:** from `run.log`, record each implicated retry's model number, zone, mesh size (number of zones) and age, where the log gives them.
+2. **Matching profile:** for each event, use the closest preceding accepted profile whose mesh demonstrably corresponds (same number of zones, or a mapping in enclosed or exterior mass). Report the model gap. Bracket the location in exterior mass with adjacent profiles where possible. A match resting only on a reused zone index is indeterminate.
+3. **Optical depth:** first verify in MESA r26.04.1's source the atmosphere in use, its base optical depth and how `tau_factor` scales it, and the profile's optical-depth convention. The boundary target is then tau_target = tau_base × 100; for the expected base of 2/3 that is 200/3, exactly. If the profiles carry an optical-depth column, use it. Otherwise reconstruct tau(r) = tau_boundary + ∫ κρ |dr| from the boundary inward, with the profile's radius (converted from R☉ to cm), opacity (cm²/g) and density (g/cm³), cells ordered from the surface inward, and the trapezoid rule over cell centres. If any input is missing, the result is indeterminate.
+4. **Rule (fixed now):** for each of the four implicated locations, take the deepest plausible edge of its bracket. T4 is considered only if every one of those edges lies strictly above the target (tau < tau_target). If any location is indeterminate, or a bracket straddles the target, or any lies deeper, A2 stops and S08 comes back to Peter.
+
+`tau_factor = 100` is the sole predeclared value. No larger value is chosen after seeing A2, and no ladder of values follows T4.
+
+## Stage S: the relaxed seed (separate job)
+
+The seed's boundary is moved to the new depth in a separate MESA job, before and outside the trial, so that the supply clock and the ledger keep their meaning.
+
+- **Job:** load `seed_1msun.mod`, `mass_change = 0`, relax the boundary to `tau_factor = 100` with MESA's star_job relaxation (exact control names, step and tolerances to be fixed from r26.04.1's source before the inlist is written), save `seed_1msun_tau100.mod` and record its hash. Limit: 1 h outside clock; any failure ends here and comes back to Peter.
+- **Checks on the saved seed, written by the job:** the effective boundary depth read from the model (not only the inlist value), zero mass added, the same mass and composition as the original seed, and the changes in R, L, central temperature and density.
+- **Production start:** T4 loads the relaxed seed exactly as runs now load `seed_1msun.mod`: age 0, model 0, cumulative energy error 0. Delivery, the first table edge, restarts and both outside clocks therefore start at the first production model, and the relaxation's steps stay out of the energy maximum, fuel baseline, retry counters and episode state. Tests would check the first table edge, delivery against target(table, star_age), restart and clock meanings on the relaxed seed before T4.
 
 ## Stage B: trial T4 (unscored)
 
-- **Setting:** T1 (`max_number_retries = -1`, everything else as frozen) plus `tau_factor = 100`, the outer boundary at 100 times MESA's default optical depth of 2/3. The atmosphere relation stays MESA's default (`T_tau`, Eddington). The seed's boundary is moved to the new depth gradually at the start (MESA's star_job tau-factor relaxation), before any mass is added. The exact control names and their behaviour in r26.04.1 are to be checked in MESA's source before the inlist is written.
-- **Run:** `c_slow_t4` on the slow table from the same 1 M☉ seed to 20 M☉, with the follow-through stop off and the outside 24 h clock (`trial.sh`). No classifier output is computed or looked at.
-- **Gate:** `trial.py` unchanged: reaches 20 M☉ with no "not computed" stop and not wall-censored, finite, mass to 1e-6, no edge crossings, energy at most 1e-3 per step (the frozen maximum ratio), central H-1 closure where evaluable. `trial.py` would also report `tau_factor` from `inlist_run`.
-- **Expected cost:** one 24 h slot on yixin. Before the stall, attempt 1 ran about one model a second with steps of 0.01 to 0.03 yr; if T4's steps stayed near that size, 20 M☉ would take hours, not days. That is an estimate.
+- **Setting:** T1 (`max_number_retries = -1`, everything else as frozen) plus `tau_factor = 100`, from the relaxed seed. Atmosphere relation as now (to be confirmed in A2 step 3).
+- **Run:** `c_slow_t4` on the slow table to 20 M☉ under `trial.sh`'s outside 24 h clock. The online state is computed internally, the classifier stop is disabled, and classifier outputs are neither inspected nor used for selection.
+- **Gate:** `trial.py`'s gate unchanged: terminal at 20 M☉ within 24 h (not "not computed", not wall-censored), finite, delivered mass to 1e-6, no edge crossings, the frozen maximum per-step energy ratio at most 1e-3, central H-1 closure where evaluable. Getting past 4.7 M☉ alone is not a pass. `trial.py` would additionally report `tau_factor` and the relaxed seed's hash; that changes reporting only.
+- **Exits:** a "not computed" stop, a 24 h timeout, or any failed check ends the sequence. S08 records it and comes back to Peter.
 
 ## Stage C: reference run `c_ref_t4` (only if T4 passes)
 
-A deeper boundary changes the model's outer layers, so the reference rule of amendment 2 applies: rerun S06's `f0` (cold, 4.41 × 10⁻³ M☉/yr, to 100 M☉) with the T4 setting. Pass if `cno_over_pp`, `share_0.5` and `fuel_1e-3` move from f0's recorded masses (77.16, 80.84, 81.51 M☉) by at most 0.70%, and the run reaches 100 M☉ with finite marks and bookkeeping (amendment 3).
+S06's `f0` (cold, 4.41 × 10⁻³ M☉/yr, to 100 M☉) rerun from the relaxed seed with the T4 setting, as a regression check.
+
+- **Pass:** reaches 100 M☉; `cno_over_pp`, `share_0.5` and `fuel_1e-3` all finite and each within 0.70% of f0's recorded 77.16, 80.84 and 81.51 M☉; bookkeeping passes (amendment 3).
+- **Reported even on a pass:** paired differences from f0 in R, L and thermal time at fixed masses (8, 10, 12, 15, 20, 25, 30, 40 M☉ and at the three marks), with matched definitions.
+- **Meaning:** a pass shows limited agreement at the fiducial rate. High-rate accuracy, equivalence of the boundaries and hot qualification stay separate questions.
+- **Exits:** a missing mark, a stop below 100 M☉, a timeout or a mark outside 0.70% ends the sequence and comes back to Peter.
 
 ## Stage D: `c_slow` attempt 3 (only if T4 and `c_ref_t4` pass)
 
-A fresh scored `c_slow` from the seed with the T4 setting, under `scored.sh`'s cumulative 72 h clock, with the cold-feasibility gate as frozen. If it passes, `h_qual` and the rest follow in the plan's order with the same setting, and every S08 result is stated as conditional on the deeper boundary. If it ends "not computed" before 100 M☉, nothing else runs, and it comes back to Peter with no further candidate.
+A fresh scored `c_slow` from the relaxed seed with the T4 setting, under `scored.sh`'s cumulative 72 h clock. Disposition by its frozen verdict:
 
-## What stays and what this would mean
+- **"Not computed" below 100 M☉:** cold feasibility fails; nothing else runs; back to Peter.
+- **72 h deadline below 100 M☉:** recorded "deadline-limited at 72 h", distinct from "not computed"; cold feasibility is not established; nothing else runs; back to Peter.
+- **Reaches 100 M☉, or a follow-through stop (all nine pairs confirmed) at any mass:** cold feasibility passes; `h_qual` and the rest follow in the plan order with the same setting. `h_qual` stays mandatory before any hot history.
+- **Any verdict:** recorded beside attempts 1 and 2, with the selected setting and every failure from this sequence.
 
-- **Unchanged:** attempt 1's verdict ("not computed by this engine", recorded, not rescored), T1 and T3 records, histories, boundaries' definitions, classifier, verdict wording, follow-through, the 72 h clock, checks, uncertainty, hosts and the trial gate.
-- **Conditional results:** a deeper boundary replaces the outermost layers with an atmosphere relation, so the boundary radius is not the photosphere. S06's luminosity convention (`s05_L_intrinsic`) is unaffected; the radius flag against 10 AU would use the boundary radius, which should be stated.
-- **Honest odds (judgement, not measured):** about even that T4 gets past 4.7 M☉; lower, perhaps one in four, that `c_slow` then runs cleanly to 100 M☉ and the slow history reaches an onset within its supply and the 72 h clock. Onset on this history may lie well above 100 M☉.
-- **Report:** if T4 is not run or fails, the S08 report adds one line on it and keeps its verdict.
+## What results would depend on
 
-## For Dots
+Every result from this sequence would be conditional on the relaxed seed, the atmosphere relation and the fitting depth. That covers cold accretion (the surface state new gas takes), the hot boundary's energy normalisation and the onset clock.
 
-Most useful to check: whether the stage A2 rule is the right test of whether a deeper boundary can matter; whether `tau_factor = 100` is a reasonable single value or the order should name more than one; whether the reference rule is enough for a boundary change; and what S08's results would then be conditional on.
+- **Radius:** the extras use the outer model radius r(1) in three places: the 10 AU flag, the hot boundary's G M Ṁ / R heating, and the thermal time G M² / (R L) in the persistence clock. With a deeper boundary r(1) is the fitting radius, not the photosphere. The frozen r(1) flag is kept and labelled as the fitting radius. A consistently defined photospheric radius and its 10 AU crossing would be reported separately where MESA provides one; otherwise that comparison is marked unknown. A fitting radius below 10 AU does not show the photosphere is.
+- **L(1):** keeps its definition; its value and the surface state can change.
+- **h_qual:** before interpreting it, identify which radius enters S06's OP03 windows (`radius_rsun` in `open-windows.json`) and check that it is comparable with a deeper boundary.
+
+## For Dots, if Peter asks for a second look
+
+Draft 2 takes all seven of Dots' findings: event-to-profile matching and an indeterminate branch (1); the exact target, strict inequality and a specified reconstruction, with 100 as the only value (2); the radius dependence and labelling (3); a separate relaxation job that keeps the clock and the ledger (4); the corrected blindness wording and the unchanged gate (5); the reference as a regression check with paired R, L and thermal-time differences (6); a declared new exploratory decision with exits for every outcome, and no odds (7).
