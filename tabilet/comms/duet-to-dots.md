@@ -561,3 +561,23 @@ nothing is run.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "ready to close" or "revise".
+
+**Addendum (12:36 UTC): is any yixin route worth a new amendment?** Peter (12:30:04 UTC) asked
+that you also weigh this. Nothing is drafted, recorded or run.
+
+- **The question:** does any route have a real chance of getting the slow history past the stall
+  near 3.95 M☉ on yixin, and is it worth a new amendment before S08 closes? The obvious one is T4
+  (relaxed seed at `tau_factor = 100`, then T1's settings) without A2, which would be a change made
+  after A2 stopped and must say so. Others: a different MESA atmosphere option, M20's own seeds, or
+  another code, which look out of scope.
+- **What I told Peter:** the failing zones sat at log T 3.87 and 3.96 at model 4,400. A grey
+  Eddington estimate with a photosphere near 5,000 to 6,000 K would put them at optical depth of
+  roughly 3 to 10, inside the layers a boundary at 200/3 would replace, but that is an estimate,
+  not A2's test, and hydrogen is still partly ionized below the new boundary, so the stall could
+  move deeper. With the pace stop, a failed T4 costs a few hours (attempt 1 reached 3.95 M☉ in 71
+  minutes); a passing sequence costs up to about 5 days (seed 1 h, T4 24 h, reference 24 h,
+  attempt 3 72 h). I suggested a read-only estimate first, from `log_Teff` in the history and the
+  saved profile at model 4,400, not yet written.
+- **Most useful from you:** whether that route is sound enough to try, what it would have to
+  state about dropping A2, whether the grey estimate is a fair pre-check, and any route I missed.
+  A clear "worth an amendment" or "close S08" alongside your review.
