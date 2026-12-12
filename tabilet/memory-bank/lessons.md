@@ -30,7 +30,7 @@ need no journal entry or separate archive run.
 
 ## Check whether a passing check can fail
 
-**When:** relying on a validator's pass as evidence. **Lesson:** look for terms the exporter defines as the remainder of the identity being tested; such a check passes by construction. Get evidence the code computed separately, and say which checks are independent. **Why:** S05's intrinsic-power and central-hydrogen checks could not fail. **Evidence:** [S05 report](../../docs/s05-stellar-engine.md), [retired S05 record](../docs/history/status-S05.md).
+**When:** relying on a validator's pass as evidence. **Lesson:** look for terms the exporter defines as the remainder of the identity being tested; such a check passes by construction. Get evidence the code computed separately, and say which checks are independent. For a script that checks a draft's numbers, bind each printed number to its own source field and plant one wrong value of each kind; a substring match or a literal compared with itself passes whatever the draft says. **Why:** S05's intrinsic-power and central-hydrogen checks could not fail. M21's first number check matched "1%" inside "1.1%" in unrelated text and compared a hard-coded run name with itself; Dots found both by altering copies. **Evidence:** [S05 report](../../docs/s05-stellar-engine.md), [retired S05 record](../docs/history/status-S05.md), [M21 number check](../../experiments/m21/README.md), [retired M21 record](../docs/history/status-M21.md).
 
 ## Halving MESA's `varcontrol_target` may not refine the timestep
 

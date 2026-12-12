@@ -272,7 +272,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
+| M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); closed 2026-12-12 (supply side measured and audited; burning onset not computed; Tier B not run). |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
 | S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); closed 2026-12-12 (burning onset not computed by this engine; report final at draft 4). |
 
@@ -1425,7 +1425,7 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 
 ## M21 - Supply clock and the gas-to-star paper draft
 
-**Stage:** STG-07 · **Status:** [Planned](status-M21.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20, S08. Its plan settles [FND-09](#open-review-findings), the scope of M20's independent relabel, before relying on M20's labels.
+**Stage:** STG-07 · **Status:** [Closed](status-M21.md) 2026-12-12 on Peter's decision; approved by Peter 2026-11-27, after M18 · **Depends on:** M20, S08. Its plan settles [FND-09](#open-review-findings), the scope of M20's independent relabel, before relying on M20's labels.
 
 **Question:** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
 

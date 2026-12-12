@@ -692,7 +692,6 @@ def registry(s):
           T("n1e5_acting", hm["n1e5_acting"] < 0.01)]),
         ("without interruption for one sound crossing or that", [(F, "one", sup)]),
         ("without interruption for one sound crossing, or that", [(F, "one", sup)]),
-        ("whether to replay one case", [(F, "one", "a single replay")]),
         ("is the one step that calls M20's code", [(F, "one", "the single step")]),
         ("| the named set | also `M4750`, `low_initial_H2` | all nine named, `M4750` and `low_initial_H2` included | FND-14 |",
          [T("M4750", "M4750" in val("P.waiver_set_named")),

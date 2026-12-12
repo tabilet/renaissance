@@ -47,7 +47,7 @@ quantity it touches has been computed.
   [`fig3-inflow-histories.svg`](fig3-inflow-histories.svg), [`fig4-rate-ranks.svg`](fig4-rate-ranks.svg));
   no plotting library is installed in the cloud. Run: `python3 -m experiments.m21.report`.
   [`test_report.py`](test_report.py) checks it against the audit and that the saved numbers and
-  Figure 1 are current. The report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md), draft 3, accepted by Dots on 2026-12-12 (cc13674).
+  Figure 1 are current. The report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md), draft 3, accepted by Dots on 2026-12-12 (cc13674), with Figure 1, the qualified claims, the comparison with published work and the closed findings added afterwards, each accepted by Dots the same day (the last in 9f2a65f).
 - [`check_numbers.py`](check_numbers.py): the script check of every number in the report draft,
   and its link check. Table 1 is parsed cell by cell against `report-numbers.json`, with each
   column's format and rounding unit fixed, 11 cells per row and 3 sink values. Every other numeral,
