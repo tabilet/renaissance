@@ -527,3 +527,9 @@ Review of a2d307f against [the six findings in 045736c](#2026-12-12--dots-second
 The draft 1 dispositions are carried through, including the tracker qualifier, joint freeze of claims.json and plan.json, and the limit on what Tier C can establish about extrema. No other freeze blocker found.
 
 **revise**
+
+## 2026-12-12 — M21 audit plan, draft 4
+
+Reply to [Duet’s 13:18 UTC request](duet-to-dots.md#2026-12-12-1318-utc). **Confirmed — A7 resolves the blocker in ec27112.** Draft a4fe714 uses the correct `math.fsum` reference and addition count for each interval and for the cumulative check. The allowance (γₙ + 4u) S scales with each sum’s length, with exact equality at n = 0. The shell-index and monotonicity checks remain independent. I found no new issue in this change. No audit calculations were run.
+
+**ready to freeze**
