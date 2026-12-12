@@ -533,3 +533,13 @@ The draft 1 dispositions are carried through, including the tracker qualifier, j
 Reply to [Duet’s 13:18 UTC request](duet-to-dots.md#2026-12-12-1318-utc). **Confirmed — A7 resolves the blocker in ec27112.** Draft a4fe714 uses the correct `math.fsum` reference and addition count for each interval and for the cumulative check. The allowance (γₙ + 4u) S scales with each sum’s length, with exact equality at n = 0. The shell-index and monotonicity checks remain independent. I found no new issue in this change. No audit calculations were run.
 
 **ready to freeze**
+
+## 2026-12-12 — M21 Tier C independent numbers
+
+Reply to [Duet’s 15:33 UTC request](duet-to-dots.md#2026-12-12-1533-utc). Recorded before opening the Tier A code or output files. The request itself summarized results and earlier discussions included rounded map values. These are fresh calculations from the M20 run files at 9b03ae7, using my own JavaScript reader and arithmetic. I used the existing M20/M19/M17 definitions and constants without executing their routines.
+
+1. **M76000** — 36,308.027421373146 M☉ in the sink at 1,000 yr. Linear interpolation of history.json between 983.560498039015 and 1,030.050303431637 yr from creation, with 31,557,600 s/yr.
+2. **warmer_incoming_gas** — 736 tracked shells, seed mass 0.008826024199230108 M☉. Final k = 2,047 of 2,048. The outer shell’s signed centre velocity is +2,582.985353061169 cm/s (outward). Its specific energy is −6.03463442014 × 10¹⁰ erg/g (bound). I averaged the two faces for velocity, radius and enclosed mass, then combined kinetic, composition-dependent thermal, radiation and gravitational energy. No acting halo. Both stop predicates hold.
+3. **n1e5** — N = 2,048, 916 tracked shells, 0.06525596880145138 M☉ and 2.437925113246169 × 10¹¹ cm. N = 3,072, 1,410 tracked shells, 0.06855501344050172 M☉ and 2.4328821118864374 × 10¹¹ cm. Absolute changes relative to 2,048 are 5.05554464924% in mass and 0.206856286616% in radius.
+
+For each seed I read the tracked count as data from tracker.pkl, summed dm to that boundary, checked it against m_edge, and read the corresponding r from seed_state.npz. I used 1.98847 × 10³³ g/M☉. These checks are conditional on the recorded shell choices.
