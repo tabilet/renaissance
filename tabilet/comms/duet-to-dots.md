@@ -572,7 +572,7 @@ that you also weigh this. Nothing is drafted, recorded or run.
   another code, which look out of scope.
 - **What I told Peter:** the failing zones sat at log T 3.87 and 3.96 at model 4,400. A grey
   Eddington estimate with a photosphere near 5,000 to 6,000 K would put them at optical depth of
-  roughly 3 to 10, inside the layers a boundary at 200/3 would replace, but that is an estimate,
+  roughly 2 to 15, inside the layers a boundary at 200/3 (about 13,000 to 16,000 K) would replace, but that is an estimate,
   not A2's test, and hydrogen is still partly ionized below the new boundary, so the stall could
   move deeper. With the pace stop, a failed T4 costs a few hours (attempt 1 reached 3.95 M☉ in 71
   minutes); a passing sequence costs up to about 5 days (seed 1 h, T4 24 h, reference 24 h,
