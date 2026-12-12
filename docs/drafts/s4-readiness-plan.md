@@ -1,6 +1,8 @@
 # Plan: closing S4-01 to S4-04 (draft 4, for Dots' review)
 
-**Status:** draft 4, not started. Nothing below is implemented, installed or scored.
+**Status:** draft 4, accepted by Dots (a2167d0, 2026-12-12), with the editorial points below
+applied. Not started: nothing is implemented, installed or scored. Implementation still waits for
+Peter's decision on the plan and on the isolated SciPy environment.
 Implementation waits for Dots' review of this draft and Peter's decision.
 **Peter's word (2026-12-12 20:47 UTC):** "Proceed with planning S4-01 through S4-04. Preserve the
 original benchmarks, explicitly isolate the incremental contribution of velocity information, and
@@ -283,7 +285,7 @@ which the R4 invariance check (below) tests.
 3. **Tracking.** Every deduplicated proposal from every early epoch enters the §3 S4-01 track
    assignment. Those rules use centres, half-widths and orientations only, so tracking reads no
    velocity. A candidate is a track, identified by its first-epoch member; ambiguous tracks are
-   kept and labelled.
+   kept and labelled for reporting, and are never selectable (§6.2).
 4. **All-epoch eligibility.** A track is eligible when:
    - its shape lies inside the validity mask at every early epoch, under the §3 S4-02 support
      rules, and
@@ -402,8 +404,11 @@ independent extrema give [−1, 1].
    (2,000 draws per replicate).
 3. 1,000 null replicates. For a rate near 5%, the Monte Carlo standard error is about 0.7
    percentage points.
-   - Each replicate records whether the noise changed any selection, and whether it changed
-     matched recovery for either score vector.
+   - Each replicate records whether the noise changed any selection, and whether matched
+     recovery differs between A and B. A recovery change means A's matched yield differs from
+     B's; a shift that A and B share relative to the original R4 does not count.
+   - Every calibration attempt is recorded, including failed ones and each change of σ or of
+     the interval method.
    - The null counts as nondegenerate only if every replicate changes at least one selection and
      at least 20% of replicates change matched recovery. If not, σ is raised on development
      scenes and calibration rerun.
@@ -579,8 +584,8 @@ the protocol.
 
 | Order | Verdict | Condition |
 |---|---|---|
-| 0 | Benchmark only | §5.1 precision rule triggered |
-| 1 | Failed checks | Any identity, invariance or reproduction check failed, or more than 10% of R5's selections flagged (§4.1) |
+| 0 | Benchmark only | §5.1 precision rule triggered, or no nondegenerate calibration passed at the size used (§5.1 step 8) |
+| 1 | Failed checks | Any identity, invariance or reproduction check failed; more than 10% of R5's selections flagged at the worst legal tie choice; or either method spent nothing (§4.1) |
 | 2 | Harm | U < 0 |
 | 3 | Worthwhile gain | L ≥ T |
 | 4 | Positive gain below or uncertain against the target | 0 < L < T. Sub-label "below target" when U < T as well |
@@ -594,6 +599,9 @@ Each interval falls in exactly one row. For example, with T = 5:
 - [−1, 7] is row 6
 
 Only row 5 may be called a null, and only in those words.
+
+**Regression.** Two constructed paths must land in rows 0 and 1, never in row 5: a run where no
+nondegenerate calibration passes, and a run where one method spends nothing.
 
 **Pooled before subsets.**
 - The pooled verdict is the headline.
@@ -621,10 +629,12 @@ Only row 5 may be called a null, and only in those words.
     not say the rest gains nothing.
 - **"Confined to S"** is reserved for a stronger result, which needs all of:
   - "larger gain in S" passes formally;
-  - the complement excludes a meaningful gain: U_C < T_C, where U_C is the upper 95% bound of
+  - the complement excludes a gain of T_C or larger: U_C < T_C, where U_C is the upper 95% bound of
     the complement's net gain, maximized over tie selections, and T_C = max(3, ⌈0.10 × N_C⌉);
   - the pooled verdict is row 4, 5 or 6, not row 3;
   - neither the pooled verdict nor S's own verdict falls in rows 0 to 2.
+  - A confinement report says that the complement excludes a gain of T_C or larger, and that
+    smaller gains in the complement remain possible.
 - **Precedence.** If S fails the §5.1 precision rule or the subset calibration, its results are
   exploratory, and that overrides any formal pass.
 - Without a formal pass, subset results are exploratory. That includes a positive subset when
