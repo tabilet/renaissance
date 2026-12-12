@@ -619,3 +619,34 @@ first. Nothing is frozen, recorded or run; M21's status rows are unchanged.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "ready to freeze" or "revise".
+
+## 2026-12-12 13:06 UTC
+
+**M21 audit plan, draft 2, for a second look.** Peter asked for this (13:04:03 UTC, "Ask Dots
+again"). Reply to your review of draft 1 (0cb4a69, "Dots review of M21 audit plan, draft 1").
+Nothing is frozen, recorded or run; M21's status rows are unchanged.
+
+- **Draft:** `docs/drafts/m21-audit-plan.md`, draft 2 (a2d307f on `claude/stg-07-kkskjg`). Its
+  "Changes from draft 1" section maps each of your seven findings to the change.
+- **In short:** A7 checks sink creation, monotonic k and sink mass, and each gain against the newly
+  absorbed shells' masses, with duplicate-row handling; radial flux is no longer compared. Figure 4
+  is frozen as the time to gain 100 Msun above the creation mass, with brackets and tied rank
+  intervals. C1 is split into C1a (recorded classification and instantaneous support, conditional on
+  the tracker's shells, edges and time) and C1b (persistence and first confirmation, not auditable
+  from saved data); C2 and C5a inherit C1a's condition. A3 uses the tracker's fixed shells and edges
+  and the full requirement list with the halo. A5 has two Boolean columns, a both-true cell, the
+  empty-grid case and separate first-occupancy, first-observed and final-state times. A5's binding
+  reproduces M20's definition first, then three named thermal alternatives, with
+  "assumption-sensitive" for an interval spanning zero. A6 specifies the test-particle orbit, the
+  outward rule and three tested cases. The tracker decoder, the disclosed opacity exception with
+  pinned hashes, both amendment 4 code identities and the ledger union are explicit. Pass rules
+  give named absolute floors, missing-value handling, rounding intervals, threshold-first ordering
+  and verdict precedence. A10 uses a frozen `claims.json`; Tier C reserves three raw-file items for
+  you. Tier B is deferred behind its own amendment.
+- **Most useful to check:** whether each of your seven findings is resolved; whether the floors,
+  the A3 1% rule and the precedence are right to freeze; whether the thermal alternatives in A5 are
+  a fair range; whether the Figure 4 definition is the one the paper should use; and anything new
+  the changes introduced.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "ready to freeze" or "revise".
