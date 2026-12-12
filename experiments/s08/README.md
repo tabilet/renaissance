@@ -177,6 +177,15 @@ Result (Peter, yixin, 2026-12-12): A2 stopped. One attempt 1 event (zone 100, at
 never accepted, so it cannot be placed; T1 would need a replay of 79,563 models. Nothing else under
 amendment 5 ran ([record.json](record.json) `amendment_5`).
 
+`grey.py` (Peter, 2026-12-12, "Write the check") is a rough read-only estimate, not A2 and not a
+gate: from the saved surface temperature and the profile at model 4,400, the grey Eddington
+relation gives each failing zone's approximate optical depth and the temperature a boundary at
+200/3 would sit at.
+
+```bash
+$P -m experiments.s08.grey $S/c_slow --model 4400 --zones 73 100 > $S/a2/grey.json
+```
+
 Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
 limits; T3's report states the atmosphere and whether the reduction was active, and its results
 are conditional on it; `c_ref` must reach 100 M☉ with finite marks and bookkeeping; and `c_slow`

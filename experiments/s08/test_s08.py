@@ -717,5 +717,50 @@ class Amendment5(unittest.TestCase):
 
 
 
+class Grey(unittest.TestCase):
+    """grey.py: Peter's 'Write the check', a rough read-only depth estimate (not A2, not a gate)."""
+
+    def test_relation_round_trips(self):
+        from experiments.s08 import grey
+        self.assertAlmostEqual(grey.grey_tau(5000.0, 5000.0), 2/3)
+        self.assertAlmostEqual(grey.grey_T(2/3, 5000.0), 5000.0)
+        self.assertAlmostEqual(grey.grey_tau(grey.grey_T(200/3, 5500.0), 5500.0), 200/3)
+        self.assertAlmostEqual(grey.grey_T(200/3, 1.0), (0.75*(200/3+2/3))**0.25)
+
+    def test_estimate_zones_and_first_hot_zone(self):
+        from experiments.s08 import grey
+        teff = 5000.0
+        temps = [5000, 6000, 7370, 9160, 12000, 14000, 20000]
+        rows = [{"zone": k+1, "mass": 4.0-0.001*k, "logT": math.log10(t)} for k, t in enumerate(temps)]
+        out = grey.estimate(rows, teff, [3, 4, 9], star_mass=4.0)
+        self.assertAlmostEqual(out["zones"]["3"]["grey_tau"], 4/3*(7370/5000)**4-2/3)
+        self.assertTrue(out["zones"]["3"]["above_tau_target"])
+        self.assertTrue(out["zones"]["4"]["above_tau_target"])
+        self.assertIn("missing", out["zones"]["9"]["status"])
+        self.assertAlmostEqual(out["T_at_tau_target_K"], 5000*(0.75*(200/3+2/3))**0.25)
+        self.assertEqual(out["first_zone_at_or_above_T_target"]["zone"], 6)   # 14,000 K >= about 13,300 K
+        self.assertAlmostEqual(out["first_zone_at_or_above_T_target"]["exterior_mass_msun"], 0.005)
+        with self.assertRaises(ValueError):
+            grey.estimate(rows, 0.0, [3])
+
+    def test_run_reads_header_teff_and_history(self):
+        from experiments.s08 import grey
+        with tempfile.TemporaryDirectory() as t:
+            logs = Path(t)/"LOGS"
+            logs.mkdir()
+            (logs/"profiles.index").write_text("1 models\n4400 1 23\n", encoding="utf-8")
+            prof = ["1 2 3", "model_number Teff star_mass", "4400 5200.0 3.9", "", "1 2 3", "zone mass logT"]
+            prof += [f"{k} {3.9-0.01*k!r} {math.log10(5200*(1+k)):.6f}" for k in range(1, 6)]
+            (logs/"profile23.data").write_text("\n".join(prof)+"\n", encoding="utf-8")
+            (logs/"history.data").write_text("1 2\na b\n1 2\n\n1 2 3 4\nmodel_number star_age star_mass log_Teff\n"
+                                              "4399 24.0 3.89 3.71\n4400 24.1 3.9 3.716\n", encoding="utf-8")
+            out = grey.run(t, 4400, [2, 3])
+            self.assertEqual(out["teff_profile_header_K"], 5200.0)
+            self.assertAlmostEqual(out["teff_history_K"], 10**3.716)
+            self.assertEqual(out["teff_K"], 5200.0)
+            self.assertIn("not A2", out["what"])
+            self.assertIn("no saved profile", grey.run(t, 4000, [2])["status"])
+
+
 if __name__ == "__main__":
     unittest.main()
