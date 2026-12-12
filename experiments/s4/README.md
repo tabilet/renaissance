@@ -4,7 +4,7 @@ Implements the accepted readiness plan, [`docs/drafts/s4-readiness-plan.md`](../
 (draft 4, frozen in `plan-freeze.json`), with the proposed pre-run amendment 1
 ([`docs/drafts/s4-amendment-1.md`](../../docs/drafts/s4-amendment-1.md): raw-score ranking across
 scenes, the revised sphere-control ranking and the divergence label), which awaits Dots' review and
-Peter's word. Everything here runs on development scenes only. No new
+Peter's word (Dots accepted it in 080eafa). Everything here runs on development scenes only. No new
 holdout seed has been drawn, frozen or scored, and the archived M10 and M11 files are untouched.
 
 ## Modules
@@ -91,9 +91,9 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 OUT=~/s4-calibration-$(git rev-parse --short HEAD)    # a fresh directory for this commit
 mkdir "$OUT" && cp experiments/s4/dev/fit.json experiments/s4/dev/sigma-54.json "$OUT"/
 W=16    # at most the free cores, and at most free memory / 1 GB
-~/s4env/bin/python -m experiments.s4.calibrate calibrate --out-dir "$OUT" --size 54 --workers $W
-~/s4env/bin/python -m experiments.s4.calibrate precision --out-dir "$OUT" --size 54 --workers $W
-~/s4env/bin/python -m experiments.s4.calibrate summarize --out-dir "$OUT" --size 54
+~/s4env/bin/python -m experiments.s4.calibrate calibrate --out-dir "$OUT" --size 54 --draws 2000 --workers $W
+~/s4env/bin/python -m experiments.s4.calibrate precision --out-dir "$OUT" --size 54 --draws 2000 --workers $W
+~/s4env/bin/python -m experiments.s4.calibrate summarize --out-dir "$OUT" --size 54 --draws 2000
 ```
 
 If a run stops, the same command in the same directory resumes it; reuse that directory only for

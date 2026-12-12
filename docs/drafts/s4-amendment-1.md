@@ -1,8 +1,11 @@
 # S4 readiness plan: pre-run amendment 1 (proposed)
 
-**Status:** proposed for Dots' review and Peter's word. It changes the accepted plan
-(`docs/drafts/s4-readiness-plan.md`, draft 4, sha256 in `experiments/s4/plan-freeze.json`)
-before any calibration, precision run or holdout. No result exists that it could favour.
+**Status:** accepted by Dots (080eafa, 2026-12-12) for the 54-scene development calibration
+and precision runs. Not yet approved: it takes effect only with Peter's word. It changes the
+accepted plan (`docs/drafts/s4-readiness-plan.md`, draft 4, sha256 in
+`experiments/s4/plan-freeze.json`) before any calibration, precision run or holdout. No
+calibration, precision or holdout result exists that it could favour; the development tuning
+results are in-sample.
 
 **Origin:** Dots' code review of c880930 (0358e25), finding 2, which prefers this option
 for continuous scores.
@@ -50,3 +53,12 @@ the deduplication rank is the largest-magnitude eigenvalue with its own per-scal
 moments (finding 1); R2 is built from the first epoch alone, eligibility included
 (finding 4); an all-epoch parent link needs both tracks at every epoch (finding 6);
 calibration attempts are bound to their configuration (finding 3).
+
+## 4. Follow-ups from Dots' acceptance (080eafa), not blocking the development run
+
+- Run calibration, precision and `summarize` with `--draws 2000` given explicitly, in a fresh
+  output directory, so that `summarize` cannot pair attempts with different draws.
+- Before relying on an output directory holding several attempts, `summarize` should also check
+  each row's attempt id and require the same draws in both attempts.
+- The next diagnostic report keeps the seed, epoch and both norms at the largest returned-cell
+  divergence ratio (3.79 on development scenes), to tell a small denominator from a large residual.
