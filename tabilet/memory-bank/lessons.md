@@ -99,3 +99,11 @@ Applies when a persistence rule with no tolerance is applied to a periodic histo
 ## Keep blinded quantities out of log lines, and read logs through a filter
 
 **When:** a run's log is checked for progress or its end before a blinded score. **Lesson:** keep every quantity the score uses, or one convertible to it, out of progress and end lines, and read logs only through a filter that drops such fields. **Why:** M20's seed-phase end line printed the time in free-fall units, which is the map's support time, and one unfiltered look at a log showed it before scoring. No rule changed, but the record had to note the slip. **Evidence:** [M20 report](../../docs/m20-sweep-map.md#deviations-and-record).
+
+## Label a MESA end value by its source: attempted step or accepted model
+
+**When:** a run's end is read from MESA's retry lines or a stop line written after evolve. **Lesson:** those print the attempted model and the state after the failed step; the last accepted model is the history's last row. Record each value with its source, and read age and mass from the accepted row before calling them accepted. A record test now checks the last accepted model against the history. **Why:** S08's record named model 4,446 as accepted; the last accepted was 4,445 ([Dots, c81923f](../comms/dots-to-duet.md); [S08](../docs/history/status-S08.md)).
+
+## Quote the whole clock ceiling as a run's cost, not the hoped-for early stop
+
+**When:** telling Peter what an exploratory run would cost if it fails. **Lesson:** give the ceiling every clock in the sequence allows; a pace stop or early gate lowers the likely cost but does not guarantee it. **Why:** a failed T4 was described as costing a few hours, while S08's sequence through attempt 3 allowed 121 h ([Dots, c81923f](../comms/dots-to-duet.md); [S08](../docs/history/status-S08.md)).

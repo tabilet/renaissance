@@ -1,3 +1,41 @@
+# Retired milestone S08 - Hydrogen-burning onset on computed inflow histories
+
+**Milestone.** S08
+**Outcome.** completed
+**Retired.** 2026-12-12
+**Source status.** tabilet/memory-bank/status-S08.md
+**Source specification.** tabilet/memory-bank/stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories
+**Evidence.** 9390f1299c950b10e14e11eabcd9008e3693e75f
+**Worktree.** clean
+**Review.** passed
+**Review iterations.** 2
+**Verification.** `python3 -m unittest experiments.s08.test_s08` at the evidence commit on the cloud machine: 43 of 44 tests pass; `test_units_are_m20s` needs SciPy, absent there; on yixin (vps-f7dfc687) the 40 tests that existed before `grey.py` passed (Peter, 2026-12-12). Plan unchanged (`experiments/s08/plan.json`, sha256 0016fdec5820052176a5c03dd7a501ceef58ee96c1d396bf0c3a8351a1edb779). Solver runs are class R, one attempt each, recorded in the status record and `experiments/s08/record.json`: the driver check and its rerun, `c_slow` attempt 1, trials T1 and T3; nothing ran under amendment 5. Review by Dots (independent): draft 1 review (66e6af9, seven findings, applied as draft 2), closure review of draft 3 (c81923f, verdict revise, closure recommended after two corrections), corrections applied in 878117e and not re-reviewed. Closed on Peter's decision (Claude Duet, 2026-12-12 12:42 UTC, "Close S08"); retired on his request (18:40 UTC, "File S08 too").
+**Consolidated into.** [S08 report](../../../docs/s08-burning-onset.md), [S08 README](../../../experiments/s08/README.md), [S08 record](../../../experiments/s08/record.json), [paper outline](../../../docs/drafts/s08-m21-paper-outline.md), [M21 report](../../../docs/m21-supply-clock.md), [stages](../../stages.md), [lessons](../../memory-bank/lessons.md), [stellar milestones](../../memory-bank/stellar-milestones.md)
+
+## Milestone specification
+
+``````markdown
+## S08 - Hydrogen-burning onset on computed inflow histories
+
+**Stage:** STG-07 · **Status:** [Closed](status-S08.md) 2026-12-12 on Peter's decision (burning onset not computed by this engine), plan [frozen](../../experiments/s08/plan.json) 2026-12-09; approved by Peter 2026-11-27, after M18 · **Depends on:** M20 (inflow histories); S02, S06 (closed, read). Row 2 fixes [FND-07](milestone.md#open-review-findings) before reusing S06's history reader. Its plan reads M20's supply end as [FND-08](milestone.md#open-review-findings) says, and M20's early inflow (the first decades after sink creation) as not converged at N = 2,048 ([M20 report](../../docs/m20-sweep-map.md)).
+
+**Question:** On M20's computed inflow histories, when does sustained central hydrogen burning start?
+
+**Plan.** MESA driven by a frozen set of representative M20 histories, including the fiducial rate; cold and hot accretion boundaries; S02's burning criterion unchanged; validation against S06's windows at the fiducial rate (S04's ranks 2–4).
+
+**Acceptance.**
+- Freeze the plan (histories, boundaries, classifier, validation windows, uncertainty, run budget) before any run.
+- Onset mass and time per history with S06's uncertainty, from runs with recorded attempts and hashes.
+- The hot boundary is unproven here: if it cannot be qualified, record that and report the cold boundary only.
+
+**Limits.** No feedback on the inflow; onset is conditional on M20's histories. Keep protostars and sustained hydrogen-burning stars distinct.
+
+**Verification.** The S lane's driver tests; scoring by S02's frozen rule; independent recomputation from saved histories. Runs go on yixin within its limits.
+``````
+
+## Status record
+
+``````markdown
 # Status S08 - Hydrogen-burning onset on computed inflow histories
 
 State of each S08 milestone item. Update as items complete. See
@@ -118,3 +156,4 @@ markers or permits reuse of this milestone ID.
 | Report, reconcile and review; closure | `[+]` | Report [s08-burning-onset.md](../../docs/s08-burning-onset.md), draft 3, 2026-12-12: draft 2 applied Dots' review of draft 1 (`dots-to-duet.md`, 66e6af9, seven findings) in wording, verdicts and thresholds unchanged; draft 3 adds amendment 5's stop at A2 and the attempted-versus-accepted model note. Paper: Peter chose a short limits note (2026-12-12, "Keep a limits note"); the [outline](../../docs/drafts/s08-m21-paper-outline.md) narrows the paper to M20's map with S08 as that note. Dots' closure review (c81923f, "revise"): findings 1 to 4 applied as report draft 4 and outline draft 4 (endpoint labelled by source in record.json, last accepted model 4,445 with age and mass not read; convergence statement reversed; A2 wording; scope and limits); Dots advises closing without a T4 amendment and giving M21's audit priority. Peter closed S08, 2026-12-12 12:42 UTC ("Close S08"), with no T4 amendment; report and outline final at draft 4. |
 
 [Specification](stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories).
+``````

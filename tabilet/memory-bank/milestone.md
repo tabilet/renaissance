@@ -273,7 +273,6 @@ Retired milestones: [history index](../docs/history/index.md).
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
-| S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); closed 2026-12-12 (burning onset not computed by this engine; report final at draft 4). |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification).
 Its ID is reserved. Create each status file through an approved planning
@@ -1418,7 +1417,7 @@ No qualified cosmological simulation dataset is required for M12–M14 or the st
 
 ## STG-07 milestones
 
-The gas-to-star study ([STG-07](../stages.md#stg-07---gas-to-star-study-across-cosmological-and-inflow-models)) states its result conditionally, so it holds across cosmological and inflow models. The gas is always self-gravitating; the host is an option: no halo, a static halo potential acting on the gas, or the same halo contributing no gravity to the gas (a control). Order (Peter, 2026-11-27): M17, then M18, then M19, M20, S08 and M21. Each STG-07 milestone starts only when the one before it closes. The stellar milestone S08 is specified in [stellar-milestones.md](stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories).
+The gas-to-star study ([STG-07](../stages.md#stg-07---gas-to-star-study-across-cosmological-and-inflow-models)) states its result conditionally, so it holds across cosmological and inflow models. The gas is always self-gravitating; the host is an option: no halo, a static halo potential acting on the gas, or the same halo contributing no gravity to the gas (a control). Order (Peter, 2026-11-27): M17, then M18, then M19, M20, S08 and M21. Each STG-07 milestone starts only when the one before it closes. The stellar milestone S08 is closed and retired; its specification is frozen in its [retired record](../docs/history/status-S08.md).
 
 Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tests, three-resolution convergence, hashed artifacts and recorded attempts, the conditional framing, and cores, protostars and burning stars as distinct claims. Simplify: literature windows are comparison only. Defer, stated as limits: 3D and fragmentation, seed feedback, a dark-matter halo that responds to the gas, magnetic fields, external UV, and HD and deuterium chemistry.
 
