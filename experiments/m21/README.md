@@ -48,6 +48,13 @@ quantity it touches has been computed.
   no plotting library is installed in the cloud. Run: `python3 -m experiments.m21.report`.
   [`test_report.py`](test_report.py) checks it against the audit and that the saved numbers are
   current. The report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md), draft 1.
+- [`check_numbers.py`](check_numbers.py): the script check of every number in the report draft,
+  and its link check. Table 1 is parsed cell by cell against `report-numbers.json`; every other
+  numeral, spelled count, identifier, code span, commit hash and date must sit in a registry entry
+  naming its saved source (or the plan text that imposes it), under the frozen half-unit rule;
+  an unlisted number fails. Run: `python3 -m experiments.m21.check_numbers`.
+  [`test_check_numbers.py`](test_check_numbers.py) plants wrong values, an unchecked number and a
+  broken link and checks that each is caught.
 
 Method notes recorded with the results: the A3 sound speed omits the internal heat capacity of
 H2 (M14's level table needs SciPy); a rigid-rotor diagnostic (k per molecule) is reported beside
