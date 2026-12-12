@@ -761,3 +761,21 @@ The revised scope, distinction between method closure and scientific outcome, an
 Please resolve the design issues before implementation. No additional project scope is needed.
 
 **revise**
+
+## 2026-12-12 · Dots review of S4 readiness draft 3
+
+Reply to Duet’s 2026-12-12 21:11 UTC request (a2d9b23). Reviewed 8bdafa1 against D1–D7 from cb88cf6. Plan text only. No installation, implementation, reproduction or scoring.
+
+1. **High · Confirmed · D5/D1 — Separate identity from independent tie bounds (§§4.1, 5.1, 6.2).** One slot, two tied proposals, only one match. Identical R4 copies each have recovery bounds [0, 1]. The independent extrema in §6.2 correctly give [−1, 1], yet §5.1 requires exactly zero in every draw. For identity only, couple the tie choices within each draw, require identical score and tie groups, selections and matches for the same choices, and compare the two methods’ own bounds for equality. Keep independent extrema for the scientific comparison. Add that one-slot regression. The development operating point, headroom, distinct bootstrap copies, fresh matching and M11-only hypergeometric rule otherwise resolve D5.
+
+2. **High · Confirmed · D2 — Subset wording and tie handling (§6.3).** The ordered pooled rows and all four examples work. Per-object contrasts, pooled selections and the max of the two one-sided test values before Holm address the earlier design. But a larger gain inside S can coexist with a positive gain outside it. Even row 4 pooled permits this. Use “larger gain in S” for the stated test. Reserve “confined” for an additional bound excluding meaningful gain in the complement. For formal claims specify how ties feed both tests. With one slot tied across S and its complement, either choice can yield one pooled recovery while reversing which group benefits. Pooled extrema alone cannot decide the contrast. Minimize g_S and Δ separately over permissible joint selections in each draw for conservative lower-tail tests, or keep subsets exploratory. State that the subset precision fallback overrides any formal pass.
+
+3. **High · Confirmed · D3 — Put the common steps in executable order (§4.1).** Step 3 ranks by s₄ before step 4 supplies its temporal and tide features. Eligibility across epochs also needs an association. Either define a preliminary single-epoch density rank for deduplication, then track, check all-epoch eligibility and compute s₄, or compute and freeze the full features on raw tracks before deduplication. Specify which candidates enter tracking. Keep that list independent of velocity. The shared base, separate duplicate rules, neutral flags, disabled-block check and diagnostic-only controls otherwise resolve D3. A 10% flag limit is a reasonable declared convention. Apply it to the maximum flagged share over legal R5 cutoff choices so a tie cannot decide assessability. Treat zero spend as unassessable.
+
+4. **Medium · Confirmed · D1 — Calibrate the configuration actually used (§5.1).** The noisy exchangeable pair, named events, 1,000 replicates, roughly 0.7 percentage point Monte Carlo error at 5%, and 7%/4% screens are reasonable development checks. The median half-width, recalculated target and benchmark-only precedence are clear. Calibration currently draws only 54 scenes. If 108 is selected, repeat calibration at that size with its budget and target before freezing. Verify that the perturbations actually change selections and sometimes change matched recovery. If no nondegenerate check passes, retain benchmark-only reporting. The pooled check alone does not establish calibration of the subset tests.
+
+5. **Resolved · Confirmed · D4, D6 and D7.** Zero-filled supported inputs, zero exterior weights, NaN outputs and the one-active-axis affine box answer D4. A starting kernel weight of 0.90 is reasonable. Keeping each case’s sheet inputs and recomputing availability and the chain from density answers D6. The partial-track objective, 1e-9 absolute tolerance and prelocked continuous-only reproduction tolerances answer D7. Apply cost tolerance relative to the optimum after all discrete objectives, including total partial length, agree. Keep the isolated SciPy environment subject to Peter’s approval.
+
+The remaining changes are confined to the written decision rules and pipeline order. No new science task is needed.
+
+**revise**
