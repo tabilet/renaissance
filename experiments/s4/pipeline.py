@@ -4,8 +4,9 @@ Shared stages (plan §4.1), each run once per scene, reading no velocity:
 1. density-Hessian proposals per early epoch at scales 0.045, 0.075, 0.115,
    on the masked derivatives of S4-02;
 2. preliminary deduplication per epoch: order by the standardized single-epoch
-   Hessian strength (ties by scale, then centre); merge same axis count,
-   orientation >= 0.72 and mask IoU >= 0.23;
+   density rank, the largest-magnitude eigenvalue of the candidate's mean
+   Hessian at its own scale (ties by scale, then centre); merge same axis
+   count, orientation >= 0.72 and mask IoU >= 0.23;
 3. exact tracking (S4-01) of every deduplicated proposal; a candidate is a
    track named by its first-epoch member; ambiguous tracks are kept, labelled
    and never selectable;
@@ -132,15 +133,21 @@ def proposals(rho, m, p, dx, cfg):
                 found.append(dict(axis_count=count, center=center, axes=basis, halfwidths=widths,
                                   scale=float(scale), scales=[float(scale)], mask=mask,
                                   eigenvalues=eig, strength=float(-eig[count - 1]),
+                                  rank_strength=float(np.max(np.abs(eig))),
                                   coherence=float(coherence)))
     return found
 
 
 def deduplicate(cands, standard, cfg):
-    """Stage 2: standardized single-epoch rank, then the detector merge rule."""
+    """Stage 2: standardized single-epoch rank, then the detector merge rule.
+
+    The rank statistic is `rank_strength` (plan §4.1: the largest-magnitude
+    Hessian eigenvalue); `strength`, the weakest active eigenvalue, stays the
+    axis gate and the hessian_strength feature.
+    """
     def z(c):
         mu, sd = standard.get(str(c["scale"]), (0., 1.))
-        return (c["strength"] - mu)/sd
+        return (c["rank_strength"] - mu)/sd
     order = sorted(cands, key=lambda c: (-z(c), c["scale"], *c["center"]))
     kept = []
     for c in order:
@@ -174,15 +181,15 @@ def _region(members, t):
 def shared(scene, standard=None, cfg=PipelineConfig(), collect=None):
     """Stages 1 to 6; returns the frozen candidate list for one scene.
 
-    `collect`, if a dict, receives the raw proposal strengths per scale (used to
-    fit the stage-2 standardization on development scenes).
+    `collect`, if a dict, receives the raw stage-2 rank statistic per scale
+    (used to fit the stage-2 standardization on development scenes).
     """
     standard = standard or {}
     p, dx, t, rho, m = density_input(scene)
     raw = [proposals(r, mm, p, dx, cfg) for r, mm in zip(rho, m)]
     if collect is not None:
         for c in (c for epoch in raw for c in epoch):
-            collect.setdefault(str(c["scale"]), []).append(c["strength"])
+            collect.setdefault(str(c["scale"]), []).append(c["rank_strength"])
     by_epoch = [deduplicate(list(c), standard, cfg) for c in raw]
     result = tk.assign(by_epoch, dx)
     keyed = {tk.object_key(e, o): o for e, objs in enumerate(by_epoch) for o in objs}
@@ -245,6 +252,38 @@ def shared(scene, standard=None, cfg=PipelineConfig(), collect=None):
                  persistence=persistence/T, tide=float(tide[gi]))
         cand.update(state="eligible", features=f, persistence=persistence)
         out.append(cand)
+    return out
+
+
+def first_frame(scene, standard=None, cfg=PipelineConfig()):
+    """Control R2: candidates, eligibility and features from the first epoch alone.
+
+    Reads only the first density frame (and the validity mask): later frames,
+    tracking and velocity cannot change this list (Dots finding 4).
+    """
+    standard = standard or {}
+    p = np.asarray(scene["positions"], dtype=float)
+    dx = float(p[1] - p[0])
+    frames = scene.get("density_frames")
+    rho = np.asarray(frames[0] if frames is not None else scene["density"], dtype=float)
+    m = mk.support(rho, valid=scene.get("valid_mask"), positive=(rho,))
+    cands = deduplicate(proposals(rho, m, p, dx, cfg), standard, cfg)
+    mean_rho = float(rho[m].mean())
+    out = []
+    for c in sorted(cands, key=lambda c: tk.object_key(0, c)):
+        s, ok = mk.masked_smooth(rho, m, c["scale"]/dx, cfg.w_min)
+        reg = c["mask"]
+        row = dict(key=tk.object_key(0, c), axis_count=c["axis_count"], mask=reg, features=None,
+                   state="ineligible")
+        if reg.any() and ok[reg].all():
+            row["state"] = "eligible"
+            row["features"] = dict(
+                density=float(s[reg].mean())/mean_rho - 1., hessian_strength=c["strength"],
+                rank1=float(c["axis_count"] == 1), rank2=float(c["axis_count"] == 2),
+                rank3=float(c["axis_count"] == 3),
+                log_volume=float(np.log(np.prod(c["halfwidths"]))),
+                anisotropy=float(np.log(np.max(c["halfwidths"])/np.min(c["halfwidths"]))))
+        out.append(row)
     return out
 
 

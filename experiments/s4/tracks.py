@@ -245,10 +245,17 @@ def parent_links(tracks, rules=TrackRules(), extra=None):
 
 
 def _parent_test(child, par, factor, rules):
-    """(verdict, min over epochs of enclosed x share) at one boundary factor."""
+    """(verdict, min over epochs of enclosed x share) at one boundary factor.
+
+    An all-epoch parent claim needs both tracks present at every epoch; where
+    either is missing the claim cannot be checked there, so the verdict is
+    indeterminate unless an epoch that is present already fails.
+    """
     scores = []
+    incomplete = len(child["members"]) != len(par["members"])
     for c, p in zip(child["members"], par["members"]):
         if c is None or p is None:
+            incomplete = True
             continue
         count = par["axis_count"]
         # Archived share: smallest singular value of parent axes vs child's first count+1.
@@ -263,6 +270,6 @@ def _parent_test(child, par, factor, rules):
         if enclosed < rules.parent_overlap or np.any(centre > reach):
             return FAIL, None
         scores.append(enclosed*share)
-    if not scores:
-        return FAIL, None
+    if incomplete:
+        return INDETERMINATE, None
     return PASS, min(scores)

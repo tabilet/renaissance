@@ -72,6 +72,12 @@ class DevFit(unittest.TestCase):
         self.assertEqual(again.digest(), self.fit.digest())
         self.assertEqual(self.fit.budget(54), round(self.fit.mean_selections["R4"]*54))
 
+    def test_rungs_rank_raw_scores(self):
+        for rung in ("R2", "R4"):
+            got = me.rung_scenes(self.records, self.fit, rung)
+            for r, g in zip(self.records, got):
+                self.assertTrue(np.array_equal(g.scores, me.score(r, self.fit, rung)))
+
     def test_prior_is_setting_zero(self):
         w = me._settings(me.pl.R4_FEATURES, me.PRIOR, 1)
         self.assertEqual(len(w), me.SETTINGS)
@@ -83,21 +89,107 @@ class DevFit(unittest.TestCase):
                          dict(random=True, nan=True, inf=True))
 
 
-class Summary(unittest.TestCase):
-    def write(self, out, kind, rows):
-        with open(Path(out)/f"{kind}-54.jsonl", "w") as fh:
-            for r in rows:
-                fh.write(json.dumps(r) + "\n")
+class FirstEpochR2(unittest.TestCase):
+    """Dots finding 4: R2 depends on the first epoch alone."""
 
+    def test_later_frames_change_nothing(self):
+        kind, seed = me.scene_seeds("tuning", 0, 1)[0]
+        obs = me._observed(scenes.create_scene(kind, seed, 40))
+        standard = me.fit_standard(me.collect_strengths([(kind, seed)]))
+        before = me.pl.first_frame(obs, standard)
+        rng = np.random.default_rng(7)
+        frames = np.asarray(obs["density_frames"], dtype=float).copy()
+        frames[1:] = rng.permutation(frames[1:].ravel()).reshape(frames[1:].shape) + 1.
+        changed = dict(obs, density_frames=frames)
+        for key in ("velocity_frames", "velocity"):
+            if key in obs:
+                changed[key] = rng.normal(size=np.shape(obs[key]))
+        after = me.pl.first_frame(changed, standard)
+        self.assertTrue(before)
+        self.assertEqual([(c["key"], c["state"]) for c in before], [(c["key"], c["state"]) for c in after])
+        for x, y in zip(before, after):
+            self.assertEqual(x["features"], y["features"])
+            self.assertTrue(np.array_equal(x["mask"], y["mask"]))
+
+
+def toy_scene(scores, truth_iou, n_truth):
+    n = len(scores)
+    return sc.Scene(kind="k", scores=np.asarray(scores, float), axis_counts=[1]*n,
+                    cand_truth_iou=np.asarray(truth_iou, float).reshape(n, n_truth),
+                    cand_cand_iou=np.zeros((n, n)), n_truth=n_truth, label="k:1")
+
+
+class RawRanking(unittest.TestCase):
+    """Amendment 1 (Dots finding 2): unseen scores that share a percentile bin,
+    or lie above the development maximum, stay apart under raw ranking."""
+
+    def setUp(self):
+        self.fit = me.Fit(standard={}, feature_mu=[], feature_sd=[], r2_mu=[], r2_sd=[], velocity_mu=[],
+                          velocity_sd=[], weights={}, velocity_weights={}, q={},
+                          dev_scores={"R4": [0., 1., 2.]}, mean_selections={"R4": 1.}, report={})
+
+    def check(self, a, b):
+        pa, pb = self.fit.percentile(np.array([a, b]), "R4")
+        self.assertEqual(pa, pb)
+        sel = sc.select([toy_scene([a], [[0.]], 1), toy_scene([b], [[0.]], 1)], 1)
+        self.assertEqual(sum(map(len, sel.tied)), 0)
+        self.assertEqual([list(f) for f in sel.fixed], [[], [0]])
+
+    def test_same_bin(self):
+        self.check(1.2, 1.5)
+
+    def test_above_development_maximum(self):
+        self.check(5., 6.)
+
+    def test_exact_equality_still_ties(self):
+        sel = sc.select([toy_scene([1.5], [[0.]], 1), toy_scene([1.5], [[0.]], 1)], 1)
+        self.assertEqual(sum(map(len, sel.tied)), 2)
+
+
+class Identities(unittest.TestCase):
+    def test_guaranteed_and_possible(self):
+        """One certain pick finds truth 0; two candidates tie for one slot, one
+        finding truth 1 and the other truth 2."""
+        s = toy_scene([3., 1., 1.], [[.9, 0, 0], [0, .9, 0], [0, 0, .9]], 3)
+        rec = dict(kind="k", seed=1, truth_ids=[10, 11, 12])
+        sel = sc.select([s], 2)
+        self.assertEqual(sel.free, 1)
+        g, p = me.identities([rec], [s], sel)
+        self.assertEqual(g, {"k:1:10"})
+        self.assertEqual(p, {"k:1:10", "k:1:11", "k:1:12"})
+
+    def test_ties_across_scenes(self):
+        """Two scenes tie for one slot: neither tied find is guaranteed."""
+        a = toy_scene([1.], [[.9]], 1)
+        b = toy_scene([1.], [[.9]], 1)
+        recs = [dict(kind="k", seed=1, truth_ids=[0]), dict(kind="k", seed=2, truth_ids=[0])]
+        g, p = me.identities(recs, [a, b], sc.select([a, b], 1))
+        self.assertEqual(g, set())
+        self.assertEqual(p, {"k:1:0", "k:2:0"})
+
+
+def write_attempts(out, fit, cal, pre, draws=2000, sigma=.3):
+    """Sigma file and one attempt of each kind, as the calibrate command lays them out."""
+    code = cb.code_digest()
+    cb._dump(Path(out)/"sigma-54.json", dict(fit_digest=fit.digest(), code_digest=code, size=54,
+                                             sigma=sigma))
+    for kind, rows in (("calibration", cal), ("precision", pre)):
+        cfg = cb.attempt_config(kind, out, 54, draws, fit, code)
+        d = cb.open_attempt(out, cfg)
+        with open(d/"rows.jsonl", "w") as fh:
+            for r in rows:
+                fh.write(json.dumps(dict(r, fit_digest=fit.digest(), sigma=cfg["sigma"],
+                                         attempt=cb.attempt_id(cfg))) + "\n")
+
+
+class Summary(unittest.TestCase):
     def setup(self, cal, pre):
         out = tempfile.mkdtemp()
-        fit = me.Fit(standard={}, feature_mu=[], feature_sd=[], velocity_mu=[], velocity_sd=[],
-                     weights={}, velocity_weights={}, q={}, dev_scores={}, mean_selections={"R4": 1.},
-                     report={})
+        fit = me.Fit(standard={}, feature_mu=[], feature_sd=[], r2_mu=[], r2_sd=[], velocity_mu=[],
+                     velocity_sd=[], weights={}, velocity_weights={}, q={}, dev_scores={},
+                     mean_selections={"R4": 1.}, report={})
         (Path(out)/"fit.json").write_text(fit.to_json())
-        d = fit.digest()
-        self.write(out, "calibration", [dict(r, fit_digest=d, sigma=.3) for r in cal])
-        self.write(out, "precision", [dict(r, fit_digest=d) for r in pre])
+        write_attempts(out, fit, cal, pre)
         return out
 
     def cal(self, n, **over):

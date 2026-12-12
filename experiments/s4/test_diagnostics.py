@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -38,6 +39,43 @@ class Divergence(unittest.TestCase):
         self.assertLess(info["residual"], 1e-8)
         self.assertLess(info["face_divergence_after"], 1e-7)
         self.assertTrue(np.array_equal(out[~m], v[~m]))
+
+    def test_returned_cell_field_measured(self):
+        """Dots finding 5: the check reads the returned cell field, not the
+        projected face fluxes. On a non-affine field in a non-convex mask the
+        face fluxes are exact while the cell field keeps some divergence, and
+        the two are reported apart."""
+        _, dx, X, Y, Z = grid(16)
+        rng = np.random.default_rng(3)
+        v = np.stack([np.sin(2*X)*Y**2, np.exp(Z)*X, np.cos(3*Y) - Z**3], axis=-1) \
+            + .05*rng.normal(size=(*X.shape, 3))
+        m = np.ones(X.shape, dtype=bool)
+        m[:4, :4, :] = False
+        m[10:, 10:, 10:] = False
+        out, info = dg.remove_divergence(v, m, dx)
+        self.assertTrue(info["converged"])
+        self.assertLess(info["face_divergence_after"], 1e-7)
+        ratio = np.linalg.norm(dg.cell_divergence(out, m, dx))/np.linalg.norm(dg.cell_divergence(v, m, dx))
+        self.assertAlmostEqual(info["cell_divergence_ratio"], ratio)
+        self.assertGreater(ratio, 1e-3)
+        self.assertLess(ratio, 1.)
+
+    def test_cell_divergence_of_affine_field(self):
+        _, dx, X, Y, Z = grid(10)
+        m = np.ones(X.shape, dtype=bool)
+        div = np.zeros(X.shape)
+        div[m] = dg.cell_divergence(np.stack([X, 2*Y, -Z], axis=-1), m, dx)
+        self.assertTrue(np.allclose(div[1:-1, 1:-1, 1:-1], 2.))
+
+    def test_nonconvergence_flagged(self):
+        _, dx, X, Y, Z = grid(8)
+        m = np.ones(X.shape, dtype=bool)
+        v = np.stack([X, Y, Z], axis=-1)
+        real = dg.cg
+        with mock.patch.object(dg, "cg", lambda *a, **k: (real(*a, **dict(k, maxiter=1))[0], 1)):
+            _, info = dg.remove_divergence(v, m, dx)
+        self.assertFalse(info["converged"])
+        self.assertEqual(info["cg_status"], 1)
 
     def test_rotation_keeps_magnitude(self):
         rng = np.random.default_rng(1)

@@ -1,7 +1,10 @@
 # S4: closing S4-01 to S4-04
 
 Implements the accepted readiness plan, [`docs/drafts/s4-readiness-plan.md`](../../docs/drafts/s4-readiness-plan.md)
-(draft 4, frozen in `plan-freeze.json`). Everything here runs on development scenes only. No new
+(draft 4, frozen in `plan-freeze.json`), with the proposed pre-run amendment 1
+([`docs/drafts/s4-amendment-1.md`](../../docs/drafts/s4-amendment-1.md): raw-score ranking across
+scenes, the revised sphere-control ranking and the divergence label), which awaits Dots' review and
+Peter's word. Everything here runs on development scenes only. No new
 holdout seed has been drawn, frozen or scored, and the archived M10 and M11 files are untouched.
 
 ## Modules
@@ -10,14 +13,15 @@ holdout seed has been drawn, frozen or scored, and the archived M10 and M11 file
 |---|---|---|
 | `archive.py` | §2.1, §2.2 | Archive hashes, and a fresh rerun of the M10 evaluation and M11 comparison against the archive within `tolerances.json` |
 | `m11_budget.py` | S4-04 | Outcome-blind M11 budget comparison: opaque IDs, ranking on early fields only, exact tie bounds and the hypergeometric distribution. Output: `m11-budget.json` |
+| `m11_density.py` | §4.2 | M11's velocity-free arm: the chain and sheet presence from the density-only pipeline with S4-01 parent rules and no flux, the sheet e-fold recomputed per case. Output: `m11-density-arm.json` |
 | `masked.py` | S4-02 | Validity masks, masked smoothing and derivatives (W ≥ 0.90), 8-corner sampling, complete-face flux and the three-state verdict |
 | `tracks.py` | S4-01 | Exact, order-invariant track assignment with ties marked ambiguous; parent links at every epoch and boundary factors 0.85, 1, 1.15 |
 | `flow.py` | S4-01, S4-02 | The revised flow detector on those operators (end-to-end comparison only) |
 | `pipeline.py` | §4.1 | Shared velocity-free stages (proposals, deduplication, tracking, eligibility, features, frozen list) and R5's velocity block |
 | `scoring.py` | §6.2, §6.3 | One global budget, exact tie bounds with fresh matching, the within-kind paired bootstrap, subset tests with Holm, verdict rows |
-| `methods.py` | §4.1, §4.2, §6.2 | Development seed spaces, scene records, the development fit of R2 to R5, controls R0, R1 and flow, identity and invariance checks |
-| `diagnostics.py` | §5.2 | Zero velocity, shuffle, rotation and divergence removal |
-| `calibrate.py` | §5.1 | Command line for the fit, sigma, calibration, precision, diagnostics and summary |
+| `methods.py` | §4.1, §4.2, §6.2 | Development seed spaces, scene records, the development fit of R2 to R5 (R2 from the first epoch alone), controls R0, R1 (revised ranking) and flow, identity and invariance checks, guaranteed and possible identities under cutoff ties |
+| `diagnostics.py` | §5.2 | Zero velocity, shuffle, rotation and divergence removal (an approximate cell-centred projection; the divergence of the returned cell field is reported) |
+| `calibrate.py` | §5.1 | Command line for the fit, sigma, calibration, precision, diagnostics and summary; attempts bound to their configuration |
 
 Interpretations made while implementing are written at the top of `pipeline.py`, `methods.py` and
 `diagnostics.py` for Dots' code review.
@@ -41,7 +45,7 @@ From the repository root:
 ~/s4env/bin/python -m unittest experiments.s4.test_archive experiments.s4.test_m11_budget \
   experiments.s4.test_masked experiments.s4.test_tracks experiments.s4.test_flow \
   experiments.s4.test_pipeline experiments.s4.test_scoring experiments.s4.test_methods \
-  experiments.s4.test_diagnostics
+  experiments.s4.test_diagnostics experiments.s4.test_calibrate experiments.s4.test_m11_density
 S4_REPRODUCE=1 ~/s4env/bin/python -m unittest experiments.s4.test_archive   # §2.2, about a minute
 S4_SLOW=1 ~/s4env/bin/python -m unittest experiments.s4.test_flow           # every scene kind
 ```
@@ -63,23 +67,40 @@ archived development seeds (7100 to 7108) or the archived holdout seeds (above 1
   selections change between the two noisy copies.
 - `dev/diagnostics-dev.json`: §5.2 diagnostics on the tuning scenes (in-sample, not a result).
 
+`m11-density-arm.json` (beside this README) is the M11 velocity-free arm, made from `dev/fit.json`.
+
 ## Calibration and precision (§5.1)
 
-Each step resumes where it stopped: finished replicates are kept in the `.jsonl` files and
-processed scenes are cached under `<out>/records/`.
+Each run is an attempt bound to its configuration: the code digest, the fit, the size, the
+budget, sigma and the sigma file, the draws, the seed space, the interval method and the limits.
+A changed configuration starts a new directory under `<out>/attempts/` and never appends to an old
+one; old attempts stay. A resume reuses only an identical configuration, cuts a half-written last
+line, and refuses duplicate rows. `summarize` reads only the attempt that matches the current fit,
+code and sigma file and needs every index 0 to N−1. The commands refuse to run when Python is not
+3.13 or NumPy and SciPy differ from the lock (`--allow-env-mismatch` overrides and is recorded).
+
+On yixin, from a clean checkout of the reviewed commit:
 
 ```sh
-OUT=~/s4-calibration
-mkdir -p "$OUT" && cp experiments/s4/dev/fit.json experiments/s4/dev/sigma-54.json "$OUT"/
-~/s4env/bin/python -m experiments.s4.calibrate calibrate --out-dir "$OUT" --size 54 --workers 16
-~/s4env/bin/python -m experiments.s4.calibrate precision --out-dir "$OUT" --size 54 --workers 16
+git clone <repo> ~/renaissance-s4 && cd ~/renaissance-s4 && git checkout <commit>
+git status --short                      # must print nothing
+~/s4env/bin/python -c "import sys, numpy, scipy; print(sys.version, numpy.__version__, scipy.__version__)"
+# expect 3.13.x, 2.3.5, 1.17.0
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+~/s4env/bin/python -m unittest experiments.s4.test_calibrate experiments.s4.test_scoring
+OUT=~/s4-calibration-$(git rev-parse --short HEAD)    # a fresh directory for this commit
+mkdir "$OUT" && cp experiments/s4/dev/fit.json experiments/s4/dev/sigma-54.json "$OUT"/
+W=16    # at most the free cores, and at most free memory / 1 GB
+~/s4env/bin/python -m experiments.s4.calibrate calibrate --out-dir "$OUT" --size 54 --workers $W
+~/s4env/bin/python -m experiments.s4.calibrate precision --out-dir "$OUT" --size 54 --workers $W
 ~/s4env/bin/python -m experiments.s4.calibrate summarize --out-dir "$OUT" --size 54
 ```
 
-One calibration replicate or precision set costs about one CPU-minute (54 scenes processed, then
-2,000 bootstrap draws), so 1,000 replicates and 200 sets are about 20 CPU-hours in all.
-`summarize` writes `summary-54.json`, appends the attempt to `attempts.jsonl`, and states the next
-step: the holdout size, or a repeat at 108 scenes (`sigma`, `calibrate` and `precision` with
+If a run stops, the same command in the same directory resumes it; reuse that directory only for
+an identical resume. One calibration replicate or precision set costs about one CPU-minute (54
+scenes processed, then 2,000 bootstrap draws), so 1,000 replicates and 200 sets are about 20
+CPU-hours in all. `summarize` writes `summary-54.json`, appends it to `summaries.jsonl`, and states
+the next step: the holdout size, a repeat at 108 scenes (`sigma`, `calibrate` and `precision` with
 `--size 108`), or benchmark only. A failed calibration is revised on development scenes and rerun,
 and every attempt stays recorded.
 

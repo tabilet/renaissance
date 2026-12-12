@@ -5,14 +5,33 @@ Subcommands, in order (each writes into --out-dir and can be resumed):
     fit        tune R2-R5 on the tuning set; identity and invariance checks;
                development rung report                       -> fit.json, dev-report.json
     sigma      fix the null noise SD on the sigma set         -> sigma-<size>.json
-    calibrate  null replicates (A and B = R4 + noise)          -> calibration-<size>.jsonl
-    precision  R4 against R5 on independent sets               -> precision-<size>.jsonl
+    calibrate  null replicates (A and B = R4 + noise)          -> attempts/calibration-<size>-<id>/
+    precision  R4 against R5 on independent sets               -> attempts/precision-<size>-<id>/
     summarize  rates, pass or fail, holdout size              -> summary-<size>.json,
-                                                                 attempts.jsonl (appended)
+                                                                 summaries.jsonl (appended)
     diagnose   §5.2 diagnostics on the tuning set             -> diagnostics-dev.json
 
-No holdout seed is read or drawn here. Processed scene records are cached under
-<out-dir>/records/<fit digest>/ so a stopped run resumes without recomputing.
+No holdout seed is read or drawn here.
+
+Every calibration or precision run is an attempt bound to one configuration
+(Dots finding 3): the code digest and commit, the fit digest, the size, the
+budget, sigma and the digest of the sigma file, the bootstrap draws, the seed
+space, the interval method and the limits. The attempt id is a hash of that
+configuration, so a changed configuration starts a new attempt directory and
+never appends to an old one; old attempts are kept. A resume reuses only an
+identical configuration, repairs a last line cut by an interrupted write, and
+refuses a file with duplicate or unparseable rows. The sigma file is checked
+against the fit, the size and the code digest before use. summarize reads only
+attempts that match the current fit, code and sigma file, and needs the
+complete unique index set 0..N-1.
+
+Processed scene records are cached under <out-dir>/records/<fit>-<code>/, keyed
+by both the fit digest and the code digest, so a stopped run resumes without
+recomputing and a code change never reuses an old record.
+
+The commands check the locked environment first (env-lock.json: Python 3.13,
+numpy 2.3.5, scipy 1.17.0) and refuse to run on another unless given
+--allow-env-mismatch, which is recorded in every output.
 """
 import os
 
@@ -21,6 +40,7 @@ for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import multiprocessing as mp
 import pickle
@@ -43,6 +63,46 @@ CAL_SEED = 5_101
 BOOT_SEED = 5_102
 LIMITS = dict(two_sided=.07, positive=.04, harm=.04, subset_claim=.04, recovery_changed=.20)
 PER_KIND = {54: 6, 108: 12}
+REQUIRED = dict(calibration=1000, precision=200)
+INTERVAL_METHOD = "within-kind paired percentile bootstrap, alpha .05, tie bounds (scoring.bootstrap)"
+ROOT = Path(__file__).resolve().parents[2]
+CODE_DIRS = ("experiments/s4", "experiments/m10", "experiments/m11")
+ENV_LOCK = Path(__file__).with_name("env-lock.json")
+
+
+class ConfigError(RuntimeError):
+    """A file or attempt does not match the configuration in use; nothing is reused."""
+
+
+def code_digest():
+    """SHA-256 over every non-test Python source the S4 pipeline can import."""
+    h = hashlib.sha256()
+    for d in CODE_DIRS:
+        for f in sorted((ROOT/d).glob("*.py")):
+            if f.name.startswith("test_"):
+                continue
+            h.update(f"{d}/{f.name}\0".encode())
+            h.update(f.read_bytes())
+            h.update(b"\0")
+    return h.hexdigest()
+
+
+def file_digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def env_problems():
+    import scipy
+    lock = json.loads(ENV_LOCK.read_text())
+    want_py = ".".join(lock["python"].split(".")[:2])
+    have_py = ".".join(platform.python_version().split(".")[:2])
+    bad = []
+    if have_py != want_py:
+        bad.append(f"Python {platform.python_version()}, locked {want_py}.x")
+    for name, have in (("numpy", np.__version__), ("scipy", scipy.__version__)):
+        if have != lock[name]:
+            bad.append(f"{name} {have}, locked {lock[name]}")
+    return bad
 
 
 def _now():
@@ -60,8 +120,9 @@ def _commit():
 def _env():
     import scipy
     return dict(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__,
-                commit=_commit(), threads={v: os.environ.get(v) for v in
-                                           ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")})
+                commit=_commit(), code_digest=code_digest(), env_problems=env_problems(),
+                threads={v: os.environ.get(v) for v in
+                         ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")})
 
 
 def _dump(path, obj):
@@ -87,8 +148,8 @@ def load_fit(out):
 # ------------------------------------------------------------- record cache
 
 class Records:
-    def __init__(self, out, fit):
-        self.dir = Path(out)/"records"/fit.digest()[:16]
+    def __init__(self, out, fit, code=None):
+        self.dir = Path(out)/"records"/f"{fit.digest()[:16]}-{(code or code_digest())[:12]}"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.fit = fit
 
@@ -192,7 +253,8 @@ def cmd_sigma(a):
     sigma = (lo + hi)/2
     if a.sigma_scale != 1:
         sigma *= a.sigma_scale
-    res = dict(created=_now(), env=_env(), fit_digest=fit.digest(), size=a.size, budget=budget,
+    res = dict(created=_now(), env=_env(), fit_digest=fit.digest(), code_digest=code_digest(),
+               size=a.size, budget=budget,
                sigma=sigma, sigma_scale=a.sigma_scale, s4_sd=scale,
                change_fraction=change_fraction(base, budget, sigma, CAL_SEED + 1), trace=trace,
                seeds=me.scene_seeds("sigma", 0, PER_KIND[a.size]))
@@ -280,24 +342,107 @@ def _job(kind, index, size, sigma, draws):
     return f(index, size, sigma, draws)
 
 
+def load_sigma(out, size, fit, code):
+    """The sigma file for this size, checked against the fit and the code."""
+    path = Path(out)/f"sigma-{size}.json"
+    if not path.exists():
+        raise ConfigError(f"{path} is missing; run sigma first")
+    info = json.loads(path.read_text())
+    for key, want in (("fit_digest", fit.digest()), ("size", size), ("code_digest", code)):
+        if info.get(key) != want:
+            raise ConfigError(f"{path.name}: {key} is {info.get(key)!r}, the current one is {want!r}; "
+                              "rerun sigma")
+    return info, file_digest(path)
+
+
+def attempt_config(kind, out, size, draws, fit, code=None):
+    code = code or code_digest()
+    cfg = dict(kind=kind, size=size, fit_digest=fit.digest(), code_digest=code, commit=_commit(),
+               budget=fit.budget(size), draws=draws, per_kind=PER_KIND[size],
+               seed_space=dict(space=kind, bases=me.SEED_BASE, cal_seed=CAL_SEED, boot_seed=BOOT_SEED),
+               interval_method=INTERVAL_METHOD, limits=LIMITS, sigma=None, sigma_file_digest=None)
+    if kind == "calibration":
+        info, digest = load_sigma(out, size, fit, code)
+        cfg.update(sigma=info["sigma"], sigma_file_digest=digest)
+    return cfg
+
+
+def attempt_id(cfg):
+    # The commit is recorded but not hashed: the code digest already covers the
+    # sources, and a commit of unrelated files must not orphan a run.
+    key = {k: v for k, v in cfg.items() if k != "commit"}
+    return hashlib.sha256(json.dumps(key, sort_keys=True, default=_jsonable).encode()).hexdigest()[:16]
+
+
+def attempt_dir(out, cfg):
+    return Path(out)/"attempts"/f"{cfg['kind']}-{cfg['size']}-{attempt_id(cfg)}"
+
+
+def read_rows(path, repair=False):
+    """Rows of an attempt file. A last line cut by an interrupted write is
+    dropped (and cut from the file when repair is set); any other bad line, or a
+    repeated index, raises ConfigError."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    data = path.read_bytes()
+    cut = 0
+    if data and not data.endswith(b"\n"):
+        cut = len(data) - (data.rfind(b"\n") + 1)
+        data = data[:len(data) - cut]
+        if repair:
+            with open(path, "r+b") as fh:
+                fh.truncate(len(data))
+    rows, seen = [], set()
+    for n, line in enumerate(data.decode().splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            i = row["index"]
+        except (ValueError, KeyError) as e:
+            raise ConfigError(f"{path}: line {n} is not a complete row ({e})")
+        if i in seen:
+            raise ConfigError(f"{path}: index {i} appears twice")
+        seen.add(i)
+        rows.append(row)
+    return rows
+
+
+def open_attempt(out, cfg):
+    """Create the attempt directory, or check that an existing one has exactly cfg."""
+    d = attempt_dir(out, cfg)
+    cfg_path = d/"config.json"
+    if cfg_path.exists():
+        old = json.loads(cfg_path.read_text())
+        skip = ("commit", "created", "env")
+        same = {k: v for k, v in old.items() if k not in skip} == \
+            json.loads(json.dumps({k: v for k, v in cfg.items() if k not in skip}, default=_jsonable))
+        if not same:
+            raise ConfigError(f"{d} holds another configuration; refusing to append")
+    else:
+        d.mkdir(parents=True, exist_ok=True)
+        _dump(cfg_path, dict(cfg, created=_now(), env=_env()))
+    return d
+
+
 def _run(a, kind, count):
     out = Path(a.out_dir)
     fit = load_fit(out)
-    sigma = None
-    if kind == "calibration":
-        sigma = json.loads((out/f"sigma-{a.size}.json").read_text())["sigma"]
-    path = out/f"{kind}-{a.size}.jsonl"
-    done = set()
-    if path.exists():
-        for line in path.read_text().splitlines():
-            try:
-                done.add(json.loads(line)["index"])
-            except (ValueError, KeyError):
-                pass
+    code = code_digest()
+    cfg = attempt_config(kind, out, a.size, a.draws, fit, code)
+    d = open_attempt(out, cfg)
+    path = d/"rows.jsonl"
+    rows = read_rows(path, repair=True)
+    for r in rows:
+        if r.get("fit_digest") != fit.digest() or r.get("attempt") != attempt_id(cfg):
+            raise ConfigError(f"{path}: row {r.get('index')} belongs to another attempt")
+    done = {r["index"] for r in rows}
     todo = [i for i in range(count) if i not in done]
-    print(f"{kind} size {a.size}: {len(done)} done, {len(todo)} to run, {a.workers} workers", flush=True)
-    recs = Records(out, fit)
-    args = [(kind, i, a.size, sigma, a.draws) for i in todo]
+    print(f"{kind} size {a.size}, attempt {d.name}: {len(done)} done, {len(todo)} to run, "
+          f"{a.workers} workers", flush=True)
+    recs = Records(out, fit, code)
+    args = [(kind, i, a.size, cfg["sigma"], a.draws) for i in todo]
     t0 = time.time()
     with open(path, "a") as fh:
         if a.workers <= 1:
@@ -310,6 +455,7 @@ def _run(a, kind, count):
         try:
             for k, row in enumerate(it, 1):
                 row["fit_digest"] = fit.digest()
+                row["attempt"] = attempt_id(cfg)
                 fh.write(json.dumps(row, default=_jsonable) + "\n")
                 fh.flush()
                 if k % max(1, a.progress) == 0 or k == len(args):
@@ -364,11 +510,17 @@ def cmd_diagnose(a):
     point4 = sc.bounds(r4, s4)
     res = dict(created=_now(), env=_env(), fit_digest=fit.digest(), budget=budget, draws=a.draws,
                observed=dict(interval=observed, point=dict(R4=point4, R5=sc.bounds(r5, sc.select(r5, budget)))),
-               divergence_solves=dict(max_residual=max(i["residual"] for v in var for i in v["divergence_info"]),
-                                      max_face_divergence_after=max(i["face_divergence_after"] for v in var
-                                                                    for i in v["divergence_info"]),
-                                      all_converged=all(i["cg_status"] == 0 for v in var
-                                                        for i in v["divergence_info"])),
+               divergence_solves=dict(
+                   label="approximate cell-centred projection (amendment 1, section 2)",
+                   max_residual=max(i["residual"] for v in var for i in v["divergence_info"]),
+                   max_face_divergence_after=max(i["face_divergence_after"] for v in var
+                                                 for i in v["divergence_info"]),
+                   cell_divergence_ratio_max=max(i["cell_divergence_ratio"] for v in var
+                                                 for i in v["divergence_info"]),
+                   cell_divergence_ratio_median=float(np.median(
+                       [i["cell_divergence_ratio"] for v in var for i in v["divergence_info"]])),
+                   nonconverged=[(v["seed"], e) for v in var
+                                 for e, i in enumerate(v["divergence_info"]) if not i["converged"]]),
                note="Development scenes only; diagnostics are not gates (plan §5.2).")
     for name in ("zero", "divergence_removed"):
         x = dg.r5_with(records, fit, [v[name] for v in var])
@@ -387,33 +539,72 @@ def cmd_diagnose(a):
 
 # ------------------------------------------------------------- summary
 
-def _rows(path):
-    return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()] if Path(path).exists() else []
+def matching_attempt(out, kind, size, fit, code, draws=None):
+    """The rows of the one attempt that matches the current fit, code and sigma
+    file, with the complete unique index set 0..N-1. Returns (rows, info)."""
+    try:
+        want = attempt_config(kind, out, size, draws or 0, fit, code)
+    except ConfigError as e:
+        return [], dict(status=str(e))
+    found = []
+    for cfg_path in sorted((Path(out)/"attempts").glob(f"{kind}-{size}-*/config.json")):
+        cfg = json.loads(cfg_path.read_text())
+        keys = ("fit_digest", "code_digest", "size", "sigma_file_digest", "seed_space",
+                "interval_method", "limits", "budget")
+        if all(json.dumps(cfg.get(k), sort_keys=True) ==
+               json.dumps(want[k], sort_keys=True, default=_jsonable) for k in keys) \
+                and (draws is None or cfg["draws"] == draws):
+            found.append(cfg_path.parent)
+    if not found:
+        return [], dict(status="no matching attempt")
+    if len(found) > 1:
+        return [], dict(status="more than one matching attempt (different draws); name --draws",
+                        attempts=[f.name for f in found])
+    rows = read_rows(found[0]/"rows.jsonl")
+    n = REQUIRED[kind]
+    have = {r["index"] for r in rows}
+    use = sorted((r for r in rows if r["index"] < n), key=lambda r: r["index"])
+    missing = sorted(set(range(n)) - have)
+    info = dict(attempt=found[0].name, rows=len(rows), required=n, missing=len(missing),
+                first_missing=missing[:10], extra=len(have - set(range(n))),
+                complete=not missing)
+    if any(r.get("fit_digest") != fit.digest() for r in use):
+        raise ConfigError(f"{found[0]}: rows from another fit")
+    info["status"] = "complete" if not missing else "incomplete"
+    return use, info
 
 
-def summarize(out, size):
+def summarize(out, size, draws=None):
     out = Path(out)
     fit = load_fit(out)
-    cal = [r for r in _rows(out/f"calibration-{size}.jsonl") if r["fit_digest"] == fit.digest()]
-    pre = [r for r in _rows(out/f"precision-{size}.jsonl") if r["fit_digest"] == fit.digest()]
-    res = dict(created=_now(), env=_env(), fit_digest=fit.digest(), size=size, limits=LIMITS)
+    code = code_digest()
+    cal, cal_info = matching_attempt(out, "calibration", size, fit, code, draws)
+    pre, pre_info = matching_attempt(out, "precision", size, fit, code, draws)
+    if not cal_info.get("complete"):
+        cal = cal if cal_info.get("status") == "incomplete" else []
+    if not pre_info.get("complete"):
+        pre = pre if pre_info.get("status") == "incomplete" else []
+    res = dict(created=_now(), env=_env(), fit_digest=fit.digest(), code_digest=code, size=size,
+               limits=LIMITS, attempts=dict(calibration=cal_info, precision=pre_info))
     if cal:
         rate = {k: float(np.mean([r[k] for r in cal])) for k in
                 ("two_sided", "positive", "harm", "subset_claim", "changed_recovery", "changed_selection")}
         mc_se = {k: float(np.sqrt(v*(1 - v)/len(cal))) for k, v in rate.items()}
         nondegenerate = rate["changed_selection"] == 1. and rate["changed_recovery"] >= LIMITS["recovery_changed"]
-        passed = (len(cal) >= 1000 and nondegenerate and rate["two_sided"] <= LIMITS["two_sided"]
+        complete = bool(cal_info.get("complete"))
+        passed = (complete and nondegenerate and rate["two_sided"] <= LIMITS["two_sided"]
                   and rate["positive"] <= LIMITS["positive"] and rate["harm"] <= LIMITS["harm"])
         res["calibration"] = dict(replicates=len(cal), sigma=cal[0]["sigma"], rates=rate, mc_se=mc_se,
                                   nondegenerate=nondegenerate, passed=passed,
                                   subsets_formal=rate["subset_claim"] <= LIMITS["subset_claim"],
-                                  complete=len(cal) >= 1000)
+                                  complete=complete)
     if pre:
         hw = [r["half_width"] for r in pre]
         T = sc.target(int(np.median([r["n_truth"] for r in pre])))
         res["precision"] = dict(sets=len(pre), median_half_width=float(np.median(hw)), T=T,
                                 median_n_truth=float(np.median([r["n_truth"] for r in pre])),
-                                meets_target=float(np.median(hw)) <= T, complete=len(pre) >= 200,
+                                meets_target=float(np.median(hw)) <= T,
+                                complete=bool(pre_info.get("complete")),
                                 max_flagged_share=max((r["flagged_share"] or 0.) for r in pre),
                                 subsets={k: dict(median_half_width=float(np.median(
                                     [r["subsets"][k]["half_width"] for r in pre if r["subsets"][k]])),
@@ -440,11 +631,11 @@ def summarize(out, size):
 
 
 def cmd_summarize(a):
-    res = summarize(a.out_dir, a.size)
+    res = summarize(a.out_dir, a.size, a.draws)
     _dump(Path(a.out_dir)/f"summary-{a.size}.json", res)
-    with open(Path(a.out_dir)/"attempts.jsonl", "a") as fh:
+    with open(Path(a.out_dir)/"summaries.jsonl", "a") as fh:
         fh.write(json.dumps(res, default=_jsonable) + "\n")
-    print(json.dumps({k: res.get(k) for k in ("calibration", "precision", "holdout_size")},
+    print(json.dumps({k: res.get(k) for k in ("attempts", "calibration", "precision", "holdout_size")},
                      indent=1, default=_jsonable))
     return 0
 
@@ -453,9 +644,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    def common(q):
+    def common(q, workers=True):
         q.add_argument("--out-dir", required=True)
-        q.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+        q.add_argument("--allow-env-mismatch", action="store_true",
+                       help="run although the environment differs from env-lock.json (recorded)")
+        if workers:
+            q.add_argument("--workers", type=_positive, default=max(1, (os.cpu_count() or 2) - 1))
         return q
     common(sub.add_parser("fit")).set_defaults(f=cmd_fit)
     q = common(sub.add_parser("sigma"))
@@ -478,12 +672,30 @@ def main(argv=None):
     q = common(sub.add_parser("diagnose"))
     q.add_argument("--draws", type=int, default=1000)
     q.set_defaults(f=cmd_diagnose)
-    q = sub.add_parser("summarize")
-    q.add_argument("--out-dir", required=True)
+    q = common(sub.add_parser("summarize"), workers=False)
     q.add_argument("--size", type=int, choices=(54, 108), default=54)
+    q.add_argument("--draws", type=int, default=None,
+                   help="pick the attempts with these draws when more than one matches")
     q.set_defaults(f=cmd_summarize)
     a = p.parse_args(argv)
-    return a.f(a)
+    bad = env_problems()
+    if bad:
+        print("environment differs from env-lock.json: " + "; ".join(bad), file=sys.stderr)
+        if not a.allow_env_mismatch:
+            print("refusing to run; pass --allow-env-mismatch to override (it is recorded)", file=sys.stderr)
+            return 2
+    try:
+        return a.f(a)
+    except ConfigError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 3
+
+
+def _positive(x):
+    n = int(x)
+    if n < 1:
+        raise argparse.ArgumentTypeError("workers must be at least 1")
+    return n
 
 
 if __name__ == "__main__":

@@ -14,8 +14,13 @@ Interpretations recorded for review (plan §4.1, §4.2, §6.2):
 - the dev operating point selects, per scene, candidates whose score lies above
   the dev score quantile q; q runs over 0.00, 0.01, ..., 0.99 and maximizes dev
   F1 (fp counted after the evaluator duplicate rule); ties take the higher q;
-- ranking uses raw scores: the percentile transform is strictly increasing, so
-  it fixes q and B but never reorders candidates;
+- ranking across scenes uses raw scores, under pre-run amendment 1
+  (`docs/drafts/s4-amendment-1.md`): the frozen plan ranks on the development
+  percentile transform, an empirical CDF that is a step function, so distinct
+  unseen scores in one bin (or above the development maximum) would tie. Raw
+  scores keep those apart. Noisy calibration copies are ranked by their raw
+  noisy score. The empirical quantile is kept for the F1 operating point q
+  and for B (Dots finding 2);
 - R4 tries 32 weight settings: setting 0 is the declared prior, settings 1-31
   are N(0, 1) draws (seeded) scaled to the prior's norm; the best dev F1 wins,
   ties to the lower index;
@@ -27,15 +32,20 @@ Interpretations recorded for review (plan §4.1, §4.2, §6.2):
   R1 the same spheres on the mean density over early epochs (no tide); both
   rank across scenes by the aperture mean density, because the archived
   within-scene percentile saturates at 1.0 and ties most candidates;
-  R2 R4's candidates scored on first-frame shape features only; R3 R4's
-  candidates scored on shape and temporal features without tide. R2 and R3
-  are tuned exactly as R4 (32 settings, the prior restricted to their features).
+  R2 its own first-epoch-only candidate list (proposals, eligibility and
+  shape features from the first frame alone, `pipeline.first_frame`); R3
+  R4's candidates scored on shape and temporal features without tide. R2 and
+  R3 are tuned exactly as R4 (32 settings, the prior restricted to their
+  features); R2's features are standardized on its own list.
 """
 from dataclasses import dataclass
 import hashlib
+from itertools import combinations
+import math
 import json
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 from experiments.m10 import evaluate as ev
 from experiments.m10 import scenes
@@ -92,6 +102,8 @@ def _spheres(density, axis, support):
                       if np.array_equal(bank.mask(centre, r), c["mask"]))
         avg, _ = bank.mean(radius)
         out.append(dict(c, score=float(avg[centre]), archived_rank=c["score"]))
+    # Revised ranking (accepted by Dots, 0358e25): global rank by aperture mean
+    # density contrast; the archived within-scene rank is kept beside it.
     return out
 
 
@@ -117,6 +129,11 @@ def process(kind, seed, standard, *, controls=False, n=40):
                                    for f in pl.VELOCITY_FEATURES] for c in eligible],
                                  dtype=float).reshape(len(eligible), len(pl.VELOCITY_FEATURES)),
                **_overlaps([c["mask"] for c in eligible], truth_masks))
+    r2 = [c for c in pl.first_frame(obs, standard) if c["state"] == "eligible"]
+    rec["r2"] = dict(axis_counts=[int(c["axis_count"]) for c in r2],
+                     features=np.array([[c["features"][f] for f in R2_FEATURES] for c in r2],
+                                       dtype=float).reshape(len(r2), len(R2_FEATURES)),
+                     **_overlaps([c["mask"] for c in r2], truth_masks))
     if controls:
         axis = np.asarray(obs["positions"], dtype=float)
         frames = np.asarray(obs.get("density_frames", [obs["density"]]), dtype=float)
@@ -124,6 +141,8 @@ def process(kind, seed, standard, *, controls=False, n=40):
         for name, dens in (("R0", frames[0] - 1.), ("R1", frames.mean(axis=0) - 1.)):
             cands = _spheres(dens, axis, support)
             rec["controls"][name] = dict(scores=np.array([c["score"] for c in cands], dtype=float),
+                                         archived_rank=np.array([c["archived_rank"] for c in cands],
+                                                                dtype=float),
                                          axis_counts=[0]*len(cands),
                                          **_overlaps([c["mask"] for c in cands], truth_masks))
         found = [o for o in flow.detect(obs) if flow.selectable(o)]
@@ -168,6 +187,8 @@ class Fit:
     standard: dict
     feature_mu: list
     feature_sd: list
+    r2_mu: list
+    r2_sd: list
     velocity_mu: list
     velocity_sd: list
     weights: dict          # rung -> {feature: weight} (R2, R3, R4)
@@ -208,13 +229,21 @@ def ufeatures(rec, fit):
     return np.where(np.isfinite(u), u, 0.), flagged
 
 
-def _wvec(weights):
-    return np.array([weights.get(f, 0.) for f in pl.R4_FEATURES], dtype=float)
+def _wvec(weights, features=pl.R4_FEATURES):
+    return np.array([weights.get(f, 0.) for f in features], dtype=float)
 
 
-def score(rec, fit, rung, *, velocity_weights=None):
-    """Raw score of a rung on a record's eligible candidates; R5 also returns flags."""
-    if rung in ("R2", "R3", "R4"):
+def z2features(rec, fit):
+    return (rec["r2"]["features"] - np.asarray(fit.r2_mu))/np.asarray(fit.r2_sd)
+
+
+def score(rec, fit, rung, *, velocity_weights=None, weights=None):
+    """Raw score of a rung on a record's candidates; R5 also returns flags."""
+    if rung == "R2":
+        return z2features(rec, fit)@_wvec(weights or fit.weights["R2"], R2_FEATURES)
+    if weights is not None:
+        return zfeatures(rec, fit)@_wvec(weights)
+    if rung in ("R3", "R4"):
         return zfeatures(rec, fit)@_wvec(fit.weights[rung])
     if rung == "R5":
         vw = fit.velocity_weights if velocity_weights is None else velocity_weights
@@ -225,7 +254,7 @@ def score(rec, fit, rung, *, velocity_weights=None):
 
 
 def scene_of(rec, scores, flagged=None, control=None):
-    src = rec if control is None else rec["controls"][control]
+    src = rec if control is None else (rec["r2"] if control == "R2" else rec["controls"][control])
     return sc.Scene(kind=rec["kind"], scores=scores, axis_counts=list(src["axis_counts"]),
                     cand_truth_iou=src["cand_truth_iou"], cand_cand_iou=src["cand_cand_iou"],
                     n_truth=rec["n_truth"], flagged=flagged, label=f"{rec['kind']}:{rec['seed']}")
@@ -273,8 +302,9 @@ def _settings(features, prior, seed):
 def tune_linear(records, base, rung, features):
     trial = []
     for i, w in enumerate(_settings(features, PRIOR, SEARCH_SEED[rung])):
-        z = [zfeatures(r, base)@_wvec(w) for r in records]
-        op = operating_point([scene_of(r, s) for r, s in zip(records, z)])
+        z = [score(r, base, rung, weights=w) for r in records]
+        ctl = "R2" if rung == "R2" else None
+        op = operating_point([scene_of(r, s, control=ctl) for r, s in zip(records, z)])
         trial.append((op["f1"], -i, w, op))
     f1, negi, w, op = max(trial, key=lambda t: (t[0], t[1]))
     return w, op, dict(setting=-negi, f1=f1, tried=[t[0] for t in sorted(trial, key=lambda t: -t[1])])
@@ -307,7 +337,9 @@ def fit(records, standard):
     vel = np.concatenate([r["velocity"] for r in records])
     fmu, fsd = _moments(feats)
     vmu, vsd = _moments(vel)
+    r2mu, r2sd = _moments(np.concatenate([r["r2"]["features"] for r in records]))
     base = Fit(standard=standard, feature_mu=fmu.tolist(), feature_sd=fsd.tolist(),
+               r2_mu=r2mu.tolist(), r2_sd=r2sd.tolist(),
                velocity_mu=vmu.tolist(), velocity_sd=vsd.tolist(), weights={}, velocity_weights={},
                q={}, dev_scores={}, mean_selections={}, report={})
     report = {}
@@ -398,40 +430,72 @@ def rung_scenes(records, fit_, rung):
             s, flagged = score(r, fit_, "R5")
             out.append(scene_of(r, s, flagged))
         return out
+    if rung == "R2":
+        return [scene_of(r, score(r, fit_, "R2"), control="R2") for r in records]
     return [scene_of(r, score(r, fit_, rung)) for r in records]
 
 
 def rung_summary(records, fit_, budget, rungs=("R0", "R1", "R2", "R3", "R4", "R5", "flow")):
-    """Recovery bounds, spend and gains/losses against R4 at one global budget."""
+    """Recovery bounds, spend, and gains and losses against R4 at one global budget.
+
+    Identities are given over every legal tie choice at the cutoff: `guaranteed`
+    are found under every choice, `possible` under at least one. A gain is
+    guaranteed when the rung finds it for certain and R4 cannot; it is possible
+    when the rung can find it and R4 does not for certain (Dots finding 6).
+    """
     out = {}
     r4 = rung_scenes(records, fit_, "R4")
-    s4 = sc.select(r4, budget)
-    found4 = _found_ids(records, r4, s4)
+    g4, p4 = identities(records, r4, sc.select(r4, budget))
     for rung in rungs:
         if rung in ("R0", "R1", "flow") and "controls" not in records[0]:
             continue
         x = rung_scenes(records, fit_, rung)
         s = sc.select(x, budget)
         lo, hi = sc.bounds(x, s)
-        ids = _found_ids(records, x, s)
+        g, p = identities(records, x, s)
         out[rung] = dict(found=(lo, hi), spend=s.spend, budget=budget,
                          truth=int(sum(r["n_truth"] for r in records)),
                          flagged_share=sc.flagged_share(x, s) if rung == "R5" else None,
                          tied_at_cutoff=int(sum(map(len, s.tied))),
-                         gains_vs_R4=sorted(ids - found4), losses_vs_R4=sorted(found4 - ids))
+                         gains_vs_R4=dict(guaranteed=sorted(g - p4), possible=sorted(p - g4)),
+                         losses_vs_R4=dict(guaranteed=sorted(g4 - p), possible=sorted(p4 - g)))
+        if rung in ("R0", "R1"):
+            # The archived within-scene percentile, kept for comparison: its tie size.
+            arch = [scene_of(r, r["controls"][rung]["archived_rank"], control=rung) for r in records]
+            sa = sc.select(arch, budget)
+            out[rung]["archived_rank_ranking"] = dict(found=sc.bounds(arch, sa),
+                                                      tied_at_cutoff=int(sum(map(len, sa.tied))),
+                                                      free_slots=sa.free)
     return out
 
 
-def _found_ids(records, scenes_, sel):
-    """Truth identities found by the fixed (untied) selections."""
-    out = set()
-    for r, s, f in zip(records, scenes_, sel.fixed):
-        kept = s.kept(f)
-        if not kept or not s.n_truth:
+def _matched_ids(rec, scene, chosen):
+    kept = scene.kept(chosen)
+    if not kept or not scene.n_truth:
+        return frozenset()
+    sub = scene.cand_truth_iou[kept]
+    ok = sub >= sc.IOU_MIN
+    rr, cc = linear_sum_assignment(-(sub + (max(sub.shape) + 1)*ok))
+    return frozenset(f"{rec['kind']}:{rec['seed']}:{rec['truth_ids'][j]}" for i, j in zip(rr, cc) if ok[i, j])
+
+
+def identities(records, scenes_, sel):
+    """(guaranteed, possible) truth identities over every legal tie choice."""
+    guaranteed, possible = set(), set()
+    tied_total = sum(map(len, sel.tied))
+    for r, s, f, t in zip(records, scenes_, sel.fixed, sel.tied):
+        if not t:
+            ids = _matched_ids(r, s, f)
+            guaranteed |= ids
+            possible |= ids
             continue
-        sub = s.cand_truth_iou[kept]
-        ok = sub >= sc.IOU_MIN
-        from scipy.optimize import linear_sum_assignment
-        rr, cc = linear_sum_assignment(-(sub + (max(sub.shape) + 1)*ok))
-        out |= {f"{r['kind']}:{r['seed']}:{r['truth_ids'][j]}" for i, j in zip(rr, cc) if ok[i, j]}
-    return out
+        lo = max(0, sel.free - (tied_total - len(t)))
+        hi = min(sel.free, len(t))
+        sets = []
+        for j in range(lo, hi + 1):
+            if math.comb(len(t), j) > sc.SUBSET_LIMIT:
+                raise OverflowError(f"{s.label}: {len(t)} tied candidates")
+            sets += [_matched_ids(r, s, list(f) + list(c)) for c in combinations(t, j)]
+        guaranteed |= frozenset.intersection(*sets)
+        possible |= frozenset.union(*sets)
+    return guaranteed, possible

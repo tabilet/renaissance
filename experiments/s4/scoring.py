@@ -205,11 +205,13 @@ def paired_draw(r4, r5, budget, idx, subsets=None):
         if not nS or not nC:
             out[name] = None
             continue
-        wS = [1/nS if m else 0. for m in inS]
-        wD = [1/nS if m else -1/nC for m in inS]
+        # Integer weights, divided once at the end, so equal rates give an
+        # exact zero contrast (Dots finding 7).
+        wS = [1 if m else 0 for m in inS]
+        wD = [nC if m else -nS for m in inS]
         wC = [0. if m else 1. for m in inS]
-        gS = bounds(b, sb, wS)[0] - bounds(a, sa, wS)[1]
-        dD = bounds(b, sb, wD)[0] - bounds(a, sa, wD)[1]
+        gS = (bounds(b, sb, wS)[0] - bounds(a, sa, wS)[1])/nS
+        dD = (bounds(b, sb, wD)[0] - bounds(a, sa, wD)[1])/(nS*nC)
         uC = bounds(b, sb, wC)[1] - bounds(a, sa, wC)[0]
         lC = bounds(b, sb, wC)[0] - bounds(a, sa, wC)[1]
         w1 = [1. if m else 0. for m in inS]
@@ -277,3 +279,64 @@ def verdict(L, U, T, *, benchmark_only=False, failed_checks=False):
     if L <= 0 <= U and L > -T and U < T:
         return 5, ROWS[5]
     return 6, ROWS[6]
+
+
+FLAG_LIMIT = .10
+
+
+def observed_checks(r4, r5, budget):
+    """Spend and the worst-tie flagged share on the full (not resampled) set."""
+    s4, s5 = select(r4, budget), select(r5, budget)
+    return dict(spend=(s4.spend, s5.spend), flagged_share=flagged_share(r5, s5))
+
+
+def final_verdict(L, U, T, *, spend, flagged_share, calibration_passed, precision_meets,
+                  checks_passed):
+    """§6.3 with every precondition wired in; returns (row, label, reasons)."""
+    reasons = []
+    if not calibration_passed:
+        reasons.append("no nondegenerate calibration passed at the size used")
+    if not precision_meets:
+        reasons.append("precision rule: median half-width above the target")
+    benchmark = bool(reasons)
+    failed = []
+    if not checks_passed:
+        failed.append("an identity, invariance or reproduction check failed")
+    if min(spend) == 0:
+        failed.append("a method spent nothing")
+    if flagged_share is None or flagged_share > FLAG_LIMIT:
+        failed.append("more than 10% of R5's selections flagged at the worst tie choice"
+                      if flagged_share is not None else "R5 flagged share undefined")
+    row, label = verdict(L, U, T, benchmark_only=benchmark, failed_checks=bool(failed))
+    return row, label, reasons + failed
+
+
+def subset_report(pooled_row, boot, holm_rejected, *, T_C, T_S, calibrated, precise):
+    """§6.3 subset status, with precision and calibration taking precedence.
+
+    `boot[name]` holds L_S, U_S, U_C from the bootstrap; `calibrated` is whether
+    the subset tests passed calibration; `precise[name]` whether the subset's
+    median half-width met its own target.
+    """
+    out = {}
+    for name, b in boot.items():
+        if b is None:
+            out[name] = dict(status="exploratory", reason="subset or complement empty in draws")
+            continue
+        own = verdict(b["L_S"], b["U_S"], T_S[name])[0]
+        if not calibrated or not precise.get(name, False):
+            out[name] = dict(status="exploratory", own_row=own,
+                             reason="subset failed the precision rule or subset calibration")
+        elif not holm_rejected.get(name, False):
+            out[name] = dict(status="exploratory", own_row=own, reason="no formal pass")
+        elif (b["U_C"] < T_C[name] and pooled_row in (4, 5, 6) and own not in (0, 1, 2)):
+            out[name] = dict(status="confined to S", own_row=own,
+                             note="the complement excludes a gain of T_C or larger; smaller "
+                                  "gains in the complement remain possible")
+        else:
+            out[name] = dict(status="larger gain in S", own_row=own)
+    if pooled_row in (0, 1):
+        for v in out.values():
+            v["status"] = "exploratory"
+            v["reason"] = "pooled verdict is benchmark only or failed checks"
+    return out

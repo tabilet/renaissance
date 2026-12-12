@@ -121,6 +121,19 @@ class ParentLinks(unittest.TestCase):
         self.assertEqual(res["f"]["state"], "linked")
         self.assertEqual(res["f"]["parent"], "s")
 
+    def test_missing_epoch_is_indeterminate(self):
+        """Dots finding 6: an all-epoch claim needs both tracks at every epoch."""
+        sheet = track(1, [(0, 0, 0)]*3, (.1, .5, .5))
+        sheet["members"][2] = None
+        filament = track(2, [(0, 0, 0), (.02, 0, 0), (.04, 0, 0)], (.05, .05, .3))
+        res = tk.parent_links({"s": sheet, "f": filament})
+        self.assertEqual(res["f"]["state"], "indeterminate")
+        # A present epoch that fails still decides the link.
+        filament = track(2, [(.6, 0, 0)]*3, (.05, .05, .3))
+        filament["members"][1] = None
+        res = tk.parent_links({"s": sheet, "f": filament})
+        self.assertEqual(res["f"]["state"], "none")
+
     def test_boundary_factor_disagreement_is_indeterminate(self):
         # Centre offset passes at factor 1.15 and 1.0 but not 0.85.
         sheet = track(1, [(0, 0, 0)]*3, (.1, .5, .5))

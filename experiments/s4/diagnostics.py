@@ -9,12 +9,16 @@ them is a gate.
   20 repeats;
 - rotation: each vector turned to an independent uniformly random direction,
   keeping its magnitude, 20 repeats;
-- divergence removed: finite-volume Helmholtz projection on the valid cells.
-  Face velocities are the mean of the two cells; the Neumann condition
-  dphi/dn = v.n on the mask boundary makes the corrected boundary flux zero,
-  so only interior faces enter the Laplacian. The linear solve stops at a
-  relative residual below 1e-8. The cell velocity is corrected by the face
-  gradient of phi averaged to cells (one-sided at the boundary).
+- divergence removed: an approximate cell-centred projection. The face
+  fluxes (mean of the two cells) are projected exactly by a finite-volume
+  Neumann solve on the valid cells: dphi/dn = v.n on the mask boundary makes
+  the corrected boundary flux zero, so only interior faces enter the
+  Laplacian, and the solve stops at a relative residual below 1e-8. R5 is
+  scored on the cell field v minus the face gradient of phi averaged to cells
+  (one-sided at the boundary); averaging back to faces does not recover the
+  projected fluxes exactly, so the divergence of that returned cell field,
+  boundary flux included, is reported separately as `cell_divergence_ratio`
+  (Dots finding 5). Nonconvergence is flagged, never hidden.
 """
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -114,9 +118,41 @@ def remove_divergence(v, m, dx):
         uf = (v[a][..., k][both] + v[c][..., k][both])/2 - (full[c][both] - full[a][both])/dx
         np.add.at(after, i, uf/dx)
         np.add.at(after, j, -uf/dx)
-    return out, dict(cg_status=int(status), residual=residual,
+    before = cell_divergence(v, m, dx)
+    after_cell = cell_divergence(out, m, dx)
+    return out, dict(cg_status=int(status), converged=bool(status == 0 and residual < RESIDUAL),
+                     residual=residual,
+                     cell_divergence_ratio=float(np.linalg.norm(after_cell)
+                                                 / max(np.linalg.norm(before), 1e-300)),
                      face_divergence_after=float(np.linalg.norm(after - after.mean())
                                                  / max(np.linalg.norm(b), 1e-300)))
+
+
+def cell_divergence(v, m, dx):
+    """Finite-volume divergence of a cell field on the valid cells.
+
+    Interior faces carry the mean of the two cells; a face on the mask
+    boundary (or the grid edge) carries the boundary cell's normal velocity.
+    """
+    div = np.zeros(m.shape)
+    for k in range(3):
+        vk = np.where(m, v[..., k], 0.)
+        pad_v = np.pad(vk, [(1, 1) if i == k else (0, 0) for i in range(3)])
+        pad_m = np.pad(m, [(1, 1) if i == k else (0, 0) for i in range(3)])
+        lo = [slice(None)]*3
+        hi = [slice(None)]*3
+        lo[k] = slice(0, -1)
+        hi[k] = slice(1, None)
+        a_v, b_v = pad_v[tuple(lo)], pad_v[tuple(hi)]
+        a_m, b_m = pad_m[tuple(lo)], pad_m[tuple(hi)]
+        # Face flux along +k between cells a (lower) and b (upper).
+        flux = np.where(a_m & b_m, (a_v + b_v)/2, np.where(a_m, a_v, np.where(b_m, b_v, 0.)))
+        up = [slice(None)]*3
+        dn = [slice(None)]*3
+        up[k] = slice(1, None)
+        dn[k] = slice(0, -1)
+        div += (flux[tuple(up)] - flux[tuple(dn)])/dx
+    return div[m]
 
 
 def solenoidal(scene):

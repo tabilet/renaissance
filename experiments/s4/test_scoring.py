@@ -137,5 +137,72 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(sc.holm({"S1": .02, "S2": .03}), {"S1": False, "S2": False})
 
 
+class Contrast(unittest.TestCase):
+    """Dots finding 7: equal rates with different denominators give exactly zero."""
+
+    def test_equal_rates_zero_contrast(self):
+        # S: one scene, 3 truths; complement: one scene, 6 truths (same kind label
+        # differs so subsets split them). Both methods identical except R5 finds
+        # one more in S and two more in C: rates 1/3 and 2/6.
+        def mk(kind, n, found):
+            ct = np.zeros((n, n))
+            for i in range(found):
+                ct[i, i] = 1.
+            return scene([1.]*n, ct, kind=kind, cc=np.eye(n))
+        r4 = [mk("s", 3, 0), mk("c", 6, 0)]
+        r5 = [mk("s", 3, 1), mk("c", 6, 2)]
+        d = sc.paired_draw(r4, r5, 9, [0, 1], {"S": ("s",)})
+        self.assertEqual(d["S"]["min_delta"], 0.)
+        self.assertEqual(d["S"]["min_gS"], 1/3)
+
+
+class FinalVerdict(unittest.TestCase):
+    def args(self, **over):
+        a = dict(spend=(5, 5), flagged_share=0., calibration_passed=True, precision_meets=True,
+                 checks_passed=True)
+        a.update(over)
+        return a
+
+    def test_zero_spend_is_row_one(self):
+        empty = scene([], np.zeros((0, 1)))
+        obs = sc.observed_checks([empty], [empty], 3)
+        row, _, why = sc.final_verdict(-1, 1, 5, **self.args(spend=obs["spend"],
+                                                             flagged_share=obs["flagged_share"]))
+        self.assertEqual(row, 1)
+        self.assertTrue(any("spent nothing" in w for w in why))
+
+    def test_flag_share_is_row_one(self):
+        self.assertEqual(sc.final_verdict(-1, 1, 5, **self.args(flagged_share=.11))[0], 1)
+        self.assertEqual(sc.final_verdict(-1, 1, 5, **self.args(flagged_share=.10))[0], 5)
+
+    def test_fallbacks_are_row_zero(self):
+        self.assertEqual(sc.final_verdict(6, 9, 5, **self.args(calibration_passed=False))[0], 0)
+        self.assertEqual(sc.final_verdict(6, 9, 5, **self.args(precision_meets=False))[0], 0)
+        # Benchmark-only takes precedence over failed checks.
+        self.assertEqual(sc.final_verdict(6, 9, 5, **self.args(precision_meets=False,
+                                                                spend=(0, 3)))[0], 0)
+        self.assertEqual(sc.final_verdict(-2, 4, 5, **self.args())[0], 5)
+
+    def test_subset_precedence(self):
+        b = dict(S1=dict(L_S=2, U_S=6, U_C=1.), S2=dict(L_S=2, U_S=6, U_C=9.))
+        T = dict(S1=3, S2=3)
+        rep = sc.subset_report(5, b, dict(S1=True, S2=True), T_C=T, T_S=T, calibrated=True,
+                               precise=dict(S1=True, S2=True))
+        self.assertEqual(rep["S1"]["status"], "confined to S")
+        self.assertEqual(rep["S2"]["status"], "larger gain in S")
+        rep = sc.subset_report(5, b, dict(S1=True, S2=True), T_C=T, T_S=T, calibrated=True,
+                               precise=dict(S1=False, S2=True))
+        self.assertEqual(rep["S1"]["status"], "exploratory")
+        rep = sc.subset_report(5, b, dict(S1=True), T_C=T, T_S=T, calibrated=False,
+                               precise=dict(S1=True, S2=True))
+        self.assertTrue(all(v["status"] == "exploratory" for v in rep.values()))
+        rep = sc.subset_report(3, b, dict(S1=True, S2=True), T_C=T, T_S=T, calibrated=True,
+                               precise=dict(S1=True, S2=True))
+        self.assertEqual(rep["S1"]["status"], "larger gain in S")
+        rep = sc.subset_report(1, b, dict(S1=True, S2=True), T_C=T, T_S=T, calibrated=True,
+                               precise=dict(S1=True, S2=True))
+        self.assertEqual(rep["S1"]["status"], "exploratory")
+
+
 if __name__ == "__main__":
     unittest.main()

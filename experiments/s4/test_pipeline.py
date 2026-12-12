@@ -83,5 +83,28 @@ class VelocityBlock(unittest.TestCase):
         self.assertTrue(all(k in {str(x) for x in pl.PipelineConfig().scales} for k in got))
 
 
+class DeduplicationRank(unittest.TestCase):
+    """Dots finding 1: the stage-2 order uses the largest-magnitude eigenvalue."""
+
+    def cand(self, eig, shift=0.):
+        mask = np.zeros((10, 10, 10), dtype=bool)
+        mask[2:7, 2:7, 2 + int(shift):7 + int(shift)] = True
+        eig = np.asarray(eig, dtype=float)
+        return dict(axis_count=2, center=np.array([0., 0., shift]), axes=np.eye(3),
+                    halfwidths=np.ones(3), scale=.075, scales=[.075], mask=mask, eigenvalues=eig,
+                    strength=float(-eig[1]), rank_strength=float(np.max(np.abs(eig))))
+
+    def test_order_reverses(self):
+        # A: (-4, -1, 0): largest magnitude 4, weakest active 1.
+        # B: (-2, -2, 0): largest magnitude 2, weakest active 2.
+        a, b = self.cand([-4, -1, 0]), self.cand([-2, -2, 0], shift=1)
+        kept = pl.deduplicate([b, a], {}, pl.PipelineConfig())
+        self.assertEqual(len(kept), 1)
+        self.assertIs(kept[0], a)
+        # Under the old statistic (weakest active eigenvalue) B would have won.
+        old = sorted([a, b], key=lambda c: -c["strength"])
+        self.assertIs(old[0], b)
+
+
 if __name__ == "__main__":
     unittest.main()
