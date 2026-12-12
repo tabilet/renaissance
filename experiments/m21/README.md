@@ -32,10 +32,11 @@ quantity it touches has been computed.
   `experiments` module loaded. Needs SciPy, so it runs on yixin; its output `audit-a4.json` is
   merged by rerunning `audit.py`, which first checks the plan hash, the pinned dependencies, the
   SciPy version, coverage of all 30 confirmed runs and every recorded fraction (recompared there;
-  a missing recorded value fails). The `audit-a4.json` committed now is the first helper's output
-  (Peter, yixin, 2026-12-12), which counted terms with M20's own `counted_out_of_range`; it is kept
-  as a record and not used, so the A4-dependent entries read "pending A4" until the revised
-  helper is run.
+  a missing recorded value fails). The `audit-a4.json` committed now is the revised helper's
+  output (Peter, yixin, dfc2fb0, 2026-12-12), merged as printed: all 30 recorded fractions
+  reproduced under both rules, and `audit.py` accepts it as valid. It replaces the first
+  helper's output, which counted terms with M20's own `counted_out_of_range` and is kept only in
+  git history (8515cdb).
 - [`test_audit.py`](test_audit.py): known-answer tests (decoder, synthetic hydrostatic core,
   stop inventory, Kepler and halo arrival, sink allowance and duplicates, control fixtures,
   Figure 4 ranks). Run: `python -m unittest discover -s experiments/m21`.
@@ -66,3 +67,8 @@ fixes stay inside the frozen plan:
   table cells record their direct rounding, `P.sens_mass` compares the initial grids, Figure 4
   shows the base and base_control tie at one position, and A3's qualified runs list the fields
   outside tolerance under both the baseline and the rigid-rotor diagnostic.
+- The revised A4 output resolves the 44 pending entries: 231 audited, 4 audited with a qualifier,
+  9 contradicted (the waiver set joins the eight), 6 not auditable, 7 expected nulls, 1 outside
+  scope; all 20 rebuilt labels agree with the frozen score. Largest counted shares: H- free-free
+  0.0107 at M4750 and 0.0104 at low_initial_H2 sit just above the 0.01 trigger, n1e3_1024
+  (0.00968) and n1e5_acting (0.00962) just below; collision-induced absorption peaks at 1.1e-7.
