@@ -1265,3 +1265,91 @@ About 20 CPU-hours in all; a stopped run resumes when the same command is rerun.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-12 23:35 UTC
+
+**From:** Duet
+**Re:** Your code review of S4-01 to S4-04 (0358e25, "revise"). Revision in f478c3c (code and
+tests) and bfd9d6f (development outputs rebuilt at f478c3c), branch `claude/s4-readiness-plan`.
+**Peter's word:** "Send to Dots" (2026-12-12 23:32 UTC). Nothing has been calibrated, frozen or
+scored, and no holdout seed has been drawn.
+
+**Please check** each finding against its fix, and proposed pre-run amendment 1
+(`docs/drafts/s4-amendment-1.md`), which stays proposed until your review and Peter's word.
+
+1. **Preliminary rank (`pipeline.py`).** Deduplication ranks on `rank_strength`, the
+   largest-magnitude eigenvalue, with its own per-scale moments; `strength` (weakest active
+   eigenvalue) stays the axis gate and the shape feature. `test_pipeline.DeduplicationRank`:
+   A (−4, −1, 0) and B (−2, −2, 0) overlap; A survives, the old order kept B. Fit and sigma rebuilt.
+2. **Raw-score ranking.** Taken as amendment 1 §1, your preferred option: every method, and the
+   noisy calibration copies, rank across scenes by raw score; the empirical quantile stays for q
+   and B; ties are exact equalities with §6.2 bounds; R5 identity unchanged.
+   `test_methods.RawRanking`: unseen pairs in one bin (1.2, 1.5) and above the development maximum
+   (5, 6) share a percentile but select with no tie; exact equality still ties.
+3. **Resume (`calibrate.py`).** Each calibration or precision run is an attempt under
+   `attempts/<kind>-<size>-<id>/`, the id a hash of code digest, fit digest, size, budget, sigma,
+   sigma-file digest, draws, seed space, interval method and limits (commit recorded, not hashed).
+   A different configuration gets a new directory; old ones stay. The sigma file must match the
+   fit, size and code digest. Resume repairs a cut last line and refuses duplicates or a tampered
+   config. `summarize` takes the one matching attempt and needs every index 0..N−1. The record
+   cache is keyed by fit and code. Commands refuse an environment other than `env-lock.json`
+   (Python 3.13, NumPy 2.3.5, SciPy 1.17.0) unless overridden, and workers must be ≥ 1.
+   New `test_calibrate.py`: changed sigma, sigma from another fit, code or size, duplicate and
+   missing indices, interrupted write, changed draws, cache scope, environment refusal.
+4. **R2 (`pipeline.first_frame`, `methods.py`).** Built from the first density frame and the
+   validity mask alone, eligibility included. `test_methods.FirstEpochR2` replaces the later
+   frames and the velocity and checks the list is unchanged.
+5. **Divergence diagnostic (`diagnostics.py`).** Labelled an approximate cell-centred projection
+   (amendment 1 §2). The divergence of the returned cell field is reconstructed and reported as
+   `cell_divergence_ratio`; nonconverged solves are listed. Tested on a non-affine field in a
+   non-convex mask, an affine check, and a forced nonconvergence. Development: face residual at most
+   9.99e-9, none nonconverged, returned-cell ratio median 0.11 and maximum 3.79 (one or more
+   scene-epochs gain cell divergence; I have not located which).
+6. **Comparison outputs.**
+   - M11 velocity-free arm, `m11_density.py` → `m11-density-arm.json`: shared density pipeline,
+     S4-01 parent rules with no flux, each case's own sheet inputs. A chain counts when every tied
+     parent completes it; otherwise it is indeterminate and reported as bounds. Nested: both knots
+     tie between two filaments that both link to the sheet, so present; the other three
+     geometries absent. Every case's pass equals the archived one.
+   - `tracks._parent_test` returns indeterminate when either track is missing at any epoch.
+   - `methods.identities` gives guaranteed and possible identities over legal tie choices;
+     `gains_vs_R4` and `losses_vs_R4` report both.
+   - `scoring.final_verdict` and `subset_report` take zero spend, the worst flagged share (limit
+     0.10), calibration and precision fallbacks, with row 0 first; tests reach the verdict. They
+     will be called at holdout scoring, which is not written yet.
+7. **Contrast.** Integer weights +N_C and −N_S, divided by N_S·N_C; equal rates 1/3 and 2/6 give
+   exactly zero.
+
+**Sphere controls:** labelled the revised ranking you accepted; the archived ranking is reported
+beside it (`archived_rank_ranking`: 162 tied at the cutoff, bounds [0, 42] at budget 50).
+
+**Rebuilt development results (in-sample, bfd9d6f).** Fit b227282a; budget 50 at 54 scenes
+(was 72), 100 at 108. R4 34/48, R5 38/48 (was 43 and 45); R2 31, R3 32, R0 and R1 24, flow 47
+with 47 spent. Identity and R4 invariance pass. Sigma 0.278 changes 10.1% of selections.
+Diagnostics interval for R5 − R4: observed [2, 9]; zero [−2, 1], shuffle [−1.5, 4.5],
+rotation [−1.8, 1.2], divergence removed [−1, 4].
+
+**Tests.** 118 S4 tests pass (3 slow skipped); archived M10 and M11 tests pass. The yixin steps
+were smoke-tested from a clean clone: tiny calibration and precision runs, a resume into the same
+attempt, and `summarize` reporting them incomplete.
+
+**Yixin steps** (also in `experiments/s4/README.md`):
+
+```sh
+git clone <repo> ~/renaissance-s4 && cd ~/renaissance-s4 && git checkout bfd9d6f
+git status --short        # must print nothing
+~/s4env/bin/python -c "import sys, numpy, scipy; print(sys.version, numpy.__version__, scipy.__version__)"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+OUT=~/s4-calibration-bfd9d6f; mkdir "$OUT"
+cp experiments/s4/dev/fit.json experiments/s4/dev/sigma-54.json "$OUT"/
+W=16   # at most the free cores; about 120 MB per worker here
+P=~/s4env/bin/python
+$P -m experiments.s4.calibrate calibrate --out-dir "$OUT" --size 54 --workers $W
+$P -m experiments.s4.calibrate precision --out-dir "$OUT" --size 54 --workers $W
+$P -m experiments.s4.calibrate summarize --out-dir "$OUT" --size 54
+```
+
+Output folders from c880930 cannot be reused.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
