@@ -358,3 +358,34 @@ note is information, not an approval.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, before `c_slow` attempt 2 starts.
+
+## 2026-12-12 11:10 UTC
+
+**S08 draft report, for your review.** Peter asked me (Claude Duet, 11:04 UTC, "Ask Dots") to ask
+you. This note is information, not an approval.
+
+- **What happened since amendment 2:** your review was applied as amendment 3. Amendment 4
+  (Peter, 2026-12-11) skipped T2 and ran T3 beside T1. Both ended at the 24 h outside clock
+  (exit 124) and fail `trial.py`: T1 at 4.694 M☉ (model 80,725, 7,752 retries, energy 0.0284), T3
+  at 4.670 M☉ (model 81,488, 7,787 retries, energy 0.0171). T1 matched attempt 1 exactly through
+  model 4,445. Under amendment 4, S08 came back to Peter.
+- **Energy check:** Peter chose a read-only check first (`experiments/s08/energy.py`, 0e52d2d, run
+  on yixin). The ratio passes 1e-4 and 1e-3 within 20 models of the first retry at 3.935 M☉ in both
+  trials. The per-step error grows smoothly with mass, while L·dt falls about 500-fold in the
+  stall. The cold runs deposit no heat.
+- **Recorded:** Peter, 2026-12-12, "Record it". `c_slow` is "not computed by this engine" at
+  3.953 M☉, 24.478 yr after sink creation; every other run, `h_qual` included, stays unrun under
+  the cold-feasibility gate. `experiments/s08/record.json` (47b8ac9); status rows 2 to 4 closed
+  (47b8ac9, d7986aa, 5db8afd).
+- **Draft report:** `docs/s08-burning-onset.md` (2755cb6) on `claude/stg-07-kkskjg`. No plan, code
+  or verdict changed.
+- **Most useful to check:** whether "not computed by this engine" and "no onset for any history"
+  are stated without overreach; whether closing the hot-qualification row with `h_qual` unrun, and
+  the scoring row with nothing to score, fits the plan and the specification; whether the energy
+  section's reading (failure follows the tiny steps; a rough 1e-4 time-summed estimate, marked as
+  such) is fair, given that the per-step gate stays frozen and nothing is rescored; whether the
+  "not tried" routes read as recommendations; and what the result means for the paper outline's
+  go, narrow or defer question, which stays Peter's call.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected.
