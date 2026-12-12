@@ -1,0 +1,1609 @@
+{
+ "scope": "M11 velocity-free arm (plan \u00a74.2): chain from the density-only detection, sheet e-fold recomputed per case. The archived fixed-threshold check is unchanged.",
+ "readouts": {
+  "nested": {
+   "scene_kind": "nested",
+   "scene_seed": 7100,
+   "arm": "density-only (S4 shared pipeline, no flux)",
+   "ranks": [
+    1,
+    2,
+    2,
+    3,
+    3
+   ],
+   "chains": [
+    [
+     0,
+     [
+      1,
+      2
+     ],
+     3
+    ],
+    [
+     0,
+     [
+      1,
+      2
+     ],
+     4
+    ]
+   ],
+   "chain_state": "present",
+   "link_states": {
+    "0": "none",
+    "1": "linked",
+    "2": "linked",
+    "3": "ambiguous",
+    "4": "ambiguous"
+   },
+   "parent_edges": [],
+   "tracks": {
+    "eligible": 5,
+    "all": 5
+   }
+  },
+  "independent_knot": {
+   "scene_kind": "knot",
+   "scene_seed": 7106,
+   "arm": "density-only (S4 shared pipeline, no flux)",
+   "ranks": [
+    3
+   ],
+   "chains": [],
+   "chain_state": "absent",
+   "link_states": {
+    "0": "none"
+   },
+   "parent_edges": [],
+   "tracks": {
+    "eligible": 1,
+    "all": 1
+   }
+  },
+  "sheet_only": {
+   "scene_kind": "sheet_only",
+   "scene_seed": 7101,
+   "arm": "density-only (S4 shared pipeline, no flux)",
+   "ranks": [
+    1,
+    1
+   ],
+   "chains": [],
+   "chain_state": "absent",
+   "link_states": {
+    "0": "none",
+    "1": "none"
+   },
+   "parent_edges": [],
+   "tracks": {
+    "eligible": 2,
+    "all": 2
+   }
+  },
+  "disconnected_tracks": {
+   "scene_kind": "disconnected_crossing",
+   "scene_seed": 7102,
+   "arm": "density-only (S4 shared pipeline, no flux)",
+   "ranks": [
+    1,
+    2,
+    2,
+    2,
+    2
+   ],
+   "chains": [],
+   "chain_state": "absent",
+   "link_states": {
+    "0": "none",
+    "1": "indeterminate",
+    "2": "linked",
+    "3": "none",
+    "4": "none"
+   },
+   "parent_edges": [],
+   "tracks": {
+    "eligible": 5,
+    "all": 5
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "nested-50k-retained/nominal",
+   "geometry": "nested",
+   "archived_score": 1.2287812115986056,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.2287812115986056,
+   "density_bounds": [
+    1.2287812115986056,
+    1.2287812115986056
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-50k-short_hold/nominal",
+   "geometry": "nested",
+   "archived_score": 1.2287812115986056,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.2287812115986056,
+   "density_bounds": [
+    1.2287812115986056,
+    1.2287812115986056
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-50k-hot_or_supported/nominal",
+   "geometry": "nested",
+   "archived_score": 1.2287812115986056,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.2287812115986056,
+   "density_bounds": [
+    1.2287812115986056,
+    1.2287812115986056
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-100k-retained/nominal",
+   "geometry": "nested",
+   "archived_score": 2.4690229158408075,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 2.4690229158408075,
+   "density_bounds": [
+    2.4690229158408075,
+    2.4690229158408075
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-100k-short_hold/nominal",
+   "geometry": "nested",
+   "archived_score": 2.4690229158408075,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 2.4690229158408075,
+   "density_bounds": [
+    2.4690229158408075,
+    2.4690229158408075
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-100k-hot_or_supported/nominal",
+   "geometry": "nested",
+   "archived_score": 2.4690229158408075,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 2.4690229158408075,
+   "density_bounds": [
+    2.4690229158408075,
+    2.4690229158408075
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-200k-retained/nominal",
+   "geometry": "nested",
+   "archived_score": 3.9074820466491786,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 3.9074820466491786,
+   "density_bounds": [
+    3.9074820466491786,
+    3.9074820466491786
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-200k-short_hold/nominal",
+   "geometry": "nested",
+   "archived_score": 3.9074820466491786,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 3.9074820466491786,
+   "density_bounds": [
+    3.9074820466491786,
+    3.9074820466491786
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-200k-hot_or_supported/nominal",
+   "geometry": "nested",
+   "archived_score": 3.9074820466491786,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 3.9074820466491786,
+   "density_bounds": [
+    3.9074820466491786,
+    3.9074820466491786
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "independent_knot-50k-retained/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-50k-short_hold/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-50k-hot_or_supported/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-100k-retained/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-100k-short_hold/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-100k-hot_or_supported/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-200k-retained/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-200k-short_hold/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-200k-hot_or_supported/nominal",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-50k-retained/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-50k-short_hold/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-50k-hot_or_supported/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-100k-retained/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-100k-short_hold/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-100k-hot_or_supported/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-retained/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-short_hold/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-hot_or_supported/nominal",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-50k-retained/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-50k-short_hold/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-50k-hot_or_supported/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-100k-retained/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-100k-short_hold/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-100k-hot_or_supported/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-200k-retained/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-200k-short_hold/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-200k-hot_or_supported/nominal",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "nested-50k-retained/thicker_shorter_sheet",
+   "geometry": "nested",
+   "archived_score": 0.3164458672234881,
+   "archived_pass": false,
+   "density_chain": "present",
+   "density_score": 0.3164458672234881,
+   "density_bounds": [
+    0.3164458672234881,
+    0.3164458672234881
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "nested-50k-retained/larger_aperture_same_mass",
+   "geometry": "nested",
+   "archived_score": 1.2287812115986056,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.2287812115986056,
+   "density_bounds": [
+    1.2287812115986056,
+    1.2287812115986056
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-50k-retained/reduced_early_molecules",
+   "geometry": "nested",
+   "archived_score": 1.2287812115986056,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.2287812115986056,
+   "density_bounds": [
+    1.2287812115986056,
+    1.2287812115986056
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-100k-retained/thicker_shorter_sheet",
+   "geometry": "nested",
+   "archived_score": 1.0833403332371836,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.0833403332371836,
+   "density_bounds": [
+    1.0833403332371836,
+    1.0833403332371836
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-100k-retained/larger_aperture_same_mass",
+   "geometry": "nested",
+   "archived_score": 2.4690229158408075,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 2.4690229158408075,
+   "density_bounds": [
+    2.4690229158408075,
+    2.4690229158408075
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-100k-retained/reduced_early_molecules",
+   "geometry": "nested",
+   "archived_score": 2.4690229158408075,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 2.4690229158408075,
+   "density_bounds": [
+    2.4690229158408075,
+    2.4690229158408075
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-200k-retained/thicker_shorter_sheet",
+   "geometry": "nested",
+   "archived_score": 1.8222521392742843,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 1.8222521392742843,
+   "density_bounds": [
+    1.8222521392742843,
+    1.8222521392742843
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-200k-retained/larger_aperture_same_mass",
+   "geometry": "nested",
+   "archived_score": 3.9074820466491786,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 3.9074820466491786,
+   "density_bounds": [
+    3.9074820466491786,
+    3.9074820466491786
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "nested-200k-retained/reduced_early_molecules",
+   "geometry": "nested",
+   "archived_score": 3.9074820466491786,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 3.9074820466491786,
+   "density_bounds": [
+    3.9074820466491786,
+    3.9074820466491786
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "independent_knot-50k-retained/thicker_shorter_sheet",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-50k-retained/larger_aperture_same_mass",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-50k-retained/reduced_early_molecules",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-100k-retained/thicker_shorter_sheet",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-100k-retained/larger_aperture_same_mass",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-100k-retained/reduced_early_molecules",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-200k-retained/thicker_shorter_sheet",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-200k-retained/larger_aperture_same_mass",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "independent_knot-200k-retained/reduced_early_molecules",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-50k-retained/thicker_shorter_sheet",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-50k-retained/larger_aperture_same_mass",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-50k-retained/reduced_early_molecules",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-100k-retained/thicker_shorter_sheet",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-100k-retained/larger_aperture_same_mass",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-100k-retained/reduced_early_molecules",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-retained/thicker_shorter_sheet",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-retained/larger_aperture_same_mass",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-retained/reduced_early_molecules",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-50k-retained/thicker_shorter_sheet",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-50k-retained/larger_aperture_same_mass",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-50k-retained/reduced_early_molecules",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-100k-retained/thicker_shorter_sheet",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-100k-retained/larger_aperture_same_mass",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-100k-retained/reduced_early_molecules",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-200k-retained/thicker_shorter_sheet",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-200k-retained/larger_aperture_same_mass",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "disconnected_tracks-200k-retained/reduced_early_molecules",
+   "geometry": "disconnected_tracks",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "nested-100k-retained/missing_identity",
+   "geometry": "nested",
+   "archived_score": 2.4690229158408075,
+   "archived_pass": true,
+   "density_chain": "present",
+   "density_score": 2.4690229158408075,
+   "density_bounds": [
+    2.4690229158408075,
+    2.4690229158408075
+   ],
+   "density_pass": true
+  },
+  {
+   "id": "independent_knot-100k-retained/missing_coverage",
+   "geometry": "independent_knot",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  },
+  {
+   "id": "sheet_only-200k-retained/retention_loss",
+   "geometry": "sheet_only",
+   "archived_score": 0.0,
+   "archived_pass": false,
+   "density_chain": "absent",
+   "density_score": 0.0,
+   "density_bounds": [
+    0.0,
+    0.0
+   ],
+   "density_pass": false
+  }
+ ],
+ "budget": {
+  "scope": "Revised M11 budget comparison (S4-04) on the archived case records.",
+  "ranking": "early fields only; outcomes joined after selection; no secondary tie key",
+  "ties": "bounds and the exact hypergeometric distribution under a uniform choice of tied cases; no single rank is reported when a tie crosses the cutoff",
+  "nominal": {
+   "fixed_thresholds": {
+    "nested": {
+     "selected": 9,
+     "qualified_cores": 3
+    },
+    "spherical": {
+     "selected": 24,
+     "qualified_cores": 8
+    },
+    "overlap_qualified_cores": {
+     "both": 2,
+     "nested_only": 1,
+     "spherical_only": 6,
+     "union": 9
+    },
+    "qualified_cores_in_support": 12
+   },
+   "equal_budget": {
+    "budget": 24,
+    "budget_origin": "spherical M/M_J >= 1 selection count",
+    "methods": {
+     "nested": {
+      "selected_fixed": 9,
+      "tied_at_cutoff": 27,
+      "free_slots": 15,
+      "qualified_cores_bounds": [
+       3,
+       12
+      ],
+      "distribution": {
+       "3": "4/85215",
+       "4": "9/5681",
+       "5": "504/28405",
+       "6": "196/2185",
+       "7": "504/2185",
+       "8": "693/2185",
+       "9": "308/1311",
+       "10": "198/2185",
+       "11": "36/2185",
+       "12": "7/6555"
+      },
+      "mean": "8",
+      "single_rank_reported": false
+     },
+     "spherical": {
+      "selected_fixed": 24,
+      "tied_at_cutoff": 0,
+      "free_slots": 0,
+      "qualified_cores_bounds": [
+       8,
+       8
+      ],
+      "distribution": {
+       "8": "1"
+      }
+     }
+    },
+    "net_cores_nested_minus_spherical": {
+     "bounds": [
+      -5,
+      4
+     ],
+     "distribution": {
+      "-5": "4/85215",
+      "-4": "9/5681",
+      "-3": "504/28405",
+      "-2": "196/2185",
+      "-1": "504/2185",
+      "0": "693/2185",
+      "1": "308/1311",
+      "2": "198/2185",
+      "3": "36/2185",
+      "4": "7/6555"
+     }
+    }
+   }
+  },
+  "by_variant": {
+   "larger_aperture_same_mass": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 3,
+      "qualified_cores": 3
+     },
+     "spherical": {
+      "selected": 4,
+      "qualified_cores": 4
+     },
+     "overlap_qualified_cores": {
+      "both": 1,
+      "nested_only": 2,
+      "spherical_only": 3,
+      "union": 6
+     },
+     "qualified_cores_in_support": 12
+    },
+    "equal_budget": {
+     "budget": 4,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 3,
+       "tied_at_cutoff": 9,
+       "free_slots": 1,
+       "qualified_cores_bounds": [
+        4,
+        4
+       ],
+       "distribution": {
+        "4": "1"
+       },
+       "mean": "4",
+       "single_rank_reported": false
+      },
+      "spherical": {
+       "selected_fixed": 4,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        4,
+        4
+       ],
+       "distribution": {
+        "4": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       0,
+       0
+      ],
+      "distribution": {
+       "0": "1"
+      }
+     }
+    }
+   },
+   "missing_coverage": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 0,
+      "qualified_cores": 0
+     },
+     "spherical": {
+      "selected": 1,
+      "qualified_cores": 0
+     },
+     "overlap_qualified_cores": {
+      "both": 0,
+      "nested_only": 0,
+      "spherical_only": 0,
+      "union": 0
+     },
+     "qualified_cores_in_support": 0
+    },
+    "equal_budget": {
+     "budget": 1,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 1,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        0,
+        0
+       ],
+       "distribution": {
+        "0": "1"
+       }
+      },
+      "spherical": {
+       "selected_fixed": 1,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        0,
+        0
+       ],
+       "distribution": {
+        "0": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       0,
+       0
+      ],
+      "distribution": {
+       "0": "1"
+      }
+     }
+    }
+   },
+   "missing_identity": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 1,
+      "qualified_cores": 0
+     },
+     "spherical": {
+      "selected": 1,
+      "qualified_cores": 0
+     },
+     "overlap_qualified_cores": {
+      "both": 0,
+      "nested_only": 0,
+      "spherical_only": 0,
+      "union": 0
+     },
+     "qualified_cores_in_support": 0
+    },
+    "equal_budget": {
+     "budget": 1,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 1,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        0,
+        0
+       ],
+       "distribution": {
+        "0": "1"
+       }
+      },
+      "spherical": {
+       "selected_fixed": 1,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        0,
+        0
+       ],
+       "distribution": {
+        "0": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       0,
+       0
+      ],
+      "distribution": {
+       "0": "1"
+      }
+     }
+    }
+   },
+   "nominal": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 9,
+      "qualified_cores": 3
+     },
+     "spherical": {
+      "selected": 24,
+      "qualified_cores": 8
+     },
+     "overlap_qualified_cores": {
+      "both": 2,
+      "nested_only": 1,
+      "spherical_only": 6,
+      "union": 9
+     },
+     "qualified_cores_in_support": 12
+    },
+    "equal_budget": {
+     "budget": 24,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 9,
+       "tied_at_cutoff": 27,
+       "free_slots": 15,
+       "qualified_cores_bounds": [
+        3,
+        12
+       ],
+       "distribution": {
+        "3": "4/85215",
+        "4": "9/5681",
+        "5": "504/28405",
+        "6": "196/2185",
+        "7": "504/2185",
+        "8": "693/2185",
+        "9": "308/1311",
+        "10": "198/2185",
+        "11": "36/2185",
+        "12": "7/6555"
+       },
+       "mean": "8",
+       "single_rank_reported": false
+      },
+      "spherical": {
+       "selected_fixed": 24,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        8,
+        8
+       ],
+       "distribution": {
+        "8": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       -5,
+       4
+      ],
+      "distribution": {
+       "-5": "4/85215",
+       "-4": "9/5681",
+       "-3": "504/28405",
+       "-2": "196/2185",
+       "-1": "504/2185",
+       "0": "693/2185",
+       "1": "308/1311",
+       "2": "198/2185",
+       "3": "36/2185",
+       "4": "7/6555"
+      }
+     }
+    }
+   },
+   "reduced_early_molecules": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 3,
+      "qualified_cores": 3
+     },
+     "spherical": {
+      "selected": 8,
+      "qualified_cores": 8
+     },
+     "overlap_qualified_cores": {
+      "both": 2,
+      "nested_only": 1,
+      "spherical_only": 6,
+      "union": 9
+     },
+     "qualified_cores_in_support": 12
+    },
+    "equal_budget": {
+     "budget": 8,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 3,
+       "tied_at_cutoff": 9,
+       "free_slots": 5,
+       "qualified_cores_bounds": [
+        8,
+        8
+       ],
+       "distribution": {
+        "8": "1"
+       },
+       "mean": "8",
+       "single_rank_reported": false
+      },
+      "spherical": {
+       "selected_fixed": 8,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        8,
+        8
+       ],
+       "distribution": {
+        "8": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       0,
+       0
+      ],
+      "distribution": {
+       "0": "1"
+      }
+     }
+    }
+   },
+   "retention_loss": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 0,
+      "qualified_cores": 0
+     },
+     "spherical": {
+      "selected": 1,
+      "qualified_cores": 0
+     },
+     "overlap_qualified_cores": {
+      "both": 0,
+      "nested_only": 0,
+      "spherical_only": 0,
+      "union": 0
+     },
+     "qualified_cores_in_support": 0
+    },
+    "equal_budget": {
+     "budget": 1,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 1,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        0,
+        0
+       ],
+       "distribution": {
+        "0": "1"
+       }
+      },
+      "spherical": {
+       "selected_fixed": 1,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        0,
+        0
+       ],
+       "distribution": {
+        "0": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       0,
+       0
+      ],
+      "distribution": {
+       "0": "1"
+      }
+     }
+    }
+   },
+   "thicker_shorter_sheet": {
+    "fixed_thresholds": {
+     "nested": {
+      "selected": 2,
+      "qualified_cores": 2
+     },
+     "spherical": {
+      "selected": 8,
+      "qualified_cores": 8
+     },
+     "overlap_qualified_cores": {
+      "both": 2,
+      "nested_only": 0,
+      "spherical_only": 6,
+      "union": 8
+     },
+     "qualified_cores_in_support": 12
+    },
+    "equal_budget": {
+     "budget": 8,
+     "budget_origin": "spherical M/M_J >= 1 selection count",
+     "methods": {
+      "nested": {
+       "selected_fixed": 3,
+       "tied_at_cutoff": 9,
+       "free_slots": 5,
+       "qualified_cores_bounds": [
+        8,
+        8
+       ],
+       "distribution": {
+        "8": "1"
+       },
+       "mean": "8",
+       "single_rank_reported": false
+      },
+      "spherical": {
+       "selected_fixed": 8,
+       "tied_at_cutoff": 0,
+       "free_slots": 0,
+       "qualified_cores_bounds": [
+        8,
+        8
+       ],
+       "distribution": {
+        "8": "1"
+       }
+      }
+     },
+     "net_cores_nested_minus_spherical": {
+      "bounds": [
+       0,
+       0
+      ],
+      "distribution": {
+       "0": "1"
+      }
+     }
+    }
+   }
+  }
+ },
+ "changed": [],
+ "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+ "archive_sha256": "cb1fc940ee0c46e118740851e262047b9889170114b738848c80ddb2c91b6f0a"
+}

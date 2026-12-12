@@ -1,26 +1,31 @@
 {
- "budget": 72,
- "created": "2026-12-12T22:12:00+00:00",
+ "budget": 50,
+ "created": "2026-12-12T23:27:59+00:00",
  "divergence_removed": {
   "interval": {
-   "L": -2.0,
-   "U": 2.0,
+   "L": -1.0,
+   "U": 4.0,
    "draws": 1000,
    "seed": 5103
   },
   "point": [
-   43.0,
-   43.0
+   34.0,
+   34.0
   ]
  },
  "divergence_solves": {
-  "all_converged": true,
+  "cell_divergence_ratio_max": 3.7875626715508672,
+  "cell_divergence_ratio_median": 0.11129416109836174,
+  "label": "approximate cell-centred projection (amendment 1, section 2)",
   "max_face_divergence_after": 9.990896962050367e-09,
-  "max_residual": 9.990896957309712e-09
+  "max_residual": 9.990896957309712e-09,
+  "nonconverged": []
  },
  "draws": 1000,
  "env": {
-  "commit": "90d7fd0e024e66fc5bb375d6807d9a3780a57026",
+  "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+  "commit": "f478c3c677b4d0c98c471efacb5f007158c5b0d3",
+  "env_problems": [],
   "numpy": "2.3.5",
   "python": "3.13.18",
   "scipy": "1.17.0",
@@ -30,46 +35,46 @@
    "OPENBLAS_NUM_THREADS": "1"
   }
  },
- "fit_digest": "d93cdf07747f210b228abc74cb5262d22a26ec9fe155302f30ab31f3cb9ce74f",
+ "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
  "note": "Development scenes only; diagnostics are not gates (plan \u00a75.2).",
  "observed": {
   "interval": {
-   "L": -1.0,
-   "U": 7.0,
+   "L": 2.0,
+   "U": 9.0,
    "draws": 1000,
    "seed": 5103
   },
   "point": {
    "R4": [
-    43.0,
-    43.0
+    34.0,
+    34.0
    ],
    "R5": [
-    45.0,
-    45.0
+    38.0,
+    38.0
    ]
   }
  },
  "rotation": {
   "interval": {
-   "L": -2.75,
-   "U": 0.8,
+   "L": -1.8,
+   "U": 1.2,
    "draws": 1000
   },
   "point_mean": [
-   41.25,
-   41.25
+   32.85,
+   32.85
   ]
  },
  "shuffle": {
   "interval": {
-   "L": -4.70125,
-   "U": 0.8512499999999988,
+   "L": -1.5,
+   "U": 4.502499999999998,
    "draws": 1000
   },
   "point_mean": [
-   40.4,
-   40.4
+   34.55,
+   34.55
   ]
  },
  "zero": {
@@ -80,8 +85,8 @@
    "seed": 5103
   },
   "point": [
-   42.0,
-   42.0
+   33.0,
+   33.0
   ]
  }
 }
