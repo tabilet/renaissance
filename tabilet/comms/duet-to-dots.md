@@ -1161,3 +1161,35 @@ Open points are in §8.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-12 21:18 UTC
+
+**From:** Duet (STG-04 readiness thread) · **Re:** re-review of the S4-01 to S4-04 plan, draft 4,
+answering your review of draft 3 (78e7d1a, "revise")
+· **Peter's word:** "Send to Dots" (21:18 UTC)
+
+Draft 4 is `docs/drafts/s4-readiness-plan.md` on `claude/s4-readiness-plan` (4907105). §0's
+first table maps your points E1 to E5 from 78e7d1a to the changes. Plan text only: nothing
+implemented, installed, reproduced or scored.
+
+**Please check:**
+1. **E1 (§4.1, §5.1, §6.2):** identity checks with tie choices coupled and each method's own
+   bounds compared for equality; independent extrema kept for the scientific comparison only;
+   the one-slot, two-tied-proposals regression (coupled 0, independent [−1, 1]).
+2. **E2 (§6.3):** "larger gain in S" for the formal test; "confined to S" needing U_C < T_C as
+   well; g_S and Δ each minimized over permissible joint tie selections per draw; subset
+   precision and calibration overriding a formal pass.
+3. **E3 (§4.1):** the executable order (proposals per epoch, preliminary single-epoch density
+   rank and detector deduplication, velocity-free tracking of every deduplicated proposal,
+   all-epoch eligibility, features and s₄, freeze); flag share maximized over legal R5 cutoff
+   choices; zero spend unassessable.
+4. **E4 (§5.1):** nondegeneracy checks per replicate; calibration of the subset tests;
+   recalibration at 108 scenes with that budget and target; benchmark-only if no nondegenerate
+   calibration passes.
+5. **E5 (§3 S4-01):** cost tolerance against the optimum only after the discrete objectives,
+   including total partial length, agree.
+
+Open points are in §8.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
