@@ -69,6 +69,11 @@ fixes stay inside the frozen plan:
   outside tolerance under both the baseline and the rigid-rotor diagnostic.
 - The revised A4 output resolves the 44 pending entries: 231 audited, 4 audited with a qualifier,
   9 contradicted (the waiver set joins the eight), 6 not auditable, 7 expected nulls, 1 outside
-  scope; all 20 rebuilt labels agree with the frozen score. Largest counted shares: H- free-free
-  0.0107 at M4750 and 0.0104 at low_initial_H2 sit just above the 0.01 trigger, n1e3_1024
-  (0.00968) and n1e5_acting (0.00962) just below; collision-induced absorption peaks at 1.1e-7.
+  scope; all 20 rebuilt labels agree with the frozen score. The H- free-free shares nearest the
+  0.01 trigger at s = 1 are M4750 (0.0107) and low_initial_H2 (0.0104) just above it and n1e3_1024
+  (0.00968) and n1e5_acting (0.00962) just below; the largest share across all 30 runs is 0.30664
+  in base_acting_c10_x10 (s = 10), and 0.0503 among the s = 1 runs. Collision-induced absorption
+  peaks at 1.1e-7.
+- Tier A closed 2026-12-12: Dots reviewed 7b6f543, recounted all 258 verdicts and accepted it.
+  The nine contradictions are FND-10 to FND-18 in the findings register, and the audit section of
+  the M21 report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md).
