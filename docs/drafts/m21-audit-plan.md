@@ -1,10 +1,10 @@
 # M21: independent audit of M20's map (draft plan)
 
-Draft 2, 2026-12-12. Answers all seven findings of Dots' review of draft 1 (0cb4a69); the
-"Changes from draft 1" section maps each finding to the change. Nothing here is frozen, recorded or
-run; M21's status rows are unchanged. Once approved, the rules below go into M21's frozen plan
-(`experiments/m21/plan.json`) and its claim list (`experiments/m21/claims.json`) before any audit
-value is computed.
+Draft 3, 2026-12-12. Answers Dots' second review (045736c), six findings; draft 2 answered the
+seven findings on draft 1 (0cb4a69). "Changes from draft 2" at the end maps each finding. Nothing
+here is frozen, recorded or run; M21's status rows are unchanged. Once approved, the rules below go
+into M21's frozen plan (`experiments/m21/plan.json`) together with its claim list
+(`experiments/m21/claims.json`) before any audit value is computed.
 
 ## Why
 
@@ -17,7 +17,8 @@ before relying on M20's labels. Dots' S08 closure review (c81923f) puts this aud
 ## Denominators
 
 Kept separate everywhere: 20 grid entries; 19 seeded grid entries; 32 runs; 30 inflow phases
-across those runs (every run that reached confirmed support).
+across those runs (every run that reached confirmed support); 12 convergence runs (4 points at
+N = 1,024, 2,048 and 3,072: 11 seeded plus the censored `base_acting_1024`).
 
 ## Claims and what the audit can say about each
 
@@ -29,46 +30,57 @@ Each claim is split into components. Each component gets one verdict (rules unde
 | C1b | Support held without interruption for one sound crossing, and the recorded confirmation was the first | per-step data (not saved) | **not auditable from saved data**; only Tier B could, and only for a replayed case |
 | C2 | Seed mass 0.00883 to 0.06526 Msun (7.39-fold), radius 1.5 to 2.4e11 cm | seed state at the tracker's index | inherits C1a's condition |
 | C3 | Sink mass at 1,000 yr 95.38 to 36,308 Msun (381-fold) | inflow history | audited or not |
-| C4a | One shell remained outside the sink at the end of all 19 seeded entries (and of all 30 inflow phases), moving inward in 18 and outward in 1 | final state, k-change rows | audited or not |
+| C4a | For the 19 seeded grid entries: one shell remained outside the sink at the end of each, moving inward in 18 and outward in 1. The 30 inflow phases are tabulated separately. Zero velocity counts as stationary, a third class | final state, k-change rows | audited or not |
 | C4b | Recorded termination 19 kyr to 4.7 Myr after sink creation; 98.8 to 99.0% of the gas in the sink | inflow history, final state | audited or not |
-| C4c | Whether each remaining shell is bound, under M20's definition and under named alternatives | final state | audited, or assumption-sensitive |
+| C4c | Whether each remaining shell is bound, under M20's definition (baseline) and under three prescribed sensitivities | final state | audited, or audited with a qualifier |
 | C5a | 9 of 19 seeds are waiver-dependent: M19-rule limited fraction > 0.1 and M20-rule fraction <= 0.1 | seed state, rules | inherits C1a's condition; shares the opacity fits |
 | C5b | The frozen scaling test passes: s = 0 and s = 10 seed mass and radius each within 10% of s = 1, at `n1e5` and `base_acting_c10` | 6 runs | audited or not |
-| C5c | "Unchanged" (the report's word for C5b's result) | 6 runs | a separate equality test with its own floor |
-| C6 | N = 3,072 vs 2,048 seed mass and radius within 20% at 4 points (largest 5.1%); N = 1,024 values as recorded; `base_acting_1024` censored; early inflow outside 20% at 3 of 4 at 10 yr; 1,000-yr masses within 10% at all 4 | 11 runs | audited or not |
-| C7 | `base_control` equals `base` | 2 runs | audited or not, on a stated field set and row coverage |
-| C8 | Figure 4 rate ranks | inflow histories | ranks with intervals, under the frozen definition below |
-| C9 | The outline's named comparisons (a deeper halo or a cooler, sparser M13 cloud gives a lighter, cooler seed; the halo slows early inflow at the baseline) and the `base_control` duplication | map | audited or not |
+| C5c | The report's stronger wording: seed mass unchanged (same tracked shell index on the same initial grid, so equal tracked mass, tested exactly), and radius shifted by less than 6e-6 relative (tested as that strict bound) | 6 runs | two separate components, each audited or not |
+| C6 | Over the 12 convergence runs: primary check, N = 3,072 vs 2,048 seed mass and radius within 20% at 4 points (largest 5.1%), early inflow outside 20% at 3 of 4 at 10 yr, 1,000-yr masses within 10% at all 4; separately, the N = 1,024 values as recorded, and `base_acting_1024` censored | 12 runs | audited or not, primary and N = 1,024 parts apart |
+| C7 | `base_control` equals `base` | 2 runs | audited or not, on the field set and row rule in A9 |
+| C8 | Figure 4 rate ranks | inflow histories | interpolated rates with rank intervals, under the definition below |
+| C9 | The outline's named comparisons (a deeper halo or a cooler, sparser M13 cloud gives a lighter, cooler seed; the halo slows early inflow at the baseline) and the `base_control` duplication, each with its run pairs and comparison times listed in `claims.json` | map | audited or not |
 
 Until Tier B is done, the paper's wording for C1 is "M20 recorded 19 confirmations under its
-support rule", followed by what the checks cover.
+support rule", followed by what the checks cover. The qualifier stays wherever the tracker chose
+the measured object (C2, C5a and A3).
 
 ## Independence contract
 
 - `experiments/m21/audit.py` imports nothing from `experiments/` except one disclosed exception
-  (next bullet). It reads `.npz` with NumPy and `.json` with the standard library.
-- **Exception, A4 only:** the opacity fits. `experiments/m20/opacity.py` imports
-  `experiments.m17` (`eos`, `opacity`, `vec`) and `experiments.m19` (`eos`, `opacity`). A4 calls
-  those fits through a separate module, `audit_opacity.py`, which records the SHA-256 of each
-  imported file and refuses to run if any differs from commit 4a12f2b5. A4 therefore audits the
+  (next bullet). It reads `.npz` with NumPy and `.json` with the standard library. A3 does not use
+  the A4 helper.
+- **Exception, A4 only:** the opacity fits, through a separate module `audit_opacity.py`. Its
+  recorded dependency set is every module the fits execute, including the lazy imports:
+  `experiments/m20/opacity.py`, `experiments/m19/{opacity,eos,vec}.py`,
+  `experiments/m17/{opacity,eos,vec}.py` and `experiments/m14/thermo.py`. It records the SHA-256
+  of each, refuses to run if any differs from commit 4a12f2b5, and after the run checks
+  `sys.modules` so an unlisted `experiments` module that was imported is a failure. A4 audits the
   bookkeeping (which shells, which terms, which weights, which threshold), conditional on the fits
-  and the saved states. It cannot validate the fits.
-- **Tracker pickle:** decoded by a data-only unpickler that maps every `experiments.*` class to an
-  inert record and refuses any other non-builtin class. The decoded object must match a fixed
-  schema (`c`, `tracked`, `edges`, `window`, `continuous`, `start`, `old`, `first_confirmed`, with
-  the `first_confirmed` keys listed in the plan); anything else is a failure.
+  and the saved states; it cannot validate the fits. These modules import SciPy, so A4 needs SciPy
+  1.18.1 (the version `tech-stack.md` pins). Installing it here needs Peter's yes; otherwise A4
+  runs on yixin, whose venv has it.
+- **Tracker pickle:** decoded by a data-only unpickler. A scan of the 32 committed pickles' class
+  references only (no values read) shows exactly two project classes,
+  `experiments.m17.collapse.SupportTracker` and `experiments.m14.spatial.Config`, and builtin
+  containers and scalars. The decoder maps those two to inert records, refuses any other class
+  explicitly, and checks a fixed schema (`c`, `tracked`, `edges`, `window`, `continuous`, `start`,
+  `old`, `first_confirmed`, with the `first_confirmed` keys listed in the plan). Tests: a valid inert
+  record decodes; a pickle naming another class is refused.
 - No check can detect an error in the time integration that produced the saved states, or recompute
   the energy ledger at unsaved steps. The report says so.
 
 ## Tier A: read-only checks on the committed artifacts
 
-All 32 runs are in `experiments/m20/sweep-runs/` (222 files under `SHA256SUMS`). Tier A runs here
-in the cloud, without SciPy, in minutes. Nothing runs on yixin.
+All 32 runs are in `experiments/m20/sweep-runs/` (222 files under `SHA256SUMS`). Everything except
+A4 runs here in the cloud without SciPy, in minutes. Nothing runs on yixin unless A4 is placed
+there.
 
 - **A1 Integrity.** The exact manifest path set (222 paths, no extra or missing files); every hash;
   the plan hash; the run-to-spec mapping against the plan's point lists; each run's code identity
   equal to one of the two identities amendment 4 allows (current or prior), with any change
-  recorded in `code_crossings` and consistent with the resume records.
+  recorded in `code_crossings` and consistent with the resume records. A failure here blocks every
+  physical verdict that depends on that file ("not auditable: blocked by A1").
 - **A2 Recorded classification (C1a, C2, C6).** From the decoded tracker and the seed state: the
   state's time equals `first_confirmed.time`; `window_start` precedes it;
   `accumulated_sound_crossings >= 1`; the saved window extrema satisfy the 0.20 radius-spread rule
@@ -84,93 +96,147 @@ in the cloud, without SciPy, in minutes. Nothing runs on yixin.
   infall Mach number and the median inward flux. Requirements, applied to unrounded values: shell
   count rules (at least 8 tracked shells, tracked <= core <= N - 4), at least 4 test edges, at least
   2 rim edges, residual <= 0.28, viscous <= 0.10, inner Mach <= 0.25, outer Mach >= 0.05, inward flux
-  strictly > 0. Each recomputed value is also compared with the tracker's recorded value.
+  strictly > 0.
+  - **Reproduction diagnostic.** Compared only for the tracker's stored derived quantities with
+    named counterparts (`inner_force_residual_rms`, `inner_viscous_fraction_rms`, `inner_max_mach`,
+    `outer_infall_mach`, `outer_inward_flux`, `sound_crossing_time`, `core_radius`, `core_mass`,
+    `tracked_inner_radius`, `tracked_inner_mass`; counts `core_shells`, `tracked_inner_shells`,
+    `test_edges` exact), never acceleration arrays the tracker did not store. Agreement:
+    |recomputed - recorded| <= max(0.01 |recorded|, field floor), with floors 1e-12 for the
+    dimensionless residual, viscous fraction and Mach numbers (so a recorded zero, such as
+    `inner_viscous_fraction_rms` = 0 at `base`, needs a recomputed value <= 1e-12), 1e-3 s, 1 cm,
+    1e15 g and 1 g/s for the others.
+  - **Outcomes.** Same threshold decision and within tolerance: audited. Same decision but outside
+    tolerance: the decision is "audited with a qualifier" and the reproduction check itself is
+    recorded as failed. Opposite decision: that recorded decision is contradicted. A sign change in
+    a strict predicate (inward flux > 0) changes the decision even when inside tolerance.
 - **A4 Limitation bookkeeping (C5a to C5c).** Per tracked shell, rules (a) to (d) under M19's rule
   and the M20 waiver. Reported separately: each term's largest opacity share (against its 0.01
   trigger) and the seed's mass-weighted limited fraction under each rule (against 0.1). C5b by the
-  frozen 10% test on s = 0 and s = 10 each; C5c by an equality test.
+  frozen 10% test on s = 0 and s = 10 each. C5c as its two separate components above.
 - **A5 Stop inventory (C4a, C4c).** Per inflow phase: active shell count, an empty-grid flag
-  (k = N) distinct from k = N - 1, residual gas mass, signed outer shell-centre velocity, binding
-  energy, and two Boolean columns, P1 (k >= N - 1) and P2 (bound-infalling mass = 0, with strict
-  E < 0 and v < 0), plus a both-true cell. No exclusive cause is assigned from the driver's
-  short-circuit order. Times reported separately: first recorded one-shell occupancy (the driver
-  saves a row whenever k changes, so this is exact to the row), first observed zero bound-infalling
-  mass in the budget rows (sparse between k changes, so "first observed", not "first"), and the
-  final-state recomputation. No continuous "ever" claim.
-  - **Binding convention.** First reproduce M20's definition at shell centres: kinetic plus thermal
-    plus radiation energy per gram, minus G m_c / r_c with m_c the mean of the two edge masses, plus
-    the acting halo's potential with its zero at infinity. The shifted ledger potential is kept
-    separate. Then three named thermal alternatives, frozen before any sign is seen: (i)
-    translational energy only, (ii) translational plus 1 kT per H2 molecule (rotation), (iii) twice
-    the reproduced thermal term. Report the energy interval over the four and its margin from zero.
-    An interval spanning zero is "assumption-sensitive", not a contradiction of M20.
+  (k = N) distinct from k = N - 1, residual gas mass, signed outer shell-centre velocity (inward,
+  outward or stationary at exactly zero), binding energy, and two Boolean columns, P1 (k >= N - 1)
+  and P2 (bound-infalling mass = 0, with strict E < 0 and v < 0), plus a both-true cell. No
+  exclusive cause is assigned from the driver's short-circuit order. Times reported separately:
+  first recorded one-shell occupancy (the driver saves a row whenever k changes, so this is exact to
+  the row), first observed zero bound-infalling mass in the budget rows (sparse between k changes,
+  so "first observed", not "first"), and the final-state recomputation. No continuous "ever" claim.
+  - **Baseline.** Reproduce M20's definition at shell centres: kinetic plus thermal plus radiation
+    energy per gram, minus G m_c / r_c with m_c the mean of the two edge masses, plus the acting
+    halo's potential with its zero at infinity. The shifted ledger potential is kept separate. The
+    baseline sign is compared with the saved final budget's classification.
+  - **Prescribed sensitivities, frozen before any sign is seen.** Kinetic, radiation, composition,
+    mass geometry and halo potential stay fixed; only the thermal term changes: (i) translation only,
+    (3/2) kT times the free translating particles per gram from the saved composition (H, H+, H2
+    counted once per molecule, He, He+, He2+, H-, electrons); (ii) (i) plus kT times H2 molecules
+    per gram (a limiting rotational approximation); (iii) twice the baseline thermal term (an
+    arbitrary stress factor). They give no physical confidence interval.
+  - **Margin.** For an interval of one sign, the distance from zero to its nearest endpoint; zero if
+    any endpoint touches or crosses zero.
+  - **Verdicts.** Baseline sign reproduced and every variant the same sign: audited. Baseline sign
+    reproduced but the interval touches or crosses zero: audited with a qualifier
+    ("assumption-sensitive"), with the baseline decision shown. Baseline sign not reproduced:
+    contradicted, if the inputs were valid.
 - **A6 Arrival estimate for the remaining shell, a scale only (C4b context).** A pressureless test
   particle starting at the outer shell's final centre radius and signed velocity, under a fixed
   enclosed mass (sink plus every inner shell) and, when it acts, the stated halo, integrated to
   10 AU. For outward motion, the trip to turnaround and back is included only if that orbit has a
-  finite turning point; otherwise the result is "no finite return in this model". Reported: the
-  remaining travel time, and separately the time since sink creation it would imply. This orbital
-  energy is not A5's thermal binding. No corrected supply end, and no bound on the true delay,
-  follows. Tested on an inward case, an outward case that returns, and an escaping case, against
-  the closed-form radial Kepler orbit.
+  finite turning point; otherwise the result is "no finite return in this model". An orbit too near
+  escape for the integrator to resolve is reported as "numerically unresolved", separately.
+  Reported: the remaining travel time, and separately the time since sink creation it would imply.
+  This orbital energy is not A5's thermal binding. No corrected supply end, and no bound on the true
+  delay, follows. Tests: inward, outward-returning and escaping cases against the closed-form radial
+  Kepler orbit (no halo), and one acting-halo case checked by halving the step until the arrival
+  time changes by less than 1e-6 relative and the orbital energy is conserved to 1e-8.
 - **A7 Sink series (C3, C6).** The sink creation record (time, mass, shells) against the first inflow
   row; nondecreasing k and sink mass; each sink-mass gain between consecutive rows equal to the sum
-  of the newly absorbed shells' masses. The saved radial rates (`mdot`, an instantaneous flux at
-  fixed radii, null where no interior edge remains) are not compared with the sink's gain, because
-  they measure different things; interval mean rates are computed separately; radial flux is
-  recomputed only where a matching full state exists. Duplicate terminal rows: kept for the
-  integrity check, collapsed for interpolation when identical, a failure when they conflict. Sink
-  mass at 10, 100 and 1,000 yr by linear interpolation, with the bracketing rows' values beside it.
+  of the newly absorbed shells' masses, within a floating-point allowance of
+  4 x 2^-52 x (sink before + sink after + absorbed mass); the cumulative sink mass against an
+  exactly rounded sum (`math.fsum`) of the creation mass and all absorbed shells, within the same
+  kind of allowance. The saved radial rates (`mdot`, an instantaneous flux at fixed radii, null
+  where no interior edge remains) are not compared with the sink's gain; interval mean rates are
+  computed separately; radial flux is recomputed only where a matching full state exists.
+  - **Duplicate rows.** Rows with equal step and physical time are compared on every field except
+    `wall`; both originals are kept for the integrity check; matching duplicates are collapsed for
+    interpolation; a duplicate that differs in any field other than `wall` is a failure.
+  - Sink mass at 10, 100 and 1,000 yr by linear interpolation, with the bracketing rows' values
+    beside it.
 - **A8 Ledger.** `seed_ledger_worst` equals the maximum over the seed rows; `ledger_worst` equals the
-  maximum over the union of seed and inflow rows; both under 1e-2. This checks saved values and
-  their aggregation only.
-- **A9 Control (C7).** Field set: every seed and inflow history field except `wall`; row coverage:
-  every step present in either run, with unmatched rows listed; plus the seed record and inflow
-  result. Bitwise equality is claimed only if every compared field matches exactly on every row.
-- **A10 Every number (C2 to C9).** `claims.json` lists each printed number and statement in the
-  outline and the M20 report with its source field, computation and rounding interval, frozen
-  before computing. A10 first rebuilds qualification, the ordered labels, the waiver flag and the
-  inflow qualifiers from raw values, then compares with the published score. Intermediate checks
-  that the saved files cannot support are marked unavailable, never passed.
+  maximum over the union of seed and inflow rows; both <= 1e-2, M20's qualification rule. This
+  checks saved values and their aggregation only.
+- **A9 Control (C7).** Timing and identity fields are excluded: `wall` in every history row, and in
+  the result `seed_wall_s`, `wall_s` inside the inflow result, `resumes`, `host` (the control's
+  setting differs by design), `run`, `spec`, `commit`, `code_crossings` and any limit field. Compared:
+  every other history field on every row, the seed record, and the inflow result's physical fields
+  (reason, creation, steps, `t_since_sink_s`, `sink_mass_msun`, `supply_end_s`, final budget,
+  ledger). A full equality claim needs identical ordered row keys (phase, step, physical time) with
+  identical multiplicities in both runs, and exact equality of every compared value (Python float
+  equality on the decoded JSON values, which for finite numbers equals equal stored bits except
+  for the sign of zero; "bitwise" is claimed only if the IEEE bit patterns are also compared and
+  equal). If row coverage differs, agreement on the shared rows is reported separately and is not a
+  full equality claim. Fixtures: a pair differing only in `wall` and `wall_s` (equal), a duplicate
+  terminal row differing only in `wall` (collapsed), and a pair with one missing row (not full
+  equality).
+- **A10 Every number (C2 to C9).** `claims.json`, frozen with the plan, lists each printed number and
+  statement in the outline and the M20 report with its source field, computation, run pairs and
+  comparison times (for C9), and rounding rule. A10 first rebuilds qualification, the ordered
+  labels, the waiver flag and the inflow qualifiers from raw values, then compares with the
+  published score. Intermediate checks the saved files cannot support are marked unavailable, never
+  passed. A Tier C value at an extremum checks that value; whether it is the extremum needs A's full
+  population.
 
 ### Figure 4 definition (C8), frozen here
 
-- Quantity: time for the sink to gain 100 Msun above its creation mass (creation masses are not
-  negligible; `base` starts at 3.4 Msun).
-- Origin: sink creation. First crossing by linear interpolation between the bracketing rows, after
-  collapsing identical duplicate rows.
-- Mean rate: 100 Msun divided by that time; its bracket from the bracketing rows' times.
-- Ranks: from the interpolated rates; entries whose brackets overlap are tied, and each entry
-  carries a rank interval.
+- Quantity: time from sink creation for the sink to gain 100 Msun above its creation mass (creation
+  masses are not negligible; `base` starts at 3.4 Msun). This matches S08's rate statistic.
+- First crossing, an exact hit on a saved row included, by linear interpolation between the
+  bracketing rows after collapsing matching duplicates. An entry that never gains 100 Msun is listed
+  separately as a non-crosser and not ranked.
+- Mean rate: 100 Msun divided by that time. Its bracket inverts the bracketing rows' times in reverse
+  order: [100 / t_hi, 100 / t_lo]; if t_lo = 0 the upper rate is open-ended. The brackets describe
+  output sampling only.
+- Ranks, slowest first, over the N ranked entries, with rate brackets [L_i, U_i]: best rank
+  1 + count(U_j < L_i), worst rank N - count(L_j > U_i). These are conservative possible positions,
+  not ties; overlap is not treated as a tie. An exact tie is reserved for equal interpolated rates.
+  `base_control` is ranked and marked as the duplicate of `base`.
+- Figure 4 plots the interpolated rates and flags entries whose rank interval is wider than one
+  place.
 
 ## Pass rules and verdicts (to freeze before computing)
 
 - Discrete fields (indices, counts, reasons, flags, hashes, paths): exact.
-- Continuous fields: |a - b| <= floor + 1e-9 |b|, with named floors: mass 1e15 g, radius 1 cm,
-  time 1e-3 s, specific energy 1 erg/g, fractions and opacity shares 1e-12, rates 1e10 g/s. A3's
-  comparison with the tracker uses 1% relative instead.
-- Missing or non-finite values: that component is "not auditable", never passed.
-- Printed claims: the recomputed value must lie in the printed value's rounding interval (half a
-  unit in the last printed digit, in the printed unit).
-- Thresholds are applied to unrounded recomputed values first. A threshold crossing is
-  "contradicted" for that component, whatever the agreement with the tracker. A value on the
-  correct side that differs from the tracker by more than 1% is "audited with a qualifier:
-  diagnostic not reproduced within 1%". That is a failure to reproduce, not a disproof.
-- Components carry their own verdicts. A claim's summary verdict uses the precedence contradicted,
-  then not auditable, then audited with a qualifier, then audited, and always lists its components.
+- Continuous fields compared directly: |a - b| <= floor + 1e-9 |b|, with floors in cgs after unit
+  conversion: mass 1e15 g, radius 1 cm, time 1e-3 s, velocity 1e-6 cm/s, density 1e-30 g/cm3,
+  temperature 1e-6 K, specific energy 1 erg/g, rates 1e10 g/s, dimensionless quantities (fractions,
+  opacity shares, Mach numbers, residuals) 1e-12. A3's reproduction diagnostic and A7's
+  floating-point allowance use their own rules above.
+- Expected nulls (an unavailable radial flux, a censored seed, a 1,024 value that M20 does not
+  report) are recorded as expected and are not failures. Missing required evidence or a non-finite
+  value makes that component "not auditable", never passed.
+- "Contradicted" needs valid counterevidence: inputs that passed A1 and a comparison or decision
+  that fails under these rules.
+- Printed claims: a rounded estimate must contain the recomputed value within half a unit of its last
+  printed digit, in the printed unit; a bound ("under 6e-6", "within 10%") is tested as the stated
+  inequality, and `claims.json` lists each endpoint as inclusive or exclusive. A verdict on a
+  literal printed number and a verdict on the physical threshold behind it are reported separately
+  and can differ.
+- Thresholds are applied to unrounded recomputed values first.
+- Components carry their own verdicts. For components with valid inputs, a claim's summary verdict
+  uses the precedence contradicted, then not auditable, then audited with a qualifier, then audited,
+  and always lists its components.
 - No recorded artifact, label or score is edited. A contradiction becomes a new FND entry; the
   claim is dropped or qualified in the paper on Peter's decision.
 
 ## Tier B: deferred
 
-Tier A cannot establish C1b. Following Dots, Tier B is deferred until Tier A is back, and then at
-most one original-host case is considered, only if validating support over time would materially
-change the paper. Before any replay, a separate frozen amendment states the selection, host and
-toolchain, deterministic fields, cross-host tolerances, cost cap and lead-in, and reconstructs
-window selection, resets, radius spread and accumulated crossings from every accepted step,
-including exclusion of earlier qualifying windows if "first" is to be claimed. A replay supports
-only its own case. Nothing runs on yixin without Peter's go, and exact commands come with that
-amendment.
+Tier A cannot establish C1b. Tier B is deferred until Tier A is back, and then at most one
+original-host case is considered, only if validating support over time would materially change the
+paper. Before any replay, a separate frozen amendment states the selection, host and toolchain,
+deterministic fields, cross-host tolerances, cost cap and lead-in, and reconstructs window
+selection, resets, radius spread and accumulated crossings from every accepted step, including
+exclusion of earlier qualifying windows if "first" is to be claimed. A replay supports only its own
+case. Nothing runs on yixin without Peter's go, and exact commands come with that amendment.
 
 ## Tier C: Dots' raw-file subset, reserved now
 
@@ -189,31 +255,42 @@ from the raw files and record before any diff:
    `claims.json` go into `experiments/m21/plan.json`, frozen; outline draft 4 is the outline.
 2. Row 3's audit part, Tier A: `audit.py`, `audit_opacity.py` and known-answer tests (a synthetic
    hydrostatic core that passes A3 and a perturbed one that fails; synthetic shell sets for P1, P2,
-   both and the empty grid; the three A6 orbits; a crafted pickle the decoder must refuse), then
-   `audit.json` and an audit section in the M21 report. Tier C runs beside it.
+   both and the empty grid; the A6 orbits; the decoder's valid and refused inputs; the A9 timing
+   and missing-row fixtures), then `audit.json` and an audit section in the M21 report. Tier C runs
+   beside it.
 3. FND-09's disposition from that result; Tier B only through its own amendment.
 4. Then row 2 (the supply clock, which uses A5 and A6), row 3's remaining number checks and the
    manuscript.
 
-## Changes from draft 1
+## Changes from draft 2
 
-1. A7 no longer compares radial flux with sink gain; it checks creation, monotonicity and
-   absorbed-shell mass, handles duplicate rows, and Figure 4's definition is frozen (C8).
-2. C1 is split; C1b is "not auditable from saved data" without Tier B, and C2 and C5a inherit
-   C1a's condition. A2 checks the saved window fields; A3 uses the tracker's fixed shells and
-   edges, the full requirement list and the halo. Tier B is deferred with its preconditions.
-3. A5 reports both predicates as Boolean columns with a both-true cell, the empty-grid case and
-   separate first-occupancy, first-observed and final-state times; C4 is split; denominators are
-   stated.
-4. A5's binding convention and thermal alternatives, and A6's orbit, outward rule and tests, are
-   specified.
-5. The tracker decoder, the disclosed opacity exception with pinned hashes, both amendment 4 code
-   identities, and the ledger aggregation are explicit.
-6. Pass rules, absolute floors, missing-value handling, rounding intervals, threshold-first
-   ordering and verdict precedence are defined; C5 and C6 are split as the frozen rules state them;
-   C7's field set and row coverage are fixed.
-7. A10 works from a frozen claim list including the named comparisons and Figure 4; Tier C's
-   raw-file subset is reserved.
+1. **Timing metadata (finding 1).** A7 compares duplicates on every field except `wall`; A9 lists
+   the excluded timing and identity fields (including the inflow result's `wall_s`), requires
+   identical ordered row keys and multiplicities for full equality, defines exact and bitwise
+   equality, and adds timing-only and missing-row fixtures.
+2. **Tolerance and verdict contract (finding 2).** A3's diagnostic applies to named stored
+   quantities with max(1%, floor) and a zero convention; outcomes separate the decision from the
+   reproduction check; strict-predicate sign changes count. Floors added for velocity, density,
+   temperature and dimensionless quantities; A7 has a floating-point subtraction allowance and an
+   `fsum` cumulative check; C5c splits exact tracked-mass equality from the 6e-6 radius bound; A8 is
+   <= 1e-2; expected nulls, A1 blocking, "contradicted" and the rounding and bound rules are defined.
+3. **Figure 4 ranks (finding 3).** First crossing including an exact hit, inverted time bounds,
+   open-ended upper rate at t_lo = 0, non-crossers listed apart, best and worst rank formulas,
+   exact ties only for equal values, control marked, unresolved ordering flagged.
+4. **Denominators (finding 4).** C6 covers 12 runs (11 seeded plus censored `base_acting_1024`),
+   primary and N = 1,024 parts apart; C4a's 18 and 1 belong to the 19 grid entries, the 30 phases
+   are tabulated separately, and zero velocity is its own class.
+5. **A5 and A6 conventions (finding 5).** Baseline plus three prescribed sensitivities defined
+   exactly, margin defined, verdict mapping stated; A6 adds an acting-halo step-refinement and
+   energy check and a "numerically unresolved" outcome.
+6. **Decoder and dependency boundary (finding 6).** The dependency set lists the executed
+   transitive and lazy imports and is checked against `sys.modules`; the decoder's class set comes
+   from a scan of class references in the real pickles; valid and refused inputs are tested; A3 is
+   kept apart from the A4 helper. The dependency scan also showed that A4 needs SciPy 1.18.1, which
+   draft 2 missed.
+7. **Draft 1 dispositions.** The C1 qualifier is kept wherever the tracker chooses the measured
+   object; `claims.json` is frozen with the plan and holds C9's run pairs and comparison times; an
+   extremal Tier C value checks only its value.
 
 ## One thing already visible
 
