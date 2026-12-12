@@ -1,6 +1,6 @@
 # M21: Supply clock and the gas-to-star paper draft
 
-**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Not yet done: Figure 1, the comparison with published work and Peter's decisions on FND-09, FND-10 to FND-18 and Tier B. Nothing here is submitted or shared outside the project.**
+**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Figure 1 was drawn after that acceptance. Not yet done: Dots' look at Figure 1, the comparison with published work and Peter's decisions on FND-09, FND-10 to FND-18 and Tier B. Nothing here is submitted or shared outside the project.**
 
 **Question.** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
 
@@ -49,7 +49,7 @@ The sink mass 1,000 years after sink creation runs from 95 M☉ (`warmer_incomin
 
 All figures are drawn by [report.py](../experiments/m21/report.py) from saved values. Colours mark the one-at-a-time points, M13's clouds and the host settings.
 
-- **Figure 1, the pipeline schematic** (cloud, seed, sink, with the stellar step drawn only as an untaken arrow) is not drawn yet.
+- **[Figure 1](../experiments/m21/fig1-pipeline.svg):** the pipeline: the cloud and its 20-point grid are imposed; the seed and the inflow into the 10 AU sink are measured, while the sink's creation at support and the opacity waiver are imposed. The stellar step is drawn only as an untaken dashed arrow, because burning onset was not computed (S08).
 - **[Figure 2](../experiments/m21/fig2-seed-vs-inflow.svg):** seed mass against sink mass at 1,000 years for the 18 distinct seeded points; open markers are waiver-dependent seeds, squares the four resolution-checked points.
 - **[Figure 3](../experiments/m21/fig3-inflow-histories.svg):** sink mass against time since sink creation, with `warmer_incoming_gas`, the history S08 attempted, drawn thick and dashed for its two stops, and the N = 3,072 reruns of the four convergence points dotted; the relative changes between the two resolutions are under Checks, by claim.
 - **[Figure 4](../experiments/m21/fig4-rate-ranks.svg):** mean rate over the first 100 M☉ gained for the 19 seeded entries, slowest first, with each rank, the exact tie, and the rank interval wherever it is wider than one place (1 to 2, and 15 to 18). No stellar benchmark validates these sink rates.

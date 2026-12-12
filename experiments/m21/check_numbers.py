@@ -112,6 +112,18 @@ def figure3_lines(svg):
     return {t: a for a, t in re.findall(r"<polyline ([^>]*)><title>([^<]*)</title>", svg)}
 
 
+def figure1_parts(svg):
+    """[(id, dashed, [text lines])] for each box and link Figure 1 draws, in drawing order."""
+    out = []
+    for gid, body in re.findall(r'<g id="((?:box|link)-[\w-]+)"><title>[^<]*</title>(.*?)</g>', svg):
+        out.append((gid, "stroke-dasharray" in body and 'stroke="#888888"' in body,
+                    re.findall(r"<text[^>]*>([^<]*)</text>", body)))
+    return out
+
+
+FIG1_NUMBER = re.compile(r"(?<![\w.,])\d[\d,.]*\d(?![\w])|(?<![\w.,])\d(?![\w.,])")
+
+
 def figure4_labels(svg):
     """{entry: rank label} for each entry Figure 4 labels."""
     return dict(re.findall(r"<text[^>]*>(\w+) \(([^)]*)\)</text>", svg))
@@ -130,6 +142,7 @@ def sources():
                S8P=load("experiments/s08/plan.json"))
     src["text"] = {k: json.dumps(src[k], ensure_ascii=False) for k in ("P20", "C21", "S8", "S8P")}
     src["register"] = register()
+    src["fig1"] = read("experiments/m21/fig1-pipeline.svg")
     src["fig3"] = read("experiments/m21/fig3-inflow-histories.svg")
     src["fig4"] = read("experiments/m21/fig4-rate-ranks.svg")
     return src
@@ -189,6 +202,20 @@ def registry(s):
     oaat = next(c for c in s["C21"]["prose"] if c["id"] == "P.seed_oaat_1pct")
     host = P20["points"]["host"]
     f4 = A["figure4"]["ranked"]
+    fig1 = figure1_parts(s["fig1"])
+    fig1d = {g: (d, t) for g, d, t in fig1}
+    fig1_text = lambda g: " ".join(fig1d.get(g, (None, []))[1])
+    fig1_nums = [m.group() for _, _, t in fig1 for line in t for m in FIG1_NUMBER.finditer(line)]
+    sup_lo, sup_hi = S["supply_end_kyr"]
+    seed_lo, seed_hi = S["seed_msun"]
+    fig1_values = {
+        str(len(G)): len(G) == S["grid_entries"],
+        str(len(seeded)): len(seeded) == S["seeded"],
+        "2,048": "N = 2,048" in s["text"]["P20"],
+        "10": "10 AU sink" in s["text"]["P20"],
+    }
+    fig1_m = re.search(r"([\d.]+) to ([\d.]+) Msun", fig1_text("box-seed"))
+    fig1_s = re.search(r"stops ([\d.]+) kyr to ([\d.]+) Myr", fig1_text("box-sink"))
     fig3 = figure3_lines(s["fig3"])
     fig4 = figure4_labels(s["fig4"])
     qsum = A["qualification"]["summary"]
@@ -255,6 +282,39 @@ def registry(s):
         ("Figure 3 draws each N = 3,072 rerun dotted black",
          all('stroke="#000000"' in fig3.get(p + "_3072", "") and "stroke-dasharray" in fig3.get(p + "_3072", "")
              for p in convpts)),
+        ("Figure 1 draws the cloud, seed, sink and star boxes and the three links between them, in order",
+         [g for g, _, _ in fig1] == ["box-cloud", "box-seed", "box-sink", "box-star",
+                                     "link-cloud-seed", "link-seed-sink", "link-sink-star"]),
+        ("Figure 1 draws only the stellar step, its box and its link, dashed grey",
+         all(d == (g in ("box-star", "link-sink-star")) for g, d, _ in fig1)),
+        ("Figure 1 marks the cloud imposed, the seed measured, the sink's inflow measured and the star not computed",
+         [fig1d.get(g, (None, [""]))[1][0] if fig1d.get(g, (None, []))[1] else "" for g in
+          ("box-cloud", "box-seed", "box-sink", "box-star")]
+         == ["Cloud (imposed)", "Seed (measured)", "Sink (inflow measured)", "Star (not computed)"]),
+        ("Figure 1 marks each link measured, imposed or untaken",
+         [fig1d.get(g, (None, []))[1] for g in ("link-cloud-seed", "link-seed-sink", "link-sink-star")]
+         == [["collapse: measured", "opacity waiver: imposed"],
+             ["sink at support: imposed", "inflow: measured"],
+             ["untaken", "S08's one scored", "attempt stopped"]]),
+        ("Figure 1's star box says burning onset was not computed, as S08's record and the A10 scope say",
+         "not computed (S08)" in fig1_text("box-star") and len(scored) == 1
+         and s8["verdict"] == "not computed by this engine"),
+        ("Figure 1's seed range is the 18 distinct seeds' range",
+         bool(fig1_m) and half_unit(fig1_m.group(1), seed_lo) and half_unit(fig1_m.group(2), seed_hi)
+         and seed_lo == min(G[p]["seed_msun"] for p in distinct)
+         and seed_hi == max(G[p]["seed_msun"] for p in distinct)),
+        ("Figure 1's supply range is the 18 distinct histories' recorded stops",
+         bool(fig1_s) and half_unit(fig1_s.group(1), sup_lo) and half_unit(fig1_s.group(2), sup_hi / 1e3)
+         and sup_lo == min(G[p]["supply_end_kyr"] for p in distinct)
+         and sup_hi == max(G[p]["supply_end_kyr"] for p in distinct)),
+        ("Figure 1's counts, resolution and sink radius match the grid and M20's frozen plan",
+         f"{len(G)} grid points, N = 2,048" in fig1d.get("box-cloud", (None, []))[1]
+         and f"{len(seeded)} of {len(G)} entries" in fig1d.get("box-seed", (None, []))[1]
+         and "10 AU supply boundary," in fig1d.get("box-sink", (None, []))[1] and all(fig1_values.values())),
+        ("every number in Figure 1 is one of those checked",
+         sorted(fig1_nums) == sorted([str(len(G)), "2,048", str(len(seeded)), str(len(G)),
+                                      fig1_m.group(1) if fig1_m else "", fig1_m.group(2) if fig1_m else "",
+                                      "10", fig1_s.group(1) if fig1_s else "", fig1_s.group(2) if fig1_s else ""])),
         ("Figure 4 labels each of the 19 entries with its saved rank, tie and rank interval",
          fig4 == {p: e["display_rank"].replace(" (tie)", "")
                      + (f"; {e['rank_interval'][0]}-{e['rank_interval'][1]}"
@@ -276,7 +336,6 @@ def registry(s):
         ("Status: draft 3, 2026-12-12", [(F, "3", "draft number")]),
         ("`check_numbers.py` ties every number and run name here to one of these sources",
          [("t", "`check_numbers.py`", exists("check_numbers.py")), (F, "one", "one source per number")]),
-        ("Not yet done: Figure 1,", [(F, "1", "figure number")]),
         ("In 19 of the 20 grid entries, including the duplicate control `base_control`",
          [("e", "19", S["seeded"]), ("e", "20", S["grid_entries"]),
           T("base_control", S["base_control_equals_base"])]),
@@ -434,7 +493,11 @@ def registry(s):
         ("agree to 3 × 10⁻¹⁶ relative for `base_acting_c10`, whose runs started from initial grids that differ by about 2 × 10⁻¹⁴ (FND-13)",
          [("v", "3 × 10⁻¹⁶", sens), T("base_acting_c10"), ("v", "2 × 10⁻¹⁴", c10_grid)]),
         # figures
-        ("- **Figure 1, the pipeline schematic**", [(F, "1", "figure number")]),
+        ("[Figure 1]", [(F, "1", "figure number")]),
+        ("Figure 1 was drawn after that acceptance. Not yet done: Dots' look at Figure 1,",
+         [(F, "1", "figure number"), (F, "1", "figure number")]),
+        ("the cloud and its 20-point grid are imposed; the seed and the inflow into the 10 AU sink are measured",
+         [("e", "20", len(G)), ("p", "10", "10 AU sink", "P20")]),
         ("and Figure 4's ranking", [(F, "4", "figure number")]),
         ("[Figure 2]", [(F, "2", "figure number")]),
         ("at 1,000 years for the 18 distinct seeded points; open markers are waiver-dependent seeds, squares the four resolution-checked points",

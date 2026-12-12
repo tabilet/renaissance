@@ -139,11 +139,11 @@ def _log_axis(lo, hi):
     return a, b
 
 
-def _svg(body, title):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-            f'viewBox="0 0 {W} {H}" font-family="sans-serif" font-size="11">'
-            f'<rect width="{W}" height="{H}" fill="white"/>'
-            f'<text x="{W/2}" y="18" text-anchor="middle" font-size="13">{title}</text>'
+def _svg(body, title, w=W, h=H):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+            f'viewBox="0 0 {w} {h}" font-family="sans-serif" font-size="11">'
+            f'<rect width="{w}" height="{h}" fill="white"/>'
+            f'<text x="{w/2}" y="18" text-anchor="middle" font-size="13">{title}</text>'
             + body + "</svg>\n")
 
 
@@ -180,6 +180,62 @@ def _legend(extra=(), x0=L, y0=T):
         out.append(f'<text x="{x0+8}" y="{y}">{text}</text>')
         y += 14
     return out
+
+
+# Figure 1: the imposed values (grid size, resolution, sink radius) are quoted from M20's frozen
+# sweep plan; the ranges are read from the saved summary. check_numbers.py checks every line.
+FIG1_N, FIG1_SINK_AU = "2,048", "10"
+
+
+def fig1(n):
+    s = n["summary"]
+    lo, hi = s["supply_end_kyr"]
+    boxes = [
+        ("cloud", "Cloud (imposed)", False,
+         ["1D metal-free gas with", "primordial cooling and", "chemistry; uniform start,",
+          "homologous velocities,", "optional static NFW halo", f"{s['grid_entries']} grid points, N = {FIG1_N}"]),
+        ("seed", "Seed (measured)", False,
+         ["pressure support at the", "tracker-selected state",
+          f"{s['seeded']} of {s['grid_entries']} entries",
+          f"{s['seed_msun'][0]:.2g} to {s['seed_msun'][1]:.2g} Msun"]),
+        ("sink", "Sink (inflow measured)", False,
+         [f"{FIG1_SINK_AU} AU supply boundary,", "not a star's surface;",
+          f"history stops {lo:.3g} kyr", f"to {hi / 1e3:.3g} Myr after creation;",
+          "outermost shell's arrival", "unknown"]),
+        ("star", "Star (not computed)", True,
+         ["burning onset", "not computed (S08)", "no onset mass or time"]),
+    ]
+    links = [
+        ("cloud-seed", False, ["collapse: measured", "opacity waiver: imposed"]),
+        ("seed-sink", False, ["sink at support: imposed", "inflow: measured"]),
+        ("sink-star", True, ["untaken", "S08's one scored", "attempt stopped"]),
+    ]
+    bw, gap, x0, y0, bh = 176, 140, 20, 50, 150
+    w, h = x0 * 2 + 4 * bw + 3 * gap, 300
+    out = ['<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">'
+           '<path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker></defs>']
+    for i, (key, head, untaken, lines) in enumerate(boxes):
+        x = x0 + i * (bw + gap)
+        style = ' stroke="#888888" stroke-dasharray="6,4"' if untaken else ' stroke="black"'
+        body = "".join(f'<text x="{x + 8}" y="{y0 + 40 + 15 * k}">{t}</text>' for k, t in enumerate(lines))
+        out.append(f'<g id="box-{key}"><title>{key}</title>'
+                   f'<rect x="{x}" y="{y0}" width="{bw}" height="{bh}" fill="none"{style}/>'
+                   f'<text x="{x + 8}" y="{y0 + 20}" font-weight="bold">{head}</text>{body}</g>')
+    for i, (key, untaken, lines) in enumerate(links):
+        xa = x0 + (i + 1) * bw + i * gap + 4
+        xb = xa + gap - 8
+        y = y0 + bh / 2
+        style = ' stroke="#888888" stroke-dasharray="6,4"' if untaken else ' stroke="black"'
+        body = "".join(f'<text x="{(xa + xb) / 2}" y="{y + 22 + 13 * k}" text-anchor="middle" '
+                       f'font-size="10">{t}</text>' for k, t in enumerate(lines))
+        out.append(f'<g id="link-{key}"><title>{key}</title>'
+                   f'<line x1="{xa}" y1="{y}" x2="{xb}" y2="{y}" stroke-width="1.6"{style} '
+                   f'marker-end="url(#a)"/>{body}</g>')
+    out.append(f'<text x="{x0}" y="{h - 40}">Solid: computed links. Dashed grey: the stellar step, '
+               f'not taken; no result.</text>'
+               f'<text x="{x0}" y="{h - 22}">Measured: computed by M20 and recomputed by M21. '
+               f'Imposed: chosen in the frozen plans.</text>')
+    return _svg("".join(out), "Figure 1. The pipeline: cloud, seed and sink computed; the stellar step not taken", w, h)
 
 
 def fig2(n):
@@ -254,7 +310,7 @@ def main():
     n = numbers()
     with open(os.path.join(HERE, "report-numbers.json"), "w") as f:
         json.dump(n, f, indent=1)
-    for name, fn in (("fig2-seed-vs-inflow.svg", fig2), ("fig3-inflow-histories.svg", fig3),
+    for name, fn in (("fig1-pipeline.svg", fig1), ("fig2-seed-vs-inflow.svg", fig2), ("fig3-inflow-histories.svg", fig3),
                      ("fig4-rate-ranks.svg", fig4)):
         with open(os.path.join(HERE, name), "w") as f:
             f.write(fn(n))

@@ -41,5 +41,10 @@ class ReportNumbers(unittest.TestCase):
         self.assertEqual(saved, json.loads(json.dumps(self.n)))
 
 
+    def test_figure1_is_current(self):
+        with open(os.path.join(HERE, "fig1-pipeline.svg")) as f:
+            self.assertEqual(f.read(), report.fig1(self.n))
+
+
 if __name__ == "__main__":
     unittest.main()

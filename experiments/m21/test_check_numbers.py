@@ -117,6 +117,28 @@ class CheckNumbers(unittest.TestCase):
             s["fig4"] = s["fig4"].replace("warmer_incoming_gas (2; 1-2)", "warmer_incoming_gas (2)")
         self.assertTrue(any("Figure 4" in p for p in self.with_sources(change)))
 
+    def test_figure1_star_link_solid(self):
+        # The stellar step must stay an untaken dashed arrow.
+        def change(s):
+            i = s["fig1"].index('<g id="link-sink-star">')
+            s["fig1"] = s["fig1"][:i] + s["fig1"][i:].replace(' stroke="#888888" stroke-dasharray="6,4"', ' stroke="black"', 1)
+        self.assertTrue(any("dashed grey" in p for p in self.with_sources(change)))
+
+    def test_figure1_seed_range_changed(self):
+        def change(s):
+            s["fig1"] = s["fig1"].replace("0.0088 to 0.065 Msun", "0.0090 to 0.065 Msun")
+        self.assertTrue(any("seed range" in p for p in self.with_sources(change)))
+
+    def test_figure1_link_status_changed(self):
+        def change(s):
+            s["fig1"] = s["fig1"].replace(">inflow: measured<", ">inflow: imposed<")
+        self.assertTrue(any("measured, imposed or untaken" in p for p in self.with_sources(change)))
+
+    def test_figure1_stray_number(self):
+        def change(s):
+            s["fig1"] = s["fig1"].replace(">no onset mass or time<", ">no onset before 3 Myr<")
+        self.assertTrue(any("every number in Figure 1" in p for p in self.with_sources(change)))
+
     def test_finding_id_swapped(self):
         # Dots' draft 2 finding 3: FND-10 relabelled FND-11 used to pass.
         self.assertTrue(self.planted("16.4% | [FND-10]", "16.4% | [FND-11]"))
