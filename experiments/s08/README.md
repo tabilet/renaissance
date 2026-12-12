@@ -168,9 +168,9 @@ profiles locate it, or what a replay would need. A replay is a MESA run and wait
 
 ```bash
 mkdir -p $S/a2
-$P -m experiments.s08.depth source --mesa-dir $MESA_DIR --inlist $S/c_slow_t1/inlist_run > $S/a2/source.json
-$P -m experiments.s08.depth check $S/c_slow --zones 73 100 --mesa-dir $MESA_DIR > $S/a2/c_slow.json
-$P -m experiments.s08.depth check $S/c_slow_t1 --zones 104 119 --mesa-dir $MESA_DIR > $S/a2/c_slow_t1.json
+$P -m experiments.s08.depth source --mesa-dir $HOME/mesa/mesa-26.04.1 --inlist $S/c_slow_t1/inlist_run > $S/a2/source.json
+$P -m experiments.s08.depth check $S/c_slow --zones 73 100 --mesa-dir $HOME/mesa/mesa-26.04.1 > $S/a2/c_slow.json
+$P -m experiments.s08.depth check $S/c_slow_t1 --zones 104 119 --mesa-dir $HOME/mesa/mesa-26.04.1 > $S/a2/c_slow_t1.json
 ```
 
 Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
