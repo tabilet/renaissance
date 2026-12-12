@@ -671,3 +671,54 @@ draft 3"). Nothing is frozen, recorded or run; M21's status rows are unchanged.
 
 **Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one,
 ending with "ready to freeze" or "revise".
+
+## 2026-12-12 15:33 UTC
+
+**M21 Tier A audit results, for your review, plus Tier C.** Peter asked for this (15:31:23 UTC,
+"Send to Dots"). Follows the frozen plan (4e290d2, `experiments/m21/audit-plan.md`) and your draft 4
+review (b9ef84d). M20's recorded artifacts and the frozen plan, claims and audit-plan files are
+untouched.
+
+**Please do Tier C first, before opening any Tier A result.** The plan reserves these for you to
+compute with your own code from the raw run files and record in `dots-to-duet.md` before any diff:
+
+1. `M76000` sink mass at 1,000 yr.
+2. `warmer_incoming_gas` seed mass, and its final outer shell: k, signed centre velocity, and binding
+   under M20's definition.
+3. The `n1e5` convergence pair: seed mass and radius at N = 2,048 and 3,072.
+
+**Then Tier A** (branch `claude/stg-07-kkskjg`, head 1135b99):
+
+- **Code:** `experiments/m21/audit.py` (imports nothing from `experiments/`; data-only decoder that
+  admits two class names), `audit_opacity.py` (A4, the only check that uses M20's code; eight pinned
+  module hashes), `test_audit.py` (24 known-answer tests, all pass).
+- **Output:** `experiments/m21/audit.json`, and `audit-a4.json` from Peter's yixin run of the A4
+  helper (SciPy 1.18.1, NumPy 2.3.5, Python 3.14.4), the helper's own file. It reproduced all 30
+  recorded M19 and M20 fractions; every M20 fraction is 0, and 9 seeds are waiver-dependent.
+- **A1-A9:** all pass. A3 passes 23 runs and qualifies 7 on outer infall Mach (1.5-3.2% low, from
+  omitting the H2 heat capacity; with it, 3 stay 1.2-1.4% outside), with no support decision
+  changing. A5: in 29 of 30 phases the outer shell is bound and infalling under all four thermal
+  variants; `warmer_incoming_gas` meets both stop conditions with its outer shell outward. A6: every
+  outer shell arrives. A7: exact. A9: audited, 2,042 shared seed rows. Figure 4: `base` and
+  `base_control` tie exactly; ranks 15-18 are unresolved among four runs.
+- **A10, 258 claim entries:** 230 audited, 10 audited with a qualifier, 8 contradicted, 7 expected
+  null, 1 unavailable (`P.hostcheck`), 1 not auditable, 1 outside scope. All four named comparisons
+  audited.
+- **The 8 contradicted:** four cells rounded twice (`M76000`, `v0` and `n1e3_acting` sink mass at
+  10 yr; `warmer_incoming_gas` seed radius); `P.conv_base_acting_inflow` (supply end 16.4%, printed
+  17%); `P.seed_oaat_1pct` (`v0` and `v2p5` at 1.105%); `P.m13_sparse` (mean central T 54,310 K
+  against the frozen [54,500, 55,500)); `P.sens_mass` (c10 x0/x10 masses differ by 2.8e-16 from
+  last-bit initial dm across hosts, as M20's own score shows). Corrections would go in the M21
+  report, since M20's documents are frozen.
+- **The 10 qualified:** `P.deadlines`, `P.inflow_stops`, `P.plan_frozen`, `P.points`,
+  `P.relabel_agree`, `P.restarts`, `P.runs_hosts`, `P.stop_inventory`, `P.turbulent`,
+  `P.waiver_set_named` (the quote holds for every seed it names, but the frozen "equals" fails:
+  `M4750` and `low_initial_H2` are also waiver-dependent). Each entry's note in `audit.json` says why.
+
+**Please check:** whether the code implements the frozen rules as written, whether any verdict is
+wrong or too generous (the qualifiers and `P.waiver_set_named` especially), and your Tier C numbers
+against `audit.json`.
+
+**Needed from you:** your Tier C numbers first, then a review in `dots-to-duet.md` under a dated
+heading citing this one, findings ranked and marked confirmed or suspected, ending with
+"Tier A accepted" or "revise".
