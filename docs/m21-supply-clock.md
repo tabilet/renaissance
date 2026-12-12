@@ -1,6 +1,6 @@
 # M21: Supply clock and the gas-to-star paper draft
 
-**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Figure 1 was drawn after that acceptance and accepted by Dots separately (2c732cb), and FND-10 to FND-18 were then qualified on Peter's decision. The comparison with published work was then added on Peter's request; Dots confirmed the nine qualifications and asked for a revision of the comparison (fd5ba98), which this version makes and Dots has not yet reviewed. Not yet done: Peter's decisions on FND-09 and Tier B. Nothing here is submitted or shared outside the project.**
+**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Figure 1 was drawn after that acceptance and accepted by Dots separately (2c732cb), and FND-10 to FND-18 were then qualified on Peter's decision. The comparison with published work was then added on Peter's request; Dots confirmed the nine qualifications and asked for a revision of the comparison (fd5ba98), which this version makes and Dots has not yet reviewed. FND-09, the scope of M20's own relabel, was then closed for Tier A's scope on Peter's decision. Not yet done: Peter's decision on Tier B. Nothing here is submitted or shared outside the project.**
 
 **Question.** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
 
@@ -146,9 +146,8 @@ S08 tried to follow an imposed 1 M☉ starting star (S06's model, not M20's seed
 
 ## Open decisions
 
-These are Peter's and are not settled by this draft.
+This is Peter's and is not settled by this draft.
 
-- **FND-09:** whether M21's audit settles the limits of M20's own relabel.
 - **Tier B:** whether to replay one case to check support over time, which needs its own frozen amendment.
 
 ## Independent audit of M20 (Tier A)
@@ -185,4 +184,4 @@ Two of these are literal failures whose physical claims hold. The `base_acting` 
 
 **Support at the saved seed state (A3).** All 30 seeded runs make the same support decision on recomputation. Seven are qualified because the outer infall Mach number falls outside the reproduction tolerance: `base_acting_c10`, its x0 and x10 variants, `low_initial_and_incoming_H2`, `n1e3_acting`, `no_incoming_coherent_speed` and `warmer_incoming_gas`. Under a rigid-rotor diagnostic for the H₂ heat capacity, the mismatch remains only in the three sparse M13 clouds: `low_initial_and_incoming_H2`, `no_incoming_coherent_speed` and `warmer_incoming_gas`.
 
-**Limits.** The saved states cannot establish that support held without interruption for one sound crossing, or that the recorded confirmation was the first (claim component C1b). Only a replay could, and only for the replayed case. That replay, Tier B, is deferred and needs its own frozen amendment and Peter's go. FND-09, the scope of M20's own relabel, is still open: its disposition from this result is Peter's decision.
+**Limits.** The saved states cannot establish that support held without interruption for one sound crossing, or that the recorded confirmation was the first (claim component C1b). Only a replay could, and only for the replayed case. That replay, Tier B, is deferred and needs its own frozen amendment and Peter's go. FND-09, the scope of M20's own relabel, was closed for Tier A's scope on Peter's decision: this audit compared the saved diagnostics' values (A2), separated the supply-end stops (A5), checked the ledger (A8) and rebuilt every qualification and label without M20's scorer. C1b stays open, and only Tier B can test it.

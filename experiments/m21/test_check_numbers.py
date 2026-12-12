@@ -194,6 +194,19 @@ class CheckNumbers(unittest.TestCase):
     def test_prose_finding_id_swapped(self):
         self.assertTrue(self.planted("about 2 × 10⁻¹⁴ (FND-13)", "about 2 × 10⁻¹⁴ (FND-14)"))
 
+    def test_closed_finding_reopened_in_register(self):
+        # The paper says FND-09 is closed for Tier A's scope; a register row still open must fail.
+        real = cn.sources
+
+        def fake():
+            s = real()
+            reg = dict(s["register"])
+            reg["FND-09"] = reg["FND-09"].split("| closed 2026-12-12")[0] + "| open |"
+            return dict(s, register=reg)
+        with mock.patch.object(cn, "sources", fake):
+            problems = cn.check()["problems"]
+        self.assertTrue(any("FND-09 is not bound" in p for p in problems), problems)
+
     def test_rounding_rule(self):
         self.assertTrue(cn.half_unit("53,100", 53141.8, 100))
         self.assertFalse(cn.half_unit("53,100", 53141.8))

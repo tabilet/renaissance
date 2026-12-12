@@ -968,7 +968,7 @@ CONTRADICTED_ROWS = {
 }
 # A finding ID named in prose: what its register row must say, and a word its line must hold.
 PROSE_FINDINGS = {"FND-08": ("outermost", ("shell", "both")),
-                  "FND-09": ("relabel", ("relabel", "decisions")),
+                  "FND-09": ("closed 2026-12-12 for Tier A's scope", ("relabel",)),
                   "FND-13": ("Claim `P.sens_mass`", ("base_acting_c10",))}
 RANGE = "FND-10 to FND-18"
 
