@@ -235,7 +235,7 @@ def fig1(n):
                f'not taken; no result.</text>'
                f'<text x="{x0}" y="{h - 22}">Measured: computed by M20 and recomputed by M21. '
                f'Imposed: chosen in the frozen plans.</text>')
-    return _svg("".join(out), "Figure 1. The pipeline: cloud, seed and sink computed; the stellar step not taken", w, h)
+    return _svg("".join(out), "Figure 1. From an imposed cloud to measured seed and sink inflow; the stellar step not taken", w, h)
 
 
 def fig2(n):

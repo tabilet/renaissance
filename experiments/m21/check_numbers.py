@@ -494,8 +494,8 @@ def registry(s):
          [("v", "3 × 10⁻¹⁶", sens), T("base_acting_c10"), ("v", "2 × 10⁻¹⁴", c10_grid)]),
         # figures
         ("[Figure 1]", [(F, "1", "figure number")]),
-        ("Figure 1 was drawn after that acceptance. Not yet done: Dots' look at Figure 1,",
-         [(F, "1", "figure number"), (F, "1", "figure number")]),
+        ("Figure 1 was drawn after that acceptance and accepted by Dots separately (2c732cb)",
+         [(F, "1", "figure number")]),
         ("the cloud and its 20-point grid are imposed; the seed and the inflow into the 10 AU sink are measured",
          [("e", "20", len(G)), ("p", "10", "10 AU sink", "P20")]),
         ("and Figure 4's ranking", [(F, "4", "figure number")]),
