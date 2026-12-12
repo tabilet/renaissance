@@ -77,28 +77,34 @@ def shell_inputs(s, meta, o20, v17):
     return k, n, tau
 
 
-def limitations(s, meta, shells, rule, o20, v17):
+def limitations(s, meta, shells, o20, v17):
+    """Reasons per shell under both rules from one opacity evaluation per shell:
+    {"m19": [...], "m20": [...]}."""
     from experiments.m19 import eos
     k, n, tau = shell_inputs(s, meta, o20, v17)
-    out = []
+    out = {"m19": [], "m20": []}
     for j in shells:
         c = {key: float(s[key][j]) for key in ("xa", "x2", "xp", "xm", "xe", "y1", "y2")}
         nj, Tj = float(n[j]), float(s["T"][j])
-        why = []
+        base = []
         if Tj > eos.T_MAX:
-            why.append("a")
+            base.append("a")
         if eos.electron_degeneracy(nj, Tj, c) >= 1:
-            why.append("b")
+            base.append("b")
         if eos.electron_coupling(nj, Tj, c) >= 1:
-            why.append("c")
+            base.append("c")
+        res = None
         if tau[j-k] >= .01 and Tj <= eos.T_MAX:
             res = o20.means(nj, Tj, c, cia_rosseland_scale=meta["physics"]["cia_rosseland_scale"],
                             scale=meta["hm_ff_scale"])
-            for t in o20.counted_out_of_range(Tj, rule):
-                share = max(res["share_P"].get(t, 0.), res["share_R"].get(t, 0.))
-                if share >= .01:
-                    why.append(f"d:{t}")
-        out.append(why)
+        for rule in ("m19", "m20"):
+            why = list(base)
+            if res is not None:
+                for t in o20.counted_out_of_range(Tj, rule):
+                    share = max(res["share_P"].get(t, 0.), res["share_R"].get(t, 0.))
+                    if share >= .01:
+                        why.append(f"d:{t}")
+            out[rule].append(why)
     return out
 
 
@@ -114,8 +120,9 @@ def run_one(name, o20, v17, decode):
     s = {key: z[key] for key in z.files if key != "meta"}
     dm = s["dm"][:k]
     res = dict(tracked=k, hm_ff_scale=meta["hm_ff_scale"])
+    both = limitations(s, meta, range(k), o20, v17)
     for rule in ("m19", "m20"):
-        why = limitations(s, meta, range(k), rule, o20, v17)
+        why = both[rule]
         lim = np.array([bool(w) for w in why])
         res[f"{rule}_fraction"] = float(np.sum(dm[lim])/np.sum(dm))
         reasons = {}
@@ -138,6 +145,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     plan, dep = pinned()
     import scipy
+    want = plan["independence"]["a4_helper"]["requires"].split()[1].rstrip(";")
+    if scipy.__version__ != want:
+        print(f"note: SciPy {scipy.__version__}, plan names {want}; recorded in the output", flush=True)
     from experiments.m17 import vec as v17
     from experiments.m20 import opacity as o20
     from experiments.m21.audit import decode_tracker
