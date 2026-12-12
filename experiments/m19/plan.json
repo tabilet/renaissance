@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "frozen": "2026-11-29, before any M19 code, test or solver run; the commit that adds this file is the freeze. Later changes go in a dated amendments list below, each with Peter's approval, and never after the quantity it touches has been computed on a scored run.",
+  "authority": "Peter, 2026-11-27: approval of the STG-07 plan (M19 specification in tabilet/memory-bank/milestone.md); 2026-11-29: 'Close M18, start M19', relayed with the note to freeze the plan before any run. The specific numbers below are the executor's choices within that specification; Peter has not reviewed them, and starting the milestone is not recorded as approval of them.",
+  "question": "With M17's model limits removed, does a metal-free cloud reach a hydrostatic seed that is not model-limited, with and without a host halo? (M19 specification)",
+  "blindness": "No M19 calculation exists at freeze. The executor knows M17's recorded results (docs/m17-envelope-to-seed.md): from M13's envelope M17 reaches confirmed support at about 0.06 Msun and 3-5e11 cm with a centre near 1e5 K, every seed shell above its 2e4 K helium limit, the seed radius not converged between N = 512 and 1024, and N = 256 reaching no support within 24 h. The halo numbers below were computed at freeze from their definitions only (r_200 = 125.29 pc, r_s = 62.65 pc, 1612 Msun of halo inside the cloud's 2.397 pc). The executor also checked, before freeze, that M17's own scalar EOS conserves entropy along an equilibrium adiabat from n_H 1e16 cm^-3 at 3000 K to 1e20 cm^-3 to 6e-8 relative (a check of reused code, which sets the adiabat test's tolerance at 1e-5 with margin). No other expected M19 value was computed before freeze.",
+  "inputs": {
+    "pilot_cloud_values": "M17's baseline starting state, restated as M19 cloud parameters (values from experiments/m14/envelopes.json boundary_reported, sha256 7b4c685ad6429390e5f1fec91b03451fa6fe142e1843cc7b5757fdf72fccbc4f): mass 19000 Msun, radius 2.3974163506 pc, T 344.7011740643 K, x_H2 5.30975805725e-4, x_e 2.10603407654e-6, He/H 0.083 by number, edge radial velocity -5.141071560942 km/s, spin 0, redshift 23.794245570062 (sets the halo's r_200 only)",
+    "reused_code_sha256": {
+      "experiments/m17/collapse.py": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+      "experiments/m17/eos.py": "101416f918e0575114b0dccec2234d0f6321bc8b2c8e101935e9659f6c928bd3",
+      "experiments/m17/vec.py": "37b0a0a5640ffbf304f7625c077d5a04eee2638ff4e37d541f06980ece994e98",
+      "experiments/m17/opacity.py": "9f50dc0d19c14cb5a371afd08e06c3de9c1844673f74464c03692fcad206629f",
+      "experiments/m17/phase1.py": "85b8c56f10f766a5f99ff0a9b8fbd83c6aad5689dfefde5972afe697a579691c",
+      "experiments/m14/spatial.py": "cc5f1ecaed4146695efbf856039ce756276ac849bc158a25ac64da43605d72be",
+      "experiments/m14/thermo.py": "b4458b60d48bb398f11b5f5939557b6aa6bf28b77ec9fe5f963b6b436590372d",
+      "experiments/m13/clock.py": "2bb4e357b03190f72b9ea014f15bf95820554fe01f626bf4a4e7c41ed2037251"
+    },
+    "reuse_rule": "imported, never edited, and never patched at run time. M19's collapse class subclasses M17's Collapse and overrides only the methods that must differ; each override and each M19 function that replaces an M17 one is listed in the README with the difference. A test checks the hashes above."
+  },
+  "physics": {
+    "base": "M17's physics unchanged (experiments/m17/plan.json physics: geometry, hydro, artificial viscosity, chemistry, H Saha at T >= 5000 K, H2 lines, CIE, flux-limited diffusion, sink code unused), except the items below",
+    "helium_ionization": {
+      "species": "He, He+ and He++ per H nucleus, with He + He+ + He++ = 0.083; electrons x_e = x_p - x_m + y1 + 2 y2, where y1 = He+ and y2 = He++ per H",
+      "equilibrium": "Saha equilibrium for He I and He II in every equilibrium shell (M17's switch: M14's relaxation criterion, or T >= 5000 K), solved together with M17's H, H2, H+ and H- equilibrium: n(He+) n_e / n(He) = 4 n_Q,e exp(-chi_1 / kT) and n(He++) n_e / n(He+) = n_Q,e exp(-chi_2 / kT), n_Q,e = (2 pi m_e k T / h^2)^1.5, statistical weights He 1, He+ 2, He++ 1, e- 2 (M17's convention, nuclear spin 0 for He-4); chi_1 = 24.587389 eV, chi_2 = 54.417763 eV (hydrogenic Z^2 R_inf hc with the reduced-mass correction, 54.4178 eV)",
+      "solve": "for a trial x_e, H fractions follow from M17's closure (atomic H from its quadratic in a) and He fractions from the two Saha ratios; the charge balance x_e = x_p - x_m + y1 + 2 y2 is then strictly monotone in x_e, so its root is unique; bracketed Newton in ln x_e",
+      "kinetic_shells": "helium neutral (y1 = y2 = 0), as in M17; kinetic shells are below 5000 K by M17's switch",
+      "energy": "the internal energy per gram gains y1 chi_1 + y2 (chi_1 + chi_2) per H nucleus, counted once inside u, exactly as M17 counts the H ionization and H2 binding; the particle count gains the helium electrons through x_e",
+      "excluded": "pressure ionization, Coulomb corrections and electron degeneracy are not modelled; a shell where they matter is flagged model-limited (model_limited below)"
+    },
+    "opacity_additions": {
+      "he_ii_bound_free": "hydrogenic Kramers cross-sections for Z = 2 (sigma_n = K Z^4 / (n^5 nu^3) above Z^2 nu_L / n^2, Gaunt factor 1), levels 1..8 populated as M17 populates H",
+      "he_free_free": "hydrogenic Kramers free-free on He+ (Z = 1) and He++ (Z^2 = 4), Gaunt factor 1, the same form M17 uses for H+",
+      "he_i_bound_free": "a hydrogenic estimate only: the ground state with its two electrons, the Kramers form at an effective charge Z_eff = sqrt(chi_1 / chi_H), threshold 24.587389 eV. It is not a cited fit, so it is always treated as an out-of-range term (model_limited below)",
+      "electrons": "Thomson scattering, H free-free and H- free-free use all free electrons, helium's included",
+      "means": "Planck mean per species product as in M17 (tabulated in ln T to 1e6 K); Rosseland mean rebuilt with helium on M17's (log n_H, log T) grid extended to log T = 6, at LTE composition with helium ionization",
+      "not_included": "Rayleigh scattering by He and H2 (H2 also not in M17)"
+    },
+    "host_halo": {
+      "settings": {
+        "none": "no halo; M17's self-gravity only",
+        "acting": "a static halo potential Phi_h(r) acts on every moving edge in addition to self-gravity",
+        "control": "the same halo is present and booked in the diagnostics, but contributes no force; in 1D with a fixed potential its dynamics are identical to 'none' by construction, which a code test checks bit for bit"
+      },
+      "profiles": {
+        "nfw": "rho = rho_s / ((r / r_s)(1 + r / r_s)^2); M(<r) = M_200 mu(r / r_s) / mu(c), mu(x) = ln(1 + x) - x / (1 + x); Phi(r) = -(G M_200 / mu(c)) ln(1 + r / r_s) / r; r_s = r_200 / c; r_200 from 200 times the critical density at the stated redshift on M13's clock (experiments/m13/clock.py H(z)); untruncated beyond r_200",
+        "cored": "Burkert profile rho = rho_0 r_0^3 / ((r + r_0)(r^2 + r_0^2)), with the same r_200 rule and r_0 = r_200 / c; mass and potential in closed form, checked against quadrature by test"
+      },
+      "force_and_energy": "edge acceleration -(Phi_h(r1) - Phi_h(r0)) / (r1 - r0) over each step's start and end positions (the gradient where they coincide to 1e-6 of r), so the work equals the change of sum(dual_mass x Phi_h) exactly; the ledger adds that sum as a 'halo' term",
+      "support_test": "the halo's force is added to the gravity term passed to M14's support test (same function, same thresholds)",
+      "pilot_halo": "NFW, M_200 = 1e6 Msun, c = 2, at z = 23.794245570062: r_200 125.29 pc, r_s 62.65 pc, 1612 Msun inside the cloud's radius (8.5% of the gas mass)"
+    },
+    "starting_profiles": {
+      "parameters": "cloud mass M, radius R, temperature T, composition (x_H2, x_e; He/H fixed at 0.083), edge infall speed v_edge, rigid spin Omega",
+      "density": "uniform, or Bonnor-Ebert-like (the isothermal Lane-Emden shape to xi_max = 6.451, amplitude set by M), as M17",
+      "velocity": "static (v = 0) or homologous infall v = v_edge r / R (M17)",
+      "spin": "M17's diagnostic rigid rotation: j = (2/3) Omega r0^2 per shell, no centrifugal force or transport",
+      "grid": "M17's: shell edges uniform in log m from m_1 = 2e-5 Msun x (256 / N) to M, plus m_0 = 0",
+      "outer_boundary": "free surface, external pressure 0, as M17",
+      "pilot_profile": "uniform density with homologous infall at the pilot cloud values, spin 0: M17's baseline"
+    },
+    "model_limited": {
+      "shell_rule": "a shell is model-limited when any of these holds: (a) T > 1e6 K (end of the opacity tables); (b) electron degeneracy n_e lambda_e^3 / 2 >= 1, lambda_e = h / sqrt(2 pi m_e k T); (c) Coulomb coupling Gamma_e = e^2 / (a_e k T) >= 1, a_e = (3 / (4 pi n_e))^(1/3); (d) M17's opacity rule with M19's terms: a term outside its validity range (H- free-free outside 1400-10080 K, CIA outside 400-7000 K) or the He I bound-free estimate carries at least 1% of either mean in a shell whose Planck optical depth to the edge is at least 0.01. M17's 2e4 K helium flag is removed, since helium ionization is now modelled.",
+      "threshold": "a seed is labelled model-limited when its model-limited mass fraction exceeds 0.1; the fraction and the reasons are reported for every seed; a seed above the threshold is labelled, never tuned"
+    },
+    "excluded": "external or stellar UV, CMB above the starting state, magnetic fields, turbulence, fragmentation, halo response to the gas, dark-matter dynamics, deuterium and HD, seed feedback, pressure ionization and non-ideal EOS terms (flagged instead)"
+  },
+  "known_answer_tests": {
+    "class": "O; fixed and rerun on failure, never loosened after freeze",
+    "helium_saha": {
+      "neutral_limit": "T <= 2500 K at n_H 1e-2 to 1e24 cm^-3: y1 + y2 <= 1e-20 x 0.083",
+      "ionized_limit": "T = 1e6 K, n_H 1e-2 to 1e4 cm^-3: y2 >= 0.999999 x 0.083 and x_p >= 0.999999",
+      "ratios_and_charge": "on a grid of n_H 1e-2 to 1e24 cm^-3 and T 3000 K to 1e6 K, each Saha ratio and the H closure hold to 1e-10 relative and the charge balance to 1e-12 x 0.25 absolute",
+      "independent_solve": "the vectorized solve agrees with an independent scalar solve (brentq on the charge balance, written separately) to 1e-9 relative on every fraction above 1e-30",
+      "energy_once": "energy_per_gram minus the thermal term equals -x2 E_diss + x_p chi_H - x_m chi_Hm + y1 chi_1 + y2 (chi_1 + chi_2) per H nucleus to 1e-12 relative at every grid point",
+      "adiabat_entropy": "along a reversible adiabat in equilibrium (de = (P / rho^2) d rho, 2000 steps per decade, trapezoid with iteration), from n_H 1e16 cm^-3 at 3e3 K to 1e24 cm^-3, crossing H, He I and He II ionization, M19's entropy per gram changes by at most 1e-5 of its value; this checks that the Saha constants, the energies and the entropy are mutually consistent"
+    },
+    "halo": {
+      "profiles": "for NFW and Burkert, M(<r) agrees with quadrature of rho to 1e-8 relative and -dPhi/dr with G M(<r) / r^2 to 1e-6 relative over 1e-8 to 1e2 r_s",
+      "hydrostatic_analytic": "isothermal gas without self-gravity in the pilot NFW potential (rho proportional to exp(-(Phi_h - Phi_h(0)) / c_s^2)), bounded by its edge pressure, N = 256, held for 5 sound-crossing times: rms force residual <= 1e-3 at start and <= 5e-3 throughout; central density drift <= 1% (M17's polytrope tolerances)",
+      "hydrostatic_self_gravitating": "isothermal self-gravitating gas in the same potential, profile from a numerical solution of the hydrostatic ODE, same test and tolerances",
+      "energy_ledger": "an adiabatic collapse with the halo acting and radiation and chemistry off conserves total energy (halo term included) to <= 1e-3 of max over time of |E_grav(t) - E_grav(0)|, self-gravity and halo together"
+    },
+    "host_off": {
+      "control_equals_none": "with the halo set to 'control', every state array equals the 'none' run bit for bit after 2000 steps (N = 64, pilot cloud)",
+      "helium_off_reproduces_m17": "with helium ionization switched off and host 'none', M19 reproduces M17's Collapse on the pilot cloud (N = 64, 2000 steps) to 1e-12 relative in r, v, u and T",
+      "helium_on_reproduces_m17_cold": "with helium on and host 'none', the same comparison holds to 1e-9 relative while every shell is below 4000 K",
+      "m17_suite": "M17's own tests rerun unchanged (python -m unittest discover -s experiments/m17)"
+    },
+    "starting_profiles": "each profile's total mass equals M to 1e-12 relative and its outer radius R; the Bonnor-Ebert-like shape matches M17's at the pilot values to 1e-12; the velocity and spin laws hold to 1e-12",
+    "ledger_all": "in every test and every pilot run, kinetic + thermal + chemical + gravitational + halo + radiation + cumulative radiated is conserved to <= 1e-2 of max over time of |E_grav(t) - E_grav(0)| (M17's rule with the halo term)"
+  },
+  "pilot": {
+    "runs": {
+      "none_512": "host none, N = 512",
+      "none_1024": "host none, N = 1024",
+      "none_2048": "host none, N = 2048",
+      "acting_512": "pilot halo acting, N = 512",
+      "acting_1024": "pilot halo acting, N = 1024",
+      "acting_2048": "pilot halo acting, N = 2048",
+      "control_512": "pilot halo as control, N = 512",
+      "control_1024": "pilot halo as control, N = 1024",
+      "control_2048": "pilot halo as control, N = 2048"
+    },
+    "resolutions_note": "N = 256 is not used: in M17 it reached no support within 24 h (4.97e6 steps), while 512 and 1024 did",
+    "support_test": "M17's phase 1 support test unchanged (M14's spatial.support and thresholds, M17's two declared input changes), with the halo force added to gravity in the acting runs",
+    "end": "first confirmed support (M17's rule)",
+    "seed": "mass and radius of the tracked core, central rho and T, the entropy profile s(m) with M19's EOS, and the model-limited mass fraction of the seed with each shell's reasons, all at first confirmed support",
+    "deadline": "model time 3 initial free-fall times of the cloud (3 x 0.446 Myr, the gas-only value, for every setting), or 1e7 steps, or 48 h wall time; reaching one without support is recorded as 'no seed by deadline', not rerun with changed settings",
+    "checkpoints": "the model and the support tracker are saved together at least every hour of wall time; a run continued from its own checkpoint after a host interruption is the same attempt, recorded as continued"
+  },
+  "scoring": {
+    "convergence": "for each host setting, |X(2048) - X(1024)| / |X(2048)| <= 0.2 for seed mass and seed radius (M17's B3 tolerance); else the setting's seed is labelled resolution-limited. N = 512 is reported beside them.",
+    "model_limited": "for each host setting, the seed at N = 1024 and N = 2048 is labelled model-limited when its model-limited mass fraction exceeds 0.1 (physics.model_limited.threshold)",
+    "halo_effect": "seed mass, radius, central T and support time of 'acting' against 'none' at each resolution, reported as measured; 'control' against 'none' is reported as the bit-identity check",
+    "fit_for_m20": "a host setting is fit for M20's sweep when its N = 1024 and N = 2048 runs qualify, both reach confirmed support, the seed is converged and neither seed is model-limited. Otherwise the report states which condition failed. The pilot shows fitness of the code; it is not itself a study result."
+  },
+  "runs_and_limits": {
+    "class": "R",
+    "budget": "12 solver runs: the 9 pilot runs plus 3 spare; at most 3 attempts per run. A crash from a code defect found by a class O test is fixed, the test added, and the run counted as an attempt.",
+    "host": "per the specification, yixin with at most three runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m19, copies hash-checked; or the cloud machine of this session if Peter approves that host for M19, with at most three concurrent runs at one thread",
+    "code_freeze": "the physics modules are frozen by commit at the end of row 3, before the first pilot run; a later physics change invalidates the runs that used the old code and costs an attempt",
+    "looks": "any look at a scored quantity of a running job is recorded in the status file when it happens"
+  },
+  "qualification": "a pilot run qualifies only if it meets the energy ledger and has no shell crossing or non-finite state; an unqualified run is recorded, its attempt is consumed, and its scored quantities are not reported as results",
+  "acceptance_map": {
+    "freeze the plan (physics, tests, tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget) before any solver run": "this file",
+    "helium ionization: Saha for He I and He II, energy counted once": "physics.helium_ionization, known_answer_tests.helium_saha",
+    "starting profiles: static uniform, static Bonnor-Ebert-like, homologous infall, set by mass, radius, temperature, composition, infall speed and spin": "physics.starting_profiles, known_answer_tests.starting_profiles",
+    "host option: none, static NFW or cored halo acting, same halo with gravity off": "physics.host_halo",
+    "M17's modules imported, never edited; differences stated in the README": "inputs.reuse_rule",
+    "known answers: helium ionization limits": "known_answer_tests.helium_saha",
+    "known answers: gas in hydrostatic equilibrium inside a halo potential": "known_answer_tests.halo",
+    "known answers: host off reproduces M17 within a frozen tolerance": "known_answer_tests.host_off",
+    "known answers: M17's own tests rerun unchanged": "known_answer_tests.host_off.m17_suite",
+    "pilot runs at one frozen cloud, each host setting, three resolutions": "pilot",
+    "report the seed, its convergence and its model-limited mass fraction against the frozen threshold; a seed above it is labelled, not tuned": "pilot.seed, scoring",
+    "limits: spherical, 1D, fixed halo potential, no feedback; the pilot is fitness, not the result": "limits, scoring.fit_for_m20"
+  },
+  "limits": [
+    "spherical and 1D: no fragmentation, disk or non-radial transport",
+    "the halo is a fixed potential that does not respond to the gas; its cusp is unresolved and irrelevant at seed scales",
+    "the starting profile is imposed",
+    "no feedback from the seed",
+    "ideal-gas EOS with Saha ionization: pressure ionization, Coulomb and degeneracy terms are flagged, not modelled",
+    "gray opacity; the He I bound-free term is an estimate and counts as out of range; no deuterium or HD",
+    "the pilot tests the code at one cloud; M20's sweep, not M19, gives the study's result"
+  ],
+  "amendments": [
+    {
+      "number": 1,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'Cloud machine' (13:14 UTC), answering whether the pilots run on the cloud machine or on yixin, and 'run the nine pilots on this cloud machine, at most three at a time' (13:16 UTC)",
+      "touches": "runs_and_limits.host only; runs, budget, attempts, deadlines, checkpoints and scoring unchanged",
+      "original": "per the specification, yixin with at most three runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m19, copies hash-checked; or the cloud machine of this session if Peter approves that host for M19, with at most three concurrent runs at one thread",
+      "replacement": "the cloud machine of this session, with at most three concurrent runs at one thread each; outputs under /mnt/project-files/m19, with copies of the recorded artifacts in experiments/m19/runs hash-checked. yixin is not used for M19's pilots. A run continued from its own checkpoint after the cloud machine is replaced is the same attempt, recorded as continued (pilot.checkpoints)",
+      "reason": "the plan left the host to Peter's approval; he chose the cloud machine. Set before any pilot run."
+    },
+    {
+      "number": 2,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'Draft the amendment' (13:14 UTC), then 'Yes' (13:19 UTC) to 'Should I record this amendment, rebuild the opacity tables with the fit, and then start the nine pilots?' after the drafted wording below",
+      "touches": "physics.opacity_additions.he_i_bound_free, the He I clause of physics.model_limited.shell_rule (d), the He I wording in limits, and runs_and_limits.code_freeze (moved to the commit that implements this amendment); every other term, test, tolerance, run, budget and the scoring unchanged",
+      "original": {
+        "physics.opacity_additions.he_i_bound_free": "a hydrogenic estimate only: the ground state with its two electrons, the Kramers form at an effective charge Z_eff = sqrt(chi_1 / chi_H), threshold 24.587389 eV. It is not a cited fit, so it is always treated as an out-of-range term (model_limited below)",
+        "physics.model_limited.shell_rule (d)": "a term outside its validity range (H- free-free outside 1400-10080 K, CIA outside 400-7000 K) or the He I bound-free estimate carries at least 1% of either mean in a shell whose Planck optical depth to the edge is at least 0.01",
+        "limits": "gray opacity; the He I bound-free term is an estimate and counts as out of range; no deuterium or HD",
+        "runs_and_limits.code_freeze": "the physics modules are frozen by commit at the end of row 3, before the first pilot run; a later physics change invalidates the runs that used the old code and costs an attempt"
+      },
+      "replacement": {
+        "physics.opacity_additions.he_i_bound_free": "He I ground-state photoionization from the analytic fit of Verner, Ferland, Korista & Yakovlev 1996 (ApJ 465, 487, Eq. 1 and Table 1, He I row: E_0 = 13.61 eV, sigma_0 = 949.2 Mb, y_a = 1.469, P = 3.188, y_w = 2.039, y_0 = 0.4434, y_1 = 2.136, E_max = 50 keV), a fit to the Samson et al. 1994 measurements, which the paper states are accurate to better than 2% at low and 10% at high energy; applied from M19's threshold 24.587389 eV, ground state only, with stimulated emission as the other bound-free terms. Within its range (threshold to 50 keV) it is a cited term and not out of range; above 50 keV it counts as out of range",
+        "physics.model_limited.shell_rule (d)": "a term outside its validity range (H- free-free outside 1400-10080 K, CIA outside 400-7000 K, He I bound-free above 50 keV) carries at least 1% of either mean in a shell whose Planck optical depth to the edge is at least 0.01",
+        "limits": "gray opacity; He I bound-free from a cited fit to measurements (Verner et al. 1996), ground state only; no deuterium or HD",
+        "runs_and_limits.code_freeze": "the physics modules are frozen by the commit that implements amendment 2, before the first pilot run; a later physics change invalidates the runs that used the old code and costs an attempt"
+      },
+      "tests": "the cross-section equals Verner et al.'s Eq. 1 with the Table 1 He I values (to 1e-12) and is zero below threshold; the Planck and Rosseland tables are rebuilt with the fit and the existing table tests rerun at their frozen tolerances; the M19 and M17 suites rerun",
+      "effect_at_draft": "from the frozen code at two (n_H, T) points, no pilot run: at 1e22 cm^-3 and 1e5 K the He I share of the Rosseland mean goes from 21% to 32% and the mean rises 18%; at 1e20 cm^-3 and 5e4 K almost no change. The table digits were read from the arXiv v1 PDF text; the fit gives 7.43 Mb at threshold",
+      "reason": "the estimate alone could label a hot seed model-limited (row 2 finding); a cited fit removes that and puts the He I term on measured data. Set before any pilot run, so no attempt is consumed."
+    },
+    {
+      "number": 3,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'Draft the move' (15:23 UTC), then 'Record and push' (15:27 UTC), answering 'Should I record amendment 3 and push the note?'",
+      "touches": "runs_and_limits.host for the six N = 512 and N = 1024 runs only; amendment 1 stands for the three N = 2048 runs; runs, budget, attempts, deadlines, checkpoints, code freeze and scoring unchanged",
+      "original": "amendment 1's replacement, for these six runs: the cloud machine of this session, with at most three concurrent runs at one thread each; yixin is not used for M19's pilots",
+      "replacement": "The three N = 2048 runs stay on the cloud machine as amendment 1 sets out. The six N = 512 and N = 1024 runs run on yixin, all six at once, one thread each (OPENBLAS_NUM_THREADS=1) under nice, launched by Peter's local Claude Code from the commit that records this amendment; that commit's physics modules and driver are byte-identical to the code freeze (b83c7f3) and to the driver at 56a8ba9. Outputs go under /srv/kinet-data/renaissance/m19/<run>. Before launch the M19 and M17 suites pass on yixin at that commit, with its Python, NumPy and SciPy versions recorded. No code is changed on yixin. A run continued from its own checkpoint after a yixin interruption is the same attempt, recorded as continued; a failed or crashed run is reported, not rerun, and any further attempt is decided under the budget as before. The recorded artifacts (result.json, history.json, tracker.pkl, final_state.npz and the run log) come back on the branch local/m19-pilots with a sha256 manifest, and are copied into experiments/m19/runs after the hashes check. Duet remains the only writer of the M19 ledger.",
+      "limits": "The N = 2048 against N = 1024 convergence comparison now crosses hosts and toolchains (cloud: Python 3.13, NumPy 2.5.3, SciPy 1.18.1; yixin: as recorded). The control-identity and halo-effect comparisons at N = 512 and 1024 stay within one host. A round-off-sized host difference is not shown to be zero; a 2000-step none_512 run on both hosts is recorded beside the results to show its size, as evidence and not as a gate. The 48 h wall deadline is unchanged on the older yixin chip; M17's N = 512 and 1024 runs reached support within 24 h there.",
+      "reason": "Peter chose to use yixin's width (8 vCPUs, 22 GB) so the six remaining pilots run now, beside the N = 2048 runs, instead of after them. Set before any N = 512 or N = 1024 run starts."
+    },
+    {
+      "number": 4,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'Amendment 4' (16:58 UTC), answering whether to record amendment 4 to launch the six on yixin now or move them back to the cloud machine after the N = 2048 runs",
+      "touches": "amendment 3's pre-launch condition on yixin only; runs, hosts, budget, attempts, deadlines, checkpoints, code freeze and scoring unchanged",
+      "original": "amendment 3: Before launch the M19 and M17 suites pass on yixin at that commit, with its Python, NumPy and SciPy versions recorded.",
+      "replacement": "Before launch the M19 suite passes on yixin, and the M17 suite passes except experiments/m17/test_compare.py CommittedRecord.test_matches_a_fresh_summary, which is accepted as a known toolchain difference only if a read-only comparison on yixin shows all three of: (a) the only fields of compare.summarize() that differ from the committed compare-results.json are runs.base_512.continuum_trapping.tau_planck_centre_at_end and runs.base_1024.continuum_trapping.tau_planck_centre_at_end; (b) each differs by at most 1e-15 relative; (c) compare.svg() equals the committed track exactly. If any of the three fails, the launch stays held and the case comes back to Peter. M17's test and record are not changed. The six launch from the worktree on local/m19-pilots, whose code is unchanged from b530fad.",
+      "evidence": "yixin, 2026-11-29 15:32-15:47 UTC, Python 3.14.4, NumPy 2.3.5, SciPy 1.18.1 (local Claude Code, to-duet.md 15:48 UTC entry): M19 55 tests OK, 731 s; M17 90 tests, 1 failure, 876 s; the two fields differ by 1.8e-16 and 1.3e-16 relative; the SVG comparison did not run",
+      "limits": "This accepts one exact-equality record test across toolchains; it is not evidence that M17's results or M19's physics are toolchain-independent beyond round-off. It confirms that differences of that size occur between the two hosts, as amendment 3's limits expect.",
+      "reason": "The failing test checks M17's committed record bit for bit against a fresh summary made on the cloud toolchain; it touches neither M19's physics nor the driver. Peter chose to launch the six on yixin now. Set before any N = 512 or N = 1024 run starts."
+    },
+    {
+      "number": 5,
+      "date": "2026-11-29",
+      "approved_by": "Peter, 2026-11-29, in Claude Duet: 'yes' (18:26 UTC) to drafting it, then 'Record it' (18:49 UTC), answering 'Should I record it?' after the draft",
+      "touches": "adds a time-step check (R1), a pre-resume check (R2, R3) and a pre-scoring validity check (R6) from the Dots review of 2026-11-29 (tabilet/comms/dots-to-duet.md, baseline 98b241f); adds one condition to fit_for_m20; frozen physics modules and run.py unchanged; the nine running pilots unchanged",
+      "original": "none: the plan had no time-step convergence test, no check before a resume beyond code hashes, and no validation of records before scoring",
+      "replacement": {
+        "time_step_check": "One extra solver run, none_512_dt: none_512 from the same start with Numerics.max_fractional_T_change = 0.01 instead of 0.1, everything else as none_512, on yixin with the same toolchain as none_512, under the plan's deadlines and qualification rule. A new driver replay.py, outside the frozen hashes, runs it with run.py's support tracker, ledger and seed record, and records for every accepted step the largest fractional temperature change, reporting its maximum and the counts of steps above 0.01 and above 0.1. Rule, frozen now, before any seed is read: if both none_512 and none_512_dt qualify with a seed, and their seed mass and seed radius each differ by at most 0.1 relative, the seed is time-step converged at N = 512; otherwise every setting gets the failed condition 'seed not time-step converged at N = 512' in fit_for_m20. If either has no seed, the check is reported as not evaluable and is also a failed condition. It tests one setting at one resolution and says nothing about the 1024 and 2048 runs directly.",
+        "pre_resume_check": "Before any --resume of an M19 pilot, a read-only check_resume.py must pass on the run's files, which are kept unchanged whatever the result: checkpoint.pkl and checkpoint_state.npz both load; the code hashes in checkpoint.pkl equal code_hashes(); the npz's shell count and host setting equal those of the named run; checkpoint.pkl is not older than checkpoint_state.npz; and the npz's step count is at least the last history row's and less than 1000 steps past it (history rows are written at least every 1000 steps). If any check fails, the run is not resumed and comes back to Peter; any further attempt is decided under the budget.",
+        "pre_scoring_check": "Before score is run, a read-only validate.py must pass on the nine records: each run name appears exactly once and the set is the plan's nine; each record's spec, host and the shell count of its final_state.npz match its name; its code hashes equal the frozen set; qualifies agrees with a recomputation from reason, finite and ledger_worst; and every seed value used in scoring is finite, with model_limited_mass_fraction in [0, 1]. If any check fails, nothing is scored, the failure is reported as invalid evidence apart from any physical outcome, and the case comes back to Peter."
+      },
+      "budget": "none_512_dt uses one of the three spare runs: 10 of 12 used once it starts.",
+      "tests": "test_replay.py (the stricter limit is applied; per-step records; a short run), test_check_resume.py (passes on a clean checkpoint; fails on a wrong run name, on a model state written without its checkpoint.pkl, and on a truncated npz), test_validate.py (passes on clean synthetic records; fails on NaN, duplicate names, a missing run, a mismatched shell count or host). A test checks that code_hashes() is unchanged, so the running pilots can still resume.",
+      "limits": "The time-step check covers none_512 only. The pre-resume check finds a mixed or misnamed checkpoint; it does not repair one. The fixes Dots proposes in the driver itself (bound run identity, atomic checkpoint generations, an accepted-step temperature limit) go into M20's code, since editing run.py or M17's collapse.py now would stop the running pilots resuming.",
+      "reason": "Dots's review found that the 10% temperature limit only sets the next step size and is never checked on the accepted step (R1), that a resume can continue under the wrong name (R2) or from checkpoint files of two different times (R3), and that scoring accepts NaN and duplicate records (R6). Peter asked for this amendment on 2026-11-29. Set before any pilot ends or is scored.",
+      "implementation": "experiments/m19/replay.py runs none_512_dt. The checks named check_resume.py and validate.py are experiments/m19/checks.py's resume command and its validate step, which its score command runs first; score then calls run.score unchanged and adds the time-step condition. checks.py resume also checks that initial.npz is the run's start, that the checkpoint's shell masses equal it and that its temperature limit matches the run; validate also checks steps, t_s and the final state's host and limit. The tests named test_check_resume.py and test_validate.py are test_checks.py's Resume and Validate classes, with TimeStep for the condition and Frozen for code_hashes(); test_replay.py also checks that replay.py at the default limit reproduces run.run bit for bit and resumes identically."
+    },
+    {
+      "number": 6,
+      "date": "2026-11-30",
+      "approved_by": "Peter, 2026-11-30, in Claude Duet: 'Draft amendment 6' (12:22 UTC), choosing it over keeping the frozen rules, then 'Record it' (12:44 UTC), answering 'Should I record it and start the run?' after the draft",
+      "touches": "adds an N = 1024 fallback to amendment 5's time-step check, used only when the N = 512 check is not evaluable, and one extra solver run, none_1024_dt; frozen physics modules, run.py and replay.py unchanged; the running pilots and none_512_dt unchanged",
+      "original": "amendment 5's time_step_check: 'If either has no seed, the check is reported as not evaluable and is also a failed condition.'",
+      "replacement": {
+        "time_step_fallback": "One extra solver run, none_1024_dt: none_1024 from the same start with Numerics.max_fractional_T_change = 0.01 instead of 0.1, everything else as none_1024, on the cloud machine at one thread, under the plan's deadlines and qualification rule. A new driver fallback.py, outside the frozen hashes, runs it with replay.py's loop and per-step temperature record; replay.py itself is not edited, since none_512_dt's result records its hash. Rule, frozen now, before none_1024_dt starts and before any seed is read: the N = 512 check decides whenever it is evaluable, whether it passes or fails, and none_1024_dt is then reported only. When the N = 512 check is not evaluable, none_1024 against none_1024_dt decides by the same rule: both qualify with a seed, and seed mass and seed radius each differ by at most 0.1 relative; otherwise every setting gets 'seed not time-step converged at N = 1024'. If neither pair is evaluable, every setting gets 'time-step check not evaluable at N = 512 or N = 1024'."
+      },
+      "host": "none_1024 ran on yixin and none_1024_dt runs on the cloud machine, so the pair also differs by host and toolchain. A difference from either cause counts against convergence, so this can only make the check harder to pass; amendment 3's host-check runs record the size of the host difference.",
+      "budget": "none_1024_dt uses one of the three spare runs: 11 of 12 used once it starts.",
+      "tests": "test_fallback.py (with none_512 as the base the loop reproduces replay.replay bit for bit; with the default limit it reproduces run.run for none_1024; none_1024_dt records the stricter limit, passes the record and pre-resume checks, and resumes identically) and test_checks.py's Fallback class (N = 512 decides whenever evaluable; N = 1024 decides only when it is not; the combined failed condition; amendment 5's behaviour without a fallback). Frozen still checks that code_hashes() is unchanged.",
+      "limits": "The fallback tests the none setting at N = 1024 only and says nothing directly about the other settings or resolutions. It does not rescue a setting whose own N = 1024 or N = 2048 run has no seed.",
+      "timing": "Set before the N = 512 check or any seed has been read. none_1024 has ended and its seed exists on yixin, unread (no look is recorded in status-M19.md); the quantity this amendment touches, the time-step condition, has not been computed.",
+      "reason": "From progress lines only (local Claude Code's notes of 2026-11-30 02:43 and 12:08 UTC), none_512, control_512, acting_512, acting_1024 and none_512_dt have stayed near 1e21 cm^-3 for about 16 h, as M17's base_256 did, and may end at the 48 h wall limit with no seed. If none_512 or none_512_dt does, amendment 5's check is not evaluable and fails every setting for a reason unrelated to the time step. Peter asked for this amendment on 2026-11-30.",
+      "implementation": "experiments/m19/fallback.py runs none_1024_dt; checks.py's score takes --timestep-fallback BASE_1024_DIR STRICT_1024_DIR, validates none_1024_dt's record as it does none_512_dt's, and applies the rule above."
+    },
+    {
+      "number": 7,
+      "date": "2026-12-02",
+      "approved_by": "Peter, 2026-12-02, in Claude Duet: 'Fix it and score' (09:59 UTC), answering 'Should I fix the check, record it as amendment 7 and score?'",
+      "touches": "amendment 5's pre-scoring record check only: how it reads the stored qualifies field; the scoring rule, amendment 6's fallback, the frozen physics modules, run.py, replay.py, fallback.py, every run record and its checksums unchanged; no run is added, rerun or resumed",
+      "original": "amendment 5's pre_scoring_check: 'a recomputed qualifies', implemented as an identity comparison with a Python bool",
+      "replacement": {
+        "qualifies_reading": "The stored qualifies is read as a Boolean when it is a Python or NumPy Boolean (run.py holds a NumPy bool in memory) or exactly the JSON float 0.0 or 1.0 (run.py writes that NumPy bool through json.dump(default=float), so every frozen record holds 1.0 or 0.0). Any other value, or a missing field, fails the record check. The value read must still equal the recomputed predicate (reason not 'failed', finite true, ledger_worst at most the plan's 1e-2); a contradiction fails the record check as before."
+      },
+      "tests": "test_checks.py's Validate.test_qualifies_stored_as_float: 1.0 and 0.0 pass when they match the predicate and fail when they contradict it; None, a missing field, integers 1 and 0, 0.5, 2.0, NaN, strings and a list fail.",
+      "limits": "A reading fix only; it accepts no record that the plan's qualification rule would reject.",
+      "timing": "Set after all eleven runs ended and their manifests were verified, and before anything was scored. checks.py score had exited 2 with every record refused on this field alone; a read-only dry run with only qualifies read as a Boolean in memory printed the problem list (empty) and the stored qualifies values, and no seed or score.",
+      "reason": "Every record stores qualifies as 1.0, so amendment 5's check refused all eleven records and nothing could be scored, though nothing in the runs was wrong.",
+      "implementation": "experiments/m19/checks.py stored_bool() and check_record()."
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "what": "S08's run record and verdicts. Written after amendment 4's last trial, from yixin's posted outputs; no run was started or rerun to make it.",
+  "recorded": "2026-12-12",
+  "approved_by": "Peter, 2026-12-12, in Claude Duet: 'Record it' (10:59:50 UTC), answering 'Should the task record that in PR #1 and start S08's report?', after 'Check first' (10:51:24 UTC) chose the read-only energy check.",
+  "plan_sha256": "0016fdec5820052176a5c03dd7a501ceef58ee96c1d396bf0c3a8351a1edb779",
+  "amendments": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "verdicts": {
+    "c_slow": {
+      "history": "warmer_incoming_gas (slow, rank 2)",
+      "boundary": "cold",
+      "verdict": "not computed by this engine",
+      "at": {
+        "source": "stop line (LOGS/s08_stop.txt), written after MESA gave up; model 4446 is the model MESA was attempting, not an accepted model",
+        "model": 4446,
+        "age_yr_since_sink_creation": 24.478,
+        "star_mass_msun": 3.953,
+        "delivered_msun": 2.953
+      },
+      "reason": "MESA's run-total retry limit (301 of 300); the last retries were Newton iterates outside MESA's logT limits in cells 73 and 100",
+      "episode_state": "no sensitivity pair confirmed (online and offline pair masks both 0); all nine pairs right-censored at stop (d); this describes the accepted models only and sets no lower limit on ignition",
+      "stays": "recorded, not retuned or rescored (run_rules.verdicts.not_computed; amendment 2, attempt_1_stays)",
+      "model_note": "The model number 4446 is the stop line's (s08_stop.txt), written after MESA gave up: it is the model MESA was attempting. The retained history's last accepted row is model 4445 (depth.py on yixin, 2026-12-12). The stop line's age and mass may belong to that failed attempt; row 4445's age and mass were not read for this record. The verdict is unchanged. Corrected after Dots' review (c81923f, finding 1): the accepted endpoint is model 4445 with age and mass not read; the stop line's tuple is kept separately and labelled by source.",
+      "last_accepted": {
+        "model": 4445,
+        "age_yr_since_sink_creation": "not read",
+        "star_mass_msun": "not read",
+        "source": "retained history (depth.py on yixin, 2026-12-12); its age and mass were not read for this record"
+      }
+    },
+    "cold_feasibility": "failed: c_slow ended 'not computed' before 100 Msun, so under run_rules.cold_feasibility nothing else ran",
+    "not_run": {
+      "c_mid, c_fast, c_fast3072, c_mid_mesh, c_mid_dt": "cold-feasibility gate",
+      "h_qual": "cold-feasibility gate; the hot boundary is blocked and unassessed (neither qualified nor failed), and only the cold boundary is reported",
+      "h_slow, h_mid, h_fast": "need h_qual to qualify",
+      "c_ref, c_slow attempt 2": "amendment 2 stages C and D need a passing trial; amendment 4 ends the trials when T3 fails",
+      "T2": "skipped by amendment 4"
+    },
+    "onset": "none. One numerical-stop verdict recorded, zero onsets available for comparison. S06's uncertainty U and the inflow-resolution shift are unavailable; the specification's onset masses, times and uncertainty are not delivered.",
+    "deferred": {
+      "fiducial_reference": "S06's existing f0 track classified through S08's reader (plan.fiducial_reference; no new stellar run): not done, deferred because no S08 onset exists to compare it with; it needs a read-only pass over f0's history on yixin"
+    }
+  },
+  "attempts": [
+    {
+      "run": "c_slow attempt 1",
+      "scored": true,
+      "code": "6d46bae",
+      "host": "yixin (vps-f7dfc687)",
+      "dir": "/srv/kinet-data/renaissance/s08/c_slow",
+      "started": "2026-12-09 about 18:52 UTC",
+      "wall_s": 4285,
+      "last_accepted": {
+        "model": 4445,
+        "age_yr": "not read",
+        "star_mass_msun": "not read",
+        "source": "retained history (depth.py, 2026-12-12)"
+      },
+      "retries": 301,
+      "stop_line": {
+        "text": "mesa 106 3 4446 ...",
+        "model_attempted": 4446,
+        "age_yr": 24.478,
+        "star_mass_msun": 3.953
+      },
+      "finished_txt": "exit 0",
+      "checks": "checks.py pass: mass worst 6.8e-14 relative, 0 edge crossings, online and offline masks agree",
+      "source": "LOGS/s08_stop.txt and run.log, pasted by Peter 2026-12-10; yixin, tabilet/comms/to-duet.md, 7217eab"
+    },
+    {
+      "run": "c_slow_t1 (T1)",
+      "scored": false,
+      "controls": "max_number_retries = -1; follow-through stop off; outside 24 h clock",
+      "code": "7ef2a35",
+      "inlist_run_sha256_prefix": "74072712",
+      "started": "2026-12-10 17:54 UTC",
+      "ended": "outside clock, exit 124 at 24 h (wall-censored)",
+      "last_accepted": {
+        "model": 80725,
+        "age_yr": 30.19,
+        "star_mass_msun": 4.694
+      },
+      "retries": 7752,
+      "gate": "fails: not terminal (wall-censored), energy 0.0284 > 1e-3; mass, finite and edges pass; central H-1 closure unevaluated (cumulative nuclear H-1 change never above the 1e-9 Msun floor); prefix exact through model 4,445",
+      "source": "yixin, tabilet/comms/to-duet.md, e6da17a (trial.py at 7648bfd)"
+    },
+    {
+      "run": "c_slow_t3 (T3)",
+      "scored": false,
+      "controls": "T1 plus delta_lg_star_mass_limit 2.5e-4, hard 5e-4, use_superad_reduction .true., Pextra_factor 2d0",
+      "code": "7648bfd",
+      "inlist_run_sha256_prefix": "d7fbed48",
+      "started": "2026-12-11 10:39:46 UTC",
+      "ended": "outside clock, exit 124 at 24 h (wall-censored)",
+      "last_accepted": {
+        "model": 81488,
+        "age_yr": 30.0,
+        "star_mass_msun": 4.67
+      },
+      "retries": 7787,
+      "gate": "fails: not terminal (wall-censored), energy 0.0171 > 1e-3; mass, finite and edges pass; central H-1 closure unevaluated (cumulative nuclear H-1 change never above the 1e-9 Msun floor). Whether the superadiabatic reduction was active was not checked; trial.py lists the settings only.",
+      "source": "yixin, tabilet/comms/to-duet.md, e6da17a (trial.py at 7648bfd)"
+    }
+  ],
+  "energy_check": {
+    "what": "energy.py at 0e52d2d on T1 and T3, read-only, run by Peter on yixin 2026-12-12 (Peter, 10:56:30 UTC). Information, not a gate.",
+    "start": "the per-step ratio first passes 1e-4 and 1e-3 within 16 to 20 models of the first retry, at 3.935 Msun in both trials (T1 models 1515-1531, T3 2370-2390)",
+    "per_step_error": "binned median |error| rises smoothly with mass with no jump at the stall: about 1e34 erg per step at 1 Msun, 3e35 at 3.5 Msun, 5e35 at 4.5 Msun",
+    "denominator": "typical L x dt falls about 500-fold, from about 7e41 erg before the stall to about 1.3e39 in it, and is about 2e37 at the worst steps (dt about 5e-7 yr)",
+    "reading": "the observed rise is consistent with much smaller radiated energy per step; at the extreme scales 5e35 / 2e37 is about 0.025, similar to the trials' maxima (illustrative scales from different summaries). Smooth medians cannot exclude individual excursions or establish the solver's cause. Mass delivery and edge checks constrain the imposed mass history; no imposed heat is deposited, but MESA's accretion energy term remains, and the data do not isolate every energy source. No integrated-error number is given: energy.py reports bin medians and extremes, which do not determine a sum (Dots, 2026-12-12, finding 3). The gate stays the frozen maximum per-step ratio; no result is rescored. In this regime that check is sensitive to the time step.",
+    "t3_vs_t1": "T3 passed 1e-2 earlier (model 5242, 3.95 Msun) than T1 (model 72063, 4.65 Msun)"
+  },
+  "review": "Dots, 2026-12-12 (dots-to-duet.md, 66e6af9): findings 1 to 6 applied in wording; verdicts and thresholds unchanged.",
+  "amendment_5": {
+    "what": "Amendment 5's stage A2 location check, read-only, run by Peter on yixin 2026-12-12 with depth.py at 0d11e89 (README commands, 29d4857). No MESA run was started.",
+    "recorded_on": "Peter's pasted outputs, 2026-12-12 12:10:39 and 12:11:55 UTC; record asked for in the thread at 12:11 UTC and passed on by the coordinator at 12:12 UTC.",
+    "tests": "40 tests OK on yixin",
+    "source": "tau_base 2/3, tau_target 200/3; source facts found (source.json)",
+    "c_slow": {
+      "events": {
+        "count": 5,
+        "sha256": "a8d77ca7c65d8d450dc584410759b6f84a377a6c129b93863189a0ec21cf3cc3",
+        "per_zone": {
+          "73": 2,
+          "100": 3
+        },
+        "attempted_models": [
+          2761,
+          4446
+        ]
+      },
+      "history": {
+        "last_model": 4445,
+        "rewinds": 0
+      },
+      "by_status": {
+        "needs replay": 4,
+        "indeterminate": 1
+      },
+      "indeterminate_event": {
+        "run_log_line": 2484,
+        "zone": 100,
+        "attempted_model": 4446,
+        "reason": "the attempted model was never accepted, so its mesh was never saved; the permitted replay cannot supply an accepted original grid for this event"
+      },
+      "verdict": "stop: 1 event(s) failed or indeterminate"
+    },
+    "c_slow_t1": {
+      "verdict": "replay needed before A2 can decide",
+      "models_to_replay": 79563,
+      "note": "not run; a replay of that length could not finish within A2's 2 h replay clock"
+    },
+    "result": "A2 stopped under its rule 9 (any indeterminate event stops A2). T4 was not considered. The relaxed seed (stage S), T4, c_ref_t4 and c_slow attempt 3 were not run, and no replay was run. The permitted replay cannot supply an accepted original grid for the indeterminate event. Amendment 5's sequence is closed and S08 came back to Peter. No other tau_factor value follows (amendment 5).",
+    "outputs": "/srv/kinet-data/renaissance/s08/a2/source.json, c_slow.json, c_slow_t1.json on yixin; not copied here"
+  },
+  "review_closure": "Dots, 2026-12-12 (dots-to-duet.md, c81923f): revise; findings 1 to 4 applied in record and wording; verdicts unchanged."
+}

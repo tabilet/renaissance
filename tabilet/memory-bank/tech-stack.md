@@ -43,7 +43,7 @@ export OPENBLAS_NUM_THREADS=1
 python -m unittest discover -s experiments/<id>
 
 # Full regression
-for d in tests experiments/m0[3-9] experiments/m1[0-4] experiments/m17 experiments/s01 experiments/s02 experiments/s03 experiments/s05 experiments/s06; do
+for d in tests experiments/m0[3-9] experiments/m1[0-4] experiments/m17 experiments/m18 experiments/m19 experiments/m20 experiments/s01 experiments/s02 experiments/s03 experiments/s05 experiments/s06; do
   python -m unittest discover -s "$d" || exit 1
 done
 
@@ -78,7 +78,7 @@ M12 and M13).
 - **Testing profile**: `standard`.
 - **Risk-scaled verification contract**: none; the example tiers in test-policy.md are not in force.
 - **Focused tests**: `python -m unittest <module>.<Class>.<test>` for the changed module; hard limit 2 minutes.
-- **Row checks**: `python -m unittest discover -s experiments/<id>` for every milestone directory the row changes; hard limit 5 minutes per directory, except `experiments/m17`: 20 minutes. Its known-answer tests integrate collapses (Larson–Penston alone takes about 400 s); 71 tests took 609 s on 2026-11-29.
+- **Row checks**: `python -m unittest discover -s experiments/<id>` for every milestone directory the row changes; hard limit 5 minutes per directory, except `experiments/m17`: 20 minutes. Its known-answer tests integrate collapses (Larson–Penston alone takes about 400 s); 71 tests took 609 s on 2026-11-29; with `test_phase2` (12 more tests, about 4 s) `test_phase2_record` (3 tests, under 1 s) and `test_compare` (3 tests, about 30 s) on the cloud machine, see M17 rows 5 and 6.
 - **Full regression**: the loop in Common commands; hard limit 20 minutes (about 2 minutes measured on 2026-11-22; 653 s on 2026-11-26 with M17's collapse tests, which take most of it).
 - **Race/UI checks**: none; the project has no concurrency or UI code.
 - **Stage qualification**: none.

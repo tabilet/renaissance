@@ -198,6 +198,22 @@
    "original": "the tridiagonal system is solved by LAPACK banded elimination (scipy.linalg.solve_banded) on the assembled matrix",
    "replacement": "the same tridiagonal system is solved by elimination that carries each row's excess over its couplings (V/dt + dm B, plus the outer free-streaming coupling on the last row) separately, so it is never added to and subtracted from the couplings; this is algebraically identical to Gaussian elimination without pivoting on the same matrix",
    "reason": "be_512 attempt 1 crashed on its first step with a singular matrix. With a flat starting radiation field every limiter gradient is zero, the edge couplings in optically thin gas reach 1e69, and the row excess is lost to rounding (assembled excess -1.1e-16 of the diagonal). The Bonnor-Ebert grid differs between hosts by 9e-13 and only yixin's rounding gives a zero pivot. A 60-digit solve of the same system showed the error never reached the gas in the other runs (step 1: aT^4/E = 4.5e18; mid-run checkpoints: gas exchange errors <= 1.4e-5 of cooling plus exchange), so runs already under the original code are kept and the two code hashes recorded."
+  },
+  {
+   "date": "2026-11-29",
+   "approved_by": "Peter, 2026-11-29, in Claude Duet, answering the question 'Is the cloud machine fine as the host?': 'Yes, use the cloud'",
+   "touches": "runs_and_limits.host, for phase 2 (row 5) only; phase 1 host rules, physics, code freeze, budget, attempts, stop conditions and B1-B3 rules unchanged",
+   "original": "this machine, or yixin with at most three runs at two threads, nice, outputs under /srv/kinet-data/renaissance/m17 (Peter, 2026-11-26); copies hash-checked",
+   "replacement": "as the original, and phase 2 runs may also go on Claude Duet's cloud machine: at most four runs at once, one thread each (OPENBLAS_NUM_THREADS=1), outputs and 30-minute checkpoints under the project's persistent folder /mnt/project-files/m17/<run>; the m17 suite passes there on the code to be run before the first run; each run records Python, NumPy and SciPy versions and the code hashes; a run interrupted by a host replacement is resumed from its last checkpoint with the driver's --resume, counted as a resume with its wall time accumulated, not as a new attempt; copies into experiments/m17/runs are hash-checked as in phase 1",
+   "reason": "Local Claude Code stopped M17 work after row 4 (Peter, 2026-11-27) and row 5 passed to Claude Duet, which cannot reach yixin. The cloud machine differs from yixin's toolchain (Python 3.13.18 and NumPy 2.5.3 against 3.14.4 and 2.3.5; SciPy 1.18.1 on both), so the m17 suite is required to pass there first and the versions are recorded. Its working disk does not outlive the session, which is why outputs and checkpoints go to the persistent project folder."
+  },
+  {
+   "date": "2026-11-29",
+   "approved_by": "Peter, 2026-11-29, in Claude Duet, choosing 'Run all four' between the stated options (run all four, with base_256 and be_512 as information only; or only base_512 and base_1024)",
+   "touches": "phase_2.runs for base_256 and be_512, and the be_512 term of scoring.B2.report; sink, stop conditions, budget, attempts, qualification and the B1 and B3 rules unchanged",
+   "original": "base_256, base_512, base_1024 and be_512, each restarted from its phase 1 end state; B2 uncertainty: the larger of the base_512 to base_1024 difference and the base_512 to be_512 difference, with the CIA bracket shown separately",
+   "replacement": "as the original for base_512 and base_1024. base_256 and be_512, which ended phase 1 without confirmed support (no seed by deadline), restart from their deadline end state with the same sink. Their phase 2 results are information only: B1 and B3 are scored on base_512 and base_1024, base_256 gives the 256 to 512 trend, and be_512 shows how the inflow depends on the starting profile. B2's uncertainty is the base_512 to base_1024 difference alone, and the be_512 term is reported as unavailable, with the CIA bracket shown separately",
+   "reason": "phase_2.runs lists base_256 and be_512, but neither reached confirmed support in phase 1 (row 4), and the plan did not say what phase 2 does with a run that has no seed. The 10 AU sink is about 500 times the phase 1 seed radius, so the inflow outside it does not need a seed. Set before any phase 2 run."
   }
  ]
 }

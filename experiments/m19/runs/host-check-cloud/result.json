@@ -1,0 +1,63 @@
+{
+ "run": "none_512",
+ "spec": {
+  "setting": "none",
+  "N": 512
+ },
+ "host": {
+  "setting": "none",
+  "halo": null
+ },
+ "code": {
+  "collapse.py": "85829c9476b7a7985aec81cf458dd996537285b26c68cbe4373a7e777d76d043",
+  "halo.py": "1793a584e14e554688a559c70074bda84ef40595866efa536ece76976fe303d0",
+  "eos.py": "a03313b21a467e6fded7d545a23900bdf1e32467518f02f8d050bc64a7a9c47b",
+  "vec.py": "7471b59a4ab0b6010e01bd22d3b6c7dd5268a30182ec74c7891ff17583e7ce5b",
+  "opacity.py": "f21e82e491d00eeaf46a7b82e90d53412aed01e549a1d6fbd39c25cb91b06799",
+  "run.py": "e0a04d9fb7e009e9088f91b5404689a3dbb35857a741dd1c835b1e854db43cf0",
+  "m17/collapse.py": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+  "m17/eos.py": "101416f918e0575114b0dccec2234d0f6321bc8b2c8e101935e9659f6c928bd3",
+  "m17/vec.py": "37b0a0a5640ffbf304f7625c077d5a04eee2638ff4e37d541f06980ece994e98",
+  "m17/opacity.py": "9f50dc0d19c14cb5a371afd08e06c3de9c1844673f74464c03692fcad206629f"
+ },
+ "commit": "56a8ba9191fbe3dba7bf6121f1dc2c4ca47efd9a",
+ "numpy": "2.5.3",
+ "python": "3.13.18",
+ "deadline_s": 42220946232928.516,
+ "t_ff_s": 14073648744309.506,
+ "threads": "1",
+ "reason": "deadline_steps",
+ "failure": null,
+ "finite": true,
+ "qualifies": 1.0,
+ "steps": 2000,
+ "t_s": 202478106539.1998,
+ "t_over_tff": 0.014387037094489739,
+ "wall_s": 32.212031668000236,
+ "resumes": 0,
+ "retries": 0,
+ "ledger_worst": 9.411323630371084e-14,
+ "ledger_worst_with_halo": 9.411323630371084e-14,
+ "energy": {
+  "kinetic": 3.070497722928283e+48,
+  "gravitational": -7.837643646642104e+48,
+  "internal": 1.2543695076869584e+48,
+  "radiation": 1.7938309904523576e+39,
+  "external": 0.0,
+  "radiated": 2.863951924148588e+46,
+  "sink": 0.0,
+  "total": -3.484136894991546e+48,
+  "halo": 0.0
+ },
+ "central": {
+  "t": 202478106539.1998,
+  "steps": 2000,
+  "n_c": 10420.863592243055,
+  "T_c": 346.7656112559524,
+  "x2_c": 0.0005323164261484558,
+  "xe_c": 2.0773408926648697e-06,
+  "y1_c": 0.0,
+  "y2_c": 0.0
+ },
+ "seed": null
+}

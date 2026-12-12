@@ -1,0 +1,282 @@
+{
+ "schema_version": 1,
+ "name": "M21 independent audit of M20 (Tier A, with Tier C reserved)",
+ "status": "Frozen 2026-12-12 on Peter's approval, before any audit code was written and before any audit value was computed; the commit that adds this file is the freeze. The rules are the text of experiments/m21/audit-plan.md (draft 4, a4fe714), pinned by hash below; this file restates the parameters a script needs. Where the two differ, the text governs and the difference is a defect to fix by a dated amendment. Later changes go in a dated amendments list, each with Peter's approval, never after the quantity it touches has been computed.",
+ "authority": {
+  "specification": "M21 in tabilet/memory-bank/milestone.md (approved by Peter 2026-11-27): freeze the claims and the paper outline before assembling results; recompute every reported number independently; its plan settles FND-09 before relying on M20's labels.",
+  "request": "Peter, 2026-12-12 12:44 UTC, in Claude Duet: 'Start the M21 audit'.",
+  "reviews": {
+   "Dots, draft 1 (0cb4a69)": "revise, seven findings",
+   "Dots, draft 2 (045736c)": "revise, six findings",
+   "Dots, draft 3 (ec27112)": "revise, one blocker (A7 accumulation allowance)",
+   "Dots, draft 4 (b9ef84d)": "ready to freeze"
+  },
+  "approved_by": "Peter, 2026-12-12 13:19:46 UTC, in Claude Duet: 'Freeze it', answering 'Dots says draft 4 is ready to freeze. Should the task freeze it now? It would commit the frozen plan and claim list to experiments/m21 and stop before running any checks.'"
+ },
+ "rules_text": {
+  "path": "experiments/m21/audit-plan.md",
+  "sha256": "4c53c3166e4112c1495edb754d7027b5eb464777f381b2b9447ae7c7c0d2fe5b",
+  "copied_from": "docs/drafts/m21-audit-plan.md at a4fe714"
+ },
+ "claims": {
+  "path": "experiments/m21/claims.json",
+  "sha256": "e75dacc33e9631ddf95ada167ee677829392e153cd62a3f0f1aee0c1f8e1a4d2"
+ },
+ "outline": {
+  "path": "docs/drafts/s08-m21-paper-outline.md",
+  "draft": 4,
+  "sha256": "1e57baeca0f544f962ff63231a1580968d109fcf28c2c008af14f4627634b186",
+  "note": "the frozen paper outline for M21 row 1"
+ },
+ "inputs": {
+  "experiments/m20/sweep-runs/SHA256SUMS": "21012c9c8ac7e966601dfc17638b971c1f22a895fe564b5fde24f28dd94f946a",
+  "experiments/m20/sweep-plan.json": "d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72",
+  "experiments/m20/sweep-amendments.json": "3ca64c0ea0caf26989d7104212ae55528647ffded19393e0ee802fb78c3eb4f8",
+  "experiments/m20/sweep-score.json": "6e83f402ab8c8ca0c33c1db25942d9a5e8092b3f39c8652b02d31d88a35f59b6",
+  "experiments/m20/relabel.json": "2d0f93ebea39a1f75674584dab5aaefd2686c5971f8f2198112b0f3c39e18231",
+  "docs/m20-sweep-map.md": "1cbf88f776eea4ea4504f67452e53010505f7fe74fa9ee5b2894c08fb843ee77"
+ },
+ "manifest": {
+  "paths": 222,
+  "extra_or_missing": "failure"
+ },
+ "blindness": "No audit code exists and no audit value has been computed. While drafting, the executor read field names in the M20 records and opened a few saved arrays to design the checks: warmer_incoming_gas's final state (k = N - 1, outer shell about 1.1% of the gas, moving outward at about 26 m/s, saved budget records it bound and outflowing), base's final outer-shell velocity (about -7.7 km/s), k = N - 1 at the end of the runs looked at, at least 81 inflow rows before 10 yr in every run, duplicate terminal inflow rows (base), and the class references in the 32 tracker pickles. The printed values in claims.json were copied from the documents, not from data files.",
+ "denominators": {
+  "grid_entries": 20,
+  "seeded_grid_entries": 19,
+  "runs": 32,
+  "inflow_phases": 30,
+  "convergence_runs": 12,
+  "censored": [
+   "turbulent_support",
+   "base_acting_1024"
+  ],
+  "convergence_points": [
+   "base",
+   "base_acting",
+   "n1e3",
+   "n1e5"
+  ],
+  "convergence_N": [
+   1024,
+   2048,
+   3072
+  ]
+ },
+ "independence": {
+  "audit_module": "experiments/m21/audit.py imports nothing from experiments/",
+  "a4_helper": {
+   "module": "experiments/m21/audit_opacity.py",
+   "pinned_commit": "4a12f2b5",
+   "dependencies": {
+    "experiments/m20/opacity.py": "3415afaaf05f2c0c90930b953f8ab42b2708aa687ed7731a199d4fcbdd3caf7d",
+    "experiments/m19/opacity.py": "f21e82e491d00eeaf46a7b82e90d53412aed01e549a1d6fbd39c25cb91b06799",
+    "experiments/m19/eos.py": "a03313b21a467e6fded7d545a23900bdf1e32467518f02f8d050bc64a7a9c47b",
+    "experiments/m19/vec.py": "7471b59a4ab0b6010e01bd22d3b6c7dd5268a30182ec74c7891ff17583e7ce5b",
+    "experiments/m17/opacity.py": "9f50dc0d19c14cb5a371afd08e06c3de9c1844673f74464c03692fcad206629f",
+    "experiments/m17/eos.py": "101416f918e0575114b0dccec2234d0f6321bc8b2c8e101935e9659f6c928bd3",
+    "experiments/m17/vec.py": "37b0a0a5640ffbf304f7625c077d5a04eee2638ff4e37d541f06980ece994e98",
+    "experiments/m14/thermo.py": "b4458b60d48bb398f11b5f5939557b6aa6bf28b77ec9fe5f963b6b436590372d"
+   },
+   "post_run_check": "no unlisted experiments module in sys.modules",
+   "requires": "SciPy 1.18.1; cloud install needs Peter's yes, otherwise run A4 on yixin"
+  },
+  "tracker_decoder": {
+   "allowed_classes": [
+    "experiments.m17.collapse.SupportTracker",
+    "experiments.m14.spatial.Config"
+   ],
+   "other_classes": "refused",
+   "attributes": [
+    "c",
+    "tracked",
+    "edges",
+    "window",
+    "continuous",
+    "start",
+    "old",
+    "first_confirmed"
+   ],
+   "first_confirmed_keys": [
+    "time",
+    "window_start",
+    "accumulated_sound_crossings",
+    "core_shells",
+    "core_radius",
+    "core_mass",
+    "sound_crossing_time",
+    "inner_max_mach",
+    "inner_force_residual_rms",
+    "inner_viscous_fraction_rms",
+    "outer_infall_mach",
+    "outer_inward_flux",
+    "qualifies",
+    "tracked_inner_shells",
+    "tracked_inner_radius",
+    "tracked_inner_mass",
+    "test_edges"
+   ]
+  }
+ },
+ "checks": {
+  "A1": "integrity: manifest path set, hashes, plan hash, run-to-spec mapping, code identity in amendment 4's current or prior set; failure blocks dependent verdicts",
+  "A2": "recorded classification from tracker and seed state; conditional on the tracker's choices",
+  "A3": {
+   "requirements": {
+    "min_tracked_shells": 8,
+    "max_core_shells": "N - 4",
+    "min_test_edges": 4,
+    "min_rim_edges": 2,
+    "rim_band": [
+     1.2,
+     2.0
+    ],
+    "max_force_residual": 0.28,
+    "max_viscous_fraction_rms": 0.1,
+    "max_inner_mach": 0.25,
+    "min_outer_infall_mach": 0.05,
+    "outer_inward_flux": "strictly > 0"
+   },
+   "reproduction": {
+    "rule": "|recomputed - recorded| <= max(0.01 |recorded|, floor)",
+    "fields": [
+     "inner_force_residual_rms",
+     "inner_viscous_fraction_rms",
+     "inner_max_mach",
+     "outer_infall_mach",
+     "outer_inward_flux",
+     "sound_crossing_time",
+     "core_radius",
+     "core_mass",
+     "tracked_inner_radius",
+     "tracked_inner_mass"
+    ],
+    "exact_fields": [
+     "core_shells",
+     "tracked_inner_shells",
+     "test_edges"
+    ],
+    "floors": {
+     "dimensionless": 1e-12,
+     "time_s": 0.001,
+     "radius_cm": 1.0,
+     "mass_g": 1000000000000000.0,
+     "flux_g_per_s": 1.0
+    }
+   }
+  },
+  "A4": "limitation bookkeeping under M19 rule and M20 waiver; term shares against 0.01, limited fraction against 0.1; C5b 10% test; C5c exact mass equality and strict radius bound 6e-6",
+  "A5": {
+   "columns": [
+    "active_shells",
+    "empty_grid",
+    "residual_gas",
+    "outer_velocity_sign",
+    "binding",
+    "P1",
+    "P2",
+    "both"
+   ],
+   "P1": "k >= N - 1",
+   "P2": "bound-infalling mass = 0 with strict E < 0 and v < 0",
+   "velocity_classes": [
+    "inward",
+    "outward",
+    "stationary (exactly 0)"
+   ],
+   "baseline": "M20 shell-centre specific energy: kinetic + thermal + radiation - G m_c / r_c (m_c mean of edge masses) + acting halo potential, zero at infinity",
+   "sensitivities": [
+    "translation only: (3/2) kT per free translating particle per gram, saved composition, H2 once",
+    "translation + kT per H2 molecule per gram",
+    "twice the baseline thermal term"
+   ],
+   "margin": "distance from zero to nearest endpoint for a one-sign interval, else 0"
+  },
+  "A6": {
+   "target_radius": "10 AU",
+   "kepler_tests": [
+    "inward",
+    "outward returning",
+    "escaping"
+   ],
+   "halo_test": {
+    "step_halving_until_relative_change": 1e-06,
+    "energy_conservation": 1e-08
+   }
+  },
+  "A7": {
+   "per_interval": "saved ending sink mass vs fsum(saved starting mass, newly absorbed shell masses)",
+   "cumulative": "each saved sink mass vs fsum(creation mass, all shells absorbed since creation)",
+   "allowance": "|saved - S| <= (gamma_n + 4u) S, u = 2^-53, gamma_n = n u / (1 - n u); exact when n = 0",
+   "duplicates": "equal step and time: compare all fields except wall; collapse matching; differing = failure",
+   "interpolation_years": [
+    10,
+    100,
+    1000
+   ]
+  },
+  "A8": {
+   "limit": 0.01,
+   "inclusive": true,
+   "aggregation": "seed_ledger_worst = max(seed rows); ledger_worst = max(seed and inflow rows)"
+  },
+  "A9": {
+   "excluded": [
+    "wall (history rows)",
+    "seed_wall_s",
+    "inflow.wall_s",
+    "resumes",
+    "host",
+    "run",
+    "spec",
+    "commit",
+    "code_crossings",
+    "limit fields"
+   ],
+   "equality": "identical ordered row keys (phase, step, time) and multiplicities; Python float equality on decoded JSON; bitwise only if IEEE bits compared"
+  },
+  "A10": "rebuild qualification, labels, waiver flag and inflow qualifiers from raw values, then compare every claims.json entry"
+ },
+ "figure4": {
+  "quantity": "time from sink creation to gain 100 Msun above creation mass",
+  "crossing": "first crossing incl. exact hit, linear interpolation, matching duplicates collapsed",
+  "rate": "100 Msun / time",
+  "bracket": "[100 / t_hi, 100 / t_lo]; open upper if t_lo = 0",
+  "non_crossers": "listed, not ranked",
+  "ranks": "slowest first; best = 1 + count(U_j < L_i); worst = N - count(L_j > U_i)",
+  "ties": "only equal interpolated rates",
+  "control": "base_control ranked and marked"
+ },
+ "tolerances": {
+  "direct": "|a - b| <= floor + 1e-9 |b|",
+  "floors": {
+   "mass_g": 1000000000000000.0,
+   "radius_cm": 1.0,
+   "time_s": 0.001,
+   "velocity_cm_s": 1e-06,
+   "density_g_cm3": 1e-30,
+   "temperature_K": 1e-06,
+   "specific_energy_erg_g": 1.0,
+   "rate_g_s": 10000000000.0,
+   "dimensionless": 1e-12
+  },
+  "discrete": "exact",
+  "verdict_order": [
+   "contradicted",
+   "not auditable",
+   "audited with a qualifier",
+   "audited"
+  ]
+ },
+ "tier_b": "deferred; needs its own frozen amendment and Peter's go before any replay",
+ "tier_c": {
+  "computed_by": "Dots, own code, raw files, recorded before any diff",
+  "items": [
+   "M76000 sink mass at 1,000 yr",
+   "warmer_incoming_gas seed mass and final outer shell: k, signed centre velocity, binding under M20's definition",
+   "n1e5 seed mass and radius at N = 2,048 and 3,072"
+  ]
+ },
+ "verification": "python -m unittest discover -s experiments/m21",
+ "amendments": []
+}

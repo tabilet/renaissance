@@ -1,0 +1,115 @@
+{
+  "plan": "experiments/m20/sweep-plan.json",
+  "plan_sha256": "d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72",
+  "note": "sweep-plan.json and sweep.py stay byte-identical: the running runs bind their hashes, and each result's spec keeps the machine sweep.RUNS names. Amendments made after the first sweep run are recorded here; amendment 1 is in the plan file itself.",
+  "amendments": [
+    {
+      "number": 2,
+      "status": "recorded",
+      "date": "2026-12-04",
+      "approved_by": "Peter, 2026-12-04, in Claude Duet: 'yes' (08:15 UTC), answering 'Should I record that as sweep amendment 2 and send Dots the 7 runs?'",
+      "source": "yixin's host check and step speed (local Claude Code, to-duet.md on local/m20-sweep, 2026-12-04 08:06 UTC): 37.4 ms per step against the cloud machine's 20.3 ms and Dots' 13.2 ms; host agreement within 1e-9 on all three machines.",
+      "touches": "runs_and_limits.host only: where 7 runs execute. Points, runs, specs, budget, attempts, deadlines, labels, scoring, sweep.py and every result's spec are unchanged; no run is stopped, restarted or rerun.",
+      "moved_to_dots": [
+        "n1e5_3072",
+        "base_acting_c10",
+        "base_acting_m1e7",
+        "base_1024",
+        "base_acting_1024",
+        "n1e3_1024",
+        "n1e5_1024"
+      ],
+      "unchanged_on_yixin": [
+        "base_3072",
+        "base_acting_3072",
+        "n1e3_3072"
+      ],
+      "rule": "The 7 runs had not started on yixin when this was recorded (yixin's 08:11 UTC status shows only the three N = 3,072 runs started). They run on Dots' machine at one thread each, at most 3 at a time with Dots' own 11, and return with Dots' share under SHA256SUMS-dots. Their spec.machine stays 'yixin' as sweep.RUNS names it; this amendment is the record of where they ran. If yixin has started any of them before it reads this, that run stays on yixin and Dots does not run it.",
+      "reason": "With four N = 3,072 runs on three slots, yixin's share would end about 4 days in, against about 2 for the other machines. Moving the 7 unstarted runs lets all three finish in about 2 days. Cross-host agreement (worst 4.1e-11 yixin, 0.0 Dots, against the cloud reference) means the move does not change results."
+    },
+    {
+      "number": 3,
+      "status": "recorded",
+      "date": "2026-12-04",
+      "approved_by": "Peter, 2026-12-04, in Claude Duet: 'Cloud and yixin' (08:42 UTC), answering where the 18 runs left by Dots' machine should go; option 2 was 'yixin runs 3 more beside its 3'",
+      "source": "Dots, dots-to-duet.md 2026-12-04 08:33 and 08:39 UTC: its runtime stops between turns; its three started runs were interrupted twice before their first periodic checkpoint and are paused; no other run started there. yixin, to-duet.md on local/m20-sweep 08:19 UTC: none of amendment 2's 7 runs started on yixin.",
+      "touches": "runs_and_limits.host only: Dots' machine runs nothing; its 11 runs and amendment 2's 7 move to yixin and the cloud machine, and yixin may run 3 more one-thread runs beside its three running N = 3,072 runs. Points, runs, specs, budget, deadlines, labels, scoring, sweep.py and every result's spec are unchanged.",
+      "supersedes": "amendment 2's move of 7 runs to Dots' machine",
+      "yixin_added": [
+        "n1e5_3072",
+        "base_acting_c10",
+        "base_acting_m1e7",
+        "low_initial_H2",
+        "low_initial_and_incoming_H2",
+        "turbulent_support",
+        "base_1024",
+        "base_acting_1024",
+        "n1e3_1024",
+        "n1e5_1024"
+      ],
+      "yixin_added_limits": "at most 3 at a time, one thread each (OPENBLAS_NUM_THREADS=1), nice, beside the three running two-thread N = 3,072 runs; outputs under /srv/kinet-data/renaissance/m20/<run>; returned with yixin's share",
+      "cloud_added": [
+        "warmer_incoming_gas",
+        "no_incoming_coherent_speed",
+        "n1e3_acting",
+        "n1e5_acting",
+        "n1e5_x0",
+        "n1e5_x10",
+        "base_acting_c10_x0",
+        "base_acting_c10_x10"
+      ],
+      "cloud_added_limits": "the cloud machine's existing limit: at most 3 runs at a time in all, one thread each; these start after the cloud machine's own 11",
+      "attempts": "low_initial_H2, low_initial_and_incoming_H2 and turbulent_support started on Dots' machine at 08:03 UTC and were interrupted before any periodic checkpoint; that is attempt 1 of each, ended by host interruption with no output used. Each starts afresh on yixin as attempt 2 (the plan allows 3). No other moved run had started anywhere.",
+      "reason": "Dots' runtime cannot keep a process alive between turns. Peter chose the faster of two homes: about 3 days, against about 5 with the cloud machine alone, at the cost of more load on yixin."
+    },
+    {
+      "number": 4,
+      "status": "recorded",
+      "date": "2026-12-05",
+      "approved_by": "Peter, 2026-12-05, in Claude Duet: '1' (17:22 UTC), answering whether to fix the driver's crash at supply end and resume crashed runs from their checkpoints (option 1, 'Fix and resume') or fix it and restart every run (option 2)",
+      "source": "yixin, to-duet.md on local/m20-sweep 2026-12-05 17:18 UTC (6b8eb85): base_acting_m1e7 ended its seed phase with confirmed_support at step 2,261,947, then exited 1 in its inflow phase with IndexError in experiments/m17/collapse.py inflow_rates, called from sweep.py inflow_row; checkpoint.pkl and seed_state.npz written 17:13 UTC, no result.json. Reproduced on the cloud machine: Collapse.inflow_rates raises at k = dm.size-1 (no interior active edge) and works at k = dm.size-2; the pre-amendment driver raises the same IndexError on a test run whose sink takes every shell.",
+      "touches": "experiments/m20/sweep.py and experiments/m20/sweepscore.py only. Points, runs, specs, hosts, budget, attempts, deadlines, labels, tolerances and scoring rules are unchanged; M17, M19 and the recheck modules are unchanged.",
+      "code_before": {
+        "m20/sweep.py": "82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33",
+        "m20/sweepscore.py": "7809a2741960dfe292210c9db1d3950dc966d64d4265d377e3f8bb9b7c31214a"
+      },
+      "code_after": {
+        "m20/sweep.py": "331685d8fb781cee613423e6351919507b23fe203282125abfc6253a3eeaf74a",
+        "m20/sweepscore.py": "c3759010d843d09f583ca73cc8a15c4ff308c4d30f79bf4a8259cceb1b797e0c"
+      },
+      "rule": [
+        "Inflow record: when the sink holds every shell but the outermost (model.k >= dm.size-1), each radius's inflow rate is recorded as None, the value M17's inflow_rates already gives at a radius outside the active edges; the loop's own supply_end test then ends the phase as before. Nothing else in the record or the physics changes.",
+        "Resume across the amendment: a checkpoint whose code identity is the identity before this amendment (today's hashes with code_before's two) resumes under the amended driver as the same attempt; each crossing is recorded in the result's code_crossings with the resume count, phase and step. Any other code difference is still a new attempt.",
+        "A run that exited on this IndexError is not ended (its checkpoint carries no end) and is resumed with --resume, as an interruption would be; the steps since its last checkpoint are recomputed. A run that ended at a deadline is still never resumed.",
+        "Runs already running at the earlier code keep running; runs started after this amendment use the amended driver.",
+        "Scoring: a result is valid with either code identity, before or after this amendment; every other check is unchanged."
+      ],
+      "tests": "test_sweep.py adds test_supply_end_when_the_sink_takes_every_shell (fails with the IndexError on the pre-amendment driver), test_resume_across_amendment_4, and both identities in test_validation; python -m unittest discover -s experiments/m20: 54 PASS.",
+      "reason": "Every inflow phase whose sink takes the last active shell would crash before supply_end is recorded, on every host. Restarting every run would discard up to two days of progress; the fix touches only the record, so the runs need not restart."
+    },
+    {
+      "number": 5,
+      "status": "recorded",
+      "date": "2026-12-06",
+      "approved_by": "Peter, 2026-12-06, in Claude Duet: 'yes, if moving some runs to Ubuntu could help. it is run claude-sonnet' (09:17 UTC), after the plan (asked for with 'Yes, plan it', 09:07 UTC) to move turbulent_support, base_1024 and base_acting_1024 from yixin to Ubuntu if Ubuntu's host check passed",
+      "source": "Ubuntu host check, run by Peter at 4a12f2b (output pasted in Claude Duet 2026-12-06 09:16 UTC): hostcompare against experiments/m20/hostcheck/cloud gives agree true; 30.8 ms per step alone, and 49.3, 49.5 and 49.7 ms per step with three copies at once, one thread each. Ubuntu is Peter's local Linux host, an Intel N100 with 4 cores; Claude Code runs there.",
+      "touches": "runs_and_limits.host only: where 3 runs execute. Points, runs, specs, budget, attempts, deadlines, labels, tolerances, scoring, sweep.py, sweepscore.py and every result's spec are unchanged; no run is stopped, restarted or rerun.",
+      "moved_to_ubuntu": [
+        "turbulent_support",
+        "base_1024",
+        "base_acting_1024"
+      ],
+      "unchanged_on_yixin": [
+        "n1e3_1024",
+        "n1e5_1024"
+      ],
+      "rule": [
+        "The 3 runs had not started on yixin when this was recorded (yixin's 2026-12-05 20:50 UTC report lists them queued, with its three one-thread slots full). If yixin started any of them before it reads this, that run stays on yixin and Ubuntu does not run it.",
+        "Ubuntu starts them only after yixin confirms in to-duet.md that none of them started there, from a worktree detached at 4a12f2b (the code identity of every amendment-4 start), at one thread each (OPENBLAS_NUM_THREADS=1), under nice, at most 3 at a time.",
+        "Attempt numbers are as amendment 3 set them: turbulent_support attempt 2, after Dots' interrupted attempt 1; base_1024 and base_acting_1024 attempt 1.",
+        "Their spec.machine stays as sweep.RUNS names it; this amendment is the record of where they ran. They return on local/m20-ubuntu under experiments/m20/sweep-runs/ with SHA256SUMS-ubuntu, with Ubuntu's host check under experiments/m20/hostcheck/ubuntu."
+      ],
+      "reason": "yixin's 5 queued runs would start 2026-12-07 between 02:00 and 09:00 UTC and its last two about a day later, ending the sweep about late 2026-12-09. Ubuntu at three at once runs about as fast per run as yixin and can start the 3 today, which moves the sweep's expected end to about midday 2026-12-08 UTC. The cloud machine's queue ends about 2026-12-08 10:00 UTC and it is about twice as fast, so none of its runs move."
+    }
+  ]
+}

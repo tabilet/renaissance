@@ -1,6 +1,6 @@
 # M17: from the bound envelope to a hydrostatic seed
 
-[plan.json](plan.json) was frozen on 2026-11-26, before any M17 code, test or solver run; the commit that adds it is the freeze. It fixes the physics, the starting profiles, the known-answer tests and their tolerances, the six phase 1 and four phase 2 runs, the B1–B3 pass and fail rules, the literature comparison windows (comparison only), the cosmic-clock rule and the run budget. It also maps each acceptance line of the [specification](../../tabilet/memory-bank/milestone.md#m17---bridge-the-bound-envelope-to-a-hydrostatic-seed) and each of S04's B1–B3 criteria to a check.
+[plan.json](plan.json) was frozen on 2026-11-26, before any M17 code, test or solver run; the commit that adds it is the freeze. It fixes the physics, the starting profiles, the known-answer tests and their tolerances, the six phase 1 and four phase 2 runs, the B1–B3 pass and fail rules, the literature comparison windows (comparison only), the cosmic-clock rule and the run budget. It also maps each acceptance line of the [specification](../../tabilet/docs/history/status-M17.md) and each of S04's B1–B3 criteria to a check.
 
 **Not blind to scales.** The literature seed scale (about 0.005–0.01 M☉) and continuum trapping near central n ~ 10¹⁸ cm⁻³ were known from M14's report; no M17 value had been computed.
 
@@ -12,7 +12,7 @@ Choices made at freeze, with reasons:
 - **Rotation as a diagnostic:** specific angular momentum is carried with no force, so every run gives the centrifugal radius for v_edge = 0, 1 and 4 km/s without extra runs.
 - **CIA Rosseland bracket:** collision-induced absorption is gray; its Rosseland term is scaled by 0.1 and 10 in two phase 1 runs to bound the window effect of the real band.
 
-Code, tests, runs and results follow in rows 2–7 of [status-M17.md](../../tabilet/memory-bank/status-M17.md).
+Code, tests, runs and results follow in rows 2–7 of [status-M17.md](../../tabilet/docs/history/status-M17.md).
 
 ## Row 2: EOS and opacity
 
@@ -195,7 +195,7 @@ All six runs ended by 2026-11-28 14:02 UTC. Seed masses and radii were first rea
 
 **Run records.** [runs/](runs/) holds each run as written on yixin. [runs/SHA256SUMS](runs/SHA256SUMS) lists all 50 files there, hashed on yixin before copying. The copies match it. Two changes from yixin's layout:
 - each `history.json` is stored as `history.json.gz` (`gzip -n -9`), and its hash is checked after decompression;
-- the 30-minute checkpoints (`checkpoint.pkl`, `checkpoint_state.npz`) are not copied. They are superseded by `final_state.npz`, and for the two deadline runs `checkpoint_state.npz` is identical to it. The originals stay on yixin under `/srv/kinet-data/renaissance/m17/runs/`.
+- the 30-minute checkpoints (`checkpoint.pkl`, `checkpoint_state.npz`) are not copied. They are superseded by `final_state.npz`, and for the two deadline runs `checkpoint_state.npz` is identical to it. The originals were kept on yixin under `/srv/kinet-data/renaissance/m17/runs/` until 2026-11-29, when they were deleted on Peter's approval after `sha256sum -c` of [runs/SHA256SUMS](runs/SHA256SUMS) passed for every file there; their hashes stay in that manifest.
 
 `be_512_attempt1/` keeps the crashed attempt's `initial.npz` and log. [phase1.py](phase1.py) verifies the copies, applies the plan's qualification rule, scores B3 with `run.score` unchanged, and writes [phase1-results.json](phase1-results.json); [test_phase1.py](test_phase1.py) checks it and that the committed record matches a fresh summary.
 
@@ -233,3 +233,88 @@ The two deadline runs reached high central density, but their time steps fell to
 - **CIA bracket.** Scaling the CIA Rosseland term by 0.1 or 10 moves the seed radius by +36% and +11% against `base_512`. Both variants hold two more shells than `base_512`, so their seed masses are equal at +8.7%. The tracked mass is a whole number of shells.
 - **Rotation bracket (information).** Each shell keeps the j of rigid rotation from the start. For the seed's own material at first support, the largest centrifugal radius j²/(Gm) is 3,000–5,000 × the seed radius at v_edge = 1 km/s and 48,000–79,000 × at 4 km/s; it equals the seed radius only below v_edge ≈ 0.014–0.018 km/s. The plan's B2 verdict uses the material that reaches the sink in phase 2, which starts farther out and so carries more j.
 - **Phase 2 starts.** The plan restarts `base_256`, `base_512`, `base_1024` and `be_512` from their phase 1 end states. Two of those end states have no confirmed support.
+
+## Row 5: phase 2 sink runs
+
+Row 5 is worked by Claude Duet after local Claude Code's handoff (`tabilet/comms/to-duet.md`, 2026-11-29 01:00 UTC). Results are under [Phase 2 results](#phase-2-results).
+
+**Host (plan amendment 4, Peter, 2026-11-29).** Phase 2 may also run on Claude Duet's cloud machine: Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1 (installed with Peter's approval on 2026-11-27), against yixin's Python 3.14.4 and NumPy 2.3.5. Outputs and 30-minute checkpoints go to `/mnt/project-files/m17/<run>_phase2`, which outlives the session; a run interrupted by a host replacement is resumed, not restarted. The m17 suite passed there on 2026-11-29 (71 tests, 296 s) before the driver was added.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m17.phase2 base_512                     # writes /mnt/project-files/m17/base_512_phase2
+python -m experiments.m17.phase2 base_512 --resume            # only after a host interruption
+python -m experiments.m17.phase2 score --runs DIR1 DIR2 ...   # B1, B3 sink windows
+```
+
+**Driver.** `phase2.py` imports `collapse.py` (amended, 7f5470f1…) and `run.py` unchanged. It checks the start state against `runs/SHA256SUMS`, creates the sink at 10 AU with `Collapse.create_sink`, and steps to the first of the plan's stops (sink 100 M☉, 1 Myr after sink creation, no bound infalling shell, 5 × 10⁶ steps, 24 h wall). Each saved row holds the mass budget split into sink, bound infalling, bound outflowing and unbound mass, the inflow rate at the plan's radii from `Collapse.inflow_rates`, and the energy ledger against the phase 1 starting W. Progress lines show time, steps and time step only, since the sink mass and the rates are scored. `test_phase2.py` checks it on synthetic isothermal collapses only.
+
+Choices the plan leaves open, made before any phase 2 run:
+- The 5 × 10⁶ step limit counts phase 2 steps, not the phase 1 counter carried in the state.
+- `Collapse.inflow_rates` returns no value at 10 AU itself, because every active edge lies outside the sink. The "rate at the sink" is therefore the sink's own rate from its mass history, as the plan also names; its time integral equals the sink's mass gain by construction, so that B1 closure is satisfied trivially. The mass-budget closure (10⁻¹⁰) also holds by construction in 1D unless mass is lost; what it adds is that every active shell is classed as bound infalling, bound outflowing or unbound, so outflow is measured, not assumed zero.
+- B3's time-averaged sink rate in a window is the mass gained between the first absorptions that reach the window's two edges, over the time between them. A window the sink never reaches is missing, so that quantity is resolution-limited by the plan's rule.
+- B2's rotation verdict uses every shell absorbed while the sink mass is at most 42.5 M☉, including those absorbed when the sink is created, with the enclosed mass at the shell centre as `phase1.rotation` uses.
+
+**Runs without a seed (plan amendment 5, Peter, 2026-11-29, "Run all four").** `base_256` and `be_512` reached no confirmed support in phase 1. They restart from their deadline end state with the same sink, as information only: B1 and B3 are scored on `base_512` and `base_1024`, `base_256` gives the 256 to 512 trend, and `be_512` shows how the inflow depends on the starting profile. B2's uncertainty is the `base_512` to `base_1024` difference alone; the `be_512` term is unavailable. Each `result.json` records its role and start.
+
+### Phase 2 results
+
+One attempt, 2026-11-29: all four runs started at 01:38 UTC on the cloud machine (Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1) with `phase2.py` 602d78dc… and `collapse.py` 7f5470f1…, one thread each. Every run stopped at the plan's first stop, a sink of 100 M☉, within 12–18 s of wall time. Progress lines were the only look while they ran; the sink masses and rates were first read after all four had ended. Class R: 1 attempt of 3 for phase 2, 11 of 12 runs used.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m17.phase2_record            # rebuild phase2-results.json from runs/
+python -m experiments.m17.phase2_record --check    # compare with the committed file
+```
+
+`phase2_record.py` checks the copies in `runs/<run>_phase2/` and `runs/<run>_phase2.log` against `runs/SHA256SUMS-phase2`, taken in `/mnt/project-files/m17/` when the runs ended: 16 files match; the 8 checkpoints are identical to each run's `final_state.npz` and were not copied. It scores with `phase2.score` unchanged and writes [phase2-results.json](phase2-results.json). `test_phase2_record.py` checks the committed record against a fresh summary.
+
+| Run | Role | Sink at creation | Steps | Years from sink to 100 M☉ | Rate 1–10 M☉ | Rate 10–42.5 M☉ |
+|---|---|---|---|---|---|---|
+| `base_256` | information | 2.00 M☉ (143 shells) | 216 | 106.5 | 0.67 M☉/yr | 0.86 M☉/yr |
+| `base_512` | scored | 1.70 M☉ (289 shells) | 461 | 56.5 | 0.95 M☉/yr | 1.61 M☉/yr |
+| `base_1024` | scored | 2.31 M☉ (606 shells) | 833 | 31.1 | 1.76 M☉/yr | 2.73 M☉/yr |
+| `be_512` | information | 0.77 M☉ (270 shells) | 566 | 531.7 | 0.20 M☉/yr | 0.20 M☉/yr |
+
+- **Qualification.** All four qualify: worst energy ledger 1.4 × 10⁻¹⁰ (limit 10⁻²), no shell crossing, no non-finite value. `collapse.py` books the energy of absorbed shells to the sink, so the phase 2 ledger checks the active gas only.
+- **B1 passes.** The mass budget (sink, bound infalling, bound outflowing, unbound) closes to 2.5 × 10⁻¹⁶ of the initial mass at every saved row (limit 10⁻¹⁰), and the sink rate is recorded to the stop. Bound outflowing and unbound mass are measured and stay zero at every saved row; about 18,900 M☉ is still bound and infalling at the stop. The sink-rate integral closes by construction (see the choices above).
+- **B3 fails.** Between 512 and 1,024 the window rates differ by 46% (1–10 M☉) and 41% (10–42.5 M☉), against the 20% tolerance, and the 0.1–1 M☉ window is missing in every base run because the sink already holds 1.7–2.3 M☉ when it is created. The rates rise with resolution (256 → 512 → 1,024), so none of them is converged. The frozen window rule starts the 1–10 M☉ window at the creation instant, so it counts the 0.7–1.3 M☉ the sink takes at once; leaving that out (information, review finding 2026-11-29) gives 0.89 and 1.50 M☉/yr, still 41% apart, so the verdict is unchanged. All three windows are labelled resolution-limited, as is phase 1's seed radius (24%); only the seed mass (1.0%) is within tolerance, so the seed is resolution-limited and the literature seed stays the only usable one.
+- **B2 fails** by its own clause: 100% of the seed mass is model-limited in `base_512` and `base_1024` (limit: more than half). Reported, as the plan asks: seed 0.0598 and 0.0592 M☉, 3.5 and 2.8 × 10¹¹ cm; uncertainty from the 512 to 1,024 difference, 1.0% in mass, 24% in radius and 3.8% in edge entropy; the `be_512` term is unavailable (amendment 5). The CIA bracket (×0.1, ×10) gives 0.065 M☉ both, at 4.8 and 3.9 × 10¹¹ cm. The entropy contrast s(m)/R − s(0)/R at the seed edge is 3.1 and 2.1, about 1% of S01's 7.488 (m / 0.01 M☉)² there (257); the EOS differs, so this compares shapes only.
+- **Angular momentum.** For the material reaching the sink up to 42.5 M☉ (366 shells at 512, 740 at 1,024), the largest centrifugal radius is 3.6–4.4 × 10⁴ × the seed radius at v_edge = 1 km/s and 5.7–7.0 × 10⁵ × at 4 km/s: a disk forms and the spherical tracks do not apply. Spherical applies only for v_edge below about 0.005 km/s, including v_edge = 0.
+- **Information runs.** `be_512` stops at the same 102.09 M☉ as `base_512` because both use the same 512-shell mass grid and the sink takes whole shells. It accretes 5–8 times more slowly than the uniform runs (0.47, 0.20 and 0.20 M☉/yr in the three windows), and its sink starts at 0.77 M☉, so its 0.1–1 window exists (0.13 M☉/yr after creation; the frozen rule's 0.47 includes the creation mass). `base_256` continues the rising trend with resolution.
+
+**For row 6.** The sink rates of 0.2–2.7 M☉/yr are far above the inflow at 0.1–1 pc in the same runs (about 0.03 M☉/yr uniform, 0.11 M☉/yr Bonnor–Ebert-like at the sink's creation), so the sink empties a dense inner region built during phase 1 rather than a steady envelope inflow. The literature comparison and the cosmic clock should treat these rates as reduced-model results that are not converged.
+
+
+## Row 6: literature comparison and cosmic clock
+
+Comparison only (plan `literature_comparison`, `cosmic_clock`): nothing here gates B1–B3 or was tuned toward.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m experiments.m17.compare            # write compare-results.json and track.svg
+python -m experiments.m17.compare --check    # compare with the committed files
+```
+
+**Source check (2026-11-29).** Every window value recorded in `docs/m14-primordial-protostar.md` was found in the full texts, so none is dropped. Omukai & Nishi (1998) give a core of about 5 × 10⁻³ M☉ at about 10⁻² g/cm³ (abstract, §3.2, §4; §3.2 also gives n_c ≈ 10²² cm⁻³ and 3 × 10⁴ K) and no radius. Yoshida, Omukai & Hernquist (2008, p. 5) give 0.01 M☉, about 5 × 10¹¹ cm, n_c about 10²¹ cm⁻³ with T well above 10⁴ K, and gas "completely optically thick" to continuum at n ≈ 10¹⁸ cm⁻³ (the docs say "near-total"; the value stands). Omukai & Nishi's own continuum opacity point, 3 × 10¹⁶ cm⁻³ and 2,000 K, is a different event in a different calculation and is shown as information.
+
+| Quantity | Window | `base_512` | `base_1024` | CIA ×0.1, ×10 | In window |
+|---|---|---|---|---|---|
+| Seed mass | 0.0017–0.03 M☉ | 0.0598 | 0.0592 | 0.065, 0.065 | no (2× above the top) |
+| Seed radius | 1.7 × 10¹¹–1.5 × 10¹² cm | 3.5 × 10¹¹ | 2.8 × 10¹¹ | 4.8, 3.9 × 10¹¹ | yes |
+| Central density at support | 10⁻³–10⁻¹ g/cm³ | 2.7 × 10⁻³ | 3.5 × 10⁻³ | 2.0, 2.2 × 10⁻³ | yes |
+| Continuum trapping n_c | 10¹⁷–10¹⁹ cm⁻³ | not measured | not measured | not measured | — |
+
+- **Continuum trapping is bounded, not measured.** The phase 1 history records the central track but no optical depth, so the density at which the central Planck-mean optical depth first exceeds 1 cannot be read back. At the end of phase 1 that depth is 4–7 × 10¹³ (5 × 10¹⁴ in `be_512`), so the crossing came earlier than n_c ≈ 10²¹ cm⁻³. Measuring it would need a phase 1 replay that records the depth, which would use the last spare run of the 12.
+- **Track.** [track.svg](track.svg) plots central T against n_H for all six phase 1 runs, beside the points the two papers state in their text. No curve was traced from Omukai & Nishi's Fig. 3a; Yoshida et al. have no central T–n figure (their Fig. 2 is radial profiles). The M17 centres are about twice as hot as Omukai & Nishi's text points from 10¹¹ to 3 × 10¹⁶ cm⁻³ (`base_512`: 1,750 K against 900 K, 3,760 K against 2,000 K; `be_512` is closer, 1,510 and 2,900 K), and reach about 10⁵ K by support, against their 3 × 10⁴ K at 10²² cm⁻³. That is the hot centre diagnosed in row 4 (runaway compression of this starting state). A hotter centre needs more mass for pressure support, which is consistent with the seed being 6–12 times the literature masses, but no run here isolates that cause.
+
+**Cosmic clock** (M13's `clock.py`, unchanged; envelope at 138.552 Myr, z 23.7942; the clock gives the same age at that z to 10⁻⁸ Myr). Sink creation is at the end of phase 1:
+
+| Run | Sink created | Sink at 42.5 M☉ | Stop (100 M☉) | Bound infalling at stop |
+|---|---|---|---|---|
+| `base_512` | 138.795 Myr, z 23.7655 (0.2428 Myr after the envelope) | 30.7 yr later | 56.5 yr after creation | 18,898 M☉ |
+| `base_1024` | 138.795 Myr, z 23.7654 (0.2433 Myr) | 17.0 yr later | 31.1 yr | 18,899 M☉ |
+| `base_256` (information) | 138.794 Myr (phase 1 deadline) | 52.3 yr later | 106.5 yr | 18,894 M☉ |
+| `be_512` (information) | 138.708 Myr (phase 1 deadline) | 218.2 yr later | 531.7 yr | 18,898 M☉ |
+
+The envelope never stops supplying the sink within the runs: every run stops at a 100 M☉ sink with about 18,900 M☉ still bound and infalling, so the supply end is not reached and S02's 42.5 M☉ is delivered within 17–220 years of sink creation. With no feedback and spherical infall this is an upper bound on supply, and it times mass delivery only, not the start of hydrogen burning. Because the sink rates are not converged (row 5), these delivery times are reduced-model results that shorten as resolution rises.

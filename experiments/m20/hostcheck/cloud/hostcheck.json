@@ -1,0 +1,33 @@
+{
+ "steps": 2000,
+ "t": 34038554616.795483,
+ "N": 2048,
+ "code": {
+  "collapse.py": "85829c9476b7a7985aec81cf458dd996537285b26c68cbe4373a7e777d76d043",
+  "halo.py": "1793a584e14e554688a559c70074bda84ef40595866efa536ece76976fe303d0",
+  "eos.py": "a03313b21a467e6fded7d545a23900bdf1e32467518f02f8d050bc64a7a9c47b",
+  "vec.py": "7471b59a4ab0b6010e01bd22d3b6c7dd5268a30182ec74c7891ff17583e7ce5b",
+  "opacity.py": "f21e82e491d00eeaf46a7b82e90d53412aed01e549a1d6fbd39c25cb91b06799",
+  "run.py": "e0a04d9fb7e009e9088f91b5404689a3dbb35857a741dd1c835b1e854db43cf0",
+  "m17/collapse.py": "7f5470f10925809e6a8c1ebcb6e27ef1a489059805ec6a87c12a8ef86d08f6a5",
+  "m17/eos.py": "101416f918e0575114b0dccec2234d0f6321bc8b2c8e101935e9659f6c928bd3",
+  "m17/vec.py": "37b0a0a5640ffbf304f7625c077d5a04eee2638ff4e37d541f06980ece994e98",
+  "m17/opacity.py": "9f50dc0d19c14cb5a371afd08e06c3de9c1844673f74464c03692fcad206629f",
+  "m20/opacity.py": "3415afaaf05f2c0c90930b953f8ab42b2708aa687ed7731a199d4fcbdd3caf7d",
+  "m20/collapse.py": "f7635166b26d4cfd0c815d9cb2a963d1fe06339b20c092375846c0ef84a5b23a",
+  "m20/sweep.py": "82220939477e5d799d4b6b81476ad138d68706b07647b8f1f09e77722bcccc33",
+  "m20/sweepscore.py": "7809a2741960dfe292210c9db1d3950dc966d64d4265d377e3f8bb9b7c31214a"
+ },
+ "plan_sha256": "d2c8da3da7f703e153ac165c98f35c2bc1cf052e56d80d7802732e5a03ff8b72",
+ "numpy": "2.5.3",
+ "python": "3.13.18",
+ "T_retries": 0,
+ "retries": 0,
+ "wall_seconds": 40.679691907000006,
+ "ms_per_step": 20.339845953500003,
+ "peak_rss_mb": 90.4296875,
+ "machine": "x86_64",
+ "processor": "x86_64",
+ "cpus": 4,
+ "openblas_threads": "1"
+}

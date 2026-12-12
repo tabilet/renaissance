@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "name": "M20 acting recheck",
+  "frozen": "2026-12-02, before any M20 code ran a model and before any recheck run; recorded by sha256 in status-M20.md and in every recheck result.json",
+  "authority": {
+    "approved_by": "Peter, 2026-12-02, in Claude Duet: 'Freeze and run it' (10:43 UTC), answering 'Should I freeze this recheck and run it before the sweep design?'",
+    "earlier_direction": "Peter, 2026-12-02 (10:40 UTC): fix the high-temperature opacity treatment first and document its physical basis in M20's plan before running; preserve M19's recorded result and frozen validity rule; check sensitivity to the new treatment and requalify the acting case, including resolution convergence; the N = 1,024 wall-time limit remains a separate unresolved issue; retain acting in the intended study, conditional on those checks.",
+    "scope": "This recheck only. M20's sweep design is frozen separately, after this recheck is scored and before any sweep run."
+  },
+  "question": "Is the acting setting's seed robust to how H- free-free absorption is treated above the 10,080 K top of its fit, and is it converged in resolution? If both, acting is requalified for M20's sweep; if not, it stays model-limited as M19 recorded.",
+  "preserved": {
+    "m19_record": "M19's plan, score, runs and their checksums are unchanged and remain the record: acting is not fit at M19's rule. This recheck adds evidence under a new rule; it does not rescore M19.",
+    "m19_rule": "M19's model-limited rule (d), with H- free-free valid over 1,400-10,080 K (M17 opacity.HM_FF_T_RANGE), is unchanged and is still computed for every recheck seed.",
+    "inputs_sha256": {
+      "experiments/m19/plan.json": "7fdf4df5649b4441b3028c81e35d33eabcb374246f8c68c7fb921f0e874372d3",
+      "experiments/m19/score.json": "01fe491fbea325275b586f04eab10f87fcea14e61e16bf23d923c3f7954a4b5d",
+      "experiments/m19/runs/acting_2048/result.json": "328b4d26300ade563e5a3312c7d236434b829964f1ec9b34f8e8d3a54d96292c",
+      "experiments/m19/runs/acting_2048/final_state.npz": "c718556f7c62e572f8dd9b8ce43df2915cd610fef6600900f235939b156fa261",
+      "experiments/m19/runs/acting_1024/result.json": "b556f26507f61eb857e8055957571d1ee06f18ab26df945db51be37bb7ff6cc3"
+    }
+  },
+  "treatment": {
+    "term": "H- free-free absorption, e + H -> e + H + photon (the free-free transition of the H- ion), coefficient from John 1988 as M17 implements it (opacity.hm_ff_coefficient), per neutral hydrogen atom and free electron.",
+    "below_fit_top": "At or below 10,080 K the term is M19's, unchanged.",
+    "above_fit_top": "Above 10,080 K the term is s times M19's continued John fit, the same fit evaluated outside its range, with s a run constant.",
+    "central": 1.0,
+    "bounds": [
+      0.0,
+      10.0
+    ],
+    "physical_basis": [
+      "The absorption coefficient is proportional to n(H) n_e times a per-pair coefficient. Above about 10^4 K Saha ionization lowers n(H); the model already computes n(H) and n_e at every shell (M17's hydrogen equilibrium with M19's helium), so that part of the high-temperature behaviour is modelled, not extrapolated.",
+      "The uncertain part is the per-pair coefficient. No published value above 10,080 K was found: John 1988 and Bell & Berrington 1987 both stop there (search of 2026-12-02; the Dalgarno & Lane 1966 paper could not be reached).",
+      "The lower bound, zero, is the physical floor of an absorption coefficient. The upper bound, ten times the continued fit, is imposed: an order of magnitude above it, so that a seed that does not move under it does not depend on the fit's form above its range. The bounds are imposed, not literature values.",
+      "The scale applies to both means. In the Planck mean it applies at the shell's temperature. The Rosseland mean is tabulated in log T with 0.005 dex columns, as in M19; the scale applies at each column's temperature, so in that table the switch spreads over the one cell from 10,000 to 10,116 K."
+    ],
+    "unchanged": "Every other opacity term, the equation of state, the halo, the numerics, the starting cloud and the deadlines are M19's. M17 and M19 code is imported and never edited."
+  },
+  "runs": {
+    "host": "this project's cloud machine (Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1), OPENBLAS_NUM_THREADS=1, at most three runs at a time, outputs under /mnt/project-files/m20/<run>",
+    "setting": "acting: M19's pilot cloud with M19's pilot NFW halo acting on every shell",
+    "acting_2048_x0": {
+      "N": 2048,
+      "hm_ff_scale": 0.0,
+      "wall_hours": 48
+    },
+    "acting_2048_x10": {
+      "N": 2048,
+      "hm_ff_scale": 10.0,
+      "wall_hours": 48
+    },
+    "acting_3072": {
+      "N": 3072,
+      "hm_ff_scale": 1.0,
+      "wall_hours": 72
+    },
+    "central_reuse": "M19's acting_2048 is the central (s = 1) run at N = 2,048. It is reused, not rerun, on three tests in test_recheck.py: at s = 1 M20's opacities equal M19's bit for bit at temperatures on both sides of 10,080 K; a 40-step acting run with M20's driver at s = 1 matches M19's run.run bit for bit; and M20's code, loading M19's acting_2048 final state, reproduces the seed's recorded model-limited reasons exactly.",
+    "deadlines": "M19's: 3 initial free-fall times, 1e7 steps, or the wall limit above, whichever comes first. A run that ends at a deadline is never resumed.",
+    "resume": "A run interrupted by the machine (not by a deadline) is resumed from its checkpoint, the same attempt continued, only when the code hashes and the run identity in the checkpoint match.",
+    "budget": "three runs plus one spare. The spare repeats, from its start and with the same code, a run whose checkpoint was lost. It is never used for a run that ended by a deadline or failed, and never with changed inputs.",
+    "progress_lines": "carry no seed quantity"
+  },
+  "scoring": {
+    "seed": "M19's: tracked inner mass and radius at first confirmed support (M17's SupportTracker).",
+    "qualifies": "M19's: reason not 'failed', all fields finite, energy ledger worst at most 1e-2.",
+    "sensitivity": "Passes when acting_2048_x0 and acting_2048_x10 each qualify, reach confirmed support, and have seed mass and seed radius each within 0.1 of M19's acting_2048: |X_s - X_1| / X_1 <= 0.1. Otherwise it fails, including when either run has no seed.",
+    "m20_rule": "Only if sensitivity passes: M19's rule (d) no longer counts H- free-free in a shell above 10,080 K. Below 1,400 K it still counts. Rules (a) to (c), the 1% share, the 0.01 optical depth and the 0.1 mass-fraction threshold are M19's. If sensitivity fails, M19's rule stands for acting.",
+    "convergence": "Passes when acting_3072 qualifies, reaches confirmed support, and its seed mass and radius are each within 0.2 of acting_2048's: |X(3072) - X(2048)| / |X(3072)| <= 0.2 (M19's tolerance).",
+    "model_limited": "Each seed's model-limited mass fraction under M19's rule and under the M20 rule, from the run's own opacities.",
+    "requalified": "acting is requalified for M20's sweep at N >= 2,048 when sensitivity passes, convergence passes, and both the N = 2,048 and N = 3,072 seeds are at most 0.1 model-limited under the M20 rule. Otherwise acting is not requalified and the sweep design reports it as M19 did. No threshold, bound or rule is changed after any recheck quantity is seen.",
+    "looks": "Any look at a seed quantity before scoring is recorded in status-M20.md."
+  },
+  "separate": {
+    "acting_1024_stall": "Investigated from M19's saved acting_1024 records only (result.json, history.json, run.log, final_state.npz); no new run. Reported separately and not part of the requalification rule. It remains unresolved until a plan change says otherwise."
+  },
+  "limits": "One cloud, one halo, the 1D reduced model and M19's exclusions. The bounds test sensitivity to one coefficient; they are not a model of H- free-free above 10,080 K."
+}

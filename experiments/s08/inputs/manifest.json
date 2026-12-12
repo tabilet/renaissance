@@ -1,0 +1,62 @@
+{
+ "plan_sha256": "0016fdec5820052176a5c03dd7a501ceef58ee96c1d396bf0c3a8351a1edb779",
+ "units": "Msun = 1.98847e33 g, yr = 365.25 d",
+ "tables": {
+  "slow": {
+   "point": "warmer_incoming_gas",
+   "source": "experiments/m20/sweep-runs/warmer_incoming_gas/history.json",
+   "source_sha256": "f5165077b84ce025e595ef6b04aad4296ff4b7d2c4fbbe7ddfb17035a441a89a",
+   "table": "experiments/s08/inputs/slow.dat",
+   "table_sha256": "cf13413a7f40627115abbd27d92a28b2dd5ae81f50bde1c397e7e2627ccee84c",
+   "source_rows": 931,
+   "rows": 930,
+   "end_yr": 4746049.404507534,
+   "delivered_msun": 18789.35640512581,
+   "mean_rate_first_100_msun_per_yr": 0.09362293511269829,
+   "shortest_interval_yr": 0.06320525453852638,
+   "max_interval_rate_msun_per_yr": 0.6550062463392606
+  },
+  "middle": {
+   "point": "base_acting",
+   "source": "experiments/m20/sweep-runs/base_acting/history.json",
+   "source_sha256": "dfd8e7f5540c9f2f1a738f777f0ba0b7be60beef43e3eddb330c0e5966de59ed",
+   "table": "experiments/s08/inputs/middle.dat",
+   "table_sha256": "3561fa1f63ad5e432e98da48441bd84a44f3d11898c991503e8c384c86fc6c94",
+   "source_rows": 886,
+   "rows": 885,
+   "end_yr": 76908.9149265565,
+   "delivered_msun": 18788.95460926622,
+   "mean_rate_first_100_msun_per_yr": 0.46868253038191376,
+   "shortest_interval_yr": 0.033801732845752684,
+   "max_interval_rate_msun_per_yr": 2.345894450534356
+  },
+  "fast": {
+   "point": "base",
+   "source": "experiments/m20/sweep-runs/base/history.json",
+   "source_sha256": "d3dd2da1c6fd38ddd01e99a13b410a7453fc47330fbc71fc5b2b96575d75d30b",
+   "table": "experiments/s08/inputs/fast.dat",
+   "table_sha256": "4a6c6d62b995bee3d66865adba0cf1cf5eba9980f73d247ca26c0b689797ca79",
+   "source_rows": 781,
+   "rows": 780,
+   "end_yr": 78209.82820487626,
+   "delivered_msun": 18786.61902739975,
+   "mean_rate_first_100_msun_per_yr": 5.834084677349465,
+   "shortest_interval_yr": 0.014933055510499055,
+   "max_interval_rate_msun_per_yr": 39.327125223543945
+  },
+  "fast_3072": {
+   "point": "base_3072",
+   "source": "experiments/m20/sweep-runs/base_3072/history.json",
+   "source_sha256": "f0fa242710723bde6ef272cad5853bc76f6d3fa7ee6f757252236224f11cb378",
+   "table": "experiments/s08/inputs/fast_3072.dat",
+   "table_sha256": "ed548f18a4d9280c8791734604e3d4bab2e24d7f50816ddf1bc347f17747c7f2",
+   "source_rows": 1118,
+   "rows": 1117,
+   "end_yr": 86900.53190328769,
+   "delivered_msun": 18852.96497585356,
+   "mean_rate_first_100_msun_per_yr": 8.43139876103154,
+   "shortest_interval_yr": 0.005122451312243204,
+   "max_interval_rate_msun_per_yr": 34.299624523014195
+  }
+ }
+}

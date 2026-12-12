@@ -1,0 +1,173 @@
+{
+ "none": {
+  "convergence": {
+   "mass_msun": {
+    "values": {
+     "512": null,
+     "1024": 0.05922226638215432,
+     "2048": 0.06172845071418729
+    },
+    "relative_difference_1024_2048": 0.04060014957506403,
+    "within_tolerance": true
+   },
+   "radius_cm": {
+    "values": {
+     "512": null,
+     "1024": 258890830542.1565,
+     "2048": 240983076735.81216
+    },
+    "relative_difference_1024_2048": 0.07431125060278178,
+    "within_tolerance": true
+   }
+  },
+  "resolution_limited": false,
+  "model_limited": {
+   "1024": {
+    "fraction": 0.0,
+    "model_limited": false
+   },
+   "2048": {
+    "fraction": 0.0,
+    "model_limited": false
+   }
+  },
+  "fit_for_m20": true,
+  "failed_conditions": []
+ },
+ "acting": {
+  "convergence": {
+   "mass_msun": {
+    "values": {
+     "512": null,
+     "1024": null,
+     "2048": 0.03702069964528815
+    },
+    "relative_difference_1024_2048": null,
+    "within_tolerance": false
+   },
+   "radius_cm": {
+    "values": {
+     "512": null,
+     "1024": null,
+     "2048": 195517900725.5052
+    },
+    "relative_difference_1024_2048": null,
+    "within_tolerance": false
+   }
+  },
+  "resolution_limited": true,
+  "model_limited": {
+   "1024": {
+    "fraction": null,
+    "model_limited": false
+   },
+   "2048": {
+    "fraction": 0.9354878739028128,
+    "model_limited": true
+   }
+  },
+  "fit_for_m20": false,
+  "failed_conditions": [
+   "acting_1024 reached no confirmed support",
+   "seed not converged",
+   "acting_2048 seed model-limited"
+  ]
+ },
+ "control": {
+  "convergence": {
+   "mass_msun": {
+    "values": {
+     "512": null,
+     "1024": 0.05922226638215432,
+     "2048": 0.06172845071418729
+    },
+    "relative_difference_1024_2048": 0.04060014957506403,
+    "within_tolerance": true
+   },
+   "radius_cm": {
+    "values": {
+     "512": null,
+     "1024": 258890830542.1565,
+     "2048": 240983076735.81216
+    },
+    "relative_difference_1024_2048": 0.07431125060278178,
+    "within_tolerance": true
+   }
+  },
+  "resolution_limited": false,
+  "model_limited": {
+   "1024": {
+    "fraction": 0.0,
+    "model_limited": false
+   },
+   "2048": {
+    "fraction": 0.0,
+    "model_limited": false
+   }
+  },
+  "fit_for_m20": true,
+  "failed_conditions": []
+ },
+ "halo_effect": {
+  "512": null,
+  "1024": null,
+  "2048": {
+   "mass_msun": {
+    "acting": 0.03702069964528815,
+    "none": 0.06172845071418729,
+    "ratio": 0.5997347935508698
+   },
+   "radius_cm": {
+    "acting": 195517900725.5052,
+    "none": 240983076735.81216,
+    "ratio": 0.8113345691069
+   },
+   "T_c": {
+    "acting": 110487.18303976528,
+    "none": 143711.8306007495,
+    "ratio": 0.7688106301193345
+   },
+   "support_time_s": {
+    "acting": 7464508509485.849,
+    "none": 7686077299490.73,
+    "ratio": 0.9711727086039633
+   }
+  }
+ },
+ "control_identity": {
+  "512": false,
+  "1024": true,
+  "2048": true
+ },
+ "time_step": {
+  "N": 1024,
+  "tolerance": 0.1,
+  "step_temperature": {
+   "max": 0.00016329374933609058,
+   "steps_above_0_01": 0,
+   "steps_above_0_1": 0,
+   "accepted_steps": 844763
+  },
+  "evaluable": true,
+  "converged": true,
+  "relative_difference": {
+   "mass_msun": 0.0,
+   "radius_cm": 3.904382986651033e-06
+  },
+  "failed_condition": null,
+  "decided_by": "N = 1024",
+  "primary": {
+   "N": 512,
+   "tolerance": 0.1,
+   "step_temperature": {
+    "max": 0.00042168601722901715,
+    "steps_above_0_01": 0,
+    "steps_above_0_1": 0,
+    "accepted_steps": 3014792
+   },
+   "evaluable": false,
+   "converged": false,
+   "failed_condition": "time-step check not evaluable at N = 512"
+  }
+ }
+}

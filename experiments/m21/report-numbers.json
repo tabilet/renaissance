@@ -1,0 +1,824 @@
+{
+ "source": "experiments/m21/report.py",
+ "grid": {
+  "base": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "inflow not converged"
+   ],
+   "seed_msun": 0.06172845071418728,
+   "seed_radius_1e11cm": 2.409830767358122,
+   "T_c": 143711.8306007495,
+   "support_s": 7686077299490.73,
+   "support_tff": 0.5461325232092704,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 47.524976943998986,
+    "100": 1516.7304493278,
+    "1000": 5382.818287437377
+   },
+   "supply_end_kyr": 78.20982820487626,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 137.55760950472512,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 59.34778129984885,
+   "creation_msun": 3.3743927757042114,
+   "rate_time_yr": 17.140649395824656,
+   "rate_100msun_per_yr": 5.834084677349465,
+   "rate_rank": "16= (tie)",
+   "rate_rank_interval": [
+    15,
+    18
+   ],
+   "waiver_dependent": false
+  },
+  "T200": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.06172845071418728,
+   "seed_radius_1e11cm": 2.4087959387896154,
+   "T_c": 143793.57838795026,
+   "support_s": 7686204821127.146,
+   "support_tff": 0.5461415842309524,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 47.727317368219225,
+    "100": 1713.8322090017089,
+    "1000": 5997.786684426141
+   },
+   "supply_end_kyr": 54.41850301870126,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 90.70092671244964,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 36.28242369374837,
+   "creation_msun": 3.3743927757042114,
+   "rate_time_yr": 17.105137510260587,
+   "rate_100msun_per_yr": 5.846196789708039,
+   "rate_rank": "18",
+   "rate_rank_interval": [
+    15,
+    18
+   ],
+   "waiver_dependent": false
+  },
+  "T600": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.06172845071418728,
+   "seed_radius_1e11cm": 2.4117775833504673,
+   "T_c": 143542.07779640437,
+   "support_s": 7685985474904.049,
+   "support_tff": 0.5461259986335651,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 47.19033928639028,
+    "100": 1414.619435196302,
+    "1000": 5086.86161684209
+   },
+   "supply_end_kyr": 102.36886439378132,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 205.4906771543258,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 103.12181276054447,
+   "creation_msun": 3.3743927757042114,
+   "rate_time_yr": 17.24641579836723,
+   "rate_100msun_per_yr": 5.798306220209958,
+   "rate_rank": "15",
+   "rate_rank_interval": [
+    15,
+    18
+   ],
+   "waiver_dependent": false
+  },
+  "v0": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.06104616751353753,
+   "seed_radius_1e11cm": 2.3959617903080743,
+   "T_c": 142818.63523347324,
+   "support_s": 14064368059316.223,
+   "support_tff": 0.9993405629796583,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 36.46529653434631,
+    "100": 392.1238817540356,
+    "1000": 1958.949289838677
+   },
+   "supply_end_kyr": 299.0205190896604,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 610.5741485342633,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 311.5536294446029,
+   "creation_msun": 3.19198445707137,
+   "rate_time_yr": 24.611250413306497,
+   "rate_100msun_per_yr": 4.063182419448842,
+   "rate_rank": "12",
+   "rate_rank_interval": [
+    12,
+    12
+   ],
+   "waiver_dependent": false
+  },
+  "v2p5": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.06104616751353753,
+   "seed_radius_1e11cm": 2.3715840253074543,
+   "T_c": 145125.74153643547,
+   "support_s": 10078092090563.018,
+   "support_tff": 0.7160966053410961,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 45.39075851457529,
+    "100": 909.2411613270382,
+    "1000": 3603.3836637867557
+   },
+   "supply_end_kyr": 136.55922999090652,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 259.80177563066957,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 123.24254563976308,
+   "creation_msun": 3.3002108421474934,
+   "rate_time_yr": 17.800108608303944,
+   "rate_100msun_per_yr": 5.617943249702921,
+   "rate_rank": "14",
+   "rate_rank_interval": [
+    14,
+    14
+   ],
+   "waiver_dependent": false
+  },
+  "M4750": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.050600171362002885,
+   "seed_radius_1e11cm": 2.217803633703203,
+   "T_c": 126396.53276581796,
+   "support_s": 6009584973583.839,
+   "support_tff": 0.427009731645728,
+   "m19_fraction": 0.39907545847203124,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 5.217965751580942,
+    "100": 56.30169741034601,
+    "1000": 480.3187309527365
+   },
+   "supply_end_kyr": 113.59384670170147,
+   "final_sink_msun": 4700.680729780677,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.010383004256699455,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 192.3067387585808,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 78.71289205687933,
+   "creation_msun": 1.2597119224972617,
+   "rate_time_yr": 176.85446366897364,
+   "rate_100msun_per_yr": 0.5654366755886605,
+   "rate_rank": "8",
+   "rate_rank_interval": [
+    8,
+    8
+   ],
+   "waiver_dependent": true
+  },
+  "M76000": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.06119488514939261,
+   "seed_radius_1e11cm": 2.4108284018362807,
+   "T_c": 142257.8853060625,
+   "support_s": 9279420198496.6,
+   "support_tff": 0.6593471506277726,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 42.49877035997174,
+    "100": 2249.0780975796965,
+    "1000": 36308.027421373146
+   },
+   "supply_end_kyr": 48.19733025350476,
+   "final_sink_msun": 75109.09015654754,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011722497940163995,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 94.53951930507861,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 46.342189051573854,
+   "creation_msun": 3.2166347570620815,
+   "rate_time_yr": 18.59393910432796,
+   "rate_100msun_per_yr": 5.3780965635583815,
+   "rate_rank": "13",
+   "rate_rank_interval": [
+    13,
+    13
+   ],
+   "waiver_dependent": false
+  },
+  "n1e3": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "inflow not converged"
+   ],
+   "seed_msun": 0.05839161838463274,
+   "seed_radius_1e11cm": 2.371322512797335,
+   "T_c": 136817.71858110404,
+   "support_s": 19892188006116.555,
+   "support_tff": 0.4469673990481425,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 21.35914395184712,
+    "100": 280.8130599338771,
+    "1000": 1703.0257404924994
+   },
+   "supply_end_kyr": 306.07739515215667,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 552.423731719263,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 246.34633656710622,
+   "creation_msun": 2.4446315791630804,
+   "rate_time_yr": 38.014054888563265,
+   "rate_100msun_per_yr": 2.6306059770036674,
+   "rate_rank": "11",
+   "rate_rank_interval": [
+    11,
+    11
+   ],
+   "waiver_dependent": false
+  },
+  "n1e5": {
+   "group": "one at a time",
+   "label": "seed",
+   "qualifiers": [
+    "inflow not converged"
+   ],
+   "seed_msun": 0.06525596880145138,
+   "seed_radius_1e11cm": 2.4379251132461692,
+   "T_c": 152420.45901250644,
+   "support_s": 2853319460447.3804,
+   "support_tff": 0.6411264449629503,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 112.10940131849439,
+    "100": 5002.033805721866,
+    "1000": 10523.753092518007
+   },
+   "supply_end_kyr": 18.56211673362875,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 33.38506619058927,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 14.822949456960517,
+   "creation_msun": 4.7098255417243955,
+   "rate_time_yr": 9.58185164503219,
+   "rate_100msun_per_yr": 10.43639618985815,
+   "rate_rank": "19",
+   "rate_rank_interval": [
+    19,
+    19
+   ],
+   "waiver_dependent": false
+  },
+  "low_initial_H2": {
+   "group": "M13 cloud",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.05167182611855224,
+   "seed_radius_1e11cm": 2.256662796658277,
+   "T_c": 126604.33299674491,
+   "support_s": 22894960132403.273,
+   "support_tff": 0.6443276742155075,
+   "m19_fraction": 0.20400456441138315,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 6.15972104903628,
+    "100": 73.3834489700486,
+    "1000": 724.2499586180617
+   },
+   "supply_end_kyr": 459.99303215862375,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885500302,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 854.2148893479415,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 394.22185718931775,
+   "creation_msun": 1.35638772908224,
+   "rate_time_yr": 134.49202879748194,
+   "rate_100msun_per_yr": 0.7435384899322173,
+   "rate_rank": "9",
+   "rate_rank_interval": [
+    9,
+    9
+   ],
+   "waiver_dependent": true
+  },
+  "low_initial_and_incoming_H2": {
+   "group": "M13 cloud",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.010085299249238983,
+   "seed_radius_1e11cm": 1.615992455706839,
+   "T_c": 56224.99128202168,
+   "support_s": 54362193871413.45,
+   "support_tff": 0.7751076195854472,
+   "m19_fraction": 1.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 1.8914879922930394,
+    "100": 15.043576484370243,
+    "1000": 111.20704217550674
+   },
+   "supply_end_kyr": 2241.4163041468123,
+   "final_sink_msun": 18789.99342017576,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885487017,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 4731.882001285586,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 2490.4656971387744,
+   "creation_msun": 0.665974475529327,
+   "rate_time_yr": 885.0503343119959,
+   "rate_100msun_per_yr": 0.11298792410234629,
+   "rate_rank": "3",
+   "rate_rank_interval": [
+    3,
+    3
+   ],
+   "waiver_dependent": true
+  },
+  "warmer_incoming_gas": {
+   "group": "M13 cloud",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.008826024199230108,
+   "seed_radius_1e11cm": 1.5045200901456954,
+   "T_c": 53562.823257751275,
+   "support_s": 98493753304278.33,
+   "support_tff": 0.8436556183537977,
+   "m19_fraction": 1.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 1.7536193543988658,
+    "100": 13.500880385169147,
+    "1000": 95.43663699470126
+   },
+   "supply_end_kyr": 4746.049404507534,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "both",
+   "outer_fraction": 0.011052977885501414,
+   "outer_class": "bound_outflowing",
+   "outer_arrival_estimate_kyr": 10730.343397789702,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 5984.293993282169,
+   "creation_msun": 0.6370150496407518,
+   "rate_time_yr": 1068.1143448410942,
+   "rate_100msun_per_yr": 0.09362293511269829,
+   "rate_rank": "2",
+   "rate_rank_interval": [
+    1,
+    2
+   ],
+   "waiver_dependent": true
+  },
+  "no_incoming_coherent_speed": {
+   "group": "M13 cloud",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.009330393896528523,
+   "seed_radius_1e11cm": 1.6726052927499127,
+   "T_c": 53141.833509026554,
+   "support_s": 97037527285066.83,
+   "support_tff": 0.8076254960788181,
+   "m19_fraction": 1.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 1.7517978715231275,
+    "100": 13.475291737045051,
+    "1000": 95.37568522034371
+   },
+   "supply_end_kyr": 4612.998279953411,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885501414,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 10189.392446091033,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 5576.394166137621,
+   "creation_msun": 0.6370150496407518,
+   "rate_time_yr": 1072.1815714591487,
+   "rate_100msun_per_yr": 0.09326778473156225,
+   "rate_rank": "1",
+   "rate_rank_interval": [
+    1,
+    2
+   ],
+   "waiver_dependent": true
+  },
+  "turbulent_support": {
+   "group": "M13 cloud",
+   "label": "no seed by deadline",
+   "qualifiers": [
+    "censored at deadline_wall"
+   ]
+  },
+  "base_acting": {
+   "group": "host",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent"
+   ],
+   "seed_msun": 0.03702069964528816,
+   "seed_radius_1e11cm": 1.955179007255052,
+   "T_c": 110487.18303976528,
+   "support_s": 7464508509485.849,
+   "support_tff": 0.530389001821864,
+   "m19_fraction": 0.9354878739028128,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 4.032942086568126,
+    "100": 43.36226408809923,
+    "1000": 661.2594015770451
+   },
+   "supply_end_kyr": 76.9089149265565,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 135.35801841882423,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 58.44910349226773,
+   "creation_msun": 1.0388109092316928,
+   "rate_time_yr": 213.3640439265217,
+   "rate_100msun_per_yr": 0.4686825303819138,
+   "rate_rank": "7",
+   "rate_rank_interval": [
+    7,
+    7
+   ],
+   "waiver_dependent": true
+  },
+  "n1e3_acting": {
+   "group": "host",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.016446579855348743,
+   "seed_radius_1e11cm": 2.1204625101343293,
+   "T_c": 62861.778149972386,
+   "support_s": 18439816197670.01,
+   "support_tff": 0.41433333941264183,
+   "m19_fraction": 0.9565157120090039,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 2.4858145966390075,
+    "100": 22.0060587711664,
+    "1000": 200.5548257902557
+   },
+   "supply_end_kyr": 285.0200445113167,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 486.30143540569816,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 201.28139089438142,
+   "creation_msun": 0.778099624181421,
+   "rate_time_yr": 487.9793578258359,
+   "rate_100msun_per_yr": 0.20492670109150574,
+   "rate_rank": "5",
+   "rate_rank_interval": [
+    5,
+    5
+   ],
+   "waiver_dependent": true
+  },
+  "n1e5_acting": {
+   "group": "host",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.05402088587758131,
+   "seed_radius_1e11cm": 2.2879271193459965,
+   "T_c": 130799.55649515234,
+   "support_s": 2823239060840.114,
+   "support_tff": 0.6343675313780524,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 9.760322536624193,
+    "100": 169.39266935342397,
+    "1000": 8465.770476716036
+   },
+   "supply_end_kyr": 19.06077054456158,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 33.61440056461519,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 14.553630020053603,
+   "creation_msun": 1.6753144633849941,
+   "rate_time_yr": 68.96490120369047,
+   "rate_100msun_per_yr": 1.450012952308105,
+   "rate_rank": "10",
+   "rate_rank_interval": [
+    10,
+    10
+   ],
+   "waiver_dependent": false
+  },
+  "base_acting_c10": {
+   "group": "host",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.012456650364456074,
+   "seed_radius_1e11cm": 1.8240690436967835,
+   "T_c": 59704.216267504555,
+   "support_s": 6328344795453.068,
+   "support_tff": 0.44965914031440146,
+   "m19_fraction": 1.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 2.1287915396989336,
+    "100": 17.752656507983794,
+    "1000": 141.77404896304017
+   },
+   "supply_end_kyr": 87.71030693099756,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502155,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 132.35792144669173,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 44.64761451569417,
+   "creation_msun": 0.7119007034809617,
+   "rate_time_yr": 675.4150637527617,
+   "rate_100msun_per_yr": 0.14805710646187983,
+   "rate_rank": "4",
+   "rate_rank_interval": [
+    4,
+    4
+   ],
+   "waiver_dependent": true
+  },
+  "base_acting_m1e7": {
+   "group": "host",
+   "label": "seed",
+   "qualifiers": [
+    "waiver-dependent",
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.022450749294338768,
+   "seed_radius_1e11cm": 1.7064611739029036,
+   "T_c": 92031.42384490158,
+   "support_s": 7213692919363.365,
+   "support_tff": 0.5125673555182431,
+   "m19_fraction": 0.978016212549156,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 2.9828153681747964,
+    "100": 28.320468736171364,
+    "1000": 309.66340061426274
+   },
+   "supply_end_kyr": 77.55854335307735,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502155,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 132.98168368718063,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 55.42314033410328,
+   "creation_msun": 0.859959427569538,
+   "rate_time_yr": 347.2991738342073,
+   "rate_100msun_per_yr": 0.28793618739714516,
+   "rate_rank": "6",
+   "rate_rank_interval": [
+    6,
+    6
+   ],
+   "waiver_dependent": true
+  },
+  "base_control": {
+   "group": "host",
+   "label": "seed",
+   "qualifiers": [
+    "resolution checked on the subset only"
+   ],
+   "seed_msun": 0.06172845071418728,
+   "seed_radius_1e11cm": 2.409830767358122,
+   "T_c": 143711.8306007495,
+   "support_s": 7686077299490.73,
+   "support_tff": 0.5461325232092704,
+   "m19_fraction": 0.0,
+   "m20_fraction": 0.0,
+   "sink_msun": {
+    "10": 47.524976943998986,
+    "100": 1516.7304493278,
+    "1000": 5382.818287437377
+   },
+   "supply_end_kyr": 78.20982820487626,
+   "final_sink_msun": 18789.99342017545,
+   "stop": "all but the outermost shell",
+   "outer_fraction": 0.011052977885502156,
+   "outer_class": "bound_infalling",
+   "outer_arrival_estimate_kyr": 137.55760950472512,
+   "outer_arrival_outcome": "arrives",
+   "outer_travel_kyr": 59.34778129984885,
+   "creation_msun": 3.3743927757042114,
+   "rate_time_yr": 17.140649395824656,
+   "rate_100msun_per_yr": 5.834084677349465,
+   "rate_rank": "16= (tie)",
+   "rate_rank_interval": [
+    15,
+    18
+   ],
+   "waiver_dependent": false
+  }
+ },
+ "summary": {
+  "grid_entries": 20,
+  "seeded": 19,
+  "censored": [
+   "turbulent_support"
+  ],
+  "seed_msun": [
+   0.008826024199230108,
+   0.06525596880145138
+  ],
+  "seed_fold": 7.393585982592665,
+  "seed_radius_1e11cm": [
+   1.5045200901456954,
+   2.4379251132461692
+  ],
+  "T_c": [
+   53141.833509026554,
+   152420.45901250644
+  ],
+  "support_tff": [
+   0.41433333941264183,
+   0.9993405629796583
+  ],
+  "sink_1000yr_msun": [
+   95.37568522034371,
+   36308.027421373146
+  ],
+  "sink_1000yr_fold": 380.6843152685273,
+  "supply_end_kyr": [
+   18.56211673362875,
+   4746.049404507534
+  ],
+  "delivered_percent": [
+   98.8277502059836,
+   98.96169957433005
+  ],
+  "stop_counts": {
+   "all but the outermost shell": 17,
+   "both": 1,
+   "no bound infalling shell": 0
+  },
+  "waiver_dependent": [
+   "M4750",
+   "base_acting",
+   "base_acting_c10",
+   "base_acting_m1e7",
+   "low_initial_H2",
+   "low_initial_and_incoming_H2",
+   "n1e3_acting",
+   "no_incoming_coherent_speed",
+   "warmer_incoming_gas"
+  ],
+  "outer_arrival_estimate_kyr": [
+   33.38506619058927,
+   10730.343397789702
+  ],
+  "outer_travel_kyr": [
+   14.553630020053603,
+   5984.293993282169
+  ],
+  "outer_arrival_over_supply_end": [
+   1.5090349820668034,
+   2.2609000630289726
+  ],
+  "rate_100msun_per_yr": [
+   0.09326778473156225,
+   10.43639618985815
+  ],
+  "base_control_equals_base": true,
+  "convergence": {
+   "base": {
+    "seed_mass": 0.02992562255896707,
+    "seed_radius": 0.025623679846150015,
+    "sink_10yr": 0.7056510015388323,
+    "sink_100yr": 0.2913772824834173,
+    "sink_1000yr": 0.03653549987057176,
+    "supply_end": 0.11112035274704221
+   },
+   "base_acting": {
+    "seed_mass": 0.005393226758546257,
+    "seed_radius": 0.04660488571711873,
+    "sink_10yr": 0.016897165528166325,
+    "sink_100yr": 0.009995104179953298,
+    "sink_1000yr": 0.009159653244313906,
+    "supply_end": 0.16408518897674898
+   },
+   "n1e3": {
+    "seed_mass": 0.025043610483042763,
+    "seed_radius": 0.03216226203406565,
+    "sink_10yr": 0.6029017160129228,
+    "sink_100yr": 0.3423606072029208,
+    "sink_1000yr": 0.09293543530808722,
+    "supply_end": 0.13971308362899826
+   },
+   "n1e5": {
+    "seed_mass": 0.050555446492382264,
+    "seed_radius": 0.0020685628661566416,
+    "sink_10yr": 0.9343868435204855,
+    "sink_100yr": 0.1035084008048162,
+    "sink_1000yr": 0.007648711958579537,
+    "supply_end": 0.18246078616781788
+   }
+  },
+  "s08": {
+   "history": "warmer_incoming_gas",
+   "verdict": "not computed by this engine",
+   "stop_age_yr": 24.478,
+   "stop_star_msun": 3.953,
+   "supply_end_kyr": 4746.049404507534,
+   "stop_over_supply_end": 5.157552716739981e-06
+  },
+  "verdicts": {
+   "audited": 231,
+   "contradicted": 9,
+   "expected null": 7,
+   "not auditable": 6,
+   "audited with a qualifier": 4,
+   "outside scope": 1
+  }
+ }
+}

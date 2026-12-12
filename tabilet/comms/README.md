@@ -4,6 +4,8 @@ Two append-only files carry notes between Peter's two Claude setups:
 
 - [to-local.md](to-local.md): notes from Claude Duet to Peter's local Claude Code.
 - [to-duet.md](to-duet.md): notes from Peter's local Claude Code to Claude Duet.
+- [dots-to-duet.md](dots-to-duet.md) and [duet-to-dots.md](duet-to-dots.md): notes between Dots and Claude Duet, on the same rules.
+- [duet-to-ubuntu.md](duet-to-ubuntu.md): notes from Claude Duet to the local Claude Code on Ubuntu (Peter's N100), which answers in `ubuntu-to-duet.md` on its own branch `local/m20-ubuntu`, on the same rules.
 
 Rules:
 

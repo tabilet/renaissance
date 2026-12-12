@@ -272,13 +272,7 @@ Retired milestones: [history index](../docs/history/index.md).
 | M12 | [status-M12.md](status-M12.md) | Cooling in primordial gas. |
 | M13 | [status-M13.md](status-M13.md) | Persistent bound core versus cold or confined gas. |
 | M14 | [status-M14.md](status-M14.md) | Bound core to hydrostatic protostar; physical seed open. |
-| M17 | [status-M17.md](status-M17.md) | Envelope-to-seed bridge (B1–B3); in progress, phase 1 done. |
-| M18 | [status-M18.md](status-M18.md) | Read-only survey of public simulation datasets against the M05 gate; planned. |
-| M19 | [status-M19.md](status-M19.md) | Bridge physics for a cloud with an optional host halo (STG-07); planned. |
-| M20 | [status-M20.md](status-M20.md) | Cloud and host sweep to a seed and inflow map (STG-07); planned. |
-| M21 | [status-M21.md](status-M21.md) | Supply clock and the gas-to-star paper draft (STG-07); planned. |
 | S01 | [status-S01.md](status-S01.md) | Accreting seed benchmark; independent structure open. |
-| S08 | [status-S08.md](status-S08.md) | Hydrogen-burning onset on computed inflow histories (STG-07); planned. |
 
 Specified IDs without a status file yet: M16 (blocked; see its specification).
 Its ID is reserved. Create each status file through an approved planning
@@ -371,13 +365,28 @@ Non-blocking review findings carried past their milestone's review gate. This
 register is approved planning state, never retired with a milestone, and not a
 review copy: one line per finding.
 
-Last used ID: FND-03
+Last used ID: FND-18
 
 | ID | Finding | Severity | Origin | Fix owner | Disposition |
 |---|---|---|---|---|---|
 | FND-01 | `experiments/m12/cooling_clock.py` `clock()` omits `final_local_cooling_myr` when `x_H2 = 0`, so zero-H₂ records have fewer keys. No archived report calls it with zero H₂. The fix (return `final_local_cooling_myr=None`) changes a source whose hash is recorded in `cooling-results.json` and inside `cooling-histories.json.gz`, so make it only while regenerating M12 on its original toolchain and update both hashes then. | Lower | M12; whole-project code review, 2026-11-22 | unassigned (next M12 regeneration) | open |
 | FND-02 | S05 schema version 1 requires a number for `L_shock_lsun`, so the recorded baseline stores `0.0` for an unavailable quantity. A consumer reading only the number could take it for a measured zero. Fix in a new schema version that allows an explicit unavailable state; do not edit the recorded export. | P2 | S05 review iteration 1 | first S06 task that reads the export | fixed in S06: schema version 2 (`experiments/s06/validate.py`) has an explicit unavailable state; a real S06 export passes it |
 | FND-03 | `experiments/s05/validate.py` intrinsic-power and central-H-1 closure pass by construction, because gravothermal power and transport are exported as remainders. The `yx_energy` replay supplies the independent evidence, but the schema cannot carry it. Add energy-error and mixing fields in the new schema version. | P2 | S05 review iteration 1 | first S06 task that reads the export | fixed in S06: schema version 2 carries energy-error and mixing fields and checks them; a real S06 export passes it |
+| FND-04 | `experiments/m19/run.py` `score()` labels a setting `resolution_limited` whenever its N = 1024 or 2048 run has no seed, so a run censored at the wall limit reads as a resolution failure (`acting` in M19's `score.json`). M19's report states the cause. M20's labels must keep "no seed by deadline" separate from "resolution-limited". | P2 | M19 review iteration 1 | M20 row 2 (labels frozen in `experiments/m20/sweep-plan.json`) and row 3 (the scorer that applies them) | fixed in M20 rows 2 and 3 (2026-12-04): the labels are frozen in the plan and `sweepscore.py` applies them, and its test shows a deadline without a seed is never resolution-limited |
+| FND-05 | `experiments/m19/run.py` `_control_identical()` compares end reason, steps and time, so a control and `none` pair cut by the wall clock at different steps reads as not identical although every shared history row matches (M19 N = 512). Compare on the shared history, or only between runs that end by their own rule. | P2 | M19 review iteration 1 | M20 row 3 (sweep driver) | fixed in M20 row 3 (2026-12-04): `sweepscore.control_check` compares control with none on their shared history rows, both on one machine |
+| FND-06 | Dots review of 2026-11-29 (R2, R3 and R1 inside the driver, and R4), deferred to M20's plan by plan amendment 5 (Peter, 2026-11-29): bind run identity into the checkpoint, write the model state and `checkpoint.pkl` as one atomic generation, enforce the temperature limit on the accepted step, and correct the halo's shifted energy zero in the binding diagnostic before M20 uses it. M19's `checks.py` and `replay.py`/`fallback.py` stand in for these outside the frozen hashes. | P2 | M19 plan amendment 5 | M20 row 3 (sweep driver) | fixed in M20 row 3 (2026-12-04): `sweep.py` has one atomic checkpoint bound to name, spec, plan and code; temperature limit enforced on the accepted step by undo and halve; halo binding with the zero at infinity; each tested |
+| FND-07 | Dots review of 2026-11-29 R5, deferred to S08's plan by plan amendment 5 (Peter, 2026-11-29): S06's MESA history reader, before S08 reuses it. | P2 | M19 plan amendment 5 | S08 row 2 (MESA driver) | fixed in S08 row 2: `experiments/s08/reader.py`, a restart-safe history reader with tests (status-S08 row 2); closed in the register 2026-12-12 (Peter: "All as proposed") |
+| FND-08 | M20's inflow phase reports `supply_end` when the sink holds every shell but the outermost (`experiments/m20/sweep.py`, the stop sweep amendment 4 names), which ended 29 of its 30 inflow phases. The outermost shell, 0.75%, 1.1% and 2.1% of the gas at N = 3,072, 2,048 and 1,024, is then still bound and infalling, and its arrival is not computed. So the recorded supply end is the time the sink takes all but that shell, not the plan's 'no bound infalling shell'. Recorded artifacts are not edited; the M20 report and README state it. A consumer of the supply end or the late inflow must read it that way and treat the edge shell's mass as resolution-dependent. | P2 | M20 review iteration 1 | S08 (frozen plan, when it chooses histories) | closed 2026-12-12 as disclosed, not fixed (Peter: "All as proposed"): recorded artifacts are not edited. Two counts: across all 30 inflow phases, every phase meets the one-shell stop, 29 meet it alone and one meets both; among the 18 distinct seeded histories, 17 remaining shells are bound and moving inward and `warmer_incoming_gas`'s is bound and moving outward. The shell's later fate and delivery are unknown in all 18. The frozen S08 plan names the no-bound-infalling stop for its slow case (`warmer_incoming_gas`) and does not itself record both stops; M21's audit establishes the overlap and separates the two stops (A5), and gives only a pressureless travel time (A6). The M21 paper states it. The finding text above is kept as history |
+| FND-09 | M20's independent relabel (`experiments/m20/relabel.py`) agrees with the frozen score but shares inputs with it: it trusts `tracker.first_confirmed`, calls the same `model.limitations()` and bound-infalling mass, and treats FND-08's two supply-end stops as one. Its `compare` checks only that the N = 1,024 diagnostics exist, not their values, and checks the ledger in one direction. A common error there would not show; none is known. Proposed stronger audit: compare the N = 1,024 values, split the two stop predicates, and rebuild support episodes from step diagnostics where saved. Recorded artifacts and labels are not edited. | P3 | Dots review of 2026-12-09, point 8 | M21 plan (before M21 relies on M20's labels) | closed 2026-12-12 for Tier A's scope (Peter: "All as proposed"): M21's independent audit compared the N = 1,024 values (A2), separated the two stops (A5), checked the ledger aggregation (A8) and recomputed support with its own formulas (A3); all 32 qualifications and 20 labels agree with M20's frozen score. Whether support was first and held without interruption (C1b) cannot be checked from saved states and stays open within this finding; a replay (Tier B) could test it only for the replayed case. The audit's other stated limits (shared opacity fits, tracker selection, unsaved ledger steps, the six not-auditable entries) remain |
+| FND-10 | M20 report (`docs/m20-sweep-map.md`) prints `base_acting`'s supply end as differing by 17% between N = 2,048 and 3,072; the recomputed difference is 16.4%, so the printed 17 fails its half-unit rounding test. The physical tests behind it pass (inflow within 20%; 1,000-yr sink mass within 10%). Claim `P.conv_base_acting_inflow`; recorded artifacts are not edited. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says 16% |
+| FND-11 | M20 report gives M13's three sparse clouds 'about 55,000 K'; the recomputed mean central temperature is 54,310 K, outside the frozen 54,500 to 55,500 K window for that rounding. Their density range (137 to 403 cm⁻³) and seed masses (0.0088 to 0.0101 M☉) hold. Claim `P.m13_sparse`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says 54,310 K on average (53,100 to 56,200 K) |
+| FND-12 | M20 report says temperature, infall and a fourfold larger mass leave the seed within 1% of the baseline's; `v0` and `v2p5` differ by 1.105% (T200 and T600 by 0%, M76000 by 0.86%). Claim `P.seed_oaat_1pct`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says within 1% for T200, T600 and M76000; 1.1% for v0 and v2p5 |
+| FND-13 | M20 report says scaling H⁻ free-free by 0 and 10 leaves the seed mass unchanged, frozen as exact equality on the same initial grid. It holds for `n1e5`; for `base_acting_c10` the s = 1 run (yixin, NumPy 2.3.5) and the x0 and x10 runs (cloud, NumPy 2.5.3) have initial `dm` arrays differing by up to 2.0e-14 relative, so the masses are not exactly equal. No cause is assigned beyond those facts. Claim `P.sens_mass`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says equal for n1e5; agree to 3 × 10⁻¹⁶ for base_acting_c10 |
+| FND-14 | M20 report names the waiver-dependent seeds as the acting points and the three sparse M13 clouds except `n1e5_acting`, frozen as set equality; `M4750` and `low_initial_H2` are also waiver-dependent (their H⁻ free-free shares, 0.0107 and 0.0104, are just above the 0.01 trigger). The narrower reading, every named seed but `n1e5_acting` is waiver-dependent, holds. Claim `P.waiver_set_named`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says all nine waiver-dependent seeds named, M4750 and low_initial_H2 included |
+| FND-15 | M20 map table prints `M76000`'s sink mass 10 years after sink creation as 43 M☉; the recomputed 42.499 M☉ rounds to 42. Claim `T.M76000.sink_10_100_1000.10yr`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says 42 M☉ |
+| FND-16 | M20 map table prints `n1e3_acting`'s sink mass 10 years after sink creation as 3 M☉; the recomputed 2.486 M☉ rounds to 2. Claim `T.n1e3_acting.sink_10_100_1000.10yr`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says 2 M☉ |
+| FND-17 | M20 map table prints `v0`'s sink mass 10 years after sink creation as 37 M☉; the recomputed 36.465 M☉ rounds to 36. Claim `T.v0.sink_10_100_1000.10yr`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says 36 M☉ |
+| FND-18 | M20 map table prints `warmer_incoming_gas`'s seed radius as 1.51 × 10¹¹ cm; the recomputed 1.5045 rounds to 1.50. That run is also one of A3's seven qualified runs (outer infall Mach outside tolerance). Claim `T.warmer_incoming_gas.seed_radius`. | P3 | M21 Tier A audit, 2026-12-12 (7b6f543; accepted by Dots) | M21 manuscript row (Peter decides: drop or qualify the claim) | closed 2026-12-12: qualified, not dropped (Peter: "Qualify all nine"); the M21 paper's contradicted-claims table gives the printed and recomputed values and says 1.50 × 10¹¹ cm |
 
 The separate [Stage 4 readiness checklist](stage-4-readiness.md) keeps its own
 `S4-nn` items for M16 and is not part of this register.
@@ -1406,89 +1415,11 @@ No qualified cosmological simulation dataset is required for M12–M14 or the st
 
 **Legacy pointer.** The planned work is tracked in [stellar milestones](stellar-milestones.md). No separate M15 implementation or completion status applies.
 
-## M17 - Bridge the bound envelope to a hydrostatic seed
-
-**Stage:** STG-03 · **Status:** [In progress](status-M17.md), approved by Peter 2026-11-26 ("draft b1-b3 plan", then plan approval) · **Depends on:** M13, M14 (read, not reopened).
-
-**Question:** Starting from M13's bound envelope, what reaches the centre, how fast, and what pressure-supported seed forms there? This is S04's bridge B1–B3 ([S04 report](../../docs/s04-patch-to-star-audit.md#the-missing-bridge-envelope-to-seed-links-8-and-9)).
-
-**Inputs.** M13's focused-supply envelope at its model exit ([pinned handoff](../../experiments/m14/envelopes.json)): 19,000 M☉ within 2.40 pc, 345 K, x_H₂ 5.3 × 10⁻⁴, edge velocity −5.14 km/s, 9.58 Myr after an assumed z = 25 onset. M13 is one-zone, so the starting profile is imposed: a uniform homologous sphere matching those values (baseline), and a centrally concentrated Bonnor–Ebert-like sphere of the same mass (sensitivity).
-
-**Plan and deliverable.** One spherical, Lagrangian, self-gravitating calculation from 10⁴ cm⁻³ to a hydrostatic protostellar core:
-- **Chemistry and energy:** M12's network and M14's three-body H₂ chemistry with detailed balance, and Saha hydrogen ionization. Molecular binding and ionization energy are each counted once in an internal-energy equation.
-- **Radiation:** optically thin H₂ lines with M14's escape proxy, collision-induced emission, and flux-limited diffusion in opaque gas.
-- **Opacity:** Rosseland and Planck means from analytic fits to cited cross-sections (Peter, 2026-11-26: analytic fits, no table download). Each fit's validity range is stated; outside it a shell is model-limited.
-- **Pressure:** from that chemistry and energy, not imposed.
-- **Phases:** phase 1 runs until the centre passes M14's support test unchanged. Phase 2 replaces the core with a sink at a frozen radius and records the inflow rate until the envelope drains or a frozen deadline.
-- **Angular momentum:** each shell carries specific angular momentum from a rigid-rotation parameter (zero and one nonzero bracket), with no transport. The arriving material's centrifugal radius is compared with the seed radius.
-- **Excluded:** external or stellar UV, magnetic fields, turbulence, fragmentation, dark matter, deuterium and HD, and seed feedback.
-
-**Acceptance.** Freeze the plan (tests, tolerances, comparison windows, B1–B3 rules, resolutions, sink radius, deadlines, run budget) before any solver run, and map each line here and each S04 B1–B3 criterion to a check.
-- **Known answers:** pass the known-answer tests with frozen tolerances: static polytropes, Bonnor–Ebert stability at ξ = 6.45, Larson–Penston asymptotics, analytic diffusion, a closed total-energy ledger, and chemistry consistency with the M12 and M14 parcels.
-- **B1:** inflow rate in time at the sink and at frozen radii from tracked shells, with the mass budget closed to a frozen fraction. Lagrangian same-material transfer is by construction in 1D, and the report states that it does not test 3D transfer.
-- **B2:** seed mass, radius, central state and entropy profile in Omukai & Palla's (2003) units beside the S01 seed, with the angular-momentum applicability check.
-- **B3:** seed mass and radius, and the inflow rate at the sink, converge within the frozen tolerance (proposed 20%) between the two finest of three resolutions. A run that does not converge is labelled resolution-limited, and the literature seed remains the only usable one.
-- **Comparison and clock:** compare the central density–temperature track and seed scale with Omukai & Nishi (1998) and Yoshida, Omukai & Hernquist (2008), as comparison only. On M13's cosmic clock, report the time for the measured inflow to deliver S02's 42.5 M☉ against when the envelope runs out, as an upper bound on supply with no feedback.
-
-**Limits.** Spherical and 1D; imposed starting profile; no feedback, so supply is an upper bound. A positive result makes a project seed and inflow rate available to a later S-lane run, which is a separate milestone. It gives no seed abundance or source count.
-
 ## STG-07 milestones
 
-The gas-to-star study ([STG-07](../stages.md#stg-07---gas-to-star-study-across-cosmological-and-inflow-models)) states its result conditionally, so it holds across cosmological and inflow models. The gas is always self-gravitating; the host is an option: no halo, a static halo potential acting on the gas, or the same halo contributing no gravity to the gas (a control). Order (Peter, 2026-11-27): M17, then M18, then M19, M20, S08 and M21. Each STG-07 milestone starts only when the one before it closes. The stellar milestone S08 is specified in [stellar-milestones.md](stellar-milestones.md#s08---hydrogen-burning-onset-on-computed-inflow-histories).
+The gas-to-star study ([STG-07](../stages.md#stg-07---gas-to-star-study-across-cosmological-and-inflow-models)) states its result conditionally, so it holds across cosmological and inflow models. The gas is always self-gravitating; the host is an option: no halo, a static halo potential acting on the gas, or the same halo contributing no gravity to the gas (a control). Order (Peter, 2026-11-27): M17, then M18, then M19, M20, S08 and M21. Each STG-07 milestone starts only when the one before it closes. The stellar milestone S08 is closed and retired; its specification is frozen in its [retired record](../docs/history/status-S08.md).
 
 Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tests, three-resolution convergence, hashed artifacts and recorded attempts, the conditional framing, and cores, protostars and burning stars as distinct claims. Simplify: literature windows are comparison only. Defer, stated as limits: 3D and fragmentation, seed feedback, a dark-matter halo that responds to the gas, magnetic fields, external UV, and HD and deuterium chemistry.
-
-## M19 - Bridge physics for a cloud with an optional host halo
-
-**Stage:** STG-07 · **Status:** [Planned](status-M19.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M17 closed (imported, not reopened); M18 closed (order).
-
-**Question:** With M17's model limits removed, does a metal-free cloud reach a hydrostatic seed that is not model-limited, with and without a host halo?
-
-**Plan and deliverable.**
-- **Helium ionization:** Saha equilibrium for He I and He II, with its energy counted once in the internal-energy equation.
-- **Starting profiles:** static uniform, static Bonnor–Ebert-like, and M17's homologous infall, each set by cloud mass, radius, temperature, composition, infall speed and spin rather than by M13's envelope.
-- **Host option:** none; a static NFW or cored halo of stated mass and concentration whose gravity acts on the gas; or the same halo with its gravity switched off (control).
-- **Code:** M17's modules are imported, never edited. Where a frozen function must differ, M19 writes its own and states the difference in its README.
-
-**Acceptance.**
-- Freeze the plan (physics, tests, tolerances, pilot cloud, resolutions, model-limited threshold, deadlines, run budget) before any solver run.
-- New known-answer tests with frozen tolerances: helium ionization limits; gas in hydrostatic equilibrium inside a halo potential; host off reproduces M17 within a frozen tolerance; M17's own tests rerun unchanged.
-- Pilot runs at one frozen cloud for each host setting and three resolutions. Report the seed, its convergence, and its model-limited mass fraction against the frozen threshold. A seed above the threshold is labelled model-limited, not tuned.
-
-**Limits.** Spherical and 1D; the halo is a fixed potential; no feedback. The pilot shows the code is fit for M20's sweep; it is not itself the study's result.
-
-**Verification.** `python -m unittest discover -s experiments/m19`; M17's suite; pilot scoring by the frozen rule. Runs over 20 minutes go on yixin within its limits.
-
-## M20 - Sweep cloud and host properties to a seed and inflow map
-
-**Stage:** STG-07 · **Status:** [Planned](status-M20.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M19.
-
-**Question:** Across cloud mass, density, temperature, infall and rotation, and across host settings (none, halo mass and concentration, and the no-gravity control), what seed forms, what inflow onto it follows over time, and when does the supply end?
-
-**Acceptance.**
-- Freeze the sweep design, the per-point labels and the convergence subset before any run. Every point ends with one label: seed, model-limited, resolution-limited, or no seed by deadline.
-- Resolution is checked on the frozen subset; results are stored with hashes and attempt counts.
-- The map reports each point's seed mass and radius, inflow history, supply end and label, with no selection of favourable points.
-
-**Limits.** As M19. The map is conditional on the cloud and host inputs; it gives no abundance of such clouds.
-
-**Verification.** `python -m unittest discover -s experiments/m20`; scoring by the frozen rule; independent recomputation of the labels from saved histories.
-
-## M21 - Supply clock and the gas-to-star paper draft
-
-**Stage:** STG-07 · **Status:** [Planned](status-M21.md), approved by Peter 2026-11-27, after M18 · **Depends on:** M20, S08.
-
-**Question:** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
-
-**Acceptance.**
-- Freeze the claims and the paper outline before assembling results.
-- Compute the supply clock from M20 and S08 artifacts only.
-- Recompute every reported number independently.
-- A manuscript draft in `docs/`, with figures generated by script, a claims table separating measured, imposed and uncertain, and a limits section.
-
-**Limits and authority.** Submission, preprints and any contact with journals or co-authors are Peter's decisions and outside this milestone.
-
-**Verification.** `python -m unittest discover -s experiments/m21`; an independent recomputation; a script check of every number in the draft; a link check.
 
 ## STG-04 milestones
 
@@ -1499,25 +1430,3 @@ Scope pass (Peter, 2026-11-27). Keep: plans frozen before runs, known-answer tes
 **Scope:** Predeclare early candidate and late outcome windows. Find later cores independently of early geometry, motion or sink creation criteria; trace early gas to late cores across the same regions. Compare spherical Jeans, shape-aware density, nested flow and spherical-plus-nested selection at matched follow-up budgets, with common halo, tide and streaming controls. Preserve the M11 Jeans-missed example (early aperture about 0.40 of its spherical Jeans mass) as a separate hypothesis, not a rate estimate. Keep standard ΛCDM as the baseline; if suitable controlled model variants exist, compare changes in initial small-scale power at matched phases separately from changes in gas pressure/thermal history or measurement windows. Keep cores, protostars and sustained hydrogen-burning stars as distinct evidentiary claims.
 
 **Acceptance:** Reapply the M05 data gate to actual same-region sequences with independent evaluation regions. Report distinct cooled and persistently gas-bound outcome counts, incremental recovery and follow-up costs, false positives, null outcomes and unassessable cases. Audit resolution, cadence, chemistry, radiation, feedback and sink rules; label conclusions as supported across tested assumptions, conditional on the tested model, or unassessable. Treat simulations as tests, not observational facts. No data request, outreach or transfer is implied by this plan.
-
-## M18 - Survey public simulation datasets against the M05 data gate
-
-**Stage:** STG-04 · **Status:** [Planned](status-M18.md), approved by Peter 2026-11-27 · **Depends on:** M05 (read, not reopened). Runs after M17 closes.
-
-**Question:** Which public cosmological simulation datasets, if any, could meet M05's data gate for M16 (Stage 4 readiness item S4-07: same-region early and late gas outputs, cadence, native fields, gas tracking, and independent cooled and bound labels), and what is the smallest sample read that would test each?
-
-**Plan and deliverable.**
-- **Protocol first:** freeze the sources to search, the inclusion rule, the evidence rule (full documentation, never abstracts; anything not shown is "not verified") and the search-log format before searching.
-- **Gate unchanged:** M05's eight requirements (`experiments/m05/requirements.json`) and decision rule (`experiments/m05/gate.py`) are imported unchanged. The manifest uses M05's schema in `experiments/m18/assessments.json`.
-- **Candidates:** re-check M05's candidates (Renaissance Rarepeak_LWB, THESAN-ZOOM release status, Hirano et al. 2026), assess leads Peter supplies (so far CAMELS, Flatiron Institute, reported by Claude Duet on 2026-11-27; each lead is verified from its own documentation), and add new ones found by the frozen search.
-- **Report:** `docs/m18-data-survey.md` with a ranked shortlist, or a no-go with reopening conditions, and for each shortlisted route the proposed minimal sample read (files, size, host, licence) for Peter's decision.
-
-**Acceptance.**
-- Every candidate is assessed on all eight requirements with cited evidence and access dates; the search log is complete.
-- M05's gate and requirements are unchanged; the decision comes from `gate.py`.
-- A documentation survey cannot pass `raw_fields_read`, so no route is qualified and S4-07 stays open. The report says so.
-- No data transferred and no one contacted.
-
-**Limits and authority.** Reading public web pages, documentation and directory or file listings is in scope. Downloading data files, requesting access, creating accounts or contacting authors each needs Peter's explicit approval and is not part of this milestone. A site that refuses automated reads is recorded as unreachable; bot challenges are not worked around.
-
-**Verification.** `python -m unittest discover -s experiments/m18` (manifest schema and gate decisions); a link check of the report.

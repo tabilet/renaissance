@@ -1,0 +1,237 @@
+{
+ "cosmic_clock": {
+  "envelope": {
+   "clock_age_at_z_myr": 138.55195600672735,
+   "cosmic_age_myr": 138.5519560067,
+   "z": 23.794245570062
+  },
+  "runs": {
+   "base_1024": {
+    "bound_infalling_at_stop_msun": 18899.25956271583,
+    "role": "scored",
+    "sink_42_5_msun": {
+     "cosmic_age_myr": 138.79528485277478,
+     "t_since_envelope_myr": 0.24332884607478755,
+     "z": 23.76543486905028
+    },
+    "sink_creation": {
+     "cosmic_age_myr": 138.79526784259303,
+     "t_since_envelope_myr": 0.24331183589301447,
+     "z": 23.765436880166767
+    },
+    "stop": {
+     "cosmic_age_myr": 138.7952988992742,
+     "reason": "sink_mass_100",
+     "t_since_envelope_myr": 0.24334289257418423,
+     "z": 23.765433208330737
+    },
+    "supply_end": "not reached: the runs stop at a 100 Msun sink with 18899 Msun still bound and infalling",
+    "years_sink_to_42_5": 17.010181773083684
+   },
+   "base_256": {
+    "bound_infalling_at_stop_msun": 18893.947475794306,
+    "role": "information only (plan amendment 5)",
+    "sink_42_5_msun": {
+     "cosmic_age_myr": 138.7937201835448,
+     "t_since_envelope_myr": 0.24176417684476875,
+     "z": 23.765619861851984
+    },
+    "sink_creation": {
+     "cosmic_age_myr": 138.79366787016917,
+     "t_since_envelope_myr": 0.24171186346915494,
+     "z": 23.76562604698763
+    },
+    "stop": {
+     "cosmic_age_myr": 138.79377439157318,
+     "reason": "sink_mass_100",
+     "t_since_envelope_myr": 0.24181838487317392,
+     "z": 23.765613452711094
+    },
+    "supply_end": "not reached: the runs stop at a 100 Msun sink with 18894 Msun still bound and infalling",
+    "years_sink_to_42_5": 52.31337561381435
+   },
+   "base_512": {
+    "bound_infalling_at_stop_msun": 18897.906102248337,
+    "role": "scored",
+    "sink_42_5_msun": {
+     "cosmic_age_myr": 138.7947910336974,
+     "t_since_envelope_myr": 0.2428350269973849,
+     "z": 23.765493253524355
+    },
+    "sink_creation": {
+     "cosmic_age_myr": 138.79476030992893,
+     "t_since_envelope_myr": 0.24280430322891833,
+     "z": 23.7654968860221
+    },
+    "stop": {
+     "cosmic_age_myr": 138.79481680157022,
+     "reason": "sink_mass_100",
+     "t_since_envelope_myr": 0.24286079487021545,
+     "z": 23.765490206967467
+    },
+    "supply_end": "not reached: the runs stop at a 100 Msun sink with 18898 Msun still bound and infalling",
+    "years_sink_to_42_5": 30.723768466573574
+   },
+   "be_512": {
+    "bound_infalling_at_stop_msun": 18897.906102248337,
+    "role": "information only (plan amendment 5)",
+    "sink_42_5_msun": {
+     "cosmic_age_myr": 138.7082656712941,
+     "t_since_envelope_myr": 0.15630966459407974,
+     "z": 23.775728512413117
+    },
+    "sink_creation": {
+     "cosmic_age_myr": 138.70804749714043,
+     "t_since_envelope_myr": 0.15609149044042728,
+     "z": 23.775754334057417
+    },
+    "stop": {
+     "cosmic_age_myr": 138.7085792361607,
+     "reason": "sink_mass_100",
+     "t_since_envelope_myr": 0.15662322946066395,
+     "z": 23.775691401075353
+    },
+    "supply_end": "not reached: the runs stop at a 100 Msun sink with 18898 Msun still bound and infalling",
+    "years_sink_to_42_5": 218.17415365245566
+   }
+  },
+  "statement": "Supply only, spherical, no feedback: the delivered mass is an upper bound on supply. This does not date the start of hydrogen burning."
+ },
+ "literature_values": {
+  "central_density_at_support_g_cm3": {
+   "check": [
+    "Omukai & Nishi 1998, abstract and sect. 4: stellar densities of about 1e-2 g/cm^3; sect. 3.2 gives n_c about 1e22 cm^-3 and T_c 3e4 K, which is 1.7e-2 g/cm^3 with n = rho/m_H",
+    "Yoshida et al. 2008, p. 5: central n about 1e21 cm^-3, T well above 1e4 K (information)"
+   ],
+   "recorded": "0.01",
+   "value": 0.01,
+   "window": [
+    0.001,
+    0.1
+   ]
+  },
+  "continuum_trapping_n_cm3": {
+   "check": [
+    "Yoshida et al. 2008, p. 5: completely optically thick to continuum at central n about 1e18 cm^-3 (docs/m14 says 'near-total'; the value stands)",
+    "Omukai & Nishi 1998, sect. 3.2: a small central part becomes opaque at 3e16 cm^-3, 2000 K (information: not the recorded value, so not a window)"
+   ],
+   "recorded": "1e18",
+   "value": 1e+18,
+   "window": [
+    1e+17,
+    1e+19
+   ]
+  },
+  "seed_mass_msun": {
+   "check": [
+    "Omukai & Nishi 1998, abstract, sect. 3.2 and sect. 4: a hydrostatic core of about 5e-3 Msun",
+    "Yoshida, Omukai & Hernquist 2008, p. 5: a protostar of 0.01 solar masses at the final output"
+   ],
+   "high": 0.01,
+   "low": 0.005,
+   "recorded": "0.005-0.01",
+   "window": [
+    0.0016666666666666668,
+    0.03
+   ]
+  },
+  "seed_radius_cm": {
+   "check": [
+    "Yoshida et al. 2008, p. 5: an initial radius of about 5e11 cm",
+    "Omukai & Nishi 1998 give no radius, only that it is close to present-day cores"
+   ],
+   "recorded": "5e11",
+   "value": 500000000000.0,
+   "window": [
+    166666666666.66666,
+    1500000000000.0
+   ]
+  }
+ },
+ "rule": "comparison only: never a gate on B1-B3, never tuned toward",
+ "runs": {
+  "base_1024": {
+   "T_c_at_support": 126968.38654316434,
+   "central_density_at_support_g_cm3": 0.003453428685001346,
+   "central_density_at_support_g_cm3_in_window": true,
+   "continuum_trapping": {
+    "bound": "the first crossing of 1 is at n_c below 1.55e+21 cm^-3",
+    "measured": null,
+    "n_c_at_end": 1.550059901586177e+21,
+    "tau_planck_centre_at_end": 43995608882346.36
+   },
+   "seed": true,
+   "seed_mass_msun": 0.05922226638215432,
+   "seed_mass_msun_in_window": false,
+   "seed_radius_cm": 283400016946.33514,
+   "seed_radius_cm_in_window": true
+  },
+  "base_256": {
+   "continuum_trapping": {
+    "bound": "the first crossing of 1 is at n_c below 1.99e+21 cm^-3",
+    "measured": null,
+    "n_c_at_end": 1.9907518885825287e+21,
+    "tau_planck_centre_at_end": 50951666353220.37
+   },
+   "seed": false
+  },
+  "base_512": {
+   "T_c_at_support": 103746.03212000018,
+   "central_density_at_support_g_cm3": 0.002690122331448286,
+   "central_density_at_support_g_cm3_in_window": true,
+   "continuum_trapping": {
+    "bound": "the first crossing of 1 is at n_c below 1.21e+21 cm^-3",
+    "measured": null,
+    "n_c_at_end": 1.2074524006966375e+21,
+    "tau_planck_centre_at_end": 58322848940428.2
+   },
+   "seed": true,
+   "seed_mass_msun": 0.05982329782148215,
+   "seed_mass_msun_in_window": false,
+   "seed_radius_cm": 352393777316.62354,
+   "seed_radius_cm_in_window": true
+  },
+  "be_512": {
+   "continuum_trapping": {
+    "bound": "the first crossing of 1 is at n_c below 1.23e+22 cm^-3",
+    "measured": null,
+    "n_c_at_end": 1.2292506640172634e+22,
+    "tau_planck_centre_at_end": 492668339231712.8
+   },
+   "seed": false
+  },
+  "cia_hi_512": {
+   "T_c_at_support": 100600.77069362006,
+   "central_density_at_support_g_cm3": 0.0022279267970399443,
+   "central_density_at_support_g_cm3_in_window": true,
+   "continuum_trapping": {
+    "bound": "the first crossing of 1 is at n_c below 1e+21 cm^-3",
+    "measured": null,
+    "n_c_at_end": 9.999974827218985e+20,
+    "tau_planck_centre_at_end": 50797260142143.61
+   },
+   "seed": true,
+   "seed_mass_msun": 0.06504088041051578,
+   "seed_mass_msun_in_window": false,
+   "seed_radius_cm": 390604142489.45435,
+   "seed_radius_cm_in_window": true
+  },
+  "cia_lo_512": {
+   "T_c_at_support": 85682.81694311695,
+   "central_density_at_support_g_cm3": 0.0020264797261570077,
+   "central_density_at_support_g_cm3_in_window": true,
+   "continuum_trapping": {
+    "bound": "the first crossing of 1 is at n_c below 9.1e+20 cm^-3",
+    "measured": null,
+    "n_c_at_end": 9.095786394940684e+20,
+    "tau_planck_centre_at_end": 66846743022216.81
+   },
+   "seed": true,
+   "seed_mass_msun": 0.06504088041051578,
+   "seed_mass_msun_in_window": false,
+   "seed_radius_cm": 479824500899.7058,
+   "seed_radius_cm_in_window": true
+  }
+ },
+ "track": "track.svg: the central T-n tracks of every phase 1 run beside the points Omukai & Nishi 1998 and Yoshida et al. 2008 state in their text; no curve is traced from a figure"
+}
