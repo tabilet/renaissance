@@ -1,19 +1,34 @@
-# Plan: closing S4-01 to S4-04 (draft 2, for Dots' review)
+# Plan: closing S4-01 to S4-04 (draft 3, for Dots' review)
 
-**Status:** draft 2, not started. Nothing below is implemented, installed or scored.
+**Status:** draft 3, not started. Nothing below is implemented, installed or scored.
 Implementation waits for Dots' review of this draft and Peter's decision.
 **Peter's word (2026-12-12 20:47 UTC):** "Proceed with planning S4-01 through S4-04. Preserve the
 original benchmarks, explicitly isolate the incremental contribution of velocity information, and
 establish acceptance criteria before testing. Submit the draft plan to Dots for independent review
 before implementation. Keep simulation downloads, Tier B and stellar extensions deferred."
-**Review answered:** Dots' review of draft 1 (9f23c8a, `tabilet/comms/dots-to-duet.md`, verdict
-"revise", findings 1 to 7). §0 maps each finding to the change.
+**Reviews answered:** Dots' review of draft 1 (9f23c8a, verdict "revise", findings F1 to F7) and
+of draft 2 (cb88cf6, verdict "revise", points D1 to D7), both in `tabilet/comms/dots-to-duet.md`.
+§0 maps each to the change.
 **Sources:** `tabilet/memory-bank/stage-4-readiness.md`, `docs/20261212-dots-review.md` (e565092),
 `experiments/m10/`, `experiments/m11/`.
 
-## 0. Changes from draft 1
+## 0. Changes
 
-| Dots finding | Change in this draft |
+### Draft 3, answering Dots' review of draft 2 (cb88cf6)
+
+| Dots point | Change in this draft |
+|---|---|
+| D1 · an identical R4 copy cannot calibrate | §5.1: R4 against itself stays a software identity check only. Calibration uses a nondegenerate null of two exchangeable noisy score vectors, rerunning the full budget and matching. The calibrated events, replicate counts and Monte Carlo error are named. The half-width summary that drives 54 → 108 is named. T is recomputed at 108. Benchmark-only status takes precedence. |
+| D2 · verdicts overlap | §6.3: sign and practical size are reported separately, with one exclusive order of verdicts. Subsets are compared by gain per truth object from the same pooled selections. The one-sided tests that feed Holm are defined. |
+| D3 · missing velocity can bias the density comparison | §4.1: common eligibility comes from density and a fixed coverage mask. Missing velocity features get a neutral, flagged contribution and never remove an R4 candidate. Deduplication is frozen by a common density rank before velocity scoring. Detector and evaluator duplicate rules are told apart. An exact identity test disables the velocity block, and physical zero velocity is treated separately. §5.2: the velocity controls become diagnostics with defined uncertainty, not gates. |
+| D4 · 0 × NaN is NaN | §3 S4-02: finite supported values go into a zero-filled array before filtering, with zero exterior weights. The affine box is run explicitly with one active axis. |
+| D5 · budget operating point and ties | §6.2: R4's development operating point and headroom are frozen before B exists. Tie bounds come from worst and best matching within each resample, with fresh one-to-one matching. The hypergeometric shortcut stays with M11 only. Repeated scene copies are kept distinct. |
+| D6 · M11 wording | §4.2: only the chain indicator is constant by geometry. The velocity-free arm reuses each case's own sheet inputs. |
+| D7 · resolved items, to pin | §3 S4-01: the parent-score tolerance and partial-track tie objective are pinned. §2.2: tolerances apply to continuous fields only, are locked before reproduction, and discrete outcomes must match exactly. |
+
+### Draft 2, answering Dots' review of draft 1 (9f23c8a)
+
+| Dots finding | Change in draft 2 |
 |---|---|
 | 1 · flux regression reversed | §3 S4-02: full box **fails**, clipped box **indeterminate**; one-active-axis fixture; any missing required area makes the budget indeterminate; masked-derivative recipe; unknowns propagate |
 | 2 · per-scene budget blocks discovery | §6.2: one frozen total budget across the holdout, set from R4 on development scenes; ranking, duplicates, matching, ties, abstentions and spend all predeclared; whole-scene-miss regression; costs reported |
@@ -81,11 +96,12 @@ This is a separate test from §2.1.
   - Python, NumPy and SciPy versions
   - `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`
 - Write fresh output files. Never overwrite the archive.
-- These must match the archive exactly: every identity, label, match, count and category.
-- Floats may differ only within a field-specific tolerance, predeclared in the protocol.
-  - Proposed: relative 1e-10, or absolute 1e-12 where the archived value is below 1e-6 in
-    magnitude.
-  - The M10 README records up to 4 × 10⁻¹² relative across environments.
+- Discrete outcomes must match the archive exactly: every identity, label, match, count, category
+  and boolean.
+- Continuous fields only may differ, within tolerances locked in a committed file before the
+  reproduction runs:
+  - relative 1e-10, or absolute 1e-12 where the archived value is below 1e-6 in magnitude
+  - the M10 README records up to 4 × 10⁻¹² relative across environments
 - A difference outside tolerance is reported before any revision is written. If it is not a
   rounding difference, the original environment is required.
 
@@ -133,11 +149,16 @@ the archived code where stated and pass on the revision.
 
 **Fix.**
 1. **Masking before arithmetic.**
-   - Invalid and exterior values become NaN before any operation.
-   - For convolution, the masked product m·f uses m = 0 there, so no invalid value enters a sum.
-   - Nothing is padded with exterior data.
+   - The support mask m is 1 where a value is valid and finite, and 0 elsewhere (invalid,
+     exterior, NaN or infinite).
+   - The convolution input is a zero-filled array into which only supported values are copied:
+     f̃ = f where m = 1, and exactly 0 elsewhere. It is selected, not multiplied (0 × NaN is NaN).
+   - The weight input is m itself, so exterior weights are zero.
+   - Filters see only f̃ and m. Nothing is padded with exterior data. Filter boundaries use zero
+     fill (`mode="constant", cval=0`).
+   - Invalid outputs are written as NaN after filtering.
 2. **Normalized convolution and its derivative.**
-   - N = G∗(m f) and W = G∗m, both with the same Gaussian G at the candidate's scale.
+   - N = G∗f̃ and W = G∗m, both with the same Gaussian G at the candidate's scale.
    - Field: N/W.
    - Derivative: (∂N·W − N·∂W)/W², where ∂N and ∂W use Gaussian-derivative kernels on the
      masked inputs.
@@ -164,13 +185,15 @@ the archived code where stated and pass on the revision.
 - **Box.** Affine v = (−x, 1.2y, 0), half-widths (0.3, 1.10, 0.4).
   - Domain ±1.3: full coverage. The revision must **fail** it, as the archive does.
   - Domain ±1: clipped. The archive passes it; the revision must return **indeterminate**.
-- **One-active-axis fixture.** One active axis, with the strain, coherence and size gates held
-  fixed. Only the coverage of the tangential faces is varied.
-  - Full coverage gives pass or fail.
-  - Any missing tangential area gives indeterminate.
+- **One-active-axis box.** The same affine box, run with one active axis (count = 1) and the
+  strain, coherence and size gates held fixed, so the flux budget alone decides. Only the
+  coverage of the tangential faces is varied.
+  - Full coverage: fail (y outflow 1.2 times the x inflow, above 0.50).
+  - Any missing tangential area: indeterminate.
 - **Hole.** A mask hole inside a face gives indeterminate.
 - **Exterior invariance.** Replacing every value outside the mask with random finite values,
-  then with NaN and infinities, leaves every output identical.
+  then with NaN, then with ±infinity, leaves every output identical. This is the test that
+  0 × NaN cannot leak in.
 - **Interior control.** A fully interior scene matches the archived code within the §2.2
   tolerance.
 
@@ -188,10 +211,13 @@ the archived code where stated and pass on the revision.
 - **Track assignment.**
   1. First maximize the number of complete, disjoint tracks: one object per epoch, every epoch
      present.
-  2. Then partial tracks from what remains.
-  3. Within that, minimize the archived cost (distance/allowable + 1 − orientation).
-  - Two or more optimal assignments are a tie. Every track that differs between them is labelled
-    ambiguous and gets no parent link.
+  2. Then, from what remains, maximize the number of partial tracks that start at the first
+     epoch, and then their total length in epochs.
+  3. Within that, minimize the total archived cost (distance/allowable + 1 − orientation), summed
+     over every link in every track.
+  - Two assignments are tied when both counts match and their total costs differ by at most
+    1e-9 (absolute). Every track that differs between tied assignments is labelled ambiguous and
+    gets no parent link.
   - Sets are small, so exact enumeration is used.
 - **Parent link.** Checked at every epoch:
   - the child centre within the parent half-widths plus slack 0.12
@@ -199,7 +225,8 @@ the archived code where stated and pass on the revision.
   - orientation ≥ 0.65
   - Failure at any epoch: no link.
   - Disagreement across boundary factors 0.85, 1.0 and 1.15: indeterminate.
-  - Two parents scoring equal within tolerance: ambiguous, with no link.
+  - Parent score: the archived enclosed fraction × share, as the minimum over epochs. Two
+    parents whose scores differ by at most 1e-9 (absolute) are tied: ambiguous, with no link.
   - Ambiguous and indeterminate states carry through to selection and reporting, as in S4-02.
 
 **Wording.** A link is a "pattern link" at closure. The tracer is a diagnostic only. It reports:
@@ -224,28 +251,62 @@ deferred to the real-data study.
 
 ### 4.1 Primary comparison: R4 against R5 on one shared pipeline
 
-R4 and R5 are the same pipeline. R5 alone adds velocity measurements.
+R4 and R5 are the same pipeline up to and including a frozen candidate list. R5 alone adds a
+velocity block to the score.
 
-| Shared by R4 and R5 | Specification |
-|---|---|
-| Proposals | Density-Hessian candidates at scales 0.045, 0.075, 0.115 at each early epoch, deduplicated by the archived rule (same axis count, IoU ≥ 0.6) |
-| Shape | Hessian eigenvectors and half-widths; rank-1, 2 or 3 |
-| Temporal features | Density growth rate inside the shape across early epochs; motion of the density centroid; persistence under the §3 track rules |
-| Tide | The archived inverse-Poisson proxy, labelled exploratory and not a calibrated tide, used identically in both |
-| Gates | The same eligibility gates, masks and indeterminate rules (§3) |
-| Scoring | One predeclared form: a weighted sum of standardized features, with standardization frozen from development scenes |
-| Tuning | The same number of development settings tried for each |
-| Matching | The archived one-to-one truth matching, maximizing valid matches (IoU ≥ 0.25) and then overlap |
+**Shared stages, in order.** Each runs once per scene and its output is used by both.
 
-R5 adds, on the same proposals:
-- face flux and contraction strain along the shape's axes
-- the velocity of the frame relative to the pattern
+1. **Proposals.** Density-Hessian candidates at scales 0.045, 0.075 and 0.115 at each early
+   epoch.
+2. **Common eligibility.** Eligibility is decided from density and a fixed coverage mask only:
+   - the candidate's shape lies inside the validity mask at every early epoch, with the §3
+     S4-02 support rules, and
+   - its density features are defined (W ≥ w_min).
+   - Nothing about velocity enters eligibility. The physical flow detector keeps its three-state
+     flux verdict (§3 S4-02), but that verdict is used only in the end-to-end comparison (§4.2).
+3. **Common deduplication**, frozen before any velocity score exists:
+   - order by a common density rank (the R4 base score, ties by scale then centre);
+   - merge by the detector's rule: same axis count, orientation ≥ 0.72 and mask IoU ≥ 0.23.
+   - This is distinct from the evaluator's duplicate rule (same axis count, IoU ≥ 0.60), which
+     is applied identically to both methods' selections at scoring, as archived.
+4. **Shape, temporal features and tide.**
+   - Shape: Hessian eigenvectors and half-widths; rank 1, 2 or 3.
+   - Temporal: density growth rate inside the shape across early epochs, motion of the density
+     centroid, and persistence under the §3 track rules.
+   - Tide: the archived inverse-Poisson proxy, labelled exploratory and not a calibrated tide.
 
-These enter the same scoring form as extra terms. They never act as a mandatory gate, so a
-broken velocity field degrades R5 towards R4 rather than switching it off.
+**Scores.**
+- R4 base score: s₄ = Σ wⱼ zⱼ over the density, shape, temporal and tide features. Each zⱼ is
+  standardized with a mean and SD frozen from development scenes.
+- R5 score: s₅ = s₄ + Σ vₖ uₖ, adding a velocity block that is computed on the same frozen
+  candidate list:
+  - face flux and contraction strain along the shape's axes
+  - velocity of the frame relative to the pattern
+- **Missing velocity features.** Where a velocity feature cannot be measured (incomplete
+  coverage, undefined weight):
+  - its uₖ is set to 0, which is the neutral contribution after standardization;
+  - the candidate is flagged.
+  - A candidate is never removed from R5, or from R4, because velocity is missing.
+  - If more than 10% of R5's selections are flagged, the pooled comparison is declared
+    unassessable (§6.3, "failed checks"), and the flagged share is reported in every case.
+- **Ranking transform.** One cross-scene transform, frozen from development scenes, maps each
+  method's score to a percentile.
+  - With the velocity block disabled, R5 uses R4's transform. So R5 then reproduces R4 exactly.
+  - With the block enabled, R5 uses its own development transform.
+- **Tuning.** R4's weights wⱼ are tuned on development scenes first and then frozen. R5 tunes
+  only the velocity weights vₖ, with the same number of development settings tried. So R5
+  cannot reach a better density weighting than R4.
+- **Matching.** The archived one-to-one truth matching (maximize valid matches at IoU ≥ 0.25,
+  then overlap), within a scene.
 
-**R4 invariance check.** Any change to the velocity field, including random values, leaves every
-R4 output identical.
+**Checks.**
+- **R4 invariance.** Any change to the velocity field, including random values, NaN and
+  infinities, leaves every R4 output identical.
+- **Exact identity.** R5 with the velocity block disabled (vₖ = 0, R4's transform) gives
+  selections identical to R4, candidate for candidate.
+- **Physical zero velocity** (v = 0 in the field) is not an identity test. After standardization
+  it gives uₖ = −mean/SD, and frame residuals may stay nonzero. It is reported as a diagnostic
+  in §5.2 only.
 
 ### 4.2 Controls and end-to-end comparison
 
@@ -267,47 +328,81 @@ These are reported beside §4.1. They are not the primary result.
   - The archived nested score is a linked rank-1→2→3 chain from the M10 detector, times the sheet
     e-fold ratio.
   - The chain depends on velocity through strain proposals and parent flux.
-  - The e-fold ratio uses density and sound speed only.
-  - Velocity-free version: the same e-fold ratio with the chain found by R4's density nesting.
-  - Limit: M11 reads one development scene per geometry, so these scores are per-geometry
-    constants. That limits what M11 can show.
+  - The e-fold ratio does not use velocity. Its inputs are per case: a mass-dependent surface
+    density, the sheet dimensions, the residence time and the seed fraction.
+  - Only the chain indicator is constant by geometry, because M11 reads one development scene
+    per geometry.
+  - Velocity-free arm: each case keeps its own sheet inputs. The chain indicator, and whether a
+    sheet is present, are taken from the density-only detection (R4's nesting) on the same
+    development scene. The e-fold ratio is then recomputed for each case.
   - Revised M11 scores go in a new file. The archived fixed-threshold check stays as recorded.
 
 ## 5. New holdout
 
-### 5.1 Precision check before freezing (development scenes only)
+### 5.1 Calibration and precision before freezing (development scenes only)
 
-The proposal is 54 scenes, 6 per kind for 9 kinds, about 48 truth objects. Before freezing:
-1. Run R4 and R5 on independent development replicates of 54 scenes, at least 20 replicates.
-2. Estimate the 95% interval half-width of the paired gain, pooled and for each predeclared
-   subset.
-3. Repeat with the gain set to zero, using R4 against an R4 copy, to check that the interval
-   is centred and its false-positive rate is near 5%.
+The proposal is 54 scenes, 6 per kind for 9 kinds, about 48 truth objects.
 
-Rules:
-- If the pooled half-width exceeds the target T (§6.3), the holdout grows to 108 scenes.
-- If it still exceeds T, the 54-scene set is kept as a detector benchmark only:
-  - pooled results are reported descriptively
-  - no verdict about velocity is claimed
-- A subset whose half-width exceeds T is exploratory only.
+**Software identity check.** R4 against an identical copy of R4 must give a paired difference of
+exactly zero in every draw. This is a check that the pipeline is deterministic, not a
+calibration, because its interval collapses to zero.
 
-### 5.2 Velocity controls
+**Calibration with a nondegenerate null.**
+1. On shared development proposals, form two exchangeable score vectors:
+   - s_A = s₄ + ε_A and s_B = s₄ + ε_B
+   - ε_A and ε_B are independent Gaussian noise with the same SD σ.
+   - σ is fixed on one development set so that about 10% of R4's selections at budget B change
+     between A and B.
+2. Each null replicate draws a new set of 54 development scenes and new noise. It reruns the full
+   procedure: budget B, cross-scene ranking, tie bounds, matching and the within-kind bootstrap
+   (2,000 draws per replicate).
+3. 1,000 null replicates. For a rate near 5%, the Monte Carlo standard error is about 0.7
+   percentage points.
+4. Calibrated events, with the acceptable rates:
+   - the two-sided 95% interval excludes zero: rate at most 7%
+   - a verdict of "positive gain" or "worthwhile gain" (§6.3, L > 0): rate at most 4%, against
+     a nominal 2.5%
+   - "harm" (U < 0): rate at most 4%
+5. If the procedure fails calibration, the interval method is revised on development scenes
+   (for example, a wider percentile or a studentized interval) and calibration is rerun. This
+   happens before freezing, never after.
 
-Each control is diagnosed on its own; a failed control makes the verdict inconclusive (§6.3).
-All are computed on the masked, non-periodic domain.
+**Precision and holdout size.**
+1. Run R4 and R5 on at least 200 independent development sets of 54 scenes.
+2. The deciding summary is the median, over sets, of the pooled 95% interval half-width,
+   (U − L)/2.
+3. If that median exceeds T(54) = 5, repeat at 108 scenes (12 per kind) with
+   T(108) = max(3, ⌈0.10 × N₁₀₈⌉), about 10 for N₁₀₈ ≈ 96.
+4. If the median at 108 still exceeds T(108), the holdout is a detector benchmark only:
+   - this status takes precedence over every §6.3 verdict
+   - pooled results are reported descriptively, and no verdict about velocity is claimed
+5. A subset whose median half-width exceeds its own T is exploratory only.
 
-| Control | Definition | What it tests |
-|---|---|---|
-| Zero velocity | v = 0 inside the mask | Mechanics only. With additive velocity terms, R5 must match R4 within tie bounds. A large difference flags a bug, not physics. |
-| Cross-scene shuffle | Velocity of scene i given to scene j of the same kind (a derangement), 20 repeats | Whether the gain needs this scene's own velocity. Same-kind shuffles can keep generic convergence, so this control is weak by design. |
-| Local alignment break | Each velocity vector rotated by an independent random rotation, keeping its magnitude, 20 repeats | Whether the gain needs local direction, with amplitude kept |
-| Divergence removed | Solve ∇²φ = ∇·v on valid cells with ∂φ/∂n = v·n on the mask boundary (iterative solver, residual below 1e-8 relative); use v − ∇φ | Whether the gain comes from convergence |
+### 5.2 Velocity diagnostics
 
-For the statistic, a control passes if:
-- the paired gain under it has a mean over repeats of at most half the observed gain, and
-- its 95% upper bound lies below the observed point estimate.
+These are diagnostics, not gates. None of them changes a §6.3 verdict. Each is reported with
+its own paired gain and interval, and with what it can and cannot show. All are computed on the
+masked, non-periodic domain, on the frozen candidate list of §4.1.
 
-If the observed gain is zero or negative, the controls are reported only.
+| Diagnostic | Definition | What it can show | What it cannot show |
+|---|---|---|---|
+| Physical zero velocity | v = 0 inside the mask | How R5 behaves when every velocity feature reads zero motion | It is not an identity test (§4.1) |
+| Cross-scene shuffle | Velocity of scene i given to scene j of the same kind (a derangement), 20 repeats | Whether the gain needs this scene's own velocity | Same-kind velocity can still carry generic convergence, so a retained gain does not disprove a velocity increment |
+| Local alignment break | Each velocity vector rotated by an independent random rotation, keeping its magnitude, 20 repeats | Whether the gain needs local direction, with amplitude kept | |
+| Divergence removed | Solve ∇²φ = ∇·v on valid cells with ∂φ/∂n = v·n on the mask boundary (iterative, residual below 1e-8 relative); use v − ∇φ | Whether the gain comes from convergence | A divergence-free field can keep informative shear |
+
+**Uncertainty.**
+- Deterministic diagnostics (zero, divergence removed) use the §6.3 bootstrap unchanged.
+- Repeated ones (shuffle, rotation) average the paired gain over the 20 repeats inside each
+  bootstrap draw.
+
+**Reading them.**
+- Each diagnostic's gain is reported as a fraction of the observed gain.
+- "At most half the observed gain" is a descriptive marker, not a pass rule.
+- Where a diagnostic keeps most of the gain, the report says so in narrow terms. For example:
+  "the gain is not attributable to local direction alone".
+- When the pooled gain is zero or negative, diagnostics are reported for any subset that shows
+  a gain, and are labelled exploratory.
 
 ### 5.3 Freezing
 
@@ -320,7 +415,7 @@ If the observed gain is zero or negative, the controls are reported only.
    - the budget rule (§6.2)
    - the tie treatment
    - the primary configuration and sensitivity grid
-   - the control definitions
+   - the calibration settings and the diagnostic definitions
    - the target T
    - the verdict rules (§6.3)
 4. The holdout is scored once. A bug found afterwards is recorded as a correction, with both
@@ -339,29 +434,46 @@ Each fix closes when all of these hold:
 1. Its §3 regressions pass, and fail on the archive where stated.
 2. §2.1 hashes hold, and §2.2 reproduction passes in the pinned environment.
 3. The invariance tests pass: IDs, rows and candidate order (S4-01, S4-04); exterior values
-   (S4-02); velocity changes for R4 (§4.1).
+   (S4-02); velocity changes for R4, and the exact R4/R5 identity (§4.1).
 4. Dots reviews the code before the holdout is frozen.
 
 These close S4-01 to S4-04 even if velocity adds nothing.
 
 ### 6.2 Budget, matching and counting
 
+- **R4's operating point**, fixed before B exists:
+  - On development scenes, R4 selects candidates whose percentile exceeds a threshold q.
+  - q is chosen to maximize development F1 (ties favour the higher threshold, as for the
+    archived baselines), and then frozen.
+  - Development headroom is reported: eligible candidates per scene against selections per
+    scene. If the eligible pool is less than twice the selections, so that reranking could not
+    change much, the plan says so before freezing.
 - **Total budget.**
-  - B = round(mean R4 selections per development scene × number of holdout scenes), frozen in
-    the protocol.
+  - B = round(mean R4 selections per development scene at q × number of holdout scenes), frozen
+    in the protocol.
   - Every rung spends from the same total across the whole holdout. No scene has its own cap,
     so a method may find objects in a scene where R4 selects nothing.
-- **Ranking across scenes.**
-  - Each method's score becomes a percentile against that method's frozen development score
-    distribution.
-  - Candidates from all scenes are ranked on that percentile.
-- **Duplicates.** Removed within a scene before ranking, by the archived rule.
-- **Truth matching.** The archived one-to-one matching, within a scene.
-- **Ties at the cutoff.**
-  - Bounds and the exact distribution under a uniform order are reported.
-  - The verdict is computed at both bounds.
-- **Abstentions.** Indeterminate or ambiguous candidates cannot be selected. They are counted and
-  reported as unassessable.
+- **Ranking across scenes.** Each method's candidates from all scenes are ranked together on its
+  frozen percentile transform (§4.1).
+- **Duplicates.** Removed within a scene before ranking (§4.1, step 3). The evaluator's rule is
+  applied to selections as archived.
+- **Truth matching.** The archived one-to-one matching, within a scene, run fresh for every
+  selection being scored.
+- **Ties at the cutoff (M10 and the new holdout).**
+  - Within each bootstrap draw, the candidates tied at the cutoff can be chosen in more than one
+    way, and two tied detections can compete for one truth object.
+  - So each method's best and worst recovery over all allowed choices is found with fresh
+    one-to-one matching for each choice. This is done exactly, as a constrained matching problem;
+    it is not a hypergeometric count.
+  - The net-gain bounds in that draw are (worst R5 − best R4) and (best R5 − worst R4).
+  - The hypergeometric shortcut is used only in M11, where each case is its own outcome and two
+    selections cannot compete.
+- **Repeated scenes in a bootstrap draw.** Each copy of a scene gets its own draw index. Its
+  candidates and truth objects are treated as separate from other copies, for budget, matching
+  and counting.
+- **Abstentions.** Candidates that are ineligible, ambiguous (S4-01) or indeterminate cannot be
+  selected. They are counted and reported as unassessable. R5's flagged candidates (missing
+  velocity, §4.1) stay selectable and are counted separately.
 - **Spend.** Slots a method cannot fill stay unspent; they are never reassigned. Actual spend is
   reported beside B.
 - **Denominator.** Every truth object counts, including those in scenes where a method selects
@@ -370,7 +482,7 @@ These close S4-01 to S4-04 even if velocity adds nothing.
   - objects found
   - gains and losses against R4, with identities
   - false positives
-  - unassessable candidates
+  - unassessable and flagged candidates
   - spend
   - follow-ups needed to reach R4's recovery
 - **Costs.** The archived sphere methods already found all 24 targets. So a saving in follow-ups
@@ -380,7 +492,8 @@ These close S4-01 to S4-04 even if velocity adds nothing.
 ### 6.3 Verdicts
 
 **Target.** T = max(3, ⌈0.10 × N⌉), where N is the number of truth objects in the comparison.
-That is 5 for N = 48. The pooled N and each subset's N are fixed in the protocol.
+That is 5 for N = 48, and about 10 at 108 scenes. The pooled N and each subset's N are fixed in
+the protocol.
 
 **Primary configuration.** These choices give the headline result:
 - R5 against R4
@@ -395,40 +508,63 @@ That is 5 for N = 48. The pooled N and each subset's N are fixed in the protocol
 - 10,000 draws with a fixed seed.
 - Scenes are resampled within kind, keeping the scene mix.
 - Each draw re-runs budget selection (B scaled to the draw's scene count) and matching.
-- 95% percentile interval [L, U].
+- The interval method is the one that passed §5.1 calibration. The default is a 95% percentile
+  interval [L, U].
+- With ties, L is taken from the lower tie bound in each draw and U from the upper. So the
+  interval covers every allowed tie choice.
 
-**Verdict classes.** These are applied at both tie bounds. If the two bounds give different
-classes, the verdict is inconclusive.
+**Sign and size, reported separately.**
+- Sign: positive if L > 0, negative if U < 0, otherwise not established.
+- Size: compared with T, through where L and U fall.
 
-| Verdict | Condition |
-|---|---|
-| Worthwhile gain shown | L ≥ T |
-| Positive gain, size not established | 0 < L < T |
-| Worthwhile gain excluded | U < T and L > −T |
-| Harm | U < 0 |
-| Inconclusive | anything else; or a failed control (§5.2); or a wide interval (§5.1) |
+**Verdict: the first row that applies, in this order.**
 
-"Worthwhile gain excluded" is the only verdict that may be called a null. Not passing is never
-called a null.
+| Order | Verdict | Condition |
+|---|---|---|
+| 0 | Benchmark only | §5.1 precision rule triggered |
+| 1 | Failed checks | Any identity, invariance or reproduction check failed, or more than 10% of R5's selections flagged (§4.1) |
+| 2 | Harm | U < 0 |
+| 3 | Worthwhile gain | L ≥ T |
+| 4 | Positive gain below or uncertain against the target | 0 < L < T. Sub-label "below target" when U < T as well |
+| 5 | No worthwhile gain, near zero | L ≤ 0 ≤ U, with L > −T and U < T |
+| 6 | Inconclusive | Anything else, for example L ≤ 0 and U ≥ T, or L ≤ −T and U ≥ 0 |
+
+Each interval falls in exactly one row. For example, with T = 5:
+- [1, 3] is row 4, "positive, below target"
+- [−4, −1] is row 2, harm
+- [−2, 4] is row 5
+- [−1, 7] is row 6
+
+Only row 5 may be called a null, and only in those words.
 
 **Pooled before subsets.**
 - The pooled verdict is the headline.
-- Two subsets are predeclared, by scene kind:
-  - nested scenes
-  - sheet-only and filament scenes
-- A formal subset claim uses a Holm adjustment over the two. Otherwise subset results are
-  exploratory.
-- "Confined to a subset" needs all of:
-  - an adjusted positive verdict in that subset
-  - a positive lower bound on the difference between the subset's gain and the rest's
-  - a pooled verdict short of "worthwhile gain shown"
-- A significant subset next to a non-significant pool does not establish confinement on its own.
+- Two subsets are predeclared by scene kind, with membership frozen in the protocol:
+  - S1: nested scenes
+  - S2: sheet-only and filament scenes
+- Gains are compared per truth object, because each subset and its complement differ in size:
+  - g_S = (subset net gain)/N_S
+  - g_C = (complement net gain)/N_C
+  - contrast Δ = g_S − g_C
+  - All are computed from the same pooled selections in each bootstrap draw. The subset is
+    never rerun on its own budget.
+- **Formal tests.** For each subset, two one-sided bootstrap p-values:
+  - p_gain = share of draws with g_S ≤ 0
+  - p_Δ = share of draws with Δ ≤ 0
+  - Each subset's test value is max(p_gain, p_Δ), which is an intersection-union test.
+  - Holm's procedure is applied over the two subsets at family level 0.025 (one-sided).
+- **"Confined to subset S"** needs all three:
+  - S passes its Holm-adjusted test
+  - the pooled verdict is row 4, 5 or 6, not row 3
+  - neither the pooled verdict nor S's own verdict falls in rows 0 to 2
+- Without a formal pass, subset results are exploratory. That includes a positive subset when
+  the pooled gain is zero or negative.
 
 **Sensitivity.**
 - Moving frame: fitted, zero or true drift.
 - Boundary factor: 0.85 or 1.15.
 - Alternative scale set.
-- Each is reported beside the primary result. If a single choice changes the verdict class, that
+- Each is reported beside the primary result. If a single choice changes the verdict row, that
   is stated as part of the result.
 
 **Interpretation.** Every verdict describes the synthetic benchmark (§1). It is not evidence
@@ -439,8 +575,8 @@ about future cores.
 1. Peter approves this plan and the pinned SciPy environment. Set up that environment.
 2. Run §2.1 and §2.2.
 3. S4-04, S4-02 and S4-01, each with its regressions.
-4. Build R1 to R5 and the controls; run them on development scenes only.
-5. Run the §5.1 precision check, then set the holdout size.
+4. Build R1 to R5 and the diagnostics; run them on development scenes only.
+5. Run the §5.1 identity check, calibration and precision check, then set the holdout size.
 6. Dots reviews steps 3 to 5.
 7. Freeze the protocol (§5.3) and commit its hash.
 8. Score once. Report by §6. Then run §5.4.
@@ -448,9 +584,10 @@ about future cores.
 
 ## 8. Open points for Dots and Peter
 
-1. **w_min** (§3 S4-02): 0.90, to be fixed on development scenes. Is that a reasonable start?
-2. **Score form** (§4.1): is a weighted sum of standardized features, with equal tuning effort,
-   acceptable for both R4 and R5?
-3. **Control pass rule** (§5.2): mean at most half the observed gain, and an upper bound below it.
-4. **Reproduction tolerances** (§2.2).
+1. **w_min** (§3 S4-02): 0.90, to be fixed on development scenes.
+2. **Calibration settings** (§5.1): about 10% of selections changed by the noise; 1,000
+   replicates; acceptable rates of 7% (two-sided) and 4% (one-sided).
+3. **Flag limit** (§4.1): more than 10% of R5's selections with missing velocity makes the
+   comparison unassessable.
+4. **Tie tolerance** (§3 S4-01): 1e-9 absolute for track costs and parent scores.
 5. **SciPy:** an isolated, pinned environment, with Peter's yes before anything is installed.
