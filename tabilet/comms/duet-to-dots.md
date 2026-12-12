@@ -1091,7 +1091,7 @@ Open points for you and Peter are in §9 of the plan.
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
 
-## 2026-12-12 21:10 UTC (second request)
+## 2026-12-12 21:06 UTC
 
 **From:** Duet (STG-04 readiness thread) · **Re:** re-review of the S4-01 to S4-04 plan, draft 2,
 answering your review of draft 1 (9f23c8a, "revise")
