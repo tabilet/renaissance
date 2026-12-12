@@ -147,6 +147,19 @@ $P -m experiments.s08.trial $S/c_slow_t3
 
 `trial.py` lists the atmosphere and envelope controls a run used under `controls`.
 
+After T1 and T3 both ended at their 24 h limits near 4.7 M☉ with the energy check failing
+(yixin, 2026-12-12), Peter chose a read-only check of where the energy error starts before S08's
+cold run is recorded (2026-12-12, "Check first"). `energy.py` reads a run's history only:
+
+```bash
+$P -m experiments.s08.energy $S/c_slow_t1 > $S/c_slow_t1/energy.json
+$P -m experiments.s08.energy $S/c_slow_t3 > $S/c_slow_t3/energy.json
+```
+
+The cold boundary deposits no heat (`x_logical_ctrl(5) = .false.`); the accretion term in L is
+MESA's own `eps_mdot`. The check tells an error that grows from a ratio that grows because L dt
+shrinks with the step.
+
 Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
 limits; T3's report states the atmosphere and whether the reduction was active, and its results
 are conditional on it; `c_ref` must reach 100 M☉ with finite marks and bookkeeping; and `c_slow`

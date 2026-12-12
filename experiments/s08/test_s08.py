@@ -442,6 +442,32 @@ class Amendment2(unittest.TestCase):
         self.assertIn("supervised closed_by_beat 1008", text)
         self.assertIn("mode restart used 8 left 2", text)
 
+    def test_energy_finds_where_the_check_fails_and_why(self):
+        from experiments.s08 import energy
+        d = Path(tempfile.mkdtemp())
+        (d/"LOGS").mkdir()
+        cols = ("model_number star_age star_mass log_dt num_retries s05_L_intrinsic_lsun "
+                "s05_L_other_internal_lsun s05_run_E_err_erg s05_max_rel_E_err_Ldt")
+        hist = ["a", "1", "", "1 2", cols]
+        age, err, mx = 0.0, 0.0, 0.0
+        for m in range(1, 41):
+            dt = 1e-2 if m <= 20 else 1e-5               # the step collapses after model 20
+            age += dt
+            de = 1e37                                     # a constant error per step
+            ldt = 1e3*3.828e33*dt*3.1556926e7
+            err += de
+            mx = max(mx, de/ldt) if m > 1 else 0.0
+            hist.append(f"{m} {age} {1+m*0.05} {math.log10(dt)} {0 if m <= 20 else m-20} 1e3 10 {err} {mx}")
+        (d/"LOGS"/"history.data").write_text("\n".join(hist)+"\n", encoding="utf-8")
+        out = energy.energy(d, 0.5)
+        first = out["running_max_first_over"]["0.001"]
+        self.assertEqual(first["model"], 21)
+        self.assertEqual(out["retries_first_reach"]["1"]["model"], 21)
+        late = out["by_mass"][-1]
+        self.assertAlmostEqual(late["median_abs_err_erg"]/1e37, 1.0)
+        self.assertAlmostEqual(late["median_other_share_of_L"], 0.01)
+        self.assertEqual(out["largest_steps"][0]["dt_yr"], 1e-5)
+
     def _trial_run(self, masses, stop, exit_code=0, nuc=0.0):
         d = Path(tempfile.mkdtemp())
         (d/"LOGS").mkdir()
