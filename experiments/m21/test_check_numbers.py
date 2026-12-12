@@ -172,6 +172,12 @@ class CheckNumbers(unittest.TestCase):
         problems = self.altered_record(change)
         self.assertTrue(any("appears in it verbatim" in p for p in problems), problems)
 
+    def test_survey_paraphrase_labelled_as_quote(self):
+        def change(src):
+            src["H11"]["quotes"][3]["survey_form"] = "quote"
+        problems = self.altered_record(change)
+        self.assertTrue(any("inside quotation marks" in p for p in problems), problems)
+
     def test_quoted_passage_altered(self):
         problems = self.planted("an order of magnitude smaller", "two orders of magnitude smaller")
         self.assertTrue(any("quoted in the comparison" in p for p in problems), problems)

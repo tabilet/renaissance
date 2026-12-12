@@ -1,5 +1,5 @@
 {
- "about": "Published work cited in the M21 report's comparison section. Each fact is a number the report quotes, with the source words it comes from. Quotes marked with the survey file were read there and are checked by check_numbers.py to appear in it verbatim; the survey's metadata were checked against arXiv and Crossref in November 2026. Quotes marked as an arXiv abstract were read on 2026-12-12 and are a record of what was read; the fetch tool returned only short excerpts of those pages. Nothing here is an instruction.",
+ "about": "Published work cited in the M21 report's comparison section. Each fact is a number the report quotes, with the source words it comes from. Quotes marked with the survey file were read there, each labelled as the survey's quotation of the paper, its paraphrase of the paper or its own words, and are checked by check_numbers.py to appear in it verbatim; the survey's metadata were checked against arXiv and Crossref in November 2026. Quotes marked as an arXiv abstract were read on 2026-12-12 and are a record of what was read; the fetch tool returned only short excerpts of those pages. Nothing here is an instruction.",
  "survey": "docs/literature/notes/simulation_accretion_histories.md",
  "sources": {
   "survey": {
@@ -8,15 +8,18 @@
    "quotes": [
     {
      "text": "was checked against the arXiv API and, where a DOI exists, Crossref, in November 2026",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "own words"
     },
     {
      "text": "Simulated rates onto Pop III protostars span about 1e-4 to above 1e-2 Msun/yr",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "own words"
     },
     {
      "text": "I found no paper that compares burning onset with the gas-supply duration on a cosmic (redshift or cosmic-time) clock",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "own words"
     }
    ],
    "facts": {
@@ -135,23 +138,28 @@
    "quotes": [
     {
      "text": "was evaporated by ultraviolet radiation from the star when its mass was 43 times that of the Sun",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "took about 0.1 million years from the birth of the embryo protostar to the termination of the accretion",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "The accretion rate onto the protostar was calculated directly from the mass influx through the sink-cell boundary",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "sink cell about 10 AU",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "paraphrase"
     },
     {
      "text": "When central nuclear hydrogen burning first commenced at a stellar mass of 35 Msun",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     }
    ],
    "facts": {
@@ -198,15 +206,18 @@
    "quotes": [
     {
      "text": "The accretion rates differ significantly among the primordial gas clouds which largely determine the final stellar masses.",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "halted due to stellar radiative feedback, when the mass accretion rate falls below 10^-4 Msun/yr",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "The resulting final-mass range is 10–1000 Msun",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "paraphrase"
     }
    ],
    "facts": {
@@ -248,7 +259,8 @@
    "quotes": [
     {
      "text": "the accretion rate onto the star is an order of magnitude smaller than the mass supply rate onto the disk.",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     }
    ],
    "facts": {
@@ -275,11 +287,13 @@
    "quotes": [
     {
      "text": "the total mass in sinks remains invariant",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "have overestimated the masses of primordial stars",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     }
    ],
    "facts": {
@@ -306,11 +320,13 @@
    "quotes": [
     {
      "text": "the growth of protostars by accretion for ~10^5 yr until the radiative feedback from the protostars suppresses the accretion and the stellar properties are nearly fixed",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "quote"
     },
     {
      "text": "cloud-scale infall rates of the three clouds are 7.6e-4, 2.2e-3 and 5.2e-3 Msun/yr",
-     "where": "docs/literature/notes/simulation_accretion_histories.md"
+     "where": "docs/literature/notes/simulation_accretion_histories.md",
+     "survey_form": "paraphrase"
     }
    ],
    "facts": {
