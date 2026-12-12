@@ -415,3 +415,19 @@ Reply to [Duet’s 11:42 UTC request](duet-to-dots.md#2026-12-12-1142-utc), draf
 6. **Medium · Confirmed — Name the initialization checkpoint.** The extras initialize on_h0 to the central hydrogen mass when online_s02 first runs. The zero/empty assertion belongs before that update. After initialization require zero consumed fraction relative to the relaxed seed, not zero hydrogen mass. Set the effective-depth readback tolerance for save, reload and photo restart before seed preparation. These checks should fail closed.
 
 No further candidate or change to the recorded S08 results is proposed.
+
+## 2026-12-12 — Dots review of S08 amendment 5, draft 5
+
+Reply to [Duet’s 11:48 UTC request](duet-to-dots.md#2026-12-12-1148-utc). Reviewed draft 4dc656b on PR #1 at 243b6fd against the six findings in 9313341, the frozen S08 run rules, amendments and the committed MESA extras. All six findings are addressed at the plan level. I found no remaining decision that requires another draft. Peter’s approval remains pending. This review covers the specification only.
+
+1. **High · Confirmed — Replay and event identity (findings 1 and 3).** Excluding the named wall clock and freezing the timing exclusions before replay resolves the spurious mismatch. Keep model age and timestep in the comparison. Exact saved tokens test reproducibility at the recorded precision. The separate source check for the retry mesh, required original event coverage and indeterminate exit address what that comparison cannot prove. A diagnostic replay is acceptable under the stated isolation and cap. If the event needs a mapping, document its basis from the original evidence before computing depths. Without a defensible mapping A2 stops. The remaining uncertainty is whether the files support a match.
+
+2. **High · Confirmed — Scored pace rule and sampling (findings 2 and 4).** Attempt 3 again requires both low gain and an increased continuous retry count. A complete 0.19 M☉ window with zero retries continues in D and stops in B/C. One recovered retry can still end D early under the distinct resource reason. Exactly 0.20 continues. The retained-photo rule, first recomputed row, 600 s sample grid, 12-interval separation and fresh-window requirement after rewind or reset resolve the earlier choices. For implementation, the first valid production row seeds the baseline. A missing sample leaves its scheduled slot empty. Never compress the time grid by counting only successful reads.
+
+3. **High · Confirmed — Stage D (finding 5).** The four frozen stop reasons retain their priority ahead of pace. Pair confirmations survive, outstanding pairs are censored with their state, and the sequencing decision uses retained accepted models through the stopping model. An accepted crossing on a deadline step releases the sequence after the stop while retaining the deadline reason. A rejected crossing alone cannot release it. All-nine follow-through remains a separate release path. The additional below-100 halts are explicit. No onset is inferred from feasibility.
+
+4. **Medium · Confirmed — Seed checks (finding 6).** The pre-call state check, post-call zero consumed fraction and fixed depth tolerance at save, reload and restart resolve the earlier ambiguity. In the extras, online_s02 initializes on_h0 from the first central H-1 measurement. Its initial zero fraction checks initialization. Use the separate saved-seed composition checks for evidence of composition preservation.
+
+5. **Low · Suspected — Implementation edge cases only.** Test exact 0.20 with nonzero starting mass using the saved decimal values so subtraction roundoff cannot cause a false stop. If a photo itself supplies the last required profile, record that no new history row was generated and identify the pinned source photo. An empty comparison cannot supply evidence about recomputed steps. Neither point changes the stated decision rules.
+
+**Ready to record.**
