@@ -160,6 +160,19 @@ The cold boundary deposits no heat (`x_logical_ctrl(5) = .false.`); the accretio
 MESA's own `eps_mdot`. The check tells an error that grows from a ratio that grows because L dt
 shrinks with the step.
 
+Amendment 5 (Peter, 2026-12-12, "Record it", after four Dots reviews) tries one deeper outer
+boundary, `tau_factor = 100`, behind a read-only location check (A2). `depth.py` does that check
+from files only: `source` confirms in the MESA tree the facts A2 rests on, and `check` freezes each
+run's retry events and reports, for each, its inner-face optical depth against 200/3 where saved
+profiles locate it, or what a replay would need. A replay is a MESA run and waits for Peter.
+
+```bash
+mkdir -p $S/a2
+$P -m experiments.s08.depth source --mesa-dir $MESA_DIR --inlist $S/c_slow_t1/inlist_run > $S/a2/source.json
+$P -m experiments.s08.depth check $S/c_slow --zones 73 100 --mesa-dir $MESA_DIR > $S/a2/c_slow.json
+$P -m experiments.s08.depth check $S/c_slow_t1 --zones 104 119 --mesa-dir $MESA_DIR > $S/a2/c_slow_t1.json
+```
+
 Amendment 3 also fixes the later stages: under T2, `c_mid_dt` keeps half of the new mass-step
 limits; T3's report states the atmosphere and whether the reduction was active, and its results
 are conditional on it; `c_ref` must reach 100 M☉ with finite marks and bookkeeping; and `c_slow`

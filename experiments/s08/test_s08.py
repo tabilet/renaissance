@@ -384,7 +384,7 @@ class Amendment2(unittest.TestCase):
     def test_amendment_2_is_recorded_after_1_and_plan_unchanged(self):
         import hashlib
         am = json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))
-        self.assertEqual([a["number"] for a in am["amendments"]], [1, 2, 3, 4])
+        self.assertEqual([a["number"] for a in am["amendments"]], [1, 2, 3, 4, 5])
         self.assertEqual(hashlib.sha256((HERE/"plan.json").read_bytes()).hexdigest(), am["plan_sha256"])
         a2 = am["amendments"][1]
         self.assertEqual([c[:3] for c in a2["stage_b_trials"]["candidates_in_order"]], ["T1:", "T2,", "T3,"])
@@ -529,8 +529,181 @@ class Record(unittest.TestCase):
             if run not in ("c_slow", "order"):
                 self.assertIn(run, not_run)
         self.assertEqual([a["scored"] for a in rec["attempts"]], [True, False, False])
-        self.assertEqual(rec["amendments"], [a["number"] for a in
-                         json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))["amendments"]])
+        numbers = [a["number"] for a in json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))["amendments"]]
+        self.assertEqual(rec["amendments"], numbers[:len(rec["amendments"])])   # recorded under 1-4
+        self.assertEqual(rec["amendments"], [1, 2, 3, 4])
+
+
+def _profile(path, rows, head=("model_number", "1")):
+    """A MESA-like profile: header names/values on lines 2-3, a zone header, then rows."""
+    names = list(rows[0])
+    lines = ["1 2", " ".join(head[0::2]) if False else head[0], head[1], "", "1 2 3", " ".join(names)]
+    lines += [" ".join(repr(float(r[n])) if n != "zone" else str(int(r[n])) for n in names) for r in rows]
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _shell(nz, M=4.0, dm=0.001, tau0=2/3, dtau=1.0, start_zone=1):
+    """Zones from the surface: mass at outer faces, tau at outer faces rising by dtau a zone."""
+    return [{"zone": k, "mass": M - (k-1)*dm, "tau": tau0 + (k-1)*dtau} for k in range(start_zone, nz+1)]
+
+
+class Amendment5(unittest.TestCase):
+    """Plan amendment 5 (deeper outer boundary) and its read-only A2 depth check."""
+
+    def test_amendment_5_is_recorded_append_only_with_the_draft_5_text(self):
+        import hashlib
+        am = json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))
+        self.assertEqual(hashlib.sha256((HERE/"plan.json").read_bytes()).hexdigest(), am["plan_sha256"])
+        a5 = am["amendments"][4]
+        self.assertEqual((a5["number"], a5["status"]), (5, "recorded"))
+        self.assertIn("'Record it' (11:50:43 UTC)", a5["approved_by"])
+        self.assertIn("8cf2768, 'Ready to record'", a5["reviews"])
+        draft = (HERE/"drafts"/"amendment-5.md").read_bytes()
+        self.assertEqual(hashlib.sha256(draft).hexdigest(), a5["text_source_sha256"])
+        self.assertIn(a5["text"].strip(), draft.decode())
+        for phrase in ("200/3", "stopped early by the pace rule", "`tau_factor = 100` is the sole predeclared value",
+                       "`num_retries` at the end of the window is higher than at its start"):
+            self.assertIn(phrase, a5["text"])
+        self.assertNotIn("## For Dots", a5["text"])
+
+    def test_source_check_finds_every_fact_and_fails_closed(self):
+        from experiments.s08 import depth
+        d = Path(tempfile.mkdtemp())
+        for _, rel, snippets in depth.SOURCE_FACTS:
+            f = d/rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with f.open("a", encoding="utf-8") as fh:
+                fh.write("\n".join("      " + s.replace(" ", "  ") for s in snippets) + "\n")
+        inl = d/"inlist_run"
+        inl.write_text("&controls\n   mesh_delta_coeff = 1.0d0\n/\n", encoding="utf-8")
+        out = depth.check_source(d, inl)
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["tau_target"], "200/3")
+        inl.write_text("&controls\n   restore_mesh_on_retry = .true.\n/\n", encoding="utf-8")
+        self.assertFalse(depth.check_source(d, inl)["ok"])
+        (d/"atm"/"private"/"atm_t_tau_relations.f90").write_text("tau_base = 0.4116\n", encoding="utf-8")
+        self.assertFalse(depth.check_source(d)["ok"])
+
+    def test_event_list_is_frozen_with_zones_models_and_unparsed_lines(self):
+        from experiments.s08 import depth
+        log = "\n".join([
+            " retry:  logT > hydro_mtx_max_allowed_logT         104   56386",
+            " retry:  logT > hydro_mtx_max_allowed_logT         119   56387",
+            " retry:  logT > hydro_mtx_max_allowed_logT          50   56388",
+            " retry: solver failed      56389",
+            " retry      56390",
+            "      56390   3.0  other output",
+        ])
+        ev, bad = depth.parse_events(log, (104, 119))
+        self.assertEqual([(e["zone"], e["attempted_model"], e["parent_model"]) for e in ev],
+                         [(104, 56386, 56385), (119, 56387, 56386)])
+        self.assertEqual(bad, [])
+        self.assertEqual(depth.event_hash(ev), depth.event_hash(depth.parse_events(log, (119, 104))[0]))
+        _, bad = depth.parse_events(log + "\n retry log10(dt/yr), log10(dt), retry_factor   3  10  -6.1  1.4  0.5", (104,))
+        self.assertEqual(len(bad), 1)
+
+    def test_depth_at_faces_and_a_constant_kappa_rho_shell(self):
+        from experiments.s08 import depth
+        R = 1e12/depth.RSUN_CM
+        nz, kr = 50, 1e-11                                     # kappa*rho = 1e-11 /cm everywhere
+        rows = [{"zone": k, "radius": R*(1 - 0.001*(k-1)), "opacity": 1.0, "rho": kr} for k in range(1, nz+1)]
+        taus = depth.face_taus(rows, 2/3)
+        for k in (1, 10, 49):
+            depth_cm = (rows[0]["radius"] - rows[k]["radius"])*depth.RSUN_CM
+            self.assertAlmostEqual(taus[k], 2/3 + kr*depth_cm, places=9)
+        self.assertEqual(depth.inner_face_tau(taus, 10), taus[10])
+        self.assertIsNone(depth.face_taus([{"zone": 1, "radius": 1.0, "opacity": 1.0}]))   # no density
+
+    def test_a_centre_above_the_target_whose_inner_face_crosses_it_fails(self):
+        from experiments.s08 import depth
+        # zone 3's centre (between faces 3 and 4) would be about 66; its inner face is 67 > 200/3
+        rows = [{"zone": k, "mass": 4.0 - 0.001*(k-1), "tau": t} for k, t in enumerate([1, 30, 65, 67, 90], 1)]
+        taus = depth.face_taus(rows)
+        self.assertGreater(depth.inner_face_tau(taus, 3), 200/3)
+        self.assertEqual(depth.bound_from_centres([1, 20, 66, 80], 3), 80)
+        self.assertIsNone(depth.bound_from_centres([1, 20, 10, 80], 2))     # not monotonic
+
+    def test_mapping_uses_exterior_mass_not_the_zone_index(self):
+        from experiments.s08 import depth
+        parent = _shell(400, M=4.0, dm=0.001, dtau=0.5)        # tau at inner face of k = 2/3 + 0.5 k
+        child_same = _shell(200, M=4.0, dm=0.001)
+        d_same = depth.mapped_depth(child_same, 100, parent, depth.face_taus(parent))
+        self.assertAlmostEqual(d_same, 2/3 + 0.5*101)           # widened touch includes the next zone
+        child_remeshed = _shell(200, M=4.0, dm=0.002)          # same zone count, zone 100 twice as deep
+        d_re = depth.mapped_depth(child_remeshed, 100, parent, depth.face_taus(parent))
+        self.assertAlmostEqual(d_re, 2/3 + 0.5*201)             # beyond the 200/3 target; index 100 would pass
+        self.assertGreater(d_re, 200/3)
+        self.assertIsNone(depth.mapped_depth(child_remeshed, 100, parent[:150], depth.face_taus(parent[:150])))   # reaches the centre
+        self.assertLess(d_same, 200/3)
+
+    def _run(self, events, accepted_to, profiles, photos=(1000, 2000)):
+        d = Path(tempfile.mkdtemp())
+        (d/"LOGS").mkdir()
+        (d/"photos").mkdir()
+        for p in photos:
+            (d/"photos"/str(p)).write_text("", encoding="utf-8")
+        (d/"photos"/"x446").write_text("", encoding="utf-8")
+        (d/"run.log").write_text("\n".join(f" retry:  logT > hydro_mtx_max_allowed_logT {z:>11d} {m:>7d}"
+                                           for z, m in events) + "\n", encoding="utf-8")
+        hist = ["a b", "1 2", "", "1 2 3", "model_number star_age star_mass num_retries"]
+        hist += [f"{m} {m*1e-3} {4.0+m*1e-9} 0" for m in range(1, accepted_to+1)]
+        (d/"LOGS"/"history.data").write_text("\n".join(hist)+"\n", encoding="utf-8")
+        idx = [f"{len(profiles)} models."]
+        for n, (m, rows) in enumerate(sorted(profiles.items()), 1):
+            _profile(d/"LOGS"/f"profile{n}.data", rows)
+            idx.append(f"{m} 1 {n}")
+        (d/"LOGS"/"profiles.index").write_text("\n".join(idx)+"\n", encoding="utf-8")
+        return d
+
+    def test_check_passes_needs_a_replay_or_stops(self):
+        from experiments.s08 import depth
+        shallow = _shell(300, dtau=0.1)                        # inner face of zone 104 at about 11
+        d = self._run([(104, 1501), (119, 1502)], 1600, {1500: shallow, 1501: shallow, 1502: shallow})
+        out = depth.check(d, (104, 119), mesa_dir=None)
+        self.assertEqual(out["by_status"], {"pass": 2})
+        self.assertTrue(out["verdict"].startswith("stop: source facts not checked"))
+        d = self._run([(104, 2501), (119, 2700)], 3000, {2500: shallow})
+        out = depth.check(d, (104, 119))
+        self.assertEqual(out["by_status"], {"needs replay": 2})
+        self.assertEqual(out["replay_would_need"]["from_photo"], 2000)       # strictly before 2500
+        self.assertEqual(out["replay_would_need"]["profiles_at_models"], [2500, 2700])
+        d = self._run([(104, 1501), (119, 1601)], 1600, {1500: shallow, 1501: shallow})
+        out = depth.check(d, (104, 119))
+        self.assertEqual(out["by_status"].get("indeterminate"), 1)         # 1601 never accepted
+        self.assertIn("1 event(s) failed or indeterminate", out["verdict"])
+        out = depth.check(d, (104, 119, 73))
+        self.assertIn("no event for zone 73", out["verdict"])
+        notau = [{"zone": r["zone"], "mass": r["mass"]} for r in shallow]
+        d = self._run([(104, 1501)], 1600, {1500: notau, 1501: notau})
+        out = depth.check(d, (104,))
+        self.assertIn("optical depth or opacity in the parent's profile", out["events_detail"][0]["missing"])
+
+    def test_replay_comparison_ignores_wall_time_only(self):
+        from experiments.s08 import depth
+        d = Path(tempfile.mkdtemp())
+        head = ["a", "1", "", "1 2 3 4", "model_number star_mass num_retries s08_wall_s s08_pairs_mask"]
+
+        def write(name, rows):
+            (d/name).write_text("\n".join(head + rows) + "\n", encoding="utf-8")
+        orig = [f"{m} 3.93{m} {m} {m*10}.5 0" for m in range(1, 8)]
+        write("o", orig)
+        write("r", [f"{m} 3.93{m} {m} {m*99}.1 0" for m in range(4, 8)])            # timing only
+        self.assertTrue(depth.compare_histories(d/"o", d/"r", 4, 7)["ok"])
+        write("r", [f"{m} 3.93{m} {m} 1.0 {1 if m == 6 else 0}" for m in range(4, 8)])
+        res = depth.compare_histories(d/"o", d/"r", 4, 7)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["differing"], [{"model": 6, "columns": ["s08_pairs_mask"]}])
+        self.assertNotIn("1", json.dumps(res["differing"]).replace("s08", ""))    # names, not values
+        write("r", [f"{m} 3.93{m} {m} 1.0 0" for m in (4, 5, 7)])
+        self.assertEqual(depth.compare_histories(d/"o", d/"r", 4, 7)["missing_models"], [6])
+        self.assertFalse(depth.compare_histories(d/"o", d/"r", 5, 4)["ok"])          # empty comparison
+
+    def test_pace_threshold_uses_saved_decimals(self):
+        from experiments.s08 import depth
+        self.assertLess(4.135 - 3.935, 0.2)                                           # float would stop
+        self.assertFalse(depth.pace_gain_below("3.935", "4.135"))                     # exactly 0.20 continues
+        self.assertTrue(depth.pace_gain_below("3.935", "4.125"))
+
 
 
 if __name__ == "__main__":
