@@ -28,8 +28,8 @@ quantity it touches has been computed.
   pinned module hashes first, rebuilds density, steady H- and the Planck optical depth itself,
   applies rule (d) through M20's opacity shares, and refuses to write if any unlisted
   `experiments` module loaded. Needs SciPy, so it runs on yixin; its output `audit-a4.json` is
-  merged by rerunning `audit.py`. Peter ran it on yixin on 2026-12-12; `audit-a4.json` is transcribed from
-  his terminal output (the per-seed fractions and match flags it printed).
+  merged by rerunning `audit.py`. Peter ran it on yixin on 2026-12-12 (SciPy 1.18.1, NumPy 2.3.5, Python 3.14.4);
+  `audit-a4.json` is the helper's own output as he pasted it.
 - [`test_audit.py`](test_audit.py): known-answer tests (decoder, synthetic hydrostatic core,
   stop inventory, Kepler and halo arrival, sink allowance and duplicates, control fixtures,
   Figure 4 ranks). Run: `python -m unittest discover -s experiments/m21`.
