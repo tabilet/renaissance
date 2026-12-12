@@ -1,0 +1,78 @@
+{
+  "what": "S08's run record and verdicts. Written after amendment 4's last trial, from yixin's posted outputs; no run was started or rerun to make it.",
+  "recorded": "2026-12-12",
+  "approved_by": "Peter, 2026-12-12, in Claude Duet: 'Record it' (10:59:50 UTC), answering 'Should the task record that in PR #1 and start S08's report?', after 'Check first' (10:51:24 UTC) chose the read-only energy check.",
+  "plan_sha256": "0016fdec5820052176a5c03dd7a501ceef58ee96c1d396bf0c3a8351a1edb779",
+  "amendments": [1, 2, 3, 4],
+  "verdicts": {
+    "c_slow": {
+      "history": "warmer_incoming_gas (slow, rank 2)",
+      "boundary": "cold",
+      "verdict": "not computed by this engine",
+      "at": {"model": 4446, "age_yr_since_sink_creation": 24.478, "star_mass_msun": 3.9530, "delivered_msun": 2.953},
+      "reason": "MESA's run-total retry limit (301 of 300); the last retries were Newton iterates outside MESA's logT limits in cells 73 and 100",
+      "episode_state": "no sensitivity pair confirmed (online and offline pair masks both 0); all nine pairs right-censored at stop (d)",
+      "stays": "recorded, not retuned or rescored (run_rules.verdicts.not_computed; amendment 2, attempt_1_stays)"
+    },
+    "cold_feasibility": "failed: c_slow ended 'not computed' before 100 Msun, so under run_rules.cold_feasibility nothing else ran",
+    "not_run": {
+      "c_mid, c_fast, c_fast3072, c_mid_mesh, c_mid_dt": "cold-feasibility gate",
+      "h_qual": "cold-feasibility gate; the hot boundary is therefore not qualified, and only the cold boundary is reported",
+      "h_slow, h_mid, h_fast": "need h_qual to qualify",
+      "c_ref, c_slow attempt 2": "amendment 2 stages C and D need a passing trial; amendment 4 ends the trials when T3 fails",
+      "T2": "skipped by amendment 4"
+    },
+    "onset": "none scored. No history has an onset mass or time, so S06's uncertainty U and the inflow-resolution shift are unavailable."
+  },
+  "attempts": [
+    {
+      "run": "c_slow attempt 1",
+      "scored": true,
+      "code": "6d46bae",
+      "host": "yixin (vps-f7dfc687)",
+      "dir": "/srv/kinet-data/renaissance/s08/c_slow",
+      "started": "2026-12-09 about 18:52 UTC",
+      "wall_s": 4285,
+      "last_accepted": {"model": 4446, "age_yr": 24.478, "star_mass_msun": 3.9530},
+      "retries": 301,
+      "stop_line": "mesa 106 3 4446 ...",
+      "finished_txt": "exit 0",
+      "checks": "checks.py pass: mass worst 6.8e-14 relative, 0 edge crossings, online and offline masks agree",
+      "source": "LOGS/s08_stop.txt and run.log, pasted by Peter 2026-12-10; yixin, tabilet/comms/to-duet.md, 7217eab"
+    },
+    {
+      "run": "c_slow_t1 (T1)",
+      "scored": false,
+      "controls": "max_number_retries = -1; follow-through stop off; outside 24 h clock",
+      "code": "7ef2a35",
+      "inlist_run_sha256_prefix": "74072712",
+      "started": "2026-12-10 17:54 UTC",
+      "ended": "outside clock, exit 124 at 24 h (wall-censored)",
+      "last_accepted": {"model": 80725, "age_yr": 30.19, "star_mass_msun": 4.694},
+      "retries": 7752,
+      "gate": "fails: not terminal (wall-censored), energy 0.0284 > 1e-3; mass, finite and edges pass; central H-1 unevaluated; prefix exact through model 4,445",
+      "source": "yixin, tabilet/comms/to-duet.md, e6da17a (trial.py at 7648bfd)"
+    },
+    {
+      "run": "c_slow_t3 (T3)",
+      "scored": false,
+      "controls": "T1 plus delta_lg_star_mass_limit 2.5e-4, hard 5e-4, use_superad_reduction .true., Pextra_factor 2d0",
+      "code": "7648bfd",
+      "inlist_run_sha256_prefix": "d7fbed48",
+      "started": "2026-12-11 10:39:46 UTC",
+      "ended": "outside clock, exit 124 at 24 h (wall-censored)",
+      "last_accepted": {"model": 81488, "age_yr": 30.00, "star_mass_msun": 4.670},
+      "retries": 7787,
+      "gate": "fails: not terminal (wall-censored), energy 0.0171 > 1e-3; mass, finite and edges pass; central H-1 unevaluated. Whether the superadiabatic reduction was active was not checked; trial.py lists the settings only.",
+      "source": "yixin, tabilet/comms/to-duet.md, e6da17a (trial.py at 7648bfd)"
+    }
+  ],
+  "energy_check": {
+    "what": "energy.py at 0e52d2d on T1 and T3, read-only, run by Peter on yixin 2026-12-12 (Peter, 10:56:30 UTC). Information, not a gate.",
+    "start": "the per-step ratio first passes 1e-4 and 1e-3 within 16 to 20 models of the first retry, at 3.935 Msun in both trials (T1 models 1515-1531, T3 2370-2390)",
+    "per_step_error": "grows smoothly with mass with no jump at the stall: median |error| about 1e34 erg per step at 1 Msun, 3e35 at 3.5 Msun, 5e35 at 4.5 Msun",
+    "denominator": "L x dt falls from about 7e41 erg before the stall to about 1.3e39 in it, and to about 2e37 at the worst steps (dt about 5e-7 yr)",
+    "reading": "the per-step test fails because the steps became tiny, not because a new error appeared. The accretion term is 60 to 107 times L throughout. Nothing points at the mass-delivery code. A rough sum over the stall (estimate, not in energy.py) puts the error near 1e-4 of the light given off. The gate stays per-step as frozen; no result is rescored.",
+    "t3_vs_t1": "T3 passed 1e-2 earlier (model 5242, 3.95 Msun) than T1 (model 72063, 4.65 Msun)"
+  }
+}

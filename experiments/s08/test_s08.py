@@ -512,5 +512,26 @@ class Amendment2(unittest.TestCase):
         self.assertFalse(p["pass"])
 
 
+class Record(unittest.TestCase):
+    """S08's run record after amendment 4: c_slow 'not computed', nothing else scored."""
+
+    def test_record_matches_the_plan_and_the_trials(self):
+        import hashlib
+        rec = json.loads((HERE/"record.json").read_text(encoding="utf-8"))
+        self.assertEqual(hashlib.sha256((HERE/"plan.json").read_bytes()).hexdigest(), rec["plan_sha256"])
+        self.assertIn("'not computed by this engine'", PLAN["run_rules"]["verdicts"]["not_computed"])
+        v = rec["verdicts"]
+        self.assertEqual(v["c_slow"]["verdict"], "not computed by this engine")
+        self.assertEqual(v["c_slow"]["at"]["model"], 4446)
+        self.assertAlmostEqual(v["c_slow"]["at"]["star_mass_msun"] - 1.0, v["c_slow"]["at"]["delivered_msun"], places=3)
+        not_run = " ".join(v["not_run"])
+        for run in PLAN["runs"]:
+            if run not in ("c_slow", "order"):
+                self.assertIn(run, not_run)
+        self.assertEqual([a["scored"] for a in rec["attempts"]], [True, False, False])
+        self.assertEqual(rec["amendments"], [a["number"] for a in
+                         json.loads((HERE/"plan-amendments.json").read_text(encoding="utf-8"))["amendments"]])
+
+
 if __name__ == "__main__":
     unittest.main()
