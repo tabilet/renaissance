@@ -40,6 +40,14 @@ quantity it touches has been computed.
 - [`test_audit.py`](test_audit.py): known-answer tests (decoder, synthetic hydrostatic core,
   stop inventory, Kepler and halo arrival, sink allowance and duplicates, control fixtures,
   Figure 4 ranks). Run: `python -m unittest discover -s experiments/m21`.
+- [`report.py`](report.py): the M21 report's numbers and figures, from saved results only
+  (`audit.json`, `audit-a4.json`, M20's `history.json` files and S08's `record.json`); runs no
+  model and imports nothing from `experiments/`. Writes [`report-numbers.json`](report-numbers.json)
+  and Figures 2 to 4 as plain SVG ([`fig2-seed-vs-inflow.svg`](fig2-seed-vs-inflow.svg),
+  [`fig3-inflow-histories.svg`](fig3-inflow-histories.svg), [`fig4-rate-ranks.svg`](fig4-rate-ranks.svg));
+  no plotting library is installed in the cloud. Run: `python3 -m experiments.m21.report`.
+  [`test_report.py`](test_report.py) checks it against the audit and that the saved numbers are
+  current. The report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md), draft 1.
 
 Method notes recorded with the results: the A3 sound speed omits the internal heat capacity of
 H2 (M14's level table needs SciPy); a rigid-rotor diagnostic (k per molecule) is reported beside

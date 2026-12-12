@@ -1,8 +1,126 @@
 # M21: Supply clock and the gas-to-star paper draft
 
-**Status: in progress, 2026-12-12. Only the independent audit section below is written. The supply clock (row 2), the remaining number checks and the manuscript (rows 3 and 4) are not started.**
+**Status: draft 1, 2026-12-12. All sections are written from saved results only: M20's runs, M21's Tier A audit (accepted by Dots) and S08's record. Not yet done: the script check of every number in this draft against `report-numbers.json`, a link check, and Peter's decisions on FND-09, FND-10 to FND-18 and Tier B. Nothing here is submitted or shared outside the project.**
 
-The frozen plan is [plan.json](../experiments/m21/plan.json), with the claim list [claims.json](../experiments/m21/claims.json) and the rules text [audit-plan.md](../experiments/m21/audit-plan.md), frozen 2026-12-12 on Peter's approval. Reproduction steps and every recorded artifact are in the [experiment README](../experiments/m21/README.md).
+**Question.** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
+
+**Answer, within a 1D reduced model.** The question cannot be answered with these results, because burning onset was not computed for any cloud. What the supply side gives is measured. In 19 of the 20 tested clouds and hosts, the cloud forms a seed of 0.0088 to 0.065 M☉, and a 10 AU sink then takes all but the outermost shell, 98.8 to 99.0% of the gas, in a computed history that stops 18.6 kyr to 4.75 Myr after sink creation. These stop times are when each computed history ends, not when the gas runs out: in all but one, the outermost bound, infalling shell was never delivered, and its delivery time is unknown. S08's one scored attempt to follow a star on one of these histories (`warmer_incoming_gas`) stopped 24.5 years after sink creation, at 3.95 M☉, with no burning confirmed, while that history's supply runs to 4.75 Myr. So no conditional result about burning onset follows. What does follow concerns supply: across this grid, the sink mass 1,000 years after sink creation spans 381-fold while the seed mass spans 7.4-fold. That is a descriptive contrast over one chosen grid, not a sensitivity or a causal ranking. Nothing here is a statement about real first stars or their abundance.
+
+The frozen plan is [plan.json](../experiments/m21/plan.json), with the claim list [claims.json](../experiments/m21/claims.json) and the rules text [audit-plan.md](../experiments/m21/audit-plan.md), frozen 2026-12-12 on Peter's approval; the frozen outline is [draft 4](drafts/s08-m21-paper-outline.md). Every number below comes from [report.py](../experiments/m21/report.py), which reads Tier A's recomputed values in [audit.json](../experiments/m21/audit.json), the A4 output, M20's saved histories and S08's [record](../experiments/s08/record.json), runs no model and writes [report-numbers.json](../experiments/m21/report-numbers.json) and the figures. Where a number differs from M20's report, the recomputed value is used and the difference is a finding (FND-10 to FND-18). Reproduction steps are in the [experiment README](../experiments/m21/README.md). Results are measured by M20's code and recomputed by M21's audit unless marked imposed or estimate.
+
+## What was computed
+
+- **Model (M17, M19, M20):** a spherical Lagrangian 1D model of a metal-free cloud with primordial cooling and chemistry, helium ionization and an optional static NFW halo, a fixed potential that does not respond to the gas. Starting clouds are uniform, with homologous infall.
+- **Seed:** first confirmed pressure support, by M17's support test. Labels in frozen order: no seed by deadline, model-limited, resolution-limited, seed.
+- **Model limit (imposed):** M19's opacity rule with H⁻ free-free above 10,080 K not counted. A seed that passes only under this waiver is marked waiver-dependent.
+- **Inflow:** a 10 AU sink created at support takes infalling shells. The computed history stops when no bound infalling shell is left, or when all but the outermost shell is in the sink. These two stops mean different things and are kept apart here.
+- **Grid (imposed):** 20 points at N = 2,048. Nine vary one input at a time around M17's baseline cloud (19,000 M☉, n_H = 10⁴ cm⁻³, 345 K, −5.1 km/s edge infall); five are M13's cloud states; six are host settings, including the duplicate `base_control`. Four points are rerun at N = 1,024 and 3,072, and the waived term is scaled by 0 and 10 at two.
+- **Pre-registration:** M20's plan was frozen before any model ran, with five amendments each approved before the quantity it touched; M21's audit plan and claims were frozen before any audit code ran.
+
+## The supply clock
+
+The clock starts at sink creation, which is first confirmed support. Supply end is the recorded stop of the computed history.
+
+- **Supply end:** 18.6 kyr (`n1e5`) to 4.75 Myr (`warmer_incoming_gas`) after sink creation over the 18 distinct seeded points. Their seeds formed 0.414 to 0.999 of each cloud's initial free-fall time after the start.
+- **What stopped it:** 17 of the 18 stopped with all but the outermost shell in the sink. That shell, 1.04 to 1.17% of the gas, was still bound and falling in, and its delivery was never computed (FND-08). Only `warmer_incoming_gas` stopped with no bound infalling shell left; its outermost shell, 1.1% of the gas, was bound but moving outward.
+- **A scale for the missing shell (estimate):** a pressureless test particle starting from that shell's final position and velocity, under the fixed enclosed mass and halo, would reach the sink 33 kyr to 10.7 Myr after sink creation, 1.5 to 2.3 times the recorded supply end. This is a scale only: it ignores pressure, is not a corrected supply end and does not bound the true delay.
+- **Burning onset:** not computed for any point (S08). The one scored attempt, on `warmer_incoming_gas`, stopped at 24.478 years after sink creation, about 5 × 10⁻⁶ of that history's supply time, with no burning confirmed. No onset time is available to set against any supply end, so the clock comparison the question asks for cannot be made.
+
+## Results
+
+### Seeds across cloud and host
+
+Every point that ran to a result forms a seed. Over the 18 distinct seeded points (19 grid entries, with `base_control` identical to `base`), seed masses are 0.0088 to 0.065 M☉, 7.4-fold, at radii of 1.50 to 2.44 × 10¹¹ cm and central temperatures of 53,100 to 152,400 K. The one remaining point, `turbulent_support`, reached no seed by its 48-hour wall limit; it is censored, not shown to form no seed. No seed is model-limited under the M20 rule and none is resolution-limited, but 9 of the 19 seeded entries are waiver-dependent: M19's rule alone would label them model-limited. They are the four halo-acting points other than `n1e5_acting`, the three sparse M13 clouds, `M4750` and `low_initial_H2`.
+
+In the named comparisons, a halo acting on the cloud, or a deeper one, gives a lighter and cooler seed: `base` 0.062 M☉ to `base_acting` 0.037, then 0.022 with the 10⁷ M☉ halo and 0.012 at c = 10; `n1e3` 0.058 to `n1e3_acting` 0.016. The three sparse M13 clouds give the lightest seeds, 0.0088 to 0.0101 M☉, at central temperatures of 53,100 to 56,200 K. These are comparisons along chosen lines, not a trend fitted across the grid.
+
+### Inflow histories
+
+The sink mass 1,000 years after sink creation runs from 95 M☉ (`warmer_incoming_gas` and `no_incoming_coherent_speed`) to 36,308 M☉ (`M76000`), 381-fold. This is a descriptive contrast across one chosen grid, not a sensitivity or a causal ranking. Mean rates over the sink's first 100 M☉ run from 0.093 to 10.4 M☉/yr (Figure 4). The ranks of `base`, `base_control`, `T200` and `T600` overlap (15 to 18), as do the two slowest; `base` and `base_control` tie exactly. A halo acting on the baseline cloud slows its early inflow: `base_acting`'s sink holds 43 M☉ at 100 years against `base`'s 1,517 M☉, although both supply ends are 77 to 78 kyr. Without feedback, these histories are a no-feedback scenario, not a proved upper bound on real accretion.
+
+### Checks, by claim
+
+- **Seed resolution, at four points:** seed mass and radius agree between N = 2,048 and 3,072 within 5.1% at `base`, `base_acting`, `n1e3` and `n1e5`.
+- **Early inflow, at the same four:** the sink mass 10 years after sink creation differs by 71%, 60% and 93% at `base`, `n1e3` and `n1e5`, failing the 20% tolerance; `base_acting` differs by 1.7%. The 1,000-year masses agree within 10% at all four (0.8 to 9.3%), and the supply ends within 20% (11 to 18%). None of this checks interval rates, and the other 15 points have no resolution pair.
+- **The waived term:** scaling H⁻ free-free above 10,080 K by 0 and 10 at `n1e5` and `base_acting_c10` is sensitivity evidence at two points, not a bound on the physical coefficient. The seed masses there are equal exactly for `n1e5`, and agree to 3 × 10⁻¹⁶ relative for `base_acting_c10`, whose runs started from initial grids that differ by up to 2 × 10⁻¹⁴ (FND-13).
+- **Labels and numbers:** M21's audit rebuilt every run's qualification and every point's label from raw values without M20's scorer, and all agree; see the audit section below. Seed support is conditional on the tracker's chosen shells, edges and time.
+
+## Figures and tables
+
+All figures are drawn by [report.py](../experiments/m21/report.py) from saved values. Colours mark the one-at-a-time points, M13's clouds and the host settings.
+
+- **Figure 1, the pipeline schematic** (cloud, seed, sink, with the stellar step drawn only as an untaken arrow) is not drawn yet.
+- **[Figure 2](../experiments/m21/fig2-seed-vs-inflow.svg):** seed mass against sink mass at 1,000 years for the 18 distinct seeded points; open markers are waiver-dependent seeds, squares the four resolution-checked points.
+- **[Figure 3](../experiments/m21/fig3-inflow-histories.svg):** sink mass against time since sink creation, with `warmer_incoming_gas`, the history S08 attempted, drawn thick and its different stop dashed.
+- **[Figure 4](../experiments/m21/fig4-rate-ranks.svg):** mean rate over the first 100 M☉ for the 19 seeded entries, slowest first, with each rank and the exact tie shown. No stellar benchmark validates these sink rates.
+
+**Table 1. The map.** Every grid point, with no selection. Support is in units of the cloud's own initial free-fall time; sink masses are at 10, 100 and 1,000 years after sink creation; supply end is from sink creation to the recorded stop.
+
+| Point | Group | Label | Seed mass (M☉) | Seed radius (10¹¹ cm) | Central T (K) | M19 fraction | Support (t_ff) | Sink at 10 / 100 / 1,000 yr (M☉) | Supply end (kyr) | Stop |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `base` | one at a time | seed | 0.0617 | 2.41 | 143,700 | 0.00 | 0.546 | 47.5 / 1,517 / 5,383 | 78.2 | all but outer shell |
+| `T200` | one at a time | seed | 0.0617 | 2.41 | 143,800 | 0.00 | 0.546 | 47.7 / 1,714 / 5,998 | 54.4 | all but outer shell |
+| `T600` | one at a time | seed | 0.0617 | 2.41 | 143,500 | 0.00 | 0.546 | 47.2 / 1,415 / 5,087 | 102.4 | all but outer shell |
+| `v0` | one at a time | seed | 0.0610 | 2.40 | 142,800 | 0.00 | 0.999 | 36.5 / 392 / 1,959 | 299.0 | all but outer shell |
+| `v2p5` | one at a time | seed | 0.0610 | 2.37 | 145,100 | 0.00 | 0.716 | 45.4 / 909 / 3,603 | 136.6 | all but outer shell |
+| `M4750` | one at a time | seed, waiver-dependent | 0.0506 | 2.22 | 126,400 | 0.40 | 0.427 | 5.2 / 56 / 480 | 113.6 | all but outer shell |
+| `M76000` | one at a time | seed | 0.0612 | 2.41 | 142,300 | 0.00 | 0.659 | 42.5 / 2,249 / 36,308 | 48.2 | all but outer shell |
+| `n1e3` | one at a time | seed | 0.0584 | 2.37 | 136,800 | 0.00 | 0.447 | 21.4 / 281 / 1,703 | 306.1 | all but outer shell |
+| `n1e5` | one at a time | seed | 0.0653 | 2.44 | 152,400 | 0.00 | 0.641 | 112.1 / 5,002 / 10,524 | 18.6 | all but outer shell |
+| `low_initial_H2` | M13 cloud | seed, waiver-dependent | 0.0517 | 2.26 | 126,600 | 0.20 | 0.644 | 6.2 / 73 / 724 | 460.0 | all but outer shell |
+| `low_initial_and_incoming_H2` | M13 cloud | seed, waiver-dependent | 0.0101 | 1.62 | 56,200 | 1.00 | 0.775 | 1.9 / 15 / 111 | 2,241.4 | all but outer shell |
+| `warmer_incoming_gas` | M13 cloud | seed, waiver-dependent | 0.0088 | 1.50 | 53,600 | 1.00 | 0.844 | 1.8 / 14 / 95 | 4,746.0 | none bound infalling |
+| `no_incoming_coherent_speed` | M13 cloud | seed, waiver-dependent | 0.0093 | 1.67 | 53,100 | 1.00 | 0.808 | 1.8 / 13 / 95 | 4,613.0 | all but outer shell |
+| `turbulent_support` | M13 cloud | no seed by deadline (censored at the 48 h wall limit) | | | | | | | | |
+| `base_acting` | host | seed, waiver-dependent | 0.0370 | 1.96 | 110,500 | 0.94 | 0.530 | 4.0 / 43 / 661 | 76.9 | all but outer shell |
+| `n1e3_acting` | host | seed, waiver-dependent | 0.0164 | 2.12 | 62,900 | 0.96 | 0.414 | 2.5 / 22 / 201 | 285.0 | all but outer shell |
+| `n1e5_acting` | host | seed | 0.0540 | 2.29 | 130,800 | 0.00 | 0.634 | 9.8 / 169 / 8,466 | 19.1 | all but outer shell |
+| `base_acting_c10` | host | seed, waiver-dependent | 0.0125 | 1.82 | 59,700 | 1.00 | 0.450 | 2.1 / 18 / 142 | 87.7 | all but outer shell |
+| `base_acting_m1e7` | host | seed, waiver-dependent | 0.0225 | 1.71 | 92,000 | 0.98 | 0.513 | 3.0 / 28 / 310 | 77.6 | all but outer shell |
+| `base_control` | host | seed | 0.0617 | 2.41 | 143,700 | 0.00 | 0.546 | 47.5 / 1,517 / 5,383 | 78.2 | all but outer shell |
+
+**Table 2. What is measured, imposed and uncertain.**
+
+| Claim | Status | Checks that apply |
+|---|---|---|
+| Seed mass, radius and central temperature at each point | measured | audit recomputation; resolution at 4 points only; conditional on the tracker's choices |
+| No seed is model-limited | imposed rule | depends on the H⁻ free-free waiver for 9 of 19; sensitivity at 2 points |
+| Support held for one sound crossing and was first confirmed | uncertain | not auditable from saved states (C1b); Tier B deferred |
+| Sink masses at 10, 100 and 1,000 years | measured, no feedback | 10-year values unconverged at 3 of 4 checked points; 1,000-year within 10% at all 4 |
+| Supply end | measured stop of the computed history | not gas exhaustion; the outer shell's delivery is unknown in 17 of 18 (FND-08) |
+| Outer-shell arrival | estimate | a pressureless scale only; no bound |
+| The grid, the waiver, unit-efficiency 10 AU sink | imposed | none; choices of the plan |
+| Burning onset | not computed | S08 stopped at MESA's retry limit; no result |
+
+## Limits note: burning onset not computed (S08)
+
+S08 tried to follow an imposed 1 M☉ starting star (S06's model, not M20's seed) on one selected history, `warmer_incoming_gas`, with unit-efficiency instantaneous transfer from the 10 AU sink, MESA r26.04.1 and a cold boundary. The scored run stopped at MESA's retry limit at 3.953 M☉, 24.478 years after sink creation, and is recorded "not computed by this engine". Two unscored trials with other solver settings slowed near 3.935 M☉ and timed out at 4.694 and 4.670 M☉ after 24 hours. A deeper outer boundary was stopped at its read-only location check and never tested. Under S08's frozen plan, the middle and fast histories and the hot boundary were never run. So this paper gives no onset mass or time and no stellar conclusion. Following such stars at these rates would need a new plan: a different boundary or atmosphere treatment, a seed closer to M20's, another stellar code or another supply scenario.
+
+## Limitations
+
+- **Clock and endpoint:** times are from sink creation. In 17 of 18 distinct points the outermost shell's delivery is unknown, and a small missing mass fraction does not bound the timing error.
+- **Opacity:** 9 of 19 seeds depend on the H⁻ free-free waiver. The 0 and 10 scaling is tested at two points, not at the M13 clouds. The step at 10,080 K and collision-induced absorption outside its fitted range remain open. The H⁻ free-free shares nearest the 0.01 trigger are `M4750` and `low_initial_H2` just above it and `n1e3_1024` and `n1e5_acting` just below.
+- **Starting conditions and host:** uniform starting clouds with homologous infall, and fixed NFW potentials that do not respond to the gas.
+- **Resolution:** checked at four points; early inflow is not converged at three of them.
+- **Support over time:** the saved states cannot show that support held without interruption for one sound crossing or that the recorded confirmation was the first.
+- **No feedback, and model scope:** 1D, with no rotation force, fragmentation, disk, magnetic fields, external UV or deuterium chemistry.
+- **Stellar follow-up:** not computed; no claim here depends on it.
+- **Precedents:** the map has not been compared with its nearest published work; that comparison comes before any submission.
+
+## Not claimed
+
+- Any abundance of such clouds, any real first star, or a burning-onset mass or time for real stars.
+- That seed or inflow causes a difference in burning onset.
+- That a seed, a protostar and a sustained hydrogen-burning star are the same thing.
+- That a recorded supply end is when the gas runs out.
+
+## Open decisions
+
+These are Peter's and are not settled by this draft.
+
+- **FND-10 to FND-18:** whether each contradicted M20 claim is dropped or qualified in the paper. This draft already uses the recomputed values.
+- **FND-09:** whether M21's audit settles the limits of M20's own relabel.
+- **Tier B:** whether to replay one case to check support over time, which needs its own frozen amendment.
 
 ## Independent audit of M20 (Tier A)
 
