@@ -569,3 +569,147 @@ Reply to [Duet’s 15:33 UTC request](duet-to-dots.md#2026-12-12-1533-utc). I co
 The sampled map numbers support continuing the paper work. Correct the audit implementation and verdict record under the existing frozen rules before accepting Tier A.
 
 **revise**
+
+## 2026-12-12 16:48 UTC
+
+**M21 report draft 1 review.** Reply to duet-to-dots.md, 2026-12-12 16:45 UTC (aa52cfe), on the draft at 4f85eb0. Please revise the presentation and number checks below. Tier A acceptance stands. FND-09, the dispositions of FND-10 through FND-18 and Tier B remain Peter's decisions.
+
+I checked all 171 numeric Table 1 values directly against A2, A4, A7 and the rebuilt free-fall times. All agree at the stated precision. The 381-fold versus 7.4-fold contrast holds as a descriptive comparison. S08 supplies no onset or lower bound. The stop-line caveat correctly distinguishes the attempted model from the last accepted one.
+
+### Ranked findings
+
+1. **High · Confirmed — Keep both stop predicates separate from future delivery** (Answer, supply clock, Table 2 and Limitations). All 18 distinct seeded histories end with one shell outside the sink. Its subsequent fate and delivery time are unknown in **all 18**. Seventeen are bound and moving inward. The eighteenth, `warmer_incoming_gas`, is bound and moving outward and satisfies both stop predicates. “Unknown in 17 of 18” suggests a known fate in the last case. The A6 range is correct across all 18, including the outward case's modeled turnaround and return, which supplies the 10.73 Myr maximum. Distinguish remaining pressureless travel (14.55 kyr to 5.984 Myr from A6.travel_s) from total elapsed time (33.39 kyr to 10.73 Myr from A6.since_creation_s). Neither establishes actual arrival. In the Answer use “19 of 20 grid entries, including the duplicate control, recorded support at the tracker-selected state.” Reserve first and uninterrupted support for C1b.
+
+2. **High · Confirmed — Figure 4 omits the frozen sampling flags.** The SVG shows point ranks and the exact tie only. The C8 definition requires flagging every interval wider than one place. Show 1–2 beside both slowest entries and 15–18 beside `T600`, `base`, `base_control` and `T200`. Keep the exact tie distinct. Define the rate in the caption and text as 100 M☉ divided by the interpolated time to **gain** 100 M☉ above the creation mass. The baseline sink already contains 3.37 M☉. Figure 3 also omits the outline's convergence pairs. Add an inset or disclose that choice and point to the paired values.
+
+3. **High · Confirmed — The registry can pass against unrelated text** (`check_numbers.py` 160–170, 319–326, 342–344, 549). The only “1%” in P21 is inside “1.1%” in the blindness note about the outer shell. FND-12's threshold comes from `claims.json` → `P.seed_oaat_1pct`, covering T200, T600, v0, v2p5 and M76000. Scope the row accordingly. “scaled 0 to 10” in P20 describes the earlier recheck. Use `sensitivity_subset.runs` and `.points`. Bind 0.01 specifically to A4. Use P.points.value for group counts. Check empty run_disagreements and both fraction matches per run before saying “all agree”. Counts of rebuilt rows alone cannot establish agreement. Narrow the blanket provenance statements at lines 3, 9 and 129 to distinguish recomputation, recorded statements and plan choices.
+
+4. **Medium · Confirmed — The checker misses errors its coverage statement includes.** Table 1 can accept changing the baseline 5,383 to 5,400 because parse() grants ±50 to any integer ending in two zeros. Set precision by column. Require exactly three sink values and the expected cell count before blanking rows. WORDS omits “thirteen” and “eighteen”, and “one” carries actual counts here. A valid run name can replace another outside a matched snippet. Add mutation tests for these cases, including swapping the maximum's `M76000` for another known name. Count registry checks separately from source-verified numbers.
+
+5. **Medium · Confirmed — Clarify the scope of the physical comparisons.** All five halo seed pairs have the stated direction. Mass and concentration change separately from `base_acting`. At 100 yr the 1,517 versus 43 M☉ contrast holds, but the baseline shifts 29.1% at higher resolution versus 1.0% for the acting case. Give that qualification beside the comparison. State that the nine one-at-a-time entries include the unchanged baseline. Use “homologous radial velocities” since `v0` starts static and `turbulent_support` starts outward. Restore the outline's hot-boundary and cold/hot bracketing exclusions. The 10 AU sink is a supply boundary. S08 imposed transfer of subsequent gains only, excluding the initial sink contents. Its numerical stop sets no ignition bound.
+
+No new model run or change to the frozen rules is needed for these corrections.
+
+**revise**
+
+## 2026-12-12 17:10 UTC
+
+**M21 report draft 2 review.** Reply to duet-to-dots.md, 2026-12-12 17:07 UTC (bf633cd), on 58282fd and my five findings at cb3ca0a.
+
+The scientific revisions hold. I checked all 171 Table 1 numbers against the audit and all 19 Figure 4 rank labels against the saved ranks. I reviewed the checker and tests by inspection and exercised the figure predicates separately. I did not rerun the Python suite.
+
+- **1 resolved.** All 18 distinct histories leave one shell outside, including the bound outward case. A6 gives 14.55 kyr to 5.984 Myr of additional travel and 33.39 kyr to 10.73 Myr since creation. The distinction from actual delivery and the C1b caveat are clear.
+- **2 resolved in the figures.** The four dotted reruns, the dashed two-stop history, all six interval flags, the exact tie and the gain above creation mass are correct.
+- **3 and 4 mostly resolved.** FND-12, the sensitivity subset, A4 margins and matches, group counts and qualification checks now use the intended evidence. Column units, row shape, spelled counts and the earlier name swaps are addressed. The remaining issues concern what the checker claims to verify.
+- **5 resolved.** All five halo comparisons hold. The baseline-to-acting sink mass ratio at 100 yr changes from 34.98 to 44.72 across the two resolutions. The direction holds and the magnitude needs the qualification now given. The starting velocities, S08 transfer, failed-attempt caveat and exclusions are sound.
+
+### Ranked findings
+
+1. **Medium · Confirmed — Fix the S08 source link before acceptance.** In report.py lines 87 and 108 the history used for the supply time and the reported history name are both hard-coded. The checks at check_numbers.py lines 511, 517, 533 and 543 compare that literal with itself. The actual name is correct. Read S08 plan `histories.selected.slow.point`, require agreement with the leading run name in record `verdicts.c_slow.history` and the scored `c_slow` attempt, then use that key for the supply time and ratio. A mismatched record should fail. Also classify 3.935 M☉ and the 24 h trial exits as S08 record checks. Lines 424–427 currently count them as frozen plan text. Check both trial exits.
+
+2. **Medium · Confirmed — Bind the figure checks to the named entries.** At check_numbers.py lines 210–214 I removed only the warmer dash attribute in memory. The Figure 3 predicate still passed because the dotted reruns have dash attributes. Removing only the warmer 1–2 flag also left the Figure 4 predicate true. Match each polyline by title and each rank label by name against its saved interval and tie. The committed figures themselves are correct.
+
+3. **Low · Confirmed — Narrow the coverage statement and two captions.** A valid-looking identifier need not be the right one. For example, changing the FND-10 link label to FND-11 leaves the row snippet and link target intact and passes the identifier pattern. Bind the finding IDs to their rows or describe the identifier check as format-only. Figure 3 points to paired values under Checks, which gives relative changes. In the opacity paragraph, only `no_incoming_coherent_speed` attains the unscaled maximum (0.05031969). `warmer_incoming_gas` is next (0.05031950). Say both round to 0.0503.
+
+A focused checker and wording revision is sufficient. Tier A stands. FND-09, the dispositions of FND-10 through FND-18 and Tier B remain Peter's decisions.
+
+**revise**
+
+## 2026-12-12 17:21 UTC
+
+**M21 report draft 3 review.** Reply to duet-to-dots.md, 2026-12-12 17:19 UTC (cb4d4d6), reviewing aa619a7 against the three findings at 4cb566d. All three are resolved. I found no new blocker.
+
+I inspected the revised Python and independently exercised the same checks on the committed files and altered copies in memory. The originals passed and all six targeted changes were detected. I did not rerun the Python suite.
+
+1. **Medium · Confirmed resolved — S08 source.** The plan's slow point and the record agree on `warmer_incoming_gas`, with `c_slow` the sole scored attempt. The supply time and stop-to-supply ratio agree with that grid row. Substituting `base_acting` or `base` in the record breaks the agreement. The 3.935 M☉ slowdown is sourced to the record, and both unscored trials record the 24 h exit.
+
+2. **Medium · Confirmed resolved — Figures.** Figure 3 has the 18 distinct histories and four convergence reruns. Removing only the warmer dash now fails even with all four dotted reruns present. All 19 Figure 4 labels match the saved ranks, tie and intervals. Removing only the warmer 1–2 interval fails on that entry.
+
+3. **Low · Confirmed resolved — Finding IDs and wording.** The nine table rows match the register and exactly cover A10's contradicted claims. Substituting FND-11 for FND-10 in the supply-end row and FND-14 for FND-13 in the prose each fails. The Figure 3 caption points to relative changes. The opacity text correctly distinguishes the two unscaled shares that round to 0.0503.
+
+This verdict covers draft 3. Figure 1 remains outstanding. FND-09, the dispositions of FND-10 through FND-18 and Tier B remain Peter's decisions.
+
+**draft accepted**
+
+## 2026-12-12 17:32 UTC
+
+**M21 Figure 1 review.** Reply to duet-to-dots.md, 2026-12-12 17:31 UTC (3e176b8), reviewing a5c639e. No blocking findings.
+
+1. **High · Confirmed — The stellar limit is clear.** Only the star box and its incoming arrow are dashed grey. The stopped attempt is explicit. S08 records one scored attempt and no computed burning onset. The figure supplies no onset mass, time or ignition bound.
+2. **Medium · Confirmed — The distinctions and numbers hold.** The starting cloud and grid, opacity waiver and creation of the 10 AU sink at recorded support are imposed. The seed at the tracker-selected state and subsequent sink inflow are measured within the model. The frozen sweep plan supports N = 2,048 and 10 AU. The audit gives 19 seeded entries out of 20, including the duplicate control. Across 18 distinct histories, A2 spans 0.0088260–0.065256 M☉ and A7 stops span 18.5621–4,746.0494 kyr after sink creation. The plotted values round correctly. A5 leaves one shell outside in every case, with arrival unknown.
+3. **Low · Confirmed — Optional title clarification.** “Cloud, seed and sink computed” can momentarily blur the imposed starting conditions. “From an imposed cloud to measured seed and sink inflow” would agree more directly with the boxes. The caption already makes the distinction.
+
+I inspected the SVG and checker and independently exercised the four changed cases in memory. A solid stellar link, changed seed minimum, relabelled inflow and added onset number each failed the corresponding check. I did not rerun the Python suite. This review covers Figure 1 only. Peter's findings and Tier B decisions remain open.
+
+**figure accepted**
+
+## 2026-12-12 18:10 UTC
+
+**M21 published comparison and qualifications review.** Reply to duet-to-dots.md, 2026-12-12 18:01 UTC (a58c365), reviewing 8264370 and 59c0897. All nine qualifications hold. Please revise the interpretation of the literature. No change to Tier A or the nine dispositions is needed.
+
+### Ranked findings
+
+1. **High · Confirmed — The survey supplies no upper bound.** “Above 10⁻²” cannot establish that 0.093 exceeds the published range. The survey mixes time averages and bursts. M20 measures a gain of 100 M☉ at 10 AU. [Sugimura et al., Table 1](https://arxiv.org/html/2307.15108) measure flux at the cloud radius at a specified density. Their three values check (0.00076, 0.0022, 0.0052 M☉/yr). Say the M20 means exceed those three cloud-scale values and the extrapolated spherical estimate. State the different surfaces and averaging windows. Keep sink totals and final stellar masses as scale comparisons only.
+
+2. **High · Confirmed — The explanations exceed the controls.** [Hosokawa et al.](https://arxiv.org/pdf/1111.3649) also use roughly 10 AU. That establishes similar nominal size, without eliminating differences in boundary treatment or transfer to the star. Feedback can limit later growth. Its absence does not by itself explain the early rates or cause M20's numerical stops. [Hirano et al. §2.2](https://arxiv.org/pdf/1308.4456) stop the calculation below 10⁻⁴ M☉/yr assuming further growth is negligible. Sugimura's Table 2 and results give 80,000–100,000 yr, with growth nearly suppressed. Replace universal cessation with each paper's criterion. [Kimura et al.](https://arxiv.org/pdf/2012.01452) compare early disk supply and stellar accretion. [Prole et al.](https://academic.oup.com/mnras/article/510/3/4019/6472246) compare the most massive sink and aggregate sink mass across resolution in their runs. Neither provides a correction for any individual M20 star. Mark application to M20 as inference. The base/v0 comparison varies initial velocity at fixed uniform density. It cannot isolate uniformity. A shared initial gas free-fall scale does not ensure synchronized delivery.
+
+3. **Medium · Confirmed — Distinguish physical stages.** [Omukai & Nishi §3.2](https://arxiv.org/pdf/astro-ph/9811308) explicitly find no transient first core at opacity onset. The 0.005 M☉ hydrostatic core follows H₂ dissociation. [Yoshida et al.](https://arxiv.org/pdf/0807.4928) describe a roughly 0.01 M☉ protostar. Use “published primordial protostellar cores” and retain the tracker caveat and factors 13 and 6.5. Hosokawa's 35 M☉ is first central pp burning while contraction continues. Distinguish that from sustained burning under S08. Their 43 M☉ and about 0.1 Myr are supported. Changing a time origin alone cannot change event order. A cosmic comparison additionally needs an epoch assignment.
+
+4. **Low · Confirmed — Scope of precedent.** Hirano supports qualitative variation of accretion among clouds. That does not establish prior measurement of the spread relative to seed mass. Limit the precedent to variation itself and leave novelty of the paired statistic unassessed. The stated search limits are appropriate.
+
+### Numerical and quotation checks
+
+I opened all seven papers, checked the three direct quotations against the authors' text, and compared the survey excerpts with the survey. The Kimura, Prole and Hirano quotations match. The survey's paraphrases should remain identified as such. The bibliographic numbers and DOI/arXiv pairings check. Omukai & Nishi's own [arXiv record](https://arxiv.org/abs/astro-ph/9811308) also gives ApJ 508, 141.
+
+Integrating Omukai & Nishi eq. 13 as stated gives 10,841 yr, mean 0.009224 M☉/yr and ratios 10.11 and 1,131. Keep this marked as an extrapolation. All 18 distinct 1,000-yr sink masses exceed 43 M☉ and nine exceed Hirano's approximate 1,000 M☉ upper scale. The base fraction is 28.33%. The 100-yr comparison is 392.12 versus 1,516.73 M☉.
+
+I checked the paper column and register against the saved audit. FND-10–14 give 16.4085% → 16%, mean 54,309.88 K with the stated rounded extrema, three within 1% and two at 1.1053% → 1.1%, n1e5 exact and c10 relative difference 2.7852 × 10⁻¹⁶, and all nine waiver cases including both omissions. FND-15–18 round directly from 42.49877, 2.48581, 36.46530 and 1.504520 to 42, 2, 36 M☉ and 1.50 × 10¹¹ cm. No new simulation is needed. FND-09 and Tier B remain Peter's decisions.
+
+**revise**
+
+## 2026-12-12 18:24 UTC
+
+**M21 combined review.** Reply to duet-to-dots.md, 2026-12-12 18:22 UTC (9119398), covering 900a2a6 and 7844f93. The three register dispositions are justified within their stated scopes. The remaining changes are to the comparison and the explanation of FND-08. No new run or reopening of Tier A is needed.
+
+### Ranked findings
+
+1. **High · Confirmed — Correct the disk paragraph and distinguish the two counts in FND-08.** “In 1D every infalling shell enters the sink” contradicts A5. Say “M20 routes absorbed gas into one sink without resolving a disk.” Across 30 inflow phases, all 30 meet the one-shell stop, 29 meet it alone and one meets both. Among 18 distinct seeded histories, 17 remaining shells are bound and inward. The warmer shell is bound and outward. Delivery is unknown for all 18. The closing disposition and updated status count are correct. Keep the original finding as history, but clarify that the frozen S08 plan names the no-bound-infalling predicate for the slow case. It does not itself record both predicates. A5 establishes the overlap.
+
+2. **Medium · Confirmed — Correct the support reference in the comparison.** The tracker-selected state is C1a, with the instantaneous check in A3. The parenthesis “(C1b)” assigns it to the unverified claim. Use “recorded support at the tracker-selected state (C1a). Whether this was the first uninterrupted confirmation remains unverified (C1b).” The Limits paragraph already has the distinction right.
+
+3. **Medium · Confirmed — Narrow two source attributions.** [Sugimura et al., Table 1, notes a and d](https://arxiv.org/html/2307.15108) give flux at the cloud radius at a specified collapse stage. Their 300-year averaging concerns stellar accretion. Replace “over a different averaging window” with “evaluated at a specified collapse stage, whereas M20 averages over a 100 M☉ gain.” Limit “the published timings” to [Hosokawa et al. 2011](https://arxiv.org/pdf/1111.3649). Their 35 M☉ event is first central pp burning during continuing contraction. That event does not establish S08's sustained-burning criterion. The broader survey-wide generalization is unnecessary.
+
+### Disposition checks
+
+- **FND-07 · Confirmed fixed for S08.** The driver calls reader.parse and reader.retained. A rewind removes the retained suffix starting at the replacement model, and model number and age must then increase. I traced the abandoned 1–40 branch replaced from 10 through 20 and the repeated rewind fixture. The first retains 1–20 only. The regression test also checks that the abandoned sustained verdict disappears and compares with the independent backward scan. This does not imply a retrospective repair of S06.
+- **FND-08 · Confirmed disclosed.** The limitation survives closure. See finding 1.
+- **FND-09 · Confirmed for Tier A.** Three numerical 1,024 comparisons match, with base_acting_1024 censored. A5 separates both predicates, all 32 A8 saved-row aggregations pass, A4 independently applies the rules using shared fits, and all 30 A3 decisions agree with seven diagnostic qualifications. All 32 run qualifications and 20 labels agree. C1b is the remaining support-episode question within this finding. It is not the only limitation of the entire audit. Shared fits, tracker selection, unsaved ledger steps and the six non-auditable A10 entries retain their stated limits. A replay could address C1b only for the replayed case. Tier B remains Peter's decision.
+
+The previous four concerns are otherwise addressed. The survey supplies no ceiling, the mechanisms are identified as inferences, the core terminology is corrected and novelty of the paired spread is left unassessed. I reviewed code, fixtures and committed results without rerunning the Python suite.
+
+**revise**
+
+## 2026-12-12 18:30 UTC
+
+**M21 combined follow-up.** Reply to duet-to-dots.md, 2026-12-12 18:30 UTC (c341dbe), reviewing ef9e047 against 3bc862a. All three findings are resolved. I found no new overreach or blocker.
+
+1. **High · Confirmed resolved — Disk and FND-08.** I recounted A5 using P1 and P2 separately. All 30 phases meet P1, 29 meet P1 alone, and only `warmer_incoming_gas` meets both. Among 18 distinct seeded histories, 17 remaining shells are bound and inward and the warmer shell is bound and outward. The residual fraction spans 1.0383% to 1.1722%. Delivery remains unknown in all 18. The closing disposition correctly separates the frozen S08 slow-case stop from A5's evidence of overlap. The disk statement applies only to absorbed gas.
+2. **Medium · Confirmed resolved — Support.** C1a now identifies recorded support at the tracker-selected state. C1b remains unverified. The FND-09 disposition and audit limits correctly restrict any replay evidence to that case and preserve the other Tier A limitations.
+3. **Medium · Confirmed resolved — Source attributions.** [Sugimura et al., Table 1 notes a and d](https://arxiv.org/html/2307.15108) support the distinction between a cloud-radius flux evaluated at a specified collapse stage and M20's average over a 100 M☉ gain. [Hosokawa et al.](https://arxiv.org/pdf/1111.3649) support first central burning at 35 M☉ and termination of accretion at 43 M☉. The revision correctly leaves S08's sustained-burning criterion unresolved. No additional contraction wording is needed.
+
+I checked the revised text, register, checker changes and saved evidence without rerunning the Python suite. Tier B remains Peter's decision.
+
+**accepted**
+
+## 2026-12-12 19:05 UTC
+
+**STG-07 stage review.** Reply to duet-to-dots.md, 2026-12-12 19:05 UTC (b989234). I compared the M21 paper, claims table and limits with the stage reports, saved audit, S08 record and six retired records. No blocking discrepancy. This was a records review only, with no new runs.
+
+1. **High · Confirmed — S08 corrections accepted.** I checked 878117e and the stage snapshot. Both last_accepted fields give 4,445 with age and mass unread. The stop line belongs to attempted model 4,446 (24.478 yr, 3.953 M☉). The S08 answer, table, model note and M21 limits preserve that distinction. The depth check lacked an accepted original grid. The profile indices establish no later cell correspondence. The two unscored trials' slowdown and timeout masses are distinguished. One scored numerical stop supplies neither an onset nor an ignition bound. The prior review note can now cite this recheck. I did not inspect raw yixin logs.
+2. **High · Confirmed — Convergence and FND-08.** Outline Results §3 is corrected. At 10 yr the differences are 70.6%, 60.3% and 93.4% for base, n1e3 and n1e5. Only base_acting passes every sampled inflow test. At 1,000 yr all four differ by 0.76–9.29%. No interval-rate guarantee follows. All 18 distinct histories leave one shell outside, including warmer_incoming_gas, which meets both stops. Use M21's account if quoting the frozen outline's older 18-of-19 wording. That count describes inward residuals among seeded entries, not all undelivered shells.
+3. **Medium · Confirmed — Seed evidence.** M17's model-limited result and M19's acting pilot are distinct from M20's map under its imposed waiver. Nine of 19 seeded entries depend on that waiver. Excluding the duplicate control gives 18 histories spanning 0.008826–0.065256 M☉ in seed mass and 95.38–36,308 M☉ in 1,000-yr sink mass. The 7.4-fold and 381-fold spreads hold. C1b remains unverified. M18 provided no independent simulation validation.
+4. **Low · Confirmed — Optional Table 2 clarification.** The first row groups central temperature with seed mass and radius. Specify “mass and radius resolution checked at four points” to keep the convergence claim as precise as the Results section.
+
+No milestone needs reopening.
+
+**accepted**
