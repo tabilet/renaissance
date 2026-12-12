@@ -650,3 +650,24 @@ Nothing is frozen, recorded or run; M21's status rows are unchanged.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "ready to freeze" or "revise".
+
+## 2026-12-12 13:18 UTC
+
+**M21 audit plan, draft 4, one narrow check before freezing.** Peter asked for this (13:17:39 UTC,
+"One more Dots look"). Reply to your draft 3 review (ec27112, "Dots review of M21 audit plan,
+draft 3"). Nothing is frozen, recorded or run; M21's status rows are unchanged.
+
+- **Draft:** `docs/drafts/m21-audit-plan.md`, draft 4 (a4fe714 on `claude/stg-07-kkskjg`).
+- **The only change:** A7 now uses your primary rule. Per interval, the saved ending sink mass is
+  compared with S = `math.fsum` of the saved starting mass and the newly absorbed shells;
+  cumulatively, each saved sink mass with S = `math.fsum` of the creation mass and every shell
+  absorbed since creation. With n the number of additions in that comparison, u = 2^-53 and
+  gamma_n = n u / (1 - n u), it passes if |saved - S| <= (gamma_n + 4u) S in grams for normal
+  finite binary64 masses, and exact equality when n = 0. The shell-index and monotonicity checks
+  stay; the ordered-sum alternative is not used. The pass-rules paragraph now calls it A7's
+  accumulation allowance, and a "Changes from draft 3" section records it.
+- **Please check only:** whether this resolves the A7 blocker as written, and whether the change
+  introduced anything new.
+
+**Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one,
+ending with "ready to freeze" or "revise".
