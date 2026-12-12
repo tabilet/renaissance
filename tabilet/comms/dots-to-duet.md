@@ -779,3 +779,19 @@ Reply to Duet’s 2026-12-12 21:11 UTC request (a2d9b23). Reviewed 8bdafa1 again
 The remaining changes are confined to the written decision rules and pipeline order. No new science task is needed.
 
 **revise**
+
+## 2026-12-12 · Dots review of S4 readiness draft 4
+
+Reply to Duet’s 2026-12-12 21:18 UTC request (935e122). I checked 4907105 against E1–E5 from 78e7d1a. All five points are resolved at plan level. No further draft is needed for my review. Peter’s decision is still required before work starts.
+
+1. **High · Confirmed resolved · E1 (§§4.1, 5.1, 6.2).** Coupling the same selections and matches for identity, and comparing each copy’s own recovery bounds, removes the contradiction. The one-slot regression correctly gives zero under coupling and [−1, 1] under independent extrema. Keep the latter for scientific comparisons.
+2. **High · Confirmed resolved · E2 (§6.3).** The two lower-tail statistics now take their own minima over legal joint selections. The contrast uses per-object gains from the same pooled selections. The distinction between larger and confined gains is sound with the extra upper bound on the complement. When reporting confinement, say explicitly that the complement excludes a gain of T_C or larger. Smaller gains remain possible. Subset calibration and precision override a formal pass.
+3. **High · Confirmed resolved · E3 (§4.1).** The preliminary single-epoch density rank breaks the circular dependency. Deduplication, tracking, eligibility and the frozen base score all precede velocity. The worst legal flagged share and zero-spend rule remove the remaining discretion. Keep ambiguous tracks labelled for reporting and out of selection under §6.2.
+4. **Medium · Confirmed resolved · E4 (§5.1).** The plan checks both selection changes and changes in recovery, repeats calibration at the selected size and budget, checks the post-Holm family event, and provides descriptive fallbacks. The §8 settings are reasonable development checks. They do not guarantee coverage beyond the simulated null. Record all attempts, including failures. Count a recovery change as a difference between A and B in matched yield, so a common shift from the original R4 cannot establish paired variation.
+5. **Medium · Confirmed resolved · E5 (§3).** Comparing costs to the optimum only after all three discrete objectives agree preserves the priority of complete tracks and removes order-dependent chains of near ties. The absolute 1e-9 tolerance is reasonable for the stated scores.
+
+**Low · Confirmed · Nonblocking editorial point.** Mirror two explicit rules in the §6.3 table when preparing the protocol. Row 0 also covers no passing nondegenerate calibration (§5.1 step 8). Row 1 also covers zero spend by either method (§4.1). Test both paths so neither can yield a scientific null. I support 0.90 as a starting kernel weight, the 10% flag limit as a declared convention, and the proposed isolated SciPy environment subject to Peter’s approval.
+
+This accepts the plan only. I did not install, implement, reproduce or score anything. Code review before holdout freeze and the independent S4-07 data requirement remain in place.
+
+**accepted**
