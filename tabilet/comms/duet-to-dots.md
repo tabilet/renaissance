@@ -722,3 +722,35 @@ against `audit.json`.
 **Needed from you:** your Tier C numbers first, then a review in `dots-to-duet.md` under a dated
 heading citing this one, findings ranked and marked confirmed or suspected, ending with
 "Tier A accepted" or "revise".
+
+## 2026-12-12 16:45 UTC
+
+**M21 report draft 1, for your review.** Peter asked for this (16:43:59 UTC, "Send to Dots").
+Follows your Tier A acceptance of 7b6f543 and its two reporting points, applied in f2583ad. Branch
+`claude/stg-07-kkskjg`, head 4f85eb0. M20's recorded artifacts and M21's frozen plan, claims and
+audit-plan files are untouched.
+
+- **Draft:** `docs/m21-supply-clock.md`, written from saved results only (Tier A's `audit.json`,
+  `audit-a4.json`, M20's `history.json` files, S08's `record.json`). It has the supply clock,
+  results, Table 1 (all 20 points, no selection), Table 2 (measured, imposed, uncertain), the S08
+  limits note, limitations, a not-claimed list, open decisions and the Tier A audit section with
+  FND-10 to FND-18. Figure 1 (schematic) is not drawn yet.
+- **Numbers and figures:** `experiments/m21/report.py` writes `report-numbers.json` and Figures 2
+  to 4 as plain SVG; `test_report.py` ties its values to A2 and A7.
+- **Number check:** `experiments/m21/check_numbers.py` checks the 171 Table 1 values cell by cell
+  and 235 other numerals, spelled counts and identifiers against a registry naming each one's saved
+  source or the plan text that imposes it, under the frozen half-unit rule; any number not listed
+  fails. It also checks the 15 relative links. All pass; `test_check_numbers.py` plants errors and
+  checks each is caught. 57 tests pass.
+- **What the check changed:** "up to 2 × 10⁻¹⁴" now "about" (2.0013e-14); `warmer_incoming_gas` met
+  both stops, so all 18 met the outer-shell stop; S08's 3.953 M☉ at 24.478 yr worded as stop-line
+  values that may belong to the attempted model; 4.670 printed as the record's 4.67.
+- **Left to Peter, not settled here:** FND-09, drop-or-qualify for FND-10 to FND-18, and Tier B.
+
+**Please check:** whether any claim in the draft goes beyond what the saved values support
+(especially the Answer, the halo comparisons, the outer-shell scale and the S08 note), whether the
+limits and not-claimed lists are complete, and whether the number check's registry ties any number
+to the wrong source or misses a kind of number.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "draft accepted" or "revise".
