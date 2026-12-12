@@ -47,14 +47,19 @@ quantity it touches has been computed.
   [`fig3-inflow-histories.svg`](fig3-inflow-histories.svg), [`fig4-rate-ranks.svg`](fig4-rate-ranks.svg));
   no plotting library is installed in the cloud. Run: `python3 -m experiments.m21.report`.
   [`test_report.py`](test_report.py) checks it against the audit and that the saved numbers are
-  current. The report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md), draft 1.
+  current. The report is [`docs/m21-supply-clock.md`](../../docs/m21-supply-clock.md), draft 2.
 - [`check_numbers.py`](check_numbers.py): the script check of every number in the report draft,
-  and its link check. Table 1 is parsed cell by cell against `report-numbers.json`; every other
-  numeral, spelled count, identifier, code span, commit hash and date must sit in a registry entry
-  naming its saved source (or the plan text that imposes it), under the frozen half-unit rule;
-  an unlisted number fails. Run: `python3 -m experiments.m21.check_numbers`.
-  [`test_check_numbers.py`](test_check_numbers.py) plants wrong values, an unchecked number and a
-  broken link and checks that each is caught.
+  and its link check. Table 1 is parsed cell by cell against `report-numbers.json`, with each
+  column's format and rounding unit fixed, 11 cells per row and 3 sink values. Every other numeral,
+  spelled count from "one" to "twenty", identifier, code span (run or file name), commit hash and
+  date must sit in a registry entry that declares it and checks it against a saved result, the
+  frozen plan text that imposes it, or a stated definition, under the frozen half-unit rule (a
+  coarser unit only where the draft states it). Statements that are not single numbers, such as
+  directions, set equalities and what each figure draws, are checked as claims. An unlisted token
+  fails. Run: `python3 -m experiments.m21.check_numbers`.
+  [`test_check_numbers.py`](test_check_numbers.py) plants wrong values and counts, a value rounded
+  to the hundred, a missing sink value, an extra cell, swapped run names, unchecked numbers and
+  words, an unknown code span and a broken link, and checks that each is caught.
 
 Method notes recorded with the results: the A3 sound speed omits the internal heat capacity of
 H2 (M14's level table needs SciPy); a rigid-rotor diagnostic (k per molecule) is reported beside

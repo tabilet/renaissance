@@ -64,6 +64,10 @@ def numbers():
                 outer_arrival_estimate_kyr=(a6.get("since_creation_s") / YR / 1e3
                                             if a6.get("since_creation_s") is not None else None),
                 outer_arrival_outcome=a6.get("outcome"),
+                outer_travel_kyr=(a6.get("travel_s") / YR / 1e3
+                                  if a6.get("travel_s") is not None else None),
+                creation_msun=a7["creation_mass_check"]["saved"] / MSUN,
+                rate_time_yr=a["figure4"]["ranked"][p]["time_s"] / YR,
                 rate_100msun_per_yr=a["figure4"]["ranked"][p]["rate_msun_per_yr"],
                 rate_rank=a["figure4"]["ranked"][p]["display_rank"],
                 rate_rank_interval=a["figure4"]["ranked"][p]["rank_interval"])
@@ -94,6 +98,7 @@ def numbers():
                      for x in ("all but the outermost shell", "both", "no bound infalling shell")},
         waiver_dependent=sorted(p for p in distinct if s[p]["waiver_dependent"]),
         outer_arrival_estimate_kyr=rng([s[p]["outer_arrival_estimate_kyr"] for p in distinct]),
+        outer_travel_kyr=rng([s[p]["outer_travel_kyr"] for p in distinct]),
         outer_arrival_over_supply_end=rng([s[p]["outer_arrival_estimate_kyr"] / s[p]["supply_end_kyr"]
                                            for p in distinct]),
         rate_100msun_per_yr=rng([s[p]["rate_100msun_per_yr"] for p in distinct]),
@@ -192,13 +197,24 @@ def fig3(n):
         step = max(1, len(pts) // 200)
         pts = pts[::step] + [pts[-1]]
         d = " ".join(f"{X(t):.1f},{Y(mm):.1f}" for t, mm in pts)
-        dash = ' stroke-dasharray="5,3"' if r["stop"] != "all but the outermost shell" else ""
+        dash = ' stroke-dasharray="5,3"' if r["stop"] == "both" else ""
         width = "2.4" if p == "warmer_incoming_gas" else "1.1"
         out.append(f'<polyline points="{d}" fill="none" stroke="{COL[r["group"]]}" stroke-width="{width}"'
                    f'{dash}><title>{p}</title></polyline>')
+    for p in CONV:
+        with open(os.path.join(RUNS, p + "_3072", "history.json")) as f:
+            rows = json.load(f)["inflow"]
+        pts = [(q["t_since_sink"] / YR, q["sink_mass"] / MSUN) for q in rows
+               if q["t_since_sink"] / YR >= 1 and q["sink_mass"] / MSUN >= 0.1]
+        step = max(1, len(pts) // 200)
+        pts = pts[::step] + [pts[-1]]
+        d = " ".join(f"{X(t):.1f},{Y(mm):.1f}" for t, mm in pts)
+        out.append(f'<polyline points="{d}" fill="none" stroke="#000000" stroke-width="0.9" '
+                   f'stroke-dasharray="1.5,2"><title>{p}_3072</title></polyline>')
     out += _legend(["thick: warmer_incoming_gas (the history S08 attempted)",
-                    "dashed: stopped with no bound infalling shell left"])
-    return _svg("".join(out), "Figure 3. Sink mass against time since sink creation (18 distinct seeded points)")
+                    "dashed: met both stops (warmer_incoming_gas)",
+                    "dotted black: N = 3,072 reruns of base, base_acting, n1e3, n1e5"])
+    return _svg("".join(out), "Figure 3. Sink mass against time since sink creation (18 distinct seeded points and 4 convergence reruns)")
 
 
 def fig4(n):
@@ -207,12 +223,15 @@ def fig4(n):
     X, Y, out = _axes(-2, 2, 0, len(s) + 1, "mean rate over the first 100 Msun (Msun/yr)", "", ylog=False)
     out = [o for o in out if "rotate(-90)" not in o and 'text-anchor="end"' not in o]
     for i, (rate, p, r) in enumerate(s, start=1):
+        lo, hi = r["rate_rank_interval"]
+        flag = f"; {lo}-{hi}" if hi > lo else ""
         y = H - B - i * (H - T - B) / (len(s) + 1)
         out.append(f'<line x1="{X(10**-2):.1f}" y1="{y:.1f}" x2="{X(rate):.1f}" y2="{y:.1f}" '
                    f'stroke="{COL[r["group"]]}" stroke-width="5"/>'
-                   f'<text x="{X(rate)+4:.1f}" y="{y+4:.1f}">{p} ({r["rate_rank"]})</text>')
-    out += _legend(["rank in brackets; = marks the exact tie"], x0=W - R - 230, y0=H - B - 80)
-    return _svg("".join(out), "Figure 4. Mean inflow rate over the first 100 Msun, slowest first (19 entries)")
+                   f'<text x="{X(rate)+4:.1f}" y="{y+4:.1f}">{p} ({r["rate_rank"].replace(" (tie)", "")}{flag})</text>')
+    out += _legend(["(rank; = marks the tie;", "then any rank interval", "wider than one place)"],
+                   x0=W - R - 170, y0=H - B - 100)
+    return _svg("".join(out), "Figure 4. Mean inflow rate over the first 100 Msun gained, slowest first (19 entries)")
 
 
 def main():

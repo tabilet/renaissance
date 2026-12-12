@@ -1,28 +1,31 @@
 """Script check of every number in the M21 report draft, and a link check.
 
 Checks docs/m21-supply-clock.md against saved sources only: report-numbers.json (written by
-report.py), audit.json, audit-a4.json, M20's sweep plan and amendments, M21's frozen plan and
-S08's record and plan. Runs no model.
+report.py), audit.json, audit-a4.json, the figures report.py wrote, M20's sweep plan and
+amendments, M21's frozen plan and claims, and S08's record and plan. Runs no model.
 
     python3 -m experiments.m21.check_numbers
 
 How a printed number is checked (M21's frozen rounding rule): the recomputed value must lie
-within half a unit of the printed number's last digit. An integer ending in two or more zeros,
-such as 53,100 K, is read as rounded to that place (the draft states central temperatures to the
-nearest 100 K). A bound ("within 5.1%", "never exceeds 1.1 x 10^-7") is tested as the stated
-inequality. A count is tested for equality.
+within half a unit of the printed number's last digit. Where the draft states a coarser rounding
+(central temperatures to the nearest 100 K) the entry names that unit, and Table 1 sets the unit
+and format column by column. A bound ("within 5.1%", "never exceeds 1.1 x 10^-7") is tested as
+the stated inequality. A count is tested for equality.
 
-Coverage: every numeral in the draft, every spelled count from "two" upward, every identifier
-with a digit (FND-10, M4750, A7), every code span, every commit hash and every date must be
-accounted for. Table 1 is parsed cell by cell. Every other number must sit inside a registry
-entry below that names its source, or that marks it as imposed or definitional with the place it
-is fixed. A number in no entry, an entry whose text is no longer in the draft, or an entry whose
-declared numbers differ from the numbers in its text, fails. The word "one" is not checked,
-because the draft uses it mainly as a pronoun ("one at a time", "no one").
+Coverage: every numeral, every spelled count from "one" to "twenty" (the group name "one at a
+time" excepted), every identifier with a digit (FND-10, A7), every code span (run and file
+names), every commit hash and every date must be accounted for. Table 1 is parsed cell by cell.
+Everything else must sit inside a registry entry below that declares each of its tokens and how
+it is checked. A token in no entry, an entry whose text is no longer in the draft, or an entry
+whose declared tokens differ from those in its text, fails. Each check is one of:
+  source-verified: a value, count, bound or name checked against a saved result;
+  imposed: a value quoted from a frozen plan, checked to appear there in that form;
+  definitional: a year mark, a figure, table or draft number, or a phrase like "one grid".
+Statements that are not single numbers (directions, set equalities, what a figure draws) are
+listed as claims, and each must hold.
 """
 
 import json
-import math
 import os
 import re
 import subprocess
@@ -33,18 +36,25 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 DRAFT = os.path.join(ROOT, "docs", "m21-supply-clock.md")
 
 SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
-WORDS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-         "twelve", "fifteen", "twenty", "hundred", "thousand", "million"]
-WORD_VALUE = {w: v for w, v in zip(WORDS, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 100,
-                                            1000, 10**6])}
+WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+         "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+         "nineteen", "twenty"]
+WORD_VALUE = {w: i for i, w in enumerate(WORDS, start=1)}
 IDENT_OK = [r"FND-\d\d", r"M1[3-9]", r"M2[01]", r"S0[68]", r"A\d{1,2}", r"C1b", r"x(?:0|10)",
             r"r26\.04\.1", r"1D"]
 DATES_OK = {"2026-12-12"}
+GROUP_PHRASE = r"\bone[ -]at[ -]a[ -]time\b"
+FILES = {"check_numbers.py", "audit.py", "audit_opacity.py", "report-numbers.json"}
 
 
 def load(path):
     with open(os.path.join(ROOT, path)) as f:
         return json.load(f)
+
+
+def read(path):
+    with open(os.path.join(ROOT, path)) as f:
+        return f.read()
 
 
 # ---------------------------------------------------------------- number parsing and rules
@@ -53,26 +63,23 @@ NUM = (r"(?<![\w.])10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+"
        r"|(?<![\w.])[−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*×\s*10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)?")
 
 
-def parse(printed):
-    """Return (value, unit) of a printed number under the half-unit rule."""
+def parse(printed, unit=None):
+    """Return (value, unit) of a printed number: the unit of its last digit unless given."""
     t = printed.replace("−", "-").replace(",", "").replace(" ", "")
     exp = 0
     if "×10" in t:
         t, e = t.split("×10")
         exp = int(e.translate(SUP))
-    elif re.fullmatch(r"10[-0-9⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", t) and not t.isdigit():
+    elif not t.lstrip("-").replace(".", "").isdigit():
         return 10.0 ** int(t[2:].translate(SUP)), 0.0
-    if "." in t:
-        unit = 10.0 ** -len(t.split(".")[1])
-    else:
-        tz = len(t) - len(t.rstrip("0")) if t.strip("-0") else 0
-        unit = 10.0 ** tz if tz >= 2 else 1.0
+    if unit is None:
+        unit = 10.0 ** -len(t.split(".")[1]) if "." in t else 1.0
     return float(t) * 10.0 ** exp, unit * 10.0 ** exp
 
 
-def half_unit(printed, value):
-    v, unit = parse(printed)
-    return abs(value - v) <= unit / 2 * (1 + 1e-9) + 1e-300
+def half_unit(printed, value, unit=None):
+    v, u = parse(printed, unit)
+    return abs(value - v) <= u / 2 * (1 + 1e-9) + 1e-300
 
 
 def printed_value(printed):
@@ -91,103 +98,201 @@ def sources():
                P20=load("experiments/m20/sweep-plan.json"),
                AM20=load("experiments/m20/sweep-amendments.json"),
                P21=load("experiments/m21/plan.json"),
+               C21=load("experiments/m21/claims.json"),
                S8=load("experiments/s08/record.json"),
                S8P=load("experiments/s08/plan.json"))
-    src["text"] = {k: json.dumps(src[k], ensure_ascii=False) for k in ("P20", "P21", "S8", "S8P")}
+    src["text"] = {k: json.dumps(src[k], ensure_ascii=False) for k in ("P20", "C21", "S8", "S8P")}
+    src["fig3"] = read("experiments/m21/fig3-inflow-histories.svg")
+    src["fig4"] = read("experiments/m21/fig4-rate-ranks.svg")
     return src
 
 
 # ---------------------------------------------------------------- registry
 
 def registry(s):
-    """Each entry: (draft text, items). An item is one of
-    ("v", printed, value)        half-unit rule
-    ("e", printed, count)        equality
-    ("le", printed, values)      every value <= printed (the stated bound)
-    ("p", printed, key, text)    imposed: text must appear in source `key`'s saved file
-    ("f", printed, reason)       definitional (a label, a year mark, a draft or figure number)
-    """
+    """Return (entries, claims). An entry is (draft text, items); an item is one of
+    ("v", printed, value[, unit])  source-verified, half-unit rule
+    ("e", printed, count)          source-verified, equality (numerals and spelled counts)
+    ("le", printed, values)        source-verified bound: every value <= printed
+    ("t", token, holds)            source-verified name or count: `holds` states what the draft
+                                   says of it, checked against the saved result
+    ("p", printed, text, where)    imposed: `text` appears in frozen source `where`
+    ("f", printed, reason)         definitional
+    A kind ending in "+" is a further check on a token already declared in the same entry.
+    A claim is (statement, holds)."""
     S, G, A, A10, A4 = s["S"], s["G"], s["A"], s["A10"], s["A4"]
+    P20, S8 = s["P20"], s["S8"]
     seeded = [p for p in G if G[p].get("seed_msun") is not None]
     distinct = [p for p in seeded if p != "base_control"]
     sparse = ["low_initial_and_incoming_H2", "warmer_incoming_gas", "no_incoming_coherent_speed"]
-    P1 = [p for p in distinct if G[p]["stop"] == "all but the outermost shell"]
     waiver = S["waiver_dependent"]
     host_waiver = [p for p in waiver if G[p]["group"] == "host"]
     conv = S["convergence"]
+    convpts = P20["convergence_subset"]["points"]
+    senspts = P20["sensitivity_subset"]["points"]
     pct = lambda x: 100 * x
     hm = {r: A4[r]["m19_largest_share"]["hm_ff"]["share"] for r in A4}
+    trigger = {round(A4[r]["m19_largest_share"]["hm_ff"]["share"]
+                     - A4[r]["m19_largest_share"]["hm_ff"]["margin"], 12) for r in A4}
     unscaled = [r for r in A4 if A4[r]["hm_ff_scale"] == 1.0]
     cia_max = max(A4[r]["m19_largest_share"]["cia"]["share"] for r in A4)
-    a3_qual = [r for r, v in A["A3"].items() if not v["reproduction_passed"]]
-    amendments = sorted(x["number"] for x in s["P20"]["amendments"] + s["AM20"]["amendments"])
-    assert amendments == list(range(1, len(amendments) + 1)), amendments
+    a3_qual = sorted(r for r, v in A["A3"].items() if not v["reproduction_passed"])
+    a3_rotor = sorted(r for r in a3_qual if A["A3"][r]["h2_rotor_outside_tolerance"])
+    amendments = sorted(x["number"] for x in P20["amendments"] + s["AM20"]["amendments"])
     s8 = S["s08"]
-    trials = {t["run"].split()[0]: t for t in s["S8"]["attempts"]}
+    attempts = S8["attempts"]
+    scored = [t for t in attempts if t["scored"]]
+    trials = {t["run"].split()[0]: t for t in attempts}
     wall_h = A["A2"]["turbulent_support"]["censored"]["limit_s"] / 3600
     sens = A10["P.sens_10pct"]["value"]["base_acting_c10/base_acting_c10_x0"][0]
-    c10_grid = A10["P.sens_mass"]["value"]["base_acting_c10/base_acting_c10_x0"]["initial_dm_max_rel"]
+    sens_mass = A10["P.sens_mass"]["value"]
+    c10_grid = sens_mass["base_acting_c10/base_acting_c10_x0"]["initial_dm_max_rel"]
     turb_retries = int(re.search(r"(\d+) step retries", A10["P.turbulent"]["note"]).group(1))
+    points = A10["P.points"]["value"]
     printed = lambda k: A10[k]["printed"]
-    v = lambda k: A10[k]["value"]
-    plan = "freeze of the frozen M20 plan"
-    D, F = "definitional", "f"
+    val = lambda k: A10[k]["value"]
+    oaat = next(c for c in s["C21"]["prose"] if c["id"] == "P.seed_oaat_1pct")
+    host = P20["points"]["host"]
+    f4 = A["figure4"]["ranked"]
+    qsum = A["qualification"]["summary"]
+    contradicted = A["A10"]["summary"]["contradicted"]
+    wide = sorted(p for p in seeded if G[p]["rate_rank_interval"][1] > G[p]["rate_rank_interval"][0])
+    sink1000 = sorted(distinct, key=lambda p: G[p]["sink_msun"]["1000"])
+    one_out = all(G[p]["stop"] in ("all but the outermost shell", "both") for p in distinct)
+    physical_hold = [k for k in contradicted
+                     if all((A10[k].get("physical") or {"x": False}).values())
+                     or A10[k].get("narrower_prose_statement") == "supported"]
+    exists = lambda f: os.path.exists(os.path.join(HERE, f))
+    D, F = "a year mark", "f"
+    two_stops = sorted(P20["supply_end"]["stops"]) if isinstance(P20.get("supply_end"), dict) \
+        and "stops" in P20["supply_end"] else None
 
-    return [
-        # status, question, answer
-        ("draft 1, 2026-12-12", [(F, "1", "draft number")]),
-        ("In 19 of the 20 tested clouds", [("e", "19", S["seeded"]), ("e", "20", S["grid_entries"])]),
-        ("a seed of 0.0088 to 0.065 M☉", [("v", "0.0088", S["seed_msun"][0]),
-                                          ("v", "0.065", S["seed_msun"][1])]),
-        ("and a 10 AU sink then", [("p", "10", "P20", "10 AU sink")]),
+    def T(name, holds=True):
+        return ("t", f"`{name}`", bool(holds) and (name in G or name in A4))
+
+    def ranked(name, interval):
+        return T(name, G[name]["rate_rank_interval"] == interval)
+
+    pairs = [("base", "base_acting"), ("base_acting", "base_acting_m1e7"),
+             ("base_acting", "base_acting_c10"), ("n1e3", "n1e3_acting"), ("n1e5", "n1e5_acting")]
+    wide_named = ["no_incoming_coherent_speed", "warmer_incoming_gas", "T600", "base",
+                  "base_control", "T200"]
+    nearest4 = ["M4750", "low_initial_H2", "n1e3_1024", "n1e5_acting"]
+    far = max(abs(hm[q] - 0.01) for q in nearest4)
+    claims = [
+        ("five halo pairs each give a lighter and cooler seed",
+         all(G[b]["seed_msun"] < G[a]["seed_msun"] and G[b]["T_c"] < G[a]["T_c"] for a, b in pairs)),
+        ("base_acting_m1e7 changes only the halo mass from base_acting",
+         "M_200 1e6 Msun, c 2" in host["base_acting"] and "1e7 Msun, c 2" in host["base_acting_m1e7"]),
+        ("base_acting_c10 changes only the concentration from base_acting",
+         "1e6 Msun, c 10" in host["base_acting_c10"]),
+        ("the three sparse M13 clouds give the three lightest seeds",
+         sorted(sorted(distinct, key=lambda p: G[p]["seed_msun"])[:3]) == sorted(sparse)),
+        ("waiver list: four host points, three sparse clouds, M4750 and low_initial_H2 make all nine",
+         sorted(host_waiver + sparse + ["M4750", "low_initial_H2"]) == sorted(waiver)),
+        ("every distinct history ends with exactly the outermost shell outside the sink", one_out),
+        ("each rate is 100 Msun over the interpolated time to gain 100 Msun",
+         all(abs(G[p]["rate_100msun_per_yr"] * G[p]["rate_time_yr"] - 100) < 1e-6 for p in seeded)),
+        ("exactly the six named entries have rank intervals wider than one place",
+         wide == sorted(wide_named)),
+        ("A3's seven qualified runs are the ones named",
+         a3_qual == sorted(["base_acting_c10", "base_acting_c10_x0", "base_acting_c10_x10",
+                            "low_initial_and_incoming_H2", "n1e3_acting",
+                            "no_incoming_coherent_speed", "warmer_incoming_gas"])),
+        ("the rigid-rotor mismatch remains in the three sparse clouds only", a3_rotor == sorted(sparse)),
+        ("all 32 qualifications and 20 labels agree, with no run disagreement",
+         qsum["run_disagreements"] == [] and qsum["label_verdicts"] == {"audited": len(G)}),
+        ("A4 reproduced both recorded fractions in every run",
+         A["A4"]["all_match"] and all(A4[r]["m19_matches"] and A4[r]["m20_matches"] for r in A4)),
+        ("the A4 trigger is 0.01 in every run", trigger == {0.01}),
+        ("the four named shares are the four unscaled runs nearest the trigger",
+         sorted(r for r in unscaled if abs(hm[r] - 0.01) <= far) == sorted(nearest4)),
+        ("Figure 3 draws the four N = 3,072 reruns",
+         all(f"<title>{p}_3072</title>" in s["fig3"] for p in convpts)),
+        ("Figure 3 dashes warmer_incoming_gas for its two stops", "stroke-dasharray" in s["fig3"]),
+        ("Figure 4 flags the two wide rank intervals",
+         "; 1-2)" in s["fig4"] and s["fig4"].count("; 15-18)") == 4),
+        ("S08 transfers only the sink's gains after creation",
+         "1 Msun + sink_mass(t) - sink_mass(0)" in s["text"]["S8P"]),
+        ("S08 never ran the hot boundary",
+         any(k.startswith("h_qual") for k in S8["verdicts"]["not_run"])
+         and any(k.startswith("h_slow") for k in S8["verdicts"]["not_run"])),
+        ("FND-12's 1% threshold covers exactly the five named points",
+         "<= 1% for T200, T600, v0, v2p5, M76000" in oaat["computation"]
+         and sorted(val("P.seed_oaat_1pct")) == sorted(["T200", "T600", "v0", "v2p5", "M76000"])),
+        ("five M20 plan amendments, numbered 1 to 5", amendments == [1, 2, 3, 4, 5]),
+    ]
+
+    E = [
+        # status, answer, sources
+        ("Status: draft 2, 2026-12-12", [(F, "2", "draft number")]),
+        ("`check_numbers.py` ties every number here to one of these sources",
+         [("t", "`check_numbers.py`", exists("check_numbers.py")), (F, "one", "one source per number")]),
+        ("Not yet done: Figure 1,", [(F, "1", "figure number")]),
+        ("In 19 of the 20 grid entries, including the duplicate control `base_control`",
+         [("e", "19", S["seeded"]), ("e", "20", S["grid_entries"]),
+          T("base_control", S["base_control_equals_base"])]),
+        ("The 18 distinct seeds are 0.0088 to 0.065 M☉. A 10 AU sink",
+         [("e", "18", len(distinct)), ("v", "0.0088", S["seed_msun"][0]),
+          ("v", "0.065", S["seed_msun"][1]), ("p", "10", "10 AU sink", "P20")]),
         ("98.8 to 99.0% of the gas", [("v", "98.8", S["delivered_percent"][0]),
                                       ("v", "99.0", S["delivered_percent"][1])]),
-        ("stops 18.6 kyr to 4.75 Myr after", [("v", "18.6", S["supply_end_kyr"][0]),
-                                              ("v", "4.75", S["supply_end_kyr"][1] / 1e3)]),
+        ("stop 18.6 kyr to 4.75 Myr after", [("v", "18.6", S["supply_end_kyr"][0]),
+                                             ("v", "4.75", S["supply_end_kyr"][1] / 1e3)]),
+        ("in all 18 distinct histories one shell stays outside the sink",
+         [("e", "18", len(distinct)), ("t", "one", one_out)]),
         ("records 3.95 M☉ at 24.5 years", [("v", "3.95", s8["stop_star_msun"]),
                                            ("v", "24.5", s8["stop_age_yr"])]),
         ("supply runs to 4.75 Myr", [("v", "4.75", G["warmer_incoming_gas"]["supply_end_kyr"] / 1e3)]),
         ("the sink mass 1,000 years after sink creation spans 381-fold while the seed mass spans 7.4-fold",
-         [(F, "1,000", "a year mark"), ("v", "381", S["sink_1000yr_fold"]), ("v", "7.4", S["seed_fold"])]),
-        ("frozen 2026-12-12 on Peter's approval", []),
+         [(F, "1,000", D), ("v", "381", S["sink_1000yr_fold"]), ("v", "7.4", S["seed_fold"])]),
         ("the frozen outline is [draft 4]", [(F, "4", "draft number of the outline")]),
         # what was computed
-        ("(M17, M19, M20)", []),
-        ("by M17's support test", []),
-        ("above 10,080 K not counted", [("p", "10,080", "P20", "10,080 K")]),
-        ("a 10 AU sink created at support", [("p", "10", "P20", "10 AU sink")]),
-        ("These two stops mean", [("e", "two", 2)]),
-        ("20 points at N = 2,048. Nine vary one input",
-         [("e", "20", len(G)), ("p", "2,048", "P20", "N = 2,048"),
-          ("e", "nine", printed("P.points")[1])]),
-        ("(19,000 M☉, n_H = 10⁴ cm⁻³, 345 K, −5.1 km/s edge infall); five are M13's cloud states; six are host settings",
-         [("p", "19,000", "P20", "mass 19,000 Msun"), ("p", "10⁴", "P20", "n_H 1e4 cm^-3"),
-          ("p", "345", "P20", "T 344.7 K"), ("p", "−5.1", "P20", "edge infall -5.141 km/s"),
-          ("e", "five", printed("P.points")[2]), ("e", "six", printed("P.points")[3])]),
-        ("Four points are rerun at N = 1,024 and 3,072, and the waived term is scaled by 0 and 10 at two.",
-         [("e", "four", len(conv)), ("p", "1,024", "P20", "1,024"), ("p", "3,072", "P20", "3,072"),
-          ("p", "0", "P20", "scaled 0 to 10"), ("p", "10", "P20", "scaled 0 to 10"),
-          ("e", "two", len(s["P20"]["sensitivity_subset"]["points"]))]),
+        ("static in `v0`, and outward at the edge in `turbulent_support`",
+         [T("v0", "static" in P20["points"]["one_at_a_time"]["v0"]),
+          T("turbulent_support", "(outward)" in P20["points"]["m13_states"]["turbulent_support"])]),
+        ("above 10,080 K not counted", [("p", "10,080", "10,080 K", "P20")]),
+        ("a 10 AU sink created at the recorded support", [("p", "10", "10 AU sink", "P20")]),
+        ("20 points at N = 2,048: nine",
+         [("e", "20", len(G)), ("p", "2,048", "N = 2,048", "P20"), ("e", "nine", points[1])]),
+        ("(19,000 M☉, n_H = 10⁴ cm⁻³, 345 K, −5.1 km/s edge infall), counting the unchanged baseline `base` itself; five M13 cloud states; six host settings, including the duplicate `base_control`",
+         [("p", "19,000", "mass 19,000 Msun", "P20"), ("p", "10⁴", "n_H 1e4 cm^-3", "P20"),
+          ("p", "345", "T 344.7 K", "P20"), ("p", "−5.1", "edge infall -5.141 km/s", "P20"),
+          T("base", G["base"]["group"] == "one at a time"), ("e", "five", points[2]),
+          ("e", "six", points[3]), T("base_control", G["base_control"]["group"] == "host")]),
+        ("Four points are rerun at N = 1,024 and 3,072, and the waived term is scaled by 0 and 10 at two, `n1e5` and `base_acting_c10`",
+         [("e", "four", len(convpts)), ("p", "1,024", "N = 1,024", "P20"),
+          ("p", "3,072", "3,072", "P20"), ("p", "0", "s = 0 and s = 10", "P20"),
+          ("p", "10", "s = 0 and s = 10", "P20"), ("e", "two", len(senspts)),
+          T("n1e5", "n1e5" in senspts), T("base_acting_c10", "base_acting_c10" in senspts)]),
         ("with five amendments", [("e", "five", len(amendments))]),
         # supply clock
         ("18.6 kyr (`n1e5`) to 4.75 Myr (`warmer_incoming_gas`)",
          [("v", "18.6", G["n1e5"]["supply_end_kyr"]),
-          ("v", "4.75", G["warmer_incoming_gas"]["supply_end_kyr"] / 1e3)]),
+          T("n1e5", min(distinct, key=lambda p: G[p]["supply_end_kyr"]) == "n1e5"),
+          ("v", "4.75", G["warmer_incoming_gas"]["supply_end_kyr"] / 1e3),
+          T("warmer_incoming_gas",
+            max(distinct, key=lambda p: G[p]["supply_end_kyr"]) == "warmer_incoming_gas")]),
         ("over the 18 distinct seeded points. Their seeds formed 0.414 to 0.999",
          [("e", "18", len(distinct)), ("v", "0.414", S["support_tff"][0]),
           ("v", "0.999", S["support_tff"][1])]),
-        ("all 18 stopped with all but the outermost shell in the sink. In 17 of them that shell, 1.04 to 1.17% of the gas",
+        ("all 18 stopped with all but the outermost shell in the sink, leaving 1.04 to 1.17% of the gas outside. In 17 that shell was bound and moving inward. In `warmer_incoming_gas` it was bound and moving outward",
          [("e", "18", sum(S["stop_counts"][k] for k in ("all but the outermost shell", "both"))),
-          ("e", "17", S["stop_counts"]["all but the outermost shell"]),
-          ("v", "1.04", min(pct(G[p]["outer_fraction"]) for p in P1)),
-          ("v", "1.17", max(pct(G[p]["outer_fraction"]) for p in P1))]),
-        ("(FND-08)", []),
-        ("its outermost shell, 1.1% of the gas", [("v", "1.1", pct(G["warmer_incoming_gas"]["outer_fraction"]))]),
-        ("would reach the sink 33 kyr to 10.7 Myr after sink creation, 1.5 to 2.3 times",
-         [("v", "33", S["outer_arrival_estimate_kyr"][0]),
+          ("v", "1.04", min(pct(G[p]["outer_fraction"]) for p in distinct)),
+          ("v", "1.17", max(pct(G[p]["outer_fraction"]) for p in distinct)),
+          ("e", "17", sum(G[p]["outer_class"] == "bound_infalling" for p in distinct)),
+          T("warmer_incoming_gas", G["warmer_incoming_gas"]["outer_class"] == "bound_outflowing"
+            and G["warmer_incoming_gas"]["stop"] == "both")]),
+        ("In all 18 the shell's later fate", [("e", "18", len(distinct))]),
+        ("would need a further 14.6 kyr to 5.98 Myr to reach the sink, which is 33 kyr to 10.7 Myr after sink creation and 1.5 to 2.3 times the recorded supply end. The largest is `warmer_incoming_gas`",
+         [("v", "14.6", S["outer_travel_kyr"][0]), ("v", "5.98", S["outer_travel_kyr"][1] / 1e3),
+          ("v", "33", S["outer_arrival_estimate_kyr"][0]),
           ("v", "10.7", S["outer_arrival_estimate_kyr"][1] / 1e3),
           ("v", "1.5", S["outer_arrival_over_supply_end"][0]),
-          ("v", "2.3", S["outer_arrival_over_supply_end"][1])]),
+          ("v", "2.3", S["outer_arrival_over_supply_end"][1]),
+          T("warmer_incoming_gas",
+            max(distinct, key=lambda p: G[p]["outer_travel_kyr"]) == "warmer_incoming_gas"
+            and max(distinct, key=lambda p: G[p]["outer_arrival_estimate_kyr"]) == "warmer_incoming_gas")]),
         ("records 24.478 years after sink creation, about 5 × 10⁻⁶ of",
          [("v", "24.478", s8["stop_age_yr"]), ("v", "5 × 10⁻⁶", s8["stop_over_supply_end"])]),
         # seeds
@@ -197,51 +302,76 @@ def registry(s):
          [("v", "0.0088", S["seed_msun"][0]), ("v", "0.065", S["seed_msun"][1]),
           ("v", "7.4", S["seed_fold"]), ("v", "1.50", S["seed_radius_1e11cm"][0]),
           ("v", "2.44 × 10¹¹", S["seed_radius_1e11cm"][1] * 1e11),
-          ("v", "53,100", S["T_c"][0]), ("v", "152,400", S["T_c"][1])]),
+          ("v", "53,100", S["T_c"][0], 100), ("v", "152,400", S["T_c"][1], 100)]),
         ("by its 48-hour wall limit", [("v", "48", wall_h)]),
         ("but 9 of the 19 seeded entries are waiver-dependent",
          [("e", "9", len(waiver)), ("e", "19", len(seeded))]),
-        ("the four halo-acting points other than", [("e", "four", len(host_waiver))]),
-        ("the three sparse M13 clouds, `M4750`", [("e", "three", len([p for p in sparse if p in waiver]))]),
-        ("`base` 0.062 M☉ to `base_acting` 0.037, then 0.022 with the 10⁷ M☉ halo and 0.012 at c = 10; `n1e3` 0.058 to `n1e3_acting` 0.016",
-         [("v", "0.062", G["base"]["seed_msun"]), ("v", "0.037", G["base_acting"]["seed_msun"]),
-          ("v", "0.022", G["base_acting_m1e7"]["seed_msun"]), ("p", "10⁷", "P20", "1e7 Msun"),
-          ("v", "0.012", G["base_acting_c10"]["seed_msun"]), ("p", "10", "P20", "c 10"),
-          ("v", "0.058", G["n1e3"]["seed_msun"]), ("v", "0.016", G["n1e3_acting"]["seed_msun"])]),
+        ("the four halo-acting points other than `n1e5_acting`, the three sparse M13 clouds, `M4750` and `low_initial_H2`",
+         [("e", "four", len(host_waiver)), T("n1e5_acting", "n1e5_acting" not in waiver),
+          ("e", "three", len([p for p in sparse if p in waiver])),
+          T("M4750", "M4750" in waiver), T("low_initial_H2", "low_initial_H2" in waiver)]),
+        ("in all five pairs: `base` 0.062 M☉ at 143,700 K to `base_acting` 0.037 M☉ at 110,500 K; from `base_acting`, raising the halo mass alone to 10⁷ M☉ gives 0.022 M☉ at 92,000 K, and raising the concentration alone to c = 10 gives 0.012 M☉ at 59,700 K; `n1e3` 0.058 M☉ at 136,800 K to `n1e3_acting` 0.016 M☉ at 62,900 K; and `n1e5` 0.065 M☉ at 152,400 K to `n1e5_acting` 0.054 M☉ at 130,800 K",
+         [("e", "five", len(pairs)),
+          T("base"), ("v", "0.062", G["base"]["seed_msun"]), ("v", "143,700", G["base"]["T_c"], 100),
+          T("base_acting"), ("v", "0.037", G["base_acting"]["seed_msun"]),
+          ("v", "110,500", G["base_acting"]["T_c"], 100), T("base_acting"),
+          ("p", "10⁷", "1e7 Msun, c 2", "P20"), ("v", "0.022", G["base_acting_m1e7"]["seed_msun"]),
+          ("v", "92,000", G["base_acting_m1e7"]["T_c"], 100),
+          ("p", "10", "1e6 Msun, c 10", "P20"), ("v", "0.012", G["base_acting_c10"]["seed_msun"]),
+          ("v", "59,700", G["base_acting_c10"]["T_c"], 100),
+          T("n1e3"), ("v", "0.058", G["n1e3"]["seed_msun"]), ("v", "136,800", G["n1e3"]["T_c"], 100),
+          T("n1e3_acting"), ("v", "0.016", G["n1e3_acting"]["seed_msun"]),
+          ("v", "62,900", G["n1e3_acting"]["T_c"], 100),
+          T("n1e5"), ("v", "0.065", G["n1e5"]["seed_msun"]), ("v", "152,400", G["n1e5"]["T_c"], 100),
+          T("n1e5_acting"), ("v", "0.054", G["n1e5_acting"]["seed_msun"]),
+          ("v", "130,800", G["n1e5_acting"]["T_c"], 100)]),
         ("The three sparse M13 clouds give the lightest seeds, 0.0088 to 0.0101 M☉, at central temperatures of 53,100 to 56,200 K",
          [("e", "three", len(sparse)),
           ("v", "0.0088", min(G[p]["seed_msun"] for p in sparse)),
           ("v", "0.0101", max(G[p]["seed_msun"] for p in sparse)),
-          ("v", "53,100", min(G[p]["T_c"] for p in sparse)),
-          ("v", "56,200", max(G[p]["T_c"] for p in sparse))]),
+          ("v", "53,100", min(G[p]["T_c"] for p in sparse), 100),
+          ("v", "56,200", max(G[p]["T_c"] for p in sparse), 100)]),
         # inflow
-        ("The sink mass 1,000 years after sink creation runs from 95 M☉",
-         [(F, "1,000", "a year mark"), ("v", "95", G["warmer_incoming_gas"]["sink_msun"]["1000"]),
-          ("v+", "95", G["no_incoming_coherent_speed"]["sink_msun"]["1000"])]),
-        ("to 36,308 M☉ (`M76000`), 381-fold",
-         [("v", "36,308", G["M76000"]["sink_msun"]["1000"]), ("v", "381", S["sink_1000yr_fold"])]),
-        ("over the sink's first 100 M☉ run from 0.093 to 10.4 M☉/yr (Figure 4)",
-         [(F, "100", "the rate's definition (M20 Figure 4)"),
+        ("The sink mass 1,000 years after sink creation runs from 95 M☉ (`warmer_incoming_gas` and `no_incoming_coherent_speed`) to 36,308 M☉ (`M76000`), 381-fold",
+         [(F, "1,000", D), ("v", "95", G["warmer_incoming_gas"]["sink_msun"]["1000"]),
+          ("v+", "95", G["no_incoming_coherent_speed"]["sink_msun"]["1000"]),
+          T("warmer_incoming_gas", "warmer_incoming_gas" in sink1000[:2]),
+          T("no_incoming_coherent_speed", "no_incoming_coherent_speed" in sink1000[:2]),
+          ("v", "36,308", G["M76000"]["sink_msun"]["1000"]), T("M76000", sink1000[-1] == "M76000"),
+          ("v", "381", S["sink_1000yr_fold"])]),
+        ("The mean rate over the first 100 M☉ gained, 100 M☉ divided by the interpolated time for the sink to gain 100 M☉ above its creation mass (3.37 M☉ at `base`), runs from 0.093 to 10.4 M☉/yr (Figure 4)",
+         [(F, "100", "the rate's definition"), (F, "100", "the rate's definition"),
+          (F, "100", "the rate's definition"), ("v", "3.37", G["base"]["creation_msun"]), T("base"),
           ("v", "0.093", S["rate_100msun_per_yr"][0]), ("v", "10.4", S["rate_100msun_per_yr"][1]),
           (F, "4", "figure number")]),
-        ("overlap (15 to 18), as do the two slowest",
-         [("e", "15", G["base"]["rate_rank_interval"][0]), ("e", "18", G["base"]["rate_rank_interval"][1]),
-          ("e", "two", 2)]),
-        ("holds 43 M☉ at 100 years against `base`'s 1,517 M☉, although both supply ends are 77 to 78 kyr",
-         [("v", "43", G["base_acting"]["sink_msun"]["100"]), (F, "100", "a year mark"),
-          ("v", "1,517", G["base"]["sink_msun"]["100"]),
-          ("v", "77", G["base_acting"]["supply_end_kyr"]), ("v", "78", G["base"]["supply_end_kyr"])]),
+        ("ranks 1 and 2 unresolved, between `no_incoming_coherent_speed` and `warmer_incoming_gas`, and ranks 15 to 18, among `T600`, `base`, `base_control` and `T200`; `base` and `base_control` tie exactly",
+         [("e", "1", G["warmer_incoming_gas"]["rate_rank_interval"][0]),
+          ("e", "2", G["warmer_incoming_gas"]["rate_rank_interval"][1]),
+          ranked("no_incoming_coherent_speed", [1, 2]), ranked("warmer_incoming_gas", [1, 2]),
+          ("e", "15", G["base"]["rate_rank_interval"][0]), ("e", "18", G["base"]["rate_rank_interval"][1]),
+          ranked("T600", [15, 18]), ranked("base", [15, 18]), ranked("base_control", [15, 18]),
+          ranked("T200", [15, 18]),
+          T("base", A["figure4"]["exact_ties"] == [["base", "base_control"]]),
+          T("base_control", f4["base"].get("tied_with") == "base_control")]),
+        ("holds 43 M☉ at 100 years against `base`'s 1,517 M☉, 35-fold less, although both supply ends are 77 to 78 kyr. The 100-year mass shifts by 29% at `base` and 1.0% at `base_acting` between N = 2,048 and 3,072",
+         [("v", "43", G["base_acting"]["sink_msun"]["100"]), (F, "100", D),
+          T("base"), ("v", "1,517", G["base"]["sink_msun"]["100"]),
+          ("v", "35", G["base"]["sink_msun"]["100"] / G["base_acting"]["sink_msun"]["100"]),
+          ("v", "77", G["base_acting"]["supply_end_kyr"]), ("v", "78", G["base"]["supply_end_kyr"]),
+          (F, "100", D), ("v", "29", pct(conv["base"]["sink_100yr"])), T("base"),
+          ("v", "1.0", pct(conv["base_acting"]["sink_100yr"])), T("base_acting"),
+          ("p", "2,048", "N = 2,048", "P20"), ("p", "3,072", "3,072", "P20")]),
         # checks
         ("**Seed resolution, at four points:** seed mass and radius agree between N = 2,048 and 3,072 within 5.1%",
-         [("e", "four", len(conv)), ("p", "2,048", "P20", "2,048"), ("p", "3,072", "P20", "3,072"),
+         [("e", "four", len(convpts)), ("p", "2,048", "N = 2,048", "P20"), ("p", "3,072", "3,072", "P20"),
           ("le", "5.1", [pct(conv[p][k]) for p in conv for k in ("seed_mass", "seed_radius")])]),
         ("**Early inflow, at the same four:** the sink mass 10 years after sink creation differs by 71%, 60% and 93%",
-         [("e", "four", len(conv)), (F, "10", "a year mark"),
+         [("e", "four", len(conv)), (F, "10", D),
           ("v", "71", pct(conv["base"]["sink_10yr"])), ("v", "60", pct(conv["n1e3"]["sink_10yr"])),
           ("v", "93", pct(conv["n1e5"]["sink_10yr"]))]),
         ("failing the 20% tolerance; `base_acting` differs by 1.7%. The 1,000-year masses agree within 10% at all four (0.8 to 9.3%), and the supply ends within 20% (11 to 18%). None of this checks interval rates, and the other 15 points",
-         [("p", "20", "P20", "<= 0.2"), ("v", "1.7", pct(conv["base_acting"]["sink_10yr"])),
-          (F, "1,000", "a year mark"),
+         [("p", "20", "<= 0.2", "P20"), T("base_acting", conv["base_acting"]["sink_10yr"] <= 0.2),
+          ("v", "1.7", pct(conv["base_acting"]["sink_10yr"])), (F, "1,000", D),
           ("le", "10", [pct(conv[p]["sink_1000yr"]) for p in conv]), ("e", "four", len(conv)),
           ("v", "0.8", min(pct(conv[p]["sink_1000yr"]) for p in conv)),
           ("v", "9.3", max(pct(conv[p]["sink_1000yr"]) for p in conv)),
@@ -250,132 +380,194 @@ def registry(s):
           ("v", "18", max(pct(conv[p]["supply_end"]) for p in conv)),
           ("e", "15", len(seeded) - len(conv))]),
         ("scaling H⁻ free-free above 10,080 K by 0 and 10 at `n1e5` and `base_acting_c10` is sensitivity evidence at two points",
-         [("p", "10,080", "P20", "10,080 K"), ("p", "0", "P20", "scaled 0 to 10"),
-          ("p", "10", "P20", "scaled 0 to 10"), ("e", "two", len(s["P20"]["sensitivity_subset"]["points"]))]),
+         [("p", "10,080", "10,080 K", "P20"), ("p", "0", "s = 0 and s = 10", "P20"),
+          ("p", "10", "s = 0 and s = 10", "P20"), T("n1e5", "n1e5" in senspts),
+          T("base_acting_c10", "base_acting_c10" in senspts), ("e", "two", len(senspts))]),
         ("agree to 3 × 10⁻¹⁶ relative for `base_acting_c10`, whose runs started from initial grids that differ by about 2 × 10⁻¹⁴ (FND-13)",
-         [("v", "3 × 10⁻¹⁶", sens), ("v", "2 × 10⁻¹⁴", c10_grid)]),
+         [("v", "3 × 10⁻¹⁶", sens), T("base_acting_c10"), ("v", "2 × 10⁻¹⁴", c10_grid)]),
         # figures
         ("- **Figure 1, the pipeline schematic**", [(F, "1", "figure number")]),
-        ("Not yet done: Figure 1,", [(F, "1", "figure number")]),
         ("and Figure 4's ranking", [(F, "4", "figure number")]),
         ("[Figure 2]", [(F, "2", "figure number")]),
         ("at 1,000 years for the 18 distinct seeded points; open markers are waiver-dependent seeds, squares the four resolution-checked points",
-         [(F, "1,000", "a year mark"), ("e", "18", len(distinct)), ("e", "four", len(conv))]),
+         [(F, "1,000", D), ("e", "18", len(distinct)), ("e", "four", len(convpts))]),
         ("[Figure 3]", [(F, "3", "figure number")]),
         ("[Figure 4]", [(F, "4", "figure number")]),
-        ("over the first 100 M☉ for the 19 seeded entries",
-         [(F, "100", "the rate's definition"), ("e", "19", len(s["A"]["figure4"]["ranked"]))]),
         ("**Table 1. The map.**", [(F, "1", "table number")]),
-        ("sink masses are at 10, 100 and 1,000 years after sink creation", [(F, "10", D), (F, "100", D), (F, "1,000", D)]),
+        ("sink masses are at 10, 100 and 1,000 years after sink creation",
+         [(F, "10", D), (F, "100", D), (F, "1,000", D)]),
         ("to the nearest 100 K", [(F, "100", "the stated rounding")]),
         ("| Seed radius (10¹¹ cm) |", [(F, "10¹¹", "unit")]),
         ("| Sink at 10 / 100 / 1,000 yr (M☉) |", [(F, "10", D), (F, "100", D), (F, "1,000", D)]),
         # table 2
         ("**Table 2. What is measured, imposed and uncertain.**", [(F, "2", "table number")]),
-        ("resolution at 4 points only", [("e", "4", len(conv))]),
-        ("waiver for 9 of 19; sensitivity at 2 points", [("e", "9", len(waiver)), ("e", "19", len(seeded)),
-                                                         ("e", "2", 2)]),
+        ("resolution at 4 points only", [("e", "4", len(convpts))]),
+        ("waiver for 9 of 19; sensitivity at 2 points",
+         [("e", "9", len(waiver)), ("e", "19", len(seeded)), ("e", "2", len(senspts))]),
         ("| Sink masses at 10, 100 and 1,000 years | measured, no feedback | 10-year values unconverged at 3 of 4 checked points; 1,000-year within 10% at all 4 |",
          [(F, "10", D), (F, "100", D), (F, "1,000", D), (F, "10", D),
           ("e", "3", sum(conv[p]["sink_10yr"] > 0.2 for p in conv)), ("e", "4", len(conv)),
           (F, "1,000", D), ("le", "10", [pct(conv[p]["sink_1000yr"]) for p in conv]),
           ("e", "4", len(conv))]),
-        ("unknown in 17 of 18 (FND-08)", [("e", "17", len(P1)), ("e", "18", len(distinct))]),
-        ("unit-efficiency 10 AU sink | imposed", [("p", "10", "P20", "10 AU sink")]),
+        ("unknown in all 18 (FND-08)", [("e", "18", len(distinct))]),
+        ("| ranks 1 to 2 and 15 to 18 unresolved by the sampling; one exact tie |",
+         [("e", "1", 1), ("e", "2", 2), ("e", "15", 15), ("e", "18", 18),
+          ("t+", "1", sorted({tuple(G[p]["rate_rank_interval"]) for p in wide}) == [(1, 2), (15, 18)]),
+          ("e", "one", len(A["figure4"]["exact_ties"]))]),
+        ("unit-efficiency 10 AU sink | imposed", [("p", "10", "10 AU sink", "P20")]),
         # S08 limits note
-        ("an imposed 1 M☉ starting star", [("p", "1", "S8P", "1 Msun")]),
-        ("transfer from the 10 AU sink, MESA r26.04.1", [("p", "10", "S8P", "10 AU")]),
+        ("an imposed 1 M☉ starting star", [("p", "1", "1 Msun", "S8P")]),
         ("Its stop line records 3.953 M☉ at 24.478 years",
          [("v", "3.953", s8["stop_star_msun"]), ("v", "24.478", s8["stop_age_yr"])]),
         ("Two unscored trials with other solver settings slowed near 3.935 M☉ and timed out at 4.694 and 4.67 M☉ after 24 hours",
-         [("e", "two", sum(not t["scored"] for t in s["S8"]["attempts"])),
-          ("p", "3.935", "S8", "at 3.935 Msun in both trials"),
+         [("e", "two", sum(not t["scored"] for t in attempts)),
+          ("p", "3.935", "at 3.935 Msun in both trials", "S8"),
           ("v", "4.694", trials["c_slow_t1"]["last_accepted"]["star_mass_msun"]),
           ("v", "4.67", trials["c_slow_t3"]["last_accepted"]["star_mass_msun"]),
-          ("p", "24", "S8", "exit 124 at 24 h")]),
+          ("p", "24", "exit 124 at 24 h", "S8")]),
         # limitations
-        ("In 17 of 18 distinct points", [("e", "17", len(P1)), ("e", "18", len(distinct))]),
         ("9 of 19 seeds depend on the H⁻ free-free waiver. The 0 and 10 scaling is tested at two points",
-         [("e", "9", len(waiver)), ("e", "19", len(seeded)), ("p", "0", "P20", "scaled 0 to 10"),
-          ("p", "10", "P20", "scaled 0 to 10"), ("e", "two", 2)]),
-        ("The step at 10,080 K", [("p", "10,080", "P20", "10,080 K")]),
-        ("nearest the 0.01 trigger are", [("p", "0.01", "P21", "0.01")]),
+         [("e", "9", len(waiver)), ("e", "19", len(seeded)), ("p", "0", "s = 0 and s = 10", "P20"),
+          ("p", "10", "s = 0 and s = 10", "P20"), ("e", "two", len(senspts))]),
+        ("The step at 10,080 K", [("p", "10,080", "10,080 K", "P20")]),
         ("checked at four points; early inflow is not converged at three of them",
-         [("e", "four", len(conv)), ("e", "three", sum(conv[p]["sink_10yr"] > 0.2 for p in conv))]),
-        ("- **No feedback, and model scope:** 1D,", []),
-        # open decisions
-        ("- **FND-10 to FND-18:**", []),
-        ("- **FND-09:**", []),
+         [("e", "four", len(convpts)), ("e", "three", sum(conv[p]["sink_10yr"] > 0.2 for p in conv))]),
         # audit section
         ("Of the 258 frozen claim entries from M20's report and the paper outline, 231 are audited, 4 are audited with a qualifier, 9 are contradicted, 6 are not auditable, 7 are expected nulls and 1 is outside scope.",
          [("e", "258", len(A10)), ("e", "231", S["verdicts"]["audited"]),
           ("e", "4", S["verdicts"]["audited with a qualifier"]),
           ("e", "9", S["verdicts"]["contradicted"]), ("e", "6", S["verdicts"]["not auditable"]),
           ("e", "7", S["verdicts"]["expected null"]), ("e", "1", S["verdicts"]["outside scope"])]),
-        ("recounted all 258 verdicts and accepted Tier A on 2026-12-12", [("e", "258", len(A10))]),
-        ("run integrity (A1)", []), ("classification (A2)", []), ("seed state (A3)", []),
-        ("inventory (A5)", []), ("arrival times (A6)", []), ("series (A7)", []), ("ledger (A8)", []),
-        ("control pair (A9)", []), ("the claims (A10)", []),
+        ("recounted all 258 verdicts", [("e", "258", len(A10))]),
+        ("`audit.py` recomputes", [("t", "`audit.py`", exists("audit.py"))]),
         ("All 32 qualifications and all 20 labels agree",
-         [("e", "32", A["qualification"]["summary"]["runs_rebuilt"]),
-          ("e", "20", A["qualification"]["summary"]["label_verdicts"]["audited"])]),
-        ("The opacity check (A4)", []),
+         [("e", "32", qsum["runs_rebuilt"]), ("e", "20", qsum["label_verdicts"]["audited"])]),
+        ("`audit_opacity.py`", [("t", "`audit_opacity.py`", exists("audit_opacity.py"))]),
         ("it reproduced all 30 recorded model-limited fractions", [("e", "30", len(A4))]),
         ("agreed on all three reserved items", [("e", "three", len(s["P21"]["tier_c"]["items"]))]),
         ("The four H⁻ free-free shares nearest the 0.01 trigger at the unscaled opacity are `M4750` (0.0107) and `low_initial_H2` (0.0104) just above it, and `n1e3_1024` (0.00968) and `n1e5_acting` (0.00962) just below it.",
-         [("e", "four", 4), ("p", "0.01", "P21", "0.01"),
-          ("v", "0.0107", hm["M4750"]), ("v", "0.0104", hm["low_initial_H2"]),
-          ("v", "0.00968", hm["n1e3_1024"]), ("v", "0.00962", hm["n1e5_acting"])]),
-        ("The largest share across all 30 runs is 0.30664, in `base_acting_c10_x10`, where H⁻ free-free is scaled by 10. Among the unscaled runs the largest is 0.0503",
+         [("e", "four", len(nearest4)), ("v", "0.01", min(trigger)),
+          T("M4750", hm["M4750"] > 0.01), ("v", "0.0107", hm["M4750"]),
+          T("low_initial_H2", hm["low_initial_H2"] > 0.01), ("v", "0.0104", hm["low_initial_H2"]),
+          T("n1e3_1024", hm["n1e3_1024"] < 0.01), ("v", "0.00968", hm["n1e3_1024"]),
+          T("n1e5_acting", hm["n1e5_acting"] < 0.01), ("v", "0.00962", hm["n1e5_acting"])]),
+        ("The largest share across all 30 runs is 0.30664, in `base_acting_c10_x10`, where H⁻ free-free is scaled by 10. Among the unscaled runs the largest is 0.0503, in `no_incoming_coherent_speed` and `warmer_incoming_gas`",
          [("e", "30", len(A4)), ("v", "0.30664", max(hm.values())),
+          T("base_acting_c10_x10", max(hm, key=hm.get) == "base_acting_c10_x10"),
           ("e", "10", A4["base_acting_c10_x10"]["hm_ff_scale"]),
           ("v", "0.0503", max(hm[r] for r in unscaled)),
-          ("v+", "0.0503", hm["no_incoming_coherent_speed"]), ("v+", "0.0503", hm["warmer_incoming_gas"])]),
+          T("no_incoming_coherent_speed", half_unit("0.0503", hm["no_incoming_coherent_speed"])),
+          T("warmer_incoming_gas", half_unit("0.0503", hm["warmer_incoming_gas"]))]),
         ("never exceeds 1.1 × 10⁻⁷", [("le", "1.1 × 10⁻⁷", [cia_max])]),
-        ("**Contradicted (9).**", [("e", "9", len(A["A10"]["summary"]["contradicted"]))]),
+        ("**Contradicted (9).**", [("e", "9", len(contradicted))]),
         ("| `base_acting` supply end, N = 2,048 vs 3,072 | 17% | 16.4% |",
-         [("p", "2,048", "P20", "2,048"), ("p", "3,072", "P20", "3,072"),
+         [T("base_acting"), ("p", "2,048", "N = 2,048", "P20"), ("p", "3,072", "3,072", "P20"),
           ("e", "17", int(printed("P.conv_base_acting_inflow")[2])),
-          ("v", "16.4", v("P.conv_base_acting_inflow")["supply_end"])]),
+          ("v", "16.4", val("P.conv_base_acting_inflow")["supply_end"])]),
         ("| about 55,000 K | 54,310 K | FND-11 |",
-         [("e", "55,000", int(printed("P.m13_sparse")[4])), ("v", "54,310", v("P.m13_sparse")["mean_T"])]),
-        ("| Seeds within 1% of the baseline | within 1% | `v0`, `v2p5` 1.105% | FND-12 |",
-         [(F, "1", "M20's printed claim"), ("p", "1", "P21", "1%"), ("v", "1.105", v("P.seed_oaat_1pct")["v0"]),
-          ("v+", "1.105", v("P.seed_oaat_1pct")["v2p5"])]),
-        ("initial grids differ by 2.0 × 10⁻¹⁴ | FND-13 |", [("v", "2.0 × 10⁻¹⁴", c10_grid)]),
-        ("| FND-14 |", []),
+         [("e", "55,000", int(printed("P.m13_sparse")[4])), ("v", "54,310", val("P.m13_sparse")["mean_T"])]),
+        ("| Seeds within 1% of the baseline (`T200`, `T600`, `v0`, `v2p5`, `M76000`) | within 1% | `v0`, `v2p5` 1.105% | FND-12 |",
+         [("p", "1", "<= 1% for T200, T600, v0, v2p5, M76000", "C21"),
+          T("T200", val("P.seed_oaat_1pct")["T200"] <= 1), T("T600", val("P.seed_oaat_1pct")["T600"] <= 1),
+          T("v0"), T("v2p5"), T("M76000", val("P.seed_oaat_1pct")["M76000"] <= 1),
+          ("p", "1", "<= 1% for T200, T600, v0, v2p5, M76000", "C21"),
+          T("v0", val("P.seed_oaat_1pct")["v0"] > 1), T("v2p5", val("P.seed_oaat_1pct")["v2p5"] > 1),
+          ("v", "1.105", val("P.seed_oaat_1pct")["v0"]), ("v+", "1.105", val("P.seed_oaat_1pct")["v2p5"])]),
+        ("`base_acting_c10` initial grids differ by 2.0 × 10⁻¹⁴ | FND-13 |",
+         [T("base_acting_c10"), ("v", "2.0 × 10⁻¹⁴", c10_grid)]),
         ("| `M76000` sink at 10 yr | 43 M☉ | 42.499 M☉ | FND-15 |",
-         [(F, "10", D), ("e", "43", int(printed("T.M76000.sink_10_100_1000.10yr"))),
-          ("v", "42.499", v("T.M76000.sink_10_100_1000.10yr"))]),
+         [T("M76000"), (F, "10", D), ("e", "43", int(printed("T.M76000.sink_10_100_1000.10yr"))),
+          ("v", "42.499", val("T.M76000.sink_10_100_1000.10yr"))]),
         ("| `n1e3_acting` sink at 10 yr | 3 M☉ | 2.486 M☉ | FND-16 |",
-         [(F, "10", D), ("e", "3", int(printed("T.n1e3_acting.sink_10_100_1000.10yr"))),
-          ("v", "2.486", v("T.n1e3_acting.sink_10_100_1000.10yr"))]),
+         [T("n1e3_acting"), (F, "10", D), ("e", "3", int(printed("T.n1e3_acting.sink_10_100_1000.10yr"))),
+          ("v", "2.486", val("T.n1e3_acting.sink_10_100_1000.10yr"))]),
         ("| `v0` sink at 10 yr | 37 M☉ | 36.465 M☉ | FND-17 |",
-         [(F, "10", D), ("e", "37", int(printed("T.v0.sink_10_100_1000.10yr"))),
-          ("v", "36.465", v("T.v0.sink_10_100_1000.10yr"))]),
+         [T("v0"), (F, "10", D), ("e", "37", int(printed("T.v0.sink_10_100_1000.10yr"))),
+          ("v", "36.465", val("T.v0.sink_10_100_1000.10yr"))]),
         ("| `warmer_incoming_gas` seed radius | 1.51 × 10¹¹ cm | 1.5045 × 10¹¹ cm | FND-18 |",
-         [("v", "1.51 × 10¹¹", float(printed("T.warmer_incoming_gas.seed_radius")) * 1e11),
-          ("v", "1.5045 × 10¹¹", v("T.warmer_incoming_gas.seed_radius") * 1e11)]),
-        ("[FND-10]", []),
+         [T("warmer_incoming_gas"),
+          ("v", "1.51 × 10¹¹", float(printed("T.warmer_incoming_gas.seed_radius")) * 1e11),
+          ("v", "1.5045 × 10¹¹", val("T.warmer_incoming_gas.seed_radius") * 1e11)]),
         ("Two of these are literal failures whose physical claims hold. The `base_acting` inflow passes the 20% convergence test and the separate 10% test on the 1,000-yr sink mass.",
-         [("e", "two", 2), ("le", "20", [pct(conv["base_acting"][k]) for k in conv["base_acting"]
-                                          if k.startswith("sink") or k == "supply_end"]),
+         [("e", "two", len(physical_hold)), T("base_acting", "P.conv_base_acting_inflow" in physical_hold),
+          ("le", "20", [pct(conv["base_acting"][k]) for k in ("sink_10yr", "sink_100yr", "sink_1000yr",
+                                                               "supply_end")]),
           ("le", "10", [pct(conv["base_acting"]["sink_1000yr"])]), (F, "1,000", D)]),
         ("**Audited with a qualifier (4).**", [("e", "4", S["verdicts"]["audited with a qualifier"])]),
-        ("the plan's nine one-at-a-time points", [("e", "nine", v("P.points")[1])]),
         ("with 8,870 step retries recorded", [("e", "8,870", turb_retries)]),
         ("**Not auditable from saved data (6).**", [("e", "6", S["verdicts"]["not auditable"])]),
         ("and the four host restarts", [("e", "four", printed("P.restarts")[0])]),
-        ("**Support at the saved seed state (A3).** All 30 seeded runs make the same support decision on recomputation. Seven are qualified",
+        ("All 30 seeded runs make the same support decision on recomputation. Seven are qualified",
          [("e", "30", sum(v["decision"] == v["recorded_decision"] for v in A["A3"].values())),
           ("e", "seven", len(a3_qual))]),
-        ("its x0 and x10 variants", []),
         ("the mismatch remains only in the three sparse M13 clouds",
-         [("e", "three", len([r for r in a3_qual if A["A3"][r]["h2_rotor_outside_tolerance"]])),
-          ("e+", "three", len([p for p in sparse if A["A3"][p]["h2_rotor_outside_tolerance"]]))]),
-        ("(claim component C1b)", []),
-        ("FND-09, the scope", []),
+         [("e", "three", len(a3_rotor))]),
     ]
+    sup = "the support test's span (M17)"
+    E += [
+        ("revised after Dots' review of draft 1", [(F, "1", "draft number")]),
+        ("S08's one scored attempt to follow a star on one of these histories (`warmer_incoming_gas`)",
+         [("e", "one", len(scored)), (F, "one", "one history"),
+          T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas")]),
+        ("That is a descriptive contrast over one chosen grid", [(F, "one", "the single grid")]),
+        ("held for one sound crossing is not auditable", [(F, "one", sup)]),
+        ("These two stop predicates mean different things",
+         [(F, "two", "the two stops named in the sentence before")]),
+        ("The one scored attempt, on `warmer_incoming_gas`, stopped",
+         [("e", "one", len(scored)), T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas")]),
+        ("with `base_control` identical to `base`)",
+         [T("base_control", S["base_control_equals_base"]), T("base", S["base_control_equals_base"])]),
+        ("The one remaining point, `turbulent_support`, reached no seed",
+         [("e", "one", len(S["censored"])), T("turbulent_support", S["censored"] == ["turbulent_support"])]),
+        ("or a deeper or more concentrated one, gives", [(F, "one", "a pronoun for a halo")]),
+        ("This is a descriptive contrast across one chosen grid", [(F, "one", "the single grid")]),
+        ("A halo acting on the baseline cloud slows its early inflow: `base_acting`'s sink",
+         [T("base_acting", G["base_acting"]["sink_msun"]["100"] < G["base"]["sink_msun"]["100"])]),
+        ("at `base`, `base_acting`, `n1e3` and `n1e5`.",
+         [T(p, p in convpts) for p in ("base", "base_acting", "n1e3", "n1e5")]),
+        ("at `base`, `n1e3` and `n1e5`, failing",
+         [T(p, conv[p]["sink_10yr"] > 0.2) for p in ("base", "n1e3", "n1e5")]),
+        ("The seed masses there are equal exactly for `n1e5`",
+         [T("n1e5", all(sens_mass[k]["equal_mass"] for k in sens_mass if k.startswith("n1e5/")))]),
+        ("with `warmer_incoming_gas`, the history S08 attempted, drawn thick and dashed for its two stops, and the N = 3,072 reruns of the four convergence points dotted",
+         [T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas"),
+          ("t", "two", G["warmer_incoming_gas"]["stop"] == "both"),
+          ("p", "3,072", "3,072", "P20"), ("e", "four", len(convpts))]),
+        ("mean rate over the first 100 M☉ gained for the 19 seeded entries, slowest first, with each rank, the exact tie, and the rank interval wherever it is wider than one place (1 to 2, and 15 to 18)",
+         [(F, "100", "the rate's definition"), ("e", "19", len(f4)), (F, "one", "one rank place"),
+          ("e", "1", 1), ("e", "2", 2), ("e", "15", 15), ("e", "18", 18),
+          ("t+", "1", sorted({tuple(G[p]["rate_rank_interval"]) for p in wide}) == [(1, 2), (15, 18)])]),
+        ("| Support held for one sound crossing", [(F, "one", sup)]),
+        ("on one selected history, `warmer_incoming_gas`, with unit-efficiency instantaneous transfer of what the 10 AU sink gained after creation",
+         [("e", "one", len({t["run"].split()[0] for t in scored})),
+          T("warmer_incoming_gas", s8["history"] == "warmer_incoming_gas"),
+          ("p", "10", "10 AU", "S8P")]),
+        ("The 10 AU sink is the supply boundary", [("p", "10", "10 AU", "S8P")]),
+        ("In all 18 distinct points the last shell's fate", [("e", "18", len(distinct))]),
+        ("nearest the 0.01 trigger are `M4750` and `low_initial_H2` just above it and `n1e3_1024` and `n1e5_acting` just below.",
+         [("v", "0.01", min(trigger)), T("M4750", hm["M4750"] > 0.01),
+          T("low_initial_H2", hm["low_initial_H2"] > 0.01), T("n1e3_1024", hm["n1e3_1024"] < 0.01),
+          T("n1e5_acting", hm["n1e5_acting"] < 0.01)]),
+        ("without interruption for one sound crossing or that", [(F, "one", sup)]),
+        ("without interruption for one sound crossing, or that", [(F, "one", sup)]),
+        ("whether to replay one case", [(F, "one", "a single replay")]),
+        ("is the one step that calls M20's code", [(F, "one", "the single step")]),
+        ("| the named set | also `M4750`, `low_initial_H2` | FND-14 |",
+         [T("M4750", "M4750" in val("P.waiver_set_named")),
+          T("low_initial_H2", "low_initial_H2" in val("P.waiver_set_named"))]),
+        ("every named seed except `n1e5_acting` is waiver-dependent",
+         [T("n1e5_acting", "n1e5_acting" not in waiver)]),
+        ("the plan's nine one-at-a-time points include `base`, which varies nothing",
+         [("e", "nine", points[1]), T("base", G["base"]["group"] == "one at a time")]),
+        ("`warmer_incoming_gas` meets both supply-end stop conditions",
+         [T("warmer_incoming_gas", G["warmer_incoming_gas"]["stop"] == "both")]),
+        ("tolerance: `base_acting_c10`, its x0 and x10 variants, `low_initial_and_incoming_H2`, `n1e3_acting`, `no_incoming_coherent_speed` and `warmer_incoming_gas`.",
+         [T(p, p in a3_qual) for p in ("base_acting_c10", "low_initial_and_incoming_H2", "n1e3_acting",
+                                       "no_incoming_coherent_speed", "warmer_incoming_gas")]),
+        ("clouds: `low_initial_and_incoming_H2`, `no_incoming_coherent_speed` and `warmer_incoming_gas`.",
+         [T(p, p in a3_rotor) for p in sparse]),
+    ]
+    return E, claims
 
 
 # ---------------------------------------------------------------- the draft's tokens
@@ -390,12 +582,14 @@ def blank(text, spans):
 
 
 def tokens(text, problems, known_names):
-    """Blank code spans, link targets, dates, hashes and identifiers (checking each), then
-    return the numerals and spelled counts left, as (start, end, printed)."""
-    spans = []
+    """Return the tokens to account for, as (start, end, printed): code spans (each a known run
+    or file name), numerals and spelled counts. Link targets, dates, commit hashes, identifiers
+    and the group phrase "one at a time" are blanked, each checked first."""
+    out, spans = [], []
     for m in re.finditer(r"`([^`]*)`", text):
         if m.group(1) not in known_names:
             problems.append(f"unknown code span `{m.group(1)}`")
+        out.append((m.start(), m.end(), m.group()))
         spans.append(m.span())
     for m in re.finditer(r"\]\(([^)]*)\)", text):
         spans.append((m.start() + 1, m.end()))
@@ -411,6 +605,7 @@ def tokens(text, problems, known_names):
         if not ok:
             problems.append(f"commit {m.group()} not found in the repository")
         spans.append(m.span())
+    spans += [m.span() for m in re.finditer(GROUP_PHRASE, text, re.I)]
     text = blank(text, spans)
     spans = []
     for m in re.finditer(r"\b(?:[A-Za-z]+-?\d[\w.]*\w|[A-Za-z]+\d|1D)\b", text):
@@ -418,7 +613,7 @@ def tokens(text, problems, known_names):
             problems.append(f"unknown identifier {m.group()}")
         spans.append(m.span())
     text = blank(text, spans)
-    out = [(m.start(), m.end(), m.group().strip()) for m in re.finditer(NUM, text)]
+    out += [(m.start(), m.end(), m.group().strip()) for m in re.finditer(NUM, text)]
     out += [(m.start(), m.end(), m.group().lower())
             for m in re.finditer(r"\b(" + "|".join(WORDS) + r")\b", text, re.I)]
     return sorted(out)
@@ -426,50 +621,64 @@ def tokens(text, problems, known_names):
 
 # ---------------------------------------------------------------- Table 1
 
-def A2_wall_h(G):
-    return load("experiments/m21/audit.json")["A2"]["turbulent_support"]["censored"]["limit_s"] / 3600
+# column: (format the printed cell must have, unit of its last digit)
+COLUMNS = {"seed": (r"0\.\d{4}", 1e-4), "radius": (r"\d\.\d{2}", 1e-2),
+           "T_c": (r"\d{2,3},\d00", 100.0), "m19": (r"[01]\.\d{2}", 1e-2),
+           "support": (r"[01]\.\d{3}", 1e-3), "sink10": (r"\d{1,3}\.\d", 0.1),
+           "sink100": (r"\d{1,3}(,\d{3})?", 1.0), "sink1000": (r"\d{1,3}(,\d{3})?", 1.0),
+           "supply": (r"\d{1,3}(,\d{3})?\.\d", 0.1)}
+N_CELLS = 11
 
 
-def table1(lines, G, problems):
+def table1(lines, G, wall_h, problems):
     start = next(i for i, l in enumerate(lines) if l.startswith("**Table 1."))
+    head = next(i for i in range(start, len(lines)) if lines[i].startswith("| Point |"))
+    if lines[head].count("|") != N_CELLS + 1 or lines[head + 1].count("|") != N_CELLS + 1:
+        problems.append(f"Table 1: header is not {N_CELLS} columns")
     rows = []
-    for i in range(start, len(lines)):
-        if lines[i].startswith("| `"):
-            rows.append(i)
-        elif rows and not lines[i].startswith("|"):
+    for i in range(head + 2, len(lines)):
+        if not lines[i].startswith("|"):
             break
+        rows.append(i)
     stop_text = {"all but the outermost shell": "all but outer shell", "both": "both stops"}
-    seen = []
-    checked = 0
+    seen, checked = [], 0
     for i in rows:
-        cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+        cells = [c.strip() for c in lines[i].strip()[1:-1].split("|")]
+        if len(cells) != N_CELLS:
+            problems.append(f"Table 1 line {i + 1}: {len(cells)} cells, not {N_CELLS}")
+            continue
         p = cells[0].strip("`")
         seen.append(p)
         g = G.get(p)
-        if g is None:
-            problems.append(f"Table 1: unknown point {p}")
+        if g is None or cells[0] != f"`{p}`":
+            problems.append(f"Table 1: unknown point {cells[0]}")
             continue
         if cells[1] != g["group"]:
             problems.append(f"Table 1 {p}: group {cells[1]!r} != {g['group']!r}")
         if g.get("seed_msun") is None:
-            if not cells[2].startswith(g["label"]) or any(cells[3:]):
-                problems.append(f"Table 1 {p}: censored row should carry only its label")
-            if "48 h" not in cells[2] or A2_wall_h(G) != 48:
-                problems.append(f"Table 1 {p}: wall limit missing")
+            want = f"{g['label']} (censored at the {wall_h:g} h wall limit)"
+            if cells[2] != want or any(cells[3:]):
+                problems.append(f"Table 1 {p}: censored row should read {want!r} and nothing else")
             continue
         label = g["label"] + (", waiver-dependent" if g["waiver_dependent"] else "")
         if cells[2] != label:
             problems.append(f"Table 1 {p}: label {cells[2]!r} != {label!r}")
-        sinks = [x.strip() for x in cells[8].split("/")]
-        pairs = [(cells[3], g["seed_msun"]), (cells[4], g["seed_radius_1e11cm"]),
-                 (cells[5], g["T_c"]), (cells[6], g["m19_fraction"]), (cells[7], g["support_tff"]),
-                 (sinks[0], g["sink_msun"]["10"]), (sinks[1], g["sink_msun"]["100"]),
-                 (sinks[2], g["sink_msun"]["1000"]), (cells[9], g["supply_end_kyr"])]
-        if not re.fullmatch(r"\d{1,3}(,\d00)", cells[5]):
-            problems.append(f"Table 1 {p}: central T {cells[5]} not to the nearest 100 K")
-        for printed, value in pairs:
+        sinks = [x.strip() for x in cells[8].split(" / ")]
+        if len(sinks) != 3:
+            problems.append(f"Table 1 {p}: {len(sinks)} sink values, not 3")
+            continue
+        pairs = [("seed", cells[3], g["seed_msun"]), ("radius", cells[4], g["seed_radius_1e11cm"]),
+                 ("T_c", cells[5], g["T_c"]), ("m19", cells[6], g["m19_fraction"]),
+                 ("support", cells[7], g["support_tff"]), ("sink10", sinks[0], g["sink_msun"]["10"]),
+                 ("sink100", sinks[1], g["sink_msun"]["100"]),
+                 ("sink1000", sinks[2], g["sink_msun"]["1000"]),
+                 ("supply", cells[9], g["supply_end_kyr"])]
+        for col, printed, value in pairs:
+            fmt, unit = COLUMNS[col]
             checked += 1
-            if not half_unit(printed, value):
+            if not re.fullmatch(fmt, printed):
+                problems.append(f"Table 1 {p}: {printed!r} is not in the {col} column's format")
+            elif not half_unit(printed, value, unit):
                 problems.append(f"Table 1 {p}: printed {printed}, recomputed {value!r}")
         if cells[10] != stop_text[g["stop"]]:
             problems.append(f"Table 1 {p}: stop {cells[10]!r} != {stop_text[g['stop']]!r}")
@@ -503,6 +712,9 @@ def links(text, problems):
 
 # ---------------------------------------------------------------- the check
 
+SOURCE_KINDS = {"v", "e", "le", "t"}
+
+
 def check(text=None):
     """Check the draft, or `text` read as the draft (for tests)."""
     s = sources()
@@ -512,10 +724,10 @@ def check(text=None):
     lines = text.split("\n")
     problems = []
     n_links = links(text, problems)
-    t1_rows, t1_checked = table1(lines, s["G"], problems)
+    wall_h = s["A"]["A2"]["turbulent_support"]["censored"]["limit_s"] / 3600
+    t1_rows, t1_checked = table1(lines, s["G"], wall_h, problems)
 
-    known = set(s["G"]) | set(s["A4"]) | set(s["A"]["A2"]) | {
-        "report-numbers.json", "audit.py", "audit_opacity.py", "check_numbers.py"}
+    known = set(s["G"]) | set(s["A4"]) | FILES
     offsets = [0]
     for l in lines:
         offsets.append(offsets[-1] + len(l) + 1)
@@ -523,8 +735,9 @@ def check(text=None):
     toks = tokens(prose, problems, known)
     covered = [False] * len(toks)
 
-    n_values = 0
-    for snippet, items in registry(s):
+    counts = dict(source=0, imposed=0, definitional=0)
+    entries, claims = registry(s)
+    for snippet, items in entries:
         starts = [m.start() for m in re.finditer(re.escape(snippet), prose)]
         if not starts:
             problems.append(f"registry text not in the draft: {snippet[:70]!r}")
@@ -534,34 +747,42 @@ def check(text=None):
             inside = [k for k, (a, b, _) in enumerate(toks) if a >= st and b <= st + len(snippet)]
             got = sorted(toks[k][2].lower() for k in inside)
             if got != want:
-                problems.append(f"registry numbers {want} != draft numbers {got} in {snippet[:60]!r}")
+                problems.append(f"registry tokens {want} != draft tokens {got} in {snippet[:60]!r}")
             for k in inside:
                 covered[k] = True
         for it in items:
             kind, printed = it[0].rstrip("+"), it[1]
-            n_values += 1
-            if kind == "v" and not half_unit(printed, it[2]):
-                problems.append(f"{printed!r} in {snippet[:50]!r}: recomputed {it[2]!r}")
+            counts["source" if kind in SOURCE_KINDS else "imposed" if kind == "p"
+                   else "definitional"] += 1
+            where = f"{printed!r} in {snippet[:50]!r}"
+            if kind == "v" and not half_unit(printed, it[2], it[3] if len(it) > 3 else None):
+                problems.append(f"{where}: recomputed {it[2]!r}")
             elif kind == "e" and printed_value(printed) != it[2]:
-                problems.append(f"{printed!r} in {snippet[:50]!r}: count is {it[2]!r}")
+                problems.append(f"{where}: count is {it[2]!r}")
             elif kind == "le" and not all(x <= printed_value(printed) * (1 + 1e-12) for x in it[2]):
-                problems.append(f"{printed!r} in {snippet[:50]!r}: bound fails, max {max(it[2])!r}")
-            elif kind == "p" and it[3] not in s["text"][it[2]]:
-                problems.append(f"{printed!r} in {snippet[:50]!r}: {it[3]!r} not in {it[2]}")
+                problems.append(f"{where}: bound fails, max {max(it[2])!r}")
+            elif kind == "t" and it[2] is not True:
+                problems.append(f"{where}: what the draft says of it does not hold")
+            elif kind == "p" and it[2] not in s["text"][it[3]]:
+                problems.append(f"{where}: {it[2]!r} not in {it[3]}")
+    for statement, holds in claims:
+        if not holds:
+            problems.append(f"claim fails: {statement}")
     for k, c in enumerate(covered):
         if not c:
             a, _, t = toks[k]
-            line = prose.count("\n", 0, a) + 1
-            problems.append(f"line {line}: {t!r} is not checked")
-    return dict(problems=problems, table1_values=t1_checked, registry_values=n_values,
+            problems.append(f"line {prose.count(chr(10), 0, a) + 1}: {t!r} is not checked")
+    return dict(problems=problems, table1_values=t1_checked, counts=counts, claims=len(claims),
                 tokens=len(toks), links=n_links)
 
 
 def main():
     r = check()
-    print(f"Table 1 values checked: {r['table1_values']}")
-    print(f"other numbers checked: {r['registry_values']} ({r['tokens']} found outside Table 1)")
-    print(f"relative links checked: {r['links']}")
+    c = r["counts"]
+    print(f"Table 1 values checked against report-numbers.json: {r['table1_values']}")
+    print(f"tokens outside Table 1: {r['tokens']}; their checks: {c['source']} against saved results, "
+          f"{c['imposed']} against frozen plan text, {c['definitional']} definitional")
+    print(f"claims checked: {r['claims']}; relative links checked: {r['links']}")
     for p in r["problems"]:
         print("FAIL", p)
     print("all numbers and links check" if not r["problems"] else f"{len(r['problems'])} problems")
