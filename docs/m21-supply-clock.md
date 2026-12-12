@@ -1,6 +1,6 @@
 # M21: Supply clock and the gas-to-star paper draft
 
-**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Not yet done: Figure 1, Dots' look at this revision and Peter's decisions on FND-09, FND-10 to FND-18 and Tier B. Nothing here is submitted or shared outside the project.**
+**Status: draft 3, 2026-12-12, revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674). Measured values are recomputed by M21's Tier A audit from M20's saved runs; imposed values are quoted from the frozen plans; S08's values are as S08's record states them. `check_numbers.py` ties every number and run name here to one of these sources, binds each finding ID to its finding and checks every relative link. Not yet done: Figure 1, the comparison with published work and Peter's decisions on FND-09, FND-10 to FND-18 and Tier B. Nothing here is submitted or shared outside the project.**
 
 **Question.** For each cloud and host, does sustained hydrogen burning start before the supply ends, and what conditional result follows for any model that delivers such clouds?
 

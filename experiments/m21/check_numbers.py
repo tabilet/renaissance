@@ -553,7 +553,7 @@ def registry(s):
     ]
     sup = "the support test's span (M17)"
     E += [
-        ("revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d)",
+        ("revised after Dots' reviews of draft 1 (cb3ca0a) and draft 2 (4cb566d), and accepted by Dots the same day (cc13674)",
          [(F, "1", "draft number"), (F, "2", "draft number")]),
         ("S08's one scored attempt to follow a star on one of these histories (`warmer_incoming_gas`)",
          [("e", "one", len(scored)), (F, "one", "one history"),
