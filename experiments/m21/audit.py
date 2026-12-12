@@ -1122,7 +1122,10 @@ def label_entry(e, ctx, a4):
         return dict(verdict="pending A4", value=f"{e['printed']} if the M20 fraction is <= 0.1",
                     conditional_label="seed" if not res_limited else None)
     label = "model-limited" if m20 > .1 else "resolution-limited" if res_limited else "seed"
-    return dict(verdict=verdict(label == e["printed"]), value=label)
+    m19 = a4_value(a4, p, "m19_fraction")
+    if label == "seed" and m19 is not None and m19 > .1:
+        label = "seed, waiver-dependent"
+    return dict(verdict=verdict(label == e["printed"]), value=label, m19_fraction=m19, m20_fraction=m20)
 
 
 # --- prose entries ---------------------------------------------------------------------
@@ -1235,8 +1238,12 @@ def a4_prose(e, ctx, a4):
         return dict(verdict=verdict(ok), value=waiver)
     if i == "P.waiver_set_named":
         named = set(e["runs"])-set(e["excludes"])
-        return dict(verdict=verdict(named <= set(waiver)), value=waiver,
-                    note="the quoted set is checked as a subset; the full set is listed")
+        extra = sorted(set(waiver)-named)
+        ok = named <= set(waiver) and not set(e["excludes"]) & set(waiver)
+        return dict(verdict=verdict(ok, extra), value=waiver,
+                    note=f"the quote holds (every named seed but n1e5_acting is waiver-dependent); the set is not "
+                         f"equal to the named one, as claims.json's computation says, because {extra} are also "
+                         f"waiver-dependent" if extra else None)
     if i == "P.sens_c10_m19":
         v = 100*m19["base_acting_c10"]
         return dict(verdict=verdict(v >= 99.5), value=v)

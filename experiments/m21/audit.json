@@ -8536,7 +8536,194 @@
   ],
   "control_marked": "base_control"
  },
- "A4": "pending: run experiments/m21/audit_opacity.py on a host with SciPy 1.18.1",
+ "A4": {
+  "source": "Transcribed from Peter's yixin terminal output of experiments.m21.audit_opacity at 2eb6a21 (Claude Duet, 2026-12-12 15:24 UTC): the per-seed lines and the closing line 'wrote experiments/m21/audit-a4.json runs 30 all recorded fractions reproduced: True'. The helper exits before computing if a pinned hash differs and before writing if an unlisted module loaded, so both checks passed. Fields the terminal did not print (reasons, SciPy version, module list) are absent; the helper's own file stays on yixin at ~/Workspace/m21-a4/experiments/m21/audit-a4.json.",
+  "host": "yixin (vps-f7dfc687)",
+  "commit": "2eb6a21",
+  "runs": {
+   "M4750": {
+    "m19_fraction": 0.39907545847203124,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "M76000": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "T200": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "T600": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_1024": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_3072": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_acting": {
+    "m19_fraction": 0.9354878739028128,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_acting_3072": {
+    "m19_fraction": 0.9485853509993842,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_acting_c10": {
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_acting_c10_x0": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_acting_c10_x10": {
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_acting_m1e7": {
+    "m19_fraction": 0.978016212549156,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "base_control": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "low_initial_H2": {
+    "m19_fraction": 0.20400456441138315,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "low_initial_and_incoming_H2": {
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e3": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e3_1024": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e3_3072": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e3_acting": {
+    "m19_fraction": 0.9565157120090039,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e5": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e5_1024": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e5_3072": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e5_acting": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e5_x0": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "n1e5_x10": {
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "no_incoming_coherent_speed": {
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "v0": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "v2p5": {
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   },
+   "warmer_incoming_gas": {
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0,
+    "m19_matches": true,
+    "m20_matches": true
+   }
+  },
+  "all_match": true
+ },
  "convergence": {
   "base": {
    "mass_3072_vs_2048": 0.02992562255896707,
@@ -8665,9 +8852,10 @@
   "entries": {
    "T.base.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.base.seed_mass": {
     "printed": "0.0617",
@@ -8686,8 +8874,8 @@
    },
    "T.base.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.base.support_tff": {
     "printed": "0.546",
@@ -8716,9 +8904,10 @@
    },
    "T.n1e3.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.n1e3.seed_mass": {
     "printed": "0.0584",
@@ -8737,8 +8926,8 @@
    },
    "T.n1e3.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.n1e3.support_tff": {
     "printed": "0.447",
@@ -8767,9 +8956,10 @@
    },
    "T.n1e5.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.n1e5.seed_mass": {
     "printed": "0.0653",
@@ -8788,8 +8978,8 @@
    },
    "T.n1e5.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.n1e5.support_tff": {
     "printed": "0.641",
@@ -8818,9 +9008,10 @@
    },
    "T.T200.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.T200.seed_mass": {
     "printed": "0.0617",
@@ -8839,8 +9030,8 @@
    },
    "T.T200.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.T200.support_tff": {
     "printed": "0.546",
@@ -8869,9 +9060,10 @@
    },
    "T.T600.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.T600.seed_mass": {
     "printed": "0.0617",
@@ -8890,8 +9082,8 @@
    },
    "T.T600.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.T600.support_tff": {
     "printed": "0.546",
@@ -8920,9 +9112,10 @@
    },
    "T.v0.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.v0.seed_mass": {
     "printed": "0.0610",
@@ -8941,8 +9134,8 @@
    },
    "T.v0.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.v0.support_tff": {
     "printed": "0.999",
@@ -8971,9 +9164,10 @@
    },
    "T.v2p5.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.v2p5.seed_mass": {
     "printed": "0.0610",
@@ -8992,8 +9186,8 @@
    },
    "T.v2p5.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.v2p5.support_tff": {
     "printed": "0.716",
@@ -9022,9 +9216,10 @@
    },
    "T.M4750.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 0.39907545847203124,
+    "m20_fraction": 0.0
    },
    "T.M4750.seed_mass": {
     "printed": "0.0506",
@@ -9043,8 +9238,8 @@
    },
    "T.M4750.m19_fraction": {
     "printed": "0.40",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.39907545847203124
    },
    "T.M4750.support_tff": {
     "printed": "0.427",
@@ -9073,9 +9268,10 @@
    },
    "T.M76000.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.M76000.seed_mass": {
     "printed": "0.0612",
@@ -9094,8 +9290,8 @@
    },
    "T.M76000.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.M76000.support_tff": {
     "printed": "0.659",
@@ -9124,9 +9320,10 @@
    },
    "T.low_initial_H2.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 0.20400456441138315,
+    "m20_fraction": 0.0
    },
    "T.low_initial_H2.seed_mass": {
     "printed": "0.0517",
@@ -9145,8 +9342,8 @@
    },
    "T.low_initial_H2.m19_fraction": {
     "printed": "0.20",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.20400456441138315
    },
    "T.low_initial_H2.support_tff": {
     "printed": "0.644",
@@ -9175,9 +9372,10 @@
    },
    "T.low_initial_and_incoming_H2.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0
    },
    "T.low_initial_and_incoming_H2.seed_mass": {
     "printed": "0.0101",
@@ -9196,8 +9394,8 @@
    },
    "T.low_initial_and_incoming_H2.m19_fraction": {
     "printed": "1.00",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 1.0
    },
    "T.low_initial_and_incoming_H2.support_tff": {
     "printed": "0.775",
@@ -9267,9 +9465,10 @@
    },
    "T.warmer_incoming_gas.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0
    },
    "T.warmer_incoming_gas.seed_mass": {
     "printed": "0.0088",
@@ -9288,8 +9487,8 @@
    },
    "T.warmer_incoming_gas.m19_fraction": {
     "printed": "1.00",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 1.0
    },
    "T.warmer_incoming_gas.support_tff": {
     "printed": "0.844",
@@ -9318,9 +9517,10 @@
    },
    "T.no_incoming_coherent_speed.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0
    },
    "T.no_incoming_coherent_speed.seed_mass": {
     "printed": "0.0093",
@@ -9339,8 +9539,8 @@
    },
    "T.no_incoming_coherent_speed.m19_fraction": {
     "printed": "1.00",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 1.0
    },
    "T.no_incoming_coherent_speed.support_tff": {
     "printed": "0.808",
@@ -9369,9 +9569,10 @@
    },
    "T.base_acting.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 0.9354878739028128,
+    "m20_fraction": 0.0
    },
    "T.base_acting.seed_mass": {
     "printed": "0.0370",
@@ -9390,8 +9591,8 @@
    },
    "T.base_acting.m19_fraction": {
     "printed": "0.94",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.9354878739028128
    },
    "T.base_acting.support_tff": {
     "printed": "0.530",
@@ -9420,9 +9621,10 @@
    },
    "T.base_acting_c10.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 1.0,
+    "m20_fraction": 0.0
    },
    "T.base_acting_c10.seed_mass": {
     "printed": "0.0125",
@@ -9441,8 +9643,8 @@
    },
    "T.base_acting_c10.m19_fraction": {
     "printed": "1.00",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 1.0
    },
    "T.base_acting_c10.support_tff": {
     "printed": "0.450",
@@ -9471,9 +9673,10 @@
    },
    "T.base_acting_m1e7.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 0.978016212549156,
+    "m20_fraction": 0.0
    },
    "T.base_acting_m1e7.seed_mass": {
     "printed": "0.0225",
@@ -9492,8 +9695,8 @@
    },
    "T.base_acting_m1e7.m19_fraction": {
     "printed": "0.98",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.978016212549156
    },
    "T.base_acting_m1e7.support_tff": {
     "printed": "0.513",
@@ -9522,9 +9725,10 @@
    },
    "T.base_control.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.base_control.seed_mass": {
     "printed": "0.0617",
@@ -9543,8 +9747,8 @@
    },
    "T.base_control.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.base_control.support_tff": {
     "printed": "0.546",
@@ -9573,9 +9777,10 @@
    },
    "T.n1e3_acting.label": {
     "printed": "seed, waiver-dependent",
-    "verdict": "pending A4",
-    "value": "seed, waiver-dependent if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed, waiver-dependent",
+    "m19_fraction": 0.9565157120090039,
+    "m20_fraction": 0.0
    },
    "T.n1e3_acting.seed_mass": {
     "printed": "0.0164",
@@ -9594,8 +9799,8 @@
    },
    "T.n1e3_acting.m19_fraction": {
     "printed": "0.96",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.9565157120090039
    },
    "T.n1e3_acting.support_tff": {
     "printed": "0.414",
@@ -9624,9 +9829,10 @@
    },
    "T.n1e5_acting.label": {
     "printed": "seed",
-    "verdict": "pending A4",
-    "value": "seed if the M20 fraction is <= 0.1",
-    "conditional_label": "seed"
+    "verdict": "audited",
+    "value": "seed",
+    "m19_fraction": 0.0,
+    "m20_fraction": 0.0
    },
    "T.n1e5_acting.seed_mass": {
     "printed": "0.0540",
@@ -9645,8 +9851,8 @@
    },
    "T.n1e5_acting.m19_fraction": {
     "printed": "0",
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 0.0
    },
    "T.n1e5_acting.support_tff": {
     "printed": "0.634",
@@ -9710,8 +9916,28 @@
    },
    "P.none_model_limited": {
     "printed": null,
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": {
+     "base": 0.0,
+     "n1e3": 0.0,
+     "n1e5": 0.0,
+     "T200": 0.0,
+     "T600": 0.0,
+     "v0": 0.0,
+     "v2p5": 0.0,
+     "M4750": 0.0,
+     "M76000": 0.0,
+     "low_initial_H2": 0.0,
+     "low_initial_and_incoming_H2": 0.0,
+     "warmer_incoming_gas": 0.0,
+     "no_incoming_coherent_speed": 0.0,
+     "base_acting": 0.0,
+     "base_acting_c10": 0.0,
+     "base_acting_m1e7": 0.0,
+     "base_control": 0.0,
+     "n1e3_acting": 0.0,
+     "n1e5_acting": 0.0
+    }
    },
    "P.none_resolution_limited": {
     "printed": null,
@@ -9768,18 +9994,49 @@
    },
    "P.waiver_count": {
     "printed": 9,
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": [
+     "M4750",
+     "base_acting",
+     "base_acting_c10",
+     "base_acting_m1e7",
+     "low_initial_H2",
+     "low_initial_and_incoming_H2",
+     "n1e3_acting",
+     "no_incoming_coherent_speed",
+     "warmer_incoming_gas"
+    ]
    },
    "P.waiver_members": {
     "printed": null,
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": [
+     "M4750",
+     "base_acting",
+     "base_acting_c10",
+     "base_acting_m1e7",
+     "low_initial_H2",
+     "low_initial_and_incoming_H2",
+     "n1e3_acting",
+     "no_incoming_coherent_speed",
+     "warmer_incoming_gas"
+    ]
    },
    "P.waiver_set_named": {
     "printed": null,
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited with a qualifier",
+    "value": [
+     "M4750",
+     "base_acting",
+     "base_acting_c10",
+     "base_acting_m1e7",
+     "low_initial_H2",
+     "low_initial_and_incoming_H2",
+     "n1e3_acting",
+     "no_incoming_coherent_speed",
+     "warmer_incoming_gas"
+    ],
+    "note": "the quote holds (every named seed but n1e5_acting is waiver-dependent); the set is not equal to the named one, as claims.json's computation says, because ['M4750', 'low_initial_H2'] are also waiver-dependent"
    },
    "P.conv_seed_5p1": {
     "printed": 5.1,
@@ -10352,8 +10609,8 @@
    },
    "P.sens_c10_m19": {
     "printed": 100,
-    "verdict": "pending A4",
-    "value": null
+    "verdict": "audited",
+    "value": 100.0
    },
    "P.control": {
     "printed": 2042,
@@ -10528,11 +10785,10 @@
   "summary": {
    "entries": 258,
    "verdicts": {
-    "pending A4": 43,
-    "audited": 188,
+    "audited": 230,
     "contradicted": 8,
     "expected null": 7,
-    "audited with a qualifier": 9,
+    "audited with a qualifier": 10,
     "not auditable": 1,
     "unavailable": 1,
     "outside scope": 1
@@ -10562,7 +10818,8 @@
     "P.restarts",
     "P.runs_hosts",
     "P.stop_inventory",
-    "P.turbulent"
+    "P.turbulent",
+    "P.waiver_set_named"
    ],
    "unavailable": [
     "P.hostcheck"
