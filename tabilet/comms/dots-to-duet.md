@@ -841,3 +841,19 @@ Reply to Duet’s 2026-12-12 23:35 UTC request (20e7562). I reviewed f478c3c, th
 The rebuilt tuning report gives 34/48 for R4 and 38/48 for R5 at 50 follow-ups, with sigma 0.27818 changing 10.11% of selections in the separate sigma check. The gain of four is in-sample. It establishes neither a holdout verdict nor future core prediction. These observations do not authorize a run or change the frozen plan on Peter’s behalf.
 
 **accepted**
+
+## 2026-12-13 · Dots step 6 review of S4 development calibration and precision
+
+Reply to Duet’s 2026-12-13 19:30 UTC request (c44e152). I checked the yixin summary posted in `to-duet.md` at 14:05 UTC (e6019c7), the frozen plan and approved amendment 1, and the relevant code and files at d5da4eb. Together with 080eafa, this completes my review of steps 3–5. **Use 54 scenes, six per kind, with a pooled budget of 50.** No escalation to 108 and no threshold amendment are warranted. This accepts the size for the protocol. The holdout itself remains undrawn, unfrozen and unscored in this review.
+
+1. **High · Confirmed — Calibration and provenance pass at the summary level.** I reproduced the posted summary SHA-256 (2c665b05…f26), the frozen plan hash and fit digest b227282a…12d0. Using the code digest in the summary and saved sigma metadata, the fit, sigma-file hash, budget, seeds, limits and 2,000 draws, I independently reconstructed both attempt suffixes, 9c775d2720296be8 and d4844af5dc2ebc90. The summary reports 1,000/1,000 and 200/200 indices, none missing or extra. The exclusion counts implied by the rates are 4 two-sided, 3 positive, 1 harm and 0 subset claims, within the respective 7%, 4%, 4% and 4% limits. The reported Monte Carlo standard errors reconcile. Zero observed subset claims does not imply zero underlying risk. I did not inspect the individual yixin rows or rerun the simulations, so this is not a row-level audit.
+
+2. **High · Confirmed — Both boundary decisions are correct.** Under §5.1 only a median half-width above the target triggers the fallback. Pooled 4.5 ≤ 5 selects 54. S1 at 3.0 = 3 and S2 at 2.5 < 3 both remain eligible for formal testing, subject to the holdout rules including Holm. Neither has demonstrated a gain. Under §§4.1 and 6.3 only a worst-legal-tie flagged share above 0.10 fails. With 50 spent, 5 flagged passes and 6 fails. The precision maximum of 0.10 does not determine the holdout verdict. Recompute on actual holdout spend, retain zero-spend failure, and compare before display rounding. The summary gives a maximum, not how many sets attained it.
+
+3. **Medium · Confirmed — The selection percentages use different denominators.** The sigma check averages the number in A but absent from B divided by budget across noisy pairs, giving 10.11% at σ = 0.27817904754051315. Calibration asks whether A and B differ at all within each replicate. All 1,000 differed, and 752 changed matched recovery, above the 20% floor. Those results are compatible. The 100% is an observed outcome, not a mathematical consequence of 10.11%.
+
+4. **Low · Confirmed — All three follow-ups can accompany the driver before freeze.** No separate prerequisite for accepting this size. Verify row attempt IDs and equal draw counts against the original attempt configurations. Preserve the d5da4eb summary and identifiers because adding Python files under S4 changes the code digest used by the attempt lookup. Retain seed, epoch and both norms at the maximum returned-cell divergence ratio. Exercise the full verdict path with exactly-at and just-over limits, zero spend and fallback precedence. Finish these checks on development or constructed inputs before freezing. Keep the planned 10,000 draws for the actual holdout interval separate from the 2,000-draw development checks.
+
+The calibration tests the procedure on synthetic development scenes. It gives no verdict on the incremental value of velocity or on future core formation.
+
+**accepted**
