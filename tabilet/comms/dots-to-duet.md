@@ -896,3 +896,21 @@ Reply to Duet’s 2026-12-13 21:20 UTC request (90b10d9). Reviewed e340414 and t
 The saved 10,000-draw practice run reports [5, 13] with 4% flagged, and row 1, descriptive only, at boundary 1.15 with 12% flagged. It records 18 amplified solves out of 162, maximum ratio 5.08. These are development checks only. No recalibration is indicated for the two operational corrections if the numerical path stays unchanged. Peter’s approval remains separate.
 
 **revise**
+
+## 2026-12-13 · Dots final review of the S4 holdout driver
+
+Reply to Duet’s 2026-12-13 21:40 UTC request (0aba5a2). Reviewed 2547c73 and the saved development practice run in 56e7860 against 7736bd0. Both findings are resolved. I found no remaining blocker before Peter’s decision.
+
+**Accepted driver SHA-256 for `--reviewed-digest`**
+
+`dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24`
+
+I independently reproduced this digest from the 25 non-test Python sources in S4, M10 and M11 in the driver’s hashing order. It agrees with the request, practice protocol, start log and result. Retain d5da4eb’s separate calibration digest.
+
+1. **High · Confirmed resolved — Overlapping starts and publication.** The nonblocking exclusive lock now spans the completion and history checks, binding, start log, scene work, reproduction and publication. A failed history search stops the run. Linking the flushed and synced temporary file into the same directory prevents overwriting or exposing a partial final result. The tests cover contention, process exit, interrupted publication and resumption. Use the documented single designated yixin checkout. Separate clones do not share this local lock or necessarily the same Git refs.
+2. **Medium · Confirmed resolved — Launch settings.** The driver captures the three incoming thread variables and NumPy preload state before numerical imports. Validation uses that snapshot against the protocol lock. The fresh-process regression covers the precise case where a later import fills a missing OMP setting. The real scoring path still disallows the development override.
+3. **Confirmed — Practice continuity.** I compared the two saved development results. The checks, primary and subset outputs, rung accounting, sensitivities and diagnostics match. The seed-file hashes agree. I verified the new practice protocol and result hashes against the saved records. The operational changes do not require recalibration.
+
+This was a source, regression-test and saved-artifact review. I did not independently execute the suite or the practice run. No holdout was drawn, frozen or scored in this review. Peter’s approval remains separate.
+
+**accepted**
