@@ -134,24 +134,25 @@ git switch -c s4-holdout          # local branch for the three commits below
 # 1. Draw once, then record the seed file's hash at once (plan §5.3 step 1)
 D=~/s4-holdout                    # outside the repository; the seed file stays here until scoring
 $P -m experiments.s4.holdout draw --out-dir $D      # prints the SHA-256
-echo "$(date -u +%FT%TZ) holdout-seeds.json sha256 <the printed hash>" >> experiments/s4/holdout-seed-hash.txt
+H=$(sha256sum $D/holdout-seeds.json | cut -c1-64)   # must equal the printed hash
+echo "$(date -u +%FT%TZ) holdout-seeds.json sha256 $H" >> experiments/s4/holdout-seed-hash.txt
 git add experiments/s4/holdout-seed-hash.txt && git commit -m "Record the S4 holdout seed-file hash"
 git push origin HEAD:claude/s4-readiness-plan
 
 # 2. Freeze the protocol (counts truth objects with the archived M10 code only)
 $P -m experiments.s4.holdout protocol --seeds $D/holdout-seeds.json --out experiments/s4/holdout-protocol.json \
    --reviewed-digest dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24
-sha256sum experiments/s4/holdout-protocol.json      # record this in the commit message
-git add experiments/s4/holdout-protocol.json && git commit -m "Freeze the S4 holdout protocol (sha256 <hash>)"
+PH=$(sha256sum experiments/s4/holdout-protocol.json | cut -c1-64)
+git add experiments/s4/holdout-protocol.json && git commit -m "Freeze the S4 holdout protocol (sha256 $PH)"
 git push origin HEAD:claude/s4-readiness-plan
 
 # 3. Score once (writes experiments/s4/holdout-runs/<first 16 hex digits of the protocol hash>/)
 $P -m experiments.s4.holdout score --protocol experiments/s4/holdout-protocol.json \
-   --seeds $D/holdout-seeds.json --workers $W
+   --seeds $D/holdout-seeds.json --workers 7
 #   if it stops, the same command in the same checkout resumes it
 
 # 4. Publish the result with the seed file and the log
-R=experiments/s4/holdout-runs/$(sha256sum experiments/s4/holdout-protocol.json | cut -c1-16)
+R=experiments/s4/holdout-runs/${PH:0:16}
 cp $D/holdout-seeds.json $R/
 git add $R/holdout-result.json $R/starts.jsonl $R/binding.json $R/holdout-seeds.json \
         $R/reproduction/reproduction-report.json
