@@ -168,18 +168,19 @@ class Identities(unittest.TestCase):
         self.assertEqual(p, {"k:1:0", "k:2:0"})
 
 
-def write_attempts(out, fit, cal, pre, draws=2000, sigma=.3):
-    """Sigma file and one attempt of each kind, as the calibrate command lays them out."""
+def write_attempts(out, fit, cal, pre, draws=2000, sigma=.3, pre_draws=None):
+    """Sigma file and one attempt of each kind, as the calibrate command lays them out.
+    A row's own fields override the defaults (to construct bad rows)."""
     code = cb.code_digest()
     cb._dump(Path(out)/"sigma-54.json", dict(fit_digest=fit.digest(), code_digest=code, size=54,
                                              sigma=sigma))
-    for kind, rows in (("calibration", cal), ("precision", pre)):
+    for kind, rows, draws in (("calibration", cal, draws), ("precision", pre, pre_draws or draws)):
         cfg = cb.attempt_config(kind, out, 54, draws, fit, code)
         d = cb.open_attempt(out, cfg)
         with open(d/"rows.jsonl", "w") as fh:
             for r in rows:
-                fh.write(json.dumps(dict(r, fit_digest=fit.digest(), sigma=cfg["sigma"],
-                                         attempt=cb.attempt_id(cfg))) + "\n")
+                fh.write(json.dumps(dict(dict(fit_digest=fit.digest(), sigma=cfg["sigma"],
+                                              attempt=cb.attempt_id(cfg), draws=draws), **r)) + "\n")
 
 
 class Summary(unittest.TestCase):

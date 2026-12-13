@@ -297,8 +297,23 @@ def _fit_motion(cand, t):
     return (x[:, None]*(cc - cc.mean(0))).sum(0)/np.dot(x, x)
 
 
-def velocity_block(scene, frozen, cfg=PipelineConfig()):
-    """R5's raw velocity features on the frozen list; None where not measurable."""
+FRAMES = ("fitted", "zero", "true")
+
+
+def velocity_block(scene, frozen, cfg=PipelineConfig(), *, frame_mode="fitted", drift=None,
+                   boundary_factor=1.):
+    """R5's raw velocity features on the frozen list; None where not measurable.
+
+    The primary configuration (plan §6.3) is the fitted moving frame and boundary
+    factor 1. The sensitivity grid changes only these: `frame_mode` "zero" uses a
+    frame at rest and "true" the known synthetic drift `drift` (for the face flux
+    and as the reference of the frame speed); `boundary_factor` scales the
+    half-widths of the faces over which the flux is measured.
+    """
+    if frame_mode not in FRAMES:
+        raise ValueError(frame_mode)
+    if frame_mode == "true" and drift is None:
+        raise ValueError("the true-drift frame needs the drift")
     p, dx, t, rho, m_rho = density_input(scene)
     v = np.asarray(scene["velocity"], dtype=float)
     H = np.broadcast_to(np.asarray(scene.get("hubble_rate", 0.), dtype=float), t.shape)
@@ -309,6 +324,10 @@ def velocity_block(scene, frozen, cfg=PipelineConfig()):
         if cand["state"] != "eligible":
             continue
         motion = _fit_motion(cand, t)
+        if frame_mode == "zero":
+            motion = np.zeros(3)
+        elif frame_mode == "true":
+            motion = np.asarray(drift, dtype=float)
         feats = dict(flux_net=None, contraction=None, frame_speed=None)
         # Face flux: net inflow rate over all six faces, mean over member epochs.
         rates = []
@@ -322,13 +341,15 @@ def velocity_block(scene, frozen, cfg=PipelineConfig()):
                     rates = None
                     break
                 frame = s[0]
+            widths = mbr["halfwidths"] if boundary_factor == 1. else \
+                np.asarray(mbr["halfwidths"])*boundary_factor
             face = mk.surface(rho[e], v[e], m[e], p, dx, mbr["center"], mbr["axes"],
-                              mbr["halfwidths"], frame, H[e], cfg.face_grid)
+                              widths, frame, H[e], cfg.face_grid)
             dens, okd = mk.sample(rho[e], m[e], mbr["center"][None], p, dx)
             if not (face["coverage"] >= 1).all() or not okd[0]:
                 rates = None
                 break
-            rates.append(float(face["signed"].sum()/(dens[0]*8*np.prod(mbr["halfwidths"]))))
+            rates.append(float(face["signed"].sum()/(dens[0]*8*np.prod(widths))))
         if rates:
             feats["flux_net"] = float(np.mean(rates))
         # Contraction along the shape's compressed axes, first epoch, candidate scale.

@@ -510,17 +510,7 @@ def cmd_diagnose(a):
     point4 = sc.bounds(r4, s4)
     res = dict(created=_now(), env=_env(), fit_digest=fit.digest(), budget=budget, draws=a.draws,
                observed=dict(interval=observed, point=dict(R4=point4, R5=sc.bounds(r5, sc.select(r5, budget)))),
-               divergence_solves=dict(
-                   label="approximate cell-centred projection (amendment 1, section 2)",
-                   max_residual=max(i["residual"] for v in var for i in v["divergence_info"]),
-                   max_face_divergence_after=max(i["face_divergence_after"] for v in var
-                                                 for i in v["divergence_info"]),
-                   cell_divergence_ratio_max=max(i["cell_divergence_ratio"] for v in var
-                                                 for i in v["divergence_info"]),
-                   cell_divergence_ratio_median=float(np.median(
-                       [i["cell_divergence_ratio"] for v in var for i in v["divergence_info"]])),
-                   nonconverged=[(v["seed"], e) for v in var
-                                 for e, i in enumerate(v["divergence_info"]) if not i["converged"]]),
+               divergence_solves=dg.solve_summary(var),
                note="Development scenes only; diagnostics are not gates (plan §5.2).")
     for name in ("zero", "divergence_removed"):
         x = dg.r5_with(records, fit, [v[name] for v in var])
@@ -560,12 +550,21 @@ def matching_attempt(out, kind, size, fit, code, draws=None):
     if len(found) > 1:
         return [], dict(status="more than one matching attempt (different draws); name --draws",
                         attempts=[f.name for f in found])
+    cfg = json.loads((found[0]/"config.json").read_text())
     rows = read_rows(found[0]/"rows.jsonl")
+    own = found[0].name.rsplit("-", 1)[1]
+    if attempt_id({k: v for k, v in cfg.items() if k not in ("created", "env")}) != own:
+        raise ConfigError(f"{found[0]}: config.json does not hash to the directory's attempt id")
+    for r in rows:
+        if r.get("attempt") != own or r.get("draws") != cfg["draws"]:
+            raise ConfigError(f"{found[0]}: row {r.get('index')} has attempt {r.get('attempt')!r} "
+                              f"and draws {r.get('draws')!r}; the attempt is {own} with "
+                              f"{cfg['draws']} draws")
     n = REQUIRED[kind]
     have = {r["index"] for r in rows}
     use = sorted((r for r in rows if r["index"] < n), key=lambda r: r["index"])
     missing = sorted(set(range(n)) - have)
-    info = dict(attempt=found[0].name, rows=len(rows), required=n, missing=len(missing),
+    info = dict(attempt=found[0].name, draws=cfg["draws"], rows=len(rows), required=n, missing=len(missing),
                 first_missing=missing[:10], extra=len(have - set(range(n))),
                 complete=not missing)
     if any(r.get("fit_digest") != fit.digest() for r in use):
@@ -580,6 +579,10 @@ def summarize(out, size, draws=None):
     code = code_digest()
     cal, cal_info = matching_attempt(out, "calibration", size, fit, code, draws)
     pre, pre_info = matching_attempt(out, "precision", size, fit, code, draws)
+    if cal and pre and cal_info["draws"] != pre_info["draws"]:
+        raise ConfigError(f"calibration attempt {cal_info['attempt']} has {cal_info['draws']} draws and "
+                          f"precision attempt {pre_info['attempt']} has {pre_info['draws']}; "
+                          "summarize needs the same draws in both (name --draws)")
     if not cal_info.get("complete"):
         cal = cal if cal_info.get("status") == "incomplete" else []
     if not pre_info.get("complete"):

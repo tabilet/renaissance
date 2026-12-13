@@ -106,5 +106,18 @@ class Divergence(unittest.TestCase):
         self.assertEqual(z.sum(), v.sum() - 6)
 
 
+class LargestRatio(unittest.TestCase):
+    def test_reports_scene_epoch_and_norms(self):
+        def info(r, b):
+            return dict(cell_divergence_ratio=r, cell_divergence_before=b, cell_divergence_after=r*b,
+                        residual=1e-9, face_divergence_after=1e-9, converged=True)
+        var = [dict(kind="knot", seed=1, divergence_info=[info(.1, 5.), info(.2, 5.)]),
+               dict(kind="shear", seed=2, divergence_info=[info(3.8, .01), info(.3, 2.)])]
+        best = dg.largest_ratio(var)
+        self.assertEqual((best["seed"], best["epoch"], best["ratio"]), (2, 0, 3.8))
+        self.assertEqual((best["before_norm"], best["after_norm"]), (.01, 3.8*.01))
+        self.assertEqual(dg.solve_summary(var)["at_max_ratio"], best)
+
+
 if __name__ == "__main__":
     unittest.main()

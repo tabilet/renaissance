@@ -107,16 +107,26 @@ def _spheres(density, axis, support):
     return out
 
 
-def process(kind, seed, standard, *, controls=False, n=40):
-    """One development scene as a compact record."""
+def process(kind, seed, standard, *, controls=False, n=40, cfg=pl.PipelineConfig(), sensitivity=False):
+    """One scene as a compact record.
+
+    `cfg` changes the shared pipeline (the alternative scale set of the
+    sensitivity grid); `sensitivity` adds R5's velocity block under the other
+    moving frames and boundary factors, on the same frozen list.
+    """
     scene = scenes.create_scene(kind, seed, n)
     obs = _observed(scene)
     support = np.asarray(obs.get("valid_mask", np.ones_like(obs["density"])), dtype=bool)
     truth = ev.truth_objects(scene, support)
     truth_masks = [t["mask"] for t in truth]
-    frozen = pl.shared(obs, standard)
-    vel = pl.velocity_block(obs, frozen)
+    frozen = pl.shared(obs, standard, cfg)
+    vel = pl.velocity_block(obs, frozen, cfg)
     eligible = [c for c in frozen if c["state"] == "eligible"]
+
+    def varray(block):
+        return np.array([[np.nan if block[c["key"]][f] is None else block[c["key"]][f]
+                          for f in pl.VELOCITY_FEATURES] for c in eligible],
+                        dtype=float).reshape(len(eligible), len(pl.VELOCITY_FEATURES))
     rec = dict(kind=kind, seed=int(seed), n_truth=len(truth), truth_ids=[t["id"] for t in truth],
                counts=dict(eligible=len(eligible),
                            ineligible=sum(c["state"] == "ineligible" for c in frozen),
@@ -125,11 +135,17 @@ def process(kind, seed, standard, *, controls=False, n=40):
                axis_counts=[int(c["axis_count"]) for c in eligible],
                features=np.array([[c["features"][f] for f in pl.R4_FEATURES] for c in eligible],
                                  dtype=float).reshape(len(eligible), len(pl.R4_FEATURES)),
-               velocity=np.array([[np.nan if vel[c["key"]][f] is None else vel[c["key"]][f]
-                                   for f in pl.VELOCITY_FEATURES] for c in eligible],
-                                 dtype=float).reshape(len(eligible), len(pl.VELOCITY_FEATURES)),
+               velocity=varray(vel),
                **_overlaps([c["mask"] for c in eligible], truth_masks))
-    r2 = [c for c in pl.first_frame(obs, standard) if c["state"] == "eligible"]
+    if sensitivity:
+        drift = np.asarray(scene["pattern_velocity"], dtype=float)
+        rec["velocity_sensitivity"] = {
+            name: varray(pl.velocity_block(obs, frozen, cfg, **kw)) for name, kw in (
+                ("frame_zero", dict(frame_mode="zero")),
+                ("frame_true", dict(frame_mode="true", drift=drift)),
+                ("boundary_0.85", dict(boundary_factor=.85)),
+                ("boundary_1.15", dict(boundary_factor=1.15)))}
+    r2 = [c for c in pl.first_frame(obs, standard, cfg) if c["state"] == "eligible"]
     rec["r2"] = dict(axis_counts=[int(c["axis_count"]) for c in r2],
                      features=np.array([[c["features"][f] for f in R2_FEATURES] for c in r2],
                                        dtype=float).reshape(len(r2), len(R2_FEATURES)),
@@ -167,10 +183,10 @@ def fit_standard(collected):
     return out
 
 
-def collect_strengths(seeds, n=40):
+def collect_strengths(seeds, n=40, cfg=pl.PipelineConfig()):
     got = {}
     for kind, seed in seeds:
-        pl.shared(_observed(scenes.create_scene(kind, seed, n)), {}, collect=got)
+        pl.shared(_observed(scenes.create_scene(kind, seed, n)), {}, cfg, collect=got)
     return got
 
 

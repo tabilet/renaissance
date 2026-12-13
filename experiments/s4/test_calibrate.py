@@ -148,6 +148,36 @@ class Summarize(unittest.TestCase):
         self.assertEqual(cb.summarize(self.out, 54, draws=2000)["holdout_size"], 54)
 
 
+    def test_unequal_draws_refused(self):
+        # Dots, 080eafa: calibration and precision must use the same draws.
+        write_attempts(self.out, self.fit, cal_rows(1000), pre_rows(200), draws=2000, pre_draws=1000)
+        with self.assertRaises(cb.ConfigError):
+            cb.summarize(self.out, 54)
+
+    def test_row_from_another_attempt_refused(self):
+        cal = cal_rows(1000)
+        cal[5]["attempt"] = "0123456789abcdef"
+        write_attempts(self.out, self.fit, cal, pre_rows(200))
+        with self.assertRaises(cb.ConfigError):
+            cb.summarize(self.out, 54)
+
+    def test_row_with_other_draws_refused(self):
+        pre = pre_rows(200)
+        pre[7]["draws"] = 1000
+        write_attempts(self.out, self.fit, cal_rows(1000), pre)
+        with self.assertRaises(cb.ConfigError):
+            cb.summarize(self.out, 54)
+
+    def test_config_not_matching_its_directory_refused(self):
+        write_attempts(self.out, self.fit, cal_rows(1000), pre_rows(200))
+        cfg_path = next((Path(self.out)/"attempts").glob("calibration-*/config.json"))
+        cfg = json.loads(cfg_path.read_text())
+        cfg["per_kind"] = 7
+        cfg_path.write_text(json.dumps(cfg))
+        with self.assertRaises(cb.ConfigError):
+            cb.summarize(self.out, 54)
+
+
 class Environment(unittest.TestCase):
     def test_mismatch_refused_without_override(self):
         with mock.patch.object(cb, "env_problems", return_value=["numpy 9.9, locked 2.3.5"]):

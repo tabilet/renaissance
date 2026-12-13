@@ -124,6 +124,8 @@ def remove_divergence(v, m, dx):
                      residual=residual,
                      cell_divergence_ratio=float(np.linalg.norm(after_cell)
                                                  / max(np.linalg.norm(before), 1e-300)),
+                     cell_divergence_before=float(np.linalg.norm(before)),
+                     cell_divergence_after=float(np.linalg.norm(after_cell)),
                      face_divergence_after=float(np.linalg.norm(after - after.mean())
                                                  / max(np.linalg.norm(b), 1e-300)))
 
@@ -201,6 +203,32 @@ def scene_variants(kind, seed, standard, donors, *, seed_rng, n=40):
                 divergence_info=info,
                 rotation=[_velocity_record(obs, frozen, rotate(v, rng)) for _ in range(REPEATS)],
                 shuffle=shuffle)
+
+
+def largest_ratio(variants):
+    """Where the returned-cell divergence ratio is largest: scene, epoch and both
+    norms, to tell a small denominator from a large residual (Dots, 080eafa)."""
+    best = None
+    for v in variants:
+        for e, i in enumerate(v["divergence_info"]):
+            if best is None or i["cell_divergence_ratio"] > best["ratio"]:
+                best = dict(kind=v["kind"], seed=v["seed"], epoch=e, ratio=i["cell_divergence_ratio"],
+                            before_norm=i.get("cell_divergence_before"),
+                            after_norm=i.get("cell_divergence_after"))
+    return best
+
+
+def solve_summary(variants):
+    """The divergence-removed solves of a scene set, as reported beside the diagnostics."""
+    infos = [i for v in variants for i in v["divergence_info"]]
+    return dict(label="approximate cell-centred projection (amendment 1, section 2)",
+                max_residual=max(i["residual"] for i in infos),
+                max_face_divergence_after=max(i["face_divergence_after"] for i in infos),
+                cell_divergence_ratio_max=max(i["cell_divergence_ratio"] for i in infos),
+                cell_divergence_ratio_median=float(np.median([i["cell_divergence_ratio"] for i in infos])),
+                at_max_ratio=largest_ratio(variants),
+                nonconverged=[(v["seed"], e) for v in variants
+                              for e, i in enumerate(v["divergence_info"]) if not i["converged"]])
 
 
 def donor_table(seeds, rng):

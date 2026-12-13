@@ -22,6 +22,7 @@ holdout seed has been drawn, frozen or scored, and the archived M10 and M11 file
 | `methods.py` | §4.1, §4.2, §6.2 | Development seed spaces, scene records, the development fit of R2 to R5 (R2 from the first epoch alone), controls R0, R1 (revised ranking) and flow, identity and invariance checks, guaranteed and possible identities under cutoff ties |
 | `diagnostics.py` | §5.2 | Zero velocity, shuffle, rotation and divergence removal (an approximate cell-centred projection; the divergence of the returned cell field is reported) |
 | `calibrate.py` | §5.1 | Command line for the fit, sigma, calibration, precision, diagnostics and summary; attempts bound to their configuration |
+| `holdout.py` | §5.3, §6 | The new holdout: seed draw, protocol file, and scoring once (primary verdict, subsets, §6.2 rung report, sensitivity grid, §5.2 diagnostics, checks) |
 
 Interpretations made while implementing are written at the top of `pipeline.py`, `methods.py` and
 `diagnostics.py` for Dots' code review.
@@ -45,7 +46,8 @@ From the repository root:
 ~/s4env/bin/python -m unittest experiments.s4.test_archive experiments.s4.test_m11_budget \
   experiments.s4.test_masked experiments.s4.test_tracks experiments.s4.test_flow \
   experiments.s4.test_pipeline experiments.s4.test_scoring experiments.s4.test_methods \
-  experiments.s4.test_diagnostics experiments.s4.test_calibrate experiments.s4.test_m11_density
+  experiments.s4.test_diagnostics experiments.s4.test_calibrate experiments.s4.test_m11_density \
+  experiments.s4.test_holdout
 S4_REPRODUCE=1 ~/s4env/bin/python -m unittest experiments.s4.test_archive   # §2.2, about a minute
 S4_SLOW=1 ~/s4env/bin/python -m unittest experiments.s4.test_flow           # every scene kind
 ```
@@ -104,4 +106,39 @@ the next step: the holdout size, a repeat at 108 scenes (`sigma`, `calibrate` an
 `--size 108`), or benchmark only. A failed calibration is revised on development scenes and rerun,
 and every attempt stays recorded.
 
-Plan step 6 comes next: Dots reviews steps 3 to 5 before any holdout is frozen.
+The 54-scene run at d5da4eb passed (yixin, e6019c7). Its summary is kept byte for byte in
+`dev/summary-54-d5da4eb.json` (SHA-256 2c665b05…f26), because a later source change alters the
+code digest that `summarize` matches attempts by. Dots accepted step 6 in 9425c12: 54 scenes,
+budget 50.
+
+## Holdout (§5.3, §6)
+
+Nothing below has been run on holdout seeds. Each step waits for Peter.
+
+```sh
+P=~/s4env/bin/python
+D=~/s4-holdout            # outside the repository; keep the seed file there
+$P -m experiments.s4.holdout draw --out-dir $D
+#   prints the seed file's SHA-256: record it (plan §5.3 step 1) before anything reads the file
+$P -m experiments.s4.holdout protocol --seeds $D/holdout-seeds.json --out experiments/s4/holdout-protocol.json
+#   counts truth objects with the archived M10 generator and evaluator only; commit the protocol
+git add experiments/s4/holdout-protocol.json && git commit -m "Freeze the S4 holdout protocol"
+$P -m experiments.s4.holdout score --protocol experiments/s4/holdout-protocol.json \
+   --seeds $D/holdout-seeds.json --out-dir $D --workers $W
+```
+
+`score` refuses unless the protocol is committed and unchanged, and the code digest, `dev/fit.json`,
+`dev/standard-alt-scales.json`, the seed file and the environment match it; it refuses if
+`holdout-result.json` exists. A stopped run resumes from its cached scene records; every start is
+logged in `starts.jsonl`; the result is written once. It reruns the §2.2 reproduction into
+`$D/reproduction`, and runs the identity check and the R4 velocity-invariance check on every
+holdout scene.
+
+The primary interval uses 10,000 draws (seed 5201). The same draw stream serves the sensitivity
+grid (frame at rest, true drift frame, boundary factors 0.85 and 1.15, the alternative scale set
+0.06, 0.095, 0.15) and the §5.2 diagnostics. The alternative scale set needs its own stage-2
+standardization, fitted on the development tuning scenes:
+`$P -m experiments.s4.holdout alt-standard --out experiments/s4/dev/standard-alt-scales.json`.
+
+`--dry-run` runs `protocol` and `score` on development precision set 0, without the git checks and
+with `--draws` if given. Its output is labelled a development dry run.
