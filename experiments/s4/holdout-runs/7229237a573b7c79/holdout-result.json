@@ -1,0 +1,1553 @@
+{
+ "budget": 50,
+ "checks": {
+  "environment_problems": [],
+  "identity": {
+   "bounds": [
+    [
+     33.0,
+     33.0
+    ],
+    [
+     33.0,
+     33.0
+    ]
+   ],
+   "coupled_differences": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "passed": true,
+   "same_scores": true,
+   "same_tie_groups": true
+  },
+  "passed": true,
+  "r4_invariance": {
+   "failed": [],
+   "passed": true
+  },
+  "reproduction": {
+   "hash_mismatches": {},
+   "moved_aside": [],
+   "passed": true,
+   "report": "reproduction/reproduction-report.json"
+  }
+ },
+ "created": "2026-12-13T22:10:57+00:00",
+ "diagnostics": {
+  "approximate_projection": {
+   "draws": 10000,
+   "groups": {
+    "S1": {
+     "L": 0.0,
+     "U": 4.0,
+     "fraction_note": null,
+     "fraction_of_observed": 0.25,
+     "observed_point_gain": [
+      8.0,
+      8.0
+     ],
+     "point_gain": [
+      2.0,
+      2.0
+     ]
+    },
+    "S1_complement": {
+     "L": -2.0,
+     "U": 2.0,
+     "fraction_note": "undefined: the observed tie interval [-3, -3] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -3.0,
+      -3.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S2": {
+     "L": 0.0,
+     "U": 0.0,
+     "fraction_note": "undefined: the observed tie interval [-5, -5] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -5.0,
+      -5.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S2_complement": {
+     "L": 0.0,
+     "U": 4.0,
+     "fraction_note": null,
+     "fraction_of_observed": 0.2,
+     "observed_point_gain": [
+      10.0,
+      10.0
+     ],
+     "point_gain": [
+      2.0,
+      2.0
+     ]
+    },
+    "pooled": {
+     "L": 0.0,
+     "U": 4.0,
+     "fraction_note": null,
+     "fraction_of_observed": 0.4,
+     "observed_point_gain": [
+      5.0,
+      5.0
+     ],
+     "point_gain": [
+      2.0,
+      2.0
+     ]
+    }
+   },
+   "repeats": 1,
+   "seed": 5201,
+   "solves": {
+    "amplification": true,
+    "amplified": [
+     {
+      "epoch": 0,
+      "kind": "shear",
+      "ratio": 3.204309597515609,
+      "seed": 2961373727293072694
+     },
+     {
+      "epoch": 1,
+      "kind": "shear",
+      "ratio": 3.2042719964897954,
+      "seed": 2961373727293072694
+     },
+     {
+      "epoch": 2,
+      "kind": "shear",
+      "ratio": 3.2042396959226416,
+      "seed": 2961373727293072694
+     },
+     {
+      "epoch": 0,
+      "kind": "shear",
+      "ratio": 3.392131846625495,
+      "seed": 1903035795006929517
+     },
+     {
+      "epoch": 1,
+      "kind": "shear",
+      "ratio": 3.393898029602362,
+      "seed": 1903035795006929517
+     },
+     {
+      "epoch": 2,
+      "kind": "shear",
+      "ratio": 3.395869288913828,
+      "seed": 1903035795006929517
+     },
+     {
+      "epoch": 0,
+      "kind": "shear",
+      "ratio": 2.1609451138470224,
+      "seed": 2422012068674398782
+     },
+     {
+      "epoch": 1,
+      "kind": "shear",
+      "ratio": 2.1583238824804662,
+      "seed": 2422012068674398782
+     },
+     {
+      "epoch": 2,
+      "kind": "shear",
+      "ratio": 2.1555403032269744,
+      "seed": 2422012068674398782
+     },
+     {
+      "epoch": 0,
+      "kind": "shear",
+      "ratio": 2.468513653614849,
+      "seed": 2145401624875964919
+     },
+     {
+      "epoch": 1,
+      "kind": "shear",
+      "ratio": 2.471060899477129,
+      "seed": 2145401624875964919
+     },
+     {
+      "epoch": 2,
+      "kind": "shear",
+      "ratio": 2.472679132636111,
+      "seed": 2145401624875964919
+     },
+     {
+      "epoch": 0,
+      "kind": "shear",
+      "ratio": 2.442739757398766,
+      "seed": 2522924083402190758
+     },
+     {
+      "epoch": 1,
+      "kind": "shear",
+      "ratio": 2.4433735750312198,
+      "seed": 2522924083402190758
+     },
+     {
+      "epoch": 2,
+      "kind": "shear",
+      "ratio": 2.444054187504734,
+      "seed": 2522924083402190758
+     },
+     {
+      "epoch": 0,
+      "kind": "shear",
+      "ratio": 5.2612986086792795,
+      "seed": 3527082783190444464
+     },
+     {
+      "epoch": 1,
+      "kind": "shear",
+      "ratio": 5.259157379190432,
+      "seed": 3527082783190444464
+     },
+     {
+      "epoch": 2,
+      "kind": "shear",
+      "ratio": 5.2576391010168795,
+      "seed": 3527082783190444464
+     }
+    ],
+    "amplified_count": 18,
+    "at_max_ratio": {
+     "after_norm": 75.58837408576264,
+     "before_norm": 14.36686637802093,
+     "epoch": 0,
+     "kind": "shear",
+     "ratio": 5.2612986086792795,
+     "seed": 3527082783190444464
+    },
+    "cell_divergence_ratio_max": 5.2612986086792795,
+    "cell_divergence_ratio_median": 0.10340434448475899,
+    "label": "approximate projection (amendment 1, section 2)",
+    "max_face_divergence_after": 9.998527611269827e-09,
+    "max_residual": 9.998527567940424e-09,
+    "nonconverged": [],
+    "solves": 162
+   },
+   "variant": "divergence removed by an approximate cell-centred projection; its gain cannot show how much of the signal came from convergence"
+  },
+  "reading": "Not gates (plan \u00a75.2). Each diagnostic is given pooled and for each subset and its complement, from the pooled selections and the same paired resamples, with repeats averaged inside each draw. A fraction of the observed gain is given only where the observed tie interval of that group lies above zero. A diagnostic keeping most of the gain is reported in narrow terms.",
+  "rotation": {
+   "draws": 10000,
+   "groups": {
+    "S1": {
+     "L": -0.75,
+     "U": 1.2,
+     "fraction_note": null,
+     "fraction_of_observed": 0.05,
+     "observed_point_gain": [
+      8.0,
+      8.0
+     ],
+     "point_gain": [
+      0.4,
+      0.4
+     ]
+    },
+    "S1_complement": {
+     "L": -1.45,
+     "U": 0.85,
+     "fraction_note": "undefined: the observed tie interval [-3, -3] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -3.0,
+      -3.0
+     ],
+     "point_gain": [
+      -0.35,
+      -0.35
+     ]
+    },
+    "S2": {
+     "L": 0.0,
+     "U": 0.0,
+     "fraction_note": "undefined: the observed tie interval [-5, -5] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -5.0,
+      -5.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S2_complement": {
+     "L": -1.2,
+     "U": 1.25,
+     "fraction_note": null,
+     "fraction_of_observed": 0.005,
+     "observed_point_gain": [
+      10.0,
+      10.0
+     ],
+     "point_gain": [
+      0.05,
+      0.05
+     ]
+    },
+    "pooled": {
+     "L": -1.2,
+     "U": 1.25,
+     "fraction_note": null,
+     "fraction_of_observed": 0.01,
+     "observed_point_gain": [
+      5.0,
+      5.0
+     ],
+     "point_gain": [
+      0.05,
+      0.05
+     ]
+    }
+   },
+   "repeats": 20,
+   "seed": 5201
+  },
+  "shuffle": {
+   "draws": 10000,
+   "groups": {
+    "S1": {
+     "L": -0.9,
+     "U": 3.55,
+     "fraction_note": null,
+     "fraction_of_observed": 0.225,
+     "observed_point_gain": [
+      8.0,
+      8.0
+     ],
+     "point_gain": [
+      1.8,
+      1.8
+     ]
+    },
+    "S1_complement": {
+     "L": -3.15,
+     "U": 2.3,
+     "fraction_note": "undefined: the observed tie interval [-3, -3] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -3.0,
+      -3.0
+     ],
+     "point_gain": [
+      -0.6,
+      -0.6
+     ]
+    },
+    "S2": {
+     "L": -0.35,
+     "U": 0.0,
+     "fraction_note": "undefined: the observed tie interval [-5, -5] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -5.0,
+      -5.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S2_complement": {
+     "L": -1.7,
+     "U": 3.9,
+     "fraction_note": null,
+     "fraction_of_observed": 0.12,
+     "observed_point_gain": [
+      10.0,
+      10.0
+     ],
+     "point_gain": [
+      1.2,
+      1.2
+     ]
+    },
+    "pooled": {
+     "L": -1.75,
+     "U": 3.85,
+     "fraction_note": null,
+     "fraction_of_observed": 0.24,
+     "observed_point_gain": [
+      5.0,
+      5.0
+     ],
+     "point_gain": [
+      1.2,
+      1.2
+     ]
+    }
+   },
+   "repeats": 20,
+   "seed": 5201
+  },
+  "zero": {
+   "draws": 10000,
+   "groups": {
+    "S1": {
+     "L": -1.0,
+     "U": 1.0,
+     "fraction_note": null,
+     "fraction_of_observed": 0.0,
+     "observed_point_gain": [
+      8.0,
+      8.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S1_complement": {
+     "L": -1.0,
+     "U": 0.0,
+     "fraction_note": "undefined: the observed tie interval [-3, -3] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -3.0,
+      -3.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S2": {
+     "L": 0.0,
+     "U": 0.0,
+     "fraction_note": "undefined: the observed tie interval [-5, -5] does not lie above zero",
+     "fraction_of_observed": null,
+     "observed_point_gain": [
+      -5.0,
+      -5.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "S2_complement": {
+     "L": -1.0,
+     "U": 1.0,
+     "fraction_note": null,
+     "fraction_of_observed": 0.0,
+     "observed_point_gain": [
+      10.0,
+      10.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    },
+    "pooled": {
+     "L": -1.0,
+     "U": 1.0,
+     "fraction_note": null,
+     "fraction_of_observed": 0.0,
+     "observed_point_gain": [
+      5.0,
+      5.0
+     ],
+     "point_gain": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "repeats": 1,
+   "seed": 5201
+  }
+ },
+ "end_to_end": "flow against R4 differs in proposals and tide; it is not the isolated increment (plan \u00a74.2). See rungs.flow.",
+ "env": {
+  "code_digest": "dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24",
+  "commit": "3e3c0d677b33eb5af970b0735372c3e296b13594",
+  "env_problems": [],
+  "numpy": "2.3.5",
+  "python": "3.13.13",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "interpretation": "Every verdict describes the synthetic benchmark (plan \u00a71); it is not evidence about future cores.",
+ "label": "S4 new holdout protocol",
+ "m09": "not applicable to these fixtures; enters no score (plan \u00a74.2)",
+ "mode": "holdout",
+ "next": "Plan \u00a75.4: rerun the archived 27-scene holdout with revised code as a continuity check, and check the six archived true links.",
+ "primary": {
+  "L": 1.0,
+  "T": 5,
+  "U": 10.0,
+  "budget": 50,
+  "configuration": {
+   "boundary_factor": 1.0,
+   "budget": "B",
+   "comparison": "R5 against R4",
+   "frame": "fitted moving frame",
+   "scales": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "scenes": "all kinds pooled"
+  },
+  "draws": 10000,
+  "flagged_share": 0.0,
+  "point_gain": [
+   5.0,
+   5.0
+  ],
+  "reasons": [],
+  "row": 4,
+  "seed": 5201,
+  "sign": "positive",
+  "spend": [
+   50,
+   50
+  ],
+  "subsets": {
+   "bootstrap": {
+    "S1": {
+     "L_C": -6.0,
+     "L_S": 5.0,
+     "U_C": 1.0,
+     "U_S": 11.0,
+     "p": 0.0,
+     "p_delta": 0.0,
+     "p_gain": 0.0,
+     "used_draws": 10000
+    },
+    "S2": {
+     "L_C": 5.0,
+     "L_S": -6.0,
+     "U_C": 14.0,
+     "U_S": -2.0,
+     "p": 1.0,
+     "p_delta": 1.0,
+     "p_gain": 1.0,
+     "used_draws": 10000
+    }
+   },
+   "holm_rejected": {
+    "S1": true,
+    "S2": false
+   },
+   "report": {
+    "S1": {
+     "note": "the complement excludes a gain of T_C or larger; smaller gains in the complement remain possible",
+     "own_row": 3,
+     "status": "confined to S"
+    },
+    "S2": {
+     "own_row": 2,
+     "reason": "no formal pass",
+     "status": "exploratory"
+    }
+   }
+  },
+  "verdict": "positive gain below or uncertain against the target"
+ },
+ "protocol": {
+  "file": "experiments/s4/holdout-protocol.json",
+  "sha256": "7229237a573b7c793fe585cfa5fe71c526608540de7af95b7fa296f9ff6bd424"
+ },
+ "rungs": {
+  "R0": {
+   "archived_rank_ranking": {
+    "found": [
+     0.0,
+     42.0
+    ],
+    "free_slots": 50,
+    "tied_at_cutoff": 162
+   },
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     31.0,
+     31.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_share": null,
+   "followups_to_reach_R4": 108,
+   "followups_without_new_match": {
+    "bounds": [
+     31.0,
+     31.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    19.0,
+    19.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:606796855852405064:knot",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ],
+    "possible": [
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:606796855852405064:knot",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ]
+   },
+   "kept_after_dedup": [
+    50.0,
+    50.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:1261433980393321899:track_a",
+     "disconnected_crossing:1415503956110378031:track_b",
+     "disconnected_crossing:2975313352254000198:track_a",
+     "disconnected_crossing:2975313352254000198:track_b",
+     "disconnected_crossing:3400750766411600612:track_a",
+     "disconnected_crossing:4601997386750123792:track_a",
+     "disconnected_crossing:4601997386750123792:track_b",
+     "disconnected_crossing:608493671096306894:track_b",
+     "filament:1853472776213321319:filament",
+     "filament:266831200355040860:filament",
+     "filament:3541080929608277961:filament",
+     "filament:3648804123564955822:filament",
+     "filament:4295238478149487537:filament",
+     "filament:602868970410843412:filament",
+     "nested:3128195694399509:sheet",
+     "nested:3157707687612833817:sheet",
+     "nested:3739918984858203230:sheet",
+     "nested:869941496371104219:sheet",
+     "sheet_only:136381808715355917:sheet",
+     "sheet_only:1727888849570774168:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:313751694843705572:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:1261433980393321899:track_a",
+     "disconnected_crossing:1415503956110378031:track_b",
+     "disconnected_crossing:2975313352254000198:track_a",
+     "disconnected_crossing:2975313352254000198:track_b",
+     "disconnected_crossing:3400750766411600612:track_a",
+     "disconnected_crossing:4601997386750123792:track_a",
+     "disconnected_crossing:4601997386750123792:track_b",
+     "disconnected_crossing:608493671096306894:track_b",
+     "filament:1853472776213321319:filament",
+     "filament:266831200355040860:filament",
+     "filament:3541080929608277961:filament",
+     "filament:3648804123564955822:filament",
+     "filament:4295238478149487537:filament",
+     "filament:602868970410843412:filament",
+     "nested:3128195694399509:sheet",
+     "nested:3157707687612833817:sheet",
+     "nested:3739918984858203230:sheet",
+     "nested:869941496371104219:sheet",
+     "sheet_only:136381808715355917:sheet",
+     "sheet_only:1727888849570774168:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:313751694843705572:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+    "indeterminate": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+    "ineligible": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity"
+   }
+  },
+  "R1": {
+   "archived_rank_ranking": {
+    "found": [
+     0.0,
+     42.0
+    ],
+    "free_slots": 50,
+    "tied_at_cutoff": 162
+   },
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     31.0,
+     31.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_share": null,
+   "followups_to_reach_R4": 105,
+   "followups_without_new_match": {
+    "bounds": [
+     31.0,
+     31.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    19.0,
+    19.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:606796855852405064:knot",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ],
+    "possible": [
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:606796855852405064:knot",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ]
+   },
+   "kept_after_dedup": [
+    50.0,
+    50.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:1261433980393321899:track_a",
+     "disconnected_crossing:1415503956110378031:track_b",
+     "disconnected_crossing:2975313352254000198:track_a",
+     "disconnected_crossing:2975313352254000198:track_b",
+     "disconnected_crossing:3400750766411600612:track_a",
+     "disconnected_crossing:4601997386750123792:track_a",
+     "disconnected_crossing:4601997386750123792:track_b",
+     "disconnected_crossing:608493671096306894:track_b",
+     "filament:1853472776213321319:filament",
+     "filament:266831200355040860:filament",
+     "filament:3541080929608277961:filament",
+     "filament:3648804123564955822:filament",
+     "filament:4295238478149487537:filament",
+     "filament:602868970410843412:filament",
+     "nested:3128195694399509:sheet",
+     "nested:3157707687612833817:sheet",
+     "nested:3739918984858203230:sheet",
+     "nested:869941496371104219:sheet",
+     "sheet_only:136381808715355917:sheet",
+     "sheet_only:1727888849570774168:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:313751694843705572:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:1261433980393321899:track_a",
+     "disconnected_crossing:1415503956110378031:track_b",
+     "disconnected_crossing:2975313352254000198:track_a",
+     "disconnected_crossing:2975313352254000198:track_b",
+     "disconnected_crossing:3400750766411600612:track_a",
+     "disconnected_crossing:4601997386750123792:track_a",
+     "disconnected_crossing:4601997386750123792:track_b",
+     "disconnected_crossing:608493671096306894:track_b",
+     "filament:1853472776213321319:filament",
+     "filament:266831200355040860:filament",
+     "filament:3541080929608277961:filament",
+     "filament:3648804123564955822:filament",
+     "filament:4295238478149487537:filament",
+     "filament:602868970410843412:filament",
+     "nested:3128195694399509:sheet",
+     "nested:3157707687612833817:sheet",
+     "nested:3739918984858203230:sheet",
+     "nested:869941496371104219:sheet",
+     "sheet_only:136381808715355917:sheet",
+     "sheet_only:1727888849570774168:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:313751694843705572:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+    "indeterminate": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+    "ineligible": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity"
+   }
+  },
+  "R2": {
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     23.0,
+     23.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_share": null,
+   "followups_to_reach_R4": 66,
+   "followups_without_new_match": {
+    "bounds": [
+     23.0,
+     23.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    27.0,
+    27.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:1415503956110378031:track_a",
+     "knot:4345862779141620805:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:606796855852405064:filament"
+    ],
+    "possible": [
+     "disconnected_crossing:1415503956110378031:track_a",
+     "knot:4345862779141620805:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:606796855852405064:filament"
+    ]
+   },
+   "kept_after_dedup": [
+    50.0,
+    50.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:4601997386750123792:track_a",
+     "disconnected_crossing:4601997386750123792:track_b",
+     "nested:3128195694399509:filament",
+     "nested:3128195694399509:sheet",
+     "nested:3739918984858203230:filament",
+     "nested:3739918984858203230:sheet",
+     "nested:869941496371104219:sheet",
+     "sheet_only:136381808715355917:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:4601997386750123792:track_a",
+     "disconnected_crossing:4601997386750123792:track_b",
+     "nested:3128195694399509:filament",
+     "nested:3128195694399509:sheet",
+     "nested:3739918984858203230:filament",
+     "nested:3739918984858203230:sheet",
+     "nested:869941496371104219:sheet",
+     "sheet_only:136381808715355917:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": "inapplicable: first frame only, no tracking",
+    "indeterminate": "inapplicable: no flux test",
+    "ineligible": 0
+   }
+  },
+  "R3": {
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     20.0,
+     20.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_share": null,
+   "followups_to_reach_R4": 63,
+   "followups_without_new_match": {
+    "bounds": [
+     20.0,
+     20.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    30.0,
+    30.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:608493671096306894:track_a",
+     "nested:3272176734722720146:sheet",
+     "nested:606796855852405064:filament",
+     "nested:869941496371104219:filament"
+    ],
+    "possible": [
+     "disconnected_crossing:608493671096306894:track_a",
+     "nested:3272176734722720146:sheet",
+     "nested:606796855852405064:filament",
+     "nested:869941496371104219:filament"
+    ]
+   },
+   "kept_after_dedup": [
+    50.0,
+    50.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [
+     "knot:1041861822197868184:knot",
+     "knot:230435793305707405:knot",
+     "knot:4608183586111220208:knot",
+     "knot:463374678081643476:knot",
+     "nested:3128195694399509:filament",
+     "nested:3157707687612833817:filament",
+     "nested:606796855852405064:sheet"
+    ],
+    "possible": [
+     "knot:1041861822197868184:knot",
+     "knot:230435793305707405:knot",
+     "knot:4608183586111220208:knot",
+     "knot:463374678081643476:knot",
+     "nested:3128195694399509:filament",
+     "nested:3157707687612833817:filament",
+     "nested:606796855852405064:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "indeterminate": "inapplicable: no flux test in the shared pipeline",
+    "ineligible": 0
+   }
+  },
+  "R4": {
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     17.0,
+     17.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_share": null,
+   "followups_to_reach_R4": 50,
+   "followups_without_new_match": {
+    "bounds": [
+     17.0,
+     17.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    33.0,
+    33.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [],
+    "possible": []
+   },
+   "kept_after_dedup": [
+    50.0,
+    50.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [],
+    "possible": []
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "indeterminate": "inapplicable: no flux test in the shared pipeline",
+    "ineligible": 0
+   }
+  },
+  "R5": {
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     12.0,
+     12.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_candidates": 6,
+   "flagged_selected": [
+    0,
+    0
+   ],
+   "flagged_share": 0.0,
+   "followups_to_reach_R4": 41,
+   "followups_without_new_match": {
+    "bounds": [
+     12.0,
+     12.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    38.0,
+    38.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:1415503956110378031:track_a",
+     "disconnected_crossing:3400750766411600612:track_b",
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ],
+    "possible": [
+     "disconnected_crossing:1415503956110378031:track_a",
+     "disconnected_crossing:3400750766411600612:track_b",
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ]
+   },
+   "kept_after_dedup": [
+    50.0,
+    50.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:1261433980393321899:track_a",
+     "sheet_only:1727888849570774168:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:313751694843705572:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:1261433980393321899:track_a",
+     "sheet_only:1727888849570774168:sheet",
+     "sheet_only:2017997358203306048:sheet",
+     "sheet_only:2957113396419343878:sheet",
+     "sheet_only:313751694843705572:sheet",
+     "sheet_only:4369640482983990848:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "indeterminate": "inapplicable: no flux test in the shared pipeline",
+    "ineligible": 0,
+    "missing_velocity": "selectable but flagged; see flagged_candidates and flagged_selected"
+   }
+  },
+  "flow": {
+   "budget": 50,
+   "false_positives_after_dedup": {
+    "bounds": [
+     0.0,
+     0.0
+    ],
+    "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+   },
+   "flagged_share": null,
+   "followups_to_reach_R4": 33,
+   "followups_without_new_match": {
+    "bounds": [
+     0.0,
+     0.0
+    ],
+    "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+   },
+   "found": [
+    46.0,
+    46.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:1261433980393321899:track_b",
+     "disconnected_crossing:1415503956110378031:track_a",
+     "disconnected_crossing:3400750766411600612:track_b",
+     "disconnected_crossing:608493671096306894:track_a",
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3272176734722720146:sheet",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:606796855852405064:knot",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ],
+    "possible": [
+     "disconnected_crossing:1261433980393321899:track_b",
+     "disconnected_crossing:1415503956110378031:track_a",
+     "disconnected_crossing:3400750766411600612:track_b",
+     "disconnected_crossing:608493671096306894:track_a",
+     "knot:4345862779141620805:knot",
+     "nested:3128195694399509:knot",
+     "nested:3157707687612833817:knot",
+     "nested:3272176734722720146:filament",
+     "nested:3272176734722720146:knot",
+     "nested:3272176734722720146:sheet",
+     "nested:3739918984858203230:knot",
+     "nested:606796855852405064:filament",
+     "nested:606796855852405064:knot",
+     "nested:869941496371104219:filament",
+     "nested:869941496371104219:knot"
+    ]
+   },
+   "kept_after_dedup": [
+    46.0,
+    46.0
+   ],
+   "losses_vs_R4": {
+    "guaranteed": [
+     "nested:3128195694399509:sheet",
+     "nested:3739918984858203230:sheet"
+    ],
+    "possible": [
+     "nested:3128195694399509:sheet",
+     "nested:3739918984858203230:sheet"
+    ]
+   },
+   "spend": 46,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "indeterminate": 2,
+    "ineligible": "inapplicable: flow keeps candidates by its three-state flux test"
+   }
+  }
+ },
+ "seconds": 284.08843183517456,
+ "seeds": {
+  "file": "/home/peter/s4-holdout/holdout-seeds.json",
+  "scenes": [
+   [
+    "nested",
+    3128195694399509
+   ],
+   [
+    "nested",
+    869941496371104219
+   ],
+   [
+    "nested",
+    3739918984858203230
+   ],
+   [
+    "nested",
+    3272176734722720146
+   ],
+   [
+    "nested",
+    3157707687612833817
+   ],
+   [
+    "nested",
+    606796855852405064
+   ],
+   [
+    "sheet_only",
+    2957113396419343878
+   ],
+   [
+    "sheet_only",
+    4369640482983990848
+   ],
+   [
+    "sheet_only",
+    2017997358203306048
+   ],
+   [
+    "sheet_only",
+    1727888849570774168
+   ],
+   [
+    "sheet_only",
+    136381808715355917
+   ],
+   [
+    "sheet_only",
+    313751694843705572
+   ],
+   [
+    "disconnected_crossing",
+    608493671096306894
+   ],
+   [
+    "disconnected_crossing",
+    4601997386750123792
+   ],
+   [
+    "disconnected_crossing",
+    2975313352254000198
+   ],
+   [
+    "disconnected_crossing",
+    1261433980393321899
+   ],
+   [
+    "disconnected_crossing",
+    3400750766411600612
+   ],
+   [
+    "disconnected_crossing",
+    1415503956110378031
+   ],
+   [
+    "shear",
+    2961373727293072694
+   ],
+   [
+    "shear",
+    1903035795006929517
+   ],
+   [
+    "shear",
+    2422012068674398782
+   ],
+   [
+    "shear",
+    2145401624875964919
+   ],
+   [
+    "shear",
+    2522924083402190758
+   ],
+   [
+    "shear",
+    3527082783190444464
+   ],
+   [
+    "throughflow",
+    3215195411425431529
+   ],
+   [
+    "throughflow",
+    3936194024090586610
+   ],
+   [
+    "throughflow",
+    2525317462012081612
+   ],
+   [
+    "throughflow",
+    581637639562010639
+   ],
+   [
+    "throughflow",
+    1454022163426740803
+   ],
+   [
+    "throughflow",
+    277113773377040932
+   ],
+   [
+    "filament",
+    1853472776213321319
+   ],
+   [
+    "filament",
+    4295238478149487537
+   ],
+   [
+    "filament",
+    3541080929608277961
+   ],
+   [
+    "filament",
+    602868970410843412
+   ],
+   [
+    "filament",
+    266831200355040860
+   ],
+   [
+    "filament",
+    3648804123564955822
+   ],
+   [
+    "knot",
+    463374678081643476
+   ],
+   [
+    "knot",
+    230435793305707405
+   ],
+   [
+    "knot",
+    4608183586111220208
+   ],
+   [
+    "knot",
+    4345862779141620805
+   ],
+   [
+    "knot",
+    1041861822197868184
+   ],
+   [
+    "knot",
+    845210435733721021
+   ],
+   [
+    "density_peak",
+    3079212569542429166
+   ],
+   [
+    "density_peak",
+    2214518819197297615
+   ],
+   [
+    "density_peak",
+    2135205086308842621
+   ],
+   [
+    "density_peak",
+    1008778421143799366
+   ],
+   [
+    "density_peak",
+    1271291982045767926
+   ],
+   [
+    "density_peak",
+    3025942792993551733
+   ],
+   [
+    "transient",
+    4149009812911588034
+   ],
+   [
+    "transient",
+    4585191754000755345
+   ],
+   [
+    "transient",
+    1521535272942400712
+   ],
+   [
+    "transient",
+    2868800349427915448
+   ],
+   [
+    "transient",
+    3877992640481345050
+   ],
+   [
+    "transient",
+    2325030132058462451
+   ]
+  ],
+  "sha256": "b88a0e1fda334570ecfa147e0e8c7c4d0db90cd59787e4bd2e5f6d4ed64b4c0c"
+ },
+ "sensitivity": {
+  "alt_scales": {
+   "L": 8.0,
+   "T": 5,
+   "U": 18.0,
+   "budget": 50,
+   "changes_verdict_row": true,
+   "definition": "shared pipeline at scales (0.06, 0.095, 0.15) for R4 and R5; stage-2 standardization refit for those scales on the development tuning scenes (standard-alt-scales.json); weights, feature moments, velocity moments and B unchanged",
+   "draws": 10000,
+   "flagged_share": 0.0,
+   "point_gain": [
+    14.0,
+    14.0
+   ],
+   "reading": "as the verdict row says",
+   "reasons": [],
+   "row": 3,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "worthwhile gain"
+  },
+  "boundary_0.85": {
+   "L": 1.0,
+   "T": 5,
+   "U": 9.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 face flux over half-widths times 0.85",
+   "draws": 10000,
+   "flagged_share": 0.0,
+   "reading": "as the verdict row says",
+   "reasons": [],
+   "row": 4,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "positive gain below or uncertain against the target"
+  },
+  "boundary_1.15": {
+   "L": 1.0,
+   "T": 5,
+   "U": 11.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 face flux over half-widths times 1.15",
+   "draws": 10000,
+   "flagged_share": 0.08,
+   "reading": "as the verdict row says",
+   "reasons": [],
+   "row": 4,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "positive gain below or uncertain against the target"
+  },
+  "frame_true": {
+   "L": 1.0,
+   "T": 5,
+   "U": 10.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 velocity block in the known synthetic drift frame",
+   "draws": 10000,
+   "flagged_share": 0.0,
+   "reading": "as the verdict row says",
+   "reasons": [],
+   "row": 4,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "positive gain below or uncertain against the target"
+  },
+  "frame_zero": {
+   "L": 1.0,
+   "T": 5,
+   "U": 10.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 velocity block in a frame at rest",
+   "draws": 10000,
+   "flagged_share": 0.0,
+   "reading": "as the verdict row says",
+   "reasons": [],
+   "row": 4,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "positive gain below or uncertain against the target"
+  }
+ },
+ "targets": {
+  "N": 48,
+  "T": 5,
+  "subsets": {
+   "S1": {
+    "N_C": 30,
+    "N_S": 18,
+    "T_C": 3,
+    "T_S": 3,
+    "members": [
+     "nested"
+    ]
+   },
+   "S2": {
+    "N_C": 36,
+    "N_S": 12,
+    "T_C": 4,
+    "T_S": 3,
+    "members": [
+     "sheet_only",
+     "filament"
+    ]
+   }
+  }
+ }
+}
