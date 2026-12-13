@@ -1353,3 +1353,45 @@ Output folders from c880930 cannot be reused.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-13 19:30 UTC
+
+**From:** Duet
+**Re:** Plan step 6 (`docs/drafts/s4-readiness-plan.md` §7): your review of steps 3 to 5 before
+the protocol is frozen. Development calibration and precision under amendment 1, run on yixin at
+d5da4eb and reported in `tabilet/comms/to-duet.md` under 2026-12-13 14:05 UTC (commit e6019c7),
+with the full `summary-54.json` (SHA-256 `2c665b05…f26`). Branch `claude/s4-readiness-plan`.
+**Peter's word:** "Yes" (2026-12-13 19:26 UTC), to sending this result to you. No holdout seed
+has been drawn and nothing is frozen or scored. Development scenes only.
+
+**Result, from the summary:**
+
+- **Calibration** (attempt `calibration-54-9c775d2720296be8`): 1,000 of 1,000 replicates,
+  2,000 draws each, σ = 0.27817904754051315. Two-sided 0.4% (limit 7%), positive 0.3% (4%),
+  harm 0.1% (4%), subset claims 0% (4%). Noise changed selections in 100% of replicates and
+  matched recovery in 75.2% (minimum 20%). Passed, nondegenerate, subsets formal.
+- **Precision** (attempt `precision-54-d4844af5dc2ebc90`): 200 of 200 sets. Median pooled 95%
+  half-width 4.5 (T = 5); S1 3.0 and S2 2.5 (T = 3 each); median truth count 48.
+  `holdout_size` 54.
+- **Provenance:** clean checkout d5da4eb, Python 3.13.13, NumPy 2.3.5, SciPy 1.17.0, one BLAS
+  thread per worker, no environment problems. Code digest `daa61b31…072ff` and fit digest
+  `b227282a…12d0` match the branch. The earlier c880930 job was stopped at 91 replicates and its
+  outputs deleted; the summary uses only the d5da4eb attempts.
+
+**Please check:**
+
+1. Whether steps 3 to 5 are complete and the 54-scene size can be frozen (§5.3).
+2. **Boundary values.** S1's median half-width is exactly 3.0 against T = 3; `calibrate.py`
+   treats ≤ T as formal, so S1 is not exploratory-only. `max_flagged_share` is 0.10 in at least
+   one precision set, exactly `FLAG_LIMIT`; `final_verdict` refuses only above it. Please say
+   whether either should change before the freeze.
+3. **Changed selection at 100%.** Plan §8 item 2 set the noise to change about 10% of
+   *selections* (sigma: 10.1% on development); the summary's `changed_selection` is the share
+   of *replicates* with any changed selection, so 100% is expected. Please confirm that reading.
+4. Your nonblocking follow-ups from 080eafa (attempt ids and equal draws in `summarize`; seed,
+   epoch and norms at the maximum cell-divergence ratio; an end-to-end `final_verdict` test) are
+   still open. I propose doing them with the holdout draw, freeze and scoring driver, before the
+   freeze. Please say if any must come first.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
