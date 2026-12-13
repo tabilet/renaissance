@@ -117,7 +117,7 @@ Nothing below has been run on holdout seeds. Each step waits for Peter.
 
 ```sh
 P=~/s4env/bin/python
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1   # checked against the protocol's lock
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1   # checked, as set at launch, against the protocol's lock
 D=~/s4-holdout            # outside the repository; keep the seed file there until scoring
 $P -m experiments.s4.holdout draw --out-dir $D
 #   prints the seed file's SHA-256: record it in a dated, committed record at once (plan §5.3 step 1)
@@ -134,7 +134,7 @@ $P -m experiments.s4.holdout score --protocol experiments/s4/holdout-protocol.js
 is holdout seeds in the reserved range; the code digest equals both the protocol's and the reviewed
 driver's; `dev/fit.json`, `dev/standard-alt-scales.json` and the seed file match it; and the live
 environment matches the protocol's saved lock, Python, numpy, scipy and the three thread settings.
-All of that is checked before any scene is generated. The scoring directory is fixed by the
+All of that is checked before any scene is generated. The thread settings are read as they were at launch, before NumPy or `calibrate.py` (which fills in missing values) is imported, so start scoring with `python -m experiments.s4.holdout`. Only one scoring process may run per protocol: `score` takes a nonblocking lock (`<directory>.lock`) before checking for a completed result and holds it until the result is published by an atomic link, so a second launch stops at once and an interrupted run can resume; a failed Git history query is a refusal. Run the real score from one designated checkout (on yixin), since Git history covers only the refs present there. The scoring directory is fixed by the
 protocol's hash and bound to it (`binding.json`): its start log, its cache (`records-<hash>/`) and
 any resume belong to that protocol and draw count. It refuses when a result for that protocol
 exists there or is committed on any branch. A stopped run resumes from its cached scene records;

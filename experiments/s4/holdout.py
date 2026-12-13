@@ -33,6 +33,12 @@ output is no holdout result. Only a dry run may pass --allow-env-mismatch.
 
 The thread settings are not set here: export OPENBLAS_NUM_THREADS=1,
 OMP_NUM_THREADS=1 and MKL_NUM_THREADS=1 before starting, or scoring refuses.
+They are read from the environment as it was at launch, recorded before NumPy
+or calibrate.py (which fills in missing values) is imported.
+
+Only one scoring process may hold a protocol's directory: `score` takes a
+nonblocking lock (<directory>.lock) before checking for a completed result and
+holds it until the result is published, by an atomic link (Dots, 7736bd0).
 
 The protocol fixes, before scoring: the code commit and digest and the
 environment lock; the seed hash; every rung's settings (the development fit,
@@ -41,16 +47,23 @@ primary configuration and the sensitivity grid; the calibration settings and
 result (the d5da4eb summary, accepted by Dots in 9425c12) and the diagnostic
 definitions; N and the targets; and the verdict rules.
 """
+import os
+import sys
+
+# Before anything else is imported (Dots, 7736bd0): the thread settings as the
+# process received them, and whether NumPy had already read them.
+LAUNCH = dict(env={v: os.environ.get(v) for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")},
+              numpy_preloaded="numpy" in sys.modules)
+
 import argparse
+import fcntl
 import hashlib
 import json
 import multiprocessing as mp
-import os
 import pickle
 import platform
 import secrets
 import subprocess
-import sys
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -611,12 +624,17 @@ def diagnostic_report(rows, point, observed, draws, repeats, alpha=ALPHA):
 
 # ------------------------------------------------------------------ environment and modes
 
-def env_against(lock, environ=None):
+def env_against(lock, launch=None):
     """The live environment against a saved lock: Python minor version, numpy and
-    scipy, and each thread setting as the process sees it now."""
+    scipy, and each thread setting as the process received it at launch (before
+    any import could fill in a missing value)."""
     import scipy
-    environ = os.environ if environ is None else environ
+    launch = LAUNCH if launch is None else launch
+    environ = launch["env"]
     bad = []
+    if launch.get("numpy_preloaded"):
+        bad.append("NumPy was imported before the launch environment was recorded; "
+                   "start with python -m experiments.s4.holdout")
     want_py = ".".join(str(lock["python"]).split(".")[:2])
     have_py = ".".join(platform.python_version().split(".")[:2])
     if have_py != want_py:
@@ -713,7 +731,9 @@ def already_scored(out, dry_run):
     if not dry_run and out.resolve().is_relative_to(ROOT):
         rel = str((out/RESULT).resolve().relative_to(ROOT))
         code, log = _git("log", "--all", "--format=%H", "--", rel)
-        if code == 0 and log:
+        if code:
+            raise Refused("git cannot search this checkout's history for an earlier result")
+        if log:
             return f"{rel} in commit {log.splitlines()[0]}"
     return None
 
@@ -747,13 +767,69 @@ def _log(out, **entry):
         fh.write(json.dumps(dict(entry, at=cb._now()), default=cb._jsonable) + "\n")
 
 
+class ProtocolLock:
+    """A nonblocking exclusive lock beside the scoring directory, held from
+    before the completion check until the result is published. The operating
+    system releases it if the process dies, so an interrupted run resumes."""
+
+    def __init__(self, out):
+        self.path = Path(out).parent/f"{Path(out).name}.lock"
+        self.fh = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(self.path, "a+")
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            fh.close()
+            raise Refused(f"another scoring process holds {self.path.name}; nothing was started")
+        fh.seek(0)
+        fh.truncate()
+        fh.write(json.dumps(dict(pid=os.getpid(), host=platform.node(), at=cb._now())) + "\n")
+        fh.flush()
+        self.fh = fh
+        return self
+
+    def __exit__(self, *exc):
+        fcntl.flock(self.fh, fcntl.LOCK_UN)
+        self.fh.close()
+        return False
+
+
+def publish(path, obj):
+    """Write the result whole, then link it into place: never overwrites, and an
+    interrupted write leaves only a temporary file, never a partial result."""
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "w") as fh:
+        fh.write(json.dumps(obj, indent=1, sort_keys=True, default=cb._jsonable) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    try:
+        os.link(tmp, path)          # fails if the result exists
+    finally:
+        tmp.unlink()
+    dfd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+
+
 # ------------------------------------------------------------------ score
 
 def score(proto_path, seeds_path, out_dir=None, *, workers=1, dry_run=False, draws=None,
           allow_env_mismatch=False, reproduce=True):
     proto, env_bad = verify(proto_path, seeds_path, dry_run, allow_env_mismatch)
-    proto_sha = sha256(proto_path)
     out = scoring_dir(proto_path, dry_run, out_dir)
+    with ProtocolLock(out):
+        return _score_locked(proto, env_bad, proto_path, seeds_path, out, workers=workers, dry_run=dry_run,
+                             draws=draws, reproduce=reproduce)
+
+
+def _score_locked(proto, env_bad, proto_path, seeds_path, out, *, workers, dry_run, draws, reproduce):
+    proto_sha = sha256(proto_path)
     done_at = already_scored(out, dry_run)
     if done_at:
         raise Refused(f"{done_at} exists: the holdout is scored once (plan §5.3 step 4)")
@@ -868,7 +944,7 @@ def score(proto_path, seeds_path, out_dir=None, *, workers=1, dry_run=False, dra
                        "about future cores.",
         next="Plan §5.4: rerun the archived 27-scene holdout with revised code as a continuity check, "
              "and check the six archived true links.")
-    _write_new(result_path, result)
+    publish(result_path, result)
     _log(out, event="result written", file=result_path.name, sha256=sha256(result_path))
     return result
 

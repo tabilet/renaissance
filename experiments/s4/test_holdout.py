@@ -5,6 +5,8 @@ holdout score, subset diagnostics, rung accounting, resume and environment)."""
 import json
 import os
 import random
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -176,6 +178,11 @@ def dev_set(space, index):
 
 LOCK = json.loads(ho.cb.ENV_LOCK.read_text())
 GOOD_ENV = {v: "1" for v in ho.THREAD_VARS}
+GOOD_LAUNCH = dict(env=GOOD_ENV, numpy_preloaded=False)
+
+
+def launch(**env):
+    return dict(env=dict(GOOD_ENV, **env), numpy_preloaded=False)
 
 
 def manifest(d, mode, seeds_path, **over):
@@ -189,7 +196,7 @@ def manifest(d, mode, seeds_path, **over):
                  seeds=dict(sha256=ho.sha256(seeds_path), development_set=list(dev) if dev else None),
                  rungs=dict(fit_sha256=ho.sha256(ho.FIT)),
                  sensitivity=dict(alt_scales_standard=dict(sha256=ho.sha256(ho.ALT_STANDARD))),
-                 interval=dict(draws=10), budget=dict(B=50))
+                 interval=dict(draws=10), budget=dict(B=50), calibration={}, targets={})
     proto.update(over)
     path = Path(d)/f"protocol-{mode}.json"
     path.write_text(json.dumps(proto))
@@ -200,7 +207,7 @@ def no_scenes(*a, **k):
     raise AssertionError("a scene was generated before the mode checks")
 
 
-@mock.patch.dict(os.environ, GOOD_ENV)
+@mock.patch.object(ho, "LAUNCH", GOOD_LAUNCH)
 @mock.patch.object(scenes, "create_scene", no_scenes)
 class Modes(unittest.TestCase):
     """Dots finding 1: a dry run never touches a holdout protocol or seed file,
@@ -324,26 +331,118 @@ class Environment(unittest.TestCase):
     """Dots finding 4: the live environment against the protocol's saved lock."""
 
     def test_matching_lock(self):
-        self.assertEqual(ho.env_against(LOCK, GOOD_ENV), [])
+        self.assertEqual(ho.env_against(LOCK, GOOD_LAUNCH), [])
 
     def test_inherited_thread_count_refused(self):
-        bad = ho.env_against(LOCK, dict(GOOD_ENV, OPENBLAS_NUM_THREADS="4"))
+        bad = ho.env_against(LOCK, launch(OPENBLAS_NUM_THREADS="4"))
         self.assertEqual(bad, ["OPENBLAS_NUM_THREADS='4', locked '1'"])
-        self.assertTrue(ho.env_against(LOCK, {}))                  # unset is not 1
+        self.assertTrue(ho.env_against(LOCK, launch(MKL_NUM_THREADS=None)))   # unset is not 1
+
+    def test_numpy_imported_first_refused(self):
+        self.assertTrue(ho.env_against(LOCK, dict(GOOD_LAUNCH, numpy_preloaded=True)))
 
     def test_lock_without_threads_refused(self):
         lock = {k: v for k, v in LOCK.items() if k != "threads"}
-        self.assertIn("the lock does not fix all three thread settings", ho.env_against(lock, GOOD_ENV))
+        self.assertIn("the lock does not fix all three thread settings", ho.env_against(lock, GOOD_LAUNCH))
 
     def test_dry_run_refuses_inherited_threads_unless_overridden(self):
         d = Path(tempfile.mkdtemp())
         seeds = ho.dev_seed_file(d/"s.json")
         proto = manifest(d, "development", seeds)
-        with mock.patch.dict(os.environ, dict(GOOD_ENV, OMP_NUM_THREADS="8")):
+        with mock.patch.object(ho, "LAUNCH", launch(OMP_NUM_THREADS="8")):
             with self.assertRaisesRegex(ho.Refused, "OMP_NUM_THREADS"):
                 ho.verify(proto, seeds, True, False)
             _, bad = ho.verify(proto, seeds, True, True)
             self.assertTrue(bad)
+
+    def test_fresh_process_with_a_setting_absent(self):
+        """calibrate.py fills in a missing setting at import; the launch record
+        must still show it missing, and the check must refuse (Dots, 7736bd0)."""
+        env = dict(os.environ, **GOOD_ENV)
+        del env["OMP_NUM_THREADS"]
+        code = ("import json, os; from experiments.s4 import holdout as h; "
+                "print(json.dumps(dict(launch=h.LAUNCH, now=os.environ.get('OMP_NUM_THREADS'), "
+                "bad=h.env_against(json.loads(h.cb.ENV_LOCK.read_text())))))")
+        r = subprocess.run([sys.executable, "-c", code], cwd=ho.ROOT, env=env, capture_output=True, text=True,
+                           check=True)
+        out = json.loads(r.stdout)
+        self.assertIsNone(out["launch"]["env"]["OMP_NUM_THREADS"])
+        self.assertFalse(out["launch"]["numpy_preloaded"])
+        self.assertEqual(out["now"], "1")                          # filled in by the import
+        self.assertIn("OMP_NUM_THREADS=None, locked '1'", out["bad"])
+
+
+class Reached(Exception):
+    pass
+
+
+def reached(*a, **k):
+    raise Reached
+
+
+@mock.patch.object(ho, "LAUNCH", GOOD_LAUNCH)
+@mock.patch.object(scenes, "create_scene", no_scenes)
+class OneProcess(unittest.TestCase):
+    """Dots, 7736bd0: a second live start stops before any work; an
+    interrupted run stays resumable; the result appears whole or not at all."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.seeds = ho.dev_seed_file(self.d/"dev-seeds.json")
+        self.proto = manifest(self.d, "development", self.seeds)
+        self.out = self.d/"run"
+
+    def test_second_live_start_refused_then_resumes(self):
+        with mock.patch.object(ho, "_map", reached):
+            with self.assertRaises(Reached):                       # first start, interrupted mid-work
+                ho.score(self.proto, self.seeds, self.out, dry_run=True)
+            starts = (self.out/"starts.jsonl").read_text()
+            with ho.ProtocolLock(self.out):                        # a live first process
+                with self.assertRaisesRegex(ho.Refused, "another scoring process"):
+                    ho.score(self.proto, self.seeds, self.out, dry_run=True)
+            self.assertEqual((self.out/"starts.jsonl").read_text(), starts)
+            with self.assertRaises(Reached):                       # the lock is free again: resumes
+                ho.score(self.proto, self.seeds, self.out, dry_run=True)
+        self.assertEqual(len((self.out/"starts.jsonl").read_text().splitlines()), 2)
+
+    def test_lock_released_when_holder_dies(self):
+        code = ("import sys, os; from experiments.s4 import holdout as h; "
+                f"l = h.ProtocolLock({str(self.out)!r}); l.__enter__(); os._exit(0)")
+        subprocess.run([sys.executable, "-c", code], cwd=ho.ROOT, check=True)
+        with ho.ProtocolLock(self.out):
+            pass
+
+    def test_completion_checked_under_the_lock(self):
+        self.out.mkdir()
+        (self.out/ho.DRY_RESULT).write_text("{}")
+        with ho.ProtocolLock(self.out):
+            with self.assertRaisesRegex(ho.Refused, "another scoring process"):
+                ho.score(self.proto, self.seeds, self.out, dry_run=True)
+        with self.assertRaisesRegex(ho.Refused, "scored once"):
+            ho.score(self.proto, self.seeds, self.out, dry_run=True)
+
+    def test_failed_history_query_refused(self):
+        with mock.patch.object(ho, "_git", return_value=(128, "")):
+            with self.assertRaisesRegex(ho.Refused, "history"):
+                ho.already_scored(ho.RUNS/"0", False)
+
+    def test_publish_whole_and_once(self):
+        self.out.mkdir()
+        path = self.out/ho.RESULT
+        ho.publish(path, dict(a=1))
+        self.assertEqual(json.loads(path.read_text()), dict(a=1))
+        with self.assertRaises(FileExistsError):
+            ho.publish(path, dict(a=2))
+        self.assertEqual(json.loads(path.read_text()), dict(a=1))
+        self.assertEqual(sorted(p.name for p in self.out.iterdir()), [ho.RESULT])
+
+    def test_interrupted_publish_leaves_no_result(self):
+        self.out.mkdir()
+        path = self.out/ho.RESULT
+        with mock.patch.object(ho.os, "link", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                ho.publish(path, dict(a=1))
+        self.assertEqual(list(self.out.iterdir()), [])
 
 
 class Reproduction(unittest.TestCase):
