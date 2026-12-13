@@ -115,19 +115,47 @@ budget 50.
 
 Nothing below has been run on holdout seeds. Each step waits for Peter.
 
+Accepted by Dots in a6a66bf (2026-12-13): code digest
+`dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24` (2547c73). The calibrated
+digest of d5da4eb stays recorded separately. Run each step only on Peter's word, from one
+designated checkout on yixin:
+
 ```sh
+# 0. The designated checkout and its environment
+cd ~/renaissance-s4 && git fetch origin claude/s4-readiness-plan
+git checkout --detach origin/claude/s4-readiness-plan && git status --short   # must print nothing
 P=~/s4env/bin/python
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1   # checked, as set at launch, against the protocol's lock
-D=~/s4-holdout            # outside the repository; keep the seed file there until scoring
-$P -m experiments.s4.holdout draw --out-dir $D
-#   prints the seed file's SHA-256: record it in a dated, committed record at once (plan §5.3 step 1)
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+$P -c "from experiments.s4 import calibrate as c; print(c.code_digest())"
+#   must print dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24
+$P -m unittest experiments.s4.test_holdout experiments.s4.test_scoring experiments.s4.test_calibrate
+git switch -c s4-holdout          # local branch for the three commits below
+
+# 1. Draw once, then record the seed file's hash at once (plan §5.3 step 1)
+D=~/s4-holdout                    # outside the repository; the seed file stays here until scoring
+$P -m experiments.s4.holdout draw --out-dir $D      # prints the SHA-256
+echo "$(date -u +%FT%TZ) holdout-seeds.json sha256 <the printed hash>" >> experiments/s4/holdout-seed-hash.txt
+git add experiments/s4/holdout-seed-hash.txt && git commit -m "Record the S4 holdout seed-file hash"
+git push origin HEAD:claude/s4-readiness-plan
+
+# 2. Freeze the protocol (counts truth objects with the archived M10 code only)
 $P -m experiments.s4.holdout protocol --seeds $D/holdout-seeds.json --out experiments/s4/holdout-protocol.json \
-   --reviewed-digest <the code digest Dots accepted>
-#   counts truth objects with the archived M10 generator and evaluator only; commit the protocol
-git add experiments/s4/holdout-protocol.json && git commit -m "Freeze the S4 holdout protocol"
+   --reviewed-digest dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24
+sha256sum experiments/s4/holdout-protocol.json      # record this in the commit message
+git add experiments/s4/holdout-protocol.json && git commit -m "Freeze the S4 holdout protocol (sha256 <hash>)"
+git push origin HEAD:claude/s4-readiness-plan
+
+# 3. Score once (writes experiments/s4/holdout-runs/<first 16 hex digits of the protocol hash>/)
 $P -m experiments.s4.holdout score --protocol experiments/s4/holdout-protocol.json \
    --seeds $D/holdout-seeds.json --workers $W
-#   writes to experiments/s4/holdout-runs/<first 16 hex digits of the protocol's SHA-256>/
+#   if it stops, the same command in the same checkout resumes it
+
+# 4. Publish the result with the seed file and the log
+R=experiments/s4/holdout-runs/$(sha256sum experiments/s4/holdout-protocol.json | cut -c1-16)
+cp $D/holdout-seeds.json $R/
+git add $R/holdout-result.json $R/starts.jsonl $R/binding.json $R/holdout-seeds.json \
+        $R/reproduction/reproduction-report.json
+git commit -m "S4 holdout result" && git push origin HEAD:claude/s4-readiness-plan
 ```
 
 `score` refuses unless the protocol is a holdout protocol, committed and unchanged; the seed file
