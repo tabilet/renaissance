@@ -9,7 +9,8 @@ them is a gate.
   20 repeats;
 - rotation: each vector turned to an independent uniformly random direction,
   keeping its magnitude, 20 repeats;
-- divergence removed: an approximate cell-centred projection. The face
+- approximate projection (the "divergence removed" variant): a cell-centred
+  projection that is only approximate. The face
   fluxes (mean of the two cells) are projected exactly by a finite-volume
   Neumann solve on the valid cells: dphi/dn = v.n on the mask boundary makes
   the corrected boundary flux zero, so only interior faces enter the
@@ -18,7 +19,14 @@ them is a gate.
   (one-sided at the boundary); averaging back to faces does not recover the
   projected fluxes exactly, so the divergence of that returned cell field,
   boundary flux included, is reported separately as `cell_divergence_ratio`
-  (Dots finding 5). Nonconvergence is flagged, never hidden.
+  (Dots finding 5). Nonconvergence is flagged, never hidden, and so is
+  amplification: a ratio above one means the returned cell field has more
+  divergence than the original, however well the face solve converged. The
+  variant's gain cannot show how much of the signal came from convergence.
+
+Every diagnostic is reported pooled and, from the same pooled selections and
+the same paired resamples, for each predeclared subset and its complement
+(`diagnostic_bootstrap`); repeated controls are averaged inside each draw.
 """
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -221,7 +229,12 @@ def largest_ratio(variants):
 def solve_summary(variants):
     """The divergence-removed solves of a scene set, as reported beside the diagnostics."""
     infos = [i for v in variants for i in v["divergence_info"]]
-    return dict(label="approximate cell-centred projection (amendment 1, section 2)",
+    amplified = [dict(kind=v["kind"], seed=v["seed"], epoch=e, ratio=i["cell_divergence_ratio"])
+                 for v in variants for e, i in enumerate(v["divergence_info"])
+                 if i["cell_divergence_ratio"] > 1]
+    return dict(label="approximate projection (amendment 1, section 2)",
+                amplification=bool(amplified), amplified_count=len(amplified),
+                solves=len(infos), amplified=amplified,
                 max_residual=max(i["residual"] for i in infos),
                 max_face_divergence_after=max(i["face_divergence_after"] for i in infos),
                 cell_divergence_ratio_max=max(i["cell_divergence_ratio"] for i in infos),
@@ -262,3 +275,59 @@ def averaged_bootstrap(r4, variants, budget, draws, seed, alpha=.05):
         L.append(np.mean([x["L"] for x in rows]))
         U.append(np.mean([x["U"] for x in rows]))
     return dict(L=float(np.quantile(L, alpha/2)), U=float(np.quantile(U, 1 - alpha/2)), draws=draws)
+
+
+def group_weights(r4, idx, subsets):
+    """Pooled, each subset S and its complement C, as 0/1 weights on a resample."""
+    groups = {"pooled": [1.]*len(idx)}
+    for name, members in (subsets or {}).items():
+        inS = [r4[i].kind in members for i in idx]
+        groups[name] = [1. if m else 0. for m in inS]
+        groups[f"{name}_complement"] = [0. if m else 1. for m in inS]
+    return groups
+
+
+def group_gains(r4, variants, budget, idx, subsets=None):
+    """Net-gain tie bounds (worst variant - best R4, best variant - worst R4) per
+    group for one resample. Every group uses the pooled selections of the whole
+    resample; repeated variants are averaged inside the draw."""
+    a = [r4[i] for i in idx]
+    sa = sc.select(a, budget)
+    groups = group_weights(r4, idx, subsets)
+    base = {g: sc.bounds(a, sa, w) for g, w in groups.items()}
+    acc = {g: [0., 0.] for g in groups}
+    for x in variants:
+        b = [x[i] for i in idx]
+        sb = sc.select(b, budget)
+        for g, w in groups.items():
+            lo, hi = sc.bounds(b, sb, w)
+            acc[g][0] += lo - base[g][1]
+            acc[g][1] += hi - base[g][0]
+    return {g: (lo/len(variants), hi/len(variants)) for g, (lo, hi) in acc.items()}
+
+
+def diagnostic_bootstrap(r4, variants, budget, draws, seed, subsets=None, alpha=.05):
+    """Within-kind paired bootstrap of one diagnostic (one variant, or repeats
+    averaged inside each draw), pooled and per subset and complement.
+
+    With one variant and no subsets the pooled interval equals
+    scoring.bootstrap's; with repeats it equals averaged_bootstrap's.
+    """
+    rng = np.random.default_rng(seed)
+    kinds = [s.kind for s in r4]
+    rows = [group_gains(r4, variants, budget, sc.draw_indices(kinds, rng), subsets) for _ in range(draws)]
+    point = group_gains(r4, variants, budget, list(range(len(r4))), subsets)
+    groups = {g: dict(L=float(np.quantile([r[g][0] for r in rows], alpha/2)),
+                      U=float(np.quantile([r[g][1] for r in rows], 1 - alpha/2)),
+                      point_gain=point[g]) for g in point}
+    return dict(groups=groups, draws=draws, seed=seed, repeats=len(variants))
+
+
+def fraction_of_observed(diag_point, observed_point):
+    """Diagnostic midpoint over the observed midpoint, defined only when the
+    observed tie interval lies above zero; otherwise None (Dots, ddd7c13)."""
+    lo, hi = observed_point
+    if lo <= 0:
+        return None
+    return (sum(diag_point)/2)/((lo + hi)/2)
+

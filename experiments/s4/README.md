@@ -117,28 +117,51 @@ Nothing below has been run on holdout seeds. Each step waits for Peter.
 
 ```sh
 P=~/s4env/bin/python
-D=~/s4-holdout            # outside the repository; keep the seed file there
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1   # checked against the protocol's lock
+D=~/s4-holdout            # outside the repository; keep the seed file there until scoring
 $P -m experiments.s4.holdout draw --out-dir $D
-#   prints the seed file's SHA-256: record it (plan §5.3 step 1) before anything reads the file
-$P -m experiments.s4.holdout protocol --seeds $D/holdout-seeds.json --out experiments/s4/holdout-protocol.json
+#   prints the seed file's SHA-256: record it in a dated, committed record at once (plan §5.3 step 1)
+$P -m experiments.s4.holdout protocol --seeds $D/holdout-seeds.json --out experiments/s4/holdout-protocol.json \
+   --reviewed-digest <the code digest Dots accepted>
 #   counts truth objects with the archived M10 generator and evaluator only; commit the protocol
 git add experiments/s4/holdout-protocol.json && git commit -m "Freeze the S4 holdout protocol"
 $P -m experiments.s4.holdout score --protocol experiments/s4/holdout-protocol.json \
-   --seeds $D/holdout-seeds.json --out-dir $D --workers $W
+   --seeds $D/holdout-seeds.json --workers $W
+#   writes to experiments/s4/holdout-runs/<first 16 hex digits of the protocol's SHA-256>/
 ```
 
-`score` refuses unless the protocol is committed and unchanged, and the code digest, `dev/fit.json`,
-`dev/standard-alt-scales.json`, the seed file and the environment match it; it refuses if
-`holdout-result.json` exists. A stopped run resumes from its cached scene records; every start is
-logged in `starts.jsonl`; the result is written once. It reruns the §2.2 reproduction into
-`$D/reproduction`, and runs the identity check and the R4 velocity-invariance check on every
-holdout scene.
+`score` refuses unless the protocol is a holdout protocol, committed and unchanged; the seed file
+is holdout seeds in the reserved range; the code digest equals both the protocol's and the reviewed
+driver's; `dev/fit.json`, `dev/standard-alt-scales.json` and the seed file match it; and the live
+environment matches the protocol's saved lock, Python, numpy, scipy and the three thread settings.
+All of that is checked before any scene is generated. The scoring directory is fixed by the
+protocol's hash and bound to it (`binding.json`): its start log, its cache (`records-<hash>/`) and
+any resume belong to that protocol and draw count. It refuses when a result for that protocol
+exists there or is committed on any branch. A stopped run resumes from its cached scene records;
+every start is logged in `starts.jsonl`; the result is written once. The §2.2 reproduction runs
+in a fresh staging directory and is promoted to `reproduction/` only with its report; an
+interrupted attempt is moved aside as `reproduction-incomplete-*`, never reused. Scoring also runs
+the identity check and the R4 velocity-invariance check on every holdout scene.
 
-The primary interval uses 10,000 draws (seed 5201). The same draw stream serves the sensitivity
-grid (frame at rest, true drift frame, boundary factors 0.85 and 1.15, the alternative scale set
-0.06, 0.095, 0.15) and the §5.2 diagnostics. The alternative scale set needs its own stage-2
-standardization, fitted on the development tuning scenes:
+The primary interval uses 10,000 draws (seed 5201). The same paired resamples serve the
+sensitivity grid (frame at rest, true drift frame, boundary factors 0.85 and 1.15, the alternative
+scale set 0.06, 0.095, 0.15), each with the full verdict order and read as descriptive unless its
+row is 3 or 4, and the §5.2 diagnostics. Each diagnostic (zero, approximate projection, shuffle,
+rotation) is reported pooled and for each subset and its complement, from the pooled selections,
+with repeats averaged inside each draw; its fraction of the observed gain is undefined where the
+observed tie interval of that group does not lie above zero. Amplification by the approximate
+projection (a returned-cell divergence ratio above one) is flagged. The alternative scale set
+needs its own stage-2 standardization, fitted on the development tuning scenes:
 `$P -m experiments.s4.holdout alt-standard --out experiments/s4/dev/standard-alt-scales.json`.
 
-`--dry-run` runs `protocol` and `score` on development precision set 0, without the git checks and
-with `--draws` if given. Its output is labelled a development dry run.
+Per rung, the result gives found objects, gains and losses with identities, follow-ups yielding no
+additional matched truth object (spend minus found; includes duplicate-suppressed selections), the
+evaluator's false positives after the duplicate rule (as in development F1), unassessable
+candidates by category (marked inapplicable where a category cannot arise, as for the spheres),
+R5's flagged candidates and the follow-ups needed to reach R4's recovery.
+
+`--dry-run` runs `protocol` and `score` on one development seed set only (precision set 0 by
+default), into a directory of your choice outside `holdout-runs`, without the git checks and with
+`--draws` if given. It refuses a holdout protocol or seed file, and the holdout score refuses a
+dry-run protocol or seed file. Its output is labelled a development dry run. Only a dry run may
+pass `--allow-env-mismatch`.

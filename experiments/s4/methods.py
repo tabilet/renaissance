@@ -145,8 +145,10 @@ def process(kind, seed, standard, *, controls=False, n=40, cfg=pl.PipelineConfig
                 ("frame_true", dict(frame_mode="true", drift=drift)),
                 ("boundary_0.85", dict(boundary_factor=.85)),
                 ("boundary_1.15", dict(boundary_factor=1.15)))}
-    r2 = [c for c in pl.first_frame(obs, standard, cfg) if c["state"] == "eligible"]
-    rec["r2"] = dict(axis_counts=[int(c["axis_count"]) for c in r2],
+    first = pl.first_frame(obs, standard, cfg)
+    r2 = [c for c in first if c["state"] == "eligible"]
+    rec["r2"] = dict(counts=dict(eligible=len(r2), ineligible=sum(c["state"] == "ineligible" for c in first)),
+                     axis_counts=[int(c["axis_count"]) for c in r2],
                      features=np.array([[c["features"][f] for f in R2_FEATURES] for c in r2],
                                        dtype=float).reshape(len(r2), len(R2_FEATURES)),
                      **_overlaps([c["mask"] for c in r2], truth_masks))
@@ -161,13 +163,16 @@ def process(kind, seed, standard, *, controls=False, n=40, cfg=pl.PipelineConfig
                                                                 dtype=float),
                                          axis_counts=[0]*len(cands),
                                          **_overlaps([c["mask"] for c in cands], truth_masks))
-        found = [o for o in flow.detect(obs) if flow.selectable(o)]
+        detected = flow.detect(obs)
+        found = [o for o in detected if flow.selectable(o)]
         rec["controls"]["flow"] = dict(scores=np.array([o["strength"] for o in found], dtype=float),
                                        axis_counts=[int(o["axis_count"]) for o in found],
                                        ids=[o["id"] for o in found],
                                        **_overlaps([o["mask"] for o in found], truth_masks))
         rec["controls"]["flow_counts"] = dict(
-            indeterminate=sum(o.get("state") == "indeterminate" for o in flow.detect(obs)))
+            selectable=len(found),
+            indeterminate=sum(o.get("state") == "indeterminate" for o in detected),
+            ambiguous=sum(o.get("state") == "ambiguous" for o in detected))
     return rec
 
 

@@ -1,0 +1,3 @@
+# Per-protocol scoring directories (holdout.py). The cache and staging stay local.
+*/records-*/
+*/reproduction-staging-*/

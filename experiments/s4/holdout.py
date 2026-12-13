@@ -11,16 +11,28 @@ Commands, in order:
                evaluator, to count truth objects (N, N_S, N_C fix T, T_S, T_C).
                No revised S4 code runs on the holdout scenes here.
                Commit the protocol file before scoring.
-    score      the holdout, once (plan §5.3 step 4)          -> <out-dir>/holdout-result.json
+    score      the holdout, once (plan §5.3 step 4)
+               -> holdout-runs/<protocol hash>/holdout-result.json
                It refuses unless the protocol file is committed and unchanged,
-               the code digest, fit, seeds and environment match the protocol,
-               and no result exists. A run stopped partway can be resumed: the
-               per-scene records are cached, every start is logged, and the
-               result file is written once.
+               the code digest, fit, seeds and environment (versions and the
+               three thread settings, against the protocol's saved lock) match
+               the protocol, and no result exists for that protocol. The
+               scoring directory is fixed by the protocol's hash and bound to
+               it: its start log, cache and resume belong to that protocol
+               alone. A run stopped partway can be resumed: the per-scene
+               records are cached, every start is logged, the reproduction is
+               staged and promoted only when complete, and the result file is
+               written once.
 
-`--dry-run` runs protocol and score on development seeds, with fewer draws if
-asked, without the git checks, and labels everything a development dry run.
-It never reads a holdout seed file, and its output is no holdout result.
+`--dry-run` runs protocol and score on one development seed set only, with
+fewer draws if asked, without the git checks, into a directory of your choice,
+and labels everything a development dry run. A dry run refuses a holdout
+protocol or a holdout seed file, and a holdout score refuses a dry-run
+protocol or seed file, before any scene is generated (Dots, ddd7c13). Its
+output is no holdout result. Only a dry run may pass --allow-env-mismatch.
+
+The thread settings are not set here: export OPENBLAS_NUM_THREADS=1,
+OMP_NUM_THREADS=1 and MKL_NUM_THREADS=1 before starting, or scoring refuses.
 
 The protocol fixes, before scoring: the code commit and digest and the
 environment lock; the seed hash; every rung's settings (the development fit,
@@ -29,16 +41,13 @@ primary configuration and the sensitivity grid; the calibration settings and
 result (the d5da4eb summary, accepted by Dots in 9425c12) and the diagnostic
 definitions; N and the targets; and the verdict rules.
 """
-import os
-
-for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-    os.environ.setdefault(_v, "1")
-
 import argparse
 import hashlib
 import json
 import multiprocessing as mp
+import os
 import pickle
+import platform
 import secrets
 import subprocess
 import sys
@@ -77,6 +86,11 @@ CAL_COMMIT = "d5da4eb345445541b5ca99debc8e9295b6643422"
 STEP6_REVIEW = "Dots, 9425c12 (tabilet/comms/dots-to-duet.md, 2026-12-13): accepted"
 RESULT = "holdout-result.json"
 DRY_RESULT = "dry-run-result.json"
+RUNS = HERE/"holdout-runs"   # the one scoring directory per frozen protocol, named by its hash
+BINDING = "binding.json"
+THREAD_VARS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+MODES = dict(development="DEVELOPMENT DRY RUN, not a holdout protocol", holdout="S4 new holdout protocol")
+CHUNK = 500              # bootstrap draws per diagnostic job
 
 PRIMARY = dict(comparison="R5 against R4", scenes="all kinds pooled", frame="fitted moving frame",
                boundary_factor=1.0, scales=list(pl.PipelineConfig().scales), budget="B")
@@ -85,6 +99,8 @@ SENSITIVITY = {
     "frame_true": "R5 velocity block in the known synthetic drift frame",
     "boundary_0.85": "R5 face flux over half-widths times 0.85",
     "boundary_1.15": "R5 face flux over half-widths times 1.15",
+    "reading": ("every sensitivity run gets the full verdict order (rows 0 to 6); an interval in a run whose "
+                "row is not 3 or 4 is descriptive only and never replaces the primary verdict"),
     "alt_scales": (f"shared pipeline at scales {ALT_SCALES} for R4 and R5; stage-2 standardization "
                    "refit for those scales on the development tuning scenes "
                    f"({ALT_STANDARD.name}); weights, feature moments, velocity moments and B unchanged"),
@@ -126,16 +142,47 @@ def reserved_seeds():
     return {int(s) for xs in archived.values() for s in xs} | set(scenes.DEVELOPMENT_SEEDS.values())
 
 
+def development_set(seeds):
+    """(space, index) when `seeds` is exactly one development seed set
+    (methods.scene_seeds) in the holdout layout; None otherwise."""
+    try:
+        got = {k: [int(s) for s in xs] for k, xs in seeds.items()}
+    except (AttributeError, TypeError, ValueError):
+        return None
+    flat = [s for xs in got.values() for s in xs]
+    if not flat:
+        return None
+    lo = min(flat)
+    for space in ("precision", "calibration", "tuning"):
+        base = me.SEED_BASE[space]
+        index = (lo - base)//10_000
+        if not 0 <= index < 10_000:
+            continue
+        want = {}
+        for k, s in me.scene_seeds(space, index, PER_KIND):
+            want.setdefault(k, []).append(s)
+        if got == want:
+            return space, int(index)
+    return None
+
+
 def check_seeds(seeds, dry_run=False):
-    if set(seeds) != set(scenes.KINDS):
+    """The seed file's layout, then its mode: a dry run takes one development set
+    only, a holdout score holdout seeds only. No scene is generated here."""
+    if not isinstance(seeds, dict) or set(seeds) != set(scenes.KINDS):
         raise Refused("seed file must list every kind and no other")
     flat = [s for xs in seeds.values() for s in xs]
     if any(len(xs) != PER_KIND for xs in seeds.values()) or len(set(flat)) != len(flat):
         raise Refused(f"seed file must hold {PER_KIND} distinct seeds per kind")
-    if not dry_run and any(not SEED_RANGE[0] <= s < SEED_RANGE[1] for s in flat):
-        raise Refused("holdout seeds must lie in the reserved holdout range")
-    if not dry_run and set(flat) & reserved_seeds():
-        raise Refused("holdout seeds overlap archived or development seeds")
+    if dry_run:
+        if development_set(seeds) is None:
+            raise Refused("a dry run takes only one development seed set (tuning, calibration or "
+                          "precision), never holdout seeds")
+    else:
+        if any(not SEED_RANGE[0] <= s < SEED_RANGE[1] for s in flat):
+            raise Refused("holdout seeds must lie in the reserved holdout range")
+        if set(flat) & reserved_seeds():
+            raise Refused("holdout seeds overlap archived or development seeds")
     return [(k, int(s)) for k in scenes.KINDS for s in seeds[k]]
 
 
@@ -219,9 +266,13 @@ def changed_since_calibration():
     return files, [l for l in dirty.splitlines() if l[3:].endswith(".py")]
 
 
-def build_protocol(seeds_path, dry_run=False):
+def build_protocol(seeds_path, dry_run=False, reviewed_digest=None):
     seeds_raw = json.loads(Path(seeds_path).read_text())
     seeds = check_seeds(seeds_raw, dry_run)
+    digest = cb.code_digest()
+    if not dry_run and reviewed_digest != digest:
+        raise Refused("a holdout protocol needs --reviewed-digest equal to the code digest Dots accepted "
+                      f"({digest} here)")
     fit = me.Fit.from_json(FIT.read_text())
     summary = json.loads(CAL_SUMMARY.read_text())
     status = calibration_status(summary)
@@ -235,15 +286,23 @@ def build_protocol(seeds_path, dry_run=False):
     counts = {(k, s): truth_count(k, s) for k, s in seeds}
     alt = json.loads(ALT_STANDARD.read_text())
     plan = json.loads((HERE/"plan-freeze.json").read_text())
+    lock = json.loads(cb.ENV_LOCK.read_text())
+    if set(lock.get("threads", {})) != set(THREAD_VARS) or any(v != "1" for v in lock["threads"].values()):
+        raise Refused("env-lock.json must fix the three thread settings at 1")
+    mode = "development" if dry_run else "holdout"
     return dict(
-        label="DEVELOPMENT DRY RUN, not a holdout protocol" if dry_run else "S4 new holdout protocol",
+        label=MODES[mode], mode=mode,
         plan=dict(file=plan["plan"], sha256=plan["plan_sha256"],
                   amendments=[dict(id=x["id"], file=x["file"], status=x["status"]) for x in plan["amendments"]]),
-        code=dict(commit=_git("rev-parse", "HEAD")[1], code_digest=cb.code_digest(),
-                  dirs=list(cb.CODE_DIRS), changed_since_calibration=changed,
-                  env_lock=json.loads(cb.ENV_LOCK.read_text())),
+        code=dict(commit=_git("rev-parse", "HEAD")[1], code_digest=digest,
+                  digests=dict(calibrated=dict(commit=CAL_COMMIT, code_digest=summary["code_digest"]),
+                               reviewed_driver=dict(code_digest=reviewed_digest or digest,
+                                                    note="the code Dots accepted before the freeze; "
+                                                         "scoring runs only with this digest")),
+                  dirs=list(cb.CODE_DIRS), changed_since_calibration=changed, env_lock=lock),
         seeds=dict(sha256=sha256(seeds_path), scenes=len(seeds), per_kind=PER_KIND,
-                   kinds=list(scenes.KINDS), range=list(SEED_RANGE)),
+                   kinds=list(scenes.KINDS), range=list(SEED_RANGE),
+                   development_set=list(development_set(seeds_raw)) if dry_run else None),
         rungs=dict(fit=str(FIT.relative_to(ROOT)), fit_sha256=sha256(FIT), fit_digest=fit.digest(),
                    pipeline=pl.describe(), flow=asdict(flow.FlowConfig()), q=fit.q,
                    weights=fit.weights, velocity_weights=fit.velocity_weights,
@@ -260,14 +319,20 @@ def build_protocol(seeds_path, dry_run=False):
                       resampling="within kind, each copy of a scene separate"),
         calibration=status,
         diagnostics=dict(definitions=dg.__doc__.split("\n\n", 1)[1].strip(), repeats=dg.REPEATS,
-                         residual=dg.RESIDUAL, seed=DIAG_SEED,
-                         reading="not gates; each gain is reported against the observed gain"),
+                         residual=dg.RESIDUAL, seed=DIAG_SEED, bootstrap_seed=BOOT_SEED,
+                         groups=["pooled"] + [g for s in me.SUBSETS for g in (s, f"{s}_complement")],
+                         reading="not gates; each gain is reported pooled and per subset and complement, "
+                                 "from the pooled selections and the same paired resamples, against the "
+                                 "observed gain of that group; the fraction is undefined where the observed "
+                                 "tie interval does not lie above zero"),
         targets=targets(counts),
         verdict=dict(rows=sc.ROWS, flag_limit=sc.FLAG_LIMIT, holm_level=HOLM_LEVEL,
                      order="first row that applies, 0 to 6 (plan §6.3)",
                      checks="R4/R5 exact identity and R4 velocity invariance on every holdout scene; "
                             "archive hashes and §2.2 reproduction; spend and flagged share on actual spend"),
         score_once=True, result=RESULT,
+        scoring_directory=("development: any new directory" if dry_run else
+                           f"{RUNS.relative_to(ROOT)}/<first 16 hex digits of this file's SHA-256>"),
     )
 
 
@@ -275,7 +340,7 @@ def cmd_protocol(a):
     seeds = a.seeds
     if a.dry_run and seeds is None:
         seeds = dev_seed_file(Path(a.out).with_name("dev-seeds.json"))
-    proto = build_protocol(seeds, a.dry_run)
+    proto = build_protocol(seeds, a.dry_run, a.reviewed_digest)
     _write_new(a.out, proto)
     print(json.dumps(dict(file=str(a.out), sha256=sha256(a.out), N=proto["targets"]["N"],
                           T=proto["targets"]["T"], B=proto["budget"]["B"])))
@@ -353,22 +418,72 @@ def followups_to_reach(x, target):
     return None
 
 
+class _Counted:
+    """A scene whose `matched` is another count over the same selections, so that
+    scoring.bounds gives that count's exact bounds over every legal tie choice."""
+
+    def __init__(self, scene, count):
+        self.scene, self.count, self.label = scene, count, scene.label
+
+    def matched(self, chosen):
+        return self.count(self.scene, chosen)
+
+
+def _post_dedup_fp(scene, chosen):
+    """The evaluator's false positives (development F1): kept after the duplicate
+    rule and not matched to a truth object."""
+    return len(scene.kept(chosen)) - scene.matched(chosen)
+
+
+def _kept(scene, chosen):
+    return len(scene.kept(chosen))
+
+
+SPHERES_NA = "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity"
+WASTED = ("follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); "
+          "includes selections suppressed as duplicates")
+POST_DEDUP_FP = ("evaluator false positives after the duplicate rule (kept minus matched), as in "
+                 "development F1; excludes duplicate-suppressed selections")
+
+
+def unassessable(records, rung):
+    """Plan §6.2: candidates a rung cannot assess, by category, or why none apply."""
+    total = lambda f: int(sum(f(r) for r in records))
+    if rung in ("R0", "R1"):
+        return dict(ineligible=SPHERES_NA, ambiguous=SPHERES_NA, indeterminate=SPHERES_NA)
+    if rung == "R2":
+        return dict(ineligible=total(lambda r: r["r2"]["counts"]["ineligible"]),
+                    ambiguous="inapplicable: first frame only, no tracking",
+                    indeterminate="inapplicable: no flux test")
+    if rung == "flow":
+        return dict(ineligible="inapplicable: flow keeps candidates by its three-state flux test",
+                    ambiguous=total(lambda r: r["controls"]["flow_counts"]["ambiguous"]),
+                    indeterminate=total(lambda r: r["controls"]["flow_counts"]["indeterminate"]))
+    out = dict(ineligible=total(lambda r: r["counts"]["ineligible"]),
+               ambiguous=total(lambda r: r["counts"]["ambiguous"]),
+               indeterminate="inapplicable: no flux test in the shared pipeline")
+    if rung == "R5":
+        out["missing_velocity"] = "selectable but flagged; see flagged_candidates and flagged_selected"
+    return out
+
+
 def rung_report(records, fit, budget):
-    """Plan §6.2 per rung: found, gains and losses with identities, false positives,
-    unassessable and flagged candidates, spend, follow-ups to reach R4."""
+    """Plan §6.2 per rung: found, gains and losses with identities, wasted follow-ups
+    and post-deduplication false positives, unassessable and flagged candidates,
+    spend, follow-ups to reach R4."""
     out = me.rung_summary(records, fit, budget)
     r4 = me.rung_scenes(records, fit, "R4")
     r4_lo = sc.bounds(r4, sc.select(r4, budget))[0]
-    unassessable = dict(ineligible=sum(r["counts"]["ineligible"] for r in records),
-                        ambiguous=sum(r["counts"]["ambiguous"] for r in records))
     for rung, v in out.items():
         x = me.rung_scenes(records, fit, rung)
         s = sc.select(x, budget)
         lo, hi = v["found"]
-        v["false_positives"] = (s.spend - hi, s.spend - lo)
+        v["followups_without_new_match"] = dict(bounds=(s.spend - hi, s.spend - lo), definition=WASTED)
+        v["false_positives_after_dedup"] = dict(
+            bounds=sc.bounds([_Counted(c, _post_dedup_fp) for c in x], s), definition=POST_DEDUP_FP)
+        v["kept_after_dedup"] = sc.bounds([_Counted(c, _kept) for c in x], s)
         v["followups_to_reach_R4"] = followups_to_reach(x, r4_lo)
-        if rung in ("R3", "R4", "R5"):
-            v["unassessable"] = unassessable
+        v["unassessable"] = unassessable(records, rung)
         if rung == "R5":
             fixed = sum(int(sc_.flagged[f].sum()) for sc_, f in zip(x, s.fixed) if len(f))
             tied = sum(int(sc_.flagged[t].sum()) for sc_, t in zip(x, s.tied) if len(t))
@@ -385,8 +500,10 @@ def r5_variant(records, fit, name):
 # ------------------------------------------------------------------ per-scene jobs (cached)
 
 class Cache:
-    def __init__(self, out):
-        self.dir = Path(out)/"records"
+    """Per-scene records of one protocol: the directory carries the protocol's hash."""
+
+    def __init__(self, out, protocol_sha):
+        self.dir = Path(out)/f"records-{protocol_sha[:16]}"
         self.dir.mkdir(parents=True, exist_ok=True)
 
     def get(self, name, fn, *args):
@@ -440,19 +557,95 @@ def _variants(kind, seed, standard, donors):
     return dg.scene_variants(kind, seed, standard, donors, seed_rng=DIAG_SEED)
 
 
+# ------------------------------------------------------------------ comparison jobs
+
+_CMP = None
+
+
+def _init_cmp(payload):
+    global _CMP
+    _CMP = payload
+
+
 def _cmp_job(task):
-    kind, args = task
-    if kind == "assess":
-        return assess(*args[0], **args[1])
-    if kind == "averaged":
-        return dg.averaged_bootstrap(*args)
-    raise ValueError(kind)
+    """('assess', name) or ('diag', name, start, stop): the payload is set once per worker."""
+    P = _CMP
+    if task[0] == "assess":
+        r4, x, kw = P["assess"][task[1]]
+        return assess(r4, x, P["budget"], **kw)
+    if task[0] == "diag":
+        _, name, start, stop = task
+        return [dg.group_gains(P["r4"], P["diag"][name], P["budget"], idx, me.SUBSETS)
+                for idx in P["indices"][start:stop]]
+    raise ValueError(task[0])
 
 
-# ------------------------------------------------------------------ score
+def _run_cmp(payload, tasks, workers):
+    if workers <= 1:
+        _init_cmp(payload)
+        return [_cmp_job(t) for t in tasks]
+    with mp.Pool(workers, initializer=_init_cmp, initargs=(payload,)) as pool:
+        return pool.map(_cmp_job, tasks, chunksize=1)
+
+
+def boot_indices(kinds, draws, seed=BOOT_SEED):
+    """The paired resamples every comparison uses (the stream of scoring.bootstrap)."""
+    rng = np.random.default_rng(seed)
+    return [sc.draw_indices(kinds, rng) for _ in range(draws)]
+
+
+def diagnostic_report(rows, point, observed, draws, repeats, alpha=ALPHA):
+    """One diagnostic, pooled and per subset and complement (plan §5.2)."""
+    groups = {}
+    for g in point:
+        lo, hi = observed[g]
+        groups[g] = dict(
+            L=float(np.quantile([r[g][0] for r in rows], alpha/2)),
+            U=float(np.quantile([r[g][1] for r in rows], 1 - alpha/2)),
+            point_gain=point[g], observed_point_gain=observed[g],
+            fraction_of_observed=dg.fraction_of_observed(point[g], observed[g]),
+            fraction_note=None if lo > 0 else
+            f"undefined: the observed tie interval [{lo:g}, {hi:g}] does not lie above zero")
+    return dict(groups=groups, draws=draws, repeats=repeats, seed=BOOT_SEED)
+
+
+# ------------------------------------------------------------------ environment and modes
+
+def env_against(lock, environ=None):
+    """The live environment against a saved lock: Python minor version, numpy and
+    scipy, and each thread setting as the process sees it now."""
+    import scipy
+    environ = os.environ if environ is None else environ
+    bad = []
+    want_py = ".".join(str(lock["python"]).split(".")[:2])
+    have_py = ".".join(platform.python_version().split(".")[:2])
+    if have_py != want_py:
+        bad.append(f"Python {platform.python_version()}, locked {want_py}.x")
+    for name, have in (("numpy", np.__version__), ("scipy", scipy.__version__)):
+        if have != lock.get(name):
+            bad.append(f"{name} {have}, locked {lock.get(name)}")
+    threads = lock.get("threads") or {}
+    if set(threads) != set(THREAD_VARS):
+        bad.append("the lock does not fix all three thread settings")
+    for v in THREAD_VARS:
+        if environ.get(v) != threads.get(v):
+            bad.append(f"{v}={environ.get(v)!r}, locked {threads.get(v)!r}")
+    return bad
+
 
 def verify(proto_path, seeds_path, dry_run, allow_env_mismatch):
+    """Every check that needs no scene: mode first, then files, code and environment."""
     proto = json.loads(Path(proto_path).read_text())
+    mode = "development" if dry_run else "holdout"
+    if proto.get("mode") != mode or proto.get("label") != MODES[mode]:
+        raise Refused(f"a {'dry run' if dry_run else 'holdout score'} needs a {mode} protocol; this one is "
+                      f"{proto.get('mode')!r} ({proto.get('label')!r})")
+    if allow_env_mismatch and not dry_run:
+        raise Refused("--allow-env-mismatch is for development dry runs only")
+    seeds_raw = json.loads(Path(seeds_path).read_text())
+    check_seeds(seeds_raw, dry_run)
+    if dry_run and list(development_set(seeds_raw)) != proto["seeds"].get("development_set"):
+        raise Refused("the seed file is not the development set the protocol names")
     problems = []
     if not dry_run:
         full = Path(proto_path).resolve()
@@ -462,36 +655,114 @@ def verify(proto_path, seeds_path, dry_run, allow_env_mismatch):
             problems.append("the protocol file is not committed, or differs from the committed copy")
         if _git("merge-base", "--is-ancestor", proto["code"]["commit"], "HEAD")[0]:
             problems.append("the protocol's code commit is not in this checkout's history")
-        if proto["label"].startswith("DEVELOPMENT"):
-            problems.append("this is a dry-run protocol")
-    if cb.code_digest() != proto["code"]["code_digest"]:
+    digest = cb.code_digest()
+    if digest != proto["code"]["code_digest"]:
         problems.append("the code digest differs from the protocol's")
+    if digest != proto["code"].get("digests", {}).get("reviewed_driver", {}).get("code_digest"):
+        problems.append("the code digest is not the reviewed driver's")
     if sha256(seeds_path) != proto["seeds"]["sha256"]:
         problems.append("the seed file's hash differs from the protocol's")
     if sha256(FIT) != proto["rungs"]["fit_sha256"]:
         problems.append("fit.json differs from the protocol's")
     if sha256(ALT_STANDARD) != proto["sensitivity"]["alt_scales_standard"]["sha256"]:
         problems.append("the alternative-scale standardization differs from the protocol's")
-    bad = cb.env_problems()
+    bad = env_against(proto["code"]["env_lock"])
     if bad and not allow_env_mismatch:
-        problems.append("environment differs from env-lock.json: " + "; ".join(bad))
+        problems.append("environment differs from the protocol's lock: " + "; ".join(bad))
     if problems:
         raise Refused("; ".join(problems))
     return proto, bad
 
 
-def score(proto_path, seeds_path, out_dir, *, workers=1, dry_run=False, draws=None,
-          allow_env_mismatch=False, reproduce=True):
-    out = Path(out_dir)
+def scoring_dir(proto_path, dry_run, out_dir):
+    """A holdout score has one directory, named by the protocol's hash; a dry run
+    may use any directory outside holdout-runs."""
+    if dry_run:
+        if out_dir is None:
+            raise Refused("a dry run needs --out-dir")
+        out = Path(out_dir).resolve()
+        if out.is_relative_to(RUNS.resolve()):
+            raise Refused("a dry run may not write under holdout-runs")
+        return out
+    out = RUNS/sha256(proto_path)[:16]
+    if out_dir is not None and Path(out_dir).resolve() != out.resolve():
+        raise Refused(f"a holdout score writes only to {out.relative_to(ROOT)}")
+    return out
+
+
+def bind(out, protocol_sha, mode, draws, reproduce):
+    """Tie the directory, its start log, cache and resume to one protocol and settings."""
     out.mkdir(parents=True, exist_ok=True)
-    result_path = out/(DRY_RESULT if dry_run else RESULT)
-    if result_path.exists():
-        raise Refused(f"{result_path} exists: the holdout is scored once (plan §5.3 step 4)")
-    proto, env_bad = verify(proto_path, seeds_path, dry_run, allow_env_mismatch)
-    draws = draws if (dry_run and draws) else proto["interval"]["draws"]
+    want = dict(protocol_sha256=protocol_sha, mode=mode, draws=draws, reproduce=reproduce)
+    path = out/BINDING
+    if path.exists():
+        have = json.loads(path.read_text())
+        if have != want:
+            raise Refused(f"{out} is bound to {have}, not {want}")
+        return
+    if any(out.iterdir()):
+        raise Refused(f"{out} holds files but no binding; use a new directory")
+    _write_new(path, want)
+
+
+def already_scored(out, dry_run):
+    """A completed result here, or (holdout) one committed on any branch."""
+    result = out/(DRY_RESULT if dry_run else RESULT)
+    if result.exists():
+        return str(result)
+    if not dry_run and out.resolve().is_relative_to(ROOT):
+        rel = str((out/RESULT).resolve().relative_to(ROOT))
+        code, log = _git("log", "--all", "--format=%H", "--", rel)
+        if code == 0 and log:
+            return f"{rel} in commit {log.splitlines()[0]}"
+    return None
+
+
+def staged_reproduction(out, run=None):
+    """§2.2 reproduction into a fresh staging directory, promoted to
+    `reproduction/` only with its report. An incomplete earlier attempt is
+    moved aside, never reused or deleted (Dots, ddd7c13)."""
+    run = run or archive.reproduce
+    final = out/"reproduction"
+    report = final/"reproduction-report.json"
+    if report.exists():
+        return json.loads(report.read_text()), []
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    moved = []
+    stale = sorted(q for q in out.glob("reproduction-staging-*") if q.is_dir())
+    for old in stale + ([final] if final.exists() else []):
+        dest = out/f"reproduction-incomplete-{stamp}-{len(moved)}"
+        old.rename(dest)
+        moved.append(dict(was=old.name, now=dest.name))
+    stage = out/f"reproduction-staging-{stamp}-{os.getpid()}"
+    rep = run(stage)
+    if not (stage/"reproduction-report.json").exists():
+        raise Refused("the reproduction ended without its report")
+    stage.rename(final)
+    return rep, moved
+
+
+def _log(out, **entry):
     with open(out/"starts.jsonl", "a") as fh:
-        fh.write(json.dumps(dict(started=cb._now(), env=cb._env(), protocol_sha256=sha256(proto_path),
-                                 dry_run=dry_run, draws=draws)) + "\n")
+        fh.write(json.dumps(dict(entry, at=cb._now()), default=cb._jsonable) + "\n")
+
+
+# ------------------------------------------------------------------ score
+
+def score(proto_path, seeds_path, out_dir=None, *, workers=1, dry_run=False, draws=None,
+          allow_env_mismatch=False, reproduce=True):
+    proto, env_bad = verify(proto_path, seeds_path, dry_run, allow_env_mismatch)
+    proto_sha = sha256(proto_path)
+    out = scoring_dir(proto_path, dry_run, out_dir)
+    done_at = already_scored(out, dry_run)
+    if done_at:
+        raise Refused(f"{done_at} exists: the holdout is scored once (plan §5.3 step 4)")
+    draws = draws if (dry_run and draws) else proto["interval"]["draws"]
+    reproduce = bool(reproduce or not dry_run)
+    bind(out, proto_sha, proto["mode"], draws, reproduce)
+    _log(out, event="start", env=cb._env(), protocol_sha256=proto_sha, mode=proto["mode"], draws=draws,
+         environment_problems=env_bad)
+    result_path = out/(DRY_RESULT if dry_run else RESULT)
     t0 = time.time()
     seeds = check_seeds(json.loads(Path(seeds_path).read_text()), dry_run)
     fit = me.Fit.from_json(FIT.read_text())
@@ -501,7 +772,7 @@ def score(proto_path, seeds_path, out_dir, *, workers=1, dry_run=False, draws=No
         raise Refused("B differs from the fit's budget for this many scenes")
     status = proto["calibration"]
     tg = proto["targets"]
-    cache = Cache(out)
+    cache = Cache(out, proto_sha)
 
     # 1. Per-scene work, cached and resumable.
     donors = dg.donor_table(seeds, np.random.default_rng(DIAG_SEED))
@@ -520,11 +791,11 @@ def score(proto_path, seeds_path, out_dir, *, workers=1, dry_run=False, draws=No
     identity = me.identity_check(records, fit, budget)
     inv_ok = all(all(v.values()) for v in invariance)
     if reproduce:
-        rep_dir = out/"reproduction"
-        rep_file = rep_dir/"reproduction-report.json"
-        rep = json.loads(rep_file.read_text()) if rep_file.exists() else archive.reproduce(rep_dir)
+        rep, moved = staged_reproduction(out)
+        if moved:
+            _log(out, event="incomplete reproduction moved aside", moved=moved)
         reproduction = dict(passed=rep["passed"], hash_mismatches=rep["hash_mismatches"],
-                            report=str(rep_file.relative_to(out)))
+                            report="reproduction/reproduction-report.json", moved_aside=moved)
     else:
         reproduction = dict(passed=None, note="not run (dry run without --reproduce)")
     reproduction_ok = bool(reproduction["passed"]) if reproduce else dry_run
@@ -535,61 +806,56 @@ def score(proto_path, seeds_path, out_dir, *, workers=1, dry_run=False, draws=No
                                                             if not all(v.values())]),
                   reproduction=reproduction, environment_problems=env_bad)
 
-    # 3. Comparisons: primary, sensitivity grid and §5.2 diagnostics, one bootstrap stream each.
+    # 3. Comparisons: primary, sensitivity grid and §5.2 diagnostics. Every one
+    #    uses the same paired resamples (BOOT_SEED).
     r4 = me.rung_scenes(records, fit, "R4")
     r5 = me.rung_scenes(records, fit, "R5")
     a4 = me.rung_scenes(alt, fit, "R4")
     a5 = me.rung_scenes(alt, fit, "R5")
     common = dict(T=tg["T"], draws=draws, seed=BOOT_SEED, status=status, checks_passed=checks_passed)
-    variants_r5 = {name: r5_variant(records, fit, name) for name in
-                   ("frame_zero", "frame_true", "boundary_0.85", "boundary_1.15")}
-    diag = {name: dg.r5_with(records, fit, [v[name] for v in variants])
-            for name in ("zero", "divergence_removed")}
-    repeated = {name: [dg.r5_with(records, fit, [v[name][k] for v in variants]) for k in range(dg.REPEATS)]
-                for name in ("shuffle", "rotation")}
-    jobs = [("assess", ((r4, r5, budget), dict(common, subsets=me.SUBSETS,
-                                                targets_=tg["subsets"])))]
-    jobs += [("assess", ((r4, x, budget), common)) for x in variants_r5.values()]
-    jobs += [("assess", ((a4, a5, budget), common))]
-    jobs += [("assess", ((r4, x, budget), common)) for x in diag.values()]
-    jobs += [("averaged", (r4, xs, budget, draws, BOOT_SEED, ALPHA)) for xs in repeated.values()]
-    if workers <= 1:
-        res = [_cmp_job(j) for j in jobs]
-    else:
-        with mp.Pool(min(workers, len(jobs))) as pool:
-            res = pool.map(_cmp_job, jobs, chunksize=1)
+    sens = {name: (r4, r5_variant(records, fit, name), common)
+            for name in ("frame_zero", "frame_true", "boundary_0.85", "boundary_1.15")}
+    sens["alt_scales"] = (a4, a5, common)
+    diag = {"zero": [dg.r5_with(records, fit, [v["zero"] for v in variants])],
+            "approximate_projection": [dg.r5_with(records, fit, [v["divergence_removed"] for v in variants])]}
+    for name in ("shuffle", "rotation"):
+        diag[name] = [dg.r5_with(records, fit, [v[name][k] for v in variants]) for k in range(dg.REPEATS)]
+    payload = dict(budget=budget, r4=r4, diag=diag,
+                   indices=boot_indices([s.kind for s in r4], draws),
+                   assess=dict(sens, primary=(r4, r5, dict(common, subsets=me.SUBSETS,
+                                                           targets_=tg["subsets"]))))
+    cmp_tasks = [("assess", "primary")] + [("assess", name) for name in sens]
+    cmp_tasks += [("diag", name, a, min(a + CHUNK, draws)) for name in diag for a in range(0, draws, CHUNK)]
+    res = _run_cmp(payload, cmp_tasks, workers)
     primary = res[0]
-    sens_names = list(variants_r5) + ["alt_scales"]
     sensitivity = {}
-    for name, r in zip(sens_names, res[1:1 + len(sens_names)]):
-        r.update(definition=SENSITIVITY[name], changes_verdict_row=r["row"] != primary["row"])
+    for name, r in zip(sens, res[1:1 + len(sens)]):
+        r.update(definition=SENSITIVITY[name], changes_verdict_row=r["row"] != primary["row"],
+                 reading="descriptive only" if r["row"] not in (3, 4) else "as the verdict row says")
         sensitivity[name] = r
     sensitivity["alt_scales"]["point_gain"] = point_gain(a4, a5, budget)
     observed_point = point_gain(r4, r5, budget)
-    mid = sum(observed_point)/2
+    observed = dg.group_gains(r4, [r5], budget, list(range(n)), me.SUBSETS)
+    rows = {}
+    for task, r in zip(cmp_tasks[1 + len(sens):], res[1 + len(sens):]):
+        rows.setdefault(task[1], []).extend(r)
     diagnostics = {}
-    k = 1 + len(sens_names)
-    for name, x in diag.items():
-        r = res[k]
-        k += 1
-        pg = point_gain(r4, x, budget)
-        diagnostics[name] = dict(interval=dict(L=r["L"], U=r["U"], draws=draws), point_gain=pg,
-                                 fraction_of_observed=(sum(pg)/2/mid) if mid > 0 else None)
-    for name, xs in repeated.items():
-        r = res[k]
-        k += 1
-        pgs = [point_gain(r4, x, budget) for x in xs]
-        pg = (float(np.mean([p[0] for p in pgs])), float(np.mean([p[1] for p in pgs])))
-        diagnostics[name] = dict(interval=r, point_gain_mean=pg,
-                                 fraction_of_observed=(sum(pg)/2/mid) if mid > 0 else None)
-    diagnostics["divergence_solves"] = dg.solve_summary(variants)
-    diagnostics["reading"] = ("Not gates (plan §5.2). " + (
-        "The pooled observed gain is zero or negative, so any subset reading is exploratory."
-        if mid <= 0 else "A diagnostic keeping most of the gain is reported in narrow terms."))
+    for name, xs in diag.items():
+        point = dg.group_gains(r4, xs, budget, list(range(n)), me.SUBSETS)
+        diagnostics[name] = diagnostic_report(rows[name], point, observed, draws, len(xs))
+    diagnostics["approximate_projection"]["variant"] = (
+        "divergence removed by an approximate cell-centred projection; its gain cannot show how much of "
+        "the signal came from convergence")
+    diagnostics["approximate_projection"]["solves"] = dg.solve_summary(variants)
+    diagnostics["reading"] = (
+        "Not gates (plan §5.2). Each diagnostic is given pooled and for each subset and its complement, "
+        "from the pooled selections and the same paired resamples, with repeats averaged inside each draw. "
+        "A fraction of the observed gain is given only where the observed tie interval of that group lies "
+        "above zero. A diagnostic keeping most of the gain is reported in narrow terms.")
 
     result = dict(
-        label=proto["label"], created=cb._now(), env=cb._env(), seconds=time.time() - t0,
-        protocol=dict(file=str(proto_path), sha256=sha256(proto_path)),
+        label=proto["label"], mode=proto["mode"], created=cb._now(), env=cb._env(), seconds=time.time() - t0,
+        protocol=dict(file=str(proto_path), sha256=proto_sha),
         seeds=dict(file=str(seeds_path), sha256=sha256(seeds_path), scenes=seeds),
         budget=budget, targets=tg, checks=checks,
         primary=dict(primary, configuration=PRIMARY, point_gain=observed_point),
@@ -603,12 +869,11 @@ def score(proto_path, seeds_path, out_dir, *, workers=1, dry_run=False, draws=No
         next="Plan §5.4: rerun the archived 27-scene holdout with revised code as a continuity check, "
              "and check the six archived true links.")
     _write_new(result_path, result)
+    _log(out, event="result written", file=result_path.name, sha256=sha256(result_path))
     return result
 
 
 def cmd_score(a):
-    if a.dry_run and a.seeds is None:
-        raise Refused("--seeds is required")
     res = score(a.protocol, a.seeds, a.out_dir, workers=a.workers, dry_run=a.dry_run, draws=a.draws,
                 allow_env_mismatch=a.allow_env_mismatch, reproduce=(not a.dry_run) or a.reproduce)
     p = res["primary"]
@@ -630,6 +895,7 @@ def main(argv=None):
     q.add_argument("--seeds")
     q.add_argument("--out", required=True)
     q.add_argument("--dry-run", action="store_true")
+    q.add_argument("--reviewed-digest", help="holdout: the code digest Dots accepted")
     q.set_defaults(f=cmd_protocol)
     q = sub.add_parser("alt-standard", help="development only: fit the alternative-scale standardization")
     q.add_argument("--out", required=True)
@@ -638,12 +904,12 @@ def main(argv=None):
     q = sub.add_parser("score")
     q.add_argument("--protocol", required=True)
     q.add_argument("--seeds", required=True)
-    q.add_argument("--out-dir", required=True)
+    q.add_argument("--out-dir", help="dry run only; a holdout score writes to holdout-runs/<protocol hash>")
     q.add_argument("--workers", type=cb._positive, default=max(1, (os.cpu_count() or 2) - 1))
     q.add_argument("--dry-run", action="store_true")
     q.add_argument("--draws", type=int, default=None, help="dry run only")
     q.add_argument("--reproduce", action="store_true", help="dry run: also run the §2.2 reproduction")
-    q.add_argument("--allow-env-mismatch", action="store_true")
+    q.add_argument("--allow-env-mismatch", action="store_true", help="dry run only")
     q.set_defaults(f=cmd_score)
     a = p.parse_args(argv)
     try:

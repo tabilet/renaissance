@@ -118,6 +118,18 @@ class LargestRatio(unittest.TestCase):
         self.assertEqual((best["before_norm"], best["after_norm"]), (.01, 3.8*.01))
         self.assertEqual(dg.solve_summary(var)["at_max_ratio"], best)
 
+    def test_amplification_flagged(self):
+        def info(r):
+            return dict(cell_divergence_ratio=r, cell_divergence_before=1., cell_divergence_after=r,
+                        residual=1e-9, face_divergence_after=1e-9, converged=True)
+        var = [dict(kind="shear", seed=3, divergence_info=[info(5.08), info(.4)])]
+        s = dg.solve_summary(var)
+        self.assertTrue(s["amplification"])
+        self.assertEqual(s["amplified"], [dict(kind="shear", seed=3, epoch=0, ratio=5.08)])
+        self.assertEqual(s["label"], "approximate projection (amendment 1, section 2)")
+        var[0]["divergence_info"][0] = info(1.)
+        self.assertFalse(dg.solve_summary(var)["amplification"])   # only a ratio above one
+
 
 if __name__ == "__main__":
     unittest.main()

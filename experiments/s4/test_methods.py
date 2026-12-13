@@ -49,6 +49,12 @@ class DevFit(unittest.TestCase):
         cls.records = [me.process(k, s, cls.standard) for k, s in seeds]
         cls.fit = me.fit(cls.records, cls.standard)
 
+    def test_r2_exclusions_kept(self):
+        for r in self.records:
+            c = r["r2"]["counts"]
+            self.assertEqual(c["eligible"], len(r["r2"]["axis_counts"]))
+            self.assertGreaterEqual(c["ineligible"], 0)
+
     def test_identity(self):
         res = me.identity_check(self.records, self.fit, self.fit.budget(len(self.records)))
         self.assertTrue(res["passed"], res)
