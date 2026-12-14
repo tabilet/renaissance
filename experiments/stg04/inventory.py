@@ -7,8 +7,8 @@ headers, chunk framing and body, before decompression), including partial and re
 counts against one shared allowance of 50,000,000 bytes; each receive asks for at most the
 remaining allowance, and the client stops at exhaustion without reading another byte. Every
 blocking step (name lookup, connect, handshake, send, each receive) is bounded by the earlier of
-the attempt and stage deadlines, which are checked again before a page is accepted and before a
-retry wait. TCP and TLS overhead is not counted.
+the attempt and stage deadlines, which are checked again after decoding and parsing, immediately
+before a page is accepted, before a retry wait, and (stage) before the inventory is certified. TCP and TLS overhead is not counted.
 
 Run (yixin only, after Peter's approval):  python -m experiments.stg04.inventory --out DIR
 Writes DIR/inventory.json, DIR/inventory-log.json and DIR/SHA256SUMS. Nothing else is written or
@@ -49,7 +49,8 @@ PATHS = {
 TRANSPORT_NOTE = ("Counted: every byte this client reads from each connection after TLS decryption "
                   "(status line, headers, chunk framing and body, before any decompression), "
                   "including error, partial and retried responses, on one counter. Each receive asks "
-                  "for at most the remaining allowance. Not counted: TCP and TLS overhead; kernel and "
+                  "for at most the remaining allowance; once an error or redirect is recognized there "
+                  "are no further body reads. Not counted: TCP and TLS overhead; kernel and "
                   "TLS buffers may hold bytes that the client never reads.")
 
 ROLES = (
@@ -304,13 +305,17 @@ class Client:
         attempt_deadline = now + self.timeout
         try:
             headers, body = self._exchange(path, entry, attempt_deadline)
-            self._remaining_time(attempt_deadline)     # deadlines checked again before accepting
+            self._remaining_time(attempt_deadline)     # deadlines checked after the last receive
             raw = self._decode(headers, body, path, entry)
             try:
                 doc = json.loads(raw)
             except ValueError:
                 entry["outcome"] = "bad_json"
                 raise Stop("error_stop", f"response is not JSON: {path}")
+            total = headers.get("girder-total-count")
+            total = int(total) if total is not None and total.strip().isdigit() else None
+            self._remaining_time(attempt_deadline)     # and again after all local processing,
+                                                       # immediately before the page is accepted
         except Stop as s:
             entry["outcome"] = entry["outcome"] or s.state
             raise
@@ -332,8 +337,12 @@ class Client:
             entry["outcome"] = f"unexpected:{type(e).__name__}"
             raise Stop("error_stop", f"unexpected {type(e).__name__} for {path}")
         entry["outcome"] = "ok"
-        total = headers.get("girder-total-count")
-        return doc, (int(total) if total is not None and total.strip().isdigit() else None)
+        return doc, total
+
+    def check_stage(self):
+        """Raise limit_stop if the stage deadline has passed."""
+        if self.clock() >= self.deadline:
+            raise Stop("limit_stop", "time limit reached")
 
     def get(self, kind, params, item_id=None):
         path = self.path(kind, params, item_id)
@@ -439,6 +448,7 @@ def inventory(client, target=TARGET, max_depth=MAX_DEPTH):
                         frec["size"] = None
                         inv["partial"].append(dict(where=frec["path"], listing="file_size", note="size unresolved"))
                     inv["files"].append(frec)
+        client.check_stage()                           # no certification after the stage deadline
     except Stop as s:
         inv["state"], inv["reason"] = s.state, s.reason
     except Exception as e:                             # never leave the record without an outcome

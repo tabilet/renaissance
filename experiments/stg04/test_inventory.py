@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -443,6 +444,70 @@ class TestRaw(unittest.TestCase):
         self.assertEqual(c.log[0]["outcome"], "limit_stop")
         self.assertIsNone(r["collection"])
         self.assertFalse(r["complete_inventory"])
+
+    @staticmethod
+    def tiny_tree(srv, conn, path, n):
+        """Normal_BG with no folders: collection page, then empty pages (offset-aware)."""
+        col = json.dumps([{"_id": "c1", "name": "Normal_BG"}]).encode()
+        body = col if path.startswith("/api/v1/collection") and "offset=0" in path else b"[]"
+        srv.send(conn, HEAD + b"Content-Length: %d\r\n\r\n" % len(body) + body)
+
+    def slow_decode(self, now, slow_calls):
+        """Advance the shared clock to 2 s inside _decode of the listed folder-page decodes."""
+        orig, seen = inv.Client._decode, {"n": 0}
+
+        def decode(client, headers, body, path, entry):
+            if path.startswith("/api/v1/folder"):
+                seen["n"] += 1
+                if seen["n"] in slow_calls:
+                    now[0] += 2.0
+            return orig(client, headers, body, path, entry)
+        return unittest.mock.patch.object(inv.Client, "_decode", decode)
+
+    def test_stage_expiry_during_final_decode(self):
+        now = [0.0]
+        with self.slow_decode(now, {1}):
+            c, r = self.run_raw(self.tiny_tree, clock=lambda: now[0], total_time=1, timeout=30)
+        self.assertEqual(r["state"], "limit_stop")
+        self.assertFalse(r["complete_inventory"])
+        self.assertEqual(c.log[-1]["outcome"], "limit_stop")
+        self.assertNotIn("ok", [e["outcome"] for e in c.log if e["path"].startswith("/api/v1/folder")])
+        self.counted(c, r)
+
+    def test_attempt_expiry_during_final_decode(self):
+        now = [0.0]
+        with self.slow_decode(now, {1}):
+            c, r = self.run_raw(self.tiny_tree, clock=lambda: now[0], total_time=60, timeout=1, waits=())
+        self.assertEqual(r["state"], "error_stop")          # attempt timeout, no retries left
+        self.assertFalse(r["complete_inventory"])
+        self.assertEqual(c.log[-1]["outcome"], "timeout")
+        self.counted(c, r)
+
+    def test_attempt_expiry_during_decode_then_retry_succeeds(self):
+        now = [0.0]
+        with self.slow_decode(now, {1}):
+            c, r = self.run_raw(self.tiny_tree, clock=lambda: now[0], total_time=60, timeout=1)
+        self.assertEqual([e["outcome"] for e in c.log], ["ok", "ok", "timeout", "ok"])
+        self.assertTrue(r["complete_inventory"])
+        self.counted(c, r)
+
+    def test_stage_check_before_certifying(self):
+        now = [0.0]
+        orig = inv.Client.listing
+
+        def listing(client, *a, **k):
+            out = orig(client, *a, **k)
+            if a[0] == "folder":
+                now[0] = 2.0                             # expiry after the last page was accepted
+            return out
+        with unittest.mock.patch.object(inv.Client, "listing", listing):
+            c, r = self.run_raw(self.tiny_tree, clock=lambda: now[0], total_time=1)
+        self.assertEqual(r["state"], "limit_stop")
+        self.assertFalse(r["complete_inventory"])
+
+    def test_tiny_tree_completes(self):
+        c, r = self.run_raw(self.tiny_tree)
+        self.assertTrue(r["complete_inventory"])
 
     def test_backoff_longer_than_time_left(self):
         now = [0.0]

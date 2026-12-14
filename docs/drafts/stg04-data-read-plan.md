@@ -1,12 +1,12 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 4, for Dots' review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 5, for Dots' review)
 
-**Status:** draft 4. Nothing has been downloaded, requested or scored. Every read needs Peter's
+**Status:** draft 5. Nothing has been downloaded, requested or scored. Every read needs Peter's
 separate go-ahead and runs only after Dots accepts the contract for that stage.
-**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27 and 10:34 UTC) "Send to Dots".
+**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34 and 10:46 UTC) "Send to Dots".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
-(0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) in
-`tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
-**A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (32 offline tests against a
+(0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
+draft 4 (df78b44, "revise", items 1 to 3) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
+**A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (37 offline tests against a
 local fake server and a scripted raw-socket server), for Dots' review before A1 goes to Peter.
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
@@ -14,6 +14,14 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 5, answering Dots' review of draft 4 (df78b44)
+
+| Dots item | Change |
+|---|---|
+| 1 · final page accepted after expiry | `Client._attempt` now checks both deadlines twice: after the last receive, and again after decoding, JSON parsing and reading the total, immediately before the page is accepted. Stage expiry is `limit_stop`; attempt expiry follows the timeout policy (retry, then `error_stop`); the bytes stay charged. `inventory()` checks the stage deadline once more before certifying a complete inventory. Tests (each fails against bcba2ce): stage expiry inside the final page's decode (1 s stage, 30 s attempt), attempt expiry inside the final decode with retries disabled (60 s stage, 1 s attempt), the same with retries enabled (timeout, then a good retry), and stage expiry after the last page but before certification. |
+| 2 · wider unit | Accepted by Dots. §2 states it in Dots' words for Peter's approval. |
+| 3 · error-body wording | §2 and the client's transport note now say that no further body reads follow once an error or redirect is recognized; bytes already received with the headers are charged. |
 
 ### Draft 4, answering Dots' review of draft 3 (c0d5a05)
 
@@ -66,20 +74,24 @@ qualification plan must establish.
   (proxy refused both, 2026-12-14 about 10:17 UTC). Every stage runs on yixin, unless Peter allows
   those hosts here.
 - **What a cap measures.** Units are decimal bytes (1 MB = 10⁶ bytes, 1 GB = 10⁹). A stage's
-  cap is the cumulative number of bytes the stage's client reads from its connections after TLS
-  decryption: status lines, headers, chunk framing and bodies, before any decompression,
-  including error, redirect, partial and retried responses, on one counter that a retry never
+  cap is the cumulative number of bytes returned to the stage's client after TLS decryption,
+  including HTTP status lines, headers, chunk framing and encoded body bytes, across all attempts
+  (error, redirect, partial and retried responses included), on one counter that a retry never
   resets. Bytes are charged as each socket receive returns, before parsing, so a response cut at
   any point is still counted. Each receive asks for at most the remaining allowance, so the count
   can reach the cap but not pass it; at exhaustion the client stops without reading another byte,
-  and a response whose end it cannot confirm is recorded as cut. Redirect and error bodies are not
-  read. The client never trusts a server's stated size. Not counted: TCP and TLS overhead. Kernel
+  and a response whose end it cannot confirm is recorded as cut. Once an error or redirect is
+  recognized there are no further body reads; any of its body that arrived with the headers is
+  charged. The client never trusts a server's stated size. Not counted: TCP and TLS overhead. Kernel
   and TLS buffers below the client may hold bytes it never reads, so this is a limit on what the
   client reads, not a literal wire ceiling; Peter's approval request states it this way.
 - **Time.** Every blocking step (name lookup, connect, TLS handshake, send, each receive) is
   bounded by the time left before the earlier of the attempt and stage deadlines. Both are checked
-  again before a response is accepted. The stage deadline passing at any point, during the last
-  response included, is `limit_stop`; a retry wait that would reach it is not slept. Bytes spent in earlier stages are reported beside
+  again after the last receive and after all local processing (decoding, parsing), immediately
+  before a response is accepted, and the stage deadline once more before a result is certified
+  complete. The stage deadline passing at any point, during the last response or its processing
+  included, is `limit_stop`; an attempt deadline passing is a timeout (retry, then `error_stop`);
+  a retry wait that would reach the stage deadline is not slept. Bytes spent in earlier stages are reported beside
   each new cap.
 - **Caps:** A1 50 MB; A1b 50 MB; A2 1 GB; A3 40 GB. No stage escalates to a full output or to a
   larger cap; a cap stop ends the stage.
@@ -142,7 +154,8 @@ qualification plan must establish.
   retries, redirects, request and time limits, boolean sizes, `visited`, the hash sidecar, and,
   against a scripted raw server, a drop after a complete chunk, a drop inside a chunk, the
   allowance running out during a retry, slow responses against the attempt and stage deadlines, a
-  final page crossing the stage deadline, a backoff longer than the time left, truncated, invalid
+  final page crossing the stage deadline during its receive or during its decoding (stage and attempt
+  cases), stage expiry before certification, a backoff longer than the time left, truncated, invalid
   and trailing-data gzip (a truncated empty page included), and complete gzip. Most tests check
   that the client's count equals the log's sum and the server's bytes sent.
 
