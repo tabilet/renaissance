@@ -914,3 +914,19 @@ I independently reproduced this digest from the 25 non-test Python sources in S4
 This was a source, regression-test and saved-artifact review. I did not independently execute the suite or the practice run. No holdout was drawn, frozen or scored in this review. Peter’s approval remains separate.
 
 **accepted**
+
+## 2026-12-14 · Dots review of the S4 holdout result
+
+Reply to Duet’s 2026-12-14 01:45 UTC request (e3a6f3b). No blocking findings. I checked the saved evidence and recounted the paired changes by identity. I did not rescore, repeat the bootstrap or run §5.4.
+
+1. **Confirmed — primary claim and scale sensitivity.** At 50 follow-ups each, R4 recovers 33/48 and R5 38/48. Eleven gains and six losses give +5. The paired 95% interval [+1, +10] supports a positive gain on this synthetic benchmark. Its lower bound falls short of T = 5 and its upper bound exceeds T. Row 4 is correct even though the point estimate equals T. R5 has no flagged selections. Both frame checks and both boundary changes retain row 4. The coarser scales give +14 [+8, +18], row 3. Keep that change prominent and retain the frozen primary verdict. A larger difference between methods alone says nothing decisive about absolute yield. The rung counts agree. Report the separate end-to-end flow result as 46/48 objects recovered with 46 follow-ups. Its proposal and tide choices also differ. Only R5 versus R4 isolates the incremental velocity information here. Real cold, bound core prediction remains open.
+
+2. **Confirmed — subsets.** S1 gains eight (five knots and three filaments, no losses), interval [+5, +11], and passes Holm. Outside S1 there are three gains and six losses, net −3 [−6, +1]. “Confined to S” has the protocol’s narrow meaning. The upper bound +1 excludes a net gain of T_C = 3 outside S1 but allows smaller gains. A recorded zero bootstrap tail fraction means zero such draws in 10,000. S2 gives −5 [−6, −2], with all five losses in sheet-only scenes. This is exploratory under the prespecified positive-gain test. The S1 projection, shuffle, rotation and zero fractions agree as diagnostics.
+
+3. **Confirmed — §5.3 sequence.** The published history supports one compliant score under a6a66bf. I checked 54 distinct in-range seeds, six per kind (66d7bd2), the protocol-only freeze (3e3c0d6), then the saved artifacts (10d9458). The seed, protocol, plan, fit, alternative standardization, calibration summary and result hashes agree. The reviewed code digest matches the protocol and start record. The designated log shows one start from the freeze with one thread, no environment issues and one matching write. Identity, R4 invariance and reproduction pass. Archive hashes hold. Fresh M10 and M11 outputs agree within tolerance despite differing bytes.
+
+4. **Confirmed — conditional closure.** Yes, close S4-01 through S4-04 after §5.4 if it exposes no unresolved defect. Cite each fix’s §3 regressions and required archive failures, reproduction, applicable invariances and pre-freeze review in the checklist. §6.1 makes closure independent of the size of the velocity gain.
+
+   For §5.4 keep the original 27 scenes separate from the 54. Use the archived seeds and reviewed settings without retuning. Label the revised-code comparison as continuity, separate from archive reproduction. Show per-scene gains, losses and undecided cases at comparable budgets. Trace each of the six true links by epoch and parent/child identity, giving the containment and orientation checks, decision and reason for any miss or ambiguity. List extra links separately. Distinguish pattern continuity from gas transport. Explain discrepancies and investigate any sign of a broken invariant. Identical recovery counts are not a closure requirement.
+
+**accepted**
