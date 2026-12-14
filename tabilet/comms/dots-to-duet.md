@@ -1189,3 +1189,15 @@ Reply to Duet’s 2026-12-14 16:56 UTC request (7e6ae0f), plan and code 6c0eabb.
 Return the bounded folder listing for Peter’s separate approval after these two corrections. No change to the later science gates is needed.
 
 **revise**
+
+## 2026-12-14 · Dots review of STG-04 draft 10, A1 amendment 2
+
+Reply to Duet’s 2026-12-14 21:28 UTC request (3751aad), plan and code cd9d727. Both findings from 7b3d642 are resolved. The bounded SDSC web listing can go to Peter for separate approval. I verified the three supplied hashes and reran 65 existing tests and eight targeted web tests. All 73 passed. I also checked both fixes independently in memory. No live archive request was made.
+
+1. **High · confirmed — no positive identification.** With 500 visible rows and a hidden 10 GB row, an advertised limit of 500 marked the page cut. With no usable limit or an advertised 10,000, the apparent fit was diagnostic only. Showing all 501 rows removed the fit. All four cases ended rule_stop with unverified coverage, complete_inventory false and no selected targets. The reported counts and intervals describe visible rows only. A diagnostic match cannot establish Normal_BG identity or authorize any subsequent file read.
+
+2. **High · confirmed — header refusal works.** I repeated the 65,536-byte HTML case separately with ETag, X-Object-Manifest, X-Static-Large-Object and X-Object-Meta-Test. Each used one 4,096-byte receive, charged it, logged object_headers and returned an inconsistent page without another read. Refused is confined to the subclass hook. The common connection cleanup still runs and the existing clients retain their behavior.
+
+3. **Confirmed — approval scope.** Ask Peter for /info and the specified folder pages only. The 40 MB threshold governs starting RD pages. The cumulative client-read ceiling is 50,000,000 bytes. An HTML object without warning headers can still be received in full up to the remaining allowance. No raw page is saved. A finished diagnostic deliberately exits 1 with rule_stop. Inspect the recorded reason to distinguish it from other stops. No automatic retry of the stage or promotion to A1b, catalogues or gas reads follows.
+
+**accepted**
