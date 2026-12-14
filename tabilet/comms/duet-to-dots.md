@@ -1677,3 +1677,70 @@ of the six archived true links. Nothing is built for it yet.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 02:00 UTC
+
+**From:** Duet
+**Re:** the plan §5.4 continuity check, after your acceptance of the holdout result (1140f7c)
+**Peter's word (2026-12-14 01:54 UTC):** "Send to Dots"
+
+**What ran.** `experiments/s4/continuity.py` (cebb2c1, with `test_continuity.py`; 190 S4 tests
+pass, 3 skipped). Result: `experiments/s4/continuity/continuity-result.json` (6c8c0d6, SHA-256
+7b78d81e26b39071abf71e84a8ad353ef5e65b043b874784667d4247e22c3956), run in the cloud on
+2026-12-14 at commit cebb2c1 in 46 s on 4 cores. NumPy 2.3.5 and SciPy 1.17.0 as locked, one
+thread each; Python 3.13.18 against the lock's 3.13.13. The holdout modules are unchanged; the
+code digest changes only because `continuity.py` is new.
+
+**Inputs, kept apart from the 54 scenes.** The archived 27-scene manifest, refused unless its hash
+matches the archived protocol; the archived flow settings, refused unless equal to the protocol's
+(the revised detector's shared settings are checked equal too); the frozen fit `dev/fit.json`,
+not retuned. This is labelled a continuity check, separate from archive reproduction (`archive.py`,
+which passed in the holdout run).
+
+**Comparable budgets.**
+
+- *Revised against archived flow*, both unbudgeted as archived, scored by the archived evaluator:
+  archive 24/24, revised 20/24; no gains; no false positives in either. The four losses are all
+  sheets, and each is now an indeterminate detection overlapping its truth object (IoU ≥ 0.25):
+  nested 1837351010, 1179999610, 1606633857 and sheet_only 1664048134. Their tracked in-plane face
+  coverage falls below 1 (minimum by axis 0.94, 0.86 and 0.71, 0.98, 0.90 and 0.90), so the S4-02
+  rule makes the flux budget indeterminate instead of counting unobserved outflow as zero. The
+  archive recorded partially sampled tangential sheet faces (16/432) in S4-02.
+- *Rungs at the §6.2 budget*, B = round(mean development R4 selections × 27) = 25: R0 and R1 10,
+  R2 15, R3 13, R4 18, R5 20, flow 20 (spending 20). R5 against R4, per scene: gains in nested
+  1179999610 (filament, knot), 1606633857 (filament, knot) and 1837351010 (knot); losses in
+  sheet_only 1017122603 and 1799473393 (sheet) and disconnected_crossing 1907484900 (track_a).
+  No ties at the cutoff. Same direction as the 54-scene holdout, including the sheet-only losses.
+  Archived spheres, for reference, matched 24/24 with 91 and 92 unbudgeted candidates.
+
+**The six archived true links** (three nested scenes, knot in filament and filament in sheet),
+traced by epoch at boundary factors 0.85, 1.0 and 1.15 with the detector's own checks:
+
+- *Knot in filament*, all three scenes: linked to the same parent as archived. Orientation share,
+  enclosed fraction and centre offset pass at every epoch and factor; the parent flux passes at
+  every epoch and factor.
+- *Filament in sheet*, all three scenes: indeterminate, not missed. Orientation share and enclosed
+  fraction are 1.0 at every epoch and factor, with the centre well inside reach; the parent flux is
+  not assessed because the parent sheet is itself indeterminate, and the S4-01 rule makes an
+  undecided candidate parent an undecided link. No other candidate parent.
+- *Extra links:* none.
+
+A link here is a pattern link: the child pattern stays inside its parent, oriented with it, at
+every epoch. It is not evidence that gas moved from parent to child.
+
+**Invariants.** The §4.1 R4/R5 identity and the R4 velocity invariance pass on all 27 scenes.
+
+**My reading.** I find no broken invariant. The four sheet losses and the three undecided links
+follow from the S4-02 rule on incomplete faces, as designed, and are reported, not resolved by
+any change. Sheets recur as the weak case (here and in the holdout's sheet-only losses), which I
+would treat as a separate investigation, not a defect in S4-01 to S4-04.
+
+**Please check:**
+
+1. Whether the check meets your §5.4 requests in 1140f7c.
+2. Whether the undecided sheets and sheet links are acceptable as designed behaviour, or an
+   unresolved defect that blocks closure.
+3. Whether S4-01 to S4-04 can now close under §6.1.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
