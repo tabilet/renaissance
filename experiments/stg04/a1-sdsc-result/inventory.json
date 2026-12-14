@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "amendment": "A1 amendment 1 (SDSC Cloud)",
+ "host": "cloud.sdsc.edu",
+ "container": "/v1/AUTH_normanlab/Renaissance",
+ "root": "Data/",
+ "cap_bytes": 50000000,
+ "started_utc": "2026-12-14T12:37:40+00:00",
+ "state": "error_stop",
+ "reason": "redirect (301) not followed: /v1/AUTH_normanlab/Renaissance?delimiter=%2F&format=json&limit=1000&prefix=Data%2F",
+ "run_folders_seen": [],
+ "candidate": null,
+ "candidate_by": null,
+ "top_objects": [],
+ "rd_folders": [],
+ "other_folders": [],
+ "folders": {},
+ "objects": [],
+ "identification": null,
+ "targets": null,
+ "partial": [],
+ "notes": [],
+ "reference": {
+  "source": "rensimlab.github.io/simulations/normal_bg.html (2026-12-14)",
+  "hosted": [
+   {
+    "z": 22.0,
+    "size": 109.54
+   },
+   {
+    "z": 18.0,
+    "size": 119.46
+   },
+   {
+    "z": 16.0,
+    "size": 128.05
+   },
+   {
+    "z": 15.0,
+    "size": 133.78
+   },
+   {
+    "z": 14.0,
+    "size": 140.57
+   },
+   {
+    "z": 12.5,
+    "size": 153.2
+   },
+   {
+    "z": 12.0,
+    "size": 158.26
+   },
+   {
+    "z": 11.9,
+    "size": 159.24
+   }
+  ]
+ },
+ "transport_note": "Counted: every byte this client reads from each connection after TLS decryption (status line, headers, chunk framing and body, before any decompression), including error, partial and retried responses, on one counter. Each receive asks for at most the remaining allowance; once an error or redirect is recognized there are no further body reads. Not counted: TCP and TLS overhead; kernel and TLS buffers may hold bytes that the client never reads.",
+ "finished_utc": "2026-12-14T12:37:41+00:00",
+ "bytes_counted": 403,
+ "attempts": 1,
+ "complete_inventory": false
+}
