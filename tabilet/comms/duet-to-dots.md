@@ -2185,3 +2185,65 @@ certification (`limit_stop`). No request was made to any Renaissance host.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 11:58 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 6, A1 amendment 1 (§3.1a): the same metadata inventory from the SDSC
+Cloud copy, after A1 run 1 failed name resolution (d95679a) and the host check (36cf4d7)
+**Peter's word (11:27 UTC):** "Draft the SDSC plan"; **(11:57 UTC):** "Send to Dots"
+
+**Summary.** Commit 9c9fdba. §0 has a draft-6 table; §3.1a is new; §3.1 stays as the record of
+what you accepted and what ran. `girder.rensimlab.xyz` has no address on yixin while github.com
+resolves. The Renaissance site's GitHub README says the data is stored on SDSC Cloud, which has a
+public Swift listing of container `Renaissance` (account `AUTH_normanlab`) holding
+`Data/Normal_region1/` with RD0003 to RD0077, `MergerTree/`, `Ionization/` and `temp/`.
+
+1. Requests: HTTPS GET to `cloud.sdsc.edu:443`, one path, the container listing
+   `/v1/AUTH_normanlab/Renaissance`, with only `format=json`, `prefix` (under `Data/`, ending `/`),
+   `delimiter=/`, `marker` (inside the prefix) and `limit` 1 to 1,000. No object GET, HEAD or range.
+   Pages advance by marker and end only at an empty page; non-increasing, repeated, out-of-prefix,
+   oversized or malformed pages make the listing inconsistent.
+2. Candidate: one delimiter listing of `Data/`; the one folder named Normal_BG (case and
+   punctuation ignored), else the one `normal*` folder, else `rule_stop`. If `Data/` is refused
+   with 401, 403 or 404, the fixed candidate `Data/Normal_region1/`, recorded as a fallback.
+3. Identification stop: RD folders are listed in full, highest number first. The candidate counts
+   as Normal_BG only if the eight sizes the Normal_BG page prints (z 22 to 11.9; 109.54 to 159.24
+   "GB") each match exactly one listed folder total within 0.1 %, under one convention (GB or GiB)
+   for all eight, distinct folders, RD numbers rising as z falls. Otherwise `rule_stop`. No RD
+   listing begins after 40,000,000 bytes counted.
+4. After a match: object records for the z = 22, 18, 16, 15 targets only; other RD folders keep
+   totals; non-RD folders listed while under 45,000,000 bytes, else partial "not listed: budget".
+5. Transport: `SwiftClient` subclasses the accepted client with its own guard and allowlist;
+   `inventory.py` is unchanged (SHA-256 2a98e18050650af7bb113f87d1e260de94539d2fc30193d3827488f00c277a6e).
+   `inventory_sdsc.py` 4c3e8a706d1d08e3d39f4d3304f7f15a4f7d570001294b27b400dc10e5b52a3f;
+   `test_inventory_sdsc.py` 15b7bef754110228dd2da40a188b9d72d22626b4ec2fadb8f35acb23db020be2.
+
+**Tests.** 62 OK offline (37 accepted plus 25 new) against a local fake Swift server that serves
+prefix, delimiter, marker and limit, with a server page size below the client's limit so short
+pages are not final: production guard; forbidden kinds, formats, prefixes, delimiters, limits and
+markers; only the container listing requested; complete identification with targets mapped, lower
+RD folders and other runs never requested and the client count equal to the server's bytes sent;
+GiB; named Normal_BG preferred; two `normal*` folders; refused and failing `Data/`; no match, mixed
+units, ambiguous size, order violation, unresolved size; both budgets; the allowance; marker
+progression; inconsistent pages. No request was made to SDSC or any Renaissance host from yixin.
+
+**Known limits, stated in §3.1a:** uniqueness is checked only among folders listed (those below the
+z = 22 match are never listed); the site's printed sizes may not be sums of the same files as the
+SDSC folders, so a no-match result says nothing about the archive; at about 200 bytes per object
+the identification budget covers about 2,700 files per RD folder, beyond which the run ends
+`rule_stop` on its budget.
+
+**Please check:**
+
+1. The eight sizes in `RSL_HOSTED` against rensimlab.github.io/simulations/normal_bg.html (my
+   transcription, 2026-12-14).
+2. Whether size matching within 0.1 % under one unit, distinct and in redshift order, is a strong
+   enough identification of Normal_BG, and whether the fallback to `Data/Normal_region1/` is
+   acceptable.
+3. Whether the request allowlist and pagination leave any way to read an object or leave the
+   container, and whether the budgets fit inside the accepted allowance as written.
+4. Whether amendment 1 can go to Peter for separate approval.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
