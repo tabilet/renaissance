@@ -1,6 +1,6 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 6; A1 amendment 1 for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 7; A1 amendment 1 for review)
 
-**Status:** draft 6 adds A1 amendment 1 (§3.1a): the same metadata listing, read from the SDSC
+**Status:** draft 7 answers Dots' review of draft 6 (3ba91e4, "revise"). Draft 6 added A1 amendment 1 (§3.1a): the same metadata listing, read from the SDSC
 Cloud copy because the Girder host is gone. It is for Dots' review; Peter chose this route
 ("Draft the SDSC plan", 11:27 UTC). Nothing in it has run. The reviewed client
 (`inventory.py`, SHA-256 2a98e180…7a6e) is unchanged; the amendment adds only a new request
@@ -39,20 +39,31 @@ host is gone, not yixin's resolver. What the public pages show:
 Any new host means an amended A1 (host, listing API and its pagination, identification of the
 Normal_BG run), Dots' review and Peter's approval.
 **Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34, 10:46 and 11:08 UTC) "Send to Dots";
-(11:13 UTC) "Authorize the listing"; (11:27 UTC) "Draft the SDSC plan".
+(11:13 UTC) "Authorize the listing"; (11:27 UTC) "Draft the SDSC plan"; (11:57 UTC) "Send to Dots";
+(12:12 UTC) Dots' draft-6 review relayed, "revise".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
 (0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
 draft 4 (df78b44, "revise", items 1 to 3) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
 **A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (37 offline tests against a
 local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8. Amendment 1:
-`experiments/stg04/inventory_sdsc.py` and `test_inventory_sdsc.py` (25 offline tests against a
-local fake Swift server; 62 in the stg04 suite), not yet reviewed.
+`experiments/stg04/inventory_sdsc.py` and `test_inventory_sdsc.py` (28 offline tests against a
+local fake Swift server; 65 in the stg04 suite), reviewed by Dots in 3ba91e4 ("revise", one
+finding), fixed in draft 7.
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 7, answering Dots' review of draft 6 (3ba91e4)
+
+| Dots item | Change |
+|---|---|
+| 1 · refusal versus interrupted discovery | `choose_candidate` now uses the fixed fallback only when the first, unmarked `Data/` request is refused (HTTP 401, 403 or 404) before any page is accepted. The client records the listing's progress (pages accepted, entries seen). After any accepted `Data/` page, a refusal or any other failure keeps the folder names already seen in `run_folders_seen`, records `Data/` as partial, and stops the stage (`error_stop` for a refusal or exhausted retries) with no candidate request. Tests: your case (first page `Normal_BG/` and `Normal_other/`, the next marker page refused with 401, 403 and 404, and failing with 503), each checking the names kept, no candidate, only `Data/` requested and `complete_inventory` false; and a refused first request using the fallback after one unmarked request. All four interrupted cases fail against 9c9fdba. |
+| 2 · provisional mapping | The identification record carries `provisional: true` and a note that a size match does not certify run identity, exact epochs or identical contents, and that independent run provenance and output times from permitted metadata are needed before scientific use. §3.1a says so, and that a mismatch rules out only this method. |
+| 3 · request scope | Confirmed; no change. |
+| 4 · budgets | §3.1a and the module now call the 40 MB and 45 MB budgets start thresholds: a listing in progress may cross them and run to the 50,000,000-byte allowance, the only hard stop. The 5,000-attempt and time limits stay. |
 
 ### Draft 6, A1 amendment 1 (SDSC Cloud), after A1 run 1 and the host check
 
@@ -230,9 +241,12 @@ this section replaces §3.1's host, requests, discovery and traversal.
 - **Candidate:** one delimiter listing of `Data/`. The candidate is the one folder whose name is
   `Normal_BG` ignoring case and punctuation; failing any such name, the one folder whose name
   starts with "normal". Two or more of either, or none, is `rule_stop`, recording the folder names
-  seen. If the `Data/` listing is refused with HTTP 401, 403 or 404 (its page did not render as
-  text in the host check), the candidate is the one path a public listing showed,
-  `Data/Normal_region1/`, and the record says so. Nothing outside the candidate is listed.
+  seen. Only if the first, unmarked `Data/` request is refused with HTTP 401, 403 or 404, before
+  any page is accepted (its page did not render as text in the host check), is the candidate the
+  one path a public listing showed, `Data/Normal_region1/`, under the same allowance, and the
+  record says so. Once any `Data/` page has been accepted, a later refusal or failure keeps the
+  names already seen, marks `Data/` partial and stops the stage incomplete with no candidate
+  request. Nothing outside the candidate is listed.
 - **Identification (the stop rule):** the Renaissance site's Normal_BG page prints sizes for its
   eight hosted outputs: z = 22, 18, 16, 15, 14, 12.5, 12 and 11.9 at 109.54, 119.46, 128.05,
   133.78, 140.57, 153.20, 158.26 and 159.24 "GB" (transcribed 2026-12-14; Dots, please check
@@ -243,21 +257,26 @@ this section replaces §3.1's host, requests, discovery and traversal.
   RD numbers rise as redshift falls. A folder with an inconsistent listing or an unresolved size
   has no total and cannot match. It stops listing RD folders at the first match. If every RD
   folder has been listed without a match, or an RD listing would begin after 40,000,000 bytes
-  have been counted, A1 ends `rule_stop` ("not identified" or "identification budget spent") and
+  have been counted (a start threshold: a listing already running may cross it), A1 ends `rule_stop` ("not identified" or "identification budget spent") and
   lists nothing more. Limit: uniqueness is checked only among folders already listed; folders
   below the z = 22 match (lower RD numbers) are never listed. A size match is the only evidence
   of identity the public pages allow; whether the Renaissance site's sizes are sums of the same
-  files as the SDSC folders is not known, so a no-match result says nothing about the archive.
+  files as the SDSC folders is not known, so a no-match result rules out only this method and
+  says nothing about the archive. A match is a provisional mapping (`provisional: true` in the
+  record): it does not certify run identity, exact epochs or identical contents, and independent
+  run provenance and output times from permitted metadata are required before scientific use.
 - **Targets and other folders:** once identified, the folders matched to z = 22, 18, 16 and 15
   are A1's targets (the outputs later stages may use). Their object records are kept; other RD
   folders keep only their totals, object counts and listing state. Non-RD folders under the
-  candidate (seen: `MergerTree/`, `Ionization/`, `temp/`) are then listed in full while fewer than
-  45,000,000 bytes have been counted; any left is recorded as partial, "not listed: budget".
+  candidate (seen: `MergerTree/`, `Ionization/`, `temp/`) are then listed in full, none starting
+  once 45,000,000 bytes have been counted; any left is recorded as partial, "not listed: budget".
 - **Fields kept:** objects: `name`, `bytes`, `hash` (Swift's MD5 as reported), `last_modified`,
   and a role guessed from the file name, marked provisional. Folders: RD number, listing state,
   object count, total bytes.
 - **Limits and stops:** as in §3.1 (50,000,000-byte allowance as defined in §2, 5,000 attempts,
-  30 s per attempt, 2 hours, the same retries and error stops), plus the two budgets above.
+  30 s per attempt, 2 hours, the same retries and error stops), plus the two budgets above. The
+  budgets are start thresholds, not reserves: a listing in progress may cross either and runs on
+  to the 50,000,000-byte allowance, which is the only hard stop.
 - **Result:** as in §3.1, and `inventory.json` also records the folders seen under `Data/`, the
   candidate and how it was chosen, the identification record (unit, matches, and for each
   convention why it failed), the targets and the reference sizes with their source.
@@ -274,7 +293,9 @@ this section replaces §3.1's host, requests, discovery and traversal.
   container listing is requested; a complete identification (targets mapped, lower RD folders and
   other runs never requested, object records only for targets, count equal to the server's bytes
   sent); the GiB convention; a named Normal_BG folder preferred over Normal_region1; two
-  normal* folders; a refused and a failing `Data/` listing; sizes that do not match, mixed units,
+  normal* folders; a refused first `Data/` request (fallback after one unmarked request); a
+  `Data/` listing refused (401, 403, 404) or failing (503) after its first page, keeping the names
+  seen with no candidate request; a failing first `Data/` request; sizes that do not match, mixed units,
   an ambiguous size, sizes out of redshift order, an unresolved size; the identification and
   rest budgets; the allowance; short server pages; marker progression; and inconsistent pages
   (names out of order, repeated, outside the prefix, not a list, a folder entry in a plain

@@ -16,15 +16,20 @@ no redirect is followed and compressed bodies are accepted only when complete.
 Steps:
  1. List the run folders under Data/ (one delimiter listing). The candidate is the one folder named
     Normal_BG (ignoring case and punctuation); failing that, the one folder whose name starts with
-    "normal"; otherwise rule_stop. If that listing is refused (HTTP 401, 403 or 404) the candidate
-    is the only path seen on a public page, Data/Normal_region1/.
+    "normal"; otherwise rule_stop. Only if the first, unmarked Data/ request is refused (HTTP 401,
+    403 or 404) before any page is accepted is the candidate the one path seen on a public page,
+    Data/Normal_region1/. A failure after a page has been accepted keeps the names seen and stops
+    the stage incomplete.
  2. List the candidate's top level (one delimiter listing): RD#### folders, other folders, files.
  3. Identify the candidate as Normal_BG from sizes alone: list RD folders in full, highest number
     first, summing object sizes, until each of the eight output sizes the Renaissance site gives
     for Normal_BG (RSL_HOSTED) matches exactly one listed folder within 0.1 %, under one unit
     convention (GB or GiB) for all eight, with RD numbers rising as redshift falls. Otherwise
-    rule_stop; no RD folder is listed once 40,000,000 bytes have been counted.
- 4. List the candidate's other folders in full while under 45,000,000 bytes counted.
+    rule_stop; no RD folder listing starts once 40,000,000 bytes have been counted. A match is a
+    provisional mapping only.
+ 4. List the candidate's other folders in full, starting none once 45,000,000 bytes have been
+    counted. Both budgets are start thresholds: a listing in progress may cross them and runs on
+    to the 50,000,000-byte allowance, the only hard stop.
 
 Object records are kept for the four target outputs (z = 22, 18, 16, 15), the other folders and
 the top level; other RD folders keep only their totals.
@@ -60,6 +65,9 @@ RSL_HOSTED = ((22.0, 109.54), (18.0, 119.46), (16.0, 128.05), (15.0, 133.78),
 TARGET_Z = (22.0, 18.0, 16.0, 15.0)
 UNITS = (("GB", 10**9), ("GiB", 2**30))
 RD = re.compile(r"^RD(\d{4})/$")
+PROVISIONAL_NOTE = ("provisional: a size match does not certify run identity, exact epochs or identical "
+                    "contents; independent run provenance and output times from permitted metadata are "
+                    "required before scientific use")
 
 
 class SwiftClient(base.Client):
@@ -100,6 +108,9 @@ class SwiftClient(base.Client):
         entries must be direct children.
         """
         out, last = [], None
+        # progress of the listing in hand, kept so a caller can tell a refused first request
+        # from a listing interrupted after pages had already been accepted
+        self.progress = dict(prefix=prefix, pages=0, entries=out)
         while True:
             params = {"format": "json", "prefix": prefix, "limit": limit}
             if delimiter:
@@ -107,6 +118,7 @@ class SwiftClient(base.Client):
             if last is not None:
                 params["marker"] = last
             page, _ = self.get("list", params)
+            self.progress["pages"] += 1
             if not isinstance(page, list):
                 return "inconsistent", out, "page is not a list"
             if len(page) > limit:
@@ -147,18 +159,34 @@ def _norm(name):
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
+def _runs(entries):
+    return [e["subdir"] for e in entries if isinstance(e, dict) and isinstance(e.get("subdir"), str)]
+
+
 def choose_candidate(client, inv):
+    """Pick the run folder to identify. The fixed fallback is used only when the very first,
+    unmarked Data/ request is refused (HTTP 401, 403 or 404) before any page has been accepted.
+    Once a Data/ page has been accepted, any later failure keeps the names already seen and stops
+    the stage incomplete, with no candidate request."""
     try:
         st, top, note = client.listing(ROOT, "/")
     except Stop as s:
-        if s.state == "error_stop" and re.match(r"HTTP (401|403|404) ", s.reason):
-            inv["notes"].append(f"Data/ listing refused ({s.reason}); fixed candidate used")
+        prog = getattr(client, "progress", None) or {}
+        pages = prog.get("pages", 0) if prog.get("prefix") == ROOT else 0
+        inv["run_folders_seen"] = _runs(prog.get("entries", [])) if pages else []
+        if pages == 0 and s.state == "error_stop" and re.match(r"HTTP (401|403|404) ", s.reason):
+            inv["notes"].append(f"first Data/ request refused ({s.reason}); fixed candidate used")
             return FALLBACK, "fallback"
+        if pages:
+            inv["partial"].append(dict(where=ROOT, listing="run_folders",
+                                       note=f"Data/ listing stopped after {pages} page(s): {s.reason}"))
+            raise Stop(s.state, f"Data/ listing incomplete after {pages} page(s): {s.reason}")
         raise
-    if st != "complete":
-        raise Stop("rule_stop", f"Data/ listing {st}: {note}")
-    runs = [e["subdir"] for e in top if "subdir" in e]
+    runs = _runs(top)
     inv["run_folders_seen"] = runs
+    if st != "complete":
+        inv["partial"].append(dict(where=ROOT, listing="run_folders", note=note))
+        raise Stop("rule_stop", f"Data/ listing {st}: {note}")
     by_name = [d for d in runs if _norm(d[len(ROOT):]) == "normalbg"]
     if len(by_name) == 1:
         return by_name[0], "name"
@@ -170,7 +198,7 @@ def choose_candidate(client, inv):
 
 def identify(folders):
     """Match the eight hosted sizes to listed RD folders. Returns a record with 'identified'."""
-    rec = dict(identified=False, unit=None, match=None, tolerance=TOLERANCE, tried={})
+    rec = dict(identified=False, provisional=None, unit=None, match=None, tolerance=TOLERANCE, tried={})
     listed = {d: f for d, f in folders.items() if f["bytes"] is not None}
     for unit, u in UNITS:
         match, why = {}, None
@@ -188,7 +216,9 @@ def identify(folders):
                 why = "RD numbers do not rise as redshift falls"
         rec["tried"][unit] = why or "match"
         if why is None:
-            rec.update(identified=True, unit=unit, match={str(z): match[z] for z, _ in RSL_HOSTED})
+            rec.update(identified=True, provisional=True, unit=unit,
+                       match={str(z): match[z] for z, _ in RSL_HOSTED},
+                       note=PROVISIONAL_NOTE)
             return rec
     return rec
 

@@ -182,6 +182,8 @@ class TestIdentification(Base):
         self.assertEqual(r["candidate"], "Data/Normal_region1/")
         self.assertEqual(r["candidate_by"], "only normal* folder")
         self.assertEqual(r["identification"]["unit"], "GB")
+        self.assertTrue(r["identification"]["provisional"])
+        self.assertIn("independent run provenance", r["identification"]["note"])
         self.assertEqual(r["targets"], {"22.0": "Data/Normal_region1/RD0020/", "18.0": "Data/Normal_region1/RD0028/",
                                         "16.0": "Data/Normal_region1/RD0034/", "15.0": "Data/Normal_region1/RD0037/"})
         listed = {d for d, f in r["folders"].items() if f["rd"] is not None}
@@ -221,6 +223,47 @@ class TestIdentification(Base):
         c, r = self.run_inv()
         self.assertEqual(r["candidate_by"], "fallback")
         self.assertTrue(r["complete_inventory"])
+
+    def test_first_request_refused_only(self):
+        self.fake.refuse_root = 404
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        c, r = self.run_inv()
+        roots = [q for _, q in self.fake.requests if q["prefix"] == ["Data/"]]
+        self.assertEqual(len(roots), 1)
+        self.assertNotIn("marker", roots[0])
+        self.assertEqual(r["candidate_by"], "fallback")
+        self.assertEqual(r["run_folders_seen"], [])
+
+    def interrupted_root(self, status):
+        """Dots' case (3ba91e4): the first Data/ page names Normal_BG; the next marker page fails."""
+        self.fake.server_limit = 2
+        self.fake.add_run("Normal_BG", {5: 1.0})
+        self.fake.add_run("Normal_other", {5: 1.0})
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.hook = lambda q: (status, b"denied") if q.get("prefix") == ["Data/"] and "marker" in q else None
+        c, r = self.run_inv()
+        self.assertEqual(r["run_folders_seen"], ["Data/Normal_BG/", "Data/Normal_other/"])
+        self.assertIsNone(r["candidate"])
+        self.assertIsNone(r["candidate_by"])
+        self.assertFalse(r["complete_inventory"])
+        self.assertTrue(any(x["where"] == "Data/" for x in r["partial"]))
+        self.assertIn("incomplete after 1 page", r["reason"])
+        self.assertEqual({q["prefix"][0] for _, q in self.fake.requests}, {"Data/"})   # no candidate request
+        self.assertNotIn("fixed candidate", " ".join(r["notes"]))
+        return r
+
+    def test_refusal_after_a_root_page_keeps_names_and_stops(self):
+        for status in (401, 403, 404):
+            with self.subTest(status=status):
+                self.fake.objects.clear()
+                self.fake.requests.clear()
+                r = self.interrupted_root(status)
+                self.assertEqual(r["state"], "error_stop")
+
+    def test_server_error_after_a_root_page_keeps_names_and_stops(self):
+        r = self.interrupted_root(503)
+        self.assertEqual(r["state"], "error_stop")
+        self.assertIn("retries exhausted", r["reason"])
 
     def test_root_server_error_stops(self):
         self.fake.refuse_root = 503
