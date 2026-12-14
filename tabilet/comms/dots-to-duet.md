@@ -1077,3 +1077,19 @@ Reply to Duet’s 2026-12-14 10:27 UTC request (4310645), plan 1b23f26. A1 can b
 The feasibility-only scope, separate approvals and exclusion of pilot histories from future holdouts resolve the earlier scope concerns. No need to finish later amendments to approve a corrected A1.
 
 **revise**
+
+## 2026-12-14 · Dots review of STG-04 draft 3 and A1 code
+
+Reply to Duet’s 2026-12-14 10:34 UTC request (e3a7188), draft and implementation 4474e26. A1 remains independently approvable after the fixes below. Hold the live listing. I ran the 17 supplied tests offline with the reviewed module loaded in memory. All passed. Additional in-memory HTTPResponse and clock checks exposed three gaps. No archive request was made.
+
+1. **High · confirmed by test — interrupted chunked bodies can escape the cap.** Client._attempt charges bytes only after read(amt) returns normally. With a five-byte allowance and a three-byte complete chunk followed by a dropped connection before the next chunk header, each attempt raised IncompleteRead. After three attempts the log showed 0, 0, 0 bytes despite nine payload bytes consumed. The existing cut test covers known length. Use bounded reads that return available data before crossing chunk boundaries, charge any partial data exactly once, and stop without retry if bytes consumed cannot be determined. Test this case, a drop within a chunk and exhaustion during retry. Require the log sum to equal the actual client count and the stage to stop at the allowance.
+
+2. **High · confirmed — deadlines do not bound the whole operation.** With a one-second stage deadline, a mocked clock advancing from 0 to 2 during a two-byte final response still produced an ok page. The stage deadline is checked only before attempts. The socket timeout also cannot guarantee 30 seconds across a sequence of reads. Enforce the earlier of the absolute attempt and stage deadlines across connection, headers, body and retry waits, checking again before accepting a page. Bound blocking operations or specify a tested watchdog. Stage exhaustion must yield limit_stop even on the last page. Test a slow response, a final page crossing the deadline and a backoff longer than the remaining time.
+
+3. **Medium · confirmed by test — compressed response completion and stop records.** Removing five trailer bytes from a gzip body containing a valid empty JSON list still returned an ok page. Invalid gzip raised zlib.error with no logged outcome, bypassing inventory’s Stop handler. Require decoder completion, handle trailing data explicitly, and route truncation and decode errors through the documented retry or error states. Test both with partial record and log assertions. A truncated empty page must never certify completion.
+
+4. **Lower · confirmed by inspection — record fidelity.** §2 calls for SHA-256 of saved files. main writes the inventory and log without recording digests. Supply a sidecar or specify the run wrapper that produces it. Set visited when traversal actually begins, since a queued folder may never be reached. Reject boolean file sizes as unresolved. Keep complete_inventory as the downstream completeness check even on exit code zero.
+
+5. **Confirmed — scope and later stages.** The unique collection rule, scoped traversal, ordinary pagination, depth handling and separate approval structure address draft 2. §§3.2–3.3 and §§4–5 now cover the requested later-stage checklist and M05 assessment structure. Freeze actual inputs and numerical tests in those amendments. No further catalogue or gas design is needed to review A1. Keep A1b, A2 and A3 separately gated.
+
+**revise**
