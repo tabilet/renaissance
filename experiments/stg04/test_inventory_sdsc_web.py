@@ -143,7 +143,10 @@ def serve(fake):
                 self.send_header(k, v)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):   # the client ended the response early
+                pass
 
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -252,13 +255,13 @@ class TestRequests(Base):
         self.assertNotIn("Data/Normal_region1/RD0020/", r["folders"])
 
     def test_object_headers_mark_page_unusable(self):
-        # an HTML index object served in place of a listing: recorded, never used
+        # an HTML index object served in place of a listing: ended at its headers, never used
         self.fake.add_run("Normal_region1", normal_bg_sizes())
         orig = self.fake.render
 
         def hook(p):
             if p == "Data/Normal_region1/RD0020/":
-                body = orig(p, self.fake.backend(p)).encode()
+                body = orig(p, self.fake.backend(p)).encode() + b"<!-- " + b"x" * (2 * MiB) + b" -->"
                 return 200, "text/html", body, {"Etag": "0123", "X-Object-Meta-Note": "x"}
         self.fake.hook = hook
         c, r = self.run_inv()
@@ -271,6 +274,10 @@ class TestRequests(Base):
         marked = [e for e in c.log if "object_headers" in e]
         self.assertEqual(len(marked), 1)
         self.assertEqual(sorted(marked[0]["object_headers"]), ["etag", "x-object-meta-note"])
+        self.assertEqual(marked[0]["outcome"], "object_headers")
+        self.assertLessEqual(marked[0]["bytes"], 8192)        # the 2 MiB body is never read
+        self.assertEqual(sum(e["outcome"] == "ok" for e in c.log), len(c.log) - 1)
+        self.assertEqual(len(r["folders"]), 75)               # the other RD pages are still read
 
     def test_object_headers_on_candidate_stop(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
@@ -281,6 +288,7 @@ class TestRequests(Base):
         self.assertEqual(r["state"], "rule_stop")
         self.assertIn("candidate page inconsistent", r["reason"])
         self.assertEqual(r["rd_folders"], [])
+        self.assertEqual(c.log[-1]["outcome"], "object_headers")
 
     def test_info_must_be_json(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
@@ -297,43 +305,48 @@ class TestRequests(Base):
 
 
 class TestIdentification(Base):
-    def test_identified_and_complete(self):
+    def test_proposed_mapping_is_diagnostic(self):
+        # every page fits under the advertised limit, but nothing shows a page is exhaustive
         self.fake.add_run("Normal_region1", normal_bg_sizes())
         self.fake.add_run("Rarepeak_LWB", {30: 200.0})
         c, r = self.run_inv()
-        self.assertEqual(r["state"], "complete", r["reason"])
-        self.assertTrue(r["complete_inventory"])
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("diagnostic only", r["reason"])
+        self.assertFalse(r["complete_inventory"])
         self.assertEqual((r["candidate"], r["candidate_by"]), ("Data/Normal_region1/", "only normal* folder"))
+        self.assertEqual(r["coverage"]["advertised_limit"], 10000)
+        self.assertFalse(r["coverage"]["verified"])
         ident = r["identification"]
-        self.assertTrue(ident["identified"])
-        self.assertTrue(ident["provisional"])
-        self.assertEqual(r["coverage"], dict(verified=True, limit=10000, note="limit from /info"))
+        self.assertFalse(ident["identified"])
+        self.assertIsNone(ident["match"])
+        self.assertTrue(ident["diagnostic_unique_fit"])
         self.assertIn("GB", ident["unit"])
-        self.assertEqual(r["targets"], {"22.0": "Data/Normal_region1/RD0020/", "18.0": "Data/Normal_region1/RD0028/",
-                                        "16.0": "Data/Normal_region1/RD0034/", "15.0": "Data/Normal_region1/RD0037/"})
+        self.assertEqual(ident["diagnostic_targets"],
+                         {"22.0": "Data/Normal_region1/RD0020/", "18.0": "Data/Normal_region1/RD0028/",
+                          "16.0": "Data/Normal_region1/RD0034/", "15.0": "Data/Normal_region1/RD0037/"})
+        self.assertIsNone(r["targets"])
         self.assertEqual(len([f for f in r["folders"].values() if f["rd"]]), 75)     # every RD folder read
+        self.assertTrue(all(f["listing"] == "unverified" for f in r["folders"].values()))
         f = r["folders"]["Data/Normal_region1/RD0020/"]
         true = round(109.54 * GB)
         self.assertLessEqual(f["bytes_min"], true)
         self.assertLessEqual(true, f["bytes_max"])
-        names = {o["name"] for o in r["objects"]}
-        self.assertIn("Data/Normal_region1/RD0037/RD0037.cpu0000", names)
-        self.assertNotIn("Data/Normal_region1/RD0041/RD0041.cpu0000", names)
-        self.assertIn("Data/Normal_region1/MergerTree/tree_0_0_0.dat", names)
-        self.assertFalse(any("Rarepeak" in p for p in self.fake.requests))
+        self.assertEqual(r["objects"], [])
+        self.assertEqual(r["other_folders"], ["Data/Normal_region1/MergerTree/"])
+        self.assertFalse(any("MergerTree" in p or "Rarepeak" in p for p in self.fake.requests))
         self.assertEqual(r["bytes_counted"], self.fake.sent)
 
     def test_gib_convention(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes(), unit=2**30)
         c, r = self.run_inv()
-        self.assertTrue(r["complete_inventory"], r["reason"])
+        self.assertTrue(r["identification"]["diagnostic_unique_fit"], r["reason"])
         self.assertIn("GiB", r["identification"]["unit"])
 
     def test_older_staticweb_hrefs(self):
         self.fake.old_hrefs = True
         self.fake.add_run("Normal_region1", normal_bg_sizes())
         c, r = self.run_inv()
-        self.assertTrue(r["complete_inventory"], r["reason"])
+        self.assertTrue(r["identification"]["diagnostic_unique_fit"], r["reason"])
 
     def test_small_files_are_ambiguous(self):
         # 26 MiB files print with about 2 % uncertainty each, so z = 12 and z = 11.9 (0.6 % apart)
@@ -342,7 +355,8 @@ class TestIdentification(Base):
         self.fake.add_run("Normal_region1", sizes, file_bytes=26 * MiB + 400_000)
         c, r = self.run_inv()
         self.assertEqual(r["state"], "rule_stop")
-        self.assertIn("not identified", r["reason"])
+        self.assertFalse(r["identification"]["diagnostic_unique_fit"])
+        self.assertIsNone(r["identification"]["diagnostic_targets"])
         self.assertEqual(r["identification"]["tried"]["GB"]["assignments"], "2 or more")
         self.assertIsNone(r["targets"])
         self.assertEqual(r["objects"], [])
@@ -352,7 +366,7 @@ class TestIdentification(Base):
         self.fake.add_run("normal-BG", normal_bg_sizes())
         c, r = self.run_inv()
         self.assertEqual((r["candidate"], r["candidate_by"]), ("Data/normal-BG/", "name"))
-        self.assertTrue(r["complete_inventory"])
+        self.assertTrue(r["identification"]["diagnostic_unique_fit"])
 
     def test_two_normal_folders_stop(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
@@ -370,7 +384,7 @@ class TestIdentification(Base):
                 self.fake.add_run("Normal_region1", normal_bg_sizes())
                 c, r = self.run_inv()
                 self.assertEqual(r["candidate_by"], "fallback")
-                self.assertTrue(r["complete_inventory"], r["reason"])
+                self.assertTrue(r["identification"]["diagnostic_unique_fit"], r["reason"])
                 self.assertEqual(self.fake.requests.count(w.CONTAINER_PATH + "/Data/"), 1)
 
     def test_root_server_error_stops(self):
@@ -403,7 +417,7 @@ class TestIdentification(Base):
         self.assertEqual(r["state"], "rule_stop")
         self.assertEqual(r["run_folders_seen"], ["Data/Normal_BG/", "Data/Rarepeak_LWB/"])
         self.assertIsNone(r["candidate"])
-        self.assertIn("unrecognized row", r["partial"][0]["note"])
+        self.assertIn("unrecognized row", r["partial"][-1]["note"])
 
     def test_not_normal_bg(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes(skew={HOSTED_RD[16.0]: 125.0}))
@@ -462,7 +476,7 @@ class TestIdentification(Base):
     def test_500_row_cut_with_known_limit(self):
         d = self.cut_rd0020()
         c, r = self.run_inv()
-        self.assertEqual(r["coverage"]["limit"], 500)
+        self.assertEqual(r["coverage"]["advertised_limit"], 500)
         self.assertEqual(r["folders"][d]["listing"], "cut")
         self.assertEqual(r["state"], "rule_stop")
         self.assertIsNone(r["identification"])
@@ -488,12 +502,37 @@ class TestIdentification(Base):
                 self.assertIsNone(r["targets"])
                 self.assertEqual(r["objects"], [])
 
+    def test_advertised_limit_above_backend_limit(self):
+        # Dots' draft-9 case: the backend cuts RD0020 at 500 rows while /info advertises 10,000,
+        # so the page looks complete; the false fit must stay a diagnostic
+        d = self.cut_rd0020()
+        self.fake.info = {"swift": {"container_listing_limit": 10000}}
+        c, r = self.run_inv()
+        self.assertEqual(r["coverage"]["advertised_limit"], 10000)
+        self.assertEqual(r["folders"][d]["listing"], "unverified")
+        self.assertEqual(r["folders"][d]["objects"], 500)
+        ident = r["identification"]
+        self.assertTrue(ident["diagnostic_unique_fit"])
+        self.assertEqual(ident["diagnostic_targets"]["22.0"], d)   # the false proposal, for review only
+        self.assertFalse(ident["identified"])
+        self.assertIsNone(ident["match"])
+        self.assertIsNone(r["targets"])
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertFalse(r["complete_inventory"])
+        # with all 501 rows visible the extra 10 GB removes the fit
+        self.fake.objects.clear()
+        self.fake.requests.clear()
+        self.cut_rd0020()
+        self.fake.listing_limit = 10000
+        c, r = self.run_inv()
+        self.assertFalse(r["identification"]["diagnostic_unique_fit"])
+
     def test_rows_beyond_limit_inconsistent(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
         self.fake.info = {"swift": {"container_listing_limit": 50}}   # fewer than the 77 rows served
         c, r = self.run_inv()
         self.assertEqual(r["state"], "rule_stop")
-        self.assertIn("exceed the listing limit", r["reason"])
+        self.assertIn("exceed the advertised limit", r["reason"])
 
     def test_unprintable_size_blocks_identification(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
@@ -519,18 +558,6 @@ class TestIdentification(Base):
         self.assertEqual(r["state"], "rule_stop")
         self.assertIn("budget", r["reason"])
         self.assertIsNone(r["identification"])
-
-    def test_rest_budget_partial(self):
-        self.fake.add_run("Normal_region1", normal_bg_sizes())
-        saved = w.REST_BUDGET
-        try:
-            w.REST_BUDGET = 0
-            c, r = self.run_inv()
-        finally:
-            w.REST_BUDGET = saved
-        self.assertEqual(r["state"], "complete")
-        self.assertFalse(r["complete_inventory"])
-        self.assertTrue(any(p["note"] == "not listed: budget" for p in r["partial"]))
 
     def test_cap_stop(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())

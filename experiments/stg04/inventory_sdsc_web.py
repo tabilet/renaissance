@@ -1,7 +1,7 @@
 """STG-04 step A1, amendment 2: a metadata-only inventory of the SDSC Cloud copy from its public
 web listings.
 
-Contract: docs/drafts/stg04-data-read-plan.md §3.1b (draft 9). Amendment 1 (§3.1a) stopped on
+Contract: docs/drafts/stg04-data-read-plan.md §3.1b (draft 10). Amendment 1 (§3.1a) stopped on
 its first request (record a8f8768) with one HTTP 301 and no Location recorded. That is consistent
 with Swift's staticweb middleware, which redirects an anonymous container request without a
 trailing slash and, if web listings are on, answers the slash path with an HTML listing; the log
@@ -9,13 +9,15 @@ cannot show the destination or that anonymous JSON listings are closed. This ame
 HTML listings instead.
 
 Requests: HTTP GET on one HTTPS host of
-  https://cloud.sdsc.edu/info                    (once, first: the cluster's listing limit)
+  https://cloud.sdsc.edu/info                    (once, first: the advertised listing limit)
   https://cloud.sdsc.edu/v1/AUTH_normanlab/Renaissance/Data/<folder path>/
 with no query string. No object is requested by name, but staticweb serves an object stored under
 the requested folder path itself, or a configured index object, in place of a listing: such
 content may be received (counted against the allowance) before the client can recognize it. A
-response whose type is not text/html is refused at its headers; one carrying object headers is
-recorded and not used. No page content is saved, only the parsed rows. The transport is the reviewed A1 client
+response whose type is not text/html stops the stage at its headers; one carrying object headers
+is ended at its headers (logged "object_headers", no further body read) and its page counts as
+inconsistent. An HTML response without those headers is read in full (up to the remaining
+allowance) even if it then fails to parse. No page content is saved, only the parsed rows. The transport is the reviewed A1 client
 (inventory.Client): one shared 50,000,000-byte allowance on every byte read after TLS decryption,
 deadlines on every blocking step, no redirect followed, compressed bodies only when complete.
 
@@ -33,20 +35,21 @@ Steps:
  2. Read the candidate's page: RD#### folders, other folders, files.
  3. Read every RD folder's page, highest number first, starting none once 40,000,000 bytes have
     been counted. Each folder's total is an interval [sum of lower bounds, sum of upper bounds].
- 4. Identify (diagnostic only unless coverage is verified, below). A folder fits a hosted output when its interval meets that output's printed size,
+ 4. Propose an identification (diagnostic only, below). A folder fits a hosted output when its interval meets that output's printed size,
     widened by the print rounding (0.005) and 0.1 %, under one unit convention (GB or GiB) for all
     eight. The candidate is provisionally Normal_BG only when exactly one assignment of the eight
     hosted outputs to listed RD folders fits, with RD numbers rising as redshift falls, and every
-    RD folder was read without a cut or unresolved size. Otherwise rule_stop.
- 5. Read the candidate's other folders, starting none once 45,000,000 bytes have been counted.
+    RD folder was read without a cut or unresolved size.
+ 5. Stop (rule_stop): no page can be shown to be exhaustive, so the fit is recorded only as
+    diagnostic_unique_fit and diagnostic_match (the proposed mapping), with identified false, no
+    targets and complete_inventory false. Every RD folder's row count and interval is kept.
 
-Coverage: /info's container_listing_limit L, when the request succeeds and gives a positive
-integer, is the evidence of the effective limit. A page with fewer than L rows is complete; L rows
-is cut (partial, no total); more than L is inconsistent. Without L every page is "unverified":
-the inventory records the visible rows, complete_inventory is false, and any unique fit is kept as
-a diagnostic only, never as an identification. A row count that is a nonzero multiple of 1,000 is
-noted as a warning either way. Object records are kept for the four target outputs (z = 22, 18, 16, 15), the
-other folders and the top level; other RD folders keep their totals.
+Coverage: /info's container_listing_limit is recorded as the advertised limit L. It is what the
+proxy publishes, not evidence that a page is exhaustive (the backend may apply a lower limit).
+A page with more than L rows is inconsistent, exactly L rows is cut (partial, no total), and any
+other page is "unverified": its rows are recorded and used only for the diagnostic. Without L
+every page is "unverified". A row count that is a nonzero multiple of 1,000 adds a warning note.
+Object records are kept for the top level only.
 
 Usage (on yixin, after Dots' acceptance and Peter's approval):
     python -m experiments.stg04.inventory_sdsc_web --out DIR
@@ -71,7 +74,6 @@ FALLBACK = "Data/Normal_region1/"
 TOLERANCE = 0.001
 PRINT_HALF_STEP = 0.005          # the site prints sizes to two decimals
 IDENT_BUDGET = 40_000_000
-REST_BUDGET = 45_000_000
 CUT_STEP = 1000                  # a row count that is a nonzero multiple of this is noted as a warning
 INFO_PATH = "/info"
 OBJECT_HEADERS = ("etag", "x-object-manifest", "x-static-large-object")   # and x-object-meta-*
@@ -222,8 +224,7 @@ class WebClient(base.Client):
             raise ValueError("A1 (SDSC web listings) runs only over HTTPS to " + HOST)
         super().__init__(host, scheme=scheme, port=port, _test_server=True, **kw)
 
-    listing_limit = None               # from /info; None until read
-    last_object_headers = ()
+    listing_limit = None               # advertised by /info; None until read
 
     def path(self, kind, params, item_id=None):
         if kind == "info" and not params and item_id is None:
@@ -249,10 +250,10 @@ class WebClient(base.Client):
         if ctype != "text/html":
             entry["outcome"] = "not_a_listing"
             raise Stop("error_stop", f"not an HTML listing ({ctype or 'no type'}): {path}")
-        signs = tuple(h for h in headers if h in OBJECT_HEADERS or h.startswith("x-object-meta-"))
-        self.last_object_headers = signs
+        signs = [h for h in headers if h in OBJECT_HEADERS or h.startswith("x-object-meta-")]
         if signs:
-            entry["object_headers"] = list(signs)
+            entry["object_headers"] = signs
+            raise base.Refused("object_headers", "response carries object headers: " + ", ".join(signs))
 
     def _parse(self, headers, raw, path, entry):
         if path == INFO_PATH:
@@ -264,31 +265,33 @@ class WebClient(base.Client):
             raise Stop("error_stop", f"listing is not UTF-8: {path}")
 
     def read_limit(self, inv):
-        """Read /info once for container_listing_limit. A refusal or bad document leaves the limit
-        unknown; a cap, time or request stop ends the stage as usual."""
+        """Read /info once for the advertised container_listing_limit. A refusal or bad document
+        leaves it unknown; a cap, time or request stop ends the stage as usual. Coverage is never
+        verified in this amendment: nothing shows that a page holds every row."""
         try:
             doc, _ = self.get("info", {})
         except Stop as s:
             if s.state != "error_stop":
                 raise
-            inv["coverage"] = dict(verified=False, limit=None, note=f"/info not usable: {s.reason}")
+            inv["coverage"] = dict(verified=False, advertised_limit=None, note=f"/info not usable: {s.reason}")
             return
         sw = doc.get("swift") if isinstance(doc, dict) else None
         lim = sw.get("container_listing_limit") if isinstance(sw, dict) else None
         if isinstance(lim, int) and not isinstance(lim, bool) and lim > 0:
             self.listing_limit = lim
-            inv["coverage"] = dict(verified=True, limit=lim, note="limit from /info")
+            inv["coverage"] = dict(verified=False, advertised_limit=lim,
+                                   note="advertised by /info; not evidence that a page is exhaustive")
         else:
-            inv["coverage"] = dict(verified=False, limit=None, note="/info has no container_listing_limit")
+            inv["coverage"] = dict(verified=False, advertised_limit=None, note="/info has no container_listing_limit")
 
     def page(self, prefix):
-        """(state, entries, note) for one folder page. States: complete (fewer rows than the known
-        limit), unverified (limit unknown), cut (rows equal the limit), inconsistent (a malformed
-        page, rows beyond the limit, or object headers), with the rows validated so far."""
-        self.last_object_headers = ()
+        """(state, entries, note) for one folder page. States: unverified (fewer rows than the
+        advertised limit, or no limit known: rows usable only for the diagnostic), cut (rows
+        equal the limit), inconsistent (a malformed page, rows beyond the limit, or a response
+        ended at its object headers), with the rows validated so far."""
         text, _ = self.get("page", {"prefix": prefix})
-        if self.last_object_headers:
-            return "inconsistent", [], "response carries object headers: " + ", ".join(self.last_object_headers)
+        if isinstance(text, base.Refused):
+            return "inconsistent", [], text.note
         try:
             out = parse_page(text, prefix)
         except PageError as e:
@@ -298,10 +301,10 @@ class WebClient(base.Client):
         if lim is None:
             return "unverified", out, "listing limit unknown" + warn
         if len(out) > lim:
-            return "inconsistent", out, f"{len(out)} rows exceed the listing limit {lim}" + warn
+            return "inconsistent", out, f"{len(out)} rows exceed the advertised limit {lim}" + warn
         if len(out) == lim:
-            return "cut", out, f"{len(out)} rows equal the listing limit {lim}" + warn
-        return "complete", out, (warn[2:] or None)
+            return "cut", out, f"{len(out)} rows equal the advertised limit {lim}" + warn
+        return "unverified", out, f"below the advertised limit {lim}" + warn
 
 
 def _norm(name):
@@ -324,7 +327,7 @@ def choose_candidate(client, inv):
         raise
     runs = [e["subdir"] for e in top if "subdir" in e]
     inv["run_folders_seen"] = runs
-    if st not in ("complete", "unverified"):
+    if st != "unverified":
         inv["partial"].append(dict(where=ROOT, listing="run_folders", note=note))
         raise Stop("rule_stop", f"Data/ page {st}: {note}")
     by_name = [d for d in runs if _norm(d[len(ROOT):]) == "normalbg"]
@@ -389,13 +392,12 @@ def inventory(client):
                transport_note=base.TRANSPORT_NOTE)
     try:
         client.read_limit(inv)
-        if not inv["coverage"]["verified"]:
-            inv["partial"].append(dict(where="all pages", listing="coverage",
-                                       note="listing limit unknown: coverage unverified"))
+        inv["partial"].append(dict(where="all pages", listing="coverage",
+                                   note="no page is shown to be exhaustive: coverage unverified"))
         cand, by = choose_candidate(client, inv)
         inv["candidate"], inv["candidate_by"] = cand, by
         st, top, note = client.page(cand)
-        if st not in ("complete", "unverified"):
+        if st != "unverified":
             inv["partial"].append(dict(where=cand, listing="candidate", note=note))
             raise Stop("rule_stop", f"candidate page {st}: {note}")
         subdirs = [e["subdir"] for e in top if "subdir" in e]
@@ -407,17 +409,14 @@ def inventory(client):
                     inv["partial"].append(dict(where=o["name"], listing="object_size", note="size unresolved"))
         rds = sorted(((int(RD.match(d[len(cand):]).group(1)), d) for d in subdirs if RD.match(d[len(cand):])),
                      reverse=True)
-        others = [d for d in subdirs if not RD.match(d[len(cand):])]
         inv["rd_folders"] = [d for _, d in rds]
-        inv["other_folders"] = others
-        pages = {}
+        inv["other_folders"] = [d for d in subdirs if not RD.match(d[len(cand):])]
         for n, d in rds:
             if client.used >= IDENT_BUDGET:
                 raise Stop("rule_stop", "identification budget spent before every RD folder was read")
             st, items, note = client.page(d)
-            pages[d] = items
             objs = [e for e in items if "name" in e]
-            ok = st in ("complete", "unverified") and all(e["bytes_min"] is not None for e in objs) and \
+            ok = st == "unverified" and all(e["bytes_min"] is not None for e in objs) and \
                 not any("subdir" in e for e in items)
             inv["folders"][d] = dict(rd=n, listing=st, objects=len(objs), subfolders=sum("subdir" in e for e in items),
                                      bytes_min=sum(e["bytes_min"] for e in objs) if ok else None,
@@ -426,38 +425,17 @@ def inventory(client):
                 inv["partial"].append(dict(where=d, listing="rd_folder",
                                            note=note or "object size unresolved or nested folder"))
         if any(f["bytes_min"] is None for f in inv["folders"].values()):
-            inv["identification"] = None
-            raise Stop("rule_stop", "an RD folder has no total, so the identification cannot be checked")
+            raise Stop("rule_stop", "an RD folder has no total, so no identification can be proposed")
         ident = identify(inv["folders"])
+        # visible rows only: a unique fit is a proposed mapping for review, never an identification
+        m = ident["match"]
+        ident.update(diagnostic_unique_fit=ident["identified"], diagnostic_match=m,
+                     diagnostic_targets={str(z): m[str(z)] for z in TARGET_Z} if m else None,
+                     identified=False, provisional=None, match=None,
+                     note="coverage unverified: diagnostic among visible rows only")
         inv["identification"] = ident
-        if not inv["coverage"]["verified"]:
-            # visible rows only: a unique fit is a diagnostic, never an identification
-            ident.update(diagnostic_unique_fit=ident["identified"], diagnostic_match=ident["match"],
-                         identified=False, provisional=None, match=None,
-                         note="coverage unverified: diagnostic among visible rows only")
-            raise Stop("rule_stop", "listing coverage unverified: no identification")
-        if not ident["identified"]:
-            raise Stop("rule_stop", "candidate not identified as Normal_BG from the hosted sizes")
-        inv["targets"] = {str(z): ident["match"][str(z)] for z in TARGET_Z}
-        for d in inv["targets"].values():
-            inv["objects"] += [_obj(e) for e in pages[d] if "name" in e]
-        for d in others:
-            if client.used >= REST_BUDGET:
-                inv["partial"].append(dict(where=d, listing="folder", note="not listed: budget"))
-                continue
-            st, items, note = client.page(d)
-            objs = [_obj(e) for e in items if "name" in e]
-            inv["objects"] += objs
-            ok = st == "complete" and all(o["bytes_min"] is not None for o in objs)
-            inv["folders"][d] = dict(rd=None, listing=st, objects=len(objs),
-                                     subfolders=sum("subdir" in e for e in items),
-                                     bytes_min=sum(o["bytes_min"] for o in objs) if ok else None,
-                                     bytes_max=sum(o["bytes_max"] for o in objs) if ok else None, note=note)
-            if not ok:
-                inv["partial"].append(dict(where=d, listing="folder", note=note or "object size unresolved"))
-            if any("subdir" in e for e in items):
-                inv["partial"].append(dict(where=d, listing="folder", note="subfolders not read"))
         client.check_stage()
+        raise Stop("rule_stop", "listing coverage unverified: identification is diagnostic only")
     except Stop as s:
         inv["state"], inv["reason"] = s.state, s.reason
     except Exception as e:

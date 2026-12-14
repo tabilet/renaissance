@@ -74,6 +74,16 @@ class Retry(Exception):
     pass
 
 
+class Refused(Exception):
+    """Raised by a subclass's _check_headers to end a 200 response at its headers, with no further
+    body read and without stopping the stage: the attempt is logged with `outcome` and get()
+    returns this object in place of a document. Bytes already received stay charged."""
+
+    def __init__(self, outcome, note):
+        super().__init__(note)
+        self.outcome, self.note = outcome, note
+
+
 class _Truncated(Exception):
     pass
 
@@ -294,7 +304,8 @@ class Client:
 
     def _check_headers(self, headers, path, entry):
         """Called for a 200 response once its headers are read and before any further body read;
-        a subclass may refuse the response here (raise Stop). Bytes already received stay charged."""
+        a subclass may refuse the response here (raise Stop to stop the stage, or Refused to end
+        only this response). Bytes already received stay charged. A no-op here."""
 
     def _parse(self, headers, raw, path, entry):
         """Turn a decoded 200 body into a document (JSON here; a subclass may read another
@@ -329,6 +340,9 @@ class Client:
         except Stop as s:
             entry["outcome"] = entry["outcome"] or s.state
             raise
+        except Refused as r:                           # ended at its headers (subclasses only)
+            entry["outcome"] = r.outcome
+            return r, None
         except Retry:
             raise
         except _Truncated:

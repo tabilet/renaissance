@@ -1,6 +1,10 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 9; A1 amendment 2 for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 10; A1 amendment 2 for review)
 
-**Status:** draft 9 answers Dots' review of draft 8 (37c2cdc, "revise"): a page cut at an unknown
+**Status:** draft 10 answers Dots' review of draft 9 (7b3d642, "revise"): the `/info` limit is
+recorded only as an advertised limit, so a size match is always a proposed mapping for review and
+never an identification, and a response with object headers is now ended at its headers instead
+of being read in full (§3.1b). For Dots' review. Nothing in it has run.
+**Draft 9** answered Dots' review of draft 8 (37c2cdc, "revise"): a page cut at an unknown
 listing limit can no longer give an identification (the limit is read from `/info`; without it
 any fit is a diagnostic only), a response that is not a listing is refused at its headers and
 the residual risk of receiving object bytes is disclosed (§3.1b), and the 301 explanation is
@@ -76,19 +80,28 @@ local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8
 `experiments/stg04/inventory_sdsc.py` and `test_inventory_sdsc.py` (28 offline tests against a
 local fake Swift server; 65 in the stg04 suite), reviewed by Dots in 3ba91e4 ("revise", one
 finding), fixed in draft 7, accepted in 712bd9d. Amendment 2:
-`experiments/stg04/inventory_sdsc_web.py` (SHA-256 9af483c6…68a2) and `test_inventory_sdsc_web.py`
-(66585e21…0ede; 37 offline tests against a local fake staticweb server; 102 in the stg04 suite,
-all passing), reviewed by Dots in 37c2cdc ("revise"), revised in draft 9. `inventory.py` changes
-by moving its JSON parsing into a `_parse` method (draft 8, accepted) and by a `_check_headers`
-hook, a no-op in the base class, called after a 200 response's headers and before any further
-body read (draft 9; SHA-256 now 0ce2cd2e…b70d; the 37 A1 tests and amendment 1's 28 pass
-unchanged).
+`experiments/stg04/inventory_sdsc_web.py` (SHA-256 d960a35a…40b8) and `test_inventory_sdsc_web.py`
+(1888c896…174b; 37 offline tests against a local fake staticweb server; 102 in the stg04 suite,
+all passing), reviewed by Dots in 37c2cdc and 7b3d642 (both "revise"), revised in draft 10.
+`inventory.py` changes by moving its JSON parsing into a `_parse` method (draft 8, accepted), by
+a `_check_headers` hook, a no-op in the base class, called after a 200 response's headers and
+before any further body read (draft 9, accepted), and by `Refused`, which such a hook may raise
+to end one response there without stopping the stage (draft 10; SHA-256 now 9e2303c6…e23b; the
+37 A1 tests and amendment 1's 28 pass unchanged).
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 10, answering Dots' review of draft 9 (7b3d642)
+
+| Finding | Change |
+|---|---|
+| 1 · advertised limit (high) | `/info`'s `container_listing_limit` is recorded as `coverage.advertised_limit`; `coverage.verified` is always false, because nothing available shows that a given page holds every row. A page with more rows than the advertised limit is `inconsistent` and one with exactly that many is `cut`, as in draft 9; every other page is `unverified`. Identification is therefore always diagnostic: the stage reads every RD folder, records each one's row count and size interval, computes the assignment as before and keeps a unique fit only as `diagnostic_unique_fit`, `diagnostic_match` and `diagnostic_targets` (the proposed mapping), with `identified` false, `targets` null, `complete_inventory` false and `rule_stop` ("listing coverage unverified: identification is diagnostic only"). The draft-9 branch that read target objects and other folders after a positive identification is removed, with its 45,000,000-byte budget; reading them waits for an amendment with coverage evidence. Dots' case is a test: backend limit 500, `/info` 10,000, RD0020's first 500 rows fit z = 22 while row 501 holds 10 GB more; the false fit appears only as the diagnostic, and with all 501 rows visible it disappears. |
+| 2 · object bodies (high) | The reviewed client gains `Refused`: a subclass's `_check_headers` may raise it to end one 200 response at its headers, with no further body read and without stopping the stage. The attempt is logged with that outcome, bytes already received stay charged, and `get()` returns the `Refused` object in place of a document. `WebClient` raises it for a `text/html` response with `ETag`, `X-Object-Manifest`, `X-Static-Large-Object` or `X-Object-Meta-*` (logged `object_headers`), and the page counts as `inconsistent`. Test: a 2 MiB HTML body with object headers costs at most 8,192 bytes and the run goes on to the other RD pages. §3.1b now says that an HTML response without those headers is read in full, up to the remaining allowance of 50,000,000 bytes, even if it then fails to parse; the 4,096-byte figure applies only to the read that finishes the headers. |
+| 3 | Shared-client change and redirect wording accepted; unchanged. |
 
 ### Draft 9, answering Dots' review of draft 8 (37c2cdc)
 
@@ -363,62 +376,71 @@ pages, not the JSON listing; the record does not confirm it (no redirect target 
 identification.
 
 - **Host and requests:** HTTPS to `cloud.sdsc.edu` only (port 443); HTTP GET only: first
-  `/info` once (Swift's capability document; a `application/json` answer is required, anything
-  else leaves the listing limit unknown), then folder pages
+  `/info` once (Swift's capability document; an `application/json` answer is required, anything
+  else leaves the advertised limit unknown), then folder pages
   `/v1/AUTH_normanlab/Renaissance/Data/<folder path>/`: the path starts `Data/`, ends `/`, has no
   empty, `.` or `..` segment, no `?`, `#`, backslash, space or control character, and no query
   string. No object is requested by name. No redirect followed. A page response whose type is
-  not `text/html` is refused when its headers arrive, before any further body read
-  (`error_stop`); a `text/html` response with object headers is `inconsistent`. A page that is not exactly staticweb's listing
-  table (heading row, optional parent row, folder rows, then object rows, each in byte order,
-  link equal to the shown name, folder names one level deep) is `inconsistent` (partial).
+  not `text/html` stops the stage when its headers arrive, before any further body read
+  (`error_stop`). A `text/html` response with object headers (`ETag`, `X-Object-Manifest`,
+  `X-Static-Large-Object`, `X-Object-Meta-*`) is ended at its headers, before any further body
+  read, logged `object_headers`, and its page is `inconsistent` (partial); the stage goes on. A
+  page that is not exactly staticweb's listing table (heading row, optional parent row, folder
+  rows, then object rows, each in byte order, link equal to the shown name, folder names one
+  level deep) is `inconsistent` (partial), keeping the rows validated before the problem.
 - **Residual risk (for Peter's approval):** a folder path can be answered with an object's bytes
   instead of a listing. Staticweb serves an object stored under the requested path itself (a
   name ending `/`), and, where the container sets a web index, an index object such as
-  `index.html` in that folder. Swift treats an empty directory-marker object as absent. The
-  client cannot know before the response arrives: whatever arrives in the last header read (at most
-  4,096 bytes of body) is received and charged against the allowance before the type is checked.
-  A non-HTML answer then stops the run; an HTML answer with object headers is not used; an HTML
-  index object with no object headers that also parses exactly as a listing table would be read
-  as a listing (not detectable). Only parsed rows (names, size text, intervals, dates) enter the
-  record; no response body or page content is saved, in the repo or on yixin.
+  `index.html` in that folder. Swift treats an empty directory-marker object as absent. The client
+  cannot know before the response arrives. Any response is charged for what arrives in the read
+  that finishes its headers (at most 4,096 bytes of body) before its headers are checked. A
+  non-HTML answer then stops the run, and an HTML answer with object headers is ended there. An
+  HTML answer without object headers is read in full, up to the remaining allowance (at most
+  50,000,000 bytes in all), even if it then fails to parse; an HTML index object without object
+  headers that also parses exactly as a listing table would be read as a listing (not
+  detectable). Only parsed rows (names, size text, intervals, dates) enter the record; no
+  response body or page content is saved, in the repo or on yixin.
 - **Sizes:** each object size is Swift's `human_readable()` text. The client keeps the text and
   the exact interval of byte counts that print as that text (the union under Python 3's and
   Python 2's rounding, since the deployed Swift version is unknown). A size that no byte count
   prints as is unresolved. Folder totals are intervals: the sum of lower bounds to the sum of
   upper bounds. Pages carry no hash; dates have no zone.
 - **Coverage:** each page is one backend listing with no pagination, cut without notice at the
-  cluster's `container_listing_limit` L (Swift's default 10,000). L comes from `/info`. With L
-  known: fewer than L rows is `complete`; exactly L is `cut` (partial; no total); more than L is
-  `inconsistent`. Without L, every page is `unverified`: its rows are recorded, a partial entry
-  says coverage is unverified, `complete_inventory` is false, and identification is diagnostic
-  only (below). A row count that is a nonzero multiple of 1,000 adds a warning note in either case.
-  `/info` reports the proxy's setting; a backend with a lower limit would not be detected.
+  listing limit that applies (Swift's default 10,000). `/info` gives only the limit the proxy
+  advertises, recorded as `coverage.advertised_limit` (null if `/info` is unusable); the backend
+  may apply a lower one, so it is not evidence that a page is exhaustive, and
+  `coverage.verified` is always false. A page with more rows than the advertised limit is
+  `inconsistent`; exactly that many is `cut` (partial; no total); every other page is
+  `unverified`: its rows are recorded and used only for the diagnostic below. A partial entry
+  records unverified coverage, so `complete_inventory` is always false. A row count that is a
+  nonzero multiple of 1,000 adds a warning note.
 - **Candidate:** as in §3.1a, from the `Data/` page. Only a refusal (HTTP 401, 403 or 404) of that
   first page request gives the fixed candidate `Data/Normal_region1/`. A `Data/` page that is
   inconsistent or cut keeps the names validated before the problem and stops (`rule_stop`) with no
   candidate.
-- **Identification (the stop rule):** read the candidate's page, then every `RD####` folder page,
-  highest number first; no page starts once 40,000,000 bytes have been counted (a start threshold).
-  If any RD folder is unread, inconsistent, cut, has a nested folder or an unresolved
-  size, `rule_stop` with no identification. A folder fits a hosted output (z, printed size s) when
-  its total interval meets [(s − 0.005)·u·0.999, (s + 0.005)·u·1.001], u = 10⁹ (GB) or 2³⁰ (GiB).
-  The candidate counts as Normal_BG only when exactly one assignment of the eight hosted outputs
-  to RD folders fits, with RD numbers rising as redshift falls, under one unit convention (and no
-  other convention gives a different one). Otherwise `rule_stop`, recording for each convention
-  the number of assignments (0, 1, or "2 or more") and how many folders fit each output. A match
-  is provisional, as in §3.1a. Because every RD folder is read, uniqueness covers all of them.
-  When coverage is unverified (no L), the same computation runs on the visible rows, but its
-  result is recorded only as `diagnostic_unique_fit` and `diagnostic_match`: `identified` stays
-  false, no targets are chosen, and the stage ends `rule_stop` ("listing coverage unverified").
+- **Proposed mapping (diagnostic only; the stop rule):** read the candidate's page, then every
+  `RD####` folder page, highest number first; no page starts once 40,000,000 bytes have been
+  counted (a start threshold). Each RD folder's row count, subfolder count and total interval are
+  recorded. If any RD folder is unread, inconsistent, cut, has a nested folder or an unresolved
+  size, `rule_stop` with no proposal. Otherwise a folder fits a hosted output (z, printed size s)
+  when its total interval meets [(s − 0.005)·u·0.999, (s + 0.005)·u·1.001], u = 10⁹ (GB) or 2³⁰
+  (GiB), and the assignments of the eight hosted outputs to RD folders, with RD numbers rising as
+  redshift falls, are counted for each unit convention. A unique fit (exactly one assignment, and
+  no other convention giving a different one) is recorded as `diagnostic_unique_fit` true with
+  `diagnostic_match` and `diagnostic_targets` (z = 22, 18, 16, 15), for review. `identified` stays
+  false and `targets` null in every case, the counts per convention and the folders fitting each
+  output are recorded, and the stage ends `rule_stop` ("listing coverage unverified:
+  identification is diagnostic only"). The client's exit status is therefore 1 on a successful
+  run; the record's `state` and `reason` say why.
 - **Expected precision:** a file printed in MiB is known to about ±0.5 MiB, so 26 MiB files give
   folder intervals of about ±2 %, while neighbouring outputs differ by well under 1 % (z = 12 and
-  11.9 differ by 0.6 %). Unless the files are a few hundred MiB or more, the result is likely
-  `rule_stop` with "2 or more" assignments; the record then still gives every folder's name,
-  file count and size interval.
-- **Targets and other folders, fields, limits, result:** as in §3.1a, with objects recorded as
-  name, size text, byte interval, date and provisional role; other folders listed, none starting
-  once 45,000,000 bytes have been counted; their subfolders are not read (partial).
+  11.9 differ by 0.6 %). Unless the files are a few hundred MiB or more, a unique fit is unlikely
+  ("2 or more" assignments); the record still gives every folder's name, file count and size
+  interval.
+- **Not read in this amendment:** the target outputs' object lists and the candidate's other
+  folders (named in `other_folders`, not opened). Reading them, and any identification, needs an
+  amendment with evidence of coverage, Dots' review and Peter's approval. Top-level objects of
+  the candidate are recorded as name, size text, byte interval and date.
 - **Byte estimate:** a staticweb object row is about 230 bytes. 40,000,000 bytes cover about
   170,000 rows, about 2,300 per RD folder across 75. More files than that end `rule_stop` on the
   budget, with the record showing what was read.
@@ -428,17 +450,18 @@ identification.
   limited backend listing, covers: the size inverse (bounds contain every byte count under both
   roundings, are tight, and reject unprintable text); the production guard and path allowlist;
   `/info` read once first, then only folder pages; a non-HTML answer; a non-listing answer
-  refused at its headers with its 4 MiB body unread; object headers on an RD page and on the
-  candidate page; a non-JSON `/info`; Dots' 500/501-row counterexample with the limit known
-  (`cut`, no identification) and unknown (four variants: diagnostic only, never identified);
-  rows beyond the limit; a malformed `Data/` page keeping its good names; complete identification under GB and GiB and
-  with older staticweb links; ambiguity from small files and from a second fitting folder; no
-  fit; mixed units; order violation; a named Normal_BG preferred; two `normal*` folders; refused
-  (401, 403, 404) and failing `Data/` requests; a cut `Data/` page with no fallback; a cut RD page
-  and an unprintable size blocking identification; both budgets; the allowance; a redirect; and
-  malformed pages (no or two tables, no heading, unknown rows, stray text, folder after object,
-  order, repeats, link mismatch, nested names, parent as folder), with the rows before the error
-  kept.
+  stopped at its headers with its 4 MiB body unread; object headers on an RD page (a 2 MiB body
+  ended at its headers, the run going on) and on the candidate page; a non-JSON `/info`; Dots'
+  500/501-row case with the limit advertised as 500 (`cut`, no proposal), unknown (four
+  variants) and advertised as 10,000 above a backend limit of 500 (diagnostic only, never
+  identified); rows beyond the advertised limit; a malformed `Data/` page keeping its good names;
+  a proposed mapping under GB and GiB and with older staticweb links, never an identification;
+  ambiguity from small files and from a second fitting folder; no fit; mixed units; order
+  violation; a named Normal_BG preferred; two `normal*` folders; refused (401, 403, 404) and
+  failing `Data/` requests; a cut `Data/` page with no fallback; a cut RD page and an unprintable
+  size blocking the proposal; the start threshold; the allowance; a redirect; and malformed pages
+  (no or two tables, no heading, unknown rows, stray text, folder after object, order, repeats,
+  link mismatch, nested names, parent as folder), with the rows before the error kept.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 
