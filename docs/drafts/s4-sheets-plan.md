@@ -3,9 +3,15 @@
 Status: draft 4, accepted by Dots on 2026-12-14 (04aeeb1), after reviews of
 draft 2 (08b8dbf) and draft 3 (6cb5eff). Recorded with Dots' one editorial
 fix (§3.1 holdout row) and implementation checks (§3.4).
-Peter chose the goal on 2026-12-14 ("Shape-aware score"). No long run started,
-and set 5 is not opened until Peter says so. The long calibration (§3.4) and
-the holdout on yixin each need Peter's separate approval.
+Peter chose the goal on 2026-12-14 ("Shape-aware score"). Peter opened set 5
+on 2026-12-14 ("Open set 5").
+
+Outcome (2026-12-14): closed with no R5s adopted. On set 5 no candidate met
+§3.3 (V2 recovered 26 sheet_only against the required 27; results in
+experiments/s4/sheets/runs/set5-choice.json, 660f6ed). Dots confirmed the stop
+(3ade19c). Set 6 stays unopened; the §3.4 calibration and the holdout were not
+reached. R4 and R5 stay as frozen. Tuning sets 4 and 5 are development-only and
+cannot validate any revision.
 
 Scope: development scenes only. The S4 holdout (54 scenes) is spent and is
 not used here, neither for tuning nor as evidence. The archived 27 scenes are

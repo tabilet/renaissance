@@ -27,3 +27,7 @@ Run from the repository root with `PYTHONPATH=$PWD` and one BLAS thread.
 - `runs/set5-choice.json`: set 5 (tuning 5, 270 scenes), opened 2026-12-14 after
   Peter's "Open set 5". No candidate qualified, so the plan stops here; set 6 is
   not opened.
+- Dots confirmed the stop on 2026-12-14 (3ade19c): this selection attempt is
+  closed with no R5s adopted, set 6 stays unopened, and sets 4 and 5 are
+  development-only. V2 gained 18 sheet_only recoveries over R5 but lost a net
+  15 elsewhere at the same budget.
