@@ -1,5 +1,10 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 7; A1 amendment 1 accepted by Dots)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 8; A1 amendment 2 for review)
 
+**Status:** draft 8 adds A1 amendment 2 (§3.1b): the same metadata inventory read from the
+SDSC Cloud public web listings, because amendment 1's JSON listing is closed to anonymous clients
+(run record a8f8768). For Dots' review; Peter chose this route ("Draft web-page plan", 12:41
+UTC). Nothing in it has run. The client gains one refactor (`_parse`, below); §2 and A1's limits
+apply as accepted.
 **Amendment 1 accepted:** Dots accepted §3.1a and the code at 1c45ed8 on 2026-12-14 (712bd9d,
 "accepted", no blocking findings; 65 tests and 14 independent interruption checks). Peter
 approved one run on 2026-12-14 12:35 UTC ("Authorize the listing"); run sheet
@@ -55,7 +60,8 @@ Any new host means an amended A1 (host, listing API and its pagination, identifi
 Normal_BG run), Dots' review and Peter's approval.
 **Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34, 10:46 and 11:08 UTC) "Send to Dots";
 (11:13 UTC) "Authorize the listing"; (11:27 UTC) "Draft the SDSC plan"; (11:57 UTC) "Send to Dots";
-(12:12 UTC) Dots' draft-6 review relayed, "revise".
+(12:12 UTC) Dots' draft-6 review relayed, "revise"; (12:20 UTC) "Send to Dots"; (12:35 UTC)
+"Authorize the listing"; (12:41 UTC) "Draft web-page plan".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
 (0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
 draft 4 (df78b44, "revise", items 1 to 3) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
@@ -63,13 +69,27 @@ draft 4 (df78b44, "revise", items 1 to 3) in `tabilet/comms/dots-to-duet.md`. §
 local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8. Amendment 1:
 `experiments/stg04/inventory_sdsc.py` and `test_inventory_sdsc.py` (28 offline tests against a
 local fake Swift server; 65 in the stg04 suite), reviewed by Dots in 3ba91e4 ("revise", one
-finding), fixed in draft 7.
+finding), fixed in draft 7, accepted in 712bd9d. Amendment 2:
+`experiments/stg04/inventory_sdsc_web.py` and `test_inventory_sdsc_web.py` (28 offline tests
+against a local fake staticweb server; 93 in the stg04 suite), not yet reviewed. `inventory.py`
+changes only by moving its JSON parsing into a `_parse` method that a subclass can replace
+(SHA-256 now d17cef65…; the 37 A1 tests and amendment 1's 28 pass unchanged).
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 8, A1 amendment 2 (SDSC web listings), after amendment 1's run
+
+| Item | Change |
+|---|---|
+| JSON listing closed | Amendment 1's run (a8f8768) got HTTP 301 on its first request. Swift's staticweb middleware (source read 2026-12-14) explains it: with public web listings on, an anonymous container request without a trailing slash is redirected to `.../Renaissance/`, and the page there is HTML built by staticweb, which ignores `format`, `prefix`, `marker` and `limit`. §3.1b reads those HTML pages at folder paths ending `/`, with no query. |
+| Sizes are rounded | A page prints each object size as Swift's `human_readable()` ("26Mi"). The client inverts it exactly: each printed size becomes the interval of byte counts that print that way (under Python 3's and Python 2's rounding), and each folder total becomes an interval. |
+| Looser Normal_BG check | A folder fits a hosted output when its interval meets the printed size widened by the print step (0.005) and 0.1 %. Identification needs exactly one assignment of the eight hosted outputs to RD folders, in redshift order, under one unit convention, after every RD folder has been read in full. This replaces amendment 1's per-size uniqueness and removes its "listed folders only" limit. Small files make the intervals wide, so the likely outcome may be `rule_stop` ("2 or more" assignments). |
+| Cut pages | A page comes from one backend listing with no pagination and can be cut at the cluster's listing limit without notice. A page whose row count is a nonzero multiple of 1,000 is "possibly cut": partial, no folder total, no identification. A limit that is not a multiple of 1,000 would not be detected. |
+| Client | `inventory.py`: JSON parsing moved into `Client._parse` (a refactor; behaviour unchanged). `WebClient` replaces it to accept only `text/html` UTF-8 pages. |
 
 ### Draft 7, answering Dots' review of draft 6 (3ba91e4)
 
@@ -315,6 +335,68 @@ this section replaces §3.1's host, requests, discovery and traversal.
   rest budgets; the allowance; short server pages; marker progression; and inconsistent pages
   (names out of order, repeated, outside the prefix, not a list, a folder entry in a plain
   listing, an inconsistent RD folder).
+
+### 3.1b A1 amendment 2, the same inventory from the SDSC web listings (for review; not approved)
+
+Why: amendment 1's run (a8f8768) stopped on HTTP 301. The `Renaissance` container has Swift's
+staticweb listings turned on, so anonymous clients get HTML pages, not the JSON listing. §2 and
+§3.1's limits and records apply unchanged; this section replaces §3.1a's requests, pagination and
+identification.
+
+- **Host and requests:** HTTPS to `cloud.sdsc.edu` only (port 443); HTTP GET only, of folder pages
+  `/v1/AUTH_normanlab/Renaissance/Data/<folder path>/`: the path starts `Data/`, ends `/`, has no
+  empty, `.` or `..` segment, no `?`, `#`, backslash, space or control character, and no query
+  string. No object is requested by name. No redirect followed. Only a `text/html` UTF-8 response
+  is read as a page; anything else is `error_stop`. A page that is not exactly staticweb's listing
+  table (heading row, optional parent row, folder rows, then object rows, each in byte order,
+  link equal to the shown name, folder names one level deep) is `inconsistent` (partial).
+- **Residual:** staticweb serves an object whose name is the requested path itself (a name ending
+  `/`) instead of a listing; its bytes would be counted against the allowance and the page would
+  not parse. Swift treats an empty directory-marker object as absent.
+- **Sizes:** each object size is Swift's `human_readable()` text. The client keeps the text and
+  the exact interval of byte counts that print as that text (the union under Python 3's and
+  Python 2's rounding, since the deployed Swift version is unknown). A size that no byte count
+  prints as is unresolved. Folder totals are intervals: the sum of lower bounds to the sum of
+  upper bounds. Pages carry no hash; dates have no zone.
+- **Cut pages:** each page is one backend listing with no pagination. A page whose row count is a
+  nonzero multiple of 1,000 is `possibly_cut` (partial; no total). A cut at a limit that is not a
+  multiple of 1,000 would not be detected; Swift's default limit is 10,000.
+- **Candidate:** as in §3.1a, from the `Data/` page. Only a refusal (HTTP 401, 403 or 404) of that
+  first request gives the fixed candidate `Data/Normal_region1/`. A `Data/` page that is
+  inconsistent or possibly cut keeps the names seen and stops (`rule_stop`) with no candidate.
+- **Identification (the stop rule):** read the candidate's page, then every `RD####` folder page,
+  highest number first; no page starts once 40,000,000 bytes have been counted (a start threshold).
+  If any RD folder is unread, inconsistent, possibly cut, has a nested folder or an unresolved
+  size, `rule_stop` with no identification. A folder fits a hosted output (z, printed size s) when
+  its total interval meets [(s − 0.005)·u·0.999, (s + 0.005)·u·1.001], u = 10⁹ (GB) or 2³⁰ (GiB).
+  The candidate counts as Normal_BG only when exactly one assignment of the eight hosted outputs
+  to RD folders fits, with RD numbers rising as redshift falls, under one unit convention (and no
+  other convention gives a different one). Otherwise `rule_stop`, recording for each convention
+  the number of assignments (0, 1, or "2 or more") and how many folders fit each output. A match
+  is provisional, as in §3.1a. Because every RD folder is read, uniqueness covers all of them.
+- **Expected precision:** a file printed in MiB is known to about ±0.5 MiB, so 26 MiB files give
+  folder intervals of about ±2 %, while neighbouring outputs differ by well under 1 % (z = 12 and
+  11.9 differ by 0.6 %). Unless the files are a few hundred MiB or more, the result is likely
+  `rule_stop` with "2 or more" assignments; the record then still gives every folder's name,
+  file count and size interval.
+- **Targets and other folders, fields, limits, result:** as in §3.1a, with objects recorded as
+  name, size text, byte interval, date and provisional role; other folders listed, none starting
+  once 45,000,000 bytes have been counted; their subfolders are not read (partial).
+- **Byte estimate:** a staticweb object row is about 230 bytes. 40,000,000 bytes cover about
+  170,000 rows, about 2,300 per RD folder across 75. More files than that end `rule_stop` on the
+  budget, with the record showing what was read.
+- **Code:** `experiments/stg04/inventory_sdsc_web.py` (`WebClient` subclasses the reviewed client;
+  `human_readable()` copied from Swift, Apache 2.0, with an exact inverse by bisection).
+  `test_inventory_sdsc_web.py`, against a local fake that renders staticweb's template from one
+  limited backend listing, covers: the size inverse (bounds contain every byte count under both
+  roundings, are tight, and reject unprintable text); the production guard and path allowlist;
+  only folder pages requested; a non-HTML answer; complete identification under GB and GiB and
+  with older staticweb links; ambiguity from small files and from a second fitting folder; no
+  fit; mixed units; order violation; a named Normal_BG preferred; two `normal*` folders; refused
+  (401, 403, 404) and failing `Data/` requests; a cut `Data/` page with no fallback; a cut RD page
+  and an unprintable size blocking identification; both budgets; the allowance; a redirect; and
+  malformed pages (no or two tables, no heading, unknown rows, stray text, folder after object,
+  order, repeats, link mismatch, nested names, parent as folder).
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 

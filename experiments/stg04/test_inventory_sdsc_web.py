@@ -1,0 +1,471 @@
+"""Offline tests for A1 amendment 2 (SDSC staticweb listings) against a local fake staticweb server.
+
+The fake renders pages with the HTML template of Swift's staticweb _listing() and Swift's
+human_readable(), from one backend listing with delimiter "/" and a listing limit (no pagination).
+"""
+import html
+import json
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote, unquote, urlsplit
+
+from experiments.stg04 import inventory_sdsc_web as w
+
+GB = 10**9
+MiB = 2**20
+
+
+class StaticWeb:
+    def __init__(self):
+        self.objects = {}                 # name -> bytes
+        self.listing_limit = 10000        # the cluster's container listing limit
+        self.old_hrefs = False            # older staticweb: href without "./" and dots unescaped
+        self.refuse = {}                  # prefix -> status
+        self.hook = None                  # hook(prefix) -> (status, ctype, body) or None
+        self.requests = []
+        self.sent = 0
+
+    def add_run(self, run, sizes, unit=GB, file_bytes=500 * MiB):
+        """sizes: {rd: size in unit}; files of about file_bytes each, the last one taking the rest."""
+        for n, s in sizes.items():
+            total = round(s * unit)
+            k, rest = 0, total
+            while rest > 0:
+                b = min(file_bytes, rest)
+                self.objects[f"Data/{run}/RD{n:04d}/RD{n:04d}.cpu{k:04d}"] = b
+                rest -= b
+                k += 1
+            self.objects[f"Data/{run}/RD{n:04d}/RD{n:04d}.hierarchy"] = 0
+        self.objects[f"Data/{run}/MergerTree/tree_0_0_0.dat"] = 1234
+        self.objects[f"Data/{run}/star_count.txt"] = 3000
+
+    def backend(self, prefix):
+        out, seen = [], set()
+        for name in sorted(self.objects, key=lambda s: s.encode()):
+            if not name.startswith(prefix):
+                continue
+            rest = name[len(prefix):]
+            if "/" in rest:
+                key = prefix + rest.split("/")[0] + "/"
+                entry = {"subdir": key}
+            else:
+                key = name
+                entry = {"name": name, "bytes": self.objects[name], "content_type": "application/octet-stream",
+                         "last_modified": "2015-04-09T12:00:00.000000", "hash": "h"}
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(entry)
+            if len(out) == self.listing_limit:
+                break
+        return out
+
+    def render(self, prefix, listing):
+        label = w.CONTAINER_PATH + "/" + prefix
+        body = ('<!DOCTYPE html>\n<html>\n <head>\n  <title>Listing of %s</title>\n'
+                '  <style type="text/css">\n   h1 {font-size: 1em; font-weight: bold;}\n  </style>\n'
+                ' </head>\n <body>\n  <h1 id="title">Listing of %s</h1>\n  <table id="listing">\n'
+                '   <tr id="heading">\n    <th class="colname">Name</th>\n    <th class="colsize">Size</th>\n'
+                '    <th class="coldate">Date</th>\n   </tr>\n' % (html.escape(label), html.escape(label)))
+        body += ('   <tr id="parent" class="item">\n    <td class="colname"><a href="../">../</a></td>\n'
+                 '    <td class="colsize">&nbsp;</td>\n    <td class="coldate">&nbsp;</td>\n   </tr>\n')
+
+        def href(n):
+            return quote(n) if self.old_hrefs else "./" + quote(n).replace(".", "%2E")
+        for item in listing:
+            if "subdir" in item:
+                sub = item["subdir"][len(prefix):]
+                body += ('   <tr class="item subdir">\n    <td class="colname"><a href="%s">%s</a></td>\n'
+                         '    <td class="colsize">&nbsp;</td>\n    <td class="coldate">&nbsp;</td>\n   </tr>\n'
+                         % (href(sub), html.escape(sub)))
+        for item in listing:
+            if "name" in item:
+                n = item["name"][len(prefix):]
+                body += ('   <tr class="item type-application type-octet-stream">\n'
+                         '    <td class="colname"><a href="%s">%s</a></td>\n    <td class="colsize">%s</td>\n'
+                         '    <td class="coldate">%s</td>\n   </tr>\n'
+                         % (href(n), html.escape(n), w.human_readable(item["bytes"]),
+                            item["last_modified"].split(".")[0].replace("T", " ")))
+        return body + '  </table>\n </body>\n</html>\n'
+
+    def respond(self, path):
+        self.requests.append(path)
+        if not path.startswith(w.CONTAINER_PATH + "/") or not path.endswith("/"):
+            return 404, "text/plain", b"not here"
+        prefix = unquote(path[len(w.CONTAINER_PATH) + 1:])
+        if self.hook:
+            r = self.hook(prefix)
+            if r is not None:
+                return r
+        if prefix in self.refuse:
+            return self.refuse[prefix], "text/html", b"<html>refused</html>"
+        listing = self.backend(prefix)
+        if not listing:
+            return 404, "text/html", b"<html>Not Found</html>"
+        return 200, "text/html; charset=UTF-8", self.render(prefix, listing).encode()
+
+
+def serve(fake):
+    class Counting:
+        def __init__(self, w_):
+            self.w = w_
+
+        def write(self, b):
+            fake.sent += len(b)
+            return self.w.write(b)
+
+        def __getattr__(self, k):
+            return getattr(self.w, k)
+
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def setup(self):
+            super().setup()
+            self.wfile = Counting(self.wfile)
+
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            u = urlsplit(self.path)
+            status, ctype, body = fake.respond(u.path if not u.query else u.path + "?" + u.query)
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+HOSTED_RD = {22.0: 20, 18.0: 28, 16.0: 34, 15.0: 37, 14.0: 41, 12.5: 50, 12.0: 55, 11.9: 56}
+
+
+def normal_bg_sizes(skew=None):
+    sizes = {HOSTED_RD[z]: s for z, s in w.RSL_HOSTED}
+    for n in range(3, 78):
+        sizes.setdefault(n, 30 + n * 0.37)          # 31 to 58.5: far from every hosted size
+    if skew:
+        sizes.update(skew)
+    return sizes
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.fake = StaticWeb()
+        self.srv = serve(self.fake)
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def client(self, **kw):
+        kw.setdefault("waits", (0.01, 0.02))
+        kw.setdefault("sleep", lambda t: None)
+        return w.WebClient("127.0.0.1", scheme="http", port=self.srv.server_address[1], _test_server=True, **kw)
+
+    def run_inv(self, **kw):
+        c = self.client(**kw)
+        r = w.inventory(c)
+        self.assertEqual(r["bytes_counted"], sum(e["bytes"] for e in c.log))
+        for p in self.fake.requests:                  # only folder pages, never an object or a query
+            self.assertTrue(p.startswith(w.CONTAINER_PATH + "/Data/") and p.endswith("/") and "?" not in p, p)
+        return c, r
+
+
+class TestSizes(unittest.TestCase):
+    def test_bounds_cover_every_byte_count(self):
+        import random
+        rng = random.Random(4)
+        for b in [0, 1, 1023, 1024, 1535, 1536, 2**20 - 512, 2**30, 5 * 2**40] + \
+                 [rng.randrange(0, 2**45) for _ in range(5000)]:
+            lo, hi = w.size_bounds(w.human_readable(b))
+            self.assertLessEqual(lo, b)
+            self.assertLessEqual(b, hi)
+            lo2, hi2 = w.size_bounds(w.human_readable(b, w._round_half_up))
+            self.assertLessEqual(lo2, b)
+            self.assertLessEqual(b, hi2)
+
+    def test_bounds_are_tight(self):
+        self.assertEqual(w.size_bounds("1Ki"), (1024, 1535))
+        lo, hi = w.size_bounds("26Mi")
+        self.assertEqual(w.human_readable(lo), "26Mi")
+        self.assertEqual(w.human_readable(hi), "26Mi")
+        self.assertNotEqual(w.human_readable(lo - 1), "26Mi")
+        self.assertNotEqual(w.human_readable(hi + 1), "26Mi")
+
+    def test_unprintable(self):
+        for t in ("1024", "1023 Ki", "1.5Gi", "", "26M", None, "-1"):
+            self.assertIsNone(w.size_bounds(t), t)
+
+
+class TestRequests(Base):
+    def test_production_guard(self):
+        for kw in (dict(host="girder.rensimlab.xyz"), dict(scheme="http"), dict(port=8443)):
+            with self.assertRaises(ValueError):
+                w.WebClient(**kw)
+        w.WebClient()
+
+    def test_allowlist(self):
+        c = self.client()
+        bad = [("list", {"prefix": "Data/"}), ("page", {"prefix": "Data/", "format": "json"}),
+               ("page", {"prefix": "Other/"}), ("page", {"prefix": "Data"}), ("page", {"prefix": "Data/x"}),
+               ("page", {"prefix": "Data/../"}), ("page", {"prefix": "Data//"}), ("page", {"prefix": "Data/./"}),
+               ("page", {"prefix": "Data/a?b/"}), ("page", {"prefix": "Data/a#/"}), ("page", {"prefix": "Data/a b/"}),
+               ("page", {"prefix": "Data/a\\b/"}), ("page", {"prefix": 5})]
+        for kind, p in bad:
+            with self.assertRaises(w.Stop, msg=str(p)):
+                c.path(kind, p)
+        self.assertEqual(c.path("page", {"prefix": "Data/Normal_region1/RD0020/"}),
+                         w.CONTAINER_PATH + "/Data/Normal_region1/RD0020/")
+
+    def test_not_html_stops(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.hook = lambda p: (200, "application/json", b"[]") if p == "Data/" else None
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "error_stop")
+        self.assertIn("not an HTML listing", r["reason"])
+        self.assertEqual(len(c.log), 1)
+
+
+class TestIdentification(Base):
+    def test_identified_and_complete(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.add_run("Rarepeak_LWB", {30: 200.0})
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "complete", r["reason"])
+        self.assertTrue(r["complete_inventory"])
+        self.assertEqual((r["candidate"], r["candidate_by"]), ("Data/Normal_region1/", "only normal* folder"))
+        ident = r["identification"]
+        self.assertTrue(ident["identified"])
+        self.assertTrue(ident["provisional"])
+        self.assertIn("GB", ident["unit"])
+        self.assertEqual(r["targets"], {"22.0": "Data/Normal_region1/RD0020/", "18.0": "Data/Normal_region1/RD0028/",
+                                        "16.0": "Data/Normal_region1/RD0034/", "15.0": "Data/Normal_region1/RD0037/"})
+        self.assertEqual(len([f for f in r["folders"].values() if f["rd"]]), 75)     # every RD folder read
+        f = r["folders"]["Data/Normal_region1/RD0020/"]
+        true = round(109.54 * GB)
+        self.assertLessEqual(f["bytes_min"], true)
+        self.assertLessEqual(true, f["bytes_max"])
+        names = {o["name"] for o in r["objects"]}
+        self.assertIn("Data/Normal_region1/RD0037/RD0037.cpu0000", names)
+        self.assertNotIn("Data/Normal_region1/RD0041/RD0041.cpu0000", names)
+        self.assertIn("Data/Normal_region1/MergerTree/tree_0_0_0.dat", names)
+        self.assertFalse(any("Rarepeak" in p for p in self.fake.requests))
+        self.assertEqual(r["bytes_counted"], self.fake.sent)
+
+    def test_gib_convention(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes(), unit=2**30)
+        c, r = self.run_inv()
+        self.assertTrue(r["complete_inventory"], r["reason"])
+        self.assertIn("GiB", r["identification"]["unit"])
+
+    def test_older_staticweb_hrefs(self):
+        self.fake.old_hrefs = True
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        c, r = self.run_inv()
+        self.assertTrue(r["complete_inventory"], r["reason"])
+
+    def test_small_files_are_ambiguous(self):
+        # 26 MiB files print with about 2 % uncertainty each, so z = 12 and z = 11.9 (0.6 % apart)
+        # cannot be told from their neighbours
+        sizes = normal_bg_sizes(skew={57: 159.9, 54: 157.6})
+        self.fake.add_run("Normal_region1", sizes, file_bytes=26 * MiB + 400_000)
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("not identified", r["reason"])
+        self.assertEqual(r["identification"]["tried"]["GB"]["assignments"], "2 or more")
+        self.assertIsNone(r["targets"])
+        self.assertEqual(r["objects"], [])
+
+    def test_named_normal_bg_preferred(self):
+        self.fake.add_run("Normal_region1", {5: 1.0})
+        self.fake.add_run("normal-BG", normal_bg_sizes())
+        c, r = self.run_inv()
+        self.assertEqual((r["candidate"], r["candidate_by"]), ("Data/normal-BG/", "name"))
+        self.assertTrue(r["complete_inventory"])
+
+    def test_two_normal_folders_stop(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.add_run("Normal_region2", normal_bg_sizes())
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertEqual(len(self.fake.requests), 1)
+
+    def test_root_refused_uses_fixed_candidate(self):
+        for status in (401, 403, 404):
+            with self.subTest(status=status):
+                self.fake.objects.clear()
+                self.fake.requests.clear()
+                self.fake.refuse = {"Data/": status}
+                self.fake.add_run("Normal_region1", normal_bg_sizes())
+                c, r = self.run_inv()
+                self.assertEqual(r["candidate_by"], "fallback")
+                self.assertTrue(r["complete_inventory"], r["reason"])
+                self.assertEqual(self.fake.requests.count(w.CONTAINER_PATH + "/Data/"), 1)
+
+    def test_root_server_error_stops(self):
+        self.fake.refuse = {"Data/": 503}
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "error_stop")
+        self.assertIsNone(r["candidate"])
+
+    def test_root_page_cut_stops_without_fallback(self):
+        # a Data/ page cut at the listing limit names Normal_BG but is not trusted (the limit is
+        # scaled down here: CUT_STEP 2 stands for 1,000)
+        self.fake.listing_limit = 2
+        self.fake.add_run("Normal_BG", {5: 1.0})
+        self.fake.add_run("Normal_other", {5: 1.0})
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        saved = w.CUT_STEP
+        try:
+            w.CUT_STEP = 2
+            c, r = self.run_inv()
+        finally:
+            w.CUT_STEP = saved
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertEqual(r["run_folders_seen"], ["Data/Normal_BG/", "Data/Normal_other/"])
+        self.assertIsNone(r["candidate"])
+        self.assertEqual(len(self.fake.requests), 1)
+
+    def test_not_normal_bg(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes(skew={HOSTED_RD[16.0]: 125.0}))
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertEqual(r["identification"]["tried"]["GB"]["assignments"], 0)
+        self.assertEqual(r["identification"]["tried"]["GB"]["folders_fitting_each"]["16.0"], 0)
+
+    def test_mixed_units(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes(skew={HOSTED_RD[11.9]: 159.24 * 2**30 / GB}))
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+
+    def test_order_violation(self):
+        s = normal_bg_sizes()
+        s[HOSTED_RD[18.0]], s[HOSTED_RD[16.0]] = s[HOSTED_RD[16.0]], s[HOSTED_RD[18.0]]
+        self.fake.add_run("Normal_region1", s)
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertEqual(r["identification"]["tried"]["GB"]["assignments"], 0)
+
+    def test_two_order_consistent_assignments(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes(skew={21: 109.54}))   # a second z = 22 fit
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertEqual(r["identification"]["tried"]["GB"]["assignments"], "2 or more")
+
+    def test_rd_page_cut_blocks_identification(self):
+        self.fake.listing_limit = 1000
+        sizes = normal_bg_sizes()
+        self.fake.add_run("Normal_region1", sizes)
+        for k in range(999):                          # RD0060 holds 1,000+ rows; the page shows 1,000
+            self.fake.objects[f"Data/Normal_region1/RD0060/RD0060.part{k:04d}"] = 1
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("no total", r["reason"])
+        f = r["folders"]["Data/Normal_region1/RD0060/"]
+        self.assertEqual(f["listing"], "possibly_cut")
+        self.assertIsNone(f["bytes_min"])
+        self.assertIsNone(r["identification"])
+
+    def test_unprintable_size_blocks_identification(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        orig = self.fake.render
+
+        def bad(prefix, listing):
+            return orig(prefix, listing).replace('<td class="colsize">500Mi</td>',
+                                                 '<td class="colsize">0.5Gi</td>', 1) \
+                if prefix.endswith("RD0034/") else orig(prefix, listing)
+        self.fake.render = bad
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIsNone(r["folders"]["Data/Normal_region1/RD0034/"]["bytes_min"])
+
+    def test_identification_budget(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        saved = w.IDENT_BUDGET
+        try:
+            w.IDENT_BUDGET = 20_000
+            c, r = self.run_inv()
+        finally:
+            w.IDENT_BUDGET = saved
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("budget", r["reason"])
+        self.assertIsNone(r["identification"])
+
+    def test_rest_budget_partial(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        saved = w.REST_BUDGET
+        try:
+            w.REST_BUDGET = 0
+            c, r = self.run_inv()
+        finally:
+            w.REST_BUDGET = saved
+        self.assertEqual(r["state"], "complete")
+        self.assertFalse(r["complete_inventory"])
+        self.assertTrue(any(p["note"] == "not listed: budget" for p in r["partial"]))
+
+    def test_cap_stop(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        c, r = self.run_inv(cap=5000)
+        self.assertEqual(r["state"], "cap_stop")
+        self.assertEqual(r["bytes_counted"], 5000)
+
+    def test_redirect_not_followed(self):
+        self.fake.hook = lambda p: (301, "text/html", b"moved") if p == "Data/" else None
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "error_stop")
+        self.assertIn("redirect", r["reason"])
+
+
+class TestPages(unittest.TestCase):
+    def page(self, rows):
+        return ('<html><body><table id="listing">\n   <tr id="heading">\n    <th class="colname">Name</th>\n'
+                '    <th class="colsize">Size</th>\n    <th class="coldate">Date</th>\n   </tr>\n'
+                + rows + '  </table></body></html>')
+
+    def obj(self, n, size="1Ki"):
+        return ('<tr class="item type-text type-plain">\n <td class="colname"><a href="./%s">%s</a></td>\n'
+                ' <td class="colsize">%s</td>\n <td class="coldate">2015-04-09 12:00:00</td>\n</tr>\n'
+                % (quote(n).replace(".", "%2E"), html.escape(n), size))
+
+    def sub(self, n):
+        return ('<tr class="item subdir">\n <td class="colname"><a href="./%s">%s</a></td>\n'
+                ' <td class="colsize">&nbsp;</td>\n <td class="coldate">&nbsp;</td>\n</tr>\n'
+                % (quote(n), html.escape(n)))
+
+    def test_good_page(self):
+        out = w.parse_page(self.page(self.sub("a/") + self.sub("b/") + self.obj("x.txt") + self.obj("y&z")), "Data/")
+        self.assertEqual(out[0], {"subdir": "Data/a/"})
+        self.assertEqual(out[3]["name"], "Data/y&z")
+        self.assertEqual((out[2]["bytes_min"], out[2]["bytes_max"]), (1024, 1535))
+
+    def test_bad_pages(self):
+        cases = {
+            "no table": "<html>nothing</html>",
+            "two tables": self.page("") + self.page(""),
+            "no heading": '<table id="listing"></table>',
+            "unknown row": self.page("<tr><td>?</td></tr>"),
+            "text outside rows": self.page("stray text\n"),
+            "folder after object": self.page(self.obj("x") + self.sub("a/")),
+            "out of order": self.page(self.obj("b") + self.obj("a")),
+            "repeat": self.page(self.obj("a") + self.obj("a")),
+            "href differs": self.page(self.obj("a").replace("./a", "./b")),
+            "nested folder": self.page(self.sub("a/b/")),
+            "slash in object": self.page(self.obj("a/b")),
+            "parent as folder": self.page(self.sub("../")),
+        }
+        for why, text in cases.items():
+            with self.assertRaises(w.PageError, msg=why):
+                w.parse_page(text, "Data/")
+
+    def test_unprintable_size_kept_unresolved(self):
+        out = w.parse_page(self.page(self.obj("x", "12 MB")), "Data/")
+        self.assertIsNone(out[0]["bytes_min"])
+
+
+if __name__ == "__main__":
+    unittest.main()

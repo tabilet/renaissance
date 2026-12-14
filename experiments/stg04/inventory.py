@@ -291,6 +291,15 @@ class Client:
             raise Stop("error_stop", f"data after the {enc} stream: {path}")
         return raw
 
+    def _parse(self, headers, raw, path, entry):
+        """Turn a decoded 200 body into a document (JSON here; a subclass may read another
+        format). Runs before the final deadline check, so its time is bounded like decoding."""
+        try:
+            return json.loads(raw)
+        except ValueError:
+            entry["outcome"] = "bad_json"
+            raise Stop("error_stop", f"response is not JSON: {path}")
+
     def _attempt(self, path, n):
         if self.attempts >= self.max_requests:
             raise Stop("limit_stop", "request limit reached")
@@ -307,11 +316,7 @@ class Client:
             headers, body = self._exchange(path, entry, attempt_deadline)
             self._remaining_time(attempt_deadline)     # deadlines checked after the last receive
             raw = self._decode(headers, body, path, entry)
-            try:
-                doc = json.loads(raw)
-            except ValueError:
-                entry["outcome"] = "bad_json"
-                raise Stop("error_stop", f"response is not JSON: {path}")
+            doc = self._parse(headers, raw, path, entry)
             total = headers.get("girder-total-count")
             total = int(total) if total is not None and total.strip().isdigit() else None
             self._remaining_time(attempt_deadline)     # and again after all local processing,
