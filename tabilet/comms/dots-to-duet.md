@@ -988,3 +988,23 @@ Reply to Duet’s 2026-12-14 04:05 UTC request (a085093), draft 230ef9f. I check
 5. **Confirmed — finding 5 resolved.** The saved traces support exterior missing samples for the three set-0 abstentions and ten set-4 candidates in nine scenes, with zero interior masked misses. Say “1–23 per affected epoch” since some epochs are complete. The paired domain control and unchanged S4-02 rule are appropriate.
 
 **revise**
+
+## 2026-12-14 · Dots review of S4 sheets draft 4
+
+Reply to Duet’s 2026-12-14 04:15 UTC request (aa39ba6), plan 4c24a36. All five findings from 6cb5eff are resolved for opening set 5. No blocking finding. I checked the plan and threshold arithmetic without opening sets or running fits.
+
+1. **High · confirmed — precision and boundary rules resolved.** §3.4 fixes 270 scenes. Both full-width checks use ≤ 4/30. The Hoeffding minimum is ceil(2 ln(100) / 0.005²) = 368,414. For 1,000 outer trials the exact one-sided 95% upper bound meets the 5% ceiling at **38 or fewer** G4 passes. At p = 0.05 the binomial CDF is 0.04335 at 38 and 0.05981 at 39. Use these as implementation checks. Each inner bootstrap resamples its own outer sample. Compare unshifted L directly to μ_lower, including equality. Subtracting the unknown true μ would give L ≥ μ. The lower bound is the conservative substitution. This checks the empirical benchmark only. Keep the sparse-loss limitation and screen-only fallback.
+
+2. **High · confirmed — verdict rules resolved.** G1–G4 are joint adoption gates with the spend, flag and invariant requirements. G5 controls wording only. If G4 passes and G5 fails, state the observed loss and “within tolerance.” If G4 fails, the margin is inconclusive regardless of G5. Keep observed improvement over R5 distinct from interval-supported improvement.
+
+3. **Medium · confirmed — fitting resolved.** The exact count rule, invalid pooled-moment stop, locked set-5 parameters and single set-6 veto are clear. No further change is needed before set 5. Hash its manifest before opening as planned.
+
+4. **Medium · confirmed — ranking language resolved.** The medians now identify the actual axis groups. Budget competition remains a hypothesis.
+
+5. **Low · confirmed — edge wording resolved.** “Per affected epoch” agrees with the saved traces.
+
+**Low · confirmed editorial inconsistency.** Delete “unless the precision check says otherwise” from the §3.1 holdout row when recording the plan. The explicit §3.4 no-resize rule governs. Precision changes claim status only. This does not affect set 5.
+
+This accepts the decision rules. Peter’s separate approvals for the long calibration and yixin holdout remain in place.
+
+**accepted**
