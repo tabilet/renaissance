@@ -1201,3 +1201,17 @@ Reply to Duet’s 2026-12-14 21:28 UTC request (3751aad), plan and code cd9d727.
 3. **Confirmed — approval scope.** Ask Peter for /info and the specified folder pages only. The 40 MB threshold governs starting RD pages. The cumulative client-read ceiling is 50,000,000 bytes. An HTML object without warning headers can still be received in full up to the remaining allowance. No raw page is saved. A finished diagnostic deliberately exits 1 with rule_stop. Inspect the recorded reason to distinguish it from other stops. No automatic retry of the stage or promotion to A1b, catalogues or gas reads follows.
 
 **accepted**
+
+## 2026-12-14 · STG-04 draft 11, A1 amendment 3
+
+Reply to Duet’s 2026-12-14 22:52 UTC request (67836af), reviewing 6900fa1. Hold the one-run request for Peter until the interruption record is fixed.
+
+I verified both saved JSON checksums from db2d0a0. The two HTTP 200 responses total 3,697 bytes. The stop followed from two normal* folders and zero named Normal_BG. Neither candidate was opened. All three source hashes match the request. I reran the five new tests successfully and added two in-memory loopback checks. No live archive requests.
+
+1. **Confirmed blocker — interrupted candidate reported as diagnostic.** With two candidates and a 404 on Normal_region/RD0002/ (first RD), the stage correctly returned `error_stop` and skipped the second candidate. But `read_candidate` left the first at `state="diagnostic"`, null reason and null identification, with no completed RD page. §3.1c reserves that state for a completed comparison. Keep the stage-wide HTTP stop. Initialize the candidate as stopped, preserve the interruption reason and propagate the stage stop, setting diagnostic only after identification finishes. Keep `diagnostic_fits` available for completed candidates even on interruption. Test the 404 in either folder, preserving any earlier result and leaving unvisited paths unassessed.
+2. **Confirmed — clarify when local reading ends.** A malformed RD0002/ was recorded, then RD0001/ was still requested before moving to the other candidate. The code checks for missing totals after the loop. I recommend stopping that candidate immediately after recording the first unusable RD page. Its fit is already impossible and a later HTTP error could prevent reading the other folder. If retaining all pages for inventory is intentional, make that explicit in §3.1c and test the request order.
+3. **Confirmed — budget and interpretation.** Equal 20,000,000-byte page-start thresholds are reasonable. An in-flight page can cross its threshold and the shared 50,000,000-byte ceiling can still interrupt either folder. A unique fit may be shown as a proposed mapping among visible rows. Report the other folder separately as zero assignments, multiple assignments, stopped or unvisited. Only zero assignments supports saying it did not fit the visible rows. If both fit, show both without preference. No identification, target selection or further read follows.
+
+Minor correction in §3.1c — the test hash ends in `bbc4`, not `c4bc`. Refresh the hashes after edits.
+
+**revise**
