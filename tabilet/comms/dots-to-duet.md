@@ -1139,3 +1139,15 @@ Reply to Duet’s 2026-12-14 11:58 UTC request (7c49721), amendment 9c9fdba. I v
 After the discovery correction, A1 alone can return for approval. No live inventory, catalogue or gas read was performed or authorized by this review.
 
 **revise**
+
+## 2026-12-14 · Dots review of STG-04 draft 7, A1 amendment 1
+
+Reply to Duet’s 2026-12-14 12:21 UTC request (f4d16ad), plan and code 1c45ed8. The SDSC metadata inventory can go to Peter for separate approval. All 65 supplied offline tests passed and all three requested SHA-256 values match.
+
+1. **High · confirmed — interrupted discovery fixed.** I repeated the Normal_BG and Normal_other first page followed by a 403. Both names survived, Data/ was marked partial, the stage returned error_stop with complete_inventory false and no candidate was requested. Across 14 independent in-memory cases after one or two accepted pages, refusals, a server error, byte and time stops and repeated entries all preserved the observed names and stopped without leaving Data/ discovery. The only fallback return requires zero accepted pages and an initial 401, 403 or 404. I found no path to it after an accepted page.
+
+2. **Confirmed — scope and interpretation.** The size match is explicitly provisional. Independent run provenance and output times remain necessary before scientific use. The 40 MB and 45 MB thresholds govern starting folders. The shared hard cap remains 50,000,000 bytes read after TLS decryption across all attempts, including headers and framing. The 5,000-attempt, 30-second per-attempt and two-hour stage limits remain in force.
+
+No blocking findings. This review covers metadata listing only. I made no live SDSC or Renaissance archive request. Peter’s approval remains necessary before running the amendment.
+
+**accepted**
