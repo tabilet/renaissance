@@ -1,6 +1,7 @@
-# S4 sheets: why sheets come out weak, and a plan (draft 3)
+# S4 sheets: why sheets come out weak, and a plan (draft 4)
 
-Status: draft 3, revised after Dots' review of draft 2 (08b8dbf, "revise").
+Status: draft 4, revised after Dots' reviews of draft 2 (08b8dbf) and draft 3
+(6cb5eff), both "revise".
 Peter chose the goal on 2026-12-14 ("Shape-aware score"). No long run started,
 and set 5 is not opened until Dots accepts the decision rules below.
 
@@ -24,7 +25,7 @@ flux box is not fully observed.
     or 2 of 3 epochs; the 13 passing sheets miss none;
   - shared pipeline, tuning set 4: 10 sheet-matched one-axis candidates in 9
     scenes (of 82 candidates) lack flux_net; each misses 1 to 23 points per
-    epoch, on in-plane faces, and one also on a face across the sheet.
+    affected epoch (some epochs are complete), on in-plane faces, and one also on a face across the sheet.
 - Detected in-plane half-widths are 0.59 to 0.81. The nominal ones are about
   0.44 to 0.57 (0.52 and 0.48 times sizes 0.91 to 1.09), with centres up to
   ±0.16 in a domain of [-1, 1].
@@ -53,15 +54,18 @@ Tuning set 4, frozen budget rule (B = 250 for 270 scenes):
 - sheet_only recovery falls by 16. Separately, 14 best-overlap sheet_only
   candidates selected by R4 are dropped by R5; 13 of those have a measured
   flux_net. The two counts measure different things.
-- Median velocity features of matched candidates (flux_net / contraction):
-  false 0.00 / 0.00; sheets 0.63 / 0.98; filaments 1.35 / 1.03; knots
-  3.00 / 0.81. flux_net is the signed face flux divided by centre density
+- Median velocity features (flux_net / contraction) of specific candidate
+  groups: false one-axis 0.00 / 0.00; sheet-matched one-axis 0.63 / 0.98;
+  filament-matched two-axis 1.35 / 1.03; knot-matched three-axis 3.00 / 0.81. flux_net is the signed face flux divided by centre density
   times box volume, averaged over member epochs. These medians compare
-  different shapes and imposed compression rates, so they support an
-  axis-count hypothesis without isolating it.
+  different shapes and imposed compression rates. They support an axis-count
+  hypothesis without isolating it, and they do not establish a general score
+  ordering.
 
-The losses are consistent with budget competition: R5 still ranks sheets
-above false candidates, but below knots, filaments and crossing tracks.
+What is observed is a shift in selections: under R5, fewer candidates
+without a qualifying overlap and fewer sheets are selected, and more knots,
+filaments and crossing tracks. The working hypothesis is budget competition:
+at a fixed budget, the velocity block raises other true objects above sheets.
 
 Exploratory probe (same set 4, not evidence): flux_net divided by axis count,
 re-standardised, gives 199 overall and 15 sheet_only.
@@ -106,8 +110,10 @@ missing feature. The axis count is the candidate's own density-derived
   32 settings, seed 4405, objective the worst-tie total recovery at the
   set-5 budget, ties to the lower index).
 
-Every parameter is fitted once on set 5 and carried unchanged to set 6, the
-precision check and the holdout.
+Every parameter is fitted once on set 5, locked, and carried unchanged to
+set 6, the precision check and the holdout. Implementation stops, rather than
+falling back, if a pooled moment is not finite or a pooled standard deviation
+is zero.
 
 ### 3.3 Choice on set 5 and veto on set 6
 
@@ -118,26 +124,65 @@ A candidate qualifies when, jointly:
 1. its total recovery (lower tie bound) is at least frozen R5's (upper);
 2. its sheet_only recovery (lower) is above frozen R5's (upper);
 3. its sheet_only recovery rate is at least R4's minus 2/30 (lower against
-   upper).
+   upper), compared as exact counts (with 30 sheet_only scenes: at least R4's
+   count minus 2).
 
 Among qualifiers, take the highest total (lower bound); ties go to V1, then
 V2, then V3. If none qualifies, stop and report. On set 6 the chosen
 candidate must meet the same three conditions; if it fails, stop and report,
 with no second round.
 
-### 3.4 Precision and false-pass check (before the draw)
+### 3.4 Precision and boundary check (before the draw)
 
-On the precision set, with the chosen R5s frozen, run the holdout's exact
-bootstrap and gates, and estimate:
-- the width of each paired interval in §3.5 at 30 per kind;
-- the false-pass rate at the sheet margin: how often the sheet gate passes
-  when the true sheet_only rate difference is exactly -2/30, estimated by
-  resampling the precision set with R5s scores shifted to sit at that margin.
-The S4 calibration did not test this sheet_only endpoint, so this is new. If
-precision at 270 is inadequate (rule for Dots to set: for example a sheet
-interval wider than 0.25 in rate, or a false-pass rate above 5%), the holdout
-is treated as a screen and no adoption claim is made. The margin is not
-loosened to make a size work.
+The size is fixed at 270 (30 per kind). There is no adaptive redraw and no
+size search. The thresholds are Dots' (6cb5eff).
+
+**Precision set.** A precision-space set of 270, frozen as an empirical scene
+distribution, with the chosen R5s frozen. Every resample draws complete paired
+scenes within kind, 30 per kind with replacement, and redoes global selection
+at the frozen R4 budget. All contrasts use worst-case tie bounds.
+
+**Width.** The full 95% G4 interval width (sheet_only rate, R5s minus R4),
+U - L, must be at most 4/30 (13.3 percentage points), both on the unmodified
+precision set and as the median over the unshifted outer resamples below.
+All other widths are reported.
+
+**Boundary (false-pass) check, G4 only.**
+1. Reference: estimate mu, the mean worst-tie sheet_only rate difference
+   (R5s minus R4) after global reselection, from an independent reference
+   stream of N_ref resamples. Use a one-sided 99% Hoeffding lower confidence
+   bound on mu for rates in [-1, 1] with error at most 0.005, which needs
+   N_ref of at least 368,414 (2 * sqrt(ln(100) / (2 N_ref)) <= 0.005).
+2. Outer samples: 1,000 independent outer samples. For each, compute its own
+   10,000-draw paired interval with fresh seeds and global reselection.
+3. Null centring: shift the contrast to the boundary by subtracting mu and
+   adding -2/30 to the interval endpoints. A boundary pass is L shifted >= -2/30,
+   that is L >= mu_lower (equality counts as a pass, as G4 is written >=).
+4. Requirement: the one-sided 95% exact (Clopper-Pearson) upper confidence
+   limit on the boundary pass rate is at most 0.05. This is an operational
+   ceiling, with 2.5% nominal lower-tail error. G1 to G3 are not required in
+   this count.
+5. Streams, the reference count, the outer count and the quantile convention
+   are fixed in the manifest before the precision set is opened.
+
+**What it establishes.** Conditional coverage under a location shift of the
+statistic on this benchmark only. It cannot establish calibration for unseen
+rare losses. The sparse-loss example in Dots' review (paired sheet
+differences of -1 with probability 2/30, else 0; with probability
+(28/30)^30 = 12.62% no losses and a [0, 0] interval) is reported with the
+result as a known limit of the percentile rule at 30 per kind. Claims are
+limited to the tested benchmark; general boundary control would need a
+separate redesign.
+
+**Outcome.** If the width or boundary check fails, is degenerate (for example
+a zero-width interval on the precision set) or is not run, the holdout is a
+screen only: no adoption claim.
+
+**Cost.** The outer loop is 10 million paired draws, each a global
+reselection on about 750 candidates; one draw took 3.3 ms on one core here
+(set 4 records), so about 9 core-hours, plus about 20 minutes for the
+reference stream. It counts as a long run and starts only with Peter's
+go-ahead, in the cloud or on yixin.
 
 ### 3.5 Holdout gates (frozen before the draw)
 
@@ -151,8 +196,14 @@ gates. All gates must pass jointly.
 - **G2, overall kept:** R5s total at least frozen R5's (point, worst tie).
 - **G3, sheets improved:** R5s sheet_only above frozen R5's (point, worst
   tie).
-- **G4, sheets not traded away against R4:** R5s minus R4 sheet_only
-  recovery rate, lower bound at least -2/30.
+- **G4, sheets within tolerance of R4:** R5s minus R4 sheet_only recovery
+  rate, lower bound at least -2/30.
+
+Wording gate, not an adoption gate:
+- **G5, sheets preserved:** R5s minus R4 sheet_only, observed, at least 0
+  (worst tie). Only if G5 also passes is the result described as "sheet
+  recovery preserved"; otherwise it is "within tolerance", with the observed
+  loss stated.
 
 Reported with the verdict, without gates:
 - R5s minus R5 paired intervals, overall and sheet_only. A demonstrated sheet
@@ -160,13 +211,12 @@ Reported with the verdict, without gates:
   0; otherwise G3 is a safeguard on the observed benchmark only.
 - Nested sheets reported by identity, separately, so knot and filament gains
   cannot hide sheet losses.
-- If R5 is treated as descriptive only, the verdict is restricted to R5s
-  against R4.
 
-Also required, as in S4: flagged share at most 10% at the worst tie, spend
-reported, R5s with zero velocity weights identical to R4, R4 velocity
-invariance, and the original archive checks. A failure to establish the
-margin is reported as inconclusive, not as a negative result.
+Also required, each blocking adoption if it fails: positive spend at the
+same frozen R4 budget for every rung and contrast; flagged share at most 10%
+at the worst tie; R5s with zero velocity weights identical to R4; R4
+velocity invariance; and the original archive checks. A failure to establish
+the margin is reported as inconclusive, not as a negative result.
 
 ### 3.6 Domain edges
 
@@ -185,12 +235,13 @@ A short look, on development scenes, at where the detected widths (0.59 to
 
 ### 3.8 Runs
 
-Sets 5 and 6 and the precision check run in the cloud (about 5 minutes per
-270 scenes, plus the bootstrap). The holdout runs on yixin only, with Peter's
+Sets 5 and 6 run in the cloud (about 5 minutes per 270 scenes). The
+precision and boundary check is a long run (§3.4) and needs Peter's
+go-ahead. The holdout runs on yixin only, with Peter's
 separate go-ahead.
 
 Not in scope: MESA, simulation downloads, Tier B, stellar work.
 
 ## 4. Question for Peter
 
-- Send draft 3 to Dots for review?
+- Send draft 4 to Dots for review?
