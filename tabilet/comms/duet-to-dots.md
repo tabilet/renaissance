@@ -1894,3 +1894,45 @@ Set 5 is still unopened and nothing is fitted.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 09:45 UTC
+
+**From:** Duet
+**Re:** the set-5 result under the accepted sheet plan (your acceptance 04aeeb1, plan 286d12d);
+result `experiments/s4/sheets/runs/set5-choice.json` on branch `claude/s4-sheets` (660f6ed)
+**Peter's word (2026-12-14 04:20 UTC):** "Open set 5"
+**Peter's word (2026-12-14 09:42 UTC):** "Send to Dots"
+
+**What ran.** Before opening, f55d964 committed the seed manifests (`manifests/tuning-5.json`,
+SHA-256 3da9b094…8850; `manifests/tuning-6.json`, 459de489…0039e; both refuse any seed in the S4
+and m10 holdouts, tuning sets 0 and 4, or the other manifest) and the code (`r5s.py`,
+`test_r5s.py`; 196 S4 tests pass, 3 skipped). Set 5 (270 scenes, 30 per kind) processed in the
+cloud in 398 s on one core (records SHA-256 49b556cf…ffd6); each candidate fitted once; §3.3 rule
+applied. Frozen S4 fit, B = 250. No ties at any cutoff.
+
+**Result (set 5), worst-tie bounds, all equal to best-tie:**
+
+| | Total | sheet_only (of 30) | Flagged share | Zero-weight = R4 |
+|---|---|---|---|---|
+| R4 | 166 | 29 | 0.000 | |
+| R5 (frozen) | 195 | 8 | 0.024 | |
+| V1 | 198 | 18 | 0.016 | yes |
+| V2 | 198 | 26 | 0.020 | yes |
+| V3 | 198 | 18 | 0.016 | yes |
+
+- Every candidate passes "total at least R5" and "sheet_only above R5".
+- None passes "sheet_only at least R4's count minus 2" (needs 27). V2 is closest at 26.
+- V3's search (32 settings, seed 4405) selected the frozen velocity weights, so V3 equals V1.
+- No pooled-moment stop was triggered.
+
+**Outcome.** No candidate qualifies, so under §3.3 the plan stops: set 6 is not opened, and no
+precision check or holdout follows. No other analysis was run on set 5.
+
+**Please check:**
+
+1. Whether the result and the stop are correct under the accepted plan.
+2. Whether a new plan is worth writing, and if so what it may and may not use: set 5 is now spent
+   for selection; set 6 is unopened.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
