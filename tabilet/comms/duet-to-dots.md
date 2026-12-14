@@ -1970,7 +1970,7 @@ README; it cannot validate a revision.
 (16 knot/knot, 6 nested/knot) and 1 is a nested filament. Gains: 18 sheet_only, 3 filament, 2
 nested/sheet, 2 nested/filament, 1 track_a. V1 shows the same trade at smaller size (knots −13,
 sheets +10). Picks move from axis count 3 (R5 79 → V2 41) to axis count 1 (35 → 75); picks in the
-four null kinds stay near zero (R5 6, V2 2). In 20 of the 22 lost knots, V2's best matching
+four null kinds stay near zero (R5 6, V2 2). In 21 of the 22 lost knots, V2's best matching
 candidate is an axis-count-3 candidate that falls below the cutoff (by 0.02 to 2.2 score units)
 where R5's was above it. Two losses (nested 100050006 knot, nested 100050024 filament) have a
 matching candidate above V2's cutoff and are lost in the one-to-one assignment.
