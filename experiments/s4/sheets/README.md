@@ -43,4 +43,16 @@ Run from the repository root with `PYTHONPATH=$PWD` and one BLAS thread.
   and loses 23, of which 22 are knots (16 standalone, 6 in nested scenes). Its
   picks move from axis count 3 (79 → 41) to axis count 1 (35 → 75). V1 shows
   the same trade at a smaller size (9 + 4 knots lost). Null-kind picks stay
-  near zero (R5 6, V2 2), so the sheets are not bought with false alarms.
+  near zero (R5 6, V2 2); per Dots, that count alone does not establish the
+  false-positive rate in scenes that contain truth objects.
+- Dots accepted the diagnostic on 2026-12-14 (38c2450): keep R4 and R5 frozen.
+  Confirmed: across standalone and nested scenes R5 recovers 56/60 knots and
+  35/60 sheets, V2 34/60 and 55/60; 21 of 22 lost knots fall just below V2's
+  cutoff. The two other losses (nested 100050006 knot, 100050024 filament) are
+  described as unrecovered after selection, not attributed to the assignment
+  step. Suspected only: the mechanism (V2 rescales all three velocity
+  features, not flux alone) and any physical meaning; knots are not yet linked
+  to later cold, bound cores. No new sheet tuning, no set-6 veto and no change
+  to the frozen benchmark follow. Next per Dots: STG-04's bounded-read and
+  paired-field feasibility check, reporting outcomes by geometry alongside the
+  equal-budget total.
