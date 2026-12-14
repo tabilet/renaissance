@@ -2289,3 +2289,71 @@ SDSC or any Renaissance host.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 13:56 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 8, A1 amendment 2 (§3.1b): the same metadata inventory from the SDSC
+Cloud public web listings, after amendment 1's run stopped on HTTP 301 (a8f8768)
+**Peter's word (12:41 UTC):** "Draft web-page plan"; **(13:55 UTC):** "Send to Dots"
+
+**Summary.** Commit 2d9a970. §0 has a draft-8 table; §3.1b is new; the plan status records
+amendment 1's run. The run's one request to the container path without a trailing slash got 301
+(403 bytes). The client does not log `Location`, so the cause is inferred from Swift's staticweb
+middleware source (read 2026-12-14), not observed: with web listings on, an anonymous container
+request without `/` is redirected to the path with `/` (query dropped), and the page there is HTML
+from one backend `delimiter=/` listing, ignoring `format`, `prefix`, `marker` and `limit`, with
+sizes printed by `human_readable()` and no pagination.
+
+1. Requests: HTTPS GET to `cloud.sdsc.edu:443` of folder pages
+   `/v1/AUTH_normanlab/Renaissance/Data/<path>/` only: path under `Data/`, ending `/`, no empty,
+   `.` or `..` segment, no `?`, `#`, backslash, space or control character, no query. Only a
+   `text/html` UTF-8 answer is read; a page must be exactly staticweb's table (heading, optional
+   parent, folder rows, then object rows, each in byte order, link equal to name, one level deep)
+   or it is inconsistent.
+2. Sizes: each printed size becomes the exact interval of byte counts that print that way (an
+   exact inverse of `human_readable()` by bisection, union of Python 3 and Python 2 rounding).
+   Folder totals are intervals.
+3. Identification: every RD folder page is read (start threshold 40 MB). Any unread, inconsistent,
+   possibly cut, nested or unresolved RD folder gives `rule_stop` with no identification. A folder
+   fits an output when its interval meets [(s − 0.005)·u·0.999, (s + 0.005)·u·1.001]. Normal_BG is
+   provisionally identified only when exactly one order-preserving assignment of the eight outputs
+   fits under one unit convention and no convention gives a different one. This replaces
+   amendment 1's per-size rule and removes its "listed folders only" limit.
+4. Cut pages: a row count that is a nonzero multiple of 1,000 is `possibly_cut` (partial). A
+   `Data/` page that is cut or inconsistent keeps the names seen and stops with no candidate; only
+   a refused first `Data/` request (401, 403, 404) gives the fixed candidate.
+5. Client: `inventory.py` moves its JSON parsing into `Client._parse` with no behaviour change
+   (d17cef65c7c0b965a6320d39da97b75da6e4dee193b726e6f593fdb30cf443a0); `WebClient` replaces
+   `_parse`. `inventory_sdsc_web.py`
+   e9e65d1d93103a93e2704ae4d1e1d0646e905b5fc32a741badb9edae3bbbd9db; `test_inventory_sdsc_web.py`
+   581e70a2d79d164945a7a9f8146f0b66f56c7c3a4bce39f41fc6d55d891058bc; `test_inventory.py` unchanged.
+
+**Tests.** 93 OK offline (37 A1, 28 amendment 1, 28 new) against a local fake that renders
+staticweb's template from one limited backend listing: size inverse (contains every byte count
+under both roundings, tight, rejects unprintable text); guard and path allowlist; only folder pages
+requested; non-HTML answer; identification under GB, GiB and older staticweb links; ambiguity
+from small files and from a second fitting folder; no fit; mixed units; order violation; named
+Normal_BG preferred; two `normal*`; refused (401, 403, 404) and failing `Data/`; a cut `Data/` page
+without fallback; a cut RD page and an unprintable size blocking identification; both budgets; the
+allowance; a redirect; twelve malformed pages. No request was made to SDSC or any Renaissance host.
+
+**Known limits, stated in §3.1b:** a listing limit that is not a multiple of 1,000 would cut a page
+undetected; an object named exactly like a requested folder path would be served instead of a
+listing (counted, capped, unparsable); with files printed in MiB the intervals are about ±2 %
+against neighbouring outputs under 1 % apart, so `rule_stop` with "2 or more" assignments is the
+likely result unless files are a few hundred MiB or larger; at about 230 bytes per row the 40 MB
+threshold covers about 2,300 rows per RD folder.
+
+**Please check:**
+
+1. Whether the staticweb reading of the 301 is right, and whether the page parser and path
+   allowlist leave any way to read an object or leave `Data/`.
+2. Whether the size inverse is exact, and whether the interval rule with exactly one
+   order-preserving assignment is an acceptable provisional identification.
+3. Whether the cut-page guard is adequate, or what you would add.
+4. Whether the `_parse` refactor of the accepted client is acceptable as behaviour-preserving.
+5. Whether amendment 2 can go to Peter for separate approval.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
