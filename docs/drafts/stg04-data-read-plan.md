@@ -16,6 +16,23 @@ commit, hashes and the 37 tests matched on yixin; the operator created the missi
 environment and fixed a launcher error before the client started (the client uses only the
 standard library). Under §2 the result is no evidence about the archive. No further run without
 Peter's go-ahead; any other host needs a reviewed amendment.
+**Host check (2026-12-14 about 11:30 UTC; public pages only; nothing downloaded).** On yixin (Peter,
+11:24 UTC) `girder.rensimlab.xyz` returns no address while `github.com` resolves, so the Girder
+host is gone, not yixin's resolver. What the public pages show:
+- The RSL Normal_BG page (rensimlab.github.io) still links every download to girder.rensimlab.xyz
+  and gives no notice of a move; 8 of 72 outputs are hosted, other outputs by request to an
+  sdsc.edu address.
+- The RSL site's GitHub README says the data is stored on SDSC Cloud and moved from there.
+- SDSC Cloud has a public object-store listing at
+  `cloud.sdsc.edu/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/`: 75 folders RD0003 to
+  RD0077, `MergerTree/`, `Ionization/`, `temp/` and analysis scripts dated 2015-04-09. Whether
+  Normal_region1 is the Normal_BG run, and what the RD folders hold, is not shown. The parent
+  listing did not render as text.
+- Georgia Tech's First Galaxies site offers "complete data from Rarepeak, Normal, and Void" through
+  a Globus collection (path `/halos_catalog/`), which needs a Globus account with an
+  institutional login. Normal_BG is not named.
+Any new host means an amended A1 (host, listing API and its pagination, identification of the
+Normal_BG run), Dots' review and Peter's approval.
 **Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34 and 10:46 UTC) "Send to Dots".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
 (0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
