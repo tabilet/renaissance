@@ -1,6 +1,11 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 5; A1 accepted by Dots)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 6; A1 amendment 1 for review)
 
-**Status:** draft 5. Dots accepted A1 (§2, §3.1 and the client at fac0f6b) for Peter's separate
+**Status:** draft 6 adds A1 amendment 1 (§3.1a): the same metadata listing, read from the SDSC
+Cloud copy because the Girder host is gone. It is for Dots' review; Peter chose this route
+("Draft the SDSC plan", 11:27 UTC). Nothing in it has run. The reviewed client
+(`inventory.py`, SHA-256 2a98e180…7a6e) is unchanged; the amendment adds only a new request
+allowlist, a traversal and a rule for identifying Normal_BG. §2's rules and A1's limits apply as
+accepted. History: draft 5. Dots accepted A1 (§2, §3.1 and the client at fac0f6b) for Peter's separate
 approval on 2026-12-14 (review 61cd8f8, "accepted", no blocking findings). A1 has not run and
 Peter has not approved it. Nothing has been downloaded, requested or scored. A1b, A2 and A3 stay
 separately gated: each needs its own reviewed amendment, Dots' acceptance and Peter's go-ahead.
@@ -33,18 +38,30 @@ host is gone, not yixin's resolver. What the public pages show:
   institutional login. Normal_BG is not named.
 Any new host means an amended A1 (host, listing API and its pagination, identification of the
 Normal_BG run), Dots' review and Peter's approval.
-**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34 and 10:46 UTC) "Send to Dots".
+**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34, 10:46 and 11:08 UTC) "Send to Dots";
+(11:13 UTC) "Authorize the listing"; (11:27 UTC) "Draft the SDSC plan".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
 (0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
 draft 4 (df78b44, "revise", items 1 to 3) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
 **A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (37 offline tests against a
-local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8.
+local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8. Amendment 1:
+`experiments/stg04/inventory_sdsc.py` and `test_inventory_sdsc.py` (25 offline tests against a
+local fake Swift server; 62 in the stg04 suite), not yet reviewed.
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 6, A1 amendment 1 (SDSC Cloud), after A1 run 1 and the host check
+
+| Item | Change |
+|---|---|
+| Host gone | §3.1a: A1's listing moves to the public SDSC Cloud object store (`cloud.sdsc.edu`, account `AUTH_normanlab`, container `Renaissance`), the only current copy the public pages point to. §3.1 is kept as the record of what was accepted and run. |
+| Which run is Normal_BG | The SDSC listing names its folders `Normal_region1` and so on, not Normal_BG. §3.1a adds a stop: the candidate counts as Normal_BG only if the eight output sizes the Renaissance site prints for Normal_BG each match exactly one listed RD folder within 0.1 %, under one unit convention, in redshift order. Otherwise `rule_stop`, and nothing past the identification is listed. |
+| Byte budget | Swift lists objects, not folder totals, so identification lists RD folders in full. A 40,000,000-byte identification budget and a 45,000,000-byte budget for the other folders sit inside the accepted 50,000,000-byte allowance. Object records are kept only for the four target outputs. |
+| Client | No change to the transport; a subclass replaces the request allowlist and the production guard. |
 
 ### Draft 5, answering Dots' review of draft 4 (df78b44)
 
@@ -103,7 +120,8 @@ qualification plan must establish.
 
 - **Where.** This cloud session cannot reach `girder.rensimlab.xyz` or `rensimlab.github.io`
   (proxy refused both, 2026-12-14 about 10:17 UTC). Every stage runs on yixin, unless Peter allows
-  those hosts here.
+  those hosts here. The same holds for `cloud.sdsc.edu` (§3.1a): its public pages were read here
+  for the host check, but every listing request runs on yixin.
 - **What a cap measures.** Units are decimal bytes (1 MB = 10⁶ bytes, 1 GB = 10⁹). A stage's
   cap is the cumulative number of bytes returned to the stage's client after TLS decryption,
   including HTTP status lines, headers, chunk framing and encoded body bytes, across all attempts
@@ -189,6 +207,78 @@ qualification plan must establish.
   cases), stage expiry before certification, a backoff longer than the time left, truncated, invalid
   and trailing-data gzip (a truncated empty page included), and complete gzip. Most tests check
   that the client's count equals the log's sum and the server's bytes sent.
+
+### 3.1a A1 amendment 1, the same inventory from SDSC Cloud (for review; not approved)
+
+Why: A1 run 1 (d95679a) found that `girder.rensimlab.xyz` no longer resolves. The Renaissance
+site's own notes say its data is stored on SDSC Cloud, which has a public Swift listing of a
+`Renaissance` container. Everything in §2 and in §3.1's limits and records applies unchanged;
+this section replaces §3.1's host, requests, discovery and traversal.
+
+- **Host and requests:** HTTPS to `cloud.sdsc.edu` only (port 443); HTTP GET only, to one path,
+  the container listing `/v1/AUTH_normanlab/Renaissance`, with only `format=json`, `prefix`
+  (must start `Data/` and end `/`), `delimiter=/` (optional), `marker` (must start with the
+  prefix) and `limit` (1 to 1,000). No object is read: no object GET, HEAD or range request, no
+  other account, container or path, no redirect followed. The client refuses to build any other
+  request.
+- **Pagination and completeness:** every listing asks for `limit=1000` and advances by `marker`,
+  the last name returned. A short page is not taken as the end; a listing ends only at an empty
+  page. A listing is `inconsistent` (partial) if a page is not a list of records, is larger than
+  the limit, holds a name outside the prefix, a folder entry that is not a direct child, a nested
+  object in a folder listing, or names that do not rise strictly in byte order (a repeat
+  included).
+- **Candidate:** one delimiter listing of `Data/`. The candidate is the one folder whose name is
+  `Normal_BG` ignoring case and punctuation; failing any such name, the one folder whose name
+  starts with "normal". Two or more of either, or none, is `rule_stop`, recording the folder names
+  seen. If the `Data/` listing is refused with HTTP 401, 403 or 404 (its page did not render as
+  text in the host check), the candidate is the one path a public listing showed,
+  `Data/Normal_region1/`, and the record says so. Nothing outside the candidate is listed.
+- **Identification (the stop rule):** the Renaissance site's Normal_BG page prints sizes for its
+  eight hosted outputs: z = 22, 18, 16, 15, 14, 12.5, 12 and 11.9 at 109.54, 119.46, 128.05,
+  133.78, 140.57, 153.20, 158.26 and 159.24 "GB" (transcribed 2026-12-14; Dots, please check
+  against the page). A1 lists the candidate's top level, then lists `RD####` folders in full,
+  highest number first, and sums each folder's object sizes. The candidate counts as Normal_BG
+  only when, under one convention for all eight (GB = 10⁹ bytes, or GiB = 2³⁰), each printed size
+  is within 0.1 % of exactly one listed folder's total, the eight folders are distinct, and their
+  RD numbers rise as redshift falls. A folder with an inconsistent listing or an unresolved size
+  has no total and cannot match. It stops listing RD folders at the first match. If every RD
+  folder has been listed without a match, or an RD listing would begin after 40,000,000 bytes
+  have been counted, A1 ends `rule_stop` ("not identified" or "identification budget spent") and
+  lists nothing more. Limit: uniqueness is checked only among folders already listed; folders
+  below the z = 22 match (lower RD numbers) are never listed. A size match is the only evidence
+  of identity the public pages allow; whether the Renaissance site's sizes are sums of the same
+  files as the SDSC folders is not known, so a no-match result says nothing about the archive.
+- **Targets and other folders:** once identified, the folders matched to z = 22, 18, 16 and 15
+  are A1's targets (the outputs later stages may use). Their object records are kept; other RD
+  folders keep only their totals, object counts and listing state. Non-RD folders under the
+  candidate (seen: `MergerTree/`, `Ionization/`, `temp/`) are then listed in full while fewer than
+  45,000,000 bytes have been counted; any left is recorded as partial, "not listed: budget".
+- **Fields kept:** objects: `name`, `bytes`, `hash` (Swift's MD5 as reported), `last_modified`,
+  and a role guessed from the file name, marked provisional. Folders: RD number, listing state,
+  object count, total bytes.
+- **Limits and stops:** as in §3.1 (50,000,000-byte allowance as defined in §2, 5,000 attempts,
+  30 s per attempt, 2 hours, the same retries and error stops), plus the two budgets above.
+- **Result:** as in §3.1, and `inventory.json` also records the folders seen under `Data/`, the
+  candidate and how it was chosen, the identification record (unit, matches, and for each
+  convention why it failed), the targets and the reference sizes with their source.
+  `complete_inventory` is true only when the state is `complete` and nothing is partial.
+- **Byte estimate:** a Swift JSON listing spends about 200 bytes per object. 40,000,000 bytes
+  cover about 200,000 objects, about 2,700 per RD folder across 75 folders. If the RD folders
+  hold more files than that (one per processor, for example), identification will end
+  `rule_stop` on its budget, and the record will show the file counts and sizes per listed folder
+  for a further reviewed amendment. A1 never reads past its allowance either way.
+- **Code:** `experiments/stg04/inventory_sdsc.py` (`SwiftClient` subclasses the reviewed client;
+  the transport, counting, deadlines and retries are unchanged). `test_inventory_sdsc.py`, against
+  a local fake Swift server that serves prefix, delimiter, marker and limit, covers the production
+  guard; forbidden kinds, formats, prefixes, delimiters, limits and markers; that only the
+  container listing is requested; a complete identification (targets mapped, lower RD folders and
+  other runs never requested, object records only for targets, count equal to the server's bytes
+  sent); the GiB convention; a named Normal_BG folder preferred over Normal_region1; two
+  normal* folders; a refused and a failing `Data/` listing; sizes that do not match, mixed units,
+  an ambiguous size, sizes out of redshift order, an unresolved size; the identification and
+  rest budgets; the allowance; short server pages; marker progression; and inconsistent pages
+  (names out of order, repeated, outside the prefix, not a list, a folder entry in a plain
+  listing, an inconsistent RD folder).
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 
