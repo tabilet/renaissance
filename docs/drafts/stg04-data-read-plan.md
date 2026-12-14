@@ -1,11 +1,12 @@
 # Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 12; A1 amendment 3 for review)
 
-**Status:** draft 12 answers Dots' review of draft 11 ("revise", pasted by Peter at 22:56 UTC):
+**Status:** draft 12 answers Dots' review of draft 11 (c7ec2c1, "revise"; pasted by Peter at 22:56 UTC):
 after a stage-wide stop such as an HTTP 404, the folder being read was recorded as having
 completed its diagnostic comparison. It is now recorded `interrupted`, with the stop's reason and
 no identification, and a folder not yet started is recorded `not_read`; `candidate_outcomes`
 reports every chosen folder's result, so a fit in one folder always appears beside the other's
-outcome. Equal shares and a single-folder proposed mapping were accepted. For Dots' review;
+outcome. A folder now stops at its first unusable RD page, so a later error there cannot cost
+the other folder. Equal shares and a single-folder proposed mapping were accepted. For Dots' review;
 nothing has run.
 **Draft 11** added A1 amendment 3 (§3.1c) after amendment 2's run stopped at the
 candidate step with two `normal*` folders. On 2026-12-14 at 22:39 UTC Peter chose to read both
@@ -130,13 +131,15 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 
 ## 0. Changes
 
-### Draft 12, answering Dots' review of draft 11 (pasted by Peter, 2026-12-14 22:56 UTC)
+### Draft 12, answering Dots' review of draft 11 (c7ec2c1, "revise"; pasted by Peter at 22:56 UTC)
 
 | Finding | Change |
 |---|---|
 | 1 · interrupted folder (confirmed blocker) | A candidate starts in state `reading` and becomes `diagnostic` only after its comparison is computed. A stage-wide stop under §2 (an HTTP error, a non-HTML page, the ceiling) part-way through records that candidate `interrupted` ("stage stopped: …"), with `identification` null, and re-raises the stop; a candidate not yet started is added as `not_read` with no bytes. An unexpected error leaves no candidate in `reading`. `diagnostic_fits` counts only `diagnostic` candidates. Tests: Dots' case (HTTP 404 on an RD page of the first folder: first `interrupted`, second `not_read` and never requested, no fits) and the mirror case (404 in the second folder: the first keeps its diagnostic fit, the second is `interrupted`). |
-| 2 · single match | Accepted on condition that the other folder's outcome is reported: each candidate now carries `outcome`, one line (a unique fit as a proposed mapping only, no fit, no unique fit with the assignment counts, `stopped`, `interrupted` or `not_read` with its reason), and the record has `candidate_outcomes` mapping every chosen folder to it, in page order. The run summary prints each candidate's outcome. Test: one folder fitting and the other not, both outcomes reported. |
-| 3 · equal shares | Accepted: 20,000,000 bytes per folder (start threshold) and the 50,000,000-byte ceiling, unchanged. |
+| Outcome line (finding 3's condition) | Each candidate now carries `outcome`, one line (a unique fit as a proposed mapping only, no fit, no unique fit with the assignment counts, `stopped`, `interrupted` or `not_read` with its reason), and the record has `candidate_outcomes` mapping every chosen folder to it, in page order. The run summary prints each candidate's outcome. Test: one folder fitting and the other not, both outcomes reported. |
+| 2 · when a folder's reading ends (confirmed) | A candidate now stops at its first unusable RD page (cut, inconsistent, nested or with an unresolved size): that page is recorded and no lower RD page of that folder is requested, since a fit is already impossible and a later HTTP error there could prevent reading the other folder. The next candidate is read straight away. Tests: a cut RD0060 in the first folder is followed directly by the second folder's page, with no lower RD page of the first requested; an RD page with object headers ends its folder there. |
+| 3 · budget and interpretation (confirmed) | Equal 20,000,000-byte start thresholds and the 50,000,000-byte ceiling are unchanged; §3.1c now says that a page already started can end past its share and that the ceiling can still interrupt either folder. A unique fit is a proposed mapping among visible rows only; the other folder's outcome is reported separately as no fit (zero assignments under both conventions, the only outcome that supports "did not fit the visible rows"), no unique fit (with the counts), `stopped`, `interrupted` or `not_read`. Both fitting are shown without preference. No identification, target choice or further read follows. |
+| Minor | The draft-11 test hash is 09849f56…5bbc4 (draft 11's §3.1c misprinted its end); hashes below are refreshed. |
 
 ### Draft 11, A1 amendment 3 (two `normal*` folders), after amendment 2's run
 
@@ -533,10 +536,12 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
 - **Reading each candidate:** as §3.1b's proposed-mapping step: the candidate's page, then every
   `RD####` page, highest number first. The 40,000,000-byte start threshold is shared equally
   (20,000,000 bytes each for two candidates): no page of a candidate starts once its share has
-  been counted since that candidate began. Each candidate ends `diagnostic` (every RD folder read,
-  with or without a fit) or `stopped`, with its reason: its page cut or inconsistent, an RD page
-  cut, inconsistent, nested or with an unresolved size, or its share spent. A stopped candidate
-  does not stop the next. A stop that §2 makes stage-wide (an HTTP error, a non-HTML answer, the
+  been counted since that candidate began; a page already started can end past the share, and
+  the 50,000,000-byte ceiling can still interrupt either folder. Each candidate ends `diagnostic`
+  (every RD folder read, with or without a fit) or `stopped`, with its reason: its page cut or
+  inconsistent, an RD page cut, inconsistent, nested or with an unresolved size (the folder stops
+  at that page, and its lower RD folders are not read; draft 12), or its share spent. A stopped
+  candidate does not stop the next. A stop that §2 makes stage-wide (an HTTP error, a non-HTML answer, the
   50,000,000-byte ceiling) still ends the stage, keeping what was read.
 - **Record:** `schema_version` 2. `candidate_paths` and `candidate_by` ("name", "normal* folders",
   "only normal* folder" or "fallback"); `candidates`, one entry per candidate with `path`,
@@ -559,10 +564,10 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   230 bytes per object row, a 20,000,000-byte share covers about 87,000 rows, about 1,150 per
   RD folder; more files than that leave a candidate `stopped` on its share with what was read.
   `RarePeak/`, `Void_region/` and `Void_region1/` are not opened.
-- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 53a483d3…1e56; draft 11 was
+- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 00511082…15b2; draft 11 was
   c4207098…3311; `choose_candidates`
   and `read_candidate` replace the single-candidate steps; `IDENT_BUDGET` 40,000,000 shared,
-  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (739d8f1f…e6e6; 44 tests; draft 11's 41 were 09849f56…c4bc). The reviewed
+  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (3362f975…bc2b; 45 tests; draft 11's 41 were 09849f56…5bbc4). The reviewed
   client `inventory.py` is unchanged (9e2303c6…e23b). New tests: the run's own layout
   (`Normal_region/`, `Normal_region1/`, `RarePeak/`, `Void_region/`) with both candidates read,
   only one fitting, and no request outside the two; both fitting (both listed, a note, neither
@@ -571,7 +576,8 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   `stopped` on their share, each having read some pages). The earlier tests now check the
   single candidate's entry; a cut or over-limit candidate page stops that candidate, not the
   stage. Draft 12 adds: an HTTP 404 in the first folder (`interrupted`, second `not_read`, no
-  fits), an HTTP 404 in the second (first keeps its fit), and each folder's outcome reported.
+  fits), an HTTP 404 in the second (first keeps its fit), each folder's outcome reported, and a
+  cut RD page ending its folder at once, with the second folder's page requested next.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 

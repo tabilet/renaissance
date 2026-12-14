@@ -39,7 +39,8 @@ Steps:
     equally: a candidate starts no page once its own pages have counted 40,000,000 / n bytes
     (n candidates). Each folder's total is an interval [sum of lower bounds, sum of upper bounds].
     A cut or inconsistent page, an unresolved size or a spent share stops that candidate only
-    (state "stopped" with its reason); the next candidate is still read.
+    (state "stopped" with its reason) at once, without reading its lower RD folders (draft 12);
+    the next candidate is still read. A page already started can end past the share.
  3. Propose an identification for each candidate (diagnostic only, below). A folder fits a hosted output when its interval meets that output's printed size,
     widened by the print rounding (0.005) and 0.1 %, under one unit convention (GB or GiB) for all
     eight. A candidate has a unique fit only when exactly one assignment of the eight hosted
@@ -434,8 +435,9 @@ def read_candidate(client, inv, cand, share):
             if not ok:
                 inv["partial"].append(dict(where=d, listing="rd_folder",
                                            note=note or "object size unresolved or nested folder"))
-        if any(f["bytes_min"] is None for f in c["folders"].values()):
-            raise _CandidateStop("an RD folder has no total, so no identification can be proposed")
+                # a fit is already impossible; stop here so no later page can cost the other folder
+                raise _CandidateStop(f"an RD folder has no total ({d}, {st}), so no identification can be "
+                                     "proposed; lower RD folders not read")
         ident = identify(c["folders"])
         # visible rows only: a unique fit is a proposed mapping for review, never an identification
         m = ident["match"]

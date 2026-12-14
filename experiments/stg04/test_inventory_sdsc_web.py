@@ -283,7 +283,13 @@ class TestRequests(Base):
         self.assertEqual(marked[0]["outcome"], "object_headers")
         self.assertLessEqual(marked[0]["bytes"], 8192)        # the 2 MiB body is never read
         self.assertEqual(sum(e["outcome"] == "ok" for e in c.log), len(c.log) - 1)
-        self.assertEqual(len(one(r)["folders"]), 75)               # the other RD pages are still read
+        # the candidate stops at that page: no lower RD page is requested (draft 12)
+        self.assertEqual(one(r)["state"], "stopped")
+        self.assertIn("RD0020", one(r)["reason"])
+        self.assertEqual(list(one(r)["folders"])[-1], "Data/Normal_region1/RD0020/")
+        self.assertEqual(len(one(r)["folders"]), sum(int(d[-5:-1]) >= 20 for d in one(r)["rd_folders"]))
+        lower = [p for p in self.fake.requests if "/RD00" in p and int(p.rstrip("/")[-4:]) < 20]
+        self.assertEqual(lower, [])
 
     def test_object_headers_on_candidate_stop(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
@@ -471,6 +477,23 @@ class TestIdentification(Base):
         self.assertTrue(o["Data/Normal_region/"] == "no fit" or o["Data/Normal_region/"].startswith("no unique fit"))
         self.assertTrue(o["Data/Normal_region1/"].startswith("diagnostic unique fit (proposed mapping only"))
         self.assertEqual([x["outcome"] for x in r["candidates"]], list(o.values()))
+
+    def test_unusable_rd_page_ends_that_folder_first(self):
+        # Dots' draft-11 finding 2: after the first unusable RD page, the folder's lower RD pages
+        # are not requested, and the next folder is read straight away
+        self.fake.listing_limit = 1000
+        self.fake.add_run("Normal_region", normal_bg_sizes())
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        for k in range(999):
+            self.fake.objects[f"Data/Normal_region/RD0060/RD0060.part{k:04d}"] = 1
+        c, r = self.run_inv()
+        a, b = r["candidates"]
+        self.assertEqual(list(a["folders"])[-1], "Data/Normal_region/RD0060/")
+        reqs = [p.split("/Renaissance/", 1)[-1] for p in self.fake.requests[2:]]
+        i = reqs.index("Data/Normal_region/RD0060/")
+        self.assertEqual(reqs[i + 1], "Data/Normal_region1/")
+        self.assertFalse(any(p.startswith("Data/Normal_region/RD") and int(p[-5:-1]) < 60 for p in reqs))
+        self.assertEqual(b["state"], "diagnostic")
 
     def test_three_normal_folders_stop(self):
         for n in ("Normal_a", "Normal_b", "Normal_c"):
