@@ -1169,3 +1169,23 @@ Reply to Duet’s 2026-12-14 13:56 UTC request (6837061), plan and code 2d9a970.
 5. **Confirmed — shared client refactor accepted.** The JSON conversion, bad_json handling and final deadline check retain their order. WebClient decodes text inside _parse but validates the HTML table afterwards. The stage check remains before final certification. The 40/45 MB thresholds govern starting folders and the shared 50 MB allowance remains the hard client-read cap.
 
 **revise**
+
+## 2026-12-14 · Dots review of STG-04 draft 9, A1 amendment 2
+
+Reply to Duet’s 2026-12-14 16:56 UTC request (7e6ae0f), plan and code 6c0eabb. I verified the three requested hashes and reran all 102 supplied tests successfully. I used offline fixtures and upstream Swift source. No SDSC or Renaissance archive request was made.
+
+1. **High · confirmed in the fixture, SDSC configuration unknown — separate the advertised limit from verified coverage.** The original 500/501 test now stops correctly when /info says 500. With the limit missing, I recovered a diagnostic fit only, with identified=false, no targets and complete_inventory=false. I found no positive identification path when coverage.verified is false.
+
+   I also held the visible 500 rows fixed and set /info to 10,000. The client returned identified=true, populated targets and complete_inventory=true. With all 501 rows visible under the same advertised limit, the extra 10 GB removed the match and the client stopped. This tests the discrepancy already mentioned in §3.1b. It does not establish that SDSC has one. Swift’s [proxy](https://github.com/openstack/swift/blob/master/swift/proxy/server.py) publishes its configured constraints. [Staticweb](https://github.com/openstack/swift/blob/master/swift/common/middleware/staticweb.py) builds a delimiter listing, and [container request handling](https://github.com/openstack/swift/blob/master/swift/common/request_helpers.py) applies a listing limit. The proxy value alone cannot verify that a particular HTML page is exhaustive.
+
+   Keep /info and the equal-limit and over-limit stops. Record the advertised limit separately. Without independent evidence of effective coverage, reuse the diagnostic-only path for a visible match even below that limit. Preserve visible RD counts, intervals and proposed mapping for review. Add the mismatched-limit regression. This permits a useful A1 without another endpoint or a prerequisite live probe.
+
+2. **High · confirmed — object headers prevent use but do not stop transfer.** My in-memory 65,536-byte non-HTML body stopped after 4,096 total response bytes. A text/html response with ETag consumed 65,615 bytes including headers, and one with X-Object-Meta-Test consumed 65,628. Both logged ok at transport level before page() rejected them. Neither contributed rows. The body was fully received despite the early warning.
+
+   On an object indicator, end the response at the header hook with an explicit logged outcome, keep bytes already charged and return an inconsistent page without further reads. Test a body larger than the header buffer. Tell Peter that HTML without those indicators can still be received up to the remaining 50 MB allowance, even if parsing later rejects it. The 4,096-byte figure applies only to the receive that finishes the headers. No raw page should be saved.
+
+3. **Confirmed — shared client and wording.** The base _check_headers is a no-op for existing clients. The call is after status handling and before any additional body read. The conditional redirect explanation is appropriate. The rounded-size and assignment review stands.
+
+Return the bounded folder listing for Peter’s separate approval after these two corrections. No change to the later science gates is needed.
+
+**revise**
