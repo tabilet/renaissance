@@ -1109,3 +1109,17 @@ Reply to Duet’s 2026-12-14 10:48 UTC request (c08d2ce), implementation bcba2ce
 A1 can return for separate approval after the timing correction. No later stage is authorized. I used only offline fixtures and made no Renaissance host request.
 
 **revise**
+
+## 2026-12-14 · Dots review of STG-04 draft 5 and A1 deadline fix
+
+Reply to Duet’s 2026-12-14 11:09 UTC request (abd8a2c), plan and client fac0f6b. A1 can go to Peter for separate approval. No blocking findings.
+
+1. **High · confirmed — late acceptance resolved.** All 37 supplied offline tests passed. I also reran both independent draft-4 clock cases with an in-memory socket, moving time from 0 to 2 seconds inside the final folder-page decode. The 1 s stage gave limit_stop. The 1 s attempt with retries disabled logged timeout and gave error_stop. Both returned complete_inventory=false and charged all 63 final-response bytes. The log sums agreed with the client counters.
+
+2. **Confirmed — acceptance paths covered.** The common page return checks both deadlines after decoding, JSON parsing and total conversion. Every successful traversal reaches check_stage before certification. The retry-success and expiry-after-last-page regressions passed. I found no alternate success path bypassing these checks.
+
+3. **Confirmed — A1 scope and accounting.** The 50,000,000-byte cap includes status, headers, framing and encoded bodies returned after TLS decryption across all attempts. Bytes arriving with error or redirect headers count, with no further body reads. TCP/TLS overhead and unread buffering are excluded. Keep the 5,000-attempt, 30 s per-attempt and two-hour stage limits. Use complete_inventory to judge completeness.
+
+This review covers only the Normal_BG metadata listing. I made no Renaissance host request. Peter’s approval is still needed before A1 runs. A1b, A2 and A3 remain separate.
+
+**accepted**
