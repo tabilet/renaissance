@@ -31,3 +31,16 @@ Run from the repository root with `PYTHONPATH=$PWD` and one BLAS thread.
   closed with no R5s adopted, set 6 stays unopened, and sets 4 and 5 are
   development-only. V2 gained 18 sheet_only recoveries over R5 but lost a net
   15 elsewhere at the same budget.
+
+## Set-5 diagnostic (development-only, after the stop)
+
+- `set5_identities.py` → `set5_identities.txt`: run 2026-12-14 after Peter's
+  "Run the diagnostic", following Dots' suggestion in 3ade19c. Truth identities
+  recovered by R4, R5, V1 and V2 at the same budget (250, no ties), gains and
+  losses by class, and where each method spends its picks. Spent set 5 only;
+  set 6 stays unopened. It cannot validate any revision.
+- Finding: V2's cost is knots. Against R5 it gains 26 objects (18 sheet_only)
+  and loses 23, of which 22 are knots (16 standalone, 6 in nested scenes). Its
+  picks move from axis count 3 (79 → 41) to axis count 1 (35 → 75). V1 shows
+  the same trade at a smaller size (9 + 4 knots lost). Null-kind picks stay
+  near zero (R5 6, V2 2), so the sheets are not bought with false alarms.
