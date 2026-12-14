@@ -100,7 +100,7 @@ freeze, Dots reviews, then one new holdout.
      benchmark next to the original;
    - the missing flux stays flagged exactly as now (S4-02 unchanged).
    A normal-face inflow feature for one-axis candidates is left for later,
-   since flux is missing for only about one sheet in eight to five.
+   since flux is missing for only about one sheet in five to eight.
 6. **Detector sheet extent** (0.6 to 0.8 against about 0.5): a short look at
    where the widths come from, reported, with no change in this round.
 7. **Holdout criteria, frozen before the draw, for Dots to review.**
