@@ -8,6 +8,14 @@ separately gated: each needs its own reviewed amendment, Dots' acceptance and Pe
 after TLS decryption (status, headers, framing and encoded bodies, all attempts; no further body
 reads after an error or redirect is recognized); at most 5,000 attempts; 30 s per attempt; 2 h for
 the stage; `complete_inventory` judges completeness.
+**A1 run 1 (Peter's approval 11:13 UTC; run on yixin 11:18:39 to 11:19:05 UTC; record d95679a,
+`experiments/stg04/a1-result/`):** `error_stop`. All three attempts at the first collection
+listing failed name resolution for girder.rensimlab.xyz (`connection:gaierror`, retries after 5 s
+and 20 s); 0 bytes read; nothing listed; `complete_inventory` false; `SHA256SUMS` verifies. Pinned
+commit, hashes and the 37 tests matched on yixin; the operator created the missing Python
+environment and fixed a launcher error before the client started (the client uses only the
+standard library). Under §2 the result is no evidence about the archive. No further run without
+Peter's go-ahead; any other host needs a reviewed amendment.
 **Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34 and 10:46 UTC) "Send to Dots".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
 (0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
