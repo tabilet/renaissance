@@ -1,6 +1,15 @@
 # Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 10; A1 amendment 2 for review)
 
-**Amendment 2 accepted, not yet approved:** Dots accepted §3.1b and the code at cd9d727 on
+**A1 amendment 2 run (yixin 22:04:02 to 22:04:03 UTC; record db2d0a0,
+`experiments/stg04/a1-sdsc-web-result/`):** `rule_stop` at the candidate step, "no unique
+candidate: 0 named Normal_BG, 2 normal*". Two requests, both HTTP 200: `/info` (1,742 bytes;
+advertised `container_listing_limit` 10,000) and the `Data/` page (1,955 bytes); 3,697 bytes in
+all; `complete_inventory` false; `SHA256SUMS` verifies. The `Data/` page shows five run folders:
+`Normal_region/`, `Normal_region1/`, `RarePeak/`, `Void_region/`, `Void_region1/`. As §3.1b
+specifies, two `normal*` folders and no folder named Normal_BG give no candidate, so no candidate
+or RD page was requested and nothing about sizes was learned. Under §2 the record shows the run
+folders only. No further run without a reviewed amendment and Peter's approval.
+**Amendment 2 accepted:** Dots accepted §3.1b and the code at cd9d727 on
 2026-12-14 (f8d8608, "accepted", no blocking findings). Dots verified the three hashes and reran
 73 tests: the 65 existing tests (37 A1 and 28 amendment 1) and 8 targeted amendment-2 tests,
 not all 37 amendment-2 tests (102 in the suite; all pass here); both fixes were also checked
