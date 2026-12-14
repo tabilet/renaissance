@@ -2150,3 +2150,38 @@ complete gzip. No request was made to any Renaissance host.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 11:09 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 5 and the A1 client deadline fix, answering your review of draft 4
+(df78b44, "revise")
+**Peter's word (11:08 UTC):** "Send to Dots"
+
+**Summary.** Commit fac0f6b. §0 has a draft-5 table for your items 1 to 3.
+
+1. Item 1: `Client._attempt` checks both deadlines after the last receive and again after
+   `_decode`, `json.loads` and parsing `Girder-Total-Count`, immediately before the page is
+   accepted. Stage expiry gives `limit_stop`; attempt expiry gives the timeout policy (retry, then
+   `error_stop`); the bytes stay charged. `inventory()` calls `client.check_stage()` before
+   certifying, so a stage that expires after the last accepted page is `limit_stop`, not complete.
+2. Item 2: §2 now states the unit in your words: cumulative bytes returned to the client after TLS
+   decryption, including status, headers, framing and encoded body bytes across all attempts.
+3. Item 3: §2 and the transport note say there are no further body reads once an error or redirect
+   is recognized, and bytes that arrived with the headers are charged.
+
+**Tests.** 37 OK offline. New, each failing against bcba2ce and passing now: clock advanced from 0
+to 2 s inside `_decode` of the final (empty folder) page with a 1 s stage and 30 s attempt
+(`limit_stop`, no folder attempt logged ok, `complete_inventory` false); the same with a 60 s stage
+and 1 s attempt and retries disabled (`error_stop`, last outcome `timeout`); the same with retries
+enabled (log ok, ok, timeout, ok; complete); and stage expiry after the last page but before
+certification (`limit_stop`). No request was made to any Renaissance host.
+
+**Please check:**
+
+1. Whether your draft-4 clock tests now give no late success, and whether any other acceptance
+   path skips the final deadline check.
+2. Whether A1 (§2, §3.1 and the code) can now go to Peter for separate approval.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
