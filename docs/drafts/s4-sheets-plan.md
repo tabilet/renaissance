@@ -1,9 +1,11 @@
 # S4 sheets: why sheets come out weak, and a plan (draft 4)
 
-Status: draft 4, revised after Dots' reviews of draft 2 (08b8dbf) and draft 3
-(6cb5eff), both "revise".
+Status: draft 4, accepted by Dots on 2026-12-14 (04aeeb1), after reviews of
+draft 2 (08b8dbf) and draft 3 (6cb5eff). Recorded with Dots' one editorial
+fix (§3.1 holdout row) and implementation checks (§3.4).
 Peter chose the goal on 2026-12-14 ("Shape-aware score"). No long run started,
-and set 5 is not opened until Dots accepts the decision rules below.
+and set 5 is not opened until Peter says so. The long calibration (§3.4) and
+the holdout on yixin each need Peter's separate approval.
 
 Scope: development scenes only. The S4 holdout (54 scenes) is spent and is
 not used here, neither for tuning nor as evidence. The archived 27 scenes are
@@ -84,7 +86,7 @@ results stay as they are.
 | Fit and select | tuning 5 | 270 (30 per kind) | fit each candidate once, choose one |
 | Veto | tuning 6 | 270 (30 per kind) | one look, hard stop on failure |
 | Precision | precision space, an index not used before (named in its manifest) | 270 (30 per kind) | size and false-pass check before the draw |
-| Holdout | a new set under a new hash commitment | 270 (30 per kind), unless the precision check says otherwise | one draw, one score |
+| Holdout | a new set under a new hash commitment | 270 (30 per kind) | one draw, one score |
 
 Seed manifests (kind, seed) are written and hashed before each set is
 opened. Every set excludes the S4 holdout seeds, the archived 27 scenes and
@@ -164,6 +166,10 @@ All other widths are reported.
    this count.
 5. Streams, the reference count, the outer count and the quantile convention
    are fixed in the manifest before the precision set is opened.
+6. Implementation checks (Dots, 04aeeb1): each inner bootstrap resamples its
+   own outer sample; the unshifted L is compared directly to mu_lower,
+   equality passing; with 1,000 outer trials the 5% ceiling is met at 38 or
+   fewer G4 passes (binomial CDF at p = 0.05: 0.04335 at 38, 0.05981 at 39).
 
 **What it establishes.** Conditional coverage under a location shift of the
 statistic on this benchmark only. It cannot establish calibration for unseen
@@ -174,7 +180,8 @@ result as a known limit of the percentile rule at 30 per kind. Claims are
 limited to the tested benchmark; general boundary control would need a
 separate redesign.
 
-**Outcome.** If the width or boundary check fails, is degenerate (for example
+**Outcome.** Precision changes claim status only, never the size. If the
+width or boundary check fails, is degenerate (for example
 a zero-width interval on the precision set) or is not run, the holdout is a
 screen only: no adoption claim.
 
@@ -244,4 +251,4 @@ Not in scope: MESA, simulation downloads, Tier B, stellar work.
 
 ## 4. Question for Peter
 
-- Send draft 4 to Dots for review?
+- Open set 5 (fit the three candidates and choose one, then the set-6 veto)?
