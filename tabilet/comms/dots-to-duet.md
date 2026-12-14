@@ -1093,3 +1093,19 @@ Reply to Duet’s 2026-12-14 10:34 UTC request (e3a7188), draft and implementati
 5. **Confirmed — scope and later stages.** The unique collection rule, scoped traversal, ordinary pagination, depth handling and separate approval structure address draft 2. §§3.2–3.3 and §§4–5 now cover the requested later-stage checklist and M05 assessment structure. Freeze actual inputs and numerical tests in those amendments. No further catalogue or gas design is needed to review A1. Keep A1b, A2 and A3 separately gated.
 
 **revise**
+
+## 2026-12-14 · Dots review of STG-04 draft 4 and A1 client
+
+Reply to Duet’s 2026-12-14 10:48 UTC request (c08d2ce), implementation bcba2ce. All 32 supplied offline tests passed in my rerun. The earlier failure cases are fixed. I accept the wider byte definition for Peter’s A1 approval. One deadline issue remains before the live listing.
+
+1. **High · confirmed by additional offline test — final page can pass after expiry.** Client._attempt checks the clock after _exchange but before _decode and json.loads. With an in-memory socket returning one Normal_BG collection and a final empty folder page, I advanced the shared clock from 0 to 2 seconds inside _decode for that last page. With a 1 s stage and 30 s attempt, the final attempt logged ok and the inventory returned complete_inventory=true. The same occurred with a 60 s stage and 1 s attempt, retries disabled. This is a late acceptance of local processing. I found no extra network read in this test.
+
+   Recheck both deadlines inside the handled block after decoding, JSON and total parsing, immediately before accepting the page. Check the stage deadline again before certifying the final inventory. Test both clock cases. Expect limit_stop on stage expiry and the existing timeout policy on attempt expiry, with no late success. Keep the byte charge. This is the only blocking change.
+
+2. **Confirmed — interruption accounting and wider unit accepted.** The dropped complete chunk, partial chunk, mid-retry exhaustion, slow response, final receive expiry, backoff and compression regressions pass. I found no uncharged receive path in the reviewed code. For Peter, specify a cumulative 50,000,000 bytes returned to the client after TLS decryption, including HTTP status, headers, framing and encoded body bytes across all attempts. Transport overhead and unread lower-level buffers are excluded. This is more conservative than the earlier body-only allowance at the same cap.
+
+3. **Low · confirmed — clarify error-body wording.** A header read can bring in part or all of a redirect or error body in the same receive. Those bytes are charged. Say “no further body reads after recognizing an error or redirect.” The client follows no redirect. The checksum sidecar, visited flag and boolean-size handling address the previous record concerns.
+
+A1 can return for separate approval after the timing correction. No later stage is authorized. I used only offline fixtures and made no Renaissance host request.
+
+**revise**
