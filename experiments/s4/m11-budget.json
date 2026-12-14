@@ -1,0 +1,518 @@
+{
+  "scope": "Revised M11 budget comparison (S4-04) on the archived case records.",
+  "ranking": "early fields only; outcomes joined after selection; no secondary tie key",
+  "ties": "bounds and the exact hypergeometric distribution under a uniform choice of tied cases; no single rank is reported when a tie crosses the cutoff",
+  "nominal": {
+    "fixed_thresholds": {
+      "nested": {
+        "selected": 9,
+        "qualified_cores": 3
+      },
+      "spherical": {
+        "selected": 24,
+        "qualified_cores": 8
+      },
+      "overlap_qualified_cores": {
+        "both": 2,
+        "nested_only": 1,
+        "spherical_only": 6,
+        "union": 9
+      },
+      "qualified_cores_in_support": 12
+    },
+    "equal_budget": {
+      "budget": 24,
+      "budget_origin": "spherical M/M_J >= 1 selection count",
+      "methods": {
+        "nested": {
+          "selected_fixed": 9,
+          "tied_at_cutoff": 27,
+          "free_slots": 15,
+          "qualified_cores_bounds": [
+            3,
+            12
+          ],
+          "distribution": {
+            "3": "4/85215",
+            "4": "9/5681",
+            "5": "504/28405",
+            "6": "196/2185",
+            "7": "504/2185",
+            "8": "693/2185",
+            "9": "308/1311",
+            "10": "198/2185",
+            "11": "36/2185",
+            "12": "7/6555"
+          },
+          "mean": "8",
+          "single_rank_reported": false
+        },
+        "spherical": {
+          "selected_fixed": 24,
+          "tied_at_cutoff": 0,
+          "free_slots": 0,
+          "qualified_cores_bounds": [
+            8,
+            8
+          ],
+          "distribution": {
+            "8": "1"
+          }
+        }
+      },
+      "net_cores_nested_minus_spherical": {
+        "bounds": [
+          -5,
+          4
+        ],
+        "distribution": {
+          "-5": "4/85215",
+          "-4": "9/5681",
+          "-3": "504/28405",
+          "-2": "196/2185",
+          "-1": "504/2185",
+          "0": "693/2185",
+          "1": "308/1311",
+          "2": "198/2185",
+          "3": "36/2185",
+          "4": "7/6555"
+        }
+      }
+    }
+  },
+  "by_variant": {
+    "larger_aperture_same_mass": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 3,
+          "qualified_cores": 3
+        },
+        "spherical": {
+          "selected": 4,
+          "qualified_cores": 4
+        },
+        "overlap_qualified_cores": {
+          "both": 1,
+          "nested_only": 2,
+          "spherical_only": 3,
+          "union": 6
+        },
+        "qualified_cores_in_support": 12
+      },
+      "equal_budget": {
+        "budget": 4,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 3,
+            "tied_at_cutoff": 9,
+            "free_slots": 1,
+            "qualified_cores_bounds": [
+              4,
+              4
+            ],
+            "distribution": {
+              "4": "1"
+            },
+            "mean": "4",
+            "single_rank_reported": false
+          },
+          "spherical": {
+            "selected_fixed": 4,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              4,
+              4
+            ],
+            "distribution": {
+              "4": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            0,
+            0
+          ],
+          "distribution": {
+            "0": "1"
+          }
+        }
+      }
+    },
+    "missing_coverage": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 0,
+          "qualified_cores": 0
+        },
+        "spherical": {
+          "selected": 1,
+          "qualified_cores": 0
+        },
+        "overlap_qualified_cores": {
+          "both": 0,
+          "nested_only": 0,
+          "spherical_only": 0,
+          "union": 0
+        },
+        "qualified_cores_in_support": 0
+      },
+      "equal_budget": {
+        "budget": 1,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 1,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              0,
+              0
+            ],
+            "distribution": {
+              "0": "1"
+            }
+          },
+          "spherical": {
+            "selected_fixed": 1,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              0,
+              0
+            ],
+            "distribution": {
+              "0": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            0,
+            0
+          ],
+          "distribution": {
+            "0": "1"
+          }
+        }
+      }
+    },
+    "missing_identity": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 1,
+          "qualified_cores": 0
+        },
+        "spherical": {
+          "selected": 1,
+          "qualified_cores": 0
+        },
+        "overlap_qualified_cores": {
+          "both": 0,
+          "nested_only": 0,
+          "spherical_only": 0,
+          "union": 0
+        },
+        "qualified_cores_in_support": 0
+      },
+      "equal_budget": {
+        "budget": 1,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 1,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              0,
+              0
+            ],
+            "distribution": {
+              "0": "1"
+            }
+          },
+          "spherical": {
+            "selected_fixed": 1,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              0,
+              0
+            ],
+            "distribution": {
+              "0": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            0,
+            0
+          ],
+          "distribution": {
+            "0": "1"
+          }
+        }
+      }
+    },
+    "nominal": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 9,
+          "qualified_cores": 3
+        },
+        "spherical": {
+          "selected": 24,
+          "qualified_cores": 8
+        },
+        "overlap_qualified_cores": {
+          "both": 2,
+          "nested_only": 1,
+          "spherical_only": 6,
+          "union": 9
+        },
+        "qualified_cores_in_support": 12
+      },
+      "equal_budget": {
+        "budget": 24,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 9,
+            "tied_at_cutoff": 27,
+            "free_slots": 15,
+            "qualified_cores_bounds": [
+              3,
+              12
+            ],
+            "distribution": {
+              "3": "4/85215",
+              "4": "9/5681",
+              "5": "504/28405",
+              "6": "196/2185",
+              "7": "504/2185",
+              "8": "693/2185",
+              "9": "308/1311",
+              "10": "198/2185",
+              "11": "36/2185",
+              "12": "7/6555"
+            },
+            "mean": "8",
+            "single_rank_reported": false
+          },
+          "spherical": {
+            "selected_fixed": 24,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              8,
+              8
+            ],
+            "distribution": {
+              "8": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            -5,
+            4
+          ],
+          "distribution": {
+            "-5": "4/85215",
+            "-4": "9/5681",
+            "-3": "504/28405",
+            "-2": "196/2185",
+            "-1": "504/2185",
+            "0": "693/2185",
+            "1": "308/1311",
+            "2": "198/2185",
+            "3": "36/2185",
+            "4": "7/6555"
+          }
+        }
+      }
+    },
+    "reduced_early_molecules": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 3,
+          "qualified_cores": 3
+        },
+        "spherical": {
+          "selected": 8,
+          "qualified_cores": 8
+        },
+        "overlap_qualified_cores": {
+          "both": 2,
+          "nested_only": 1,
+          "spherical_only": 6,
+          "union": 9
+        },
+        "qualified_cores_in_support": 12
+      },
+      "equal_budget": {
+        "budget": 8,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 3,
+            "tied_at_cutoff": 9,
+            "free_slots": 5,
+            "qualified_cores_bounds": [
+              8,
+              8
+            ],
+            "distribution": {
+              "8": "1"
+            },
+            "mean": "8",
+            "single_rank_reported": false
+          },
+          "spherical": {
+            "selected_fixed": 8,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              8,
+              8
+            ],
+            "distribution": {
+              "8": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            0,
+            0
+          ],
+          "distribution": {
+            "0": "1"
+          }
+        }
+      }
+    },
+    "retention_loss": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 0,
+          "qualified_cores": 0
+        },
+        "spherical": {
+          "selected": 1,
+          "qualified_cores": 0
+        },
+        "overlap_qualified_cores": {
+          "both": 0,
+          "nested_only": 0,
+          "spherical_only": 0,
+          "union": 0
+        },
+        "qualified_cores_in_support": 0
+      },
+      "equal_budget": {
+        "budget": 1,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 1,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              0,
+              0
+            ],
+            "distribution": {
+              "0": "1"
+            }
+          },
+          "spherical": {
+            "selected_fixed": 1,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              0,
+              0
+            ],
+            "distribution": {
+              "0": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            0,
+            0
+          ],
+          "distribution": {
+            "0": "1"
+          }
+        }
+      }
+    },
+    "thicker_shorter_sheet": {
+      "fixed_thresholds": {
+        "nested": {
+          "selected": 2,
+          "qualified_cores": 2
+        },
+        "spherical": {
+          "selected": 8,
+          "qualified_cores": 8
+        },
+        "overlap_qualified_cores": {
+          "both": 2,
+          "nested_only": 0,
+          "spherical_only": 6,
+          "union": 8
+        },
+        "qualified_cores_in_support": 12
+      },
+      "equal_budget": {
+        "budget": 8,
+        "budget_origin": "spherical M/M_J >= 1 selection count",
+        "methods": {
+          "nested": {
+            "selected_fixed": 3,
+            "tied_at_cutoff": 9,
+            "free_slots": 5,
+            "qualified_cores_bounds": [
+              8,
+              8
+            ],
+            "distribution": {
+              "8": "1"
+            },
+            "mean": "8",
+            "single_rank_reported": false
+          },
+          "spherical": {
+            "selected_fixed": 8,
+            "tied_at_cutoff": 0,
+            "free_slots": 0,
+            "qualified_cores_bounds": [
+              8,
+              8
+            ],
+            "distribution": {
+              "8": "1"
+            }
+          }
+        },
+        "net_cores_nested_minus_spherical": {
+          "bounds": [
+            0,
+            0
+          ],
+          "distribution": {
+            "0": "1"
+          }
+        }
+      }
+    }
+  },
+  "input_sha256": "cb1fc940ee0c46e118740851e262047b9889170114b738848c80ddb2c91b6f0a"
+}

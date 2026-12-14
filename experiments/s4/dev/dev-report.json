@@ -1,0 +1,1004 @@
+{
+ "created": "2026-12-12T23:24:37+00:00",
+ "env": {
+  "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+  "commit": "f478c3c677b4d0c98c471efacb5f007158c5b0d3",
+  "env_problems": [],
+  "numpy": "2.3.5",
+  "python": "3.13.18",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+ "fit_report": {
+  "R2": {
+   "dev_f1": 0.7121212121212122,
+   "dev_tp": 47,
+   "f1": 0.7121212121212122,
+   "mean_selections": 1.5555555555555556,
+   "q": 0.43,
+   "setting": 7,
+   "tried": [
+    0.609271523178808,
+    0.5660377358490566,
+    0.5217391304347826,
+    0.5263157894736842,
+    0.5950413223140496,
+    0.6601941747572816,
+    0.56,
+    0.7121212121212122,
+    0.5360824742268041,
+    0.5151515151515151,
+    0.5384615384615384,
+    0.6811594202898551,
+    0.6542056074766355,
+    0.5375,
+    0.5108695652173914,
+    0.5517241379310345,
+    0.5202312138728323,
+    0.5734265734265734,
+    0.5950413223140496,
+    0.5263157894736842,
+    0.5454545454545454,
+    0.5932203389830508,
+    0.6811594202898551,
+    0.5616438356164384,
+    0.5052631578947369,
+    0.5555555555555556,
+    0.6363636363636364,
+    0.5232558139534884,
+    0.6017699115044248,
+    0.5714285714285714,
+    0.64,
+    0.5228758169934641
+   ]
+  },
+  "R3": {
+   "dev_f1": 0.66,
+   "dev_tp": 33,
+   "f1": 0.66,
+   "mean_selections": 0.9629629629629629,
+   "q": 0.65,
+   "setting": 9,
+   "tried": [
+    0.6301369863013698,
+    0.5866666666666667,
+    0.5801526717557252,
+    0.5575757575757576,
+    0.559322033898305,
+    0.5116279069767442,
+    0.5547445255474452,
+    0.5714285714285714,
+    0.6271186440677966,
+    0.66,
+    0.56,
+    0.5142857142857142,
+    0.5378151260504201,
+    0.549618320610687,
+    0.5432098765432098,
+    0.4948453608247423,
+    0.6111111111111112,
+    0.5255474452554745,
+    0.5094339622641509,
+    0.5806451612903226,
+    0.5321100917431193,
+    0.544,
+    0.6,
+    0.5428571428571428,
+    0.5693430656934306,
+    0.5769230769230769,
+    0.5384615384615384,
+    0.5164835164835165,
+    0.5098039215686274,
+    0.5033112582781457,
+    0.5277777777777778,
+    0.5753424657534246
+   ]
+  },
+  "R4": {
+   "dev_f1": 0.6938775510204082,
+   "dev_tp": 34,
+   "f1": 0.6938775510204082,
+   "mean_selections": 0.9259259259259259,
+   "q": 0.66,
+   "setting": 31,
+   "tried": [
+    0.6301369863013698,
+    0.6086956521739131,
+    0.49740932642487046,
+    0.56,
+    0.5,
+    0.5825242718446602,
+    0.5343511450381679,
+    0.6133333333333333,
+    0.5061728395061729,
+    0.5591397849462365,
+    0.6236559139784946,
+    0.5432098765432098,
+    0.5950413223140496,
+    0.5205479452054794,
+    0.525,
+    0.5317919075144508,
+    0.5340909090909091,
+    0.6041666666666666,
+    0.5555555555555556,
+    0.6153846153846154,
+    0.5263157894736842,
+    0.5575757575757576,
+    0.6164383561643836,
+    0.5205479452054794,
+    0.5540540540540541,
+    0.5164835164835165,
+    0.5217391304347826,
+    0.49473684210526314,
+    0.6909090909090909,
+    0.5280898876404494,
+    0.6016260162601627,
+    0.6938775510204082
+   ]
+  },
+  "R5": {
+   "dev_bounds": [
+    38.0,
+    38.0
+   ],
+   "dev_budget": 50,
+   "flagged_share": 0.02,
+   "r4_dev_bounds": [
+    34.0,
+    34.0
+   ],
+   "setting": 2,
+   "tried": [
+    [
+     34.0,
+     34.0
+    ],
+    [
+     37.0,
+     37.0
+    ],
+    [
+     38.0,
+     38.0
+    ],
+    [
+     26.0,
+     26.0
+    ],
+    [
+     23.0,
+     23.0
+    ],
+    [
+     36.0,
+     36.0
+    ],
+    [
+     30.0,
+     30.0
+    ],
+    [
+     22.0,
+     22.0
+    ],
+    [
+     28.0,
+     28.0
+    ],
+    [
+     30.0,
+     30.0
+    ],
+    [
+     18.0,
+     18.0
+    ],
+    [
+     27.0,
+     27.0
+    ],
+    [
+     29.0,
+     29.0
+    ],
+    [
+     26.0,
+     26.0
+    ],
+    [
+     21.0,
+     21.0
+    ],
+    [
+     37.0,
+     37.0
+    ],
+    [
+     21.0,
+     21.0
+    ],
+    [
+     29.0,
+     29.0
+    ],
+    [
+     29.0,
+     29.0
+    ],
+    [
+     37.0,
+     37.0
+    ],
+    [
+     26.0,
+     26.0
+    ],
+    [
+     33.0,
+     33.0
+    ],
+    [
+     28.0,
+     28.0
+    ],
+    [
+     38.0,
+     38.0
+    ],
+    [
+     38.0,
+     38.0
+    ],
+    [
+     33.0,
+     33.0
+    ],
+    [
+     21.0,
+     21.0
+    ],
+    [
+     36.0,
+     36.0
+    ],
+    [
+     37.0,
+     37.0
+    ],
+    [
+     21.0,
+     21.0
+    ],
+    [
+     27.0,
+     27.0
+    ],
+    [
+     37.0,
+     37.0
+    ]
+   ]
+  },
+  "budget": {
+   "108": 100,
+   "54": 50
+  },
+  "headroom": {
+   "abstentions": {
+    "ambiguous": 0,
+    "ineligible": 0
+   },
+   "candidates": 147,
+   "eligible_per_scene": 2.7222222222222223,
+   "flagged_candidates": 5,
+   "reranking_limited": false,
+   "selections_per_scene": 0.9259259259259259
+  },
+  "tuning_scenes": 54
+ },
+ "flow_indeterminate": 1,
+ "identity": {
+  "bounds": [
+   [
+    34.0,
+    34.0
+   ],
+   [
+    34.0,
+    34.0
+   ]
+  ],
+  "coupled_differences": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "passed": true,
+  "same_scores": true,
+  "same_tie_groups": true
+ },
+ "note": "Development scenes only. Controls R0, R1 and flow are not the primary result.",
+ "r4_invariance": {
+  "density_peak": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "disconnected_crossing": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "filament": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "knot": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "nested": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "shear": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "sheet_only": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "throughflow": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  },
+  "transient": {
+   "inf": true,
+   "nan": true,
+   "random": true
+  }
+ },
+ "rungs": {
+  "R0": {
+   "archived_rank_ranking": {
+    "found": [
+     0.0,
+     42.0
+    ],
+    "free_slots": 50,
+    "tied_at_cutoff": 162
+   },
+   "budget": 50,
+   "flagged_share": null,
+   "found": [
+    24.0,
+    24.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:filament",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000003:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot"
+    ],
+    "possible": [
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:filament",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000003:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:100002000:track_b",
+     "disconnected_crossing:100002002:track_a",
+     "disconnected_crossing:100002002:track_b",
+     "disconnected_crossing:100002003:track_a",
+     "disconnected_crossing:100002003:track_b",
+     "disconnected_crossing:100002004:track_a",
+     "disconnected_crossing:100002004:track_b",
+     "disconnected_crossing:100002005:track_a",
+     "disconnected_crossing:100002005:track_b",
+     "filament:100005000:filament",
+     "filament:100005002:filament",
+     "filament:100005003:filament",
+     "filament:100005004:filament",
+     "nested:100000001:sheet",
+     "nested:100000004:sheet",
+     "sheet_only:100001000:sheet",
+     "sheet_only:100001001:sheet",
+     "sheet_only:100001002:sheet",
+     "sheet_only:100001004:sheet",
+     "sheet_only:100001005:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:100002000:track_b",
+     "disconnected_crossing:100002002:track_a",
+     "disconnected_crossing:100002002:track_b",
+     "disconnected_crossing:100002003:track_a",
+     "disconnected_crossing:100002003:track_b",
+     "disconnected_crossing:100002004:track_a",
+     "disconnected_crossing:100002004:track_b",
+     "disconnected_crossing:100002005:track_a",
+     "disconnected_crossing:100002005:track_b",
+     "filament:100005000:filament",
+     "filament:100005002:filament",
+     "filament:100005003:filament",
+     "filament:100005004:filament",
+     "nested:100000001:sheet",
+     "nested:100000004:sheet",
+     "sheet_only:100001000:sheet",
+     "sheet_only:100001001:sheet",
+     "sheet_only:100001002:sheet",
+     "sheet_only:100001004:sheet",
+     "sheet_only:100001005:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R1": {
+   "archived_rank_ranking": {
+    "found": [
+     0.0,
+     42.0
+    ],
+    "free_slots": 50,
+    "tied_at_cutoff": 162
+   },
+   "budget": 50,
+   "flagged_share": null,
+   "found": [
+    24.0,
+    24.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:filament",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000003:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot"
+    ],
+    "possible": [
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:filament",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000003:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:100002000:track_b",
+     "disconnected_crossing:100002002:track_a",
+     "disconnected_crossing:100002002:track_b",
+     "disconnected_crossing:100002003:track_a",
+     "disconnected_crossing:100002003:track_b",
+     "disconnected_crossing:100002004:track_a",
+     "disconnected_crossing:100002004:track_b",
+     "disconnected_crossing:100002005:track_a",
+     "disconnected_crossing:100002005:track_b",
+     "filament:100005002:filament",
+     "filament:100005003:filament",
+     "filament:100005004:filament",
+     "filament:100005005:filament",
+     "nested:100000001:sheet",
+     "nested:100000004:sheet",
+     "sheet_only:100001000:sheet",
+     "sheet_only:100001001:sheet",
+     "sheet_only:100001002:sheet",
+     "sheet_only:100001004:sheet",
+     "sheet_only:100001005:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:100002000:track_b",
+     "disconnected_crossing:100002002:track_a",
+     "disconnected_crossing:100002002:track_b",
+     "disconnected_crossing:100002003:track_a",
+     "disconnected_crossing:100002003:track_b",
+     "disconnected_crossing:100002004:track_a",
+     "disconnected_crossing:100002004:track_b",
+     "disconnected_crossing:100002005:track_a",
+     "disconnected_crossing:100002005:track_b",
+     "filament:100005002:filament",
+     "filament:100005003:filament",
+     "filament:100005004:filament",
+     "filament:100005005:filament",
+     "nested:100000001:sheet",
+     "nested:100000004:sheet",
+     "sheet_only:100001000:sheet",
+     "sheet_only:100001001:sheet",
+     "sheet_only:100001002:sheet",
+     "sheet_only:100001004:sheet",
+     "sheet_only:100001005:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R2": {
+   "budget": 50,
+   "flagged_share": null,
+   "found": [
+    31.0,
+    31.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "nested:100000000:filament",
+     "nested:100000002:knot",
+     "nested:100000005:knot"
+    ],
+    "possible": [
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "nested:100000000:filament",
+     "nested:100000002:knot",
+     "nested:100000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:100002000:track_b",
+     "disconnected_crossing:100002003:track_b",
+     "disconnected_crossing:100002004:track_a",
+     "disconnected_crossing:100002005:track_b",
+     "nested:100000002:filament",
+     "nested:100000002:sheet",
+     "nested:100000004:sheet",
+     "sheet_only:100001004:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:100002000:track_b",
+     "disconnected_crossing:100002003:track_b",
+     "disconnected_crossing:100002004:track_a",
+     "disconnected_crossing:100002005:track_b",
+     "nested:100000002:filament",
+     "nested:100000002:sheet",
+     "nested:100000004:sheet",
+     "sheet_only:100001004:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R3": {
+   "budget": 50,
+   "flagged_share": null,
+   "found": [
+    32.0,
+    32.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:100002000:track_a",
+     "nested:100000000:filament",
+     "sheet_only:100001003:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:100002000:track_a",
+     "nested:100000000:filament",
+     "sheet_only:100001003:sheet"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "knot:100006001:knot",
+     "knot:100006004:knot",
+     "knot:100006005:knot",
+     "nested:100000001:filament",
+     "nested:100000002:filament"
+    ],
+    "possible": [
+     "knot:100006001:knot",
+     "knot:100006004:knot",
+     "knot:100006005:knot",
+     "nested:100000001:filament",
+     "nested:100000002:filament"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R4": {
+   "budget": 50,
+   "flagged_share": null,
+   "found": [
+    34.0,
+    34.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [],
+    "possible": []
+   },
+   "losses_vs_R4": {
+    "guaranteed": [],
+    "possible": []
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R5": {
+   "budget": 50,
+   "flagged_share": 0.02,
+   "found": [
+    38.0,
+    38.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:100002000:track_a",
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot"
+    ],
+    "possible": [
+     "disconnected_crossing:100002000:track_a",
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "filament:100005002:filament",
+     "sheet_only:100001000:sheet",
+     "sheet_only:100001001:sheet",
+     "sheet_only:100001004:sheet",
+     "sheet_only:100001005:sheet"
+    ],
+    "possible": [
+     "filament:100005002:filament",
+     "sheet_only:100001000:sheet",
+     "sheet_only:100001001:sheet",
+     "sheet_only:100001004:sheet",
+     "sheet_only:100001005:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "flow": {
+   "budget": 50,
+   "flagged_share": null,
+   "found": [
+    47.0,
+    47.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:100002000:track_a",
+     "disconnected_crossing:100002001:track_a",
+     "disconnected_crossing:100002001:track_b",
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:filament",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000003:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot",
+     "sheet_only:100001003:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:100002000:track_a",
+     "disconnected_crossing:100002001:track_a",
+     "disconnected_crossing:100002001:track_b",
+     "knot:100006000:knot",
+     "knot:100006002:knot",
+     "knot:100006003:knot",
+     "nested:100000000:filament",
+     "nested:100000000:knot",
+     "nested:100000001:knot",
+     "nested:100000002:knot",
+     "nested:100000003:knot",
+     "nested:100000004:knot",
+     "nested:100000005:knot",
+     "sheet_only:100001003:sheet"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "sheet_only:100001002:sheet"
+    ],
+    "possible": [
+     "sheet_only:100001002:sheet"
+    ]
+   },
+   "spend": 47,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  }
+ },
+ "seconds": 125.58034944534302,
+ "tuning_seeds": [
+  [
+   "nested",
+   100000000
+  ],
+  [
+   "nested",
+   100000001
+  ],
+  [
+   "nested",
+   100000002
+  ],
+  [
+   "nested",
+   100000003
+  ],
+  [
+   "nested",
+   100000004
+  ],
+  [
+   "nested",
+   100000005
+  ],
+  [
+   "sheet_only",
+   100001000
+  ],
+  [
+   "sheet_only",
+   100001001
+  ],
+  [
+   "sheet_only",
+   100001002
+  ],
+  [
+   "sheet_only",
+   100001003
+  ],
+  [
+   "sheet_only",
+   100001004
+  ],
+  [
+   "sheet_only",
+   100001005
+  ],
+  [
+   "disconnected_crossing",
+   100002000
+  ],
+  [
+   "disconnected_crossing",
+   100002001
+  ],
+  [
+   "disconnected_crossing",
+   100002002
+  ],
+  [
+   "disconnected_crossing",
+   100002003
+  ],
+  [
+   "disconnected_crossing",
+   100002004
+  ],
+  [
+   "disconnected_crossing",
+   100002005
+  ],
+  [
+   "shear",
+   100003000
+  ],
+  [
+   "shear",
+   100003001
+  ],
+  [
+   "shear",
+   100003002
+  ],
+  [
+   "shear",
+   100003003
+  ],
+  [
+   "shear",
+   100003004
+  ],
+  [
+   "shear",
+   100003005
+  ],
+  [
+   "throughflow",
+   100004000
+  ],
+  [
+   "throughflow",
+   100004001
+  ],
+  [
+   "throughflow",
+   100004002
+  ],
+  [
+   "throughflow",
+   100004003
+  ],
+  [
+   "throughflow",
+   100004004
+  ],
+  [
+   "throughflow",
+   100004005
+  ],
+  [
+   "filament",
+   100005000
+  ],
+  [
+   "filament",
+   100005001
+  ],
+  [
+   "filament",
+   100005002
+  ],
+  [
+   "filament",
+   100005003
+  ],
+  [
+   "filament",
+   100005004
+  ],
+  [
+   "filament",
+   100005005
+  ],
+  [
+   "knot",
+   100006000
+  ],
+  [
+   "knot",
+   100006001
+  ],
+  [
+   "knot",
+   100006002
+  ],
+  [
+   "knot",
+   100006003
+  ],
+  [
+   "knot",
+   100006004
+  ],
+  [
+   "knot",
+   100006005
+  ],
+  [
+   "density_peak",
+   100007000
+  ],
+  [
+   "density_peak",
+   100007001
+  ],
+  [
+   "density_peak",
+   100007002
+  ],
+  [
+   "density_peak",
+   100007003
+  ],
+  [
+   "density_peak",
+   100007004
+  ],
+  [
+   "density_peak",
+   100007005
+  ],
+  [
+   "transient",
+   100008000
+  ],
+  [
+   "transient",
+   100008001
+  ],
+  [
+   "transient",
+   100008002
+  ],
+  [
+   "transient",
+   100008003
+  ],
+  [
+   "transient",
+   100008004
+  ],
+  [
+   "transient",
+   100008005
+  ]
+ ]
+}

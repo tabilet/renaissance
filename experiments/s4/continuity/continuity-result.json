@@ -1,0 +1,4602 @@
+{
+ "archived": {
+  "protocol_sha256": "9ea5b1789063a04c0bf8d09061a4b8d521676cd21857079548f3497231c040f4",
+  "results_sha256": "fb8c53d163f065b88e982c9e8d879ba0155a39f8a4822388f1da5386a888c22d",
+  "seeds": "experiments/m10/holdout-seeds.json",
+  "seeds_sha256": "e8c773b5a6d90bd77ccee986b839dfbc3c1f9098cab9236b098c33044c2a680b",
+  "settings": "archived flow settings, unchanged; frozen S4 fit (dev/fit.json), not retuned"
+ },
+ "checks": {
+  "identity": {
+   "bounds": [
+    [
+     18.0,
+     18.0
+    ],
+    [
+     18.0,
+     18.0
+    ]
+   ],
+   "coupled_differences": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "passed": true,
+   "same_scores": true,
+   "same_tie_groups": true
+  },
+  "r4_invariance": {
+   "failed": [],
+   "passed": true
+  }
+ },
+ "created": "2026-12-14T01:53:06+00:00",
+ "env": {
+  "code_digest": "532d1c9313d9a0acec1957a6182c2eb627c527353eb38a8960903335eec983bd",
+  "commit": "cebb2c17e6e99a0b9b9fc0b05a85f480876e4b5a",
+  "env_problems": [],
+  "numpy": "2.3.5",
+  "python": "3.13.18",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "extra_links": [],
+ "fit_sha256": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+ "flow_continuity": {
+  "archived": 24,
+  "fp_archived": 0,
+  "fp_revised": 0,
+  "gains": 0,
+  "losses": 4,
+  "predicted_links_archived": 6,
+  "predicted_links_revised": 3,
+  "reading": "revised against archived flow, both unbudgeted, scored by the archived evaluator",
+  "revised": 20,
+  "states": {
+   "ambiguous": 0,
+   "indeterminate": 4,
+   "pass": 20
+  },
+  "truth": 24,
+  "undecided_losses": 4
+ },
+ "interpretation": "Continuity of the revised code with the archived benchmark only; identical counts are not required for closure (Dots, 1140f7c).",
+ "label": "S4 \u00a75.4 continuity check on the archived M10 holdout (not a holdout, not reproduction)",
+ "rungs": {
+  "budget": 25,
+  "per_scene": {
+   "density_peak:1006148892": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "density_peak:1051646211": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "density_peak:1616330846": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "disconnected_crossing:1509857084": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "R3": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 4
+    },
+    "R4": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "R5": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "flow": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    }
+   },
+   "disconnected_crossing:1520276703": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [
+      "track_b"
+     ],
+     "possible": [
+      "track_b"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [
+      "track_b"
+     ],
+     "possible": [
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "R4": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "R5": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "flow": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    }
+   },
+   "disconnected_crossing:1907484900": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [
+      "track_b"
+     ],
+     "possible": [
+      "track_b"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [
+      "track_b"
+     ],
+     "possible": [
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "R4": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    },
+    "R5": {
+     "guaranteed": [
+      "track_b"
+     ],
+     "possible": [
+      "track_b"
+     ],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [
+      "track_a",
+      "track_b"
+     ],
+     "possible": [
+      "track_a",
+      "track_b"
+     ],
+     "spend": 2
+    }
+   },
+   "filament:1345364360": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 2
+    },
+    "R3": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 2
+    },
+    "flow": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    }
+   },
+   "filament:1693432166": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 2
+    },
+    "flow": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    }
+   },
+   "filament:1820680727": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    }
+   },
+   "knot:1163687036": {
+    "R0": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    }
+   },
+   "knot:1517437335": {
+    "R0": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    }
+   },
+   "knot:1602347829": {
+    "R0": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [
+      "knot"
+     ],
+     "possible": [
+      "knot"
+     ],
+     "spend": 1
+    }
+   },
+   "nested:1179999610": {
+    "R0": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [
+      "filament",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "sheet"
+     ],
+     "spend": 2
+    },
+    "R3": {
+     "guaranteed": [
+      "filament",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "sheet"
+     ],
+     "spend": 2
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    },
+    "flow": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    }
+   },
+   "nested:1606633857": {
+    "R0": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "spend": 4
+    },
+    "flow": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    }
+   },
+   "nested:1837351010": {
+    "R0": {
+     "guaranteed": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "spend": 3
+    },
+    "R1": {
+     "guaranteed": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "spend": 3
+    },
+    "R2": {
+     "guaranteed": [
+      "filament",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "sheet"
+     ],
+     "spend": 2
+    },
+    "R3": {
+     "guaranteed": [
+      "filament"
+     ],
+     "possible": [
+      "filament"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "filament",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "sheet"
+     ],
+     "spend": 3
+    },
+    "R5": {
+     "guaranteed": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "possible": [
+      "filament",
+      "knot",
+      "sheet"
+     ],
+     "spend": 4
+    },
+    "flow": {
+     "guaranteed": [
+      "filament",
+      "knot"
+     ],
+     "possible": [
+      "filament",
+      "knot"
+     ],
+     "spend": 2
+    }
+   },
+   "shear:1451403755": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "shear:1525918806": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "shear:1871726995": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "sheet_only:1017122603": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    }
+   },
+   "sheet_only:1664048134": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "sheet_only:1799473393": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [
+      "sheet"
+     ],
+     "possible": [
+      "sheet"
+     ],
+     "spend": 1
+    }
+   },
+   "throughflow:1448615210": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "throughflow:1779014251": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "throughflow:1799108671": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 2
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "transient:1296685837": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "transient:1432485864": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   },
+   "transient:1696119732": {
+    "R0": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R1": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R2": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 1
+    },
+    "R3": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R4": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "R5": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    },
+    "flow": {
+     "guaranteed": [],
+     "possible": [],
+     "spend": 0
+    }
+   }
+  },
+  "rule": "B = round(mean development R4 selections per scene x 27), \u00a76.2",
+  "summary": {
+   "R0": {
+    "archived_rank_ranking": {
+     "found": [
+      0.0,
+      21.0
+     ],
+     "free_slots": 25,
+     "tied_at_cutoff": 81
+    },
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      15.0,
+      15.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_share": null,
+    "followups_to_reach_R4": 55,
+    "followups_without_new_match": {
+     "bounds": [
+      15.0,
+      15.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     10.0,
+     10.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ],
+     "possible": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ]
+    },
+    "kept_after_dedup": [
+     25.0,
+     25.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [
+      "disconnected_crossing:1509857084:track_a",
+      "disconnected_crossing:1509857084:track_b",
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1520276703:track_b",
+      "disconnected_crossing:1907484900:track_a",
+      "disconnected_crossing:1907484900:track_b",
+      "filament:1345364360:filament",
+      "filament:1693432166:filament",
+      "filament:1820680727:filament",
+      "nested:1606633857:sheet",
+      "sheet_only:1017122603:sheet",
+      "sheet_only:1664048134:sheet",
+      "sheet_only:1799473393:sheet"
+     ],
+     "possible": [
+      "disconnected_crossing:1509857084:track_a",
+      "disconnected_crossing:1509857084:track_b",
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1520276703:track_b",
+      "disconnected_crossing:1907484900:track_a",
+      "disconnected_crossing:1907484900:track_b",
+      "filament:1345364360:filament",
+      "filament:1693432166:filament",
+      "filament:1820680727:filament",
+      "nested:1606633857:sheet",
+      "sheet_only:1017122603:sheet",
+      "sheet_only:1664048134:sheet",
+      "sheet_only:1799473393:sheet"
+     ]
+    },
+    "spend": 25,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+     "indeterminate": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+     "ineligible": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity"
+    }
+   },
+   "R1": {
+    "archived_rank_ranking": {
+     "found": [
+      0.0,
+      21.0
+     ],
+     "free_slots": 25,
+     "tied_at_cutoff": 81
+    },
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      15.0,
+      15.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_share": null,
+    "followups_to_reach_R4": 54,
+    "followups_without_new_match": {
+     "bounds": [
+      15.0,
+      15.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     10.0,
+     10.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ],
+     "possible": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ]
+    },
+    "kept_after_dedup": [
+     25.0,
+     25.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [
+      "disconnected_crossing:1509857084:track_a",
+      "disconnected_crossing:1509857084:track_b",
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1520276703:track_b",
+      "disconnected_crossing:1907484900:track_a",
+      "disconnected_crossing:1907484900:track_b",
+      "filament:1345364360:filament",
+      "filament:1693432166:filament",
+      "filament:1820680727:filament",
+      "nested:1606633857:sheet",
+      "sheet_only:1017122603:sheet",
+      "sheet_only:1664048134:sheet",
+      "sheet_only:1799473393:sheet"
+     ],
+     "possible": [
+      "disconnected_crossing:1509857084:track_a",
+      "disconnected_crossing:1509857084:track_b",
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1520276703:track_b",
+      "disconnected_crossing:1907484900:track_a",
+      "disconnected_crossing:1907484900:track_b",
+      "filament:1345364360:filament",
+      "filament:1693432166:filament",
+      "filament:1820680727:filament",
+      "nested:1606633857:sheet",
+      "sheet_only:1017122603:sheet",
+      "sheet_only:1664048134:sheet",
+      "sheet_only:1799473393:sheet"
+     ]
+    },
+    "spend": 25,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+     "indeterminate": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity",
+     "ineligible": "inapplicable: aperture spheres have no eligibility rule, tracking, flux test or velocity"
+    }
+   },
+   "R2": {
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      10.0,
+      10.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_share": null,
+    "followups_to_reach_R4": 31,
+    "followups_without_new_match": {
+     "bounds": [
+      10.0,
+      10.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     15.0,
+     15.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [
+      "nested:1179999610:filament",
+      "nested:1179999610:sheet"
+     ],
+     "possible": [
+      "nested:1179999610:filament",
+      "nested:1179999610:sheet"
+     ]
+    },
+    "kept_after_dedup": [
+     25.0,
+     25.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1907484900:track_a",
+      "nested:1606633857:sheet",
+      "sheet_only:1664048134:sheet",
+      "sheet_only:1799473393:sheet"
+     ],
+     "possible": [
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1907484900:track_a",
+      "nested:1606633857:sheet",
+      "sheet_only:1664048134:sheet",
+      "sheet_only:1799473393:sheet"
+     ]
+    },
+    "spend": 25,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": "inapplicable: first frame only, no tracking",
+     "indeterminate": "inapplicable: no flux test",
+     "ineligible": 0
+    }
+   },
+   "R3": {
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      12.0,
+      12.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_share": null,
+    "followups_to_reach_R4": 42,
+    "followups_without_new_match": {
+     "bounds": [
+      12.0,
+      12.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     13.0,
+     13.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [
+      "nested:1179999610:filament",
+      "nested:1179999610:sheet"
+     ],
+     "possible": [
+      "nested:1179999610:filament",
+      "nested:1179999610:sheet"
+     ]
+    },
+    "kept_after_dedup": [
+     25.0,
+     25.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1907484900:track_a",
+      "knot:1163687036:knot",
+      "knot:1517437335:knot",
+      "knot:1602347829:knot",
+      "nested:1837351010:sheet",
+      "sheet_only:1799473393:sheet"
+     ],
+     "possible": [
+      "disconnected_crossing:1520276703:track_a",
+      "disconnected_crossing:1907484900:track_a",
+      "knot:1163687036:knot",
+      "knot:1517437335:knot",
+      "knot:1602347829:knot",
+      "nested:1837351010:sheet",
+      "sheet_only:1799473393:sheet"
+     ]
+    },
+    "spend": 25,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": 0,
+     "indeterminate": "inapplicable: no flux test in the shared pipeline",
+     "ineligible": 0
+    }
+   },
+   "R4": {
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      7.0,
+      7.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_share": null,
+    "followups_to_reach_R4": 25,
+    "followups_without_new_match": {
+     "bounds": [
+      7.0,
+      7.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     18.0,
+     18.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [],
+     "possible": []
+    },
+    "kept_after_dedup": [
+     25.0,
+     25.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [],
+     "possible": []
+    },
+    "spend": 25,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": 0,
+     "indeterminate": "inapplicable: no flux test in the shared pipeline",
+     "ineligible": 0
+    }
+   },
+   "R5": {
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      5.0,
+      5.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_candidates": 6,
+    "flagged_selected": [
+     0,
+     0
+    ],
+    "flagged_share": 0.0,
+    "followups_to_reach_R4": 23,
+    "followups_without_new_match": {
+     "bounds": [
+      5.0,
+      5.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     20.0,
+     20.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ],
+     "possible": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ]
+    },
+    "kept_after_dedup": [
+     25.0,
+     25.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [
+      "disconnected_crossing:1907484900:track_a",
+      "sheet_only:1017122603:sheet",
+      "sheet_only:1799473393:sheet"
+     ],
+     "possible": [
+      "disconnected_crossing:1907484900:track_a",
+      "sheet_only:1017122603:sheet",
+      "sheet_only:1799473393:sheet"
+     ]
+    },
+    "spend": 25,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": 0,
+     "indeterminate": "inapplicable: no flux test in the shared pipeline",
+     "ineligible": 0,
+     "missing_velocity": "selectable but flagged; see flagged_candidates and flagged_selected"
+    }
+   },
+   "flow": {
+    "budget": 25,
+    "false_positives_after_dedup": {
+     "bounds": [
+      0.0,
+      0.0
+     ],
+     "definition": "evaluator false positives after the duplicate rule (kept minus matched), as in development F1; excludes duplicate-suppressed selections"
+    },
+    "flagged_share": null,
+    "followups_to_reach_R4": 18,
+    "followups_without_new_match": {
+     "bounds": [
+      0.0,
+      0.0
+     ],
+     "definition": "follow-ups yielding no additional matched truth object (spend minus found, bounds reversed); includes selections suppressed as duplicates"
+    },
+    "found": [
+     20.0,
+     20.0
+    ],
+    "gains_vs_R4": {
+     "guaranteed": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ],
+     "possible": [
+      "nested:1179999610:filament",
+      "nested:1179999610:knot",
+      "nested:1606633857:filament",
+      "nested:1606633857:knot",
+      "nested:1837351010:knot"
+     ]
+    },
+    "kept_after_dedup": [
+     20.0,
+     20.0
+    ],
+    "losses_vs_R4": {
+     "guaranteed": [
+      "nested:1606633857:sheet",
+      "nested:1837351010:sheet",
+      "sheet_only:1664048134:sheet"
+     ],
+     "possible": [
+      "nested:1606633857:sheet",
+      "nested:1837351010:sheet",
+      "sheet_only:1664048134:sheet"
+     ]
+    },
+    "spend": 20,
+    "tied_at_cutoff": 0,
+    "truth": 24,
+    "unassessable": {
+     "ambiguous": 0,
+     "indeterminate": 4,
+     "ineligible": "inapplicable: flow keeps candidates by its three-state flux test"
+    }
+   }
+  }
+ },
+ "scenes": [
+  {
+   "archived_flow": {
+    "found": [
+     "filament",
+     "knot",
+     "sheet"
+    ],
+    "fp": 0,
+    "predicted_edges": [
+     [
+      "1",
+      "0"
+     ],
+     [
+      "2",
+      "1"
+     ]
+    ],
+    "raw": 3,
+    "spheres": {
+     "density_spheres": {
+      "fp": 0,
+      "tp": 3
+     },
+     "local_tide_spheres": {
+      "fp": 0,
+      "tp": 3
+     }
+    },
+    "tp": 3,
+    "tp_nesting": 2
+   },
+   "gains": [],
+   "kind": "nested",
+   "losses": [
+    "sheet"
+   ],
+   "losses_now_undecided": [
+    "sheet"
+   ],
+   "revised_flow": {
+    "fn": 1,
+    "fn_nesting": 1,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.003418870648411361,
+      "iou": 0.6511627906976745,
+      "predicted": "2",
+      "predicted_axes": 3,
+      "truth": "knot",
+      "truth_axes": 3
+     },
+     {
+      "center_distance_scene_units": 0.009337099133385669,
+      "iou": 0.7647058823529411,
+      "predicted": "1",
+      "predicted_axes": 2,
+      "truth": "filament",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "raw_candidates": 2,
+    "scale_duplicates_suppressed": 0,
+    "tp": 2,
+    "tp_nesting": 1,
+    "truth": 3,
+    "truth_nesting_edges": [
+     [
+      "filament",
+      "knot"
+     ],
+     [
+      "sheet",
+      "filament"
+     ]
+    ],
+    "unique_candidates": 2,
+    "unmatched_candidates": [],
+    "unmatched_truth": [
+     "sheet"
+    ]
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 1,
+    "pass": 2
+   },
+   "seed": 1837351010,
+   "undecided": [
+    {
+     "axis_count": 1,
+     "best_iou": 0.5109366236679753,
+     "best_truth": "sheet",
+     "face_coverage_min_by_axis": [
+      1.0,
+      0.9387755102040817,
+      1.0
+     ],
+     "id": 0,
+     "state": "indeterminate"
+    }
+   ]
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "filament",
+     "knot",
+     "sheet"
+    ],
+    "fp": 0,
+    "predicted_edges": [
+     [
+      "1",
+      "0"
+     ],
+     [
+      "2",
+      "1"
+     ]
+    ],
+    "raw": 3,
+    "spheres": {
+     "density_spheres": {
+      "fp": 0,
+      "tp": 3
+     },
+     "local_tide_spheres": {
+      "fp": 0,
+      "tp": 3
+     }
+    },
+    "tp": 3,
+    "tp_nesting": 2
+   },
+   "gains": [],
+   "kind": "nested",
+   "losses": [
+    "sheet"
+   ],
+   "losses_now_undecided": [
+    "sheet"
+   ],
+   "revised_flow": {
+    "fn": 1,
+    "fn_nesting": 1,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.009672782219939363,
+      "iou": 0.6086956521739131,
+      "predicted": "2",
+      "predicted_axes": 3,
+      "truth": "knot",
+      "truth_axes": 3
+     },
+     {
+      "center_distance_scene_units": 0.003969048957513365,
+      "iou": 0.6805555555555556,
+      "predicted": "1",
+      "predicted_axes": 2,
+      "truth": "filament",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "raw_candidates": 2,
+    "scale_duplicates_suppressed": 0,
+    "tp": 2,
+    "tp_nesting": 1,
+    "truth": 3,
+    "truth_nesting_edges": [
+     [
+      "filament",
+      "knot"
+     ],
+     [
+      "sheet",
+      "filament"
+     ]
+    ],
+    "unique_candidates": 2,
+    "unmatched_candidates": [],
+    "unmatched_truth": [
+     "sheet"
+    ]
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 1,
+    "pass": 2
+   },
+   "seed": 1179999610,
+   "undecided": [
+    {
+     "axis_count": 1,
+     "best_iou": 0.5100817438692098,
+     "best_truth": "sheet",
+     "face_coverage_min_by_axis": [
+      1.0,
+      0.8571428571428571,
+      0.7142857142857143
+     ],
+     "id": 0,
+     "state": "indeterminate"
+    }
+   ]
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "filament",
+     "knot",
+     "sheet"
+    ],
+    "fp": 0,
+    "predicted_edges": [
+     [
+      "1",
+      "0"
+     ],
+     [
+      "2",
+      "1"
+     ]
+    ],
+    "raw": 3,
+    "spheres": {
+     "density_spheres": {
+      "fp": 0,
+      "tp": 3
+     },
+     "local_tide_spheres": {
+      "fp": 0,
+      "tp": 3
+     }
+    },
+    "tp": 3,
+    "tp_nesting": 2
+   },
+   "gains": [],
+   "kind": "nested",
+   "losses": [
+    "sheet"
+   ],
+   "losses_now_undecided": [
+    "sheet"
+   ],
+   "revised_flow": {
+    "fn": 1,
+    "fn_nesting": 1,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.006212901674464289,
+      "iou": 0.5238095238095238,
+      "predicted": "2",
+      "predicted_axes": 3,
+      "truth": "knot",
+      "truth_axes": 3
+     },
+     {
+      "center_distance_scene_units": 0.005247250923348131,
+      "iou": 0.7157894736842105,
+      "predicted": "1",
+      "predicted_axes": 2,
+      "truth": "filament",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "raw_candidates": 2,
+    "scale_duplicates_suppressed": 0,
+    "tp": 2,
+    "tp_nesting": 1,
+    "truth": 3,
+    "truth_nesting_edges": [
+     [
+      "filament",
+      "knot"
+     ],
+     [
+      "sheet",
+      "filament"
+     ]
+    ],
+    "unique_candidates": 2,
+    "unmatched_candidates": [],
+    "unmatched_truth": [
+     "sheet"
+    ]
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 1,
+    "pass": 2
+   },
+   "seed": 1606633857,
+   "undecided": [
+    {
+     "axis_count": 1,
+     "best_iou": 0.49714285714285716,
+     "best_truth": "sheet",
+     "face_coverage_min_by_axis": [
+      1.0,
+      0.9795918367346939,
+      1.0
+     ],
+     "id": 0,
+     "state": "indeterminate"
+    }
+   ]
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "sheet"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "sheet_only",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.007292584484408299,
+      "iou": 0.5616956850870553,
+      "predicted": "0",
+      "predicted_axes": 1,
+      "truth": "sheet",
+      "truth_axes": 1
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1017122603,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "sheet"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "sheet_only",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.029620808581437404,
+      "iou": 0.5849447513812155,
+      "predicted": "0",
+      "predicted_axes": 1,
+      "truth": "sheet",
+      "truth_axes": 1
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1799473393,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "sheet"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "sheet_only",
+   "losses": [
+    "sheet"
+   ],
+   "losses_now_undecided": [
+    "sheet"
+   ],
+   "revised_flow": {
+    "fn": 1,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": [
+     "sheet"
+    ]
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 1,
+    "pass": 0
+   },
+   "seed": 1664048134,
+   "undecided": [
+    {
+     "axis_count": 1,
+     "best_iou": 0.5583634175691937,
+     "best_truth": "sheet",
+     "face_coverage_min_by_axis": [
+      1.0,
+      0.8979591836734694,
+      0.8979591836734694
+     ],
+     "id": 0,
+     "state": "indeterminate"
+    }
+   ]
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "track_a",
+     "track_b"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 2,
+    "spheres": {
+     "density_spheres": {
+      "fp": 4,
+      "tp": 2
+     },
+     "local_tide_spheres": {
+      "fp": 4,
+      "tp": 2
+     }
+    },
+    "tp": 2,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "disconnected_crossing",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.008456505022023334,
+      "iou": 0.5055350553505535,
+      "predicted": "0",
+      "predicted_axes": 2,
+      "truth": "track_a",
+      "truth_axes": 2
+     },
+     {
+      "center_distance_scene_units": 0.011060507836972176,
+      "iou": 0.42124542124542125,
+      "predicted": "1",
+      "predicted_axes": 2,
+      "truth": "track_b",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 2,
+    "scale_duplicates_suppressed": 0,
+    "tp": 2,
+    "tp_nesting": 0,
+    "truth": 2,
+    "truth_nesting_edges": [],
+    "unique_candidates": 2,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 2
+   },
+   "seed": 1509857084,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "track_a",
+     "track_b"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 2,
+    "spheres": {
+     "density_spheres": {
+      "fp": 4,
+      "tp": 2
+     },
+     "local_tide_spheres": {
+      "fp": 4,
+      "tp": 2
+     }
+    },
+    "tp": 2,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "disconnected_crossing",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.013768913302232693,
+      "iou": 0.4808510638297872,
+      "predicted": "0",
+      "predicted_axes": 2,
+      "truth": "track_a",
+      "truth_axes": 2
+     },
+     {
+      "center_distance_scene_units": 0.022864439019454823,
+      "iou": 0.39748953974895396,
+      "predicted": "1",
+      "predicted_axes": 2,
+      "truth": "track_b",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 2,
+    "scale_duplicates_suppressed": 0,
+    "tp": 2,
+    "tp_nesting": 0,
+    "truth": 2,
+    "truth_nesting_edges": [],
+    "unique_candidates": 2,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 2
+   },
+   "seed": 1520276703,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "track_a",
+     "track_b"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 2,
+    "spheres": {
+     "density_spheres": {
+      "fp": 4,
+      "tp": 2
+     },
+     "local_tide_spheres": {
+      "fp": 4,
+      "tp": 2
+     }
+    },
+    "tp": 2,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "disconnected_crossing",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.016074301120420628,
+      "iou": 0.46332046332046334,
+      "predicted": "0",
+      "predicted_axes": 2,
+      "truth": "track_b",
+      "truth_axes": 2
+     },
+     {
+      "center_distance_scene_units": 0.025689235916646153,
+      "iou": 0.4645669291338583,
+      "predicted": "1",
+      "predicted_axes": 2,
+      "truth": "track_a",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 2,
+    "scale_duplicates_suppressed": 0,
+    "tp": 2,
+    "tp_nesting": 0,
+    "truth": 2,
+    "truth_nesting_edges": [],
+    "unique_candidates": 2,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 2
+   },
+   "seed": 1907484900,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "shear",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1451403755,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "shear",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1871726995,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 4,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 5,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "shear",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1525918806,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "throughflow",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1799108671,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "throughflow",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1779014251,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "throughflow",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1448615210,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "filament"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "filament",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.009829392975653585,
+      "iou": 0.4864864864864865,
+      "predicted": "0",
+      "predicted_axes": 2,
+      "truth": "filament",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1693432166,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "filament"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "filament",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.019916907342608793,
+      "iou": 0.5287128712871287,
+      "predicted": "0",
+      "predicted_axes": 2,
+      "truth": "filament",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1820680727,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "filament"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "filament",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.0007285602229846459,
+      "iou": 0.5253863134657837,
+      "predicted": "0",
+      "predicted_axes": 2,
+      "truth": "filament",
+      "truth_axes": 2
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1345364360,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "knot"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "knot",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.0062902263863117295,
+      "iou": 0.7850467289719626,
+      "predicted": "0",
+      "predicted_axes": 3,
+      "truth": "knot",
+      "truth_axes": 3
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1163687036,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "knot"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "knot",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.008568468001480417,
+      "iou": 0.7777777777777778,
+      "predicted": "0",
+      "predicted_axes": 3,
+      "truth": "knot",
+      "truth_axes": 3
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1517437335,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [
+     "knot"
+    ],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 1,
+    "spheres": {
+     "density_spheres": {
+      "fp": 2,
+      "tp": 1
+     },
+     "local_tide_spheres": {
+      "fp": 2,
+      "tp": 1
+     }
+    },
+    "tp": 1,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "knot",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [
+     {
+      "center_distance_scene_units": 0.0033389340926031985,
+      "iou": 0.6756756756756757,
+      "predicted": "0",
+      "predicted_axes": 3,
+      "truth": "knot",
+      "truth_axes": 3
+     }
+    ],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 1,
+    "scale_duplicates_suppressed": 0,
+    "tp": 1,
+    "tp_nesting": 0,
+    "truth": 1,
+    "truth_nesting_edges": [],
+    "unique_candidates": 1,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 1
+   },
+   "seed": 1602347829,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "density_peak",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1051646211,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "density_peak",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1616330846,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "density_peak",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1006148892,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "transient",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1432485864,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "transient",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1296685837,
+   "undecided": []
+  },
+  {
+   "archived_flow": {
+    "found": [],
+    "fp": 0,
+    "predicted_edges": [],
+    "raw": 0,
+    "spheres": {
+     "density_spheres": {
+      "fp": 3,
+      "tp": 0
+     },
+     "local_tide_spheres": {
+      "fp": 3,
+      "tp": 0
+     }
+    },
+    "tp": 0,
+    "tp_nesting": 0
+   },
+   "gains": [],
+   "kind": "transient",
+   "losses": [],
+   "losses_now_undecided": [],
+   "revised_flow": {
+    "fn": 0,
+    "fn_nesting": 0,
+    "fp": 0,
+    "fp_nesting": 0,
+    "matches": [],
+    "predicted_nesting_edges": [],
+    "raw_candidates": 0,
+    "scale_duplicates_suppressed": 0,
+    "tp": 0,
+    "tp_nesting": 0,
+    "truth": 0,
+    "truth_nesting_edges": [],
+    "unique_candidates": 0,
+    "unmatched_candidates": [],
+    "unmatched_truth": []
+   },
+   "revised_states": {
+    "ambiguous": 0,
+    "indeterminate": 0,
+    "pass": 0
+   },
+   "seed": 1696119732,
+   "undecided": []
+  }
+ ],
+ "seconds": 46.18242883682251,
+ "true_links": {
+  "count": 6,
+  "links": [
+   {
+    "child_detection": 2,
+    "child_state": "pass",
+    "child_truth": "knot",
+    "decision": {
+     "candidates": [
+      1
+     ],
+     "parent": 1,
+     "score": 0.9999999999999997,
+     "state": "linked"
+    },
+    "kind": "nested",
+    "parent_detection": 1,
+    "parent_state": "pass",
+    "parent_truth": "filament",
+    "reason": null,
+    "recovered": true,
+    "seed": 1837351010,
+    "trace": {
+     "by_factor": {
+      "0.85": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.02098438193358962,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03970268358554584,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.022108978920807792,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999998,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999997,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      },
+      "1.0": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.018478807074846334,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03661260465101003,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.020389115113959154,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999998,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999997,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      },
+      "1.15": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.01650775047241721,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03396879687352705,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.018917516113581778,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999998,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999997,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      }
+     },
+     "child": 2,
+     "decision": {
+      "candidates": [
+       1
+      ],
+      "parent": 1,
+      "score": 0.9999999999999997,
+      "state": "linked"
+     },
+     "parent": 1
+    }
+   },
+   {
+    "child_detection": 1,
+    "child_state": "pass",
+    "child_truth": "filament",
+    "decision": {
+     "candidates": [
+      0
+     ],
+     "parent": null,
+     "score": null,
+     "state": "indeterminate"
+    },
+    "kind": "nested",
+    "parent_detection": 0,
+    "parent_state": "indeterminate",
+    "parent_truth": "sheet",
+    "reason": "indeterminate: containment and orientation pass at every epoch and factor; the parent flux is not assessed (flux not evaluated: a track is not a passing detection)",
+    "recovered": false,
+    "seed": 1837351010,
+    "trace": {
+     "by_factor": {
+      "0.85": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.0378074676008371,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.99998753980488,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.04266033730986268,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.999995809217977,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03603819139200453,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999964112555805,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.99998753980488,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      },
+      "1.0": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.03294852332728186,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.99998753980488,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03717346636148991,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.999995809217977,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.0314085254749488,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999964112555805,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.99998753980488,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      },
+      "1.15": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.02919627344945036,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.99998753980488,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03293716648019236,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.999995809217977,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.027832950327448935,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999964112555805,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.99998753980488,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      }
+     },
+     "child": 1,
+     "decision": {
+      "candidates": [
+       0
+      ],
+      "parent": null,
+      "score": null,
+      "state": "indeterminate"
+     },
+     "parent": 0
+    }
+   },
+   {
+    "child_detection": 2,
+    "child_state": "pass",
+    "child_truth": "knot",
+    "decision": {
+     "candidates": [
+      1
+     ],
+     "parent": 1,
+     "score": 0.9999999999999997,
+     "state": "linked"
+    },
+    "kind": "nested",
+    "parent_detection": 1,
+    "parent_state": "pass",
+    "parent_truth": "filament",
+    "reason": null,
+    "recovered": true,
+    "seed": 1179999610,
+    "trace": {
+     "by_factor": {
+      "0.85": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.024776157051576275,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.04746891865576404,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 1.0000000000000002,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.03091020254847263,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999998,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999997,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      },
+      "1.0": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.02285217967981413,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.0441272403325872,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 1.0000000000000002,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.02718825244590013,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999998,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999997,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      },
+      "1.15": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.02120548098151193,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999997,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.04122510866619214,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 1.0000000000000002,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.024266305317767127,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999998,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999997,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      }
+     },
+     "child": 2,
+     "decision": {
+      "candidates": [
+       1
+      ],
+      "parent": 1,
+      "score": 0.9999999999999997,
+      "state": "linked"
+     },
+     "parent": 1
+    }
+   },
+   {
+    "child_detection": 1,
+    "child_state": "pass",
+    "child_truth": "filament",
+    "decision": {
+     "candidates": [
+      0
+     ],
+     "parent": null,
+     "score": null,
+     "state": "indeterminate"
+    },
+    "kind": "nested",
+    "parent_detection": 0,
+    "parent_state": "indeterminate",
+    "parent_truth": "sheet",
+    "reason": "indeterminate: containment and orientation pass at every epoch and factor; the parent flux is not assessed (flux not evaluated: a track is not a passing detection)",
+    "recovered": false,
+    "seed": 1179999610,
+    "trace": {
+     "by_factor": {
+      "0.85": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.01637609422443367,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999651775045993,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.019277081029619152,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999652738393242,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.02236158213849422,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999460166733,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999651775045993,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      },
+      "1.0": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.014262804350160061,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999651775045993,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.016789971313954544,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999652738393242,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.019478180975157317,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999460166733,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999651775045993,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      },
+      "1.15": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.012632601859313098,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999651775045993,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.01487129208211978,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999652738393242,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.01725344550942296,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999460166733,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999651775045993,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      }
+     },
+     "child": 1,
+     "decision": {
+      "candidates": [
+       0
+      ],
+      "parent": null,
+      "score": null,
+      "state": "indeterminate"
+     },
+     "parent": 0
+    }
+   },
+   {
+    "child_detection": 2,
+    "child_state": "pass",
+    "child_truth": "knot",
+    "decision": {
+     "candidates": [
+      1
+     ],
+     "parent": 1,
+     "score": 0.9999999999999999,
+     "state": "linked"
+    },
+    "kind": "nested",
+    "parent_detection": 1,
+    "parent_state": "pass",
+    "parent_truth": "filament",
+    "reason": null,
+    "recovered": true,
+    "seed": 1606633857,
+    "trace": {
+     "by_factor": {
+      "0.85": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.02189123624049814,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.031223414789980735,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.06861015105805593,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999999,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      },
+      "1.0": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.02039575347657445,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.027524267486859814,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.06337297110808629,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999999,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      },
+      "1.15": {
+       "flux": {
+        "note": null,
+        "per_epoch": [
+         "pass",
+         "pass",
+         "pass"
+        ],
+        "verdict": "pass"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.019091530435467796,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.024608779225346825,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.058878622441359184,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999999999999999,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999999999999999,
+       "geometry_verdict": "pass",
+       "verdict": "pass"
+      }
+     },
+     "child": 2,
+     "decision": {
+      "candidates": [
+       1
+      ],
+      "parent": 1,
+      "score": 0.9999999999999999,
+      "state": "linked"
+     },
+     "parent": 1
+    }
+   },
+   {
+    "child_detection": 1,
+    "child_state": "pass",
+    "child_truth": "filament",
+    "decision": {
+     "candidates": [
+      0
+     ],
+     "parent": null,
+     "score": null,
+     "state": "indeterminate"
+    },
+    "kind": "nested",
+    "parent_detection": 0,
+    "parent_state": "indeterminate",
+    "parent_truth": "sheet",
+    "reason": "indeterminate: containment and orientation pass at every epoch and factor; the parent flux is not assessed (flux not evaluated: a track is not a passing detection)",
+    "recovered": false,
+    "seed": 1606633857,
+    "trace": {
+     "by_factor": {
+      "0.85": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.013800015038308425,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999575025499807,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.01178412158768127,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999384968893729,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.023541508092747312,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999623890250807,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999384968893729,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      },
+      "1.0": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.012020503971472188,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999575025499807,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.010265570356889468,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999384968893729,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.022051283776002125,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999623890250807,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999384968893729,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      },
+      "1.15": {
+       "flux": {
+        "note": "flux not evaluated: a track is not a passing detection",
+        "per_epoch": null,
+        "verdict": "indeterminate"
+       },
+       "geometry_by_epoch": [
+        {
+         "centre_over_reach": 0.010647508432209917,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 0,
+         "orientation_pass": true,
+         "orientation_share": 0.9999575025499807,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.009093716045131414,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 1,
+         "orientation_pass": true,
+         "orientation_share": 0.9999384968893729,
+         "present": true
+        },
+        {
+         "centre_over_reach": 0.020738495721189538,
+         "centre_pass": true,
+         "enclosed_fraction": 1.0,
+         "enclosed_pass": true,
+         "epoch": 2,
+         "orientation_pass": true,
+         "orientation_share": 0.9999623890250807,
+         "present": true
+        }
+       ],
+       "geometry_score": 0.9999384968893729,
+       "geometry_verdict": "pass",
+       "verdict": "indeterminate"
+      }
+     },
+     "child": 1,
+     "decision": {
+      "candidates": [
+       0
+      ],
+      "parent": null,
+      "score": null,
+      "state": "indeterminate"
+     },
+     "parent": 0
+    }
+   }
+  ],
+  "recovered": 3,
+  "transport": "A link is a pattern link: the child pattern stays inside its parent pattern, oriented with it, at every epoch. It is not evidence that gas moved from parent to child."
+ }
+}

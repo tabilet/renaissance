@@ -1,0 +1,6 @@
+{
+ "draws": 10000,
+ "mode": "holdout",
+ "protocol_sha256": "7229237a573b7c793fe585cfa5fe71c526608540de7af95b7fa296f9ff6bd424",
+ "reproduce": true
+}

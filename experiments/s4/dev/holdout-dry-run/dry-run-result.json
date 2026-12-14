@@ -1,0 +1,1055 @@
+{
+ "budget": 50,
+ "checks": {
+  "environment_problems": [],
+  "identity": {
+   "bounds": [
+    [
+     30.0,
+     30.0
+    ],
+    [
+     30.0,
+     30.0
+    ]
+   ],
+   "coupled_differences": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "passed": true,
+   "same_scores": true,
+   "same_tie_groups": true
+  },
+  "passed": true,
+  "r4_invariance": {
+   "failed": [],
+   "passed": true
+  },
+  "reproduction": {
+   "hash_mismatches": {},
+   "passed": true,
+   "report": "reproduction/reproduction-report.json"
+  }
+ },
+ "created": "2026-12-13T19:54:09+00:00",
+ "diagnostics": {
+  "divergence_removed": {
+   "fraction_of_observed": 0.3333333333333333,
+   "interval": {
+    "L": -1.0,
+    "U": 5.0,
+    "draws": 10000
+   },
+   "point_gain": [
+    3.0,
+    3.0
+   ]
+  },
+  "divergence_solves": {
+   "at_max_ratio": {
+    "after_norm": 75.28652504334474,
+    "before_norm": 14.817618875427309,
+    "epoch": 0,
+    "kind": "shear",
+    "ratio": 5.080878761714921,
+    "seed": 300003003
+   },
+   "cell_divergence_ratio_max": 5.080878761714921,
+   "cell_divergence_ratio_median": 0.10631530810714944,
+   "label": "approximate cell-centred projection (amendment 1, section 2)",
+   "max_face_divergence_after": 9.99476258605565e-09,
+   "max_residual": 9.994762613801748e-09,
+   "nonconverged": []
+  },
+  "reading": "Not gates (plan \u00a75.2). A diagnostic keeping most of the gain is reported in narrow terms.",
+  "rotation": {
+   "fraction_of_observed": -0.005555555555555556,
+   "interval": {
+    "L": -1.25,
+    "U": 1.15,
+    "draws": 10000
+   },
+   "point_gain_mean": [
+    -0.05,
+    -0.05
+   ]
+  },
+  "shuffle": {
+   "fraction_of_observed": 0.26666666666666666,
+   "interval": {
+    "L": -1.0,
+    "U": 5.7,
+    "draws": 10000
+   },
+   "point_gain_mean": [
+    2.4,
+    2.4
+   ]
+  },
+  "zero": {
+   "fraction_of_observed": 0.0,
+   "interval": {
+    "L": -1.0,
+    "U": 0.0,
+    "draws": 10000
+   },
+   "point_gain": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "end_to_end": "flow against R4 differs in proposals and tide; it is not the isolated increment (plan \u00a74.2). See rungs.flow.",
+ "env": {
+  "code_digest": "3146aad5af7677f6521cf433ca03f43bb46a8a9378c113edb35f7b9cf1ac6cfa",
+  "commit": "40d9218aa09879d741a43b7c05101051254ac76a",
+  "env_problems": [],
+  "numpy": "2.3.5",
+  "python": "3.13.18",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "interpretation": "Every verdict describes the synthetic benchmark (plan \u00a71); it is not evidence about future cores.",
+ "label": "DEVELOPMENT DRY RUN, not a holdout protocol",
+ "m09": "not applicable to these fixtures; enters no score (plan \u00a74.2)",
+ "next": "Plan \u00a75.4: rerun the archived 27-scene holdout with revised code as a continuity check, and check the six archived true links.",
+ "primary": {
+  "L": 5.0,
+  "T": 5,
+  "U": 13.0,
+  "budget": 50,
+  "configuration": {
+   "boundary_factor": 1.0,
+   "budget": "B",
+   "comparison": "R5 against R4",
+   "frame": "fitted moving frame",
+   "scales": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "scenes": "all kinds pooled"
+  },
+  "draws": 10000,
+  "flagged_share": 0.04,
+  "point_gain": [
+   9.0,
+   9.0
+  ],
+  "reasons": [],
+  "row": 3,
+  "seed": 5201,
+  "sign": "positive",
+  "spend": [
+   50,
+   50
+  ],
+  "subsets": {
+   "bootstrap": {
+    "S1": {
+     "L_C": -4.0,
+     "L_S": 7.0,
+     "U_C": 4.0,
+     "U_S": 12.0,
+     "p": 0.0,
+     "p_delta": 0.0,
+     "p_gain": 0.0,
+     "used_draws": 10000
+    },
+    "S2": {
+     "L_C": 9.0,
+     "L_S": -7.0,
+     "U_C": 17.0,
+     "U_S": -2.0,
+     "p": 1.0,
+     "p_delta": 1.0,
+     "p_gain": 1.0,
+     "used_draws": 10000
+    }
+   },
+   "holm_rejected": {
+    "S1": true,
+    "S2": false
+   },
+   "report": {
+    "S1": {
+     "own_row": 3,
+     "status": "larger gain in S"
+    },
+    "S2": {
+     "own_row": 2,
+     "reason": "no formal pass",
+     "status": "exploratory"
+    }
+   }
+  },
+  "verdict": "worthwhile gain"
+ },
+ "protocol": {
+  "file": "/tmp/dry2/protocol.json",
+  "sha256": "696d17d0c73e52069b547aaea647d8be912c9fd1df9c1e06cb485cddb05fb5b5"
+ },
+ "rungs": {
+  "R0": {
+   "archived_rank_ranking": {
+    "found": [
+     0.0,
+     42.0
+    ],
+    "free_slots": 50,
+    "tied_at_cutoff": 162
+   },
+   "budget": 50,
+   "false_positives": [
+    32.0,
+    32.0
+   ],
+   "flagged_share": null,
+   "followups_to_reach_R4": 100,
+   "found": [
+    18.0,
+    18.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot"
+    ],
+    "possible": [
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002000:track_a",
+     "disconnected_crossing:300002001:track_a",
+     "disconnected_crossing:300002001:track_b",
+     "disconnected_crossing:300002002:track_b",
+     "disconnected_crossing:300002003:track_a",
+     "disconnected_crossing:300002004:track_a",
+     "disconnected_crossing:300002005:track_b",
+     "filament:300005000:filament",
+     "filament:300005001:filament",
+     "filament:300005002:filament",
+     "filament:300005003:filament",
+     "filament:300005004:filament",
+     "filament:300005005:filament",
+     "nested:300000000:sheet",
+     "nested:300000001:sheet",
+     "nested:300000002:sheet",
+     "nested:300000003:sheet",
+     "nested:300000004:sheet",
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001002:sheet",
+     "sheet_only:300001003:sheet",
+     "sheet_only:300001004:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:300002000:track_a",
+     "disconnected_crossing:300002001:track_a",
+     "disconnected_crossing:300002001:track_b",
+     "disconnected_crossing:300002002:track_b",
+     "disconnected_crossing:300002003:track_a",
+     "disconnected_crossing:300002004:track_a",
+     "disconnected_crossing:300002005:track_b",
+     "filament:300005000:filament",
+     "filament:300005001:filament",
+     "filament:300005002:filament",
+     "filament:300005003:filament",
+     "filament:300005004:filament",
+     "filament:300005005:filament",
+     "nested:300000000:sheet",
+     "nested:300000001:sheet",
+     "nested:300000002:sheet",
+     "nested:300000003:sheet",
+     "nested:300000004:sheet",
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001002:sheet",
+     "sheet_only:300001003:sheet",
+     "sheet_only:300001004:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R1": {
+   "archived_rank_ranking": {
+    "found": [
+     0.0,
+     42.0
+    ],
+    "free_slots": 50,
+    "tied_at_cutoff": 162
+   },
+   "budget": 50,
+   "false_positives": [
+    31.0,
+    31.0
+   ],
+   "flagged_share": null,
+   "followups_to_reach_R4": 97,
+   "found": [
+    19.0,
+    19.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot"
+    ],
+    "possible": [
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002000:track_a",
+     "disconnected_crossing:300002001:track_a",
+     "disconnected_crossing:300002001:track_b",
+     "disconnected_crossing:300002002:track_b",
+     "disconnected_crossing:300002003:track_a",
+     "disconnected_crossing:300002004:track_a",
+     "disconnected_crossing:300002005:track_b",
+     "filament:300005000:filament",
+     "filament:300005001:filament",
+     "filament:300005002:filament",
+     "filament:300005003:filament",
+     "filament:300005004:filament",
+     "filament:300005005:filament",
+     "nested:300000001:sheet",
+     "nested:300000002:sheet",
+     "nested:300000003:sheet",
+     "nested:300000004:sheet",
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001002:sheet",
+     "sheet_only:300001003:sheet",
+     "sheet_only:300001004:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:300002000:track_a",
+     "disconnected_crossing:300002001:track_a",
+     "disconnected_crossing:300002001:track_b",
+     "disconnected_crossing:300002002:track_b",
+     "disconnected_crossing:300002003:track_a",
+     "disconnected_crossing:300002004:track_a",
+     "disconnected_crossing:300002005:track_b",
+     "filament:300005000:filament",
+     "filament:300005001:filament",
+     "filament:300005002:filament",
+     "filament:300005003:filament",
+     "filament:300005004:filament",
+     "filament:300005005:filament",
+     "nested:300000001:sheet",
+     "nested:300000002:sheet",
+     "nested:300000003:sheet",
+     "nested:300000004:sheet",
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001002:sheet",
+     "sheet_only:300001003:sheet",
+     "sheet_only:300001004:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R2": {
+   "budget": 50,
+   "false_positives": [
+    23.0,
+    23.0
+   ],
+   "flagged_share": null,
+   "followups_to_reach_R4": 56,
+   "found": [
+    27.0,
+    27.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002000:track_b",
+     "disconnected_crossing:300002002:track_a",
+     "knot:300006004:knot"
+    ],
+    "possible": [
+     "disconnected_crossing:300002000:track_b",
+     "disconnected_crossing:300002002:track_a",
+     "knot:300006004:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "nested:300000000:sheet",
+     "nested:300000001:filament",
+     "nested:300000002:filament",
+     "nested:300000002:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001004:sheet"
+    ],
+    "possible": [
+     "nested:300000000:sheet",
+     "nested:300000001:filament",
+     "nested:300000002:filament",
+     "nested:300000002:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001004:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  },
+  "R3": {
+   "budget": 50,
+   "false_positives": [
+    22.0,
+    22.0
+   ],
+   "flagged_share": null,
+   "followups_to_reach_R4": 57,
+   "found": [
+    28.0,
+    28.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002002:track_a",
+     "disconnected_crossing:300002003:track_b",
+     "nested:300000003:filament",
+     "nested:300000004:filament",
+     "nested:300000005:sheet",
+     "sheet_only:300001005:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:300002002:track_a",
+     "disconnected_crossing:300002003:track_b",
+     "nested:300000003:filament",
+     "nested:300000004:filament",
+     "nested:300000005:sheet",
+     "sheet_only:300001005:sheet"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002000:track_a",
+     "knot:300006001:knot",
+     "knot:300006002:knot",
+     "knot:300006003:knot",
+     "knot:300006005:knot",
+     "nested:300000000:filament",
+     "nested:300000002:filament",
+     "sheet_only:300001001:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:300002000:track_a",
+     "knot:300006001:knot",
+     "knot:300006002:knot",
+     "knot:300006003:knot",
+     "knot:300006005:knot",
+     "nested:300000000:filament",
+     "nested:300000002:filament",
+     "sheet_only:300001001:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "ineligible": 0
+   }
+  },
+  "R4": {
+   "budget": 50,
+   "false_positives": [
+    20.0,
+    20.0
+   ],
+   "flagged_share": null,
+   "followups_to_reach_R4": 50,
+   "found": [
+    30.0,
+    30.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [],
+    "possible": []
+   },
+   "losses_vs_R4": {
+    "guaranteed": [],
+    "possible": []
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "ineligible": 0
+   }
+  },
+  "R5": {
+   "budget": 50,
+   "false_positives": [
+    11.0,
+    11.0
+   ],
+   "flagged_candidates": 13,
+   "flagged_selected": [
+    2,
+    2
+   ],
+   "flagged_share": 0.04,
+   "followups_to_reach_R4": 34,
+   "found": [
+    39.0,
+    39.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002002:track_a",
+     "disconnected_crossing:300002005:track_a",
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot"
+    ],
+    "possible": [
+     "disconnected_crossing:300002002:track_a",
+     "disconnected_crossing:300002005:track_a",
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001002:sheet",
+     "sheet_only:300001003:sheet",
+     "sheet_only:300001004:sheet"
+    ],
+    "possible": [
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001002:sheet",
+     "sheet_only:300001003:sheet",
+     "sheet_only:300001004:sheet"
+    ]
+   },
+   "spend": 50,
+   "tied_at_cutoff": 0,
+   "truth": 48,
+   "unassessable": {
+    "ambiguous": 0,
+    "ineligible": 0
+   }
+  },
+  "flow": {
+   "budget": 50,
+   "false_positives": [
+    0.0,
+    0.0
+   ],
+   "flagged_share": null,
+   "followups_to_reach_R4": 30,
+   "found": [
+    40.0,
+    40.0
+   ],
+   "gains_vs_R4": {
+    "guaranteed": [
+     "disconnected_crossing:300002000:track_b",
+     "disconnected_crossing:300002002:track_a",
+     "disconnected_crossing:300002003:track_b",
+     "disconnected_crossing:300002004:track_b",
+     "disconnected_crossing:300002005:track_a",
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot",
+     "sheet_only:300001005:sheet"
+    ],
+    "possible": [
+     "disconnected_crossing:300002000:track_b",
+     "disconnected_crossing:300002002:track_a",
+     "disconnected_crossing:300002003:track_b",
+     "disconnected_crossing:300002004:track_b",
+     "disconnected_crossing:300002005:track_a",
+     "knot:300006000:knot",
+     "knot:300006004:knot",
+     "nested:300000000:knot",
+     "nested:300000001:knot",
+     "nested:300000002:knot",
+     "nested:300000003:filament",
+     "nested:300000003:knot",
+     "nested:300000004:filament",
+     "nested:300000004:knot",
+     "nested:300000005:filament",
+     "nested:300000005:knot",
+     "sheet_only:300001005:sheet"
+    ]
+   },
+   "losses_vs_R4": {
+    "guaranteed": [
+     "nested:300000000:sheet",
+     "nested:300000001:sheet",
+     "nested:300000002:sheet",
+     "nested:300000004:sheet",
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001003:sheet"
+    ],
+    "possible": [
+     "nested:300000000:sheet",
+     "nested:300000001:sheet",
+     "nested:300000002:sheet",
+     "nested:300000004:sheet",
+     "sheet_only:300001000:sheet",
+     "sheet_only:300001001:sheet",
+     "sheet_only:300001003:sheet"
+    ]
+   },
+   "spend": 40,
+   "tied_at_cutoff": 0,
+   "truth": 48
+  }
+ },
+ "seconds": 348.5610444545746,
+ "seeds": {
+  "file": "/tmp/dry2/dev-seeds.json",
+  "scenes": [
+   [
+    "nested",
+    300000000
+   ],
+   [
+    "nested",
+    300000001
+   ],
+   [
+    "nested",
+    300000002
+   ],
+   [
+    "nested",
+    300000003
+   ],
+   [
+    "nested",
+    300000004
+   ],
+   [
+    "nested",
+    300000005
+   ],
+   [
+    "sheet_only",
+    300001000
+   ],
+   [
+    "sheet_only",
+    300001001
+   ],
+   [
+    "sheet_only",
+    300001002
+   ],
+   [
+    "sheet_only",
+    300001003
+   ],
+   [
+    "sheet_only",
+    300001004
+   ],
+   [
+    "sheet_only",
+    300001005
+   ],
+   [
+    "disconnected_crossing",
+    300002000
+   ],
+   [
+    "disconnected_crossing",
+    300002001
+   ],
+   [
+    "disconnected_crossing",
+    300002002
+   ],
+   [
+    "disconnected_crossing",
+    300002003
+   ],
+   [
+    "disconnected_crossing",
+    300002004
+   ],
+   [
+    "disconnected_crossing",
+    300002005
+   ],
+   [
+    "shear",
+    300003000
+   ],
+   [
+    "shear",
+    300003001
+   ],
+   [
+    "shear",
+    300003002
+   ],
+   [
+    "shear",
+    300003003
+   ],
+   [
+    "shear",
+    300003004
+   ],
+   [
+    "shear",
+    300003005
+   ],
+   [
+    "throughflow",
+    300004000
+   ],
+   [
+    "throughflow",
+    300004001
+   ],
+   [
+    "throughflow",
+    300004002
+   ],
+   [
+    "throughflow",
+    300004003
+   ],
+   [
+    "throughflow",
+    300004004
+   ],
+   [
+    "throughflow",
+    300004005
+   ],
+   [
+    "filament",
+    300005000
+   ],
+   [
+    "filament",
+    300005001
+   ],
+   [
+    "filament",
+    300005002
+   ],
+   [
+    "filament",
+    300005003
+   ],
+   [
+    "filament",
+    300005004
+   ],
+   [
+    "filament",
+    300005005
+   ],
+   [
+    "knot",
+    300006000
+   ],
+   [
+    "knot",
+    300006001
+   ],
+   [
+    "knot",
+    300006002
+   ],
+   [
+    "knot",
+    300006003
+   ],
+   [
+    "knot",
+    300006004
+   ],
+   [
+    "knot",
+    300006005
+   ],
+   [
+    "density_peak",
+    300007000
+   ],
+   [
+    "density_peak",
+    300007001
+   ],
+   [
+    "density_peak",
+    300007002
+   ],
+   [
+    "density_peak",
+    300007003
+   ],
+   [
+    "density_peak",
+    300007004
+   ],
+   [
+    "density_peak",
+    300007005
+   ],
+   [
+    "transient",
+    300008000
+   ],
+   [
+    "transient",
+    300008001
+   ],
+   [
+    "transient",
+    300008002
+   ],
+   [
+    "transient",
+    300008003
+   ],
+   [
+    "transient",
+    300008004
+   ],
+   [
+    "transient",
+    300008005
+   ]
+  ],
+  "sha256": "2226f3bd41fa3cfd8515138b01509c1bce7603a1bfe80bb5c7946c48ffaea96c"
+ },
+ "sensitivity": {
+  "alt_scales": {
+   "L": 11.0,
+   "T": 5,
+   "U": 19.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "shared pipeline at scales (0.06, 0.095, 0.15) for R4 and R5; stage-2 standardization refit for those scales on the development tuning scenes (standard-alt-scales.json); weights, feature moments, velocity moments and B unchanged",
+   "draws": 10000,
+   "flagged_share": 0.02,
+   "point_gain": [
+    15.0,
+    15.0
+   ],
+   "reasons": [],
+   "row": 3,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "worthwhile gain"
+  },
+  "boundary_0.85": {
+   "L": 5.0,
+   "T": 5,
+   "U": 14.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 face flux over half-widths times 0.85",
+   "draws": 10000,
+   "flagged_share": 0.02,
+   "reasons": [],
+   "row": 3,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "worthwhile gain"
+  },
+  "boundary_1.15": {
+   "L": 4.0,
+   "T": 5,
+   "U": 14.0,
+   "budget": 50,
+   "changes_verdict_row": true,
+   "definition": "R5 face flux over half-widths times 1.15",
+   "draws": 10000,
+   "flagged_share": 0.12,
+   "reasons": [
+    "more than 10% of R5's selections flagged at the worst tie choice"
+   ],
+   "row": 1,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "failed checks"
+  },
+  "frame_true": {
+   "L": 5.0,
+   "T": 5,
+   "U": 13.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 velocity block in the known synthetic drift frame",
+   "draws": 10000,
+   "flagged_share": 0.04,
+   "reasons": [],
+   "row": 3,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "worthwhile gain"
+  },
+  "frame_zero": {
+   "L": 5.0,
+   "T": 5,
+   "U": 13.0,
+   "budget": 50,
+   "changes_verdict_row": false,
+   "definition": "R5 velocity block in a frame at rest",
+   "draws": 10000,
+   "flagged_share": 0.04,
+   "reasons": [],
+   "row": 3,
+   "seed": 5201,
+   "sign": "positive",
+   "spend": [
+    50,
+    50
+   ],
+   "verdict": "worthwhile gain"
+  }
+ },
+ "targets": {
+  "N": 48,
+  "T": 5,
+  "subsets": {
+   "S1": {
+    "N_C": 30,
+    "N_S": 18,
+    "T_C": 3,
+    "T_S": 3,
+    "members": [
+     "nested"
+    ]
+   },
+   "S2": {
+    "N_C": 36,
+    "N_S": 12,
+    "T_C": 4,
+    "T_S": 3,
+    "members": [
+     "sheet_only",
+     "filament"
+    ]
+   }
+  }
+ }
+}

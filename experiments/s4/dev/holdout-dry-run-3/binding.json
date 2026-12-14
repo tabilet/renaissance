@@ -1,0 +1,6 @@
+{
+ "draws": 10000,
+ "mode": "development",
+ "protocol_sha256": "8084380fba852d24769141893004fb35ceb3ad13676d760445a57495e81ac1b9",
+ "reproduce": true
+}

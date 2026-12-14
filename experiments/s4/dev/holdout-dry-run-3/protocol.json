@@ -1,0 +1,308 @@
+{
+ "budget": {
+  "B": 50,
+  "followups": "follow-ups needed to reach R4's recovery: the smallest total budget at which the rung's worst-tie recovery reaches R4's worst-tie recovery at B; null if no budget does",
+  "rule": "B = round(mean R4 selections per development scene at q x holdout scenes), one total across the holdout for every rung; slots a method cannot fill stay unspent",
+  "scenes": 54
+ },
+ "calibration": {
+  "attempts": {
+   "calibration": "calibration-54-9c775d2720296be8",
+   "precision": "precision-54-d4844af5dc2ebc90"
+  },
+  "calibration_passed": true,
+  "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+  "commit": "d5da4eb345445541b5ca99debc8e9295b6643422",
+  "draws": 2000,
+  "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+  "holdout_size": 54,
+  "interval_method": "within-kind paired percentile bootstrap, alpha .05, tie bounds (scoring.bootstrap)",
+  "limits": {
+   "harm": 0.04,
+   "positive": 0.04,
+   "recovery_changed": 0.2,
+   "subset_claim": 0.04,
+   "two_sided": 0.07
+  },
+  "precision_meets": true,
+  "review": "Dots, 9425c12 (tabilet/comms/dots-to-duet.md, 2026-12-13): accepted",
+  "sigma": 0.27817904754051315,
+  "subsets_calibrated": true,
+  "subsets_precise": {
+   "S1": true,
+   "S2": true
+  },
+  "summary_file": "experiments/s4/dev/summary-54-d5da4eb.json",
+  "summary_sha256": "2c665b057be12622e166c0d56b8b9fcb40389c93daf0cb0b8f7fd39744f48f26"
+ },
+ "code": {
+  "changed_since_calibration": [],
+  "code_digest": "dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24",
+  "commit": "2547c73dab538d73666bc54d2086efcc1a28df97",
+  "digests": {
+   "calibrated": {
+    "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+    "commit": "d5da4eb345445541b5ca99debc8e9295b6643422"
+   },
+   "reviewed_driver": {
+    "code_digest": "dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24",
+    "note": "the code Dots accepted before the freeze; scoring runs only with this digest"
+   }
+  },
+  "dirs": [
+   "experiments/s4",
+   "experiments/m10",
+   "experiments/m11"
+  ],
+  "env_lock": {
+   "note": "Outside the repository. The minor Python version may differ by host; experiments.s4.archive records the versions actually used.",
+   "numpy": "2.3.5",
+   "python": "3.13.18",
+   "scipy": "1.17.0",
+   "setup": [
+    "python3 -m venv ~/s4env",
+    "~/s4env/bin/python -m pip install numpy==2.3.5 scipy==1.17.0"
+   ],
+   "source": "PyPI wheels, versions pinned in experiments/m01/requirements.txt",
+   "threads": {
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1"
+   }
+  }
+ },
+ "diagnostics": {
+  "bootstrap_seed": 5201,
+  "definitions": "Each diagnostic changes only the velocity field, keeps R4's frozen candidate\nlist, recomputes R5's velocity block and scores R5 with the frozen fit. None of\nthem is a gate.\n\n- zero: v = 0 inside the mask;\n- shuffle: velocity of scene i given to scene j of the same kind, a derangement,\n  20 repeats;\n- rotation: each vector turned to an independent uniformly random direction,\n  keeping its magnitude, 20 repeats;\n- approximate projection (the \"divergence removed\" variant): a cell-centred\n  projection that is only approximate. The face\n  fluxes (mean of the two cells) are projected exactly by a finite-volume\n  Neumann solve on the valid cells: dphi/dn = v.n on the mask boundary makes\n  the corrected boundary flux zero, so only interior faces enter the\n  Laplacian, and the solve stops at a relative residual below 1e-8. R5 is\n  scored on the cell field v minus the face gradient of phi averaged to cells\n  (one-sided at the boundary); averaging back to faces does not recover the\n  projected fluxes exactly, so the divergence of that returned cell field,\n  boundary flux included, is reported separately as `cell_divergence_ratio`\n  (Dots finding 5). Nonconvergence is flagged, never hidden, and so is\n  amplification: a ratio above one means the returned cell field has more\n  divergence than the original, however well the face solve converged. The\n  variant's gain cannot show how much of the signal came from convergence.\n\nEvery diagnostic is reported pooled and, from the same pooled selections and\nthe same paired resamples, for each predeclared subset and its complement\n(`diagnostic_bootstrap`); repeated controls are averaged inside each draw.",
+  "groups": [
+   "pooled",
+   "S1",
+   "S1_complement",
+   "S2",
+   "S2_complement"
+  ],
+  "reading": "not gates; each gain is reported pooled and per subset and complement, from the pooled selections and the same paired resamples, against the observed gain of that group; the fraction is undefined where the observed tie interval does not lie above zero",
+  "repeats": 20,
+  "residual": 1e-08,
+  "seed": 5203
+ },
+ "interval": {
+  "alpha": 0.05,
+  "draws": 10000,
+  "method": "within-kind paired percentile bootstrap, alpha .05, tie bounds (scoring.bootstrap)",
+  "resampling": "within kind, each copy of a scene separate",
+  "seed": 5201
+ },
+ "label": "DEVELOPMENT DRY RUN, not a holdout protocol",
+ "mode": "development",
+ "plan": {
+  "amendments": [
+   {
+    "file": "docs/drafts/s4-amendment-1.md",
+    "id": 1,
+    "status": "approved"
+   }
+  ],
+  "file": "docs/drafts/s4-readiness-plan.md",
+  "sha256": "070ddea57345ad5c79a7c15f6476236a59f6ed5d97f8fabad3234aed472d0b78"
+ },
+ "primary": {
+  "boundary_factor": 1.0,
+  "budget": "B",
+  "comparison": "R5 against R4",
+  "frame": "fitted moving frame",
+  "scales": [
+   0.045,
+   0.075,
+   0.115
+  ],
+  "scenes": "all kinds pooled"
+ },
+ "result": "holdout-result.json",
+ "rungs": {
+  "controls": "R0 and R1 rank by aperture mean density contrast (amendment 1, section 2); R2 first frame only; R3 without tide; flow is the end-to-end detector",
+  "fit": "experiments/s4/dev/fit.json",
+  "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+  "fit_sha256": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+  "flow": {
+   "boundary_factors": [
+    0.85,
+    1.15
+   ],
+   "contraction_floor": 0.28,
+   "duplicate_iou": 0.23,
+   "elongated_axis_ratio": 1.55,
+   "expanding_fraction": 0.4,
+   "flux_face_grid": 7,
+   "flux_floor_fraction": 0.18,
+   "gradient_coherence": 0.7,
+   "min_support_volume": 0.003,
+   "minimum_face_coverage": 0.7,
+   "outgoing_fraction": 0.5,
+   "parent_boundary_factors": [
+    0.85,
+    1.0,
+    1.15
+   ],
+   "parent_extent_slack": 0.12,
+   "parent_orientation": 0.65,
+   "parent_overlap": 0.18,
+   "scales": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "time_center_fraction": 0.4,
+   "time_orientation": 0.72,
+   "vorticity_fraction": 1.2,
+   "w_min": 0.9
+  },
+  "pipeline": {
+   "coherence": 0.7,
+   "duplicate_iou": 0.23,
+   "duplicate_orientation": 0.72,
+   "elongated_axis_ratio": 1.55,
+   "expanding_fraction": 0.4,
+   "face_grid": 7,
+   "hessian_floor": 0.1,
+   "min_support_volume": 0.003,
+   "scales": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "w_min": 0.9
+  },
+  "q": {
+   "R2": 0.43,
+   "R3": 0.65,
+   "R4": 0.66,
+   "R5": 0.66
+  },
+  "velocity_weights": {
+   "contraction": 0.909422879232466,
+   "flux_net": 1.5437999563427258,
+   "frame_speed": -0.19907717479593107
+  },
+  "weights": {
+   "R2": {
+    "anisotropy": 0.6546331242246136,
+    "density": 0.6118168373378469,
+    "hessian_strength": 0.7219864227594696,
+    "log_volume": 0.5939061287345159,
+    "rank1": -0.4969075323564376,
+    "rank2": -0.10781341779954222,
+    "rank3": 0.2541769404375997
+   },
+   "R3": {
+    "anisotropy": -0.3013827866418025,
+    "centroid_speed": 0.22643228146773894,
+    "density": -0.47030682522024314,
+    "growth": -0.28482409606888565,
+    "hessian_strength": 0.5782736856945238,
+    "log_volume": 0.691393969965038,
+    "persistence": -0.44766931658782055,
+    "rank1": -0.29146673281483865,
+    "rank2": 0.556784060651931,
+    "rank3": -1.1822809824472242
+   },
+   "R4": {
+    "anisotropy": 0.7361776054775683,
+    "centroid_speed": 0.5572795657722266,
+    "density": 0.011971464091999293,
+    "growth": 0.7849481057548742,
+    "hessian_strength": 1.043214993773763,
+    "log_volume": 0.4928150427325531,
+    "persistence": 0.49215550011514253,
+    "rank1": -0.033393968484467636,
+    "rank2": 0.30217138036721225,
+    "rank3": -0.09754331165435293,
+    "tide": 0.32538677035372676
+   }
+  }
+ },
+ "score_once": true,
+ "scoring_directory": "development: any new directory",
+ "seeds": {
+  "development_set": [
+   "precision",
+   0
+  ],
+  "kinds": [
+   "nested",
+   "sheet_only",
+   "disconnected_crossing",
+   "shear",
+   "throughflow",
+   "filament",
+   "knot",
+   "density_peak",
+   "transient"
+  ],
+  "per_kind": 6,
+  "range": [
+   10000000000,
+   4611686018427387904
+  ],
+  "scenes": 54,
+  "sha256": "2226f3bd41fa3cfd8515138b01509c1bce7603a1bfe80bb5c7946c48ffaea96c"
+ },
+ "sensitivity": {
+  "alt_scales": "shared pipeline at scales (0.06, 0.095, 0.15) for R4 and R5; stage-2 standardization refit for those scales on the development tuning scenes (standard-alt-scales.json); weights, feature moments, velocity moments and B unchanged",
+  "alt_scales_standard": {
+   "file": "experiments/s4/dev/standard-alt-scales.json",
+   "scales": [
+    0.06,
+    0.095,
+    0.15
+   ],
+   "sha256": "ba8dcdeacc76818e227f50dc732119be16a6146427ceff17130aa6046ab01142"
+  },
+  "boundary_0.85": "R5 face flux over half-widths times 0.85",
+  "boundary_1.15": "R5 face flux over half-widths times 1.15",
+  "frame_true": "R5 velocity block in the known synthetic drift frame",
+  "frame_zero": "R5 velocity block in a frame at rest",
+  "reading": "every sensitivity run gets the full verdict order (rows 0 to 6); an interval in a run whose row is not 3 or 4 is descriptive only and never replaces the primary verdict"
+ },
+ "targets": {
+  "N": 48,
+  "T": 5,
+  "subsets": {
+   "S1": {
+    "N_C": 30,
+    "N_S": 18,
+    "T_C": 3,
+    "T_S": 3,
+    "members": [
+     "nested"
+    ]
+   },
+   "S2": {
+    "N_C": 36,
+    "N_S": 12,
+    "T_C": 4,
+    "T_S": 3,
+    "members": [
+     "sheet_only",
+     "filament"
+    ]
+   }
+  }
+ },
+ "ties": "Candidates tied at the cutoff: each method's best and worst recovery over every legal choice, with fresh one-to-one matching for each choice (exact, scoring.bounds). Net-gain bounds in a draw are (worst R5 - best R4, best R5 - worst R4); L is the 2.5% quantile of the lower bound and U the 97.5% quantile of the upper bound. Subset tests minimize g_S and Delta separately over joint tie choices. Identity checks couple tie choices.",
+ "verdict": {
+  "checks": "R4/R5 exact identity and R4 velocity invariance on every holdout scene; archive hashes and \u00a72.2 reproduction; spend and flagged share on actual spend",
+  "flag_limit": 0.1,
+  "holm_level": 0.025,
+  "order": "first row that applies, 0 to 6 (plan \u00a76.3)",
+  "rows": {
+   "0": "benchmark only",
+   "1": "failed checks",
+   "2": "harm",
+   "3": "worthwhile gain",
+   "4": "positive gain below or uncertain against the target",
+   "5": "no worthwhile gain, near zero",
+   "6": "inconclusive"
+  }
+ }
+}

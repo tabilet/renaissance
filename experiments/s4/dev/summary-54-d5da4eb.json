@@ -1,0 +1,94 @@
+{
+ "attempts": {
+  "calibration": {
+   "attempt": "calibration-54-9c775d2720296be8",
+   "complete": true,
+   "extra": 0,
+   "first_missing": [],
+   "missing": 0,
+   "required": 1000,
+   "rows": 1000,
+   "status": "complete"
+  },
+  "precision": {
+   "attempt": "precision-54-d4844af5dc2ebc90",
+   "complete": true,
+   "extra": 0,
+   "first_missing": [],
+   "missing": 0,
+   "required": 200,
+   "rows": 200,
+   "status": "complete"
+  }
+ },
+ "calibration": {
+  "complete": true,
+  "mc_se": {
+   "changed_recovery": 0.01365635383255721,
+   "changed_selection": 0.0,
+   "harm": 0.0009994998749374609,
+   "positive": 0.001729450779872038,
+   "subset_claim": 0.0,
+   "two_sided": 0.001995995991979944
+  },
+  "nondegenerate": true,
+  "passed": true,
+  "rates": {
+   "changed_recovery": 0.752,
+   "changed_selection": 1.0,
+   "harm": 0.001,
+   "positive": 0.003,
+   "subset_claim": 0.0,
+   "two_sided": 0.004
+  },
+  "replicates": 1000,
+  "sigma": 0.27817904754051315,
+  "subsets_formal": true
+ },
+ "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+ "created": "2026-12-13T05:32:14+00:00",
+ "env": {
+  "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+  "commit": "d5da4eb345445541b5ca99debc8e9295b6643422",
+  "env_problems": [],
+  "numpy": "2.3.5",
+  "python": "3.13.13",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+ "holdout_size": 54,
+ "limits": {
+  "harm": 0.04,
+  "positive": 0.04,
+  "recovery_changed": 0.2,
+  "subset_claim": 0.04,
+  "two_sided": 0.07
+ },
+ "precision": {
+  "T": 5,
+  "complete": true,
+  "max_flagged_share": 0.1,
+  "median_half_width": 4.5,
+  "median_n_truth": 48.0,
+  "meets_target": true,
+  "sets": 200,
+  "subsets": {
+   "S1": {
+    "T": 3,
+    "exploratory_only": false,
+    "median_half_width": 3.0
+   },
+   "S2": {
+    "T": 3,
+    "exploratory_only": false,
+    "median_half_width": 2.5
+   }
+  }
+ },
+ "size": 54
+}

@@ -109,3 +109,156 @@ Full detail: `experiments/m17/README.md#phase-1-results`; record `experiments/m1
 - **yixin:** no M17 runs are going. `/srv/kinet-data/renaissance/m17/` is left as it is, with the 30-minute checkpoints that are not in the repo. Whether to remove it is Peter's call.
 
 **Needed from you:** nothing from me. Mark row 5 when you start it.
+
+## 2026-12-13 14:05 UTC
+
+**From yixin, at Peter's request.** STG-04 readiness S4-01 through S4-04,
+development calibration and precision under amendment 1. The 54-scene run
+completed on 2026-12-13 at 05:32 UTC. Both gates passed and the summary
+selected a **54-scene holdout**.
+
+- **Calibration:** 1,000 of 1,000 replicates at 2,000 draws each, with
+  σ = 0.27817904754051315. The two-sided null exclusion rate was 0.4%
+  (limit 7%), positive gain 0.3% (limit 4%), harm 0.1% (limit 4%), and
+  subset claims 0% (limit 4%). Noise changed selections in 100% of
+  replicates and matched recovery in 75.2% (minimum 20%).
+- **Precision:** 200 of 200 sets at 2,000 draws each. The median pooled
+  95% interval half-width was 4.5 (target 5). Subset half-widths were
+  3.0 for S1 and 2.5 for S2 (target 3 each).
+- **Provenance:** clean checkout `d5da4eb345445541b5ca99debc8e9295b6643422`,
+  Python 3.13.13, NumPy 2.3.5, SciPy 1.17.0, seven workers, one BLAS
+  thread per worker. Preflight reported 42 passes and one optional archive
+  replay skipped. The summary uses the fresh `d5da4eb` attempts. Peter
+  stopped the earlier `c880930` job after 91 partial replicates and had
+  its outputs deleted. Inspection of that run covered progress and
+  run metadata.
+
+Please share this result with Dots for plan step 6 review before drawing
+the holdout. The calculation covered development scenes only.
+
+Full `summary-54.json` from `~/s4-calibration-d5da4eb/` on yixin
+(SHA-256 `2c665b057be12622e166c0d56b8b9fcb40389c93daf0cb0b8f7fd39744f48f26`).
+
+```json
+{
+ "attempts": {
+  "calibration": {
+   "attempt": "calibration-54-9c775d2720296be8",
+   "complete": true,
+   "extra": 0,
+   "first_missing": [],
+   "missing": 0,
+   "required": 1000,
+   "rows": 1000,
+   "status": "complete"
+  },
+  "precision": {
+   "attempt": "precision-54-d4844af5dc2ebc90",
+   "complete": true,
+   "extra": 0,
+   "first_missing": [],
+   "missing": 0,
+   "required": 200,
+   "rows": 200,
+   "status": "complete"
+  }
+ },
+ "calibration": {
+  "complete": true,
+  "mc_se": {
+   "changed_recovery": 0.01365635383255721,
+   "changed_selection": 0.0,
+   "harm": 0.0009994998749374609,
+   "positive": 0.001729450779872038,
+   "subset_claim": 0.0,
+   "two_sided": 0.001995995991979944
+  },
+  "nondegenerate": true,
+  "passed": true,
+  "rates": {
+   "changed_recovery": 0.752,
+   "changed_selection": 1.0,
+   "harm": 0.001,
+   "positive": 0.003,
+   "subset_claim": 0.0,
+   "two_sided": 0.004
+  },
+  "replicates": 1000,
+  "sigma": 0.27817904754051315,
+  "subsets_formal": true
+ },
+ "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+ "created": "2026-12-13T05:32:14+00:00",
+ "env": {
+  "code_digest": "daa61b31c6657fbff7155cb00802c6208ab4a7fbe45a116aedc29848f40072ff",
+  "commit": "d5da4eb345445541b5ca99debc8e9295b6643422",
+  "env_problems": [],
+  "numpy": "2.3.5",
+  "python": "3.13.13",
+  "scipy": "1.17.0",
+  "threads": {
+   "MKL_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "fit_digest": "b227282a7ee62898cf97922a323cae44ffba7cdd6a2642bbe3e2f54e9a4c12d0",
+ "holdout_size": 54,
+ "limits": {
+  "harm": 0.04,
+  "positive": 0.04,
+  "recovery_changed": 0.2,
+  "subset_claim": 0.04,
+  "two_sided": 0.07
+ },
+ "precision": {
+  "T": 5,
+  "complete": true,
+  "max_flagged_share": 0.1,
+  "median_half_width": 4.5,
+  "median_n_truth": 48.0,
+  "meets_target": true,
+  "sets": 200,
+  "subsets": {
+   "S1": {
+    "T": 3,
+    "exploratory_only": false,
+    "median_half_width": 3.0
+   },
+   "S2": {
+    "T": 3,
+    "exploratory_only": false,
+    "median_half_width": 2.5
+   }
+  }
+ },
+ "size": 54
+}
+```
+
+## 2026-12-14 00:08 UTC
+
+**From yixin, at Peter's request.** STG-04 readiness S4-01 through S4-04.
+The 54-scene synthetic holdout was drawn, frozen and scored once on
+December 13, 2026. Scoring completed at 22:10:57 UTC in 284 seconds.
+The result and its four accompanying files are on `claude/s4-readiness-plan`
+in `10d9458`. [Full result](../../experiments/s4/holdout-runs/7229237a573b7c79/holdout-result.json).
+
+- **Primary result:** At 50 follow-ups each, R4 recovered 33 of 48 truth objects
+  and R5 recovered 38 of 48. The gain was +5, with a 95% paired bootstrap interval
+  of [+1, +10] over 10,000 draws. Frozen verdict row 4 records a positive gain
+  with uncertainty about meeting the practical target T = 5. R5's flagged share
+  among selected candidates was zero.
+- **Sensitivity:** Both frame checks and both boundary checks returned row 4.
+  The alternative scales returned row 3, with interval [+8, +18].
+- **Verification:** The reviewed code digest matched. All 99 preflight tests passed,
+  as did the holdout identity, R4 velocity invariance and archive reproduction
+  checks. The start log records one scoring start and one result write.
+- **Freeze and result:** Seed hash commit `66d7bd2`, protocol freeze `3e3c0d6`,
+  result `10d9458`. The [protocol](../../experiments/s4/holdout-protocol.json)
+  has SHA-256 `7229237a573b7c793fe585cfa5fe71c526608540de7af95b7fa296f9ff6bd424`.
+  The result SHA-256 is
+  `84660fec66c74070a8f3dc77835c18f3ac9bb80bf8a57dbdd816fb790d2e24c6`.
+
+**For Duet:** The artifacts are ready for review. Plan §5.4 calls for the
+archived 27-scene continuity check and verification of the six archived true links.

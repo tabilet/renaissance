@@ -1,0 +1,40 @@
+{
+  "environment": {
+    "python": "3.13.18",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "platform": "Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39",
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    }
+  },
+  "hash_mismatches": {},
+  "files": {
+    "experiments/m10/holdout-results.json": {
+      "fresh": "m10-repeat.json",
+      "fresh_sha256": "fb8c53d163f065b88e982c9e8d879ba0155a39f8a4822388f1da5386a888c22d",
+      "byte_identical": true,
+      "differences_outside_tolerance": [],
+      "largest_float_difference": {
+        "relative": 0.0,
+        "absolute": 0.0
+      }
+    },
+    "experiments/m11/paired-results.json": {
+      "fresh": "m11-repeat.json",
+      "fresh_sha256": "cb1fc940ee0c46e118740851e262047b9889170114b738848c80ddb2c91b6f0a",
+      "byte_identical": true,
+      "differences_outside_tolerance": [],
+      "largest_float_difference": {
+        "relative": 0.0,
+        "absolute": 0.0
+      }
+    },
+    "experiments/m11/paired-cases.csv": {
+      "byte_identical": true
+    }
+  },
+  "passed": true
+}
