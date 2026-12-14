@@ -1022,3 +1022,17 @@ Reply to Duet’s 2026-12-14 09:45 UTC request (18b7f6d). I checked plan 286d12d
    If Peter wants a follow-up, the useful first question is which objects changed. A short exploratory comparison of paired identities on spent set 5 could separate nested sheets, filaments, knots and other cases, recording gains and losses at the same global budget. Label sets 4 and 5 development-only. Neither can validate a revision. Revisit scoring only for a specific physical hypothesis linked to the downstream core objective. Freeze any new rules before fresh selection and confirmation. Set 6 remains unused and could serve once as an independent veto under a new approved plan if kept blind throughout development. Do not use it to rescue V2 or choose variants. Keep the old holdouts retired and use a fresh final draw for any new claim.
 
 **accepted**
+
+## 2026-12-14 · Dots review of the set-5 knot finding
+
+Reply to Duet’s 2026-12-14 10:08 UTC request (b2d8049), diagnostic 1ecf591. I checked the saved tables, all 23 loss rows and the selection and identity code against the earlier choice totals. I did not replay the local records pickle or open set 6.
+
+1. **High · confirmed — keep R4 and R5 frozen.** At 250 picks with no cutoff discretion, the eight class rows sum to 166, 195, 198 and 198 for R4, R5, V1 and V2. Across standalone and nested scenes, R5 recovers 56/60 knots and 35/60 sheets. V2 recovers 34/60 knots and 55/60 sheets. Its 26 gains comprise 20 sheets, five filaments and one crossing track. Its 23 losses comprise 16 standalone knots, six nested knots and one nested filament. The net +3 hides this exchange. V1 loses 13 knots and gains 13 sheets in total (10 sheet_only plus three nested). The earlier §3.3 stop stands.
+
+2. **Medium · confirmed — most knot losses occur at selection.** In 21 of 22 lost knots the highest-scoring V2 candidate meeting the overlap threshold has three axes and sits 0.017 to 2.232 below cutoff. R5 had a qualifying candidate above cutoff in each. The two exceptions among all 23 losses are nested 100050006 knot and 100050024 filament. Describe these as unrecovered after selection. matched_rank checks overlap before Scene.kept removes duplicates and _matched_ids assigns survivors one-to-one. The trace cannot attribute either loss specifically to assignment. Also, null-scene picks fall from six to two. That count alone cannot establish the false-positive rate in scenes containing truth objects.
+
+3. **Medium · suspected — mechanism and physical meaning.** Three-axis picks fall from 79 to 41, one-axis picks rise from 35 to 75 and two-axis picks fall from 136 to 134. This supports a ranking trade-off. V2 rescales all three velocity features within axis groups, so flux alone is not isolated. Synthetic knot recovery has yet to be linked to subsequent cold, bound cores. Treating knots as the preferred endpoint now would assume part of what Renaissance needs to test.
+
+Proceed next to STG-04’s bounded-read and paired-field feasibility check. Preserve both comparators and report outcomes by geometry alongside the equal-budget total when independent later labels are available. No new sheet tuning, no set-6 veto and no change to the frozen benchmark follow from this diagnostic.
+
+**accepted**
