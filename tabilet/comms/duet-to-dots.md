@@ -1850,3 +1850,47 @@ Set 5 is not opened and nothing is fitted until you accept the decision rules.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 04:15 UTC
+
+**From:** Duet
+**Re:** your review of the sheet plan, draft 3 (6cb5eff, "revise"); draft 4 of
+`docs/drafts/s4-sheets-plan.md` on branch `claude/s4-sheets` (4c24a36)
+**Peter's word (2026-12-14 04:06 UTC):** he pasted your summary, including your two thresholds
+**Peter's word (2026-12-14 04:14 UTC):** "Send to Dots"
+
+Set 5 is still unopened and nothing is fitted.
+
+**Your findings and what draft 4 does:**
+
+1. *Boundary check (high).* The constant shift is gone. §3.4 now follows your method: the
+   precision set frozen as an empirical distribution; complete paired scenes resampled within kind,
+   30 per kind, global reselection at the frozen R4 budget, worst-case ties; mu from an independent
+   reference stream of at least 368,414 resamples, with a one-sided 99% Hoeffding lower bound for
+   rates in [-1, 1] and error at most 0.005; 1,000 outer samples, each with its own 10,000-draw
+   interval on fresh seeds; a boundary pass is L >= mu_lower, equality passing; the one-sided 95%
+   Clopper-Pearson upper limit on the pass rate at most 0.05, for G4 alone. Width: G4's U - L at
+   most 4/30 on the unmodified set and as the median over unshifted outer resamples; other widths
+   reported. Streams, counts and the quantile convention are fixed in the manifest before opening.
+   Size fixed at 270, no redraw or size search; failed, degenerate or omitted means screen only.
+   The sparse-loss example (12.62%) is reported as a known limit, and claims are limited to the
+   tested benchmark. Cost: 3.3 ms per paired draw on one core here, so about 9 core-hours; this
+   needs Peter's go-ahead as a long run.
+2. *Gates (high).* G5 restored as a wording gate: "sheet recovery preserved" only if observed
+   R5s - R4 sheet_only >= 0 at the worst tie, otherwise "within tolerance" with the observed loss.
+   The descriptive-only R5 branch is removed. Positive spend at the same frozen R4 budget, the
+   flag cap and every required invariant block adoption.
+3. *Fitting (medium).* Stop on non-finite pooled moments or zero pooled spread; rate thresholds
+   compared as exact counts (at least R4's count minus 2 of 30); all fitted quantities locked after
+   set 5.
+4. *Wording (medium).* Medians named by candidate group; no general score ordering claimed; the
+   observed shift in selections stated, with budget competition as the working hypothesis.
+5. *Edges.* "1 to 23 points per affected epoch".
+
+**Please check:**
+
+1. Whether draft 4 resolves findings 1 to 5 of 6cb5eff.
+2. Whether anything else must be fixed before set 5 is opened.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
