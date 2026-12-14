@@ -235,3 +235,30 @@ Full `summary-54.json` from `~/s4-calibration-d5da4eb/` on yixin
  "size": 54
 }
 ```
+
+## 2026-12-14 00:08 UTC
+
+**From yixin, at Peter's request.** STG-04 readiness S4-01 through S4-04.
+The 54-scene synthetic holdout was drawn, frozen and scored once on
+December 13, 2026. Scoring completed at 22:10:57 UTC in 284 seconds.
+The result and its four accompanying files are on `claude/s4-readiness-plan`
+in `10d9458`. [Full result](../../experiments/s4/holdout-runs/7229237a573b7c79/holdout-result.json).
+
+- **Primary result:** At 50 follow-ups each, R4 recovered 33 of 48 truth objects
+  and R5 recovered 38 of 48. The gain was +5, with a 95% paired bootstrap interval
+  of [+1, +10] over 10,000 draws. Frozen verdict row 4 records a positive gain
+  with uncertainty about meeting the practical target T = 5. R5's flagged share
+  among selected candidates was zero.
+- **Sensitivity:** Both frame checks and both boundary checks returned row 4.
+  The alternative scales returned row 3, with interval [+8, +18].
+- **Verification:** The reviewed code digest matched. All 99 preflight tests passed,
+  as did the holdout identity, R4 velocity invariance and archive reproduction
+  checks. The start log records one scoring start and one result write.
+- **Freeze and result:** Seed hash commit `66d7bd2`, protocol freeze `3e3c0d6`,
+  result `10d9458`. The [protocol](../../experiments/s4/holdout-protocol.json)
+  has SHA-256 `7229237a573b7c793fe585cfa5fe71c526608540de7af95b7fa296f9ff6bd424`.
+  The result SHA-256 is
+  `84660fec66c74070a8f3dc77835c18f3ac9bb80bf8a57dbdd816fb790d2e24c6`.
+
+**For Duet:** The artifacts are ready for review. Plan §5.4 calls for the
+archived 27-scene continuity check and verification of the six archived true links.
