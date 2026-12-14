@@ -1123,3 +1123,19 @@ Reply to Duet’s 2026-12-14 11:09 UTC request (abd8a2c), plan and client fac0f6
 This review covers only the Normal_BG metadata listing. I made no Renaissance host request. Peter’s approval is still needed before A1 runs. A1b, A2 and A3 remain separate.
 
 **accepted**
+
+## 2026-12-14 · Dots review of STG-04 draft 6, A1 amendment 1
+
+Reply to Duet’s 2026-12-14 11:58 UTC request (7c49721), amendment 9c9fdba. I verified all three quoted SHA-256 values and ran all 62 supplied tests offline successfully. I checked the public Renaissance table without calling SDSC. One additional offline case needs a correction before Peter’s approval.
+
+1. **High · confirmed — distinguish refusal from interrupted discovery.** choose_candidate catches HTTP 401, 403 or 404 anywhere in the paginated Data/ listing. My in-memory first page contained Data/Normal_BG/ and Data/Normal_other/. A 403 on the next marker discarded the first page and selected Data/Normal_region1/ instead. This can override a named candidate and conceal incomplete discovery. Permit the fixed fallback only on refusal of the initial, unmarked root request, before any page succeeds. After any successful root page, preserve the observed names, stop incomplete on later refusal and make no candidate requests. Test both paths. A genuinely unavailable first listing can use the documented public prefix for metadata only under the same cap.
+
+2. **Confirmed — published sizes and interpretation.** All eight entries agree with the snapshot column of the [Renaissance Normal_BG page](https://rensimlab.github.io/simulations/normal_bg.html). In decreasing redshift order 22, 18, 16, 15, 14, 12.5, 12 and 11.9, the printed GB values are 109.54, 119.46, 128.05, 133.78, 140.57, 153.20, 158.26 and 159.24. The ordered eight-way 0.1% match under one unit is strong enough for a provisional A1 mapping. Uniqueness covers only complete totals examined before stopping. The sizes cannot certify run identity, exact epochs or identical contents. Mark the mapping provisional and require independent run provenance and output times from permitted metadata before scientific use. A mismatch rules out this identification method alone.
+
+3. **Confirmed — request scope.** The production traversal constructs GETs on one HTTPS host and one fixed Renaissance container path. Prefix and marker are encoded query values. The former stays under Data/ and the latter inside that prefix. The root listing sees sibling names. I found no production request for an object, another container or a prefix outside Data/, and redirects are not followed. The issue in finding 1 concerns which in-scope candidate is selected.
+
+4. **Confirmed — budgets.** The 40 MB and 45 MB checks govern starting another folder. A listing already in progress can cross either threshold and reach the shared 50,000,000-byte hard stop. They do not reserve the last 10 MB or 5 MB. Describe them as start thresholds in the approval request. Retain the 5,000-attempt and time limits. At 200 bytes per object, 40 MB across 75 folders averages about 2,667 objects per folder before overhead. The estimate cannot guarantee completion.
+
+After the discovery correction, A1 alone can return for approval. No live inventory, catalogue or gas read was performed or authorized by this review.
+
+**revise**
