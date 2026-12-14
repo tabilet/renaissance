@@ -1,7 +1,7 @@
 """STG-04 step A1, amendments 2 and 3: a metadata-only inventory of the SDSC Cloud copy from its
 public web listings.
 
-Contract: docs/drafts/stg04-data-read-plan.md §3.1b and §3.1c (draft 11). Amendment 2's run
+Contract: docs/drafts/stg04-data-read-plan.md §3.1b and §3.1c (draft 12). Amendment 2's run
 (record db2d0a0) stopped at the candidate step: the Data/ page has two folders whose names start
 "normal" (Normal_region/ and Normal_region1/) and none named Normal_BG. Amendment 3 reads both. Amendment 1 (§3.1a) stopped on
 its first request (record a8f8768) with one HTTP 301 and no Location recorded. That is consistent
@@ -49,7 +49,12 @@ Steps:
     diagnostic_unique_fit, diagnostic_match and diagnostic_targets (the proposed mapping), with
     identified false, no targets and complete_inventory false. diagnostic_fits lists the
     candidates with a unique fit; two such candidates are noted. Every RD folder's row count and
-    interval is kept.
+    interval is kept. candidate_outcomes gives one line for every chosen folder (a unique fit, no
+    fit, no unique fit, stopped, interrupted or not read), so a fit in one folder is always
+    reported beside the other folder's result.
+ 5. A stage-wide stop under §2 (an HTTP error, a non-HTML page, the ceiling) still ends the stage.
+    The candidate being read is then recorded "interrupted", with that reason and no
+    identification, and any candidate not yet started "not_read" (draft 12).
 
 Coverage: /info's container_listing_limit is recorded as the advertised limit L. It is what the
 proxy publishes, not evidence that a page is exhaustive (the backend may apply a lower limit).
@@ -397,7 +402,7 @@ class _CandidateStop(Exception):
 def read_candidate(client, inv, cand, share):
     """Read one candidate's page and every RD page (highest first), starting none once `share`
     bytes have been counted since this candidate began; then the diagnostic fit."""
-    c = dict(path=cand, state="diagnostic", reason=None, top_objects=[], rd_folders=[], other_folders=[],
+    c = dict(path=cand, state="reading", reason=None, outcome=None, top_objects=[], rd_folders=[], other_folders=[],
              folders={}, identification=None, bytes_start=client.used, budget_share=share)
     inv["candidates"].append(c)
     try:
@@ -439,10 +444,47 @@ def read_candidate(client, inv, cand, share):
                      identified=False, provisional=None, match=None,
                      note="coverage unverified: diagnostic among visible rows only")
         c["identification"] = ident
+        c["state"] = "diagnostic"
     except _CandidateStop as e:
         c["state"], c["reason"] = "stopped", str(e)
+    except Stop as e:
+        # a stage-wide stop (§2) part-way through: this folder's comparison did not happen
+        c["state"], c["reason"], c["identification"] = "interrupted", f"stage stopped: {e.state}: {e.reason}", None
+        raise
     finally:
         c["bytes_counted"] = client.used - c.pop("bytes_start")
+
+
+def outcome(c):
+    """One line per candidate, so a fit in one folder is always reported beside the other's result."""
+    if c["state"] != "diagnostic":
+        return f'{c["state"]}: {c["reason"]}'
+    i = c["identification"]
+    if i["diagnostic_unique_fit"]:
+        return "diagnostic unique fit (proposed mapping only, not an identification)"
+    counts = {u: t["assignments"] for u, t in i["tried"].items()}
+    if all(n == 0 for n in counts.values()):
+        return "no fit"
+    return "no unique fit: assignments " + ", ".join(f"{u} {n}" for u, n in counts.items())
+
+
+def close_candidates(inv):
+    """Every chosen folder gets an entry and an outcome, including those a stage stop left unread."""
+    seen = {c["path"] for c in inv["candidates"]}
+    for p in inv["candidate_paths"]:
+        if p not in seen:
+            inv["candidates"].append(dict(path=p, state="not_read", outcome=None, top_objects=[], rd_folders=[],
+                                          other_folders=[], folders={}, identification=None, budget_share=None,
+                                          bytes_counted=0, reason="stage stopped before this folder was read"))
+    for c in inv["candidates"]:
+        if c["state"] == "reading":          # left by an unexpected error
+            c["state"], c["reason"], c["identification"] = "interrupted", f"stage stopped: {inv['state']}", None
+        c["outcome"] = outcome(c)
+    inv["candidate_outcomes"] = {c["path"]: c["outcome"] for c in inv["candidates"]}
+    inv["diagnostic_fits"] = [c["path"] for c in inv["candidates"]
+                              if c["state"] == "diagnostic" and c["identification"]["diagnostic_unique_fit"]]
+    if len(inv["diagnostic_fits"]) > 1:
+        inv["notes"].append("more than one candidate has a unique diagnostic fit")
 
 
 def inventory(client):
@@ -450,7 +492,7 @@ def inventory(client):
                host=client.host, container=CONTAINER_PATH, root=ROOT, cap_bytes=client.cap,
                started_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                state="complete", reason=None, run_folders_seen=[], candidate_paths=[], candidate_by=None,
-               candidates=[], targets=None, partial=[], notes=[], coverage=None,
+               candidates=[], candidate_outcomes={}, diagnostic_fits=[], targets=None, partial=[], notes=[], coverage=None,
                size_note="sizes are intervals: the listing prints Swift human_readable() values",
                reference=dict(source="rensimlab.github.io/simulations/normal_bg.html (2026-12-14)",
                               hosted=[dict(z=z, size=s) for z, s in RSL_HOSTED]),
@@ -464,16 +506,13 @@ def inventory(client):
         share = IDENT_BUDGET // len(cands)
         for cand in cands:
             read_candidate(client, inv, cand, share)
-        fits = [c["path"] for c in inv["candidates"] if c["identification"] and c["identification"]["diagnostic_unique_fit"]]
-        inv["diagnostic_fits"] = fits
-        if len(fits) > 1:
-            inv["notes"].append("more than one candidate has a unique diagnostic fit")
         client.check_stage()
         raise Stop("rule_stop", "listing coverage unverified: identification is diagnostic only")
     except Stop as s:
         inv["state"], inv["reason"] = s.state, s.reason
     except Exception as e:
         inv["state"], inv["reason"] = "error_stop", f"unexpected {type(e).__name__} in traversal"
+    close_candidates(inv)
     inv["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     inv["bytes_counted"], inv["attempts"] = client.used, client.attempts
     inv["complete_inventory"] = inv["state"] == "complete" and not inv["partial"]
@@ -490,9 +529,8 @@ def main(argv=None):
     base.write_outputs(args.out, inv, client.log)
     summary = {k: inv[k] for k in ("state", "reason", "candidate_paths", "complete_inventory",
                                    "bytes_counted", "attempts")}
-    summary["candidates"] = [dict(path=c["path"], state=c["state"], reason=c["reason"],
-                                  rd_folders=len(c["rd_folders"]),
-                                  diagnostic_unique_fit=(c["identification"] or {}).get("diagnostic_unique_fit"))
+    summary["candidates"] = [dict(path=c["path"], state=c["state"], outcome=c["outcome"],
+                                  rd_folders=len(c["rd_folders"]), rd_pages_read=len(c["folders"]))
                              for c in inv["candidates"]]
     print(json.dumps(summary))
     return 0 if inv["state"] == "complete" else 1

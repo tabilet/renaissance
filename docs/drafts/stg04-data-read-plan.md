@@ -1,6 +1,13 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 11; A1 amendment 3 for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 12; A1 amendment 3 for review)
 
-**Status:** draft 11 adds A1 amendment 3 (§3.1c) after amendment 2's run stopped at the
+**Status:** draft 12 answers Dots' review of draft 11 ("revise", pasted by Peter at 22:56 UTC):
+after a stage-wide stop such as an HTTP 404, the folder being read was recorded as having
+completed its diagnostic comparison. It is now recorded `interrupted`, with the stop's reason and
+no identification, and a folder not yet started is recorded `not_read`; `candidate_outcomes`
+reports every chosen folder's result, so a fit in one folder always appears beside the other's
+outcome. Equal shares and a single-folder proposed mapping were accepted. For Dots' review;
+nothing has run.
+**Draft 11** added A1 amendment 3 (§3.1c) after amendment 2's run stopped at the
 candidate step with two `normal*` folders. On 2026-12-14 at 22:39 UTC Peter chose to read both
 folders ("Read both folders"). Amendment 3 changes only the candidate rule: when no folder is
 named Normal_BG, each of the one or two `normal*` folders is read as amendment 2 reads its one
@@ -122,6 +129,14 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 12, answering Dots' review of draft 11 (pasted by Peter, 2026-12-14 22:56 UTC)
+
+| Finding | Change |
+|---|---|
+| 1 · interrupted folder (confirmed blocker) | A candidate starts in state `reading` and becomes `diagnostic` only after its comparison is computed. A stage-wide stop under §2 (an HTTP error, a non-HTML page, the ceiling) part-way through records that candidate `interrupted` ("stage stopped: …"), with `identification` null, and re-raises the stop; a candidate not yet started is added as `not_read` with no bytes. An unexpected error leaves no candidate in `reading`. `diagnostic_fits` counts only `diagnostic` candidates. Tests: Dots' case (HTTP 404 on an RD page of the first folder: first `interrupted`, second `not_read` and never requested, no fits) and the mirror case (404 in the second folder: the first keeps its diagnostic fit, the second is `interrupted`). |
+| 2 · single match | Accepted on condition that the other folder's outcome is reported: each candidate now carries `outcome`, one line (a unique fit as a proposed mapping only, no fit, no unique fit with the assignment counts, `stopped`, `interrupted` or `not_read` with its reason), and the record has `candidate_outcomes` mapping every chosen folder to it, in page order. The run summary prints each candidate's outcome. Test: one folder fitting and the other not, both outcomes reported. |
+| 3 · equal shares | Accepted: 20,000,000 bytes per folder (start threshold) and the 50,000,000-byte ceiling, unchanged. |
 
 ### Draft 11, A1 amendment 3 (two `normal*` folders), after amendment 2's run
 
@@ -527,9 +542,14 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   "only normal* folder" or "fallback"); `candidates`, one entry per candidate with `path`,
   `state`, `reason`, `top_objects`, `rd_folders`, `other_folders` (named, not opened), `folders`
   (row count, subfolder count, total interval per RD folder), `identification` (as §3.1b's
-  diagnostic, or null if stopped), `budget_share` and `bytes_counted`. `diagnostic_fits` names
-  the candidates with a unique diagnostic fit; if both have one, a note says so and neither is
-  preferred. `identified` is false and `targets` null in every case; the run ends `rule_stop`
+  diagnostic, or null if stopped), `budget_share`, `bytes_counted` and `outcome`.
+  `candidate_outcomes` maps every chosen folder, in page order, to its one-line outcome: a unique
+  fit (proposed mapping only), no fit, no unique fit with the assignment counts, or `stopped`,
+  `interrupted` or `not_read` with its reason (draft 12). A stage-wide stop under §2 records the
+  candidate being read as `interrupted`, with no identification, and any later one as `not_read`.
+  `diagnostic_fits` names the `diagnostic` candidates with a unique fit; if both have one, a note
+  says so and neither is preferred. A fit in one folder is reported only together with the other
+  folder's outcome. `identified` is false and `targets` null in every case; the run ends `rule_stop`
   ("listing coverage unverified: identification is diagnostic only").
 - **What a fit can mean:** at most a proposed mapping of the hosted Normal_BG outputs onto one
   folder's RD numbers, for Dots' and Peter's review. It cannot establish which folder is
@@ -539,9 +559,10 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   230 bytes per object row, a 20,000,000-byte share covers about 87,000 rows, about 1,150 per
   RD folder; more files than that leave a candidate `stopped` on its share with what was read.
   `RarePeak/`, `Void_region/` and `Void_region1/` are not opened.
-- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 c4207098…3311; `choose_candidates`
+- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 53a483d3…1e56; draft 11 was
+  c4207098…3311; `choose_candidates`
   and `read_candidate` replace the single-candidate steps; `IDENT_BUDGET` 40,000,000 shared,
-  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (09849f56…c4bc; 41 tests). The reviewed
+  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (739d8f1f…e6e6; 44 tests; draft 11's 41 were 09849f56…c4bc). The reviewed
   client `inventory.py` is unchanged (9e2303c6…e23b). New tests: the run's own layout
   (`Normal_region/`, `Normal_region1/`, `RarePeak/`, `Void_region/`) with both candidates read,
   only one fitting, and no request outside the two; both fitting (both listed, a note, neither
@@ -549,7 +570,8 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   `normal*` folders (`rule_stop`, two requests); a shared budget too small for either (both
   `stopped` on their share, each having read some pages). The earlier tests now check the
   single candidate's entry; a cut or over-limit candidate page stops that candidate, not the
-  stage.
+  stage. Draft 12 adds: an HTTP 404 in the first folder (`interrupted`, second `not_read`, no
+  fits), an HTTP 404 in the second (first keeps its fit), and each folder's outcome reported.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 

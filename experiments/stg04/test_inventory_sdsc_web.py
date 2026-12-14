@@ -425,6 +425,53 @@ class TestIdentification(Base):
         self.assertEqual(r["state"], "rule_stop")
         self.assertIn("diagnostic only", r["reason"])
 
+    def test_404_in_first_folder_interrupts_it(self):
+        # Dots' draft-11 finding: an HTTP 404 stops the stage, and the folder being read must not
+        # be recorded as having completed its comparison; the second folder is reported not read
+        self.fake.add_run("Normal_region", normal_bg_sizes())
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.refuse = {"Data/Normal_region/RD0050/": 404}
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "error_stop")
+        self.assertIn("404", r["reason"])
+        a, b = r["candidates"]
+        self.assertEqual(a["state"], "interrupted")
+        self.assertIn("404", a["reason"])
+        self.assertIsNone(a["identification"])
+        self.assertTrue(a["outcome"].startswith("interrupted: stage stopped: error_stop"))
+        self.assertEqual((b["path"], b["state"]), ("Data/Normal_region1/", "not_read"))
+        self.assertEqual(b["bytes_counted"], 0)
+        self.assertEqual(r["diagnostic_fits"], [])
+        self.assertEqual(set(r["candidate_outcomes"]), {"Data/Normal_region/", "Data/Normal_region1/"})
+        self.assertFalse(any("/Data/Normal_region1/" in p for p in self.fake.requests))
+        self.assertFalse(r["complete_inventory"])
+
+    def test_404_in_second_folder_keeps_first_result(self):
+        self.fake.add_run("Normal_region", normal_bg_sizes())
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.refuse = {"Data/Normal_region1/RD0050/": 404}
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "error_stop")
+        a, b = r["candidates"]
+        self.assertEqual(a["state"], "diagnostic")
+        self.assertTrue(a["identification"]["diagnostic_unique_fit"])
+        self.assertFalse(a["identification"]["identified"])
+        self.assertEqual(b["state"], "interrupted")
+        self.assertIsNone(b["identification"])
+        self.assertEqual(r["diagnostic_fits"], ["Data/Normal_region/"])
+        self.assertIsNone(r["targets"])
+
+    def test_outcome_reported_for_each_folder(self):
+        # a fit in one folder is always reported beside the other folder's result
+        self.fake.add_run("Normal_region", normal_bg_sizes(skew={HOSTED_RD[16.0]: 125.0}))
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        c, r = self.run_inv()
+        o = r["candidate_outcomes"]
+        self.assertEqual(list(o), ["Data/Normal_region/", "Data/Normal_region1/"])
+        self.assertTrue(o["Data/Normal_region/"] == "no fit" or o["Data/Normal_region/"].startswith("no unique fit"))
+        self.assertTrue(o["Data/Normal_region1/"].startswith("diagnostic unique fit (proposed mapping only"))
+        self.assertEqual([x["outcome"] for x in r["candidates"]], list(o.values()))
+
     def test_three_normal_folders_stop(self):
         for n in ("Normal_a", "Normal_b", "Normal_c"):
             self.fake.add_run(n, {5: 1.0})
