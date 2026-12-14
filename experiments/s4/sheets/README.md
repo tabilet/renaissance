@@ -19,3 +19,11 @@ Run from the repository root with `PYTHONPATH=$PWD` and one BLAS thread.
   sheet flux boxes, by epoch, classed as outside the grid or masked (flow on
   tuning set 0; shared pipeline on tuning set 4). Answers Dots' finding 5 on
   draft 2.
+
+## Accepted plan runs (§3.1 to §3.3)
+
+- `manifest.py`, `manifests/`: seed manifests, written and hashed before opening.
+- `r5s.py`, `test_r5s.py`: the three R5s candidates, fit, §3.3 choice rule and set-6 veto.
+- `runs/set5-choice.json`: set 5 (tuning 5, 270 scenes), opened 2026-12-14 after
+  Peter's "Open set 5". No candidate qualified, so the plan stops here; set 6 is
+  not opened.
