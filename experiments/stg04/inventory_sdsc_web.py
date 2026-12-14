@@ -1,20 +1,26 @@
 """STG-04 step A1, amendment 2: a metadata-only inventory of the SDSC Cloud copy from its public
 web listings.
 
-Contract: docs/drafts/stg04-data-read-plan.md §3.1b (draft 8). Amendment 1 (§3.1a) stopped on
-its first request (record a8f8768): the container has Swift's staticweb listings turned on, so an
-anonymous container GET is redirected to an HTML listing, and the JSON listing API is not open to
-anonymous clients. This amendment reads those HTML listings instead.
+Contract: docs/drafts/stg04-data-read-plan.md §3.1b (draft 9). Amendment 1 (§3.1a) stopped on
+its first request (record a8f8768) with one HTTP 301 and no Location recorded. That is consistent
+with Swift's staticweb middleware, which redirects an anonymous container request without a
+trailing slash and, if web listings are on, answers the slash path with an HTML listing; the log
+cannot show the destination or that anonymous JSON listings are closed. This amendment reads such
+HTML listings instead.
 
-Requests: HTTP GET of one kind of page on one HTTPS host,
+Requests: HTTP GET on one HTTPS host of
+  https://cloud.sdsc.edu/info                    (once, first: the cluster's listing limit)
   https://cloud.sdsc.edu/v1/AUTH_normanlab/Renaissance/Data/<folder path>/
-with no query string; the path always ends in "/", so staticweb answers with the listing of that
-pseudo-folder. No object is requested by name. The transport is the reviewed A1 client
+with no query string. No object is requested by name, but staticweb serves an object stored under
+the requested folder path itself, or a configured index object, in place of a listing: such
+content may be received (counted against the allowance) before the client can recognize it. A
+response whose type is not text/html is refused at its headers; one carrying object headers is
+recorded and not used. No page content is saved, only the parsed rows. The transport is the reviewed A1 client
 (inventory.Client): one shared 50,000,000-byte allowance on every byte read after TLS decryption,
 deadlines on every blocking step, no redirect followed, compressed bodies only when complete.
 
-What a page gives, from Swift's staticweb source: one backend listing with delimiter "/" (no
-pagination, so a long folder can be cut at the cluster's listing limit without notice); folder
+What a page gives, from Swift's staticweb source: one backend listing with delimiter "/" and no
+limit or marker (so at most the cluster's container_listing_limit rows, cut without notice); folder
 rows first, then object rows, each in byte order; an object's size as Swift's human_readable()
 (for example "26Mi"), so each size is known only as an exact interval of bytes; its last-modified
 time without a zone. No hash.
@@ -27,15 +33,19 @@ Steps:
  2. Read the candidate's page: RD#### folders, other folders, files.
  3. Read every RD folder's page, highest number first, starting none once 40,000,000 bytes have
     been counted. Each folder's total is an interval [sum of lower bounds, sum of upper bounds].
- 4. Identify. A folder fits a hosted output when its interval meets that output's printed size,
+ 4. Identify (diagnostic only unless coverage is verified, below). A folder fits a hosted output when its interval meets that output's printed size,
     widened by the print rounding (0.005) and 0.1 %, under one unit convention (GB or GiB) for all
     eight. The candidate is provisionally Normal_BG only when exactly one assignment of the eight
     hosted outputs to listed RD folders fits, with RD numbers rising as redshift falls, and every
     RD folder was read without a cut or unresolved size. Otherwise rule_stop.
  5. Read the candidate's other folders, starting none once 45,000,000 bytes have been counted.
 
-A page is "possibly cut" (partial) when its row count is a nonzero multiple of 1,000, the shape of
-a listing limit. Object records are kept for the four target outputs (z = 22, 18, 16, 15), the
+Coverage: /info's container_listing_limit L, when the request succeeds and gives a positive
+integer, is the evidence of the effective limit. A page with fewer than L rows is complete; L rows
+is cut (partial, no total); more than L is inconsistent. Without L every page is "unverified":
+the inventory records the visible rows, complete_inventory is false, and any unique fit is kept as
+a diagnostic only, never as an identification. A row count that is a nonzero multiple of 1,000 is
+noted as a warning either way. Object records are kept for the four target outputs (z = 22, 18, 16, 15), the
 other folders and the top level; other RD folders keep their totals.
 
 Usage (on yixin, after Dots' acceptance and Peter's approval):
@@ -62,7 +72,9 @@ TOLERANCE = 0.001
 PRINT_HALF_STEP = 0.005          # the site prints sizes to two decimals
 IDENT_BUDGET = 40_000_000
 REST_BUDGET = 45_000_000
-CUT_STEP = 1000                  # a row count that is a nonzero multiple of this may be a cut listing
+CUT_STEP = 1000                  # a row count that is a nonzero multiple of this is noted as a warning
+INFO_PATH = "/info"
+OBJECT_HEADERS = ("etag", "x-object-manifest", "x-static-large-object")   # and x-object-meta-*
 RSL_HOSTED = ((22.0, 109.54), (18.0, 119.46), (16.0, 128.05), (15.0, 133.78),
               (14.0, 140.57), (12.5, 153.20), (12.0, 158.26), (11.9, 159.24))
 TARGET_Z = (22.0, 18.0, 16.0, 15.0)
@@ -146,7 +158,9 @@ HEADING_ROW = re.compile(r'^<tr id="heading">\s*<th class="colname">Name</th>\s*
 
 
 class PageError(Exception):
-    pass
+    def __init__(self, msg, rows=()):
+        super().__init__(msg)
+        self.rows = list(rows)       # rows validated before the error, in page order
 
 
 def parse_page(text, prefix):
@@ -166,14 +180,19 @@ def parse_page(text, prefix):
     if rows and PARENT_ROW.match(rows[0]):
         rows = rows[1:]
     out, seen_object = [], False
+    last = {"subdir": None, "name": None}
     for r in rows:
         m = SUBDIR_ROW.match(r)
         if m:
             if seen_object:
-                raise PageError("folder row after an object row")
+                raise PageError("folder row after an object row", out)
             href, label = unquote(m.group(1)), html.unescape(m.group(2))
             if href != label or not label.endswith("/") or "/" in label[:-1] or label in ("/", "./", "../"):
-                raise PageError(f"bad folder row: {label!r}")
+                raise PageError(f"bad folder row: {label!r}", out)
+            key = (prefix + label).encode()
+            if last["subdir"] is not None and key <= last["subdir"]:
+                raise PageError("names not increasing", out)
+            last["subdir"] = key
             out.append({"subdir": prefix + label})
             continue
         m = OBJECT_ROW.match(r)
@@ -181,19 +200,17 @@ def parse_page(text, prefix):
             seen_object = True
             href, label = unquote(m.group(1)), html.unescape(m.group(2))
             if href != label or not label or "/" in label:
-                raise PageError(f"bad object row: {label!r}")
+                raise PageError(f"bad object row: {label!r}", out)
+            key = (prefix + label).encode()
+            if last["name"] is not None and key <= last["name"]:
+                raise PageError("names not increasing", out)
+            last["name"] = key
             b = size_bounds(m.group(3))
             out.append({"name": prefix + label, "size_text": m.group(3),
                         "bytes_min": b[0] if b else None, "bytes_max": b[1] if b else None,
                         "last_modified": html.unescape(m.group(4))})
             continue
-        raise PageError("unrecognized row")
-    folders = [e["subdir"] for e in out if "subdir" in e]
-    objects = [e["name"] for e in out if "name" in e]
-    for names in (folders, objects):
-        enc = [n.encode() for n in names]
-        if any(b <= a for a, b in zip(enc, enc[1:])):
-            raise PageError("names not increasing")
+        raise PageError("unrecognized row", out)
     return out
 
 
@@ -205,7 +222,12 @@ class WebClient(base.Client):
             raise ValueError("A1 (SDSC web listings) runs only over HTTPS to " + HOST)
         super().__init__(host, scheme=scheme, port=port, _test_server=True, **kw)
 
+    listing_limit = None               # from /info; None until read
+    last_object_headers = ()
+
     def path(self, kind, params, item_id=None):
+        if kind == "info" and not params and item_id is None:
+            return INFO_PATH
         if kind != "page" or item_id is not None or set(params) != {"prefix"}:
             raise Stop("rule_stop", f"request not allowed: {kind} {sorted(params)}")
         p = params["prefix"]
@@ -217,27 +239,69 @@ class WebClient(base.Client):
             raise Stop("rule_stop", f"prefix not a plain folder path: {p!r}")
         return CONTAINER_PATH + "/" + quote(p, safe="/")
 
-    def _parse(self, headers, raw, path, entry):
+    def _check_headers(self, headers, path, entry):
         ctype = headers.get("content-type", "").split(";")[0].strip().lower()
+        if path == INFO_PATH:
+            if ctype != "application/json":
+                entry["outcome"] = "not_json"
+                raise Stop("error_stop", f"/info is not JSON ({ctype or 'no type'})")
+            return
         if ctype != "text/html":
             entry["outcome"] = "not_a_listing"
             raise Stop("error_stop", f"not an HTML listing ({ctype or 'no type'}): {path}")
+        signs = tuple(h for h in headers if h in OBJECT_HEADERS or h.startswith("x-object-meta-"))
+        self.last_object_headers = signs
+        if signs:
+            entry["object_headers"] = list(signs)
+
+    def _parse(self, headers, raw, path, entry):
+        if path == INFO_PATH:
+            return super()._parse(headers, raw, path, entry)
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError:
             entry["outcome"] = "bad_text"
             raise Stop("error_stop", f"listing is not UTF-8: {path}")
 
+    def read_limit(self, inv):
+        """Read /info once for container_listing_limit. A refusal or bad document leaves the limit
+        unknown; a cap, time or request stop ends the stage as usual."""
+        try:
+            doc, _ = self.get("info", {})
+        except Stop as s:
+            if s.state != "error_stop":
+                raise
+            inv["coverage"] = dict(verified=False, limit=None, note=f"/info not usable: {s.reason}")
+            return
+        sw = doc.get("swift") if isinstance(doc, dict) else None
+        lim = sw.get("container_listing_limit") if isinstance(sw, dict) else None
+        if isinstance(lim, int) and not isinstance(lim, bool) and lim > 0:
+            self.listing_limit = lim
+            inv["coverage"] = dict(verified=True, limit=lim, note="limit from /info")
+        else:
+            inv["coverage"] = dict(verified=False, limit=None, note="/info has no container_listing_limit")
+
     def page(self, prefix):
-        """('complete' | 'possibly_cut' | 'inconsistent', entries, note) for one folder page."""
+        """(state, entries, note) for one folder page. States: complete (fewer rows than the known
+        limit), unverified (limit unknown), cut (rows equal the limit), inconsistent (a malformed
+        page, rows beyond the limit, or object headers), with the rows validated so far."""
+        self.last_object_headers = ()
         text, _ = self.get("page", {"prefix": prefix})
+        if self.last_object_headers:
+            return "inconsistent", [], "response carries object headers: " + ", ".join(self.last_object_headers)
         try:
             out = parse_page(text, prefix)
         except PageError as e:
-            return "inconsistent", [], str(e)
-        if out and len(out) % CUT_STEP == 0:
-            return "possibly_cut", out, f"{len(out)} rows: may be cut at a listing limit"
-        return "complete", out, None
+            return "inconsistent", e.rows, str(e)
+        warn = f"; {len(out)} rows is a multiple of {CUT_STEP}" if out and len(out) % CUT_STEP == 0 else ""
+        lim = self.listing_limit
+        if lim is None:
+            return "unverified", out, "listing limit unknown" + warn
+        if len(out) > lim:
+            return "inconsistent", out, f"{len(out)} rows exceed the listing limit {lim}" + warn
+        if len(out) == lim:
+            return "cut", out, f"{len(out)} rows equal the listing limit {lim}" + warn
+        return "complete", out, (warn[2:] or None)
 
 
 def _norm(name):
@@ -260,7 +324,7 @@ def choose_candidate(client, inv):
         raise
     runs = [e["subdir"] for e in top if "subdir" in e]
     inv["run_folders_seen"] = runs
-    if st != "complete":
+    if st not in ("complete", "unverified"):
         inv["partial"].append(dict(where=ROOT, listing="run_folders", note=note))
         raise Stop("rule_stop", f"Data/ page {st}: {note}")
     by_name = [d for d in runs if _norm(d[len(ROOT):]) == "normalbg"]
@@ -318,16 +382,20 @@ def inventory(client):
                started_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                state="complete", reason=None, run_folders_seen=[], candidate=None,
                candidate_by=None, top_objects=[], rd_folders=[], other_folders=[], folders={},
-               objects=[], identification=None, targets=None, partial=[], notes=[],
+               objects=[], identification=None, targets=None, partial=[], notes=[], coverage=None,
                size_note="sizes are intervals: the listing prints Swift human_readable() values",
                reference=dict(source="rensimlab.github.io/simulations/normal_bg.html (2026-12-14)",
                               hosted=[dict(z=z, size=s) for z, s in RSL_HOSTED]),
                transport_note=base.TRANSPORT_NOTE)
     try:
+        client.read_limit(inv)
+        if not inv["coverage"]["verified"]:
+            inv["partial"].append(dict(where="all pages", listing="coverage",
+                                       note="listing limit unknown: coverage unverified"))
         cand, by = choose_candidate(client, inv)
         inv["candidate"], inv["candidate_by"] = cand, by
         st, top, note = client.page(cand)
-        if st != "complete":
+        if st not in ("complete", "unverified"):
             inv["partial"].append(dict(where=cand, listing="candidate", note=note))
             raise Stop("rule_stop", f"candidate page {st}: {note}")
         subdirs = [e["subdir"] for e in top if "subdir" in e]
@@ -349,7 +417,7 @@ def inventory(client):
             st, items, note = client.page(d)
             pages[d] = items
             objs = [e for e in items if "name" in e]
-            ok = st == "complete" and all(e["bytes_min"] is not None for e in objs) and \
+            ok = st in ("complete", "unverified") and all(e["bytes_min"] is not None for e in objs) and \
                 not any("subdir" in e for e in items)
             inv["folders"][d] = dict(rd=n, listing=st, objects=len(objs), subfolders=sum("subdir" in e for e in items),
                                      bytes_min=sum(e["bytes_min"] for e in objs) if ok else None,
@@ -362,6 +430,12 @@ def inventory(client):
             raise Stop("rule_stop", "an RD folder has no total, so the identification cannot be checked")
         ident = identify(inv["folders"])
         inv["identification"] = ident
+        if not inv["coverage"]["verified"]:
+            # visible rows only: a unique fit is a diagnostic, never an identification
+            ident.update(diagnostic_unique_fit=ident["identified"], diagnostic_match=ident["match"],
+                         identified=False, provisional=None, match=None,
+                         note="coverage unverified: diagnostic among visible rows only")
+            raise Stop("rule_stop", "listing coverage unverified: no identification")
         if not ident["identified"]:
             raise Stop("rule_stop", "candidate not identified as Normal_BG from the hosted sizes")
         inv["targets"] = {str(z): ident["match"][str(z)] for z in TARGET_Z}

@@ -228,6 +228,7 @@ class Client:
             if status != 200:
                 entry["outcome"] = "client_error"
                 raise Stop("error_stop", f"HTTP {status} for {path}")
+            self._check_headers(headers, path, entry)  # before any further body read
             body = bytearray()
             te = headers.get("transfer-encoding", "").lower()
             if te and te != "chunked":
@@ -290,6 +291,10 @@ class Client:
             entry["outcome"] = "decode_trailing_data"
             raise Stop("error_stop", f"data after the {enc} stream: {path}")
         return raw
+
+    def _check_headers(self, headers, path, entry):
+        """Called for a 200 response once its headers are read and before any further body read;
+        a subclass may refuse the response here (raise Stop). Bytes already received stay charged."""
 
     def _parse(self, headers, raw, path, entry):
         """Turn a decoded 200 body into a document (JSON here; a subclass may read another

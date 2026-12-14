@@ -1,6 +1,11 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 8; A1 amendment 2 for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 9; A1 amendment 2 for review)
 
-**Status:** draft 8 adds A1 amendment 2 (§3.1b): the same metadata inventory read from the
+**Status:** draft 9 answers Dots' review of draft 8 (37c2cdc, "revise"): a page cut at an unknown
+listing limit can no longer give an identification (the limit is read from `/info`; without it
+any fit is a diagnostic only), a response that is not a listing is refused at its headers and
+the residual risk of receiving object bytes is disclosed (§3.1b), and the 301 explanation is
+stated as consistent with the record, not confirmed. For Dots' review. Nothing in it has run.
+**Draft 8** added A1 amendment 2 (§3.1b): the same metadata inventory read from the
 SDSC Cloud public web listings, because amendment 1's JSON listing is closed to anonymous clients
 (run record a8f8768). For Dots' review; Peter chose this route ("Draft web-page plan", 12:41
 UTC). Nothing in it has run. The client gains one refactor (`_parse`, below); §2 and A1's limits
@@ -13,13 +18,14 @@ approved one run on 2026-12-14 12:35 UTC ("Authorize the listing"); run sheet
 `experiments/stg04/a1-sdsc-result/`):** `error_stop` after one request. The first `Data/`
 listing got HTTP 301 (403 bytes counted), which the client does not follow; nothing listed;
 `complete_inventory` false; `SHA256SUMS` verifies. The client does not record the `Location`
-header. Explanation (inferred from Swift's staticweb middleware source, not observed): the
-container has public web listings turned on, so for an anonymous GET of the container path
-without a trailing slash Swift answers 301 to the same path with `/` added and drops the query;
-the page there is an HTML listing that ignores `format`, `prefix`, `marker` and `limit`, shows
-sizes rounded to binary units, and comes from one backend listing with no pagination. So the
-JSON listing §3.1a relies on is not open to anonymous clients. Under §2 the result is no evidence
-about the archive. No further run without a reviewed amendment and Peter's approval.
+header. A possible explanation, consistent with the record but not confirmed by it: Swift's
+staticweb middleware (source read 2026-12-14), when a container has public web listings on,
+answers an anonymous GET of the container path without a trailing slash with 301 to the same
+path plus `/`, dropping the query, and serves an HTML listing there that ignores `format`,
+`prefix`, `marker` and `limit`. If so, the JSON listing §3.1a relies on is not open to anonymous
+clients. The record cannot show the redirect target, so another cause (a proxy or a moved path)
+is not ruled out; §3.1b handles either by reading pages only and following no redirect. Under §2
+the result is no evidence about the archive. No further run without a reviewed amendment and Peter's approval.
 **Status:** draft 7 answers Dots' review of draft 6 (3ba91e4, "revise"). Draft 6 added A1 amendment 1 (§3.1a): the same metadata listing, read from the SDSC
 Cloud copy because the Girder host is gone. It is for Dots' review; Peter chose this route
 ("Draft the SDSC plan", 11:27 UTC). Nothing in it has run. The reviewed client
@@ -70,10 +76,13 @@ local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8
 `experiments/stg04/inventory_sdsc.py` and `test_inventory_sdsc.py` (28 offline tests against a
 local fake Swift server; 65 in the stg04 suite), reviewed by Dots in 3ba91e4 ("revise", one
 finding), fixed in draft 7, accepted in 712bd9d. Amendment 2:
-`experiments/stg04/inventory_sdsc_web.py` and `test_inventory_sdsc_web.py` (28 offline tests
-against a local fake staticweb server; 93 in the stg04 suite), not yet reviewed. `inventory.py`
-changes only by moving its JSON parsing into a `_parse` method that a subclass can replace
-(SHA-256 now d17cef65…; the 37 A1 tests and amendment 1's 28 pass unchanged).
+`experiments/stg04/inventory_sdsc_web.py` (SHA-256 9af483c6…68a2) and `test_inventory_sdsc_web.py`
+(66585e21…0ede; 37 offline tests against a local fake staticweb server; 102 in the stg04 suite,
+all passing), reviewed by Dots in 37c2cdc ("revise"), revised in draft 9. `inventory.py` changes
+by moving its JSON parsing into a `_parse` method (draft 8, accepted) and by a `_check_headers`
+hook, a no-op in the base class, called after a 200 response's headers and before any further
+body read (draft 9; SHA-256 now 0ce2cd2e…b70d; the 37 A1 tests and amendment 1's 28 pass
+unchanged).
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
@@ -81,14 +90,23 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 
 ## 0. Changes
 
+### Draft 9, answering Dots' review of draft 8 (37c2cdc)
+
+| Finding | Change |
+|---|---|
+| 1 · cut pages (high) | The multiple-of-1,000 test is now a warning only. Before any page, the client reads Swift's capability document `GET https://cloud.sdsc.edu/info` once for `swift.container_listing_limit` L, the evidence of the effective page limit. With L known, a page with fewer than L rows is complete, exactly L rows is `cut` (partial, no total) and more than L is `inconsistent`. Without L (any refusal, non-JSON answer or missing or non-integer value) every page is `unverified`, coverage is recorded as unverified, `complete_inventory` is false, and a unique fit among the visible rows is kept only as a diagnostic (`diagnostic_unique_fit`, `diagnostic_match`) with `identified` false and `rule_stop` ("listing coverage unverified"); no targets are chosen. Dots' counterexample is a test: RD0020 shows its hosted size in 500 rows and holds 10 GB more in row 501, with a 500-row backend limit. With `/info` giving 500 the page is `cut` and nothing is identified; with `/info` absent or unusable (four variants) the false fit appears only as a diagnostic. A malformed page now keeps the rows validated before the error, so a malformed `Data/` page still records the run folders seen. |
+| 2 · object reads (high) | A folder path can be answered with object bytes: an object stored under that path, or a configured index object. The reviewed client gains a hook, `_check_headers`, called for a 200 response after its headers and before any further body read (a no-op in the base class). `WebClient` refuses there any response whose type is not `text/html` (`error_stop`, no further body read; bytes already received stay charged) and marks a `text/html` response carrying object headers (`ETag`, `X-Object-Manifest`, `X-Static-Large-Object`, `X-Object-Meta-*`) as `inconsistent` (partial, never used). An HTML index object without such headers that happens to parse as a listing table is not detectable; §3.1b states this. The record keeps parsed rows only, never page content. |
+| 3 · redirect wording (medium) | The 301 explanation is now conditional in the status block, §0 (draft 8), §3.1b and the module docstring: consistent with the record and Swift's source, not confirmed. |
+| 4, 5 | Size and assignment logic and the `_parse` refactor unchanged. |
+
 ### Draft 8, A1 amendment 2 (SDSC web listings), after amendment 1's run
 
 | Item | Change |
 |---|---|
-| JSON listing closed | Amendment 1's run (a8f8768) got HTTP 301 on its first request. Swift's staticweb middleware (source read 2026-12-14) explains it: with public web listings on, an anonymous container request without a trailing slash is redirected to `.../Renaissance/`, and the page there is HTML built by staticweb, which ignores `format`, `prefix`, `marker` and `limit`. §3.1b reads those HTML pages at folder paths ending `/`, with no query. |
+| JSON listing closed | Amendment 1's run (a8f8768) got HTTP 301 on its first request. Swift's staticweb middleware (source read 2026-12-14) would give that answer (wording made conditional in draft 9): with public web listings on, an anonymous container request without a trailing slash is redirected to `.../Renaissance/`, and the page there is HTML built by staticweb, which ignores `format`, `prefix`, `marker` and `limit`. §3.1b reads such HTML pages at folder paths ending `/`, with no query. |
 | Sizes are rounded | A page prints each object size as Swift's `human_readable()` ("26Mi"). The client inverts it exactly: each printed size becomes the interval of byte counts that print that way (under Python 3's and Python 2's rounding), and each folder total becomes an interval. |
 | Looser Normal_BG check | A folder fits a hosted output when its interval meets the printed size widened by the print step (0.005) and 0.1 %. Identification needs exactly one assignment of the eight hosted outputs to RD folders, in redshift order, under one unit convention, after every RD folder has been read in full. This replaces amendment 1's per-size uniqueness and removes its "listed folders only" limit. Small files make the intervals wide, so the likely outcome may be `rule_stop` ("2 or more" assignments). |
-| Cut pages | A page comes from one backend listing with no pagination and can be cut at the cluster's listing limit without notice. A page whose row count is a nonzero multiple of 1,000 is "possibly cut": partial, no folder total, no identification. A limit that is not a multiple of 1,000 would not be detected. |
+| Cut pages | A page comes from one backend listing with no pagination and can be cut at the cluster's listing limit without notice. A page whose row count is a nonzero multiple of 1,000 is "possibly cut": partial, no folder total, no identification. A limit that is not a multiple of 1,000 would not be detected (replaced in draft 9 by the `/info` limit). |
 | Client | `inventory.py`: JSON parsing moved into `Client._parse` (a refactor; behaviour unchanged). `WebClient` replaces it to accept only `text/html` UTF-8 pages. |
 
 ### Draft 7, answering Dots' review of draft 6 (3ba91e4)
@@ -338,35 +356,51 @@ this section replaces §3.1's host, requests, discovery and traversal.
 
 ### 3.1b A1 amendment 2, the same inventory from the SDSC web listings (for review; not approved)
 
-Why: amendment 1's run (a8f8768) stopped on HTTP 301. The `Renaissance` container has Swift's
-staticweb listings turned on, so anonymous clients get HTML pages, not the JSON listing. §2 and
+Why: amendment 1's run (a8f8768) stopped on HTTP 301. That is consistent with the `Renaissance`
+container having Swift's staticweb listings turned on, in which case anonymous clients get HTML
+pages, not the JSON listing; the record does not confirm it (no redirect target was kept). §2 and
 §3.1's limits and records apply unchanged; this section replaces §3.1a's requests, pagination and
 identification.
 
-- **Host and requests:** HTTPS to `cloud.sdsc.edu` only (port 443); HTTP GET only, of folder pages
+- **Host and requests:** HTTPS to `cloud.sdsc.edu` only (port 443); HTTP GET only: first
+  `/info` once (Swift's capability document; a `application/json` answer is required, anything
+  else leaves the listing limit unknown), then folder pages
   `/v1/AUTH_normanlab/Renaissance/Data/<folder path>/`: the path starts `Data/`, ends `/`, has no
   empty, `.` or `..` segment, no `?`, `#`, backslash, space or control character, and no query
-  string. No object is requested by name. No redirect followed. Only a `text/html` UTF-8 response
-  is read as a page; anything else is `error_stop`. A page that is not exactly staticweb's listing
+  string. No object is requested by name. No redirect followed. A page response whose type is
+  not `text/html` is refused when its headers arrive, before any further body read
+  (`error_stop`); a `text/html` response with object headers is `inconsistent`. A page that is not exactly staticweb's listing
   table (heading row, optional parent row, folder rows, then object rows, each in byte order,
   link equal to the shown name, folder names one level deep) is `inconsistent` (partial).
-- **Residual:** staticweb serves an object whose name is the requested path itself (a name ending
-  `/`) instead of a listing; its bytes would be counted against the allowance and the page would
-  not parse. Swift treats an empty directory-marker object as absent.
+- **Residual risk (for Peter's approval):** a folder path can be answered with an object's bytes
+  instead of a listing. Staticweb serves an object stored under the requested path itself (a
+  name ending `/`), and, where the container sets a web index, an index object such as
+  `index.html` in that folder. Swift treats an empty directory-marker object as absent. The
+  client cannot know before the response arrives: whatever arrives in the last header read (at most
+  4,096 bytes of body) is received and charged against the allowance before the type is checked.
+  A non-HTML answer then stops the run; an HTML answer with object headers is not used; an HTML
+  index object with no object headers that also parses exactly as a listing table would be read
+  as a listing (not detectable). Only parsed rows (names, size text, intervals, dates) enter the
+  record; no response body or page content is saved, in the repo or on yixin.
 - **Sizes:** each object size is Swift's `human_readable()` text. The client keeps the text and
   the exact interval of byte counts that print as that text (the union under Python 3's and
   Python 2's rounding, since the deployed Swift version is unknown). A size that no byte count
   prints as is unresolved. Folder totals are intervals: the sum of lower bounds to the sum of
   upper bounds. Pages carry no hash; dates have no zone.
-- **Cut pages:** each page is one backend listing with no pagination. A page whose row count is a
-  nonzero multiple of 1,000 is `possibly_cut` (partial; no total). A cut at a limit that is not a
-  multiple of 1,000 would not be detected; Swift's default limit is 10,000.
+- **Coverage:** each page is one backend listing with no pagination, cut without notice at the
+  cluster's `container_listing_limit` L (Swift's default 10,000). L comes from `/info`. With L
+  known: fewer than L rows is `complete`; exactly L is `cut` (partial; no total); more than L is
+  `inconsistent`. Without L, every page is `unverified`: its rows are recorded, a partial entry
+  says coverage is unverified, `complete_inventory` is false, and identification is diagnostic
+  only (below). A row count that is a nonzero multiple of 1,000 adds a warning note in either case.
+  `/info` reports the proxy's setting; a backend with a lower limit would not be detected.
 - **Candidate:** as in §3.1a, from the `Data/` page. Only a refusal (HTTP 401, 403 or 404) of that
-  first request gives the fixed candidate `Data/Normal_region1/`. A `Data/` page that is
-  inconsistent or possibly cut keeps the names seen and stops (`rule_stop`) with no candidate.
+  first page request gives the fixed candidate `Data/Normal_region1/`. A `Data/` page that is
+  inconsistent or cut keeps the names validated before the problem and stops (`rule_stop`) with no
+  candidate.
 - **Identification (the stop rule):** read the candidate's page, then every `RD####` folder page,
   highest number first; no page starts once 40,000,000 bytes have been counted (a start threshold).
-  If any RD folder is unread, inconsistent, possibly cut, has a nested folder or an unresolved
+  If any RD folder is unread, inconsistent, cut, has a nested folder or an unresolved
   size, `rule_stop` with no identification. A folder fits a hosted output (z, printed size s) when
   its total interval meets [(s − 0.005)·u·0.999, (s + 0.005)·u·1.001], u = 10⁹ (GB) or 2³⁰ (GiB).
   The candidate counts as Normal_BG only when exactly one assignment of the eight hosted outputs
@@ -374,6 +408,9 @@ identification.
   other convention gives a different one). Otherwise `rule_stop`, recording for each convention
   the number of assignments (0, 1, or "2 or more") and how many folders fit each output. A match
   is provisional, as in §3.1a. Because every RD folder is read, uniqueness covers all of them.
+  When coverage is unverified (no L), the same computation runs on the visible rows, but its
+  result is recorded only as `diagnostic_unique_fit` and `diagnostic_match`: `identified` stays
+  false, no targets are chosen, and the stage ends `rule_stop` ("listing coverage unverified").
 - **Expected precision:** a file printed in MiB is known to about ±0.5 MiB, so 26 MiB files give
   folder intervals of about ±2 %, while neighbouring outputs differ by well under 1 % (z = 12 and
   11.9 differ by 0.6 %). Unless the files are a few hundred MiB or more, the result is likely
@@ -390,13 +427,18 @@ identification.
   `test_inventory_sdsc_web.py`, against a local fake that renders staticweb's template from one
   limited backend listing, covers: the size inverse (bounds contain every byte count under both
   roundings, are tight, and reject unprintable text); the production guard and path allowlist;
-  only folder pages requested; a non-HTML answer; complete identification under GB and GiB and
+  `/info` read once first, then only folder pages; a non-HTML answer; a non-listing answer
+  refused at its headers with its 4 MiB body unread; object headers on an RD page and on the
+  candidate page; a non-JSON `/info`; Dots' 500/501-row counterexample with the limit known
+  (`cut`, no identification) and unknown (four variants: diagnostic only, never identified);
+  rows beyond the limit; a malformed `Data/` page keeping its good names; complete identification under GB and GiB and
   with older staticweb links; ambiguity from small files and from a second fitting folder; no
   fit; mixed units; order violation; a named Normal_BG preferred; two `normal*` folders; refused
   (401, 403, 404) and failing `Data/` requests; a cut `Data/` page with no fallback; a cut RD page
   and an unprintable size blocking identification; both budgets; the allowance; a redirect; and
   malformed pages (no or two tables, no heading, unknown rows, stray text, folder after object,
-  order, repeats, link mismatch, nested names, parent as folder).
+  order, repeats, link mismatch, nested names, parent as folder), with the rows before the error
+  kept.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 

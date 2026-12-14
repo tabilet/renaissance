@@ -22,7 +22,8 @@ class StaticWeb:
         self.listing_limit = 10000        # the cluster's container listing limit
         self.old_hrefs = False            # older staticweb: href without "./" and dots unescaped
         self.refuse = {}                  # prefix -> status
-        self.hook = None                  # hook(prefix) -> (status, ctype, body) or None
+        self.hook = None                  # hook(prefix) -> (status, ctype, body[, headers]) or None
+        self.info = "auto"                # /info document: "auto" (the listing limit), None (404) or a value
         self.requests = []
         self.sent = 0
 
@@ -91,6 +92,11 @@ class StaticWeb:
 
     def respond(self, path):
         self.requests.append(path)
+        if path == w.INFO_PATH:
+            if self.info is None:
+                return 404, "text/html", b"<html>Not Found</html>"
+            doc = {"swift": {"container_listing_limit": self.listing_limit}} if self.info == "auto" else self.info
+            return 200, "application/json; charset=utf-8", json.dumps(doc).encode()
         if not path.startswith(w.CONTAINER_PATH + "/") or not path.endswith("/"):
             return 404, "text/plain", b"not here"
         prefix = unquote(path[len(w.CONTAINER_PATH) + 1:])
@@ -130,9 +136,11 @@ def serve(fake):
 
         def do_GET(self):
             u = urlsplit(self.path)
-            status, ctype, body = fake.respond(u.path if not u.query else u.path + "?" + u.query)
+            status, ctype, body, *extra = fake.respond(u.path if not u.query else u.path + "?" + u.query)
             self.send_response(status)
             self.send_header("Content-Type", ctype)
+            for k, v in (extra[0] if extra else {}).items():
+                self.send_header(k, v)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -170,7 +178,8 @@ class Base(unittest.TestCase):
         c = self.client(**kw)
         r = w.inventory(c)
         self.assertEqual(r["bytes_counted"], sum(e["bytes"] for e in c.log))
-        for p in self.fake.requests:                  # only folder pages, never an object or a query
+        self.assertEqual(self.fake.requests[:1], [w.INFO_PATH])            # /info once, first
+        for p in self.fake.requests[1:]:              # then only folder pages, never an object or a query
             self.assertTrue(p.startswith(w.CONTAINER_PATH + "/Data/") and p.endswith("/") and "?" not in p, p)
         return c, r
 
@@ -227,7 +236,64 @@ class TestRequests(Base):
         c, r = self.run_inv()
         self.assertEqual(r["state"], "error_stop")
         self.assertIn("not an HTML listing", r["reason"])
-        self.assertEqual(len(c.log), 1)
+        self.assertEqual(len(c.log), 2)
+
+    def test_non_listing_refused_at_headers(self):
+        # an object or index file served for a folder path: refused before its body is read
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        big = b"\0" * (4 * MiB)
+        self.fake.hook = lambda p: (200, "application/octet-stream", big) \
+            if p == "Data/Normal_region1/RD0020/" else None
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "error_stop")
+        self.assertIn("not an HTML listing", r["reason"])
+        self.assertEqual(c.log[-1]["outcome"], "not_a_listing")
+        self.assertLessEqual(c.log[-1]["bytes"], 8192)          # headers read in 4,096-byte reads; body unread
+        self.assertNotIn("Data/Normal_region1/RD0020/", r["folders"])
+
+    def test_object_headers_mark_page_unusable(self):
+        # an HTML index object served in place of a listing: recorded, never used
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        orig = self.fake.render
+
+        def hook(p):
+            if p == "Data/Normal_region1/RD0020/":
+                body = orig(p, self.fake.backend(p)).encode()
+                return 200, "text/html", body, {"Etag": "0123", "X-Object-Meta-Note": "x"}
+        self.fake.hook = hook
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        f = r["folders"]["Data/Normal_region1/RD0020/"]
+        self.assertEqual(f["listing"], "inconsistent")
+        self.assertIn("object headers", f["note"])
+        self.assertIsNone(f["bytes_min"])
+        self.assertIsNone(r["identification"])
+        marked = [e for e in c.log if "object_headers" in e]
+        self.assertEqual(len(marked), 1)
+        self.assertEqual(sorted(marked[0]["object_headers"]), ["etag", "x-object-meta-note"])
+
+    def test_object_headers_on_candidate_stop(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        orig = self.fake.render
+        self.fake.hook = lambda p: (200, "text/html", orig(p, self.fake.backend(p)).encode(), {"Etag": "1"}) \
+            if p == "Data/Normal_region1/" else None
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("candidate page inconsistent", r["reason"])
+        self.assertEqual(r["rd_folders"], [])
+
+    def test_info_must_be_json(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        orig = self.fake.respond
+
+        def respond(path):
+            r = orig(path)
+            return (200, "text/html", b"<html>info</html>") if path == w.INFO_PATH else r
+        self.fake.respond = respond
+        c, r = self.run_inv()
+        self.assertFalse(r["coverage"]["verified"])
+        self.assertIn("not JSON", r["coverage"]["note"])
+        self.assertFalse(r["identification"]["identified"])
 
 
 class TestIdentification(Base):
@@ -241,6 +307,7 @@ class TestIdentification(Base):
         ident = r["identification"]
         self.assertTrue(ident["identified"])
         self.assertTrue(ident["provisional"])
+        self.assertEqual(r["coverage"], dict(verified=True, limit=10000, note="limit from /info"))
         self.assertIn("GB", ident["unit"])
         self.assertEqual(r["targets"], {"22.0": "Data/Normal_region1/RD0020/", "18.0": "Data/Normal_region1/RD0028/",
                                         "16.0": "Data/Normal_region1/RD0034/", "15.0": "Data/Normal_region1/RD0037/"})
@@ -292,7 +359,7 @@ class TestIdentification(Base):
         self.fake.add_run("Normal_region2", normal_bg_sizes())
         c, r = self.run_inv()
         self.assertEqual(r["state"], "rule_stop")
-        self.assertEqual(len(self.fake.requests), 1)
+        self.assertEqual(len(self.fake.requests), 2)
 
     def test_root_refused_uses_fixed_candidate(self):
         for status in (401, 403, 404):
@@ -314,22 +381,29 @@ class TestIdentification(Base):
         self.assertIsNone(r["candidate"])
 
     def test_root_page_cut_stops_without_fallback(self):
-        # a Data/ page cut at the listing limit names Normal_BG but is not trusted (the limit is
-        # scaled down here: CUT_STEP 2 stands for 1,000)
+        # a Data/ page cut at the /info limit names Normal_BG but is not trusted
         self.fake.listing_limit = 2
         self.fake.add_run("Normal_BG", {5: 1.0})
         self.fake.add_run("Normal_other", {5: 1.0})
         self.fake.add_run("Normal_region1", normal_bg_sizes())
-        saved = w.CUT_STEP
-        try:
-            w.CUT_STEP = 2
-            c, r = self.run_inv()
-        finally:
-            w.CUT_STEP = saved
+        c, r = self.run_inv()
         self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("Data/ page cut", r["reason"])
         self.assertEqual(r["run_folders_seen"], ["Data/Normal_BG/", "Data/Normal_other/"])
         self.assertIsNone(r["candidate"])
-        self.assertEqual(len(self.fake.requests), 1)
+        self.assertEqual(len(self.fake.requests), 2)
+
+    def test_malformed_root_keeps_good_names(self):
+        self.fake.add_run("Normal_BG", normal_bg_sizes())
+        self.fake.add_run("Rarepeak_LWB", {30: 200.0})
+        orig = self.fake.render
+        self.fake.render = lambda p, l: orig(p, l).replace("  </table>", "<tr><td>?</td></tr>\n  </table>") \
+            if p == "Data/" else orig(p, l)
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertEqual(r["run_folders_seen"], ["Data/Normal_BG/", "Data/Rarepeak_LWB/"])
+        self.assertIsNone(r["candidate"])
+        self.assertIn("unrecognized row", r["partial"][0]["note"])
 
     def test_not_normal_bg(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes(skew={HOSTED_RD[16.0]: 125.0}))
@@ -367,9 +441,59 @@ class TestIdentification(Base):
         self.assertEqual(r["state"], "rule_stop")
         self.assertIn("no total", r["reason"])
         f = r["folders"]["Data/Normal_region1/RD0060/"]
-        self.assertEqual(f["listing"], "possibly_cut")
+        self.assertEqual(f["listing"], "cut")
+        self.assertIn("multiple of 1000", f["note"])
         self.assertIsNone(f["bytes_min"])
         self.assertIsNone(r["identification"])
+
+    def cut_rd0020(self):
+        """Dots' counterexample (draft-8 review): RD0020 shows its hosted size in its first 500 rows,
+        but a 501st row holds 10 GB more, so the true folder does not fit z = 22."""
+        self.fake.listing_limit = 500
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        d = "Data/Normal_region1/RD0020/"
+        rows = sum(n.startswith(d) for n in self.fake.objects)
+        for k in range(500 - rows):
+            self.fake.objects[f"{d}RD0020.pad{k:04d}"] = 0
+        self.fake.objects[d + "RD0020.zzz"] = 10 * GB
+        self.assertEqual(len(self.fake.backend(d)), 500)
+        return d
+
+    def test_500_row_cut_with_known_limit(self):
+        d = self.cut_rd0020()
+        c, r = self.run_inv()
+        self.assertEqual(r["coverage"]["limit"], 500)
+        self.assertEqual(r["folders"][d]["listing"], "cut")
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIsNone(r["identification"])
+        self.assertFalse(r["complete_inventory"])
+
+    def test_500_row_cut_with_unknown_limit_is_diagnostic(self):
+        for info in (None, {"swift": {}}, {"swift": {"container_listing_limit": "500"}}, [1]):
+            with self.subTest(info=info):
+                self.fake.objects.clear()
+                self.fake.requests.clear()
+                self.fake.info = info
+                d = self.cut_rd0020()
+                c, r = self.run_inv()
+                self.assertFalse(r["coverage"]["verified"])
+                self.assertEqual(r["folders"][d]["listing"], "unverified")
+                ident = r["identification"]
+                self.assertFalse(ident["identified"])          # never a positive identification
+                self.assertIsNone(ident["match"])
+                self.assertTrue(ident["diagnostic_unique_fit"])  # the false fit, kept as a diagnostic
+                self.assertEqual(r["state"], "rule_stop")
+                self.assertIn("coverage unverified", r["reason"])
+                self.assertFalse(r["complete_inventory"])
+                self.assertIsNone(r["targets"])
+                self.assertEqual(r["objects"], [])
+
+    def test_rows_beyond_limit_inconsistent(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.info = {"swift": {"container_listing_limit": 50}}   # fewer than the 77 rows served
+        c, r = self.run_inv()
+        self.assertEqual(r["state"], "rule_stop")
+        self.assertIn("exceed the listing limit", r["reason"])
 
     def test_unprintable_size_blocks_identification(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
@@ -461,6 +585,11 @@ class TestPages(unittest.TestCase):
         for why, text in cases.items():
             with self.assertRaises(w.PageError, msg=why):
                 w.parse_page(text, "Data/")
+
+    def test_bad_page_keeps_rows_before_the_error(self):
+        with self.assertRaises(w.PageError) as cm:
+            w.parse_page(self.page(self.sub("a/") + self.sub("b/") + "<tr><td>?</td></tr>\n"), "Data/")
+        self.assertEqual(cm.exception.rows, [{"subdir": "Data/a/"}, {"subdir": "Data/b/"}])
 
     def test_unprintable_size_kept_unresolved(self):
         out = w.parse_page(self.page(self.obj("x", "12 MB")), "Data/")
