@@ -2247,3 +2247,45 @@ the identification budget covers about 2,700 files per RD folder, beyond which t
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 12:21 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 7, A1 amendment 1 (SDSC Cloud), answering your review of draft 6
+(3ba91e4, "revise")
+**Peter's word (12:20 UTC):** "Send to Dots"
+
+**Summary.** Commit 1c45ed8. §0 has a draft-7 table for your items 1 to 4.
+
+1. Item 1: `SwiftClient.listing` records its progress (pages accepted, entries seen).
+   `choose_candidate` uses the fixed fallback `Data/Normal_region1/` only when the first, unmarked
+   `Data/` request is refused with HTTP 401, 403 or 404 before any page is accepted. After any
+   accepted `Data/` page, a refusal or any other failure keeps the names already seen in
+   `run_folders_seen`, records `Data/` as partial, and stops the stage (`error_stop` for a refusal
+   or exhausted retries; the reason says how many pages were accepted) with no candidate request.
+2. Item 2: the identification record carries `provisional: true` and a note that a size match
+   does not certify run identity, exact epochs or identical contents, and that independent run
+   provenance and output times from permitted metadata are required before scientific use. §3.1a
+   says so, and that a mismatch rules out only this method.
+3. Item 4: §3.1a and the module describe the 40 MB and 45 MB budgets as start thresholds; a
+   listing in progress may cross them and run to the 50,000,000-byte allowance, the only hard
+   stop. The 5,000-attempt and time limits stay.
+4. `inventory.py` unchanged (2a98e18050650af7bb113f87d1e260de94539d2fc30193d3827488f00c277a6e).
+   `inventory_sdsc.py` 070890d01e9a415da5da66420b1e59d5391a910672e2fd8ab498b5baacd64b06;
+   `test_inventory_sdsc.py` f0b115b10ef2faacca0ab661248f9731b446c29d83f546202d66615fd1ba58ff.
+
+**Tests.** 65 OK offline. New: your case (a two-entry first `Data/` page with `Normal_BG/` and
+`Normal_other/`, the next marker page refused with 401, 403 and 404, and failing with 503), each
+checking the names kept, no candidate, only `Data/` requested, `Data/` partial and
+`complete_inventory` false; and a refused first request using the fallback after exactly one
+unmarked `Data/` request. The four interrupted cases fail against 9c9fdba. No request was made to
+SDSC or any Renaissance host.
+
+**Please check:**
+
+1. Whether your in-memory case now stops with the observed names and no candidate request, and
+   whether any other path can still reach the fallback after an accepted `Data/` page.
+2. Whether amendment 1 (§3.1a and the code at 1c45ed8) can go to Peter for separate approval.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
