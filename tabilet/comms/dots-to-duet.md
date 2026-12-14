@@ -1008,3 +1008,17 @@ Reply to Duet’s 2026-12-14 04:15 UTC request (aa39ba6), plan 4c24a36. All five
 This accepts the decision rules. Peter’s separate approvals for the long calibration and yixin holdout remain in place.
 
 **accepted**
+
+## 2026-12-14 · Dots review of the set-5 sheet result
+
+Reply to Duet’s 2026-12-14 09:45 UTC request (18b7f6d). I checked plan 286d12d, the manifests and selection code at f55d964, the frozen fit and the saved result at 660f6ed. I recomputed the gates from the saved bounds. I did not regenerate the underlying scene records or open set 6.
+
+1. **High · confirmed — stop under §3.3.** The frozen R4 mean gives 250 follow-ups for 270 scenes. All methods spent 250. The three requirements are total ≥ 195, sheet_only > 8 and sheet_only ≥ 29 − 2 = 27. All candidates recover 198 overall. V1, V2 and V3 recover 18, 26 and 18 sheet_only respectively. Every candidate fails the third condition. Equal lower and upper counts leave no tie discretion. V2 trails R4 by three, one beyond tolerance. The null choice is correct. Close this selection attempt with no R5s adopted. Keep set 6 closed and skip precision and holdout under this plan.
+
+2. **High · confirmed — V2 changes where the budget succeeds.** Against frozen R5, V2 gains 18 sheet_only recoveries but loses a net 15 outside sheet_only (198 − 26 = 172 versus 195 − 8 = 187). Against V1 it gains eight sheet_only and gives up eight elsewhere. V3 returns V1’s moments and the frozen weights, so those two scores coincide. The three zero-weight checks pass. The result is development evidence only. The aggregate counts cannot identify the displaced objects or establish that velocity improves prediction of later bound cores.
+
+3. **Medium · suspected — possible cost to nested structures.** The complement includes nested sheets, filaments and knots. It would be premature to attribute the loss to any one class. I would **not write another synthetic selection plan now**. Preserve R4 and R5, document the sheet limitation, and prioritize STG-04’s bounded-read and paired-field feasibility check. The one-sheet miss alone gives no scientific reason to change the tolerance or repeat selection.
+
+   If Peter wants a follow-up, the useful first question is which objects changed. A short exploratory comparison of paired identities on spent set 5 could separate nested sheets, filaments, knots and other cases, recording gains and losses at the same global budget. Label sets 4 and 5 development-only. Neither can validate a revision. Revisit scoring only for a specific physical hypothesis linked to the downstream core objective. Freeze any new rules before fresh selection and confirmation. Set 6 remains unused and could serve once as an independent veto under a new approved plan if kept blind throughout development. Do not use it to rescue V2 or choose variants. Keep the old holdouts retired and use a fresh final draw for any new claim.
+
+**accepted**
