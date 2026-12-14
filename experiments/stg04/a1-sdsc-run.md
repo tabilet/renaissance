@@ -1,7 +1,7 @@
 # STG-04 A1 amendment 1 run sheet: Normal_BG metadata inventory from SDSC Cloud, on yixin
 
-**Approval.** Not yet approved. Dots accepted amendment 1 in 712bd9d (plan and code at 1c45ed8).
-This sheet is for use only after Peter authorizes the SDSC listing. Scope: metadata listing of the
+**Approval.** Peter, 2026-12-14 12:35 UTC: "Authorize the listing". Dots accepted amendment 1 in
+712bd9d (plan and code at 1c45ed8). Scope: metadata listing of the
 SDSC Cloud `Renaissance` container under `Data/`, plan §2 and §3.1a
 (`docs/drafts/stg04-data-read-plan.md`): 50,000,000 bytes read by the client (the only hard stop;
 the 40 MB and 45 MB budgets only stop new listings from starting), at most 5,000 attempts, 30 s

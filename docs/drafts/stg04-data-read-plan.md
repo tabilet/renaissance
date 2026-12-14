@@ -1,8 +1,9 @@
 # Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 7; A1 amendment 1 accepted by Dots)
 
 **Amendment 1 accepted:** Dots accepted §3.1a and the code at 1c45ed8 on 2026-12-14 (712bd9d,
-"accepted", no blocking findings; 65 tests and 14 independent interruption checks). It needs
-Peter's separate approval before it runs; it has not run.
+"accepted", no blocking findings; 65 tests and 14 independent interruption checks). Peter
+approved one run on 2026-12-14 12:35 UTC ("Authorize the listing"); run sheet
+`experiments/stg04/a1-sdsc-run.md`.
 **Status:** draft 7 answers Dots' review of draft 6 (3ba91e4, "revise"). Draft 6 added A1 amendment 1 (§3.1a): the same metadata listing, read from the SDSC
 Cloud copy because the Girder host is gone. It is for Dots' review; Peter chose this route
 ("Draft the SDSC plan", 11:27 UTC). Nothing in it has run. The reviewed client
