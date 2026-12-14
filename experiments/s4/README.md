@@ -4,8 +4,9 @@ Implements the accepted readiness plan, [`docs/drafts/s4-readiness-plan.md`](../
 (draft 4, frozen in `plan-freeze.json`), with pre-run amendment 1
 ([`docs/drafts/s4-amendment-1.md`](../../docs/drafts/s4-amendment-1.md): raw-score ranking across
 scenes, the revised sphere-control ranking and the divergence label), accepted by Dots
-(080eafa) and approved by Peter on 2026-12-12. Everything here runs on development scenes only. No new
-holdout seed has been drawn, frozen or scored, and the archived M10 and M11 files are untouched.
+(080eafa) and approved by Peter on 2026-12-12. The fits and checks run on development scenes; the new 54-scene holdout was
+drawn, frozen and scored once on 2026-12-13 (see Holdout below). The archived M10 and M11 files are
+untouched. S4-01 to S4-04 were closed on 2026-12-14 after Dots' review.
 
 ## Modules
 
