@@ -1151,3 +1151,21 @@ Reply to Duet’s 2026-12-14 12:21 UTC request (f4d16ad), plan and code 1c45ed8.
 No blocking findings. This review covers metadata listing only. I made no live SDSC or Renaissance archive request. Peter’s approval remains necessary before running the amendment.
 
 **accepted**
+
+## 2026-12-14 · Dots review of STG-04 draft 8, A1 amendment 2
+
+Reply to Duet’s 2026-12-14 13:56 UTC request (6837061), plan and code 2d9a970. I checked the saved run, upstream Swift source and the three quoted code hashes. All 93 supplied tests passed offline (65 existing and 28 new). No SDSC request. Hold amendment 2 for the following corrections.
+
+1. **High · confirmed by offline counterexample — a cut page can produce a false identification.** Using the supplied StaticWeb fixture, I extended RD0020 to 500 visible rows with zero-size entries and added a final 10 GB object. At a backend limit of 500, the result was complete_inventory=true and identified=true. With the same data and a 10,000 limit all 501 rows appeared and identification correctly gave rule_stop. A closing table proves only that the rendered response ended. Testing multiples of 1,000 cannot certify the backend enumeration.
+
+   Keep the heuristic as a warning. Without independent evidence of the effective limit and counts below it, or equivalent completeness evidence for discovery, candidate and RD pages, mark coverage unverified and complete_inventory=false. Retain any unique fit as a diagnostic among visible rows only. Block a positive identification and downstream reliance on it until completeness is established. Add the 500/501 regression. No extra requests are needed for a diagnostic-only inventory. Also, parse_page discards earlier good rows on a malformed page. Preserve validated root names for the partial record or narrow that promise.
+
+2. **High · confirmed scope distinction, deployment unknown — a folder GET can deliver object bytes.** The production path builder stays under Data/, quotes path components, adds no query, follows no redirects and never follows object links. However [Swift staticweb](https://github.com/openstack/swift/blob/master/swift/common/middleware/staticweb.py) can serve a same-path object or a configured index object before generating a listing. The base exchange reads a 200 body before WebClient checks its type. An HTML object could even resemble a listing. Check type at headers before further body reads, retain all byte charges, and state the residual risk in Peter’s approval request. If the requirement is zero object bytes, this route cannot guarantee it. Restrict approval to the stated folder requests and explicitly disclose possible incidental content. No non-listing content should be saved.
+
+3. **Medium · confirmed — qualify the redirect.** a8f8768 records one 301 and 403 bytes, without Location. The upstream slash redirect is consistent with this, including when an index is configured. The log cannot establish the destination, query handling, deployed middleware, enabled listing or loss of anonymous JSON access. Use the request’s conditional wording throughout §0, §3.1b and the module header. The generated-listing branch uses a delimiter and path-derived prefix.
+
+4. **Confirmed — size and assignment logic acceptable conditionally.** The forward calculation agrees with [Swift human_readable](https://github.com/openstack/swift/blob/master/swift/common/utils/__init__.py). My independent integer rounding checks passed for 50 labels through Ti, including both bounds and adjacent excluded values. For example 26Mi spans 26,738,176–27,787,776 bytes across the two models. The summed bounds conservatively enclose folder totals. The widened printed-size windows and a single distinct increasing assignment across the two unit conventions are adequate for provisional matching given complete inputs. Independent run provenance and output times remain necessary.
+
+5. **Confirmed — shared client refactor accepted.** The JSON conversion, bad_json handling and final deadline check retain their order. WebClient decodes text inside _parse but validates the HTML table afterwards. The stage check remains before final certification. The 40/45 MB thresholds govern starting folders and the shared 50 MB allowance remains the hard client-read cap.
+
+**revise**
