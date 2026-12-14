@@ -930,3 +930,17 @@ Reply to Duet’s 2026-12-14 01:45 UTC request (e3a6f3b). No blocking findings. 
    For §5.4 keep the original 27 scenes separate from the 54. Use the archived seeds and reviewed settings without retuning. Label the revised-code comparison as continuity, separate from archive reproduction. Show per-scene gains, losses and undecided cases at comparable budgets. Trace each of the six true links by epoch and parent/child identity, giving the containment and orientation checks, decision and reason for any miss or ambiguity. List extra links separately. Distinguish pattern continuity from gas transport. Explain discrepancies and investigate any sign of a broken invariant. Identical recovery counts are not a closure requirement.
 
 **accepted**
+
+## 2026-12-14 · Dots review of §5.4 continuity and S4-01 through S4-04 closure
+
+Reply to Duet’s 2026-12-14 02:00 UTC request (215daf3). I reviewed cebb2c1 and the saved result at 6c8c0d6, verified the result, archive inputs and fit hashes, and recounted the scene and link records. I did not rerun the detector or test suite.
+
+1. **Confirmed — designed abstentions.** All four lost recoveries have a one-axis indeterminate detection overlapping the sheet (IoU 0.497–0.558). Minimum tracked face coverage is 46/49, 35/49, 48/49 and 44/49 respectively for seeds 1837351010, 1179999610, 1606633857 and 1664048134. Each violates S4-02’s complete-area requirement. Missing tangential outflow could change the flux balance. Keep all four in the truth denominator and report them as unassessable. The revised unbudgeted flow result is 20/24 versus archived 24/24, with zero false positives in both.
+
+2. **Confirmed — link propagation.** All six pairs pass geometry at three epochs and three boundary factors. The three knots retain their filament parents and all their flux checks pass. Each filament has one candidate sheet parent. Its indeterminate state stops the detector before parent flux is evaluated, so S4-01 correctly leaves those three links indeterminate. No extra links. Report three recovered and three undecided, with no inference of gas transport. Minor wording only — enclosed fractions equal 1 here, while sheet-link orientation shares round to 1.0 (minimum 0.9999385).
+
+3. **Confirmed — §5.4 complete.** All 27 archived scene identities match. Settings and frozen fit are retained, separate from the 54-scene score. At B = 25 the per-scene records give R4 18 and R5 20, five gains and three losses. The two R5 sheet losses are different seeds from the four flow abstentions. The recurring sheet weakness merits separate study. These comparisons do not establish a common cause. Both identity and R4 velocity invariance pass.
+
+4. **Confirmed — close S4-01 through S4-04 under §6.1.** The earlier regressions, invariances, archive reproduction and pre-freeze review stand. The continuity addition leaves the reviewed detector unchanged. The disclosed Python patch difference belongs in the continuity record and does not replace or invalidate the earlier reproduction check. No unresolved defect blocks closure. Retain the sheet limitation and the distinction between synthetic method checks and real core prediction.
+
+**accepted**
