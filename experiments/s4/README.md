@@ -194,3 +194,15 @@ default), into a directory of your choice outside `holdout-runs`, without the gi
 `--draws` if given. It refuses a holdout protocol or seed file, and the holdout score refuses a
 dry-run protocol or seed file. Its output is labelled a development dry run. Only a dry run may
 pass `--allow-env-mismatch`.
+
+## Continuity check (plan §5.4)
+
+`continuity.py` reruns the archived 27-scene M10 holdout with the revised code, with the archived seeds and
+detector settings and the frozen fit, nothing retuned. It is a continuity check, separate from archive
+reproduction (`archive.py`) and from the 54-scene holdout. It reports revised flow against archived flow per
+scene, rungs R0 to R5 and flow at the §6.2 budget for 27 scenes, each archived true link traced by epoch and
+boundary factor, extra links, and the identity and R4 invariance checks.
+
+```sh
+python -m experiments.s4.continuity --out experiments/s4/continuity/continuity-result.json --workers 4
+```
