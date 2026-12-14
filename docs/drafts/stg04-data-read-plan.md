@@ -4,6 +4,17 @@
 "accepted", no blocking findings; 65 tests and 14 independent interruption checks). Peter
 approved one run on 2026-12-14 12:35 UTC ("Authorize the listing"); run sheet
 `experiments/stg04/a1-sdsc-run.md`.
+**A1 amendment 1 run (yixin 12:37:40 to 12:37:41 UTC; record a8f8768,
+`experiments/stg04/a1-sdsc-result/`):** `error_stop` after one request. The first `Data/`
+listing got HTTP 301 (403 bytes counted), which the client does not follow; nothing listed;
+`complete_inventory` false; `SHA256SUMS` verifies. The client does not record the `Location`
+header. Explanation (inferred from Swift's staticweb middleware source, not observed): the
+container has public web listings turned on, so for an anonymous GET of the container path
+without a trailing slash Swift answers 301 to the same path with `/` added and drops the query;
+the page there is an HTML listing that ignores `format`, `prefix`, `marker` and `limit`, shows
+sizes rounded to binary units, and comes from one backend listing with no pagination. So the
+JSON listing §3.1a relies on is not open to anonymous clients. Under §2 the result is no evidence
+about the archive. No further run without a reviewed amendment and Peter's approval.
 **Status:** draft 7 answers Dots' review of draft 6 (3ba91e4, "revise"). Draft 6 added A1 amendment 1 (§3.1a): the same metadata listing, read from the SDSC
 Cloud copy because the Girder host is gone. It is for Dots' review; Peter chose this route
 ("Draft the SDSC plan", 11:27 UTC). Nothing in it has run. The reviewed client
