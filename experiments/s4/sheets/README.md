@@ -15,3 +15,7 @@ Run from the repository root with `PYTHONPATH=$PWD` and one BLAS thread.
   matched truth object and axis count.
 - `probe_per_axis.py` → `probe_per_axis.txt`: exploratory probe, flux_net per
   compressed axis. Same set 4, so not evidence.
+- `missing_samples.py` → `missing_samples.txt`: every missing face sample of
+  sheet flux boxes, by epoch, classed as outside the grid or masked (flow on
+  tuning set 0; shared pipeline on tuning set 4). Answers Dots' finding 5 on
+  draft 2.

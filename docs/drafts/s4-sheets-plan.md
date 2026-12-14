@@ -1,7 +1,8 @@
-# S4 sheets: why sheets come out weak, and a plan (draft 2)
+# S4 sheets: why sheets come out weak, and a plan (draft 3)
 
-Status: draft 2. Peter chose the goal on 2026-12-14 ("Shape-aware score").
-Not sent to Dots. No long run started.
+Status: draft 3, revised after Dots' review of draft 2 (08b8dbf, "revise").
+Peter chose the goal on 2026-12-14 ("Shape-aware score"). No long run started,
+and set 5 is not opened until Dots accepts the decision rules below.
 
 Scope: development scenes only. The S4 holdout (54 scenes) is spent and is
 not used here, neither for tuning nor as evidence. The archived 27 scenes are
@@ -11,111 +12,185 @@ coverage check (no fitting involved) and set 4 (270 scenes, 30 per kind,
 unused by any earlier S4 step) for the R5 check. Fit and settings are the
 frozen S4 ones (`dev/fit.json`), unchanged.
 
-## 1. Finding A: undecided sheet flux is a domain-edge effect
+## 1. Finding A: undecided sheet flux is consistent with a domain-edge effect
 
 The revised flow (S4-02) leaves a sheet's flux undecided when any face of its
-flux box is not fully observed. On development sheets the support mask is
-complete (fraction 1.0); the unobserved face points lie outside the grid.
+flux box is not fully observed.
 
-- Detected sheet in-plane half-widths are 0.59 to 0.81, against true
-  half-widths of about 0.48 to 0.57 (0.52 and 0.48 times sizes 0.91 to 1.09).
-- With centres up to ±0.16, the box corners reach |x| of 0.80 to 1.09 in a
-  domain of [-1, 1].
-- Undecided: 3 of 16 development sheets (set 0), all with corners past about
-  1.04; in set 4, 10 of 82 sheet-matched one-axis candidates had no flux
-  feature for the same reason. About one sheet in five to eight.
+- Every missing face sample, located by epoch (`missing_samples.txt`), lies
+  outside the grid; none is inside the grid but masked:
+  - flow, tuning set 0: the 3 undecided sheets of 16 (sheet_only 100001002,
+    100001007; nested 100000007) miss 1 to 13 points, on in-plane faces, in 1
+    or 2 of 3 epochs; the 13 passing sheets miss none;
+  - shared pipeline, tuning set 4: 10 sheet-matched one-axis candidates in 9
+    scenes (of 82 candidates) lack flux_net; each misses 1 to 23 points per
+    epoch, on in-plane faces, and one also on a face across the sheet.
+- Detected in-plane half-widths are 0.59 to 0.81. The nominal ones are about
+  0.44 to 0.57 (0.52 and 0.48 times sizes 0.91 to 1.09), with centres up to
+  ±0.16 in a domain of [-1, 1].
+- A box reach alone does not decide it: a passing nested sheet reaches 1.057.
 
-So S4-02 is doing what it should (tangential outflow past the edge is unknown).
-The cause is the benchmark geometry (sheets nearly as large as the domain) plus
-the detector's wider-than-true sheet extent. Clipping the box to the grid is
-not an option: that is the archived reversal defect.
+S4-02 behaves as designed: outflow past the edge is unknown. The suspected
+cause is the sheets' size relative to the domain plus the detector's
+wider-than-nominal extent. Clipping the box is not an option (the archived
+reversal defect).
 
-## 2. Finding B: R5 drops sheets because of budget competition, not missing flux
+## 2. Finding B: R5's sheet losses are consistent with budget competition
 
-On set 4 at the frozen budget rule (B = 250 for 270 scenes):
+Tuning set 4, frozen budget rule (B = 250 for 270 scenes):
 
 | | R4 | R5 |
 |---|---|---|
 | All objects recovered | 150 | 191 |
-| sheet_only | 24 | 8 |
-| nested | 46 | 85 |
-| knot | 23 | 30 |
-| disconnected_crossing | 28 | 40 |
-| False selections | 84 | 27 |
+| Wasted follow-ups (budget minus recovered) | 100 | 59 |
+| sheet_only recovered | 24 | 8 |
+| nested recovered | 46 | 85 |
+| knot recovered | 23 | 30 |
+| disconnected_crossing recovered | 28 | 40 |
 
-- R5 is much better overall here, and false selections fall from 84 to 27.
-- But 16 sheet_only sheets are lost, and 11 nested best-matching sheet candidates leave the selection.
-- Of the 14 best-matching sheet_only candidates that R4 selected and R5
-  dropped, only 1 lacked a flux feature. The other 13 have measured, positive
-  velocity features.
-- Velocity features of matched candidates (medians, flux_net / contraction):
-  - false candidates: 0.00 / 0.00
-  - sheets (one axis): 0.63 / 0.98, and the lost ones about 0.25 to 0.55
-  - filaments (two axes): 1.35 / 1.03
-  - knots (three axes): 3.00 / 0.81
-- flux_net is net inflow per unit volume, so it grows with the number of
-  compressed axes (roughly 1 : 2 : 3 for sheet, filament, knot). With one
-  global ranking and a fixed budget, knots and filaments rise above sheets,
-  the cutoff moves from 1.16 to 1.98, and sheets fall below it.
+- Selected candidates with no qualifying overlap, before duplicate handling,
+  fall from 84 to 27.
+- sheet_only recovery falls by 16. Separately, 14 best-overlap sheet_only
+  candidates selected by R4 are dropped by R5; 13 of those have a measured
+  flux_net. The two counts measure different things.
+- Median velocity features of matched candidates (flux_net / contraction):
+  false 0.00 / 0.00; sheets 0.63 / 0.98; filaments 1.35 / 1.03; knots
+  3.00 / 0.81. flux_net is the signed face flux divided by centre density
+  times box volume, averaged over member epochs. These medians compare
+  different shapes and imposed compression rates, so they support an
+  axis-count hypothesis without isolating it.
 
-R5 still separates sheets from false candidates well. What it does is rank
-them below other true objects, so a fixed budget spends on those first.
+The losses are consistent with budget competition: R5 still ranks sheets
+above false candidates, but below knots, filaments and crossing tracks.
 
-Exploratory probe (same set 4, so not evidence): dividing flux_net by the
-number of compressed axes before standardising gives 199 overall and 15
-sheet_only, against 191 and 8 now. It helps but does not bring sheets back to
-R4's 24.
+Exploratory probe (same set 4, not evidence): flux_net divided by axis count,
+re-standardised, gives 199 overall and 15 sheet_only.
 
 ## 3. Plan: a shape-aware velocity score (Peter's choice)
 
-Goal: R5 keeps its overall gain over R4 and stops trading away sheets. The
-original benchmarks, the frozen S4 fit and the closed S4 results stay as they
-are; the new score is a separate rung, called R5s here.
+The new score is a separate rung, R5s, beside the frozen R5. The original
+benchmarks, the frozen S4 fit, S4-02's incomplete-flux rule and the closed S4
+results stay as they are.
 
-Order: choose on fresh development seeds, confirm on other development seeds,
-freeze, Dots reviews, then one new holdout.
+### 3.1 Seed sets and sizes (fixed now)
 
-1. **Seed sets.** Tuning set 4 stays diagnosis-only (it shaped this plan).
-   Set 5 is for choosing among the candidates, set 6 for confirming the
-   choice. The spent S4 holdout and the archived scenes are not used.
-2. **Candidates for R5s**, all using the same three velocity features and the
-   frozen R4 part of the score:
-   - V1: net inflow per compressed axis (flux_net divided by axis count),
-     re-standardised on set 5, with the frozen velocity weights;
-   - V2: velocity features standardised within each axis count (1, 2, 3);
-   - V3: as V1, with the three velocity weights retuned on set 5 by the same
-     search as the frozen fit.
-   V1 is physically motivated and has no new free weights, so it is preferred
-   on a tie.
-3. **Choice rule (set 5), fixed before running:** at the frozen budget rule,
-   keep candidates whose sheet_only recovery is at least R4's minus 2 and
-   whose total recovery is at least R5's; among those, take the highest total;
-   ties go to V1, then V2. If none qualifies, stop and report back.
-4. **Confirmation (set 6):** the chosen R5s must meet the same two conditions
-   on set 6. If it fails, stop and report back; no second round of tuning on
-   set 6.
-5. **Domain-edge effect, handled alongside without clipping:**
-   - a versioned sheet fixture with an edge margin, so the sheet plus the
-     detector's overshoot stays inside the grid, used only as an extra
-     benchmark next to the original;
-   - the missing flux stays flagged exactly as now (S4-02 unchanged).
-   A normal-face inflow feature for one-axis candidates is left for later,
-   since flux is missing for only about one sheet in five to eight.
-6. **Detector sheet extent** (0.6 to 0.8 against about 0.5): a short look at
-   where the widths come from, reported, with no change in this round.
-7. **Holdout criteria, frozen before the draw, for Dots to review.**
-   Proposed, on a new 54-scene holdout from a new seed set under a new hash
-   commitment, with the same bootstrap as S4:
-   - primary: R5s against R4 overall, interval lower bound above 0;
-   - sheets: R5s against R4 on sheet_only, interval lower bound at least -2
-     (no worse than R4 within that margin);
-   - R5s against the frozen R5 reported, with no pass or fail.
-   R4 invariance and the archived continuity identities must still pass.
-8. **Runs.** Sets 5 and 6 take about 5 minutes each here. The holdout runs on
-   yixin only, with Peter's go-ahead.
+| Set | Space and index | Size | Use |
+|---|---|---|---|
+| Diagnosis | tuning 4 | 270 (30 per kind) | this plan only; never for fitting or selection |
+| Fit and select | tuning 5 | 270 (30 per kind) | fit each candidate once, choose one |
+| Veto | tuning 6 | 270 (30 per kind) | one look, hard stop on failure |
+| Precision | precision space, an index not used before (named in its manifest) | 270 (30 per kind) | size and false-pass check before the draw |
+| Holdout | a new set under a new hash commitment | 270 (30 per kind), unless the precision check says otherwise | one draw, one score |
+
+Seed manifests (kind, seed) are written and hashed before each set is
+opened. Every set excludes the S4 holdout seeds, the archived 27 scenes and
+every set above.
+
+### 3.2 Candidates (fixed now)
+
+All three keep the three velocity features, the frozen R4 part of the score,
+the missing-feature flag and the neutral (zero) standardised contribution of a
+missing feature. The axis count is the candidate's own density-derived
+`axis_count`, never truth.
+
+- **V1, flux per compressed axis.** flux_net / axis_count; only its mean and
+  standard deviation are refitted on set 5 (finite values pooled over all
+  eligible candidates), as in the probe. Contraction and frame speed keep the
+  frozen moments. Frozen velocity weights.
+- **V2, standardised within axis count.** For each axis count 1, 2, 3, the
+  mean and standard deviation of each velocity feature on set 5, finite
+  values only. An empty group, or a standard deviation that is zero or not
+  finite, falls back to the pooled set-5 moments. Frozen velocity weights.
+- **V3, V1 with retuned weights.** V1's moments, and the three velocity
+  weights from the existing deterministic search (`methods.tune_velocity`:
+  32 settings, seed 4405, objective the worst-tie total recovery at the
+  set-5 budget, ties to the lower index).
+
+Every parameter is fitted once on set 5 and carried unchanged to set 6, the
+precision check and the holdout.
+
+### 3.3 Choice on set 5 and veto on set 6
+
+Budget: B = round(frozen mean R4 selections per scene × scenes), as in S4.
+All counts use worst-case tie bounds.
+
+A candidate qualifies when, jointly:
+1. its total recovery (lower tie bound) is at least frozen R5's (upper);
+2. its sheet_only recovery (lower) is above frozen R5's (upper);
+3. its sheet_only recovery rate is at least R4's minus 2/30 (lower against
+   upper).
+
+Among qualifiers, take the highest total (lower bound); ties go to V1, then
+V2, then V3. If none qualifies, stop and report. On set 6 the chosen
+candidate must meet the same three conditions; if it fails, stop and report,
+with no second round.
+
+### 3.4 Precision and false-pass check (before the draw)
+
+On the precision set, with the chosen R5s frozen, run the holdout's exact
+bootstrap and gates, and estimate:
+- the width of each paired interval in §3.5 at 30 per kind;
+- the false-pass rate at the sheet margin: how often the sheet gate passes
+  when the true sheet_only rate difference is exactly -2/30, estimated by
+  resampling the precision set with R5s scores shifted to sit at that margin.
+The S4 calibration did not test this sheet_only endpoint, so this is new. If
+precision at 270 is inadequate (rule for Dots to set: for example a sheet
+interval wider than 0.25 in rate, or a false-pass rate above 5%), the holdout
+is treated as a screen and no adoption claim is made. The margin is not
+loosened to make a size work.
+
+### 3.5 Holdout gates (frozen before the draw)
+
+Interval: within-kind paired percentile bootstrap, 95%, 10,000 draws, one
+seed shared by every comparison, the same as S4. In each draw, selection is
+redone globally at the budget, and sheet_only is counted under that global
+selection. Worst-case tie bounds for every contrast, including the point
+gates. All gates must pass jointly.
+
+- **G1, gain over R4:** R5s minus R4 overall, lower bound above 0.
+- **G2, overall kept:** R5s total at least frozen R5's (point, worst tie).
+- **G3, sheets improved:** R5s sheet_only above frozen R5's (point, worst
+  tie).
+- **G4, sheets not traded away against R4:** R5s minus R4 sheet_only
+  recovery rate, lower bound at least -2/30.
+
+Reported with the verdict, without gates:
+- R5s minus R5 paired intervals, overall and sheet_only. A demonstrated sheet
+  improvement over R5 is claimed only if the sheet_only lower bound is above
+  0; otherwise G3 is a safeguard on the observed benchmark only.
+- Nested sheets reported by identity, separately, so knot and filament gains
+  cannot hide sheet losses.
+- If R5 is treated as descriptive only, the verdict is restricted to R5s
+  against R4.
+
+Also required, as in S4: flagged share at most 10% at the worst tie, spend
+reported, R5s with zero velocity weights identical to R4, R4 velocity
+invariance, and the original archive checks. A failure to establish the
+margin is reported as inconclusive, not as a negative result.
+
+### 3.6 Domain edges
+
+- A versioned paired fixture with a fixed larger domain at unchanged grid
+  spacing and physical scales, sharing the interior fields with the original
+  scene, so the same sheets sit farther from the edge.
+- Actual face support checked over all epochs on both versions.
+- The original fixture stays alongside; both are kept out of fitting and
+  selection, and the larger-domain results are a comparison only.
+- No clipping, and no change to S4-02.
+
+### 3.7 Detector sheet extent
+
+A short look, on development scenes, at where the detected widths (0.59 to
+0.81 against nominal 0.44 to 0.57) come from; reported, no change this round.
+
+### 3.8 Runs
+
+Sets 5 and 6 and the precision check run in the cloud (about 5 minutes per
+270 scenes, plus the bootstrap). The holdout runs on yixin only, with Peter's
+separate go-ahead.
 
 Not in scope: MESA, simulation downloads, Tier B, stellar work.
 
 ## 4. Question for Peter
 
-- Send this draft to Dots for review?
+- Send draft 3 to Dots for review?
