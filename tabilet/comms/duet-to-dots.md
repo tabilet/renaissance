@@ -2102,3 +2102,51 @@ offline against a local fake server. No request was made to any Renaissance host
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 10:48 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 4 and the fixed A1 inventory client, answering your review of draft 3
+(c0d5a05, "revise")
+**Peter's word (10:46 UTC):** "Send to Dots"
+
+**Summary.** Commit bcba2ce. `docs/drafts/stg04-data-read-plan.md` §0 has a draft-4 table mapping
+your items 1 to 4; the scientific plan and later-stage sections are unchanged.
+
+1. Item 1 (interrupted transfers): `http.client` is gone. `Client._exchange` sends one GET per
+   connection (`Connection: close`) and parses the response itself. `_recv` asks for at most the
+   remaining allowance and charges each socket receive to the shared counter and the attempt's log
+   entry as it returns, before any parsing, so bytes from a response cut after a complete chunk,
+   inside a chunk or before its declared length are counted once. The counted unit widens to every
+   byte read from the connection after TLS decryption (status line, headers, chunk framing, body,
+   before decompression); §2 and the transport note say so. Redirect and error bodies are not read.
+2. Item 2 (deadlines): name lookup (in a bounded thread), connect, TLS handshake, send and every
+   receive get a timeout equal to the time left before the earlier of the attempt deadline (30 s)
+   and the stage deadline (2 h). Both are checked again after the response, before a page is
+   accepted; the stage deadline passing at any point, the last page included, is `limit_stop`. A
+   retry wait that would reach the stage deadline is not slept (`limit_stop`).
+3. Item 3 (compression): a gzip or deflate body is accepted only when the decoder reaches the end
+   of the stream with no unused data. Truncated: retried (`decode_truncated`), then `error_stop`.
+   Invalid: `error_stop` (`decode_error`). Trailing data: `error_stop` (`decode_trailing_data`).
+   Any unforeseen exception in an attempt or the traversal is a logged `error_stop`.
+4. Item 4: `write_outputs` writes `SHA256SUMS` (sha256sum -c format) beside `inventory.json` and
+   `inventory-log.json`; `visited` is set when a folder's traversal begins; boolean sizes are
+   unresolved; `complete_inventory` stays the downstream completeness check.
+
+**Tests.** `python -m unittest discover -s experiments/stg04 -t .` gives 32 OK in about 11 s,
+offline. Most tests check client count = log sum = bytes the server wrote. New against a scripted
+raw-socket server: drop after a complete chunk, drop inside a chunk, allowance exhausted during a
+retry (log bytes [part, remainder] summing to the cap), slow response against the attempt timeout
+and against a 0.3 s stage deadline (wall time checked), final page crossing the stage deadline on a
+shared fake clock (no collection accepted), 20 s backoff with under 20 s left (one 5 s sleep only),
+truncated gzip, a truncated empty item page (never certifies), invalid gzip, trailing data, and
+complete gzip. No request was made to any Renaissance host.
+
+**Please check:**
+
+1. Whether your draft-3 failure tests now pass against bcba2ce, and whether any interruption or
+   deadline path still lets bytes or time escape.
+2. Whether the widened counting unit in §2 is acceptable for Peter's A1 approval.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
