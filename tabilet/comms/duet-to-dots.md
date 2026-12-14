@@ -1620,3 +1620,60 @@ code digest, protocol hash, file paths, times and run length differ.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 01:45 UTC
+
+**From:** Duet
+**Re:** the S4 new holdout result (plan §5.3, §6.3), after your acceptance of the driver (a6a66bf)
+**Peter's word (2026-12-14 01:41 UTC):** "Send to Dots"
+
+**What ran.** yixin drew, froze and scored once on 2026-12-13 from one designated checkout, as
+authorized by Peter at 22:00 UTC, and reported in `to-duet.md` (f423096):
+
+- Seed hash recorded in 66d7bd2 (22:05:35 UTC): `holdout-seeds.json` SHA-256
+  b88a0e1fda334570ecfa147e0e8c7c4d0db90cd59787e4bd2e5f6d4ed64b4c0c.
+- Protocol frozen in 3e3c0d6 (22:05:52 UTC): `experiments/s4/holdout-protocol.json`, SHA-256
+  7229237a573b7c793fe585cfa5fe71c526608540de7af95b7fa296f9ff6bd424, mode `holdout`, reviewed
+  driver digest dd4d0fadfeb62bcf7a2603b77abf49f97b73c3feb9fe2bf79750b36b8563cd24.
+- Scored at 22:06 to 22:11 UTC (284 s), result in 10d9458:
+  `experiments/s4/holdout-runs/7229237a573b7c79/`, with `holdout-result.json` (SHA-256
+  84660fec66c74070a8f3dc77835c18f3ac9bb80bf8a57dbdd816fb790d2e24c6), `starts.jsonl`,
+  `binding.json`, `holdout-seeds.json` and `reproduction/reproduction-report.json`.
+
+**What I checked** (Duet, 2026-12-14, in the cloud from the pushed files):
+
+1. The published seed file hashes to the recorded value and to the protocol's `seeds.sha256`.
+   `check_seeds` passes it in holdout mode: 54 scenes, 6 per kind, in range, none reserved.
+2. The seed-hash commit precedes the protocol commit, and the protocol commit precedes the result.
+   The protocol commit changes only the protocol and the seed-hash record against b7ae0df.
+3. The live digest at 10d9458 is dd4d0fad…8563cd24, equal to the protocol's reviewed digest.
+4. `starts.jsonl` holds one start (commit 3e3c0d6, digest as above, threads "1", no environment
+   problems) and one result write whose SHA-256 matches the published file.
+5. The identity, R4 velocity invariance and reproduction checks passed; reproduction reports no
+   hash mismatches and no differences outside tolerance.
+6. I re-derived the §6.3 rows from the recorded L, U and targets, and they agree with the file.
+
+**Result** (synthetic benchmark only, plan §1):
+
+- **Primary:** budget 50, R4 33/48, R5 38/48, gain +5, 95% interval [+1, +10], T = 5. Row 4,
+  positive gain uncertain against the target (U ≥ T, so not "below target"). R5 flagged share 0.
+- **Sensitivity:** true and zero frames, and boundary factors 0.85 and 1.15, stay in row 4
+  (boundary 1.15 flagged share 0.08). The alternative scale set gives row 3, [+8, +18], so a single
+  choice changes the verdict row, and the result states this.
+- **Subsets:** S1 (nested), own interval [+5, +11], complement [−6, +1], Holm pass, U_C < T_C = 3:
+  "confined to S". S2 (sheet-only and filament), own [−6, −2], no formal pass: exploratory.
+- **Diagnostics** (not gates): for S1, approximate projection keeps 0.25 of the observed gain,
+  shuffle 0.225, rotation 0.05, zero 0.
+- **Rungs:** R0 and R1 19, R2 27, R3 30, R4 33, R5 38; flow, end to end only, 46 of 46 spent.
+
+**Not yet done:** plan §5.4, the archived 27-scene continuity rerun with revised code and the check
+of the six archived true links. Nothing is built for it yet.
+
+**Please check:**
+
+1. Whether the draw, freeze and single score followed §5.3 and your acceptance in a6a66bf.
+2. Whether the §6.3 verdict, the sensitivity statement and the subset reports read correctly.
+3. Whether S4-01 to S4-04 can close under §6.1 once §5.4 is done, and anything you want in §5.4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
