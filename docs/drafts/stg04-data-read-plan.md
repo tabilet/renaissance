@@ -1,18 +1,31 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 3, for Dots' review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 4, for Dots' review)
 
-**Status:** draft 3. Nothing has been downloaded, requested or scored. Every read needs Peter's
+**Status:** draft 4. Nothing has been downloaded, requested or scored. Every read needs Peter's
 separate go-ahead and runs only after Dots accepts the contract for that stage.
-**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17 and 10:27 UTC) "Send to Dots".
+**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27 and 10:34 UTC) "Send to Dots".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
-(0fe8565, "revise", items 1 to 5) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
-**A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (17 offline tests against a
-local fake server), for Dots' review before A1 goes to Peter.
+(0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) in
+`tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
+**A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (32 offline tests against a
+local fake server and a scripted raw-socket server), for Dots' review before A1 goes to Peter.
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 4, answering Dots' review of draft 3 (c0d5a05)
+
+The scientific plan and the later-stage sections are unchanged; Dots found them satisfactory. The
+changes are in the A1 client and in §2 and §3.1, which now describe it.
+
+| Dots item | Change |
+|---|---|
+| 1 · interrupted transfers escape the counter | The client no longer uses `http.client`. It sends one GET per connection (`Connection: close`) and reads the response itself, socket receive by socket receive. Each receive asks for at most the remaining allowance and its bytes are charged the moment they arrive, once, before any parsing, so bytes from a response cut inside or after a chunk, or before its declared length, are counted. The counted unit widens to every byte read from the connection after TLS decryption (status line, headers, chunk framing and body, before decompression); §2 now says so. Tests: a drop after a complete chunk, a drop inside a chunk, and the allowance running out during a retry, each checking that the log's sum equals the client's count and the server's bytes sent, and that the stage stops at the allowance. |
+| 2 · deadlines | Every blocking step (name lookup in a bounded thread, connect, TLS handshake, send, each receive) gets a timeout equal to the time left before the earlier of the attempt deadline (30 s) and the stage deadline (2 h). Both are checked again after the response and before a page is accepted; the stage deadline passing at any point is `limit_stop`, last page included. A retry wait that would reach the stage deadline is not slept: `limit_stop`. Tests: a slow server against the attempt timeout, a slow server against a short stage deadline, a final page during which the stage deadline passes (shared fake clock), and a 20 s backoff with less than 20 s left. |
+| 3 · compressed bodies | A gzip or deflate body is accepted only if the decoder reaches the end of its stream with no data after it. A truncated stream is retried (outcome `decode_truncated`), then `error_stop`; an invalid stream is `error_stop` (`decode_error`); data after the stream is `error_stop` (`decode_trailing_data`); every outcome is logged. Tests include a truncated empty page in an item listing, which must not certify completion. |
+| 4 · record fidelity | `SHA256SUMS` (in `sha256sum -c` format) is written beside `inventory.json` and `inventory-log.json`; a folder's `visited` is set when its traversal begins; a boolean size is unresolved; any unforeseen error ends the stage as a logged `error_stop`; `complete_inventory` remains the downstream completeness check, not the exit code. |
 
 ### Draft 3, answering Dots' review of draft 2 (0fe8565)
 
@@ -53,15 +66,20 @@ qualification plan must establish.
   (proxy refused both, 2026-12-14 about 10:17 UTC). Every stage runs on yixin, unless Peter allows
   those hosts here.
 - **What a cap measures.** Units are decimal bytes (1 MB = 10⁶ bytes, 1 GB = 10⁹). A stage's
-  cap is the cumulative number of encoded response-body bytes the stage's client reads, before
-  any decompression, including error, redirect, partial and retried bodies, on one counter that a
-  retry never resets. Each read asks for at most the remaining allowance, so the count can reach
-  the cap but not pass it; at exhaustion the client stops without reading another byte, and a
-  body whose end it cannot confirm is recorded as cut. Redirects are not followed and no body is
-  consumed automatically. The client never trusts a server's stated size. Not counted: response
-  headers, TLS records and chunk framing. Socket, TLS and reader buffers below the client may hold
-  bytes it never reads, so this is a limit on what the client reads, not a literal wire ceiling;
-  Peter's approval request states it this way. Bytes spent in earlier stages are reported beside
+  cap is the cumulative number of bytes the stage's client reads from its connections after TLS
+  decryption: status lines, headers, chunk framing and bodies, before any decompression,
+  including error, redirect, partial and retried responses, on one counter that a retry never
+  resets. Bytes are charged as each socket receive returns, before parsing, so a response cut at
+  any point is still counted. Each receive asks for at most the remaining allowance, so the count
+  can reach the cap but not pass it; at exhaustion the client stops without reading another byte,
+  and a response whose end it cannot confirm is recorded as cut. Redirect and error bodies are not
+  read. The client never trusts a server's stated size. Not counted: TCP and TLS overhead. Kernel
+  and TLS buffers below the client may hold bytes it never reads, so this is a limit on what the
+  client reads, not a literal wire ceiling; Peter's approval request states it this way.
+- **Time.** Every blocking step (name lookup, connect, TLS handshake, send, each receive) is
+  bounded by the time left before the earlier of the attempt and stage deadlines. Both are checked
+  again before a response is accepted. The stage deadline passing at any point, during the last
+  response included, is `limit_stop`; a retry wait that would reach it is not slept. Bytes spent in earlier stages are reported beside
   each new cap.
 - **Caps:** A1 50 MB; A1b 50 MB; A2 1 GB; A3 40 GB. No stage escalates to a full output or to a
   larger cap; a cap stop ends the stage.
@@ -69,7 +87,8 @@ qualification plan must establish.
   `error_stop` (an error after retries) or `rule_stop` (a frozen stop rule met). Every stop writes
   the partial record with its state. An incomplete listing is not evidence that a file is missing.
 - **Records.** Each stage writes a log of every request (URL path and query, status, bytes
-  received, time, retry number) and a SHA-256 of every saved file. Read files stay on yixin;
+  received, time, retry number, outcome) and a `SHA256SUMS` file with the SHA-256 of every saved
+  file. Read files stay on yixin;
   Renaissance's licence is not stated (M18), so only derived summaries, sizes and hashes enter the
   repository.
 - **Nothing else.** No account, no access request, no contact, no write call to any server.
@@ -102,20 +121,30 @@ qualification plan must establish.
   `_id`, `name`, `size`, `mimeType`, `itemId`, `sha512` if reported, and a role guessed from the
   file name, marked provisional.
 - **Limits:** 50,000,000-byte allowance as defined in §2; at most 5,000 attempts, retries
-  included; 30 s per attempt; 2 hours in total; at most 2 retries per request after 5 s and 20 s,
-  for dropped or truncated bodies, timeouts, HTTP 429 and 5xx; other 4xx, bad JSON or an unknown
-  content encoding are `error_stop`.
+  included; 30 s per attempt and 2 hours in total, both enforced as in §2; at most 2 retries per
+  request after 5 s and 20 s, for dropped or truncated responses, connection errors, attempt
+  timeouts, truncated gzip or deflate streams, HTTP 429 and 5xx. Other 4xx, bad JSON, an unknown
+  content or transfer encoding, an invalid compressed stream, data after a compressed stream,
+  malformed headers or chunk framing, and any unforeseen error are `error_stop`. A compressed body
+  is accepted only when its decoder reaches the end of the stream.
 - **Result:** `inventory.json` with the stop state, reason, `complete_inventory` (true only when
   the state is `complete` and nothing is partial), every partial note, bytes counted, attempts,
-  the transport note and a per-folder summary; and `inventory-log.json` with every attempt (path
-  and query, attempt number, status, bytes, outcome). An incomplete listing is not evidence that a
+  the transport note and a per-folder summary; `inventory-log.json` with every attempt (path and
+  query, attempt number, status, bytes, outcome); and `SHA256SUMS` for both. A folder's `visited`
+  is true only once its own listing has begun. `complete_inventory`, not the exit code, is the
+  completeness check for later stages. An incomplete listing is not evidence that a
   file is missing.
 - **Code:** `experiments/stg04/inventory.py`; `test_inventory.py` covers the production guard,
   forbidden paths and parameters, scope (no other collection touched), non-unique and missing
   target, short server pages, repeated IDs, unmet totals, the depth limit, unresolved sizes, the
-  oversized final body, exact cap with known length, unknown length at the cap, gzip counted
-  encoded, a cut body then retry on the shared counter, error bodies and exhausted retries,
-  redirects, and request and time limits.
+  oversized final body, exact cap with known length, unknown length at the cap, chunked bodies,
+  gzip counted encoded, a cut body then retry on the shared counter, error bodies and exhausted
+  retries, redirects, request and time limits, boolean sizes, `visited`, the hash sidecar, and,
+  against a scripted raw server, a drop after a complete chunk, a drop inside a chunk, the
+  allowance running out during a retry, slow responses against the attempt and stage deadlines, a
+  final page crossing the stage deadline, a backoff longer than the time left, truncated, invalid
+  and trailing-data gzip (a truncated empty page included), and complete gzip. Most tests check
+  that the client's count equals the log's sum and the server's bytes sent.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 

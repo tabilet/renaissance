@@ -1,22 +1,27 @@
 """STG-04 step A1: a metadata-only inventory of Renaissance Normal_BG on Girder.
 
-Contract: docs/drafts/stg04-data-read-plan.md §3.1 (draft 3). Only HTTP GET to four Girder v1
+Contract: docs/drafts/stg04-data-read-plan.md §3.1 (draft 4). Only HTTP GET to four Girder v1
 list paths on one HTTPS host; no file content, no download, range or HEAD request; no redirect is
-followed. Every encoded response-body byte read by this client, before any decompression,
-including error bodies, partial bodies and retries, counts against one shared allowance
-(50,000,000 bytes); each read asks for at most the remaining allowance, and the client stops at
-exhaustion without probing for another byte. Response headers, TLS and chunk framing are not
-counted, and transport buffers below this client may hold bytes it never reads.
+followed. Every byte this client reads from a connection after TLS decryption (status line,
+headers, chunk framing and body, before decompression), including partial and retried responses,
+counts against one shared allowance of 50,000,000 bytes; each receive asks for at most the
+remaining allowance, and the client stops at exhaustion without reading another byte. Every
+blocking step (name lookup, connect, handshake, send, each receive) is bounded by the earlier of
+the attempt and stage deadlines, which are checked again before a page is accepted and before a
+retry wait. TCP and TLS overhead is not counted.
 
 Run (yixin only, after Peter's approval):  python -m experiments.stg04.inventory --out DIR
-Writes DIR/inventory.json and DIR/inventory-log.json. Nothing else is written or sent.
+Writes DIR/inventory.json, DIR/inventory-log.json and DIR/SHA256SUMS. Nothing else is written or
+sent. `complete_inventory` in inventory.json, not the exit code, is the completeness check.
 """
 import argparse
-import http.client
+import hashlib
 import json
 import re
 import socket
+import ssl
 import sys
+import threading
 import time
 import zlib
 from datetime import datetime, timezone
@@ -25,7 +30,7 @@ from urllib.parse import urlencode
 
 HOST = "girder.rensimlab.xyz"
 TARGET = "normal_bg"            # unique collection name, compared case-insensitively
-CAP = 50_000_000                # encoded response-body bytes
+CAP = 50_000_000                # bytes read from connections, see TRANSPORT_NOTE
 MAX_REQUESTS = 5000             # attempts, retries included
 REQUEST_TIMEOUT = 30.           # seconds per attempt
 TOTAL_TIME = 2*3600.            # seconds for the whole run
@@ -41,12 +46,11 @@ PATHS = {
     "item": ("/api/v1/item", {"folderId", "limit", "offset", "sort"}),
     "item_files": ("/api/v1/item/{id}/files", {"limit", "offset", "sort"}),
 }
-RETRYABLE = (ConnectionError, socket.timeout, TimeoutError, http.client.IncompleteRead,
-             http.client.RemoteDisconnected, http.client.BadStatusLine)
-TRANSPORT_NOTE = ("Counted: encoded response-body bytes read by this client, before decompression, "
-                  "including error, partial and retried bodies. Not counted: response headers, TLS "
-                  "records and chunk framing; socket, TLS and reader buffers may hold bytes beyond "
-                  "the count that the client never reads.")
+TRANSPORT_NOTE = ("Counted: every byte this client reads from each connection after TLS decryption "
+                  "(status line, headers, chunk framing and body, before any decompression), "
+                  "including error, partial and retried responses, on one counter. Each receive asks "
+                  "for at most the remaining allowance. Not counted: TCP and TLS overhead; kernel and "
+                  "TLS buffers may hold bytes that the client never reads.")
 
 ROLES = (
     ("enzo_parameter", re.compile(r"^(DD|RD|RS|DS|ED)\d{4}$")),
@@ -66,6 +70,14 @@ class Stop(Exception):
 
 
 class Retry(Exception):
+    pass
+
+
+class _Truncated(Exception):
+    pass
+
+
+class _Timeout(Exception):
     pass
 
 
@@ -107,9 +119,176 @@ class Client:
             base = base.format(id=item_id)
         return base + ("?" + urlencode(sorted(params.items())) if params else "")
 
-    def _conn(self):
-        cls = http.client.HTTPSConnection if self.scheme == "https" else http.client.HTTPConnection
-        return cls(self.host, self.port, timeout=self.timeout)
+    # -- transport: a minimal HTTP/1.1 GET over one socket per attempt, so that every byte read
+    #    from the connection is counted at the point it is received.
+    def _remaining_time(self, attempt_deadline):
+        now = self.clock()
+        if now >= self.deadline:
+            raise Stop("limit_stop", "time limit reached")
+        left = min(attempt_deadline, self.deadline) - now
+        if left <= 0:
+            raise _Timeout()
+        return left
+
+    def _resolve(self, left):
+        box = {}
+
+        def run():
+            try:
+                box["r"] = socket.getaddrinfo(self.host, self.port or (443 if self.scheme == "https" else 80),
+                                              type=socket.SOCK_STREAM)
+            except OSError as e:
+                box["e"] = e
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        t.join(left)
+        if t.is_alive():
+            raise _Timeout()
+        if "e" in box:
+            raise box["e"]
+        return box["r"][0][4]
+
+    def _connect(self, attempt_deadline):
+        addr = self._resolve(self._remaining_time(attempt_deadline))
+        sock = socket.create_connection(addr[:2], timeout=self._remaining_time(attempt_deadline))
+        if self.scheme == "https":
+            ctx = ssl.create_default_context()
+            sock = ctx.wrap_socket(sock, server_hostname=self.host, do_handshake_on_connect=False)
+            sock.settimeout(self._remaining_time(attempt_deadline))
+            sock.do_handshake()
+        return sock
+
+    def _recv(self, sock, entry, attempt_deadline, want):
+        """Receive at most `want` bytes, never more than the remaining allowance; count them."""
+        remaining = self.cap - self.used
+        if remaining <= 0:
+            raise Stop("cap_stop", "byte allowance exhausted")
+        sock.settimeout(self._remaining_time(attempt_deadline))
+        data = sock.recv(min(want, remaining, self.chunk))
+        self.used += len(data)
+        entry["bytes"] += len(data)
+        return data
+
+    def _exchange(self, path, entry, attempt_deadline):
+        sock = self._connect(attempt_deadline)
+        try:
+            sock.settimeout(self._remaining_time(attempt_deadline))
+            port = "" if self.port in (None, 443, 80) else f":{self.port}"
+            sock.sendall((f"GET {path} HTTP/1.1\r\nHost: {self.host}{port}\r\n"
+                          "Accept: application/json\r\nAccept-Encoding: identity\r\n"
+                          "User-Agent: stg04-inventory/2\r\nConnection: close\r\n\r\n").encode("ascii"))
+            buf = bytearray()
+            pos = 0
+
+            def need(n):
+                # ensure n unread bytes in buf after pos; a closed connection is a truncated response
+                while len(buf) - pos < n:
+                    data = self._recv(sock, entry, attempt_deadline, n - (len(buf) - pos))
+                    if not data:
+                        raise _Truncated()
+                    buf.extend(data)
+
+            def line(limit):
+                nonlocal pos
+                while True:
+                    i = buf.find(b"\r\n", pos)
+                    if i >= 0:
+                        out = bytes(buf[pos:i])
+                        pos = i + 2
+                        return out
+                    if len(buf) - pos > limit:
+                        raise Stop("error_stop", f"header or chunk line too long: {path}")
+                    data = self._recv(sock, entry, attempt_deadline, 4096)
+                    if not data:
+                        raise _Truncated()
+                    buf.extend(data)
+
+            status_line = line(8192).decode("latin-1")
+            parts = status_line.split(" ", 2)
+            if len(parts) < 2 or not parts[0].startswith("HTTP/1.") or not parts[1].isdigit():
+                raise Stop("error_stop", f"bad status line: {path}")
+            status = int(parts[1])
+            entry["status"] = status
+            headers = {}
+            while True:
+                h = line(8192)
+                if not h:
+                    break
+                if len(headers) > 100 or b":" not in h:
+                    raise Stop("error_stop", f"bad response headers: {path}")
+                k, v = h.decode("latin-1").split(":", 1)
+                headers[k.strip().lower()] = v.strip()
+            if 300 <= status < 400:
+                entry["outcome"] = "redirect"
+                raise Stop("error_stop", f"redirect ({status}) not followed: {path}")
+            if status == 429 or status >= 500:
+                entry["outcome"] = "server_error"
+                raise Retry()
+            if status != 200:
+                entry["outcome"] = "client_error"
+                raise Stop("error_stop", f"HTTP {status} for {path}")
+            body = bytearray()
+            te = headers.get("transfer-encoding", "").lower()
+            if te and te != "chunked":
+                raise Stop("error_stop", f"unsupported Transfer-Encoding {te}: {path}")
+            if te == "chunked":
+                while True:
+                    size_line = line(1024).split(b";")[0].strip()
+                    try:
+                        size = int(size_line, 16)
+                    except ValueError:
+                        raise Stop("error_stop", f"bad chunk size: {path}")
+                    if size == 0:
+                        while line(8192):        # trailers end with an empty line
+                            pass
+                        break
+                    need(size + 2)
+                    body += buf[pos:pos + size]
+                    if bytes(buf[pos + size:pos + size + 2]) != b"\r\n":
+                        raise Stop("error_stop", f"bad chunk framing: {path}")
+                    pos += size + 2
+            elif "content-length" in headers:
+                if not headers["content-length"].isdigit():
+                    raise Stop("error_stop", f"bad Content-Length: {path}")
+                n = int(headers["content-length"])
+                need(n)
+                body += buf[pos:pos + n]
+                pos += n
+            else:                                       # delimited by close
+                body += buf[pos:]
+                pos = len(buf)
+                while True:
+                    data = self._recv(sock, entry, attempt_deadline, self.chunk)
+                    if not data:
+                        break
+                    body += data
+            return headers, bytes(body)
+        finally:
+            sock.close()
+
+    def _decode(self, headers, body, path, entry):
+        enc = headers.get("content-encoding", "identity").lower()
+        if enc == "identity":
+            return body
+        if enc not in ("gzip", "x-gzip", "deflate"):
+            entry["outcome"] = "unknown_encoding"
+            raise Stop("error_stop", f"unsupported Content-Encoding {enc}: {path}")
+        d = zlib.decompressobj(zlib.MAX_WBITS | 16 if enc != "deflate" else zlib.MAX_WBITS)
+        try:
+            raw = d.decompress(body, MAX_DECODED)
+        except zlib.error:
+            entry["outcome"] = "decode_error"
+            raise Stop("error_stop", f"invalid {enc} body: {path}")
+        if d.unconsumed_tail:
+            entry["outcome"] = "decoded_too_large"
+            raise Stop("error_stop", f"decoded body too large: {path}")
+        if not d.eof:
+            entry["outcome"] = "decode_truncated"
+            raise Retry()
+        if d.unused_data:
+            entry["outcome"] = "decode_trailing_data"
+            raise Stop("error_stop", f"data after the {enc} stream: {path}")
+        return raw
 
     def _attempt(self, path, n):
         if self.attempts >= self.max_requests:
@@ -122,73 +301,39 @@ class Client:
         self.attempts += 1
         entry = dict(path=path, attempt=n, status=None, bytes=0, t=round(now, 3), outcome=None)
         self.log.append(entry)
-        conn = self._conn()
+        attempt_deadline = now + self.timeout
         try:
-            try:
-                conn.request("GET", path, headers={"Accept": "application/json",
-                                                   "Accept-Encoding": "identity",
-                                                   "User-Agent": "stg04-inventory/1"})
-                resp = conn.getresponse()
-            except RETRYABLE + (OSError,) as e:
-                entry["outcome"] = f"connect:{type(e).__name__}"
-                raise Retry() from e
-            entry["status"] = resp.status
-            body = bytearray()
-            limit_t = now + self.timeout
-            try:
-                while True:
-                    remaining = self.cap - self.used
-                    if remaining <= 0:
-                        if resp.isclosed():         # known length fully read: complete
-                            break
-                        entry["outcome"] = "cap_stop"
-                        raise Stop("cap_stop", f"byte allowance exhausted during {path}")
-                    data = resp.read(min(self.chunk, remaining))
-                    if not data:
-                        # read(amt) returns b"" on a premature close; a known length left
-                        # unread means a truncated body, retried like a dropped connection.
-                        if resp.length:
-                            raise http.client.IncompleteRead(bytes(body), resp.length)
-                        break
-                    self.used += len(data)
-                    entry["bytes"] += len(data)
-                    body += data
-                    if self.clock() > limit_t:
-                        entry["outcome"] = "timeout"
-                        raise Retry()
-            except RETRYABLE + (OSError,) as e:
-                entry["outcome"] = f"body:{type(e).__name__}"
-                raise Retry() from e
-            if 300 <= resp.status < 400:
-                entry["outcome"] = "redirect"
-                raise Stop("error_stop", f"redirect ({resp.status}) not followed: {path}")
-            if resp.status == 429 or resp.status >= 500:
-                entry["outcome"] = "server_error"
-                raise Retry()
-            if resp.status != 200:
-                entry["outcome"] = "client_error"
-                raise Stop("error_stop", f"HTTP {resp.status} for {path}")
-            enc = (resp.getheader("Content-Encoding") or "identity").lower()
-            raw = bytes(body)
-            if enc in ("gzip", "x-gzip", "deflate"):
-                d = zlib.decompressobj(zlib.MAX_WBITS | 32 if enc != "deflate" else zlib.MAX_WBITS)
-                raw = d.decompress(raw, MAX_DECODED)
-                if d.unconsumed_tail:
-                    entry["outcome"] = "decoded_too_large"
-                    raise Stop("error_stop", f"decoded body too large: {path}")
-            elif enc != "identity":
-                entry["outcome"] = "unknown_encoding"
-                raise Stop("error_stop", f"unsupported Content-Encoding {enc}: {path}")
+            headers, body = self._exchange(path, entry, attempt_deadline)
+            self._remaining_time(attempt_deadline)     # deadlines checked again before accepting
+            raw = self._decode(headers, body, path, entry)
             try:
                 doc = json.loads(raw)
             except ValueError:
                 entry["outcome"] = "bad_json"
                 raise Stop("error_stop", f"response is not JSON: {path}")
-            entry["outcome"] = "ok"
-            total = resp.getheader("Girder-Total-Count")
-            return doc, (int(total) if total is not None and total.strip().isdigit() else None)
-        finally:
-            conn.close()
+        except Stop as s:
+            entry["outcome"] = entry["outcome"] or s.state
+            raise
+        except Retry:
+            raise
+        except _Truncated:
+            entry["outcome"] = "truncated"
+            raise Retry()
+        except (_Timeout, socket.timeout, TimeoutError):
+            if self.clock() >= self.deadline:
+                entry["outcome"] = "limit_stop"
+                raise Stop("limit_stop", "time limit reached")
+            entry["outcome"] = "timeout"
+            raise Retry()
+        except (ConnectionError, ssl.SSLError, OSError) as e:
+            entry["outcome"] = f"connection:{type(e).__name__}"
+            raise Retry()
+        except Exception as e:                        # anything unforeseen is a logged stop
+            entry["outcome"] = f"unexpected:{type(e).__name__}"
+            raise Stop("error_stop", f"unexpected {type(e).__name__} for {path}")
+        entry["outcome"] = "ok"
+        total = headers.get("girder-total-count")
+        return doc, (int(total) if total is not None and total.strip().isdigit() else None)
 
     def get(self, kind, params, item_id=None):
         path = self.path(kind, params, item_id)
@@ -198,6 +343,8 @@ class Client:
             except Retry:
                 if n == len(self.waits):
                     raise Stop("error_stop", f"retries exhausted for {path}")
+                if self.clock() + self.waits[n] >= self.deadline:
+                    raise Stop("limit_stop", "time limit reached before retry")
                 self.sleep(self.waits[n])
 
     def listing(self, kind, params, item_id=None, limit=PAGE):
@@ -248,21 +395,24 @@ def inventory(client, target=TARGET, max_depth=MAX_DEPTH):
         root = match[0]
         inv["collection"] = _keep(root, ("_id", "name", "created", "updated"))
         queue = [("collection", root["_id"], root["name"], 0)]
+        folder_rec = {}
         while queue:
             ptype, pid, ppath, depth = queue.pop(0)
+            if ptype == "folder":
+                folder_rec[pid]["visited"] = True        # traversal of this folder begins
             st, subs, note = client.listing("folder", {"parentType": ptype, "parentId": pid})
             if st != "complete":
                 inv["partial"].append(dict(where=ppath, listing="folders", note=note))
             for f in subs:
                 rec = dict(_keep(f, ("_id", "name", "created", "updated")), parent_id=pid,
                            path=f"{ppath}/{f.get('name')}", depth=depth + 1, visited=False)
+                folder_rec[f["_id"]] = rec
                 inv["folders"].append(rec)
                 if st != "complete":
                     continue
                 if depth + 1 > max_depth:
                     inv["partial"].append(dict(where=rec["path"], listing="unvisited", note="depth limit"))
                     continue
-                rec["visited"] = True
                 queue.append(("folder", f["_id"], rec["path"], depth + 1))
             if ptype == "collection":
                 continue
@@ -285,12 +435,14 @@ def inventory(client, target=TARGET, max_depth=MAX_DEPTH):
                     size = fl.get("size")
                     frec = dict(_keep(fl, ("_id", "name", "size", "mimeType", "itemId", "sha512")),
                                 path=f"{irec['path']}/{fl.get('name')}", role_provisional=role(str(fl.get("name", ""))))
-                    if not isinstance(size, int) or size < 0:
+                    if isinstance(size, bool) or not isinstance(size, int) or size < 0:
                         frec["size"] = None
                         inv["partial"].append(dict(where=frec["path"], listing="file_size", note="size unresolved"))
                     inv["files"].append(frec)
     except Stop as s:
         inv["state"], inv["reason"] = s.state, s.reason
+    except Exception as e:                             # never leave the record without an outcome
+        inv["state"], inv["reason"] = "error_stop", f"unexpected {type(e).__name__} in traversal"
     inv["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     inv["bytes_counted"], inv["attempts"] = client.used, client.attempts
     inv["complete_inventory"] = inv["state"] == "complete" and not inv["partial"]
@@ -314,6 +466,16 @@ def summary(inv):
     return out
 
 
+def write_outputs(out, inv, log):
+    """Write the record, the attempt log and a SHA256SUMS sidecar (sha256sum -c format)."""
+    sums = []
+    for name, obj in (("inventory.json", inv), ("inventory-log.json", log)):
+        data = (json.dumps(obj, indent=1) + "\n").encode()
+        (Path(out)/name).write_bytes(data)
+        sums.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
+    (Path(out)/"SHA256SUMS").write_text("".join(sums))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
@@ -321,8 +483,7 @@ def main(argv=None):
     args.out.mkdir(parents=True, exist_ok=True)
     client = Client()
     inv = inventory(client)
-    (args.out/"inventory.json").write_text(json.dumps(inv, indent=1) + "\n")
-    (args.out/"inventory-log.json").write_text(json.dumps(client.log, indent=1) + "\n")
+    write_outputs(args.out, inv, client.log)
     print(json.dumps({k: inv[k] for k in ("state", "reason", "complete_inventory", "bytes_counted", "attempts")}))
     return 0 if inv["state"] == "complete" else 1
 

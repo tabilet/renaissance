@@ -1,8 +1,12 @@
 """Offline tests for the A1 inventory client against a local fake Girder server."""
 import gzip
 import json
+import socket
+import tempfile
 import threading
+import time
 import unittest
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -24,6 +28,7 @@ class Fake:
         self.total_header = True
         self.hook = None             # hook(path, q) -> response tuple or None
         self.requests = []
+        self.sent = 0                # bytes the server wrote, headers included
 
     def files(self, item):
         return [{"_id": "F" + item, "name": item + ".dat", "size": self.sizes.get(item, 1000),
@@ -53,8 +58,23 @@ class Fake:
 
 
 def serve(fake):
+    class Counting:
+        def __init__(self, w):
+            self.w = w
+
+        def write(self, b):
+            fake.sent += len(b)
+            return self.w.write(b)
+
+        def __getattr__(self, k):
+            return getattr(self.w, k)
+
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def setup(self):
+            super().setup()
+            self.wfile = Counting(self.wfile)
 
         def log_message(self, *a):
             pass
@@ -72,6 +92,10 @@ def serve(fake):
                     part = body[i:i + 100]
                     self.wfile.write(b"%x\r\n" % len(part) + part + b"\r\n")
                 self.wfile.write(b"0\r\n\r\n")
+            elif mode == "close":         # no length: the body ends when the server closes
+                self.end_headers()
+                self.wfile.write(body)
+                self.close_connection = True
             elif mode == "cut":           # announce the full length, send half, drop
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -134,6 +158,9 @@ class TestContract(Base):
         self.assertEqual(inv.role("RD0020.cpu0003"), "enzo_grid_cpu")
         self.assertEqual(inv.role("RD0020"), "enzo_parameter")
         self.assertEqual(r["bytes_counted"], sum(e["bytes"] for e in c.log))
+        self.assertEqual(r["bytes_counted"], self.fake.sent)      # every byte the server wrote
+        visited = {f["_id"]: f["visited"] for f in r["folders"]}
+        self.assertEqual(visited, {"f1": True, "f2": True})
         for path, _ in self.fake.requests:
             self.assertRegex(path, r"^/api/v1/(collection|folder|item|item/[^/]+/files)$")
 
@@ -179,6 +206,7 @@ class TestPagination(Base):
         r = inv.inventory(self.client(), max_depth=1)
         self.assertFalse(r["complete_inventory"])
         self.assertTrue(any(p["listing"] == "unvisited" for p in r["partial"]))
+        self.assertFalse(next(f for f in r["folders"] if f["_id"] == "g1")["visited"])
         self.assertFalse(any(q.get("parentId") == ["g1"] for _, q in self.fake.requests))
 
     def test_unresolved_size_partial(self):
@@ -186,6 +214,12 @@ class TestPagination(Base):
         r = inv.inventory(self.client())
         self.assertFalse(r["complete_inventory"])
         self.assertEqual(r["state"], "complete")
+
+    def test_boolean_size_unresolved(self):
+        self.fake.sizes["ih"] = True
+        r = inv.inventory(self.client())
+        self.assertFalse(r["complete_inventory"])
+        self.assertIsNone(next(f for f in r["files"] if f["itemId"] == "ih")["size"])
 
 
 class TestBytes(Base):
@@ -206,14 +240,26 @@ class TestBytes(Base):
     def test_unknown_length_stops_without_probing(self):
         base = self.fake.respond
 
+        def close(path, q):
+            s, h, b, _ = Fake.page(self.fake, self.fake.collections, q)
+            return s, h, b, "close"
+        self.fake.hook = lambda p, q: close(p, q) if p == "/api/v1/collection" else None
+        c = self.client()
+        inv.inventory(c)
+        first = c.log[0]["bytes"]
+        self.fake.sent = 0
+        r = inv.inventory(self.client(cap=first))        # the whole response, but its end is unseen
+        self.assertEqual(r["state"], "cap_stop")
+        self.assertEqual(r["bytes_counted"], first)
+
+    def test_chunked_completes(self):
         def chunked(path, q):
             s, h, b, _ = Fake.page(self.fake, self.fake.collections, q)
             return s, h, b, "chunked"
         self.fake.hook = lambda p, q: chunked(p, q) if p == "/api/v1/collection" else None
-        body_len = len(json.dumps(self.fake.collections).encode())
-        r = inv.inventory(self.client(cap=body_len))     # exactly the body: completion unknowable
-        self.assertEqual(r["state"], "cap_stop")
-        self.assertEqual(r["bytes_counted"], body_len)
+        r = inv.inventory(self.client())
+        self.assertTrue(r["complete_inventory"])
+        self.assertEqual(r["bytes_counted"], self.fake.sent)
 
     def test_compressed_bytes_counted_encoded(self):
         def gz(path, q):
@@ -224,8 +270,8 @@ class TestBytes(Base):
         c = self.client()
         r = inv.inventory(c)
         self.assertEqual(r["state"], "complete")
-        first = c.log[0]
-        self.assertEqual(first["bytes"], len(gzip.compress(json.dumps(self.fake.collections[:500]).encode())))
+        self.assertEqual(r["bytes_counted"], self.fake.sent)             # encoded bytes on the wire
+        self.assertEqual(c.log[0]["outcome"], "ok")
 
     def test_partial_then_retry_share_counter(self):
         calls = {"n": 0}
@@ -243,6 +289,7 @@ class TestBytes(Base):
         self.assertEqual(c.log[1]["attempt"], 1)
         self.assertGreater(c.log[0]["bytes"], 0)
         self.assertEqual(r["bytes_counted"], sum(e["bytes"] for e in c.log))
+        self.assertEqual(r["bytes_counted"], self.fake.sent)
         self.assertEqual(self.sleeps, [0.01])
 
     def test_error_bodies_counted_and_retries_exhausted(self):
@@ -251,7 +298,8 @@ class TestBytes(Base):
         r = inv.inventory(c)
         self.assertEqual(r["state"], "error_stop")
         self.assertEqual(c.attempts, 3)
-        self.assertEqual(r["bytes_counted"], 3*123)
+        self.assertEqual(r["bytes_counted"], sum(e["bytes"] for e in c.log))
+        self.assertTrue(all(e["outcome"] == "server_error" for e in c.log))
 
     def test_redirect_not_followed(self):
         self.fake.hook = lambda p, q: (302, {"Location": "https://elsewhere.example/"}, b"", "length")
@@ -266,6 +314,190 @@ class TestBytes(Base):
         t = iter(range(0, 10**6, 1000))
         r = inv.inventory(self.client(clock=lambda: float(next(t)), total_time=2500))
         self.assertEqual(r["state"], "limit_stop")
+
+
+    def test_outputs_and_sidecar(self):
+        import hashlib
+        c = self.client()
+        r = inv.inventory(c)
+        with tempfile.TemporaryDirectory() as d:
+            inv.write_outputs(d, r, c.log)
+            for line in (Path(d)/"SHA256SUMS").read_text().splitlines():
+                h, name = line.split("  ")
+                self.assertEqual(hashlib.sha256((Path(d)/name).read_bytes()).hexdigest(), h)
+
+
+HEAD = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+
+
+class Raw:
+    """A scripted server: script(conn, path, n) writes raw bytes for the n-th request."""
+
+    def __init__(self, script):
+        self.script, self.n, self.sent = script, 0, 0
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(8)
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def send(self, conn, b):
+        self.sent += len(b)
+        conn.sendall(b)
+
+    def loop(self):
+        while True:
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            req = b""
+            while b"\r\n\r\n" not in req:
+                d = conn.recv(4096)
+                if not d:
+                    break
+                req += d
+            path = req.split(b" ")[1].decode() if req else ""
+            n, self.n = self.n, self.n + 1
+            try:
+                self.script(self, conn, path, n)
+            except OSError:
+                pass
+            finally:
+                conn.close()
+
+    def close(self):
+        self.sock.close()
+
+
+class TestRaw(unittest.TestCase):
+    """Dots' failure cases: interrupted transfers, deadlines and incomplete compressed bodies."""
+
+    def run_raw(self, script, **kw):
+        self.raw = Raw(script)
+        self.addCleanup(self.raw.close)
+        self.sleeps = []
+        kw.setdefault("waits", (0.01, 0.02))
+        kw.setdefault("sleep", self.sleeps.append)
+        c = inv.Client("127.0.0.1", scheme="http", port=self.raw.port, _test_server=True, **kw)
+        return c, inv.inventory(c)
+
+    def counted(self, c, r):
+        self.assertEqual(r["bytes_counted"], sum(e["bytes"] for e in c.log))
+        self.assertEqual(r["bytes_counted"], c.used)
+
+    def test_drop_after_complete_chunk(self):
+        def s(srv, conn, path, n):
+            srv.send(conn, HEAD + b"Transfer-Encoding: chunked\r\n\r\n" + b"9\r\n[{\"_id\":1\r\n")
+        c, r = self.run_raw(s)
+        self.assertEqual(r["state"], "error_stop")
+        self.assertEqual([e["outcome"] for e in c.log], ["truncated"] * 3)
+        self.counted(c, r)
+        self.assertEqual(r["bytes_counted"], self.raw.sent)
+        self.assertFalse(r["complete_inventory"])
+
+    def test_drop_within_chunk(self):
+        def s(srv, conn, path, n):
+            srv.send(conn, HEAD + b"Transfer-Encoding: chunked\r\n\r\n" + b"40\r\n[{\"_id\":")
+        c, r = self.run_raw(s)
+        self.assertEqual([e["outcome"] for e in c.log], ["truncated"] * 3)
+        self.counted(c, r)
+        self.assertEqual(r["bytes_counted"], self.raw.sent)
+
+    def test_allowance_exhausted_during_retry(self):
+        part = HEAD + b"Content-Length: 500\r\n\r\n" + b"[" + b" " * 99
+        def s(srv, conn, path, n):
+            srv.send(conn, part)
+        c, r = self.run_raw(s, cap=len(part) + 40)
+        self.assertEqual(r["state"], "cap_stop")
+        self.assertEqual(r["bytes_counted"], len(part) + 40)
+        self.counted(c, r)
+        self.assertEqual([e["bytes"] for e in c.log], [len(part), 40])
+
+    def test_slow_response_bounded_by_attempt_timeout(self):
+        def s(srv, conn, path, n):
+            time.sleep(1.0)
+        t0 = time.monotonic()
+        c, r = self.run_raw(s, timeout=0.2)
+        self.assertLess(time.monotonic() - t0, 1.5)
+        self.assertEqual(r["state"], "error_stop")
+        self.assertEqual([e["outcome"] for e in c.log], ["timeout"] * 3)
+
+    def test_slow_response_bounded_by_stage_deadline(self):
+        def s(srv, conn, path, n):
+            time.sleep(1.5)
+        t0 = time.monotonic()
+        c, r = self.run_raw(s, timeout=30, total_time=0.3)
+        self.assertLess(time.monotonic() - t0, 1.0)
+        self.assertEqual(r["state"], "limit_stop")
+        self.assertEqual(c.log[-1]["outcome"], "limit_stop")
+
+    def test_final_page_crossing_deadline_not_accepted(self):
+        now = [0.0]
+        body = json.dumps([{"_id": "c1", "name": "Normal_BG"}]).encode()
+        def s(srv, conn, path, n):
+            now[0] = 2.0                      # the stage deadline passes while this response arrives
+            srv.send(conn, HEAD + b"Girder-Total-Count: 1\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        c, r = self.run_raw(s, clock=lambda: now[0], total_time=1)
+        self.assertEqual(r["state"], "limit_stop")
+        self.assertEqual(c.log[0]["outcome"], "limit_stop")
+        self.assertIsNone(r["collection"])
+        self.assertFalse(r["complete_inventory"])
+
+    def test_backoff_longer_than_time_left(self):
+        now = [0.0]
+        def sleep(t):
+            self.sleeps.append(t)
+            now[0] += t
+        def s(srv, conn, path, n):
+            srv.send(conn, b"HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n")
+        c, r = self.run_raw(s, clock=lambda: now[0], total_time=10, waits=(5, 20), sleep=sleep)
+        self.assertEqual(r["state"], "limit_stop")
+        self.assertEqual(self.sleeps, [5])             # the 20 s wait would pass the deadline: not slept
+        self.assertEqual(c.attempts, 2)
+
+    def gz_script(self, mangle, only_items=False):
+        good = Fake()
+        def s(srv, conn, path, n):
+            path_, _, query = path.partition("?")
+            q = {k: [v] for k, v in (kv.split("=", 1) for kv in query.split("&") if kv)}
+            status, hdr, body, _ = good.respond(path_, q)
+            extra = b""
+            if not only_items or (path_ == "/api/v1/item" and q.get("folderId") == ["f2"]):
+                body = mangle(gzip.compress(body))
+                extra = b"Content-Encoding: gzip\r\n"
+            h = b"".join(b"%s: %s\r\n" % (k.encode(), v.encode()) for k, v in hdr.items())
+            srv.send(conn, HEAD + h + extra + b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        return s
+
+    def test_truncated_gzip_retried_then_stops(self):
+        c, r = self.run_raw(self.gz_script(lambda b: b[:-5]))
+        self.assertEqual(r["state"], "error_stop")
+        self.assertEqual([e["outcome"] for e in c.log], ["decode_truncated"] * 3)
+        self.assertEqual(r["collections_seen"], [])
+        self.counted(c, r)
+
+    def test_truncated_empty_page_never_certifies(self):
+        c, r = self.run_raw(self.gz_script(lambda b: b[:-5], only_items=True))
+        self.assertEqual(r["state"], "error_stop")
+        self.assertFalse(r["complete_inventory"])
+        self.assertIn("decode_truncated", [e["outcome"] for e in c.log])
+
+    def test_invalid_gzip(self):
+        c, r = self.run_raw(self.gz_script(lambda b: b"not gzip at all"))
+        self.assertEqual(r["state"], "error_stop")
+        self.assertEqual(c.log[-1]["outcome"], "decode_error")
+        self.counted(c, r)
+
+    def test_trailing_data_after_gzip(self):
+        c, r = self.run_raw(self.gz_script(lambda b: b + b"xx"))
+        self.assertEqual(r["state"], "error_stop")
+        self.assertEqual(c.log[-1]["outcome"], "decode_trailing_data")
+
+    def test_gzip_complete_accepted(self):
+        c, r = self.run_raw(self.gz_script(lambda b: b))
+        self.assertTrue(r["complete_inventory"])
+        self.assertEqual(r["bytes_counted"], self.raw.sent)
 
 
 if __name__ == "__main__":
