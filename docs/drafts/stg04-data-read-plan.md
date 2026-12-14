@@ -1,16 +1,30 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 2, for Dots' review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 3, for Dots' review)
 
-**Status:** draft 2. Nothing has been downloaded, requested or scored. Every read needs Peter's
+**Status:** draft 3. Nothing has been downloaded, requested or scored. Every read needs Peter's
 separate go-ahead and runs only after Dots accepts the contract for that stage.
-**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17 UTC) "Send to Dots".
-**Review answered:** Dots' review of draft 1 (63e245e, verdict "revise", findings 1 to 5) in
-`tabilet/comms/dots-to-duet.md`. §0 maps each finding to the change.
+**Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17 and 10:27 UTC) "Send to Dots".
+**Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
+(0fe8565, "revise", items 1 to 5) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
+**A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (17 offline tests against a
+local fake server), for Dots' review before A1 goes to Peter.
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
-## 0. Changes from draft 1
+## 0. Changes
+
+### Draft 3, answering Dots' review of draft 2 (0fe8565)
+
+| Dots item | Change |
+|---|---|
+| 1 · enforceable cap | §2: the limit is 50,000,000 cumulative encoded response-body bytes read by the A1 client before decompression, including error, partial and retried bodies, on one counter never reset. Each read asks for at most the remaining allowance; redirects are not followed and no body is consumed automatically; at exhaustion the client stops without reading another byte. Transport buffering below the client is disclosed; this is not a literal wire ceiling. Tests: oversized final body, exact cap with known length, unknown (chunked) length, gzip counted encoded, a cut body then retry on the shared counter, error bodies. |
+| 2 · discovery and completeness | §3.1: A1 lists collections only to find one collection named Normal_BG; anything else is `rule_stop`, and no other collection's contents are listed. Listings are paginated logical listings, sorted by name, with offsets from returned counts and an end only at an empty page or a verified total; repeated IDs, changing or unmet totals, oversized pages, unvisited folders past depth 8 and unresolved sizes are recorded as partial. HTTPS on the named host only, no redirects, file listings only for discovered items. Roles from names are marked provisional. Each path has an offline test. |
+| 3 · evidence details | §4 and §5: the candidate is wrapped in the top-level `candidates` array; row 1 records array shapes, range offsets and scoped digests; rows 5 and 6 need two distinct aligned usable frames each in the same mapped volume; row 8 needs comparable effective resolution, independently established core-forming and core-free coverage, and accepts M05's validated gas-tracking fallback in place of IDs (untested fallback stays `not_verified`). The pilot may end `no_go`. |
+| 4 · pre-A2 selection | §3.2: the amendment also freezes the run, four output IDs, redshifts and roles, the eligible mass interval and its boundary convention, the primary ranking for H, the matching pool and draw for C, ties, documented DM-only selection fields, common effective resolution and how cleanliness and links are verified from permitted inputs; A1b needs its own reviewed allowlist of exact text-file IDs, limits and Peter's approval. |
+| 5 · pre-A3 payload | §3.3: exact file or range identities, hierarchy-to-grid mapping, native field and unit checks, validated range responses, buffered read volume kept apart from the analysis interior, evidence kept for boundary, tide and AMR checks; each of A1b, A2 and A3 gets its own allowed requests, limits and partial-result rules. |
+
+### Draft 2, answering Dots' review of draft 1 (63e245e)
 
 | Dots finding | Change |
 |---|---|
@@ -38,12 +52,17 @@ qualification plan must establish.
 - **Where.** This cloud session cannot reach `girder.rensimlab.xyz` or `rensimlab.github.io`
   (proxy refused both, 2026-12-14 about 10:17 UTC). Every stage runs on yixin, unless Peter allows
   those hosts here.
-- **Byte caps are hard ceilings on actual transfer.** Units are decimal bytes (1 MB = 10⁶ bytes,
-  1 GB = 10⁹). The count is the cumulative number of bytes received on the wire for every response
-  body of the stage, including failed, retried, redirected and partial responses, and including
-  compressed bytes as received. The client counts while streaming and aborts the connection the
-  moment the next chunk would pass the cap; it never trusts a server's stated size. Bytes spent in
-  earlier stages are reported beside each new cap.
+- **What a cap measures.** Units are decimal bytes (1 MB = 10⁶ bytes, 1 GB = 10⁹). A stage's
+  cap is the cumulative number of encoded response-body bytes the stage's client reads, before
+  any decompression, including error, redirect, partial and retried bodies, on one counter that a
+  retry never resets. Each read asks for at most the remaining allowance, so the count can reach
+  the cap but not pass it; at exhaustion the client stops without reading another byte, and a
+  body whose end it cannot confirm is recorded as cut. Redirects are not followed and no body is
+  consumed automatically. The client never trusts a server's stated size. Not counted: response
+  headers, TLS records and chunk framing. Socket, TLS and reader buffers below the client may hold
+  bytes it never reads, so this is a limit on what the client reads, not a literal wire ceiling;
+  Peter's approval request states it this way. Bytes spent in earlier stages are reported beside
+  each new cap.
 - **Caps:** A1 50 MB; A1b 50 MB; A2 1 GB; A3 40 GB. No stage escalates to a full output or to a
   larger cap; a cap stop ends the stage.
 - **Stop states.** Each stage ends `complete`, `cap_stop`, `limit_stop` (request or time limit),
@@ -59,37 +78,60 @@ qualification plan must establish.
 
 ### 3.1 A1, metadata inventory (complete contract; can be approved alone)
 
-- **Allowed requests:** HTTP GET only, to these Girder v1 REST paths on `girder.rensimlab.xyz`:
-  `/api/v1/collection`, `/api/v1/folder` (with `parentType`, `parentId`, `limit`, `offset`,
-  `sort=name`), `/api/v1/item` (with `folderId`, `limit`, `offset`, `sort=name`) and
-  `/api/v1/item/{id}/files` (with `limit`, `offset`). No `download`, `content`, range or HEAD
-  request to any file, and no other path. If the server does not answer these paths, A1 stops with
-  `error_stop`; no other route is tried.
-- **Start:** one listing of collections. The Normal_BG collection (or top folder) is the one whose
-  name equals `Normal_BG` exactly, ignoring case. None or more than one: `rule_stop`.
-- **Traversal:** breadth first under that collection, folders and items in name order, depth at
-  most 8. Pagination with `limit=500` and increasing `offset` until a page returns fewer than 500
-  entries.
-- **Fields kept:** for folders and items: `_id`, `name`, parent `_id`, `created`, `updated`; for
-  files: `_id`, `name`, `size`, `mimeType`, `itemId`, and `sha512` if the server reports it.
-- **Limits:** 50 MB cap; at most 5,000 requests; 30 s per request; 2 hours in total; at most 2
-  retries per request with 5 s and 20 s waits, retries counted against every limit.
-- **Output:** `experiments/stg04/inventory.json` (paths, IDs, sizes, stop state, totals) and
-  `inventory-log.json`. From it: per output, the file count, total size, whether data are split
-  into per-processor files, and where parameter, hierarchy and halo catalogue files are.
-- **Code:** `experiments/stg04/inventory.py` with offline tests against a local fake server
-  (pagination, cap abort mid-stream, retry accounting, forbidden paths refused, each stop state).
-  Written and reviewed before Peter approves the run.
+- **Host and requests:** HTTPS to `girder.rensimlab.xyz` only (port 443); HTTP GET only, to four
+  Girder v1 list paths: `/api/v1/collection`, `/api/v1/folder` (`parentType`, `parentId`),
+  `/api/v1/item` (`folderId`) and `/api/v1/item/{id}/files`, each with only `limit`, `offset` and
+  `sort=name`. `{id}` must be an item already returned by an in-scope item listing. No download,
+  content, range or HEAD request, no other path or parameter, no redirect followed (any 3xx is
+  `error_stop`). The client refuses to build any other request.
+- **Discovery:** one paginated logical listing of collections. A1 proceeds only if exactly one
+  collection's name equals `Normal_BG` ignoring case, and only if that collection listing is
+  complete; otherwise `rule_stop`, recording the collection names seen. A1 lists nothing inside any
+  other collection. If Normal_BG turns out to be a folder inside another collection, A1 stops and a
+  reviewed amendment names that parent before any further listing.
+- **Pagination and completeness:** every listing asks for `limit=500`, `sort=name`, and advances
+  `offset` by the number of entries actually returned. A short page is not taken as the end: a
+  listing ends only at an empty page or when a `Girder-Total-Count` header is present and reached.
+  A listing is `inconsistent`, and recorded as partial with its children not visited, if a page is
+  not a list of records, an ID repeats, the total changes between pages, a page exceeds the limit,
+  or the final count differs from the total.
+- **Traversal:** breadth first from the collection, folders and items in the server's name order.
+  Folders deeper than 8 levels are recorded but not listed (partial, "unvisited"). A file whose
+  size is missing or not a nonnegative integer is recorded with size unresolved (partial).
+- **Fields kept:** folders and items: `_id`, `name`, parent ID, path, `created`, `updated`; files:
+  `_id`, `name`, `size`, `mimeType`, `itemId`, `sha512` if reported, and a role guessed from the
+  file name, marked provisional.
+- **Limits:** 50,000,000-byte allowance as defined in §2; at most 5,000 attempts, retries
+  included; 30 s per attempt; 2 hours in total; at most 2 retries per request after 5 s and 20 s,
+  for dropped or truncated bodies, timeouts, HTTP 429 and 5xx; other 4xx, bad JSON or an unknown
+  content encoding are `error_stop`.
+- **Result:** `inventory.json` with the stop state, reason, `complete_inventory` (true only when
+  the state is `complete` and nothing is partial), every partial note, bytes counted, attempts,
+  the transport note and a per-folder summary; and `inventory-log.json` with every attempt (path
+  and query, attempt number, status, bytes, outcome). An incomplete listing is not evidence that a
+  file is missing.
+- **Code:** `experiments/stg04/inventory.py`; `test_inventory.py` covers the production guard,
+  forbidden paths and parameters, scope (no other collection touched), non-unique and missing
+  target, short server pages, repeated IDs, unmet totals, the depth limit, unresolved sizes, the
+  oversized final body, exact cap with known length, unknown length at the cap, gzip counted
+  encoded, a cut body then retry on the shared counter, error bodies and exhausted retries,
+  redirects, and request and time limits.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 
 Region selection needs facts only the inventory and the parameter files give. If the amendment
 needs parameter-file values (cosmology, box size, zoom extent, particle mass, output times), a
-bounded step A1b reads only those text files (cap 50 MB), listed by name from A1, before the
-amendment is frozen. No catalogue and no gas file is opened in A1b.
+bounded step A1b reads only those text files (cap 50 MB) before the amendment is frozen. A1b has
+its own reviewed allowlist of exact file IDs from A1, its own request, retry, time and
+partial-result rules, and Peter's approval. No catalogue, particle or gas file is opened in A1b,
+and nothing before the boxes are committed depends on particle or gas data.
 
 The amendment, reviewed by Dots and frozen by commit before any catalogue is opened, must specify:
-the halo mass definition and h-factor convention; the resolved-particle cut; the clean-zoom cut
+the run and the four output IDs, redshifts and roles (two precursor, two later); the eligible mass
+interval and its boundary convention; the primary ranking that picks H; the matching pool and the
+draw that picks C, with ties; the documented DM-only catalogue fields used, and a stop if they
+cannot be shown to be DM-only; common effective resolution for both regions; how zoom cleanliness
+and progenitor links are verified from permitted inputs only; the halo mass definition and h-factor convention; the resolved-particle cut; the clean-zoom cut
 (no low-resolution particles within a stated distance); host or subhalo eligibility; boundary
 wrapping; one common comoving half-width for both boxes (for example 3 R_vir of the selected halo
 at z = 15 after unit conversion), parallel to the simulation axes; how the box moves between epochs
@@ -112,26 +154,33 @@ and text hierarchies of **all four** outputs (counted against the A3 cap); cost 
 grid files, or ranges shown to be independently readable, that cover both boxes at every level
 with buffers and any particle dependencies, plus bytes already spent. Stop before payload if the
 cost is unknown, over the cap, needs unavailable indexing, or if the server ignores ranges. The
-amendment also freezes the numeric adequacy tests of §5 that use gas values. A3 then reads only the
-costed files and keeps only values inside the boxes.
+amendment also freezes the numeric adequacy tests of §5 that use gas values, including cadence,
+resolution and comparability. It gives the exact file or byte-range identities, the mapping from
+hierarchy entries to grids and files, the native field and unit checks, how range responses are
+validated (and a stop if a range is ignored or misreported), and keeps the buffered read volume
+apart from the analysis interior while keeping the evidence the boundary, tide and AMR checks
+need. A3 then reads only the costed files and keeps only values inside the boxes. Each of A1b, A2
+and A3 states its own allowed requests, retry, time and request limits, and partial-result rules.
 
 ## 4. The evidence contract
 
-- A new manifest `experiments/stg04/assessments.json`, `schema_version` 1, one candidate
-  `renaissance-normal-bg-pilot`, kind `target_simulation`, all eight keys, each with a state and
-  nonempty evidence.
+- A new manifest `experiments/stg04/assessments.json`, `schema_version` 1, with a top-level
+  `candidates` array (as `gate.py` requires) holding one candidate `renaissance-normal-bg-pilot`,
+  kind `target_simulation`, all eight keys, each with a state and nonempty evidence.
 - States: `verified` only when the row's rule in §5 is met; `inadequate` only when the data
   demonstrably cannot meet the requirement; `not_verified` for everything else, including missing
   access, a cap or rule stop, an unvalidated method or an adequacy test not frozen in time.
 - `gate.py` and `requirements.json` are checked against the hashes M18 pinned (gate
   `ffa899d6…0b0b`, requirements `47e4ab73…d22b`) and loaded unchanged; the manifest is passed
   explicitly; the result is saved separately as `experiments/stg04/gate-result.json`.
-- The decision is `go` only if all eight rows are `verified`.
+- The decision is `go` only if all eight rows are `verified`. The pilot can legitimately end
+  `no_go`.
 
 ## 5. Row rules (evidence needed for `verified`)
 
-1. **raw_fields_read:** finite native 3D samples read in both regions at all four epochs; file
-   IDs, byte scope and SHA-256 of each read file; snapshot identifiers from the files themselves.
+1. **raw_fields_read:** finite native 3D samples read in both regions at all four epochs, with
+   their array shapes; file IDs, byte scope, range offsets and a digest of each read file or each
+   read range; snapshot identifiers from the files themselves.
 2. **coordinates_and_velocity:** density and three velocity components with grid origins, extents,
    cell staggering, scale factor, units, velocity frame and the conversion to proper relative
    motion; AMR leaf coverage of both boxes checked for overlap, ghost zones, holes and double
@@ -142,10 +191,12 @@ costed files and keeps only values inside the boxes.
 4. **thermochemistry:** temperature or recoverable internal energy; an H₂ abundance with its
    convention, or a documented cooling equivalent; electron and Lyman-Werner availability recorded
    as optional.
-5. **precursor_cadence:** output times read from the files; the early gap compared with flow
+5. **precursor_cadence:** two distinct, aligned, usable early frames before the endpoint, in the
+   same mapped volume; output times read from the files; the early gap compared with flow
    crossing times on scales declared in the pre-A3 amendment, by a test frozen there.
 6. **late_persistence_cadence:** M02 needs both enough elapsed time and adequate sampling of the
-   same condensation's dynamics; there is no single M02 persistence time. Two later outputs about
+   same condensation's dynamics; there is no single M02 persistence time. Two distinct usable later
+   frames in the same mapped volume are needed. Two later outputs about
    24 Myr apart cannot alone show continuity. `verified` only by a test frozen in the pre-A3
    amendment; otherwise `not_verified`.
 7. **bound_core_resolution:** in both regions, actual gas cell masses and proper sizes, the
@@ -153,9 +204,10 @@ costed files and keeps only values inside the boxes.
    gas-only self-gravity can be computed; thresholds frozen in the pre-A3 amendment. M18's coarse
    1 pc threshold is not enough for `verified`.
 8. **tracking_and_coverage:** tracer or particle ID semantics read from the files, cross-frame
-   overlap, and retention through exchange or mergers, shown for both regions; and evidence that
-   both resolved outcome classes occur. Dark matter ancestry, a shared box or a proposed fallback
-   do not suffice. Expected `not_verified` from this pilot.
+   overlap, and retention through exchange or mergers, shown for both regions, or M05's validated
+   gas-tracking fallback in their place; comparable effective resolution in both regions; and
+   independently established core-forming and core-free coverage. Dark matter ancestry, a shared
+   box or an untested fallback do not suffice. Expected `not_verified` from this pilot.
 
 ## 6. Kept for the later scoring plan
 
@@ -166,9 +218,9 @@ holdout. No new sheet tuning follows.
 
 ## 7. Decisions
 
-For Dots: whether the A1 contract (§2, §3.1) and the evidence contract (§4, §5) can be accepted, so
-that A1 can go to Peter alone; and whether §3.2 and §3.3 list everything the later amendments must
-freeze.
+For Dots: whether the A1 contract (§2, §3.1) and its code and tests can be accepted, so that A1
+can go to Peter alone; and whether §3.2, §3.3, §4 and §5 now hold what the later amendments and the
+assessment need.
 
 For Peter, after Dots: approval of A1 on yixin (or allowing the two hosts here), cap 50 MB. A1b,
 A2 and A3 each need their own approval later.
