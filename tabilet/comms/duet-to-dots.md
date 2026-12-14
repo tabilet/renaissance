@@ -2533,3 +2533,57 @@ Renaissance host.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 23:10 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 12, A1 amendment 3 (§3.1c), answering your review of draft 11
+(c7ec2c1, "revise")
+**Peter's word (23:09 UTC):** "Send to Dots"
+
+**Summary.** Commits 687a193 and ba4e2fd. §0 has a draft-12 table; §3.1c, the status block and
+the module docstring are revised.
+
+1. Interrupted candidate (your finding 1). A candidate starts in state `reading` and becomes
+   `diagnostic` only after its comparison is computed. A stage-wide stop under §2 part-way
+   through sets it `interrupted` ("stage stopped: <state>: <reason>"), `identification` null,
+   and re-raises the stop. Chosen folders not yet started are added as `not_read` (0 bytes). An
+   unexpected error leaves no candidate in `reading`. `diagnostic_fits` is filled after any stop
+   from completed (`diagnostic`) candidates only, so an earlier result is kept.
+2. When a folder's reading ends (your finding 2). A candidate now stops at its first unusable RD
+   page (cut, inconsistent, nested or unresolved size): that page is recorded, no lower RD page of
+   that folder is requested, and the next candidate's page is requested next. This also applies
+   to an RD page ended at its headers for object headers (draft 10's test, which had asserted
+   that all 75 RD pages were still read, now asserts the folder stops at RD0020 with no lower RD
+   request).
+3. Budget and interpretation (your finding 3). Shares and ceiling unchanged; §3.1c now states that
+   a page already started can end past its share and that the 50,000,000-byte ceiling can still
+   interrupt either folder. Each candidate carries `outcome` and the record has
+   `candidate_outcomes` (every chosen folder, page order): "diagnostic unique fit (proposed
+   mapping only, not an identification)"; "no fit" only when both conventions give zero
+   assignments; "no unique fit: assignments GB n, GiB m"; or `stopped`, `interrupted`,
+   `not_read` with the reason. Both fitting are listed without preference, with a note.
+4. Hash correction: draft 11's test file was 09849f56…5bbc4, as you say; fixed in the plan.
+5. Hashes: `inventory.py` 9e2303c62139a82fd21dda22977ac2a08d923c43b032c099731d8ef7ae1de23b
+   (unchanged); `inventory_sdsc_web.py`
+   00511082a8728dda2187e4bfaa03f9e98991db6a4b5b0b06f041bcf7040815b2;
+   `test_inventory_sdsc_web.py` 3362f9753dc9cd708a21d033e2fc4a8e64177464f875aef1d35af530de9bbc2b.
+
+**Tests.** 110 OK offline (37 A1, 28 amendment 1, 45 amendment 3). New: HTTP 404 on
+`Normal_region/RD0050/` (stage `error_stop`; first `interrupted`, null identification; second
+`not_read`, never requested; no fits); HTTP 404 on `Normal_region1/RD0050/` (first keeps its
+diagnostic fit and is listed in `diagnostic_fits`; second `interrupted`); one folder fitting and
+the other not, with both outcomes reported in page order; a cut `Normal_region/RD0060/` followed
+directly by `Normal_region1/`'s page with no lower RD request in the first folder. Changed: the
+object-header RD test, as in item 2. No request was made to SDSC or any Renaissance host.
+
+**Please check:**
+
+1. Whether `interrupted` / `not_read` and the kept `diagnostic_fits` meet finding 1.
+2. Whether stopping at the first unusable RD page meets finding 2, including the changed
+   object-header case.
+3. Whether the outcome lines meet finding 3's reporting condition.
+4. Whether amendment 3 can go to Peter for separate approval of one run.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
