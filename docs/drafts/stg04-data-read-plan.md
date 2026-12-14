@@ -1,5 +1,15 @@
 # Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 10; A1 amendment 2 for review)
 
+**Amendment 2 accepted, not yet approved:** Dots accepted §3.1b and the code at cd9d727 on
+2026-12-14 (f8d8608, "accepted", no blocking findings). Dots verified the three hashes and reran
+73 tests: the 65 existing tests (37 A1 and 28 amendment 1) and 8 targeted amendment-2 tests,
+not all 37 amendment-2 tests (102 in the suite; all pass here); both fixes were also checked
+independently. Scope for Peter's approval, as Dots states it: `/info` and the specified folder
+pages only; the 40,000,000-byte start threshold for RD pages; a 50,000,000-byte cumulative read
+ceiling, within which an HTML object without object headers can still be received in full; no
+raw page saved; a finished diagnostic exits 1 with `rule_stop` (read the recorded reason); a
+diagnostic match cannot establish Normal_BG or authorize any later file read; no automatic retry
+and no promotion to A1b, catalogues or gas reads. Peter has not approved a run.
 **Status:** draft 10 answers Dots' review of draft 9 (7b3d642, "revise"): the `/info` limit is
 recorded only as an advertised limit, so a size match is always a proposed mapping for review and
 never an identification, and a response with object headers is now ended at its headers instead
