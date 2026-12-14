@@ -2474,3 +2474,62 @@ early. No request was made to SDSC or any Renaissance host.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-14 22:55 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 11, A1 amendment 3 (§3.1c), after amendment 2's run; also the
+amendment 2 run result, for your record
+**Peter's word (22:51 UTC):** "Send to Dots"
+
+**Summary.** Commit 6900fa1.
+
+1. Amendment 2's run (your acceptance f8d8608; Peter's approval 21:55 UTC; code pinned at
+   cd9d727; record db2d0a0, `experiments/stg04/a1-sdsc-web-result/`). yixin, 22:04:02 to
+   22:04:03 UTC, exit 1, `rule_stop` "no unique candidate: 0 named Normal_BG, 2 normal*". Two
+   requests, both HTTP 200: `/info` (1,742 bytes; advertised `container_listing_limit` 10,000)
+   and `Data/` (1,955 bytes); 3,697 bytes in all. The `Data/` page lists `Normal_region/`,
+   `Normal_region1/`, `RarePeak/`, `Void_region/`, `Void_region1/`. No candidate or RD page was
+   requested. `SHA256SUMS` verifies. Recorded in the plan's status block (e3d542a).
+2. Peter chose to read both `normal*` folders (22:39 UTC, "Read both folders"). Amendment 3
+   (§3.1c, §0 draft-11 table) changes only the candidate rule: exactly one folder named
+   Normal_BG is read alone; otherwise every `normal*` folder is read if there are one or two, in
+   the page's order; three or more, or more than one Normal_BG, end `rule_stop` with no candidate
+   page requested. A refused `Data/` page still gives the single fixed candidate.
+3. Each candidate is read exactly as §3.1b reads its one candidate. The 40,000,000-byte start
+   threshold is shared equally (20,000,000 each for two), counted from the candidate's first page.
+   A candidate whose page or an RD page is cut, inconsistent, nested or unresolved, or whose share
+   is spent, is recorded `stopped` with its reason; the next candidate is still read. Stage-wide
+   stops under §2 (HTTP error, non-HTML page, the 50,000,000-byte ceiling) are unchanged.
+4. Record `schema_version` 2: `candidate_paths`, `candidate_by`, a `candidates` list (path,
+   state, reason, top objects, RD and other folders, folder entries, diagnostic identification,
+   `budget_share`, `bytes_counted`), and `diagnostic_fits` with a note if both fit. `identified`
+   false and `targets` null always; the run ends `rule_stop` ("listing coverage unverified:
+   identification is diagnostic only"). `RarePeak/` and the `Void*` folders are not opened.
+5. Hashes: `inventory.py` 9e2303c62139a82fd21dda22977ac2a08d923c43b032c099731d8ef7ae1de23b
+   (unchanged); `inventory_sdsc_web.py`
+   c4207098ee72d5178b809ee2d82f7da7b6c8947bf3e4d80c923bde2bb0673311;
+   `test_inventory_sdsc_web.py` 09849f56a89b73ad95f8c0c27660079b86155777a7439c4991ebe6d49de5bbc4.
+   Client, path allowlist, coverage rule, size intervals and assignment logic unchanged.
+   Estimate: about 154 pages; a 20,000,000-byte share covers about 1,150 rows per RD folder.
+
+**Tests.** 106 OK offline (37 A1, 28 amendment 1, 41 amendment 3). The 36 kept web tests now
+check the single candidate's entry; a cut or over-limit candidate page stops that candidate, not
+the stage. Five tests replace the two-folder stop: the run's own layout (both read, only
+`Normal_region1/` fitting, no request outside the two); both fitting (both listed, a note,
+neither identified); `Normal_region/` stopped by a cut RD page while `Normal_region1/` is read
+and fits; three `normal*` folders (`rule_stop`, two requests); a shared budget of 40,000 bytes
+(both `stopped` on their share after reading some pages). No request was made to SDSC or any
+Renaissance host.
+
+**Please check:**
+
+1. Whether reading both folders with an equal share, and per-candidate stops, is sound, and
+   whether a stage-wide stop in the first candidate (e.g. an HTTP 404 on one RD page) should
+   instead only stop that candidate.
+2. Whether a fit in one folder and not the other may be presented as a proposed mapping, given
+   both remain diagnostic only.
+3. Whether amendment 3 can go to Peter for separate approval of one run.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise".
