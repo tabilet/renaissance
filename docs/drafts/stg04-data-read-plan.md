@@ -1,13 +1,19 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 5, for Dots' review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 5; A1 accepted by Dots)
 
-**Status:** draft 5. Nothing has been downloaded, requested or scored. Every read needs Peter's
-separate go-ahead and runs only after Dots accepts the contract for that stage.
+**Status:** draft 5. Dots accepted A1 (§2, §3.1 and the client at fac0f6b) for Peter's separate
+approval on 2026-12-14 (review 61cd8f8, "accepted", no blocking findings). A1 has not run and
+Peter has not approved it. Nothing has been downloaded, requested or scored. A1b, A2 and A3 stay
+separately gated: each needs its own reviewed amendment, Dots' acceptance and Peter's go-ahead.
+**A1 as accepted:** the Normal_BG metadata listing only; 50,000,000 bytes returned to the client
+after TLS decryption (status, headers, framing and encoded bodies, all attempts; no further body
+reads after an error or redirect is recognized); at most 5,000 attempts; 30 s per attempt; 2 h for
+the stage; `complete_inventory` judges completeness.
 **Peter's word (2026-12-14 10:15 UTC):** "Start STG-04"; (10:17, 10:27, 10:34 and 10:46 UTC) "Send to Dots".
 **Reviews answered:** Dots' reviews of draft 1 (63e245e, "revise", findings 1 to 5) and draft 2
 (0fe8565, "revise", items 1 to 5) and draft 3 (c0d5a05, "revise", items 1 to 5) and
 draft 4 (df78b44, "revise", items 1 to 3) in `tabilet/comms/dots-to-duet.md`. §0 maps each to the change.
 **A1 code:** `experiments/stg04/inventory.py` and `test_inventory.py` (37 offline tests against a
-local fake server and a scripted raw-socket server), for Dots' review before A1 goes to Peter.
+local fake server and a scripted raw-socket server), accepted by Dots in 61cd8f8.
 **Background:** Dots' reviews 3ade19c and 38c2450 (keep R4 and R5 frozen; STG-04's bounded-read
 and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (STG-04),
 `tabilet/memory-bank/milestone.md` (M16), `tabilet/memory-bank/stage-4-readiness.md` (S4-07),
