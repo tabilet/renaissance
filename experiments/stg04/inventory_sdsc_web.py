@@ -1,7 +1,9 @@
-"""STG-04 step A1, amendment 2: a metadata-only inventory of the SDSC Cloud copy from its public
-web listings.
+"""STG-04 step A1, amendments 2 and 3: a metadata-only inventory of the SDSC Cloud copy from its
+public web listings.
 
-Contract: docs/drafts/stg04-data-read-plan.md §3.1b (draft 10). Amendment 1 (§3.1a) stopped on
+Contract: docs/drafts/stg04-data-read-plan.md §3.1b and §3.1c (draft 11). Amendment 2's run
+(record db2d0a0) stopped at the candidate step: the Data/ page has two folders whose names start
+"normal" (Normal_region/ and Normal_region1/) and none named Normal_BG. Amendment 3 reads both. Amendment 1 (§3.1a) stopped on
 its first request (record a8f8768) with one HTTP 301 and no Location recorded. That is consistent
 with Swift's staticweb middleware, which redirects an anonymous container request without a
 trailing slash and, if web listings are on, answers the slash path with an HTML listing; the log
@@ -28,21 +30,26 @@ rows first, then object rows, each in byte order; an object's size as Swift's hu
 time without a zone. No hash.
 
 Steps:
- 1. Read the Data/ page. The candidate is the one folder named Normal_BG (ignoring case and
-    punctuation); failing that, the one folder whose name starts with "normal"; otherwise
-    rule_stop. Only if that first request is refused (HTTP 401, 403 or 404) is the candidate the
-    path seen on a public page, Data/Normal_region1/.
- 2. Read the candidate's page: RD#### folders, other folders, files.
- 3. Read every RD folder's page, highest number first, starting none once 40,000,000 bytes have
-    been counted. Each folder's total is an interval [sum of lower bounds, sum of upper bounds].
- 4. Propose an identification (diagnostic only, below). A folder fits a hosted output when its interval meets that output's printed size,
+ 1. Read the Data/ page. The candidates are the one folder named Normal_BG (ignoring case and
+    punctuation); failing that, every folder whose name starts with "normal", if there are one
+    or two; otherwise rule_stop. Only if that first request is refused (HTTP 401, 403 or 404) is
+    the candidate the path seen on a public page, Data/Normal_region1/.
+ 2. For each candidate in page order: read its page (RD#### folders, other folders, files), then
+    every RD folder's page, highest number first. The 40,000,000-byte start threshold is shared
+    equally: a candidate starts no page once its own pages have counted 40,000,000 / n bytes
+    (n candidates). Each folder's total is an interval [sum of lower bounds, sum of upper bounds].
+    A cut or inconsistent page, an unresolved size or a spent share stops that candidate only
+    (state "stopped" with its reason); the next candidate is still read.
+ 3. Propose an identification for each candidate (diagnostic only, below). A folder fits a hosted output when its interval meets that output's printed size,
     widened by the print rounding (0.005) and 0.1 %, under one unit convention (GB or GiB) for all
-    eight. The candidate is provisionally Normal_BG only when exactly one assignment of the eight
-    hosted outputs to listed RD folders fits, with RD numbers rising as redshift falls, and every
-    RD folder was read without a cut or unresolved size.
- 5. Stop (rule_stop): no page can be shown to be exhaustive, so the fit is recorded only as
-    diagnostic_unique_fit and diagnostic_match (the proposed mapping), with identified false, no
-    targets and complete_inventory false. Every RD folder's row count and interval is kept.
+    eight. A candidate has a unique fit only when exactly one assignment of the eight hosted
+    outputs to its RD folders fits, with RD numbers rising as redshift falls, and every RD folder
+    was read without a cut or unresolved size.
+ 4. Stop (rule_stop): no page can be shown to be exhaustive, so each fit is recorded only as
+    diagnostic_unique_fit, diagnostic_match and diagnostic_targets (the proposed mapping), with
+    identified false, no targets and complete_inventory false. diagnostic_fits lists the
+    candidates with a unique fit; two such candidates are noted. Every RD folder's row count and
+    interval is kept.
 
 Coverage: /info's container_listing_limit is recorded as the advertised limit L. It is what the
 proxy publishes, not evidence that a page is exhaustive (the backend may apply a lower limit).
@@ -73,7 +80,8 @@ ROOT = "Data/"
 FALLBACK = "Data/Normal_region1/"
 TOLERANCE = 0.001
 PRINT_HALF_STEP = 0.005          # the site prints sizes to two decimals
-IDENT_BUDGET = 40_000_000
+IDENT_BUDGET = 40_000_000        # start threshold for candidate and RD pages, shared equally
+MAX_CANDIDATES = 2               # normal* folders read when none is named Normal_BG
 CUT_STEP = 1000                  # a row count that is a nonzero multiple of this is noted as a warning
 INFO_PATH = "/info"
 OBJECT_HEADERS = ("etag", "x-object-manifest", "x-static-large-object")   # and x-object-meta-*
@@ -317,13 +325,15 @@ def _obj(e):
                 role_provisional=base.role(e["name"].rsplit("/", 1)[-1]))
 
 
-def choose_candidate(client, inv):
+def choose_candidates(client, inv):
+    """The folders to read, and why: the one folder named Normal_BG; failing that, every folder
+    whose name starts with "normal", if there are 1 to MAX_CANDIDATES; otherwise rule_stop."""
     try:
         st, top, note = client.page(ROOT)
     except Stop as s:
         if s.state == "error_stop" and re.match(r"HTTP (401|403|404) ", s.reason):
             inv["notes"].append(f"Data/ page refused ({s.reason}); fixed candidate used")
-            return FALLBACK, "fallback"
+            return [FALLBACK], "fallback"
         raise
     runs = [e["subdir"] for e in top if "subdir" in e]
     inv["run_folders_seen"] = runs
@@ -332,11 +342,12 @@ def choose_candidate(client, inv):
         raise Stop("rule_stop", f"Data/ page {st}: {note}")
     by_name = [d for d in runs if _norm(d[len(ROOT):]) == "normalbg"]
     if len(by_name) == 1:
-        return by_name[0], "name"
+        return by_name, "name"
     normal = [d for d in runs if _norm(d[len(ROOT):]).startswith("normal")]
-    if not by_name and len(normal) == 1:
-        return normal[0], "only normal* folder"
-    raise Stop("rule_stop", f"no unique candidate: {len(by_name)} named Normal_BG, {len(normal)} normal*")
+    if not by_name and 1 <= len(normal) <= MAX_CANDIDATES:
+        return normal, "normal* folders" if len(normal) > 1 else "only normal* folder"
+    raise Stop("rule_stop", f"no candidate set: {len(by_name)} named Normal_BG, {len(normal)} normal* "
+                            f"(at most {MAX_CANDIDATES} are read)")
 
 
 def assignments(folders, unit, limit=2):
@@ -379,13 +390,67 @@ def identify(folders):
     return rec
 
 
+class _CandidateStop(Exception):
+    """Ends the reading of one candidate; the next candidate is still read."""
+
+
+def read_candidate(client, inv, cand, share):
+    """Read one candidate's page and every RD page (highest first), starting none once `share`
+    bytes have been counted since this candidate began; then the diagnostic fit."""
+    c = dict(path=cand, state="diagnostic", reason=None, top_objects=[], rd_folders=[], other_folders=[],
+             folders={}, identification=None, bytes_start=client.used, budget_share=share)
+    inv["candidates"].append(c)
+    try:
+        st, top, note = client.page(cand)
+        if st != "unverified":
+            inv["partial"].append(dict(where=cand, listing="candidate", note=note))
+            raise _CandidateStop(f"candidate page {st}: {note}")
+        subdirs = [e["subdir"] for e in top if "subdir" in e]
+        for e in top:
+            if "name" in e:
+                o = _obj(e)
+                c["top_objects"].append(o)
+                if o["bytes_min"] is None:
+                    inv["partial"].append(dict(where=o["name"], listing="object_size", note="size unresolved"))
+        rds = sorted(((int(RD.match(d[len(cand):]).group(1)), d) for d in subdirs if RD.match(d[len(cand):])),
+                     reverse=True)
+        c["rd_folders"] = [d for _, d in rds]
+        c["other_folders"] = [d for d in subdirs if not RD.match(d[len(cand):])]
+        for n, d in rds:
+            if client.used - c["bytes_start"] >= share:
+                raise _CandidateStop("budget share spent before every RD folder was read")
+            st, items, note = client.page(d)
+            objs = [e for e in items if "name" in e]
+            ok = st == "unverified" and all(e["bytes_min"] is not None for e in objs) and \
+                not any("subdir" in e for e in items)
+            c["folders"][d] = dict(rd=n, listing=st, objects=len(objs), subfolders=sum("subdir" in e for e in items),
+                                   bytes_min=sum(e["bytes_min"] for e in objs) if ok else None,
+                                   bytes_max=sum(e["bytes_max"] for e in objs) if ok else None, note=note)
+            if not ok:
+                inv["partial"].append(dict(where=d, listing="rd_folder",
+                                           note=note or "object size unresolved or nested folder"))
+        if any(f["bytes_min"] is None for f in c["folders"].values()):
+            raise _CandidateStop("an RD folder has no total, so no identification can be proposed")
+        ident = identify(c["folders"])
+        # visible rows only: a unique fit is a proposed mapping for review, never an identification
+        m = ident["match"]
+        ident.update(diagnostic_unique_fit=ident["identified"], diagnostic_match=m,
+                     diagnostic_targets={str(z): m[str(z)] for z in TARGET_Z} if m else None,
+                     identified=False, provisional=None, match=None,
+                     note="coverage unverified: diagnostic among visible rows only")
+        c["identification"] = ident
+    except _CandidateStop as e:
+        c["state"], c["reason"] = "stopped", str(e)
+    finally:
+        c["bytes_counted"] = client.used - c.pop("bytes_start")
+
+
 def inventory(client):
-    inv = dict(schema_version=1, amendment="A1 amendment 2 (SDSC Cloud web listings)", host=client.host,
-               container=CONTAINER_PATH, root=ROOT, cap_bytes=client.cap,
+    inv = dict(schema_version=2, amendment="A1 amendment 3 (SDSC Cloud web listings, normal* folders)",
+               host=client.host, container=CONTAINER_PATH, root=ROOT, cap_bytes=client.cap,
                started_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-               state="complete", reason=None, run_folders_seen=[], candidate=None,
-               candidate_by=None, top_objects=[], rd_folders=[], other_folders=[], folders={},
-               objects=[], identification=None, targets=None, partial=[], notes=[], coverage=None,
+               state="complete", reason=None, run_folders_seen=[], candidate_paths=[], candidate_by=None,
+               candidates=[], targets=None, partial=[], notes=[], coverage=None,
                size_note="sizes are intervals: the listing prints Swift human_readable() values",
                reference=dict(source="rensimlab.github.io/simulations/normal_bg.html (2026-12-14)",
                               hosted=[dict(z=z, size=s) for z, s in RSL_HOSTED]),
@@ -394,46 +459,15 @@ def inventory(client):
         client.read_limit(inv)
         inv["partial"].append(dict(where="all pages", listing="coverage",
                                    note="no page is shown to be exhaustive: coverage unverified"))
-        cand, by = choose_candidate(client, inv)
-        inv["candidate"], inv["candidate_by"] = cand, by
-        st, top, note = client.page(cand)
-        if st != "unverified":
-            inv["partial"].append(dict(where=cand, listing="candidate", note=note))
-            raise Stop("rule_stop", f"candidate page {st}: {note}")
-        subdirs = [e["subdir"] for e in top if "subdir" in e]
-        for e in top:
-            if "name" in e:
-                o = _obj(e)
-                inv["top_objects"].append(o)
-                if o["bytes_min"] is None:
-                    inv["partial"].append(dict(where=o["name"], listing="object_size", note="size unresolved"))
-        rds = sorted(((int(RD.match(d[len(cand):]).group(1)), d) for d in subdirs if RD.match(d[len(cand):])),
-                     reverse=True)
-        inv["rd_folders"] = [d for _, d in rds]
-        inv["other_folders"] = [d for d in subdirs if not RD.match(d[len(cand):])]
-        for n, d in rds:
-            if client.used >= IDENT_BUDGET:
-                raise Stop("rule_stop", "identification budget spent before every RD folder was read")
-            st, items, note = client.page(d)
-            objs = [e for e in items if "name" in e]
-            ok = st == "unverified" and all(e["bytes_min"] is not None for e in objs) and \
-                not any("subdir" in e for e in items)
-            inv["folders"][d] = dict(rd=n, listing=st, objects=len(objs), subfolders=sum("subdir" in e for e in items),
-                                     bytes_min=sum(e["bytes_min"] for e in objs) if ok else None,
-                                     bytes_max=sum(e["bytes_max"] for e in objs) if ok else None, note=note)
-            if not ok:
-                inv["partial"].append(dict(where=d, listing="rd_folder",
-                                           note=note or "object size unresolved or nested folder"))
-        if any(f["bytes_min"] is None for f in inv["folders"].values()):
-            raise Stop("rule_stop", "an RD folder has no total, so no identification can be proposed")
-        ident = identify(inv["folders"])
-        # visible rows only: a unique fit is a proposed mapping for review, never an identification
-        m = ident["match"]
-        ident.update(diagnostic_unique_fit=ident["identified"], diagnostic_match=m,
-                     diagnostic_targets={str(z): m[str(z)] for z in TARGET_Z} if m else None,
-                     identified=False, provisional=None, match=None,
-                     note="coverage unverified: diagnostic among visible rows only")
-        inv["identification"] = ident
+        cands, by = choose_candidates(client, inv)
+        inv["candidate_paths"], inv["candidate_by"] = cands, by
+        share = IDENT_BUDGET // len(cands)
+        for cand in cands:
+            read_candidate(client, inv, cand, share)
+        fits = [c["path"] for c in inv["candidates"] if c["identification"] and c["identification"]["diagnostic_unique_fit"]]
+        inv["diagnostic_fits"] = fits
+        if len(fits) > 1:
+            inv["notes"].append("more than one candidate has a unique diagnostic fit")
         client.check_stage()
         raise Stop("rule_stop", "listing coverage unverified: identification is diagnostic only")
     except Stop as s:
@@ -454,8 +488,13 @@ def main(argv=None):
     client = WebClient()
     inv = inventory(client)
     base.write_outputs(args.out, inv, client.log)
-    print(json.dumps({k: inv[k] for k in ("state", "reason", "candidate", "complete_inventory",
-                                          "bytes_counted", "attempts")}))
+    summary = {k: inv[k] for k in ("state", "reason", "candidate_paths", "complete_inventory",
+                                   "bytes_counted", "attempts")}
+    summary["candidates"] = [dict(path=c["path"], state=c["state"], reason=c["reason"],
+                                  rd_folders=len(c["rd_folders"]),
+                                  diagnostic_unique_fit=(c["identification"] or {}).get("diagnostic_unique_fit"))
+                             for c in inv["candidates"]]
+    print(json.dumps(summary))
     return 0 if inv["state"] == "complete" else 1
 
 

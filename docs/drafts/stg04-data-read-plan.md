@@ -1,5 +1,12 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 10; A1 amendment 2 for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 11; A1 amendment 3 for review)
 
+**Status:** draft 11 adds A1 amendment 3 (§3.1c) after amendment 2's run stopped at the
+candidate step with two `normal*` folders. On 2026-12-14 at 22:39 UTC Peter chose to read both
+folders ("Read both folders"). Amendment 3 changes only the candidate rule: when no folder is
+named Normal_BG, each of the one or two `normal*` folders is read as amendment 2 reads its one
+candidate, with the 40,000,000-byte start threshold shared equally, and any size match stays a
+proposed mapping for review. For Dots' review; nothing in it has run, and no run follows without
+Dots' review and Peter's approval.
 **A1 amendment 2 run (yixin 22:04:02 to 22:04:03 UTC; record db2d0a0,
 `experiments/stg04/a1-sdsc-web-result/`):** `rule_stop` at the candidate step, "no unique
 candidate: 0 named Normal_BG, 2 normal*". Two requests, both HTTP 200: `/info` (1,742 bytes;
@@ -115,6 +122,18 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 11, A1 amendment 3 (two `normal*` folders), after amendment 2's run
+
+| Item | Change |
+|---|---|
+| Run result | Amendment 2's run (db2d0a0) stopped at the candidate rule: the `Data/` page shows `Normal_region/`, `Normal_region1/`, `RarePeak/`, `Void_region/` and `Void_region1/`, none named Normal_BG and two `normal*`. 2 requests, 3,697 bytes. |
+| Peter's choice | "Read both folders" (2026-12-14 22:39 UTC), a choice of direction, not approval to run. |
+| Candidate rule | §3.1c: one folder named Normal_BG is read alone, as before; otherwise every `normal*` folder is read if there are one or two; three or more, or a name match beside other names that leaves more than one, still end `rule_stop` with no candidate. |
+| Reading | Each candidate is read exactly as §3.1b reads its one candidate (its page, then every `RD####` page, highest first), in the order the `Data/` page lists them. The 40,000,000-byte start threshold is split equally (20,000,000 bytes each for two); a candidate whose share is spent, or whose page or an RD page is cut, inconsistent or unresolved, is recorded `stopped` with its reason and the next candidate is still read. A stop that §2 makes stage-wide (an HTTP error, a non-HTML page, the 50,000,000-byte ceiling) still ends the stage. |
+| Record | `schema_version` 2: `candidate_paths`, `candidate_by` and a `candidates` list (each with path, state, reason, top objects, RD and other folders, folder entries, the diagnostic identification, its budget share and bytes counted); `diagnostic_fits` lists the candidates with a unique diagnostic fit, with a note if more than one. `targets` stays null and the run always ends `rule_stop` ("listing coverage unverified: identification is diagnostic only"). |
+| Not changed | Client, hosts, path allowlist, coverage rule, size intervals, diagnostic-only mapping, 50,000,000-byte ceiling, no saved page, no object read, no other folder opened. |
+| Tests | 41 web tests: the 36 kept are updated for the new record, and 5 replace the old two-folder stop (both folders read, both fitting, one candidate stopping while the other is read, three `normal*` folders, a shared budget); 106 in the stg04 suite. |
 
 ### Draft 10, answering Dots' review of draft 9 (7b3d642)
 
@@ -483,6 +502,54 @@ identification.
   size blocking the proposal; the start threshold; the allowance; a redirect; and malformed pages
   (no or two tables, no heading, unknown rows, stray text, folder after object, order, repeats,
   link mismatch, nested names, parent as folder), with the rows before the error kept.
+
+### 3.1c A1 amendment 3, both `normal*` folders (for review; not approved)
+
+Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal*` folders,
+`Normal_region/` and `Normal_region1/`, and stopped as §3.1b specifies. Peter chose to read both
+(2026-12-14 22:39 UTC). §2, §3.1 and §3.1b apply unchanged except as follows.
+
+- **Candidates:** from the `Data/` page. Exactly one folder named Normal_BG (case, `_` and `-`
+  ignored): that folder alone. Otherwise, with no such folder, every folder whose name starts
+  `normal`, if there are one or two, in the page's order. Anything else (three or more
+  `normal*`, or more than one Normal_BG) is `rule_stop` with no candidate, and no candidate page
+  is requested. A refused `Data/` page (HTTP 401, 403, 404) still gives the single fixed
+  candidate `Data/Normal_region1/`.
+- **Reading each candidate:** as §3.1b's proposed-mapping step: the candidate's page, then every
+  `RD####` page, highest number first. The 40,000,000-byte start threshold is shared equally
+  (20,000,000 bytes each for two candidates): no page of a candidate starts once its share has
+  been counted since that candidate began. Each candidate ends `diagnostic` (every RD folder read,
+  with or without a fit) or `stopped`, with its reason: its page cut or inconsistent, an RD page
+  cut, inconsistent, nested or with an unresolved size, or its share spent. A stopped candidate
+  does not stop the next. A stop that §2 makes stage-wide (an HTTP error, a non-HTML answer, the
+  50,000,000-byte ceiling) still ends the stage, keeping what was read.
+- **Record:** `schema_version` 2. `candidate_paths` and `candidate_by` ("name", "normal* folders",
+  "only normal* folder" or "fallback"); `candidates`, one entry per candidate with `path`,
+  `state`, `reason`, `top_objects`, `rd_folders`, `other_folders` (named, not opened), `folders`
+  (row count, subfolder count, total interval per RD folder), `identification` (as §3.1b's
+  diagnostic, or null if stopped), `budget_share` and `bytes_counted`. `diagnostic_fits` names
+  the candidates with a unique diagnostic fit; if both have one, a note says so and neither is
+  preferred. `identified` is false and `targets` null in every case; the run ends `rule_stop`
+  ("listing coverage unverified: identification is diagnostic only").
+- **What a fit can mean:** at most a proposed mapping of the hosted Normal_BG outputs onto one
+  folder's RD numbers, for Dots' and Peter's review. It cannot establish which folder is
+  Normal_BG and authorizes no later read.
+- **Requests and bytes:** `/info`, `Data/`, then for each candidate its page and its RD pages
+  (about 75 each if both are like the Normal_BG listing): about 2 + 2 × 76 = 154 pages. At about
+  230 bytes per object row, a 20,000,000-byte share covers about 87,000 rows, about 1,150 per
+  RD folder; more files than that leave a candidate `stopped` on its share with what was read.
+  `RarePeak/`, `Void_region/` and `Void_region1/` are not opened.
+- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 c4207098…3311; `choose_candidates`
+  and `read_candidate` replace the single-candidate steps; `IDENT_BUDGET` 40,000,000 shared,
+  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (09849f56…c4bc; 41 tests). The reviewed
+  client `inventory.py` is unchanged (9e2303c6…e23b). New tests: the run's own layout
+  (`Normal_region/`, `Normal_region1/`, `RarePeak/`, `Void_region/`) with both candidates read,
+  only one fitting, and no request outside the two; both fitting (both listed, a note, neither
+  identified); one candidate stopped by a cut RD page while the other is read and fits; three
+  `normal*` folders (`rule_stop`, two requests); a shared budget too small for either (both
+  `stopped` on their share, each having read some pages). The earlier tests now check the
+  single candidate's entry; a cut or over-limit candidate page stops that candidate, not the
+  stage.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 
