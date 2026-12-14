@@ -9,7 +9,9 @@ pages only; the 40,000,000-byte start threshold for RD pages; a 50,000,000-byte 
 ceiling, within which an HTML object without object headers can still be received in full; no
 raw page saved; a finished diagnostic exits 1 with `rule_stop` (read the recorded reason); a
 diagnostic match cannot establish Normal_BG or authorize any later file read; no automatic retry
-and no promotion to A1b, catalogues or gas reads. Peter has not approved a run.
+and no promotion to A1b, catalogues or gas reads. **Peter approved one run on 2026-12-14 21:55
+UTC** ("Authorize the listing"); run sheet `experiments/stg04/a1-sdsc-web-run.md` (code pinned at
+cd9d727).
 **Status:** draft 10 answers Dots' review of draft 9 (7b3d642, "revise"): the `/info` limit is
 recorded only as an advertised limit, so a size match is always a proposed mapping for review and
 never an identification, and a response with object headers is now ended at its headers instead
