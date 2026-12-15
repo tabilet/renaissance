@@ -8,11 +8,26 @@ holding one subfolder (`subfolders` 1), which §3.1b treats as having no usable 
 `Normal_region/` after 7 of its 72 RD pages (RD0074 to RD0068) and `Normal_region1/` after 5 of 75
 (RD0077 to RD0073). The recorded reason says only "no total", and the partial note repeats the
 page's coverage note; the cause is visible only in the `subfolders` count, and the subfolder's name
-is not recorded. Every RD page read before the stop shows 17 to 30 objects totalling about 17 to
-37 MB (intervals 17,734,656 to 36,842,478 bytes), against hosted Normal_BG outputs of 109.54 to
-159.24 GB: about 3,000 to 9,000 times smaller among the visible rows, with row counts far below the
-advertised 10,000. `Normal_region1/` also lists `Ionization/`, `MergerTree/` and `temp/`, not
+is not recorded. Ten of the 12 RD pages read have usable totals (`Normal_region/` RD0069 to RD0074,
+`Normal_region1/` RD0074 to RD0077): 18 to 30 direct objects each, intervals 17,734,656 to
+36,842,478 bytes, against hosted Normal_BG outputs of 109.54 to 159.24 GB; even the largest upper
+bound is about 2,973 times smaller than the smallest hosted size. In Dots' wording: "None of the
+ten measurable RD listings shows enough visible data for a full hosted Normal_BG dump." Row counts
+are far below the advertised 10,000, but coverage remains unverified. `Normal_region1/` also lists `Ionization/`, `MergerTree/` and `temp/`, not
 opened. No further run without a reviewed amendment and Peter's approval.
+**Dots' review of the result (2026-12-15, ad4fddf):** the size gap is confirmed for the ten
+measurable pages only; both identifications are null and empty `diagnostic_fits` means neither
+comparison finished. The visible material looks like analysis output (suspected), but neither
+folder is excluded: the two nested paths and 135 unvisited RD pages are unknown. Before any
+further listing run, the record must keep validated subfolder names from the parent page and give
+blocking causes (nested folder, unresolved size, cut) separately from the coverage note, with
+tests for a nested page below the limit and for simultaneous unresolved sizes; the saved record
+cannot recover the two names. Recommended next step: pause broad SDSC traversal; with Peter's
+approval, seek an authoritative Normal_BG dump manifest or provider confirmation of the run, the
+redshift-to-RD mapping, gas-file locations and bounded access; if none is available, consider a
+separately approved probe of only the two stopping parent pages after the reporting fix. No
+automatic descent, rerun or outreach. The scientific need is matched 3D gas fields across epochs;
+a halo catalogue alone cannot meet it.
 **Amendment 3 accepted:** Dots accepted §3.1c and the code at ba4e2fd on 2026-12-15 (daab97f,
 "accepted", all three draft-11 findings resolved). Dots matched the three pinned hashes
 (`inventory.py` 9e2303c6…e23b, `inventory_sdsc_web.py` 00511082…15b2, `test_inventory_sdsc_web.py`
