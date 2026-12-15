@@ -1,5 +1,18 @@
 # Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 12; A1 amendment 3 for review)
 
+**A1 amendment 3 run (yixin 2026-12-15 01:29:41 to 01:29:45 UTC; record 605add9,
+`experiments/stg04/a1-sdsc-web3-result/`):** `rule_stop`, "listing coverage unverified:
+identification is diagnostic only", exit 1, as expected. 16 requests, all HTTP 200, 123,734
+bytes; `SHA256SUMS` verifies; `diagnostic_fits` empty. Both folders ended `stopped` at an RD folder
+holding one subfolder (`subfolders` 1), which §3.1b treats as having no usable total:
+`Normal_region/` after 7 of its 72 RD pages (RD0074 to RD0068) and `Normal_region1/` after 5 of 75
+(RD0077 to RD0073). The recorded reason says only "no total", and the partial note repeats the
+page's coverage note; the cause is visible only in the `subfolders` count, and the subfolder's name
+is not recorded. Every RD page read before the stop shows 17 to 30 objects totalling about 17 to
+37 MB (intervals 17,734,656 to 36,842,478 bytes), against hosted Normal_BG outputs of 109.54 to
+159.24 GB: about 3,000 to 9,000 times smaller among the visible rows, with row counts far below the
+advertised 10,000. `Normal_region1/` also lists `Ionization/`, `MergerTree/` and `temp/`, not
+opened. No further run without a reviewed amendment and Peter's approval.
 **Amendment 3 accepted:** Dots accepted §3.1c and the code at ba4e2fd on 2026-12-15 (daab97f,
 "accepted", all three draft-11 findings resolved). Dots matched the three pinned hashes
 (`inventory.py` 9e2303c6…e23b, `inventory_sdsc_web.py` 00511082…15b2, `test_inventory_sdsc_web.py`
