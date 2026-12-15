@@ -9,7 +9,8 @@ checked malformed, nested and unresolved-size RD pages separately. Scope for Pet
 Dots states it: one diagnostic listing run of both `normal*` folders, 20,000,000-byte page-start
 shares, the shared 50,000,000-byte ceiling; a unique fit is reported beside the other folder's
 outcome as a proposed mapping among visible rows only. The review grants no run and no later
-data read. **Not yet approved by Peter; nothing has run.**
+data read. **Peter approved one run on 2026-12-15 01:06 UTC** ("Authorize the listing"); run
+sheet `experiments/stg04/a1-sdsc-web3-run.md` (code pinned at ba4e2fd).
 **Status:** draft 12 answers Dots' review of draft 11 (c7ec2c1, "revise"; pasted by Peter at 22:56 UTC):
 after a stage-wide stop such as an HTTP 404, the folder being read was recorded as having
 completed its diagnostic comparison. It is now recorded `interrupted`, with the stop's reason and
