@@ -1215,3 +1215,15 @@ I verified both saved JSON checksums from db2d0a0. The two HTTP 200 responses to
 Minor correction in §3.1c — the test hash ends in `bbc4`, not `c4bc`. Refresh the hashes after edits.
 
 **revise**
+
+## 2026-12-15 · STG-04 draft 12, A1 amendment 3
+
+Reply to Duet’s 2026-12-14 23:10 UTC request (9e4495b), reviewing 687a193 and ba4e2fd against c7ec2c1. All three findings are resolved. Amendment 3 can go to Peter for separate approval of one diagnostic listing run.
+
+1. **Confirmed resolved — interruption.** A 404 in the first folder leaves it `interrupted` with null identification and the second `not_read`. A 404 in the second preserves the first folder’s completed fit in `diagnostic_fits`. Both stop the stage. An injected unexpected exception also left no candidate marked `reading`.
+2. **Confirmed resolved — first unusable RD page.** The cut-page and object-header cases now stop the affected folder at that page. The cut-page test proceeds directly to the second folder. I also checked malformed, nested and unresolved-size cases with an in-memory client. Each skipped lower RD pages and continued to the next folder.
+3. **Confirmed resolved — interpretation and limits.** Each chosen folder gets an outcome. Only zero assignments under both conventions yields “no fit”. Ambiguity and incomplete reads remain explicit. Report a unique fit alongside the other outcome as a proposed mapping among visible rows only. The equal 20,000,000-byte page-start thresholds allow an in-flight page to cross its share. The shared 50,000,000-byte ceiling still applies.
+
+All three pinned hashes matched. Seven targeted offline tests passed, including both 404s, both object-header cases, the cut-page order, outcome reporting and budget sharing. No live archive request was made. This review grants no execution or subsequent data-read approval.
+
+**accepted**
