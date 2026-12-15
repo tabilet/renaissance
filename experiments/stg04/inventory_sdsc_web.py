@@ -1,7 +1,7 @@
 """STG-04 step A1, amendments 2 and 3: a metadata-only inventory of the SDSC Cloud copy from its
 public web listings.
 
-Contract: docs/drafts/stg04-data-read-plan.md §3.1b and §3.1c (draft 12). Amendment 2's run
+Contract: docs/drafts/stg04-data-read-plan.md §3.1b and §3.1c (draft 13). Amendment 2's run
 (record db2d0a0) stopped at the candidate step: the Data/ page has two folders whose names start
 "normal" (Normal_region/ and Normal_region1/) and none named Normal_BG. Amendment 3 reads both. Amendment 1 (§3.1a) stopped on
 its first request (record a8f8768) with one HTTP 301 and no Location recorded. That is consistent
@@ -56,6 +56,11 @@ Steps:
  5. A stage-wide stop under §2 (an HTTP error, a non-HTML page, the ceiling) still ends the stage.
     The candidate being read is then recorded "interrupted", with that reason and no
     identification, and any candidate not yet started "not_read" (draft 12).
+ 6. Every RD page record keeps its subfolder names (as validated on that page; no child page is
+    requested), the names of objects with unresolved sizes (first 50, with the count) and a
+    "blocking" list of causes (page cut or inconsistent, nested folders, unresolved sizes),
+    separate from the coverage note; the stopping reason and the partial entry name them
+    (draft 13).
 
 Coverage: /info's container_listing_limit is recorded as the advertised limit L. It is what the
 proxy publishes, not evidence that a page is exhaustive (the backend may apply a lower limit).
@@ -396,6 +401,22 @@ def identify(folders):
     return rec
 
 
+MAX_NAMES = 50                   # unresolved object names kept per RD folder (the count is always kept)
+
+
+def blocking_causes(st, note, subs, unresolved):
+    """Why an RD page gives no usable total, each cause on its own and apart from the coverage
+    note (draft 13): a cut or inconsistent page, nested folders (named), unresolved sizes."""
+    out = []
+    if st != "unverified":
+        out.append(f"page {st}: {note}")
+    if subs:
+        out.append(f"{len(subs)} nested folder{'s' if len(subs) > 1 else ''}: " + ", ".join(subs))
+    if unresolved:
+        out.append(f"{len(unresolved)} object size{'s' if len(unresolved) > 1 else ''} unresolved")
+    return out
+
+
 class _CandidateStop(Exception):
     """Ends the reading of one candidate; the next candidate is still read."""
 
@@ -427,17 +448,20 @@ def read_candidate(client, inv, cand, share):
                 raise _CandidateStop("budget share spent before every RD folder was read")
             st, items, note = client.page(d)
             objs = [e for e in items if "name" in e]
-            ok = st == "unverified" and all(e["bytes_min"] is not None for e in objs) and \
-                not any("subdir" in e for e in items)
-            c["folders"][d] = dict(rd=n, listing=st, objects=len(objs), subfolders=sum("subdir" in e for e in items),
+            subs = [e["subdir"] for e in items if "subdir" in e]       # names validated on this page
+            unresolved = [e["name"] for e in objs if e["bytes_min"] is None]
+            blocking = blocking_causes(st, note, subs, unresolved)
+            ok = not blocking
+            c["folders"][d] = dict(rd=n, listing=st, objects=len(objs), subfolders=len(subs),
+                                   subfolder_names=subs, unresolved_objects=unresolved[:MAX_NAMES],
+                                   unresolved_count=len(unresolved), blocking=blocking,
                                    bytes_min=sum(e["bytes_min"] for e in objs) if ok else None,
                                    bytes_max=sum(e["bytes_max"] for e in objs) if ok else None, note=note)
             if not ok:
-                inv["partial"].append(dict(where=d, listing="rd_folder",
-                                           note=note or "object size unresolved or nested folder"))
+                inv["partial"].append(dict(where=d, listing="rd_folder", blocking=blocking, note=note))
                 # a fit is already impossible; stop here so no later page can cost the other folder
-                raise _CandidateStop(f"an RD folder has no total ({d}, {st}), so no identification can be "
-                                     "proposed; lower RD folders not read")
+                raise _CandidateStop(f"an RD folder has no total ({d}: {'; '.join(blocking)}), so no "
+                                     "identification can be proposed; lower RD folders not read")
         ident = identify(c["folders"])
         # visible rows only: a unique fit is a proposed mapping for review, never an identification
         m = ident["match"]

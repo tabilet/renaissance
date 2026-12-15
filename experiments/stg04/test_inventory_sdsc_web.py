@@ -691,6 +691,45 @@ class TestIdentification(Base):
         self.assertEqual(r["state"], "rule_stop")
         self.assertIsNone(one(r)["folders"]["Data/Normal_region1/RD0034/"]["bytes_min"])
 
+    def test_nested_folder_below_limit_reported(self):
+        # Dots' review of the amendment-3 run: the nested folder is named and given as the cause,
+        # apart from the coverage note, and no child page is requested
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.objects["Data/Normal_region1/RD0073/halos/halo_0000.h5"] = 4096
+        self.fake.objects["Data/Normal_region1/RD0073/halos/halo_0001.h5"] = 4096
+        c, r = self.run_inv()
+        f = one(r)["folders"]["Data/Normal_region1/RD0073/"]
+        self.assertEqual(f["listing"], "unverified")
+        self.assertEqual(f["subfolder_names"], ["Data/Normal_region1/RD0073/halos/"])
+        self.assertEqual(f["blocking"], ["1 nested folder: Data/Normal_region1/RD0073/halos/"])
+        self.assertIsNone(f["bytes_min"])
+        self.assertIn("below the advertised limit", f["note"])
+        self.assertIn("nested folder", one(r)["reason"])
+        self.assertIn("RD0073/halos/", one(r)["reason"])
+        p = [x for x in r["partial"] if x["where"] == "Data/Normal_region1/RD0073/"][0]
+        self.assertEqual(p["blocking"], f["blocking"])
+        self.assertFalse(any("/halos/" in q for q in self.fake.requests))
+
+    def test_nested_and_unresolved_together(self):
+        self.fake.add_run("Normal_region1", normal_bg_sizes())
+        self.fake.objects["Data/Normal_region1/RD0075/extra/x.dat"] = 1
+        orig = self.fake.render
+
+        def bad(prefix, listing):
+            out = orig(prefix, listing)
+            if prefix.endswith("RD0075/"):
+                out = out.replace('<td class="colsize">500Mi</td>', '<td class="colsize">0.5Gi</td>', 2)
+            return out
+        self.fake.render = bad
+        c, r = self.run_inv()
+        f = one(r)["folders"]["Data/Normal_region1/RD0075/"]
+        self.assertEqual(f["unresolved_count"], 2)
+        self.assertEqual(len(f["unresolved_objects"]), 2)
+        self.assertEqual(f["blocking"], ["1 nested folder: Data/Normal_region1/RD0075/extra/",
+                                         "2 object sizes unresolved"])
+        self.assertIn("2 object sizes unresolved", one(r)["reason"])
+        self.assertEqual(list(one(r)["folders"])[-1], "Data/Normal_region1/RD0075/")
+
     def test_identification_budget(self):
         self.fake.add_run("Normal_region1", normal_bg_sizes())
         saved = w.IDENT_BUDGET

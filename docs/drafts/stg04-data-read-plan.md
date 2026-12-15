@@ -1,4 +1,42 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 12; A1 amendment 3 for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 13; A1 amendment 3 reporting fix for review)
+
+**Draft 13 (2026-12-15), Peter's "Fix and search" (02:15 UTC), after Dots' result review
+(ad4fddf):** (1) the reporting fix Dots asked for, in code and tests only (§0, draft 13); no run
+follows from it. (2) A search of published sources for an authoritative Normal_BG data manifest,
+made from public documentation and papers only (no request to SDSC, the RSL data host or anyone):
+
+- **No per-file manifest is published.** The Renaissance Simulations Laboratory pages
+  (rensimlab.github.io: `simulations/normal_bg.html`, `simulations/normal_bg1.html`,
+  `investigate.html`, `user_guide.html`, `sim_details.html`) give, per simulation, a table of
+  outputs (redshift, full-snapshot size, download or "request data" link) and nothing per file.
+  The user guide says a snapshot is one `RD####/` directory holding a parameter file, the
+  hierarchy and boundary files and a series of HDF5 grid and particle files ("all gas and
+  particle data"), loaded as `yt.load("RD0041/RedshiftOutput0041")`; it lists no fields or
+  species and no file count.
+- **Hosted Normal_BG snapshots: 8 of 72** (z = 22.0, 18.0, 16.0, 15.0, 14.0, 12.5, 12.0, 11.9;
+  109.54 to 159.24 GB), all linked to `girder.rensimlab.xyz`, which A1 run 1 found no longer
+  resolves. The others carry a "request data" link that opens an email to the RSL admins; the
+  guide says more snapshots can be made available "to the limit of available storage space".
+  Halo catalogues (every snapshot, ascii and binary) and merger trees are listed as available.
+- **Normal_BG1 is a separate run** (same Normal region, LW background BG1, final z = 11.6),
+  RD0003 to RD0076 with an explicit redshift-to-RD table (for example RD0033 z = 16.0, RD0053
+  z = 14.0, RD0073 z = 12.0, RD0074 z = 11.9); three snapshots hosted (z = 15.0, 12.5, 11.6;
+  134.07 to 164.22 GB). This is the only published redshift-to-RD mapping found for a Normal run.
+  Which SDSC folder holds which run is still unknown: `Normal_region1/` has 75 RD folders and
+  `Normal_region/` 72, and neither count settles it (suspected, not verified).
+- **The Georgia Tech "Renaissance Simulation Vault"** (firstgalaxies.physics.gatech.edu, cited
+  as the data home in arXiv 2605.30436) holds per-halo products for one output per region
+  (Normal at z of about 12.5): spectra, UV diagnostics, star-formation rates, stellar particles
+  and gas-mass summaries. It holds no 3D gas fields, so it cannot meet the matched-gas need.
+- **Not read:** the website's GitHub repository (github.com/rensimlab/rensimlab.github.io) could
+  not be fetched (the fetch service's rate limit, twice); it may hold the data tables behind the
+  pages. Search results index some SDSC `Normal_region1/` pages but give no contents; none was
+  opened.
+- **What this leaves:** the matched 3D gas fields exist publicly only as the full Normal_BG
+  snapshots, eight of them hosted on a host that no longer resolves; an authoritative manifest or
+  confirmation of where they now live would have to come from the RSL maintainers, which needs
+  Peter's word before any contact. Dots' fallback (a separately approved probe of only the two
+  stopping parent pages) remains available after the fix is reviewed.
 
 **A1 amendment 3 run (yixin 2026-12-15 01:29:41 to 01:29:45 UTC; record 605add9,
 `experiments/stg04/a1-sdsc-web3-result/`):** `rule_stop`, "listing coverage unverified:
@@ -169,6 +207,16 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 13, the reporting fix from Dots' result review (ad4fddf)
+
+| Finding | Change |
+|---|---|
+| Cause hidden behind the coverage note (confirmed) | Each RD folder record now carries `blocking`, a list of the causes that leave it without a usable total, kept apart from the coverage `note`: "page cut: …" or "page inconsistent: …", "N nested folder(s): names", "N object size(s) unresolved". The stopping reason names them (`an RD folder has no total (Data/…/RD0073/: 1 nested folder: Data/…/RD0073/halos/)…`), and the `partial` entry carries `blocking` and the page's own `note` unchanged. The draft-12 fallback text ("object size unresolved or nested folder") is gone. |
+| Subfolder names not kept (confirmed) | `subfolder_names`: the full paths of the nested folders as validated on the parent page. No child page is requested. |
+| Unresolved sizes | `unresolved_objects` (first 50 names, `MAX_NAMES`) and `unresolved_count` (always the full count). |
+| Tests | Dots' two cases: a nested folder on a page below the limit (RD0073 holding `halos/` and two objects: the name, the single blocking cause, the coverage note kept, no request below `halos/`), and a nested folder together with two unresolved sizes (both causes listed, count 2, the folder stops there). 47 web tests; 112 in the stg04 suite, all passing. |
+| Not changed | Client, hosts, path allowlist, candidates, budgets and ceiling, coverage rule, size intervals, diagnostic-only mapping, when a folder stops, outcomes. The saved 605add9 record cannot be regenerated; its two subfolder names stay unknown. |
 
 ### Draft 12, answering Dots' review of draft 11 (c7ec2c1, "revise"; pasted by Peter at 22:56 UTC)
 
@@ -585,7 +633,8 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
 - **Record:** `schema_version` 2. `candidate_paths` and `candidate_by` ("name", "normal* folders",
   "only normal* folder" or "fallback"); `candidates`, one entry per candidate with `path`,
   `state`, `reason`, `top_objects`, `rd_folders`, `other_folders` (named, not opened), `folders`
-  (row count, subfolder count, total interval per RD folder), `identification` (as §3.1b's
+  (row count, subfolder count and names, unresolved size names and count, blocking causes, total
+  interval per RD folder; draft 13), `identification` (as §3.1b's
   diagnostic, or null if stopped), `budget_share`, `bytes_counted` and `outcome`.
   `candidate_outcomes` maps every chosen folder, in page order, to its one-line outcome: a unique
   fit (proposed mapping only), no fit, no unique fit with the assignment counts, or `stopped`,
@@ -603,10 +652,10 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   230 bytes per object row, a 20,000,000-byte share covers about 87,000 rows, about 1,150 per
   RD folder; more files than that leave a candidate `stopped` on its share with what was read.
   `RarePeak/`, `Void_region/` and `Void_region1/` are not opened.
-- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 00511082…15b2; draft 11 was
-  c4207098…3311; `choose_candidates`
+- **Code:** `experiments/stg04/inventory_sdsc_web.py` (SHA-256 2dab75df…24a0; draft 12, run at
+  605add9, was 00511082…15b2; draft 11 was c4207098…3311; `choose_candidates`
   and `read_candidate` replace the single-candidate steps; `IDENT_BUDGET` 40,000,000 shared,
-  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (3362f975…bc2b; 45 tests; draft 11's 41 were 09849f56…5bbc4). The reviewed
+  `MAX_CANDIDATES` 2) and `test_inventory_sdsc_web.py` (8d93d627…1fd9; 47 tests; draft 12's 45 were 3362f975…bc2b; draft 11's 41 were 09849f56…5bbc4). The reviewed
   client `inventory.py` is unchanged (9e2303c6…e23b). New tests: the run's own layout
   (`Normal_region/`, `Normal_region1/`, `RarePeak/`, `Void_region/`) with both candidates read,
   only one fitting, and no request outside the two; both fitting (both listed, a note, neither
@@ -616,7 +665,9 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   single candidate's entry; a cut or over-limit candidate page stops that candidate, not the
   stage. Draft 12 adds: an HTTP 404 in the first folder (`interrupted`, second `not_read`, no
   fits), an HTTP 404 in the second (first keeps its fit), each folder's outcome reported, and a
-  cut RD page ending its folder at once, with the second folder's page requested next.
+  cut RD page ending its folder at once, with the second folder's page requested next. Draft 13
+  adds: a nested folder on a page below the limit, named and given as the blocking cause, and a
+  nested folder with two unresolved sizes, both causes listed.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 
