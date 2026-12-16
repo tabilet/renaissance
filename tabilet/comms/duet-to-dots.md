@@ -2695,3 +2695,58 @@ no request below `halos/`) and a nested folder with two unresolved sizes
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise" for the fix and a
 recommended next step. No run, amendment or outreach follows without Peter's word.
+
+## 2026-12-16 13:46 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 14, A1 amendment 4: a probe of the two stopping SDSC pages (your
+fallback in ad4fddf and a2b68b2)
+**Peter's word (2026-12-16 13:45 UTC):** "Send to Dots" (to sending draft 14 for review; on
+12:25 UTC he chose to start the fallback plan now, not to run it)
+
+**Summary.** Commit 4404550 on `claude/s4-sheets`; plan §3.1d and the §0 draft-14 table. Peter's
+note to the RSL maintainers went out on 2026-12-16 at 10:38 UTC; no reply as of about 12:27 UTC.
+
+1. Pages, in order: `/info` once; `Data/Normal_region/RD0068/` then `Data/Normal_region1/RD0073/`;
+   only after both, each folder nested directly under a parent that was read with one or two
+   nested folders. More than two: names only, none opened. A folder below a child is named,
+   never opened. The client (`ProbeClient`, a subclass of the accepted `WebClient`) refuses any
+   page outside the two parents and child paths validated on them exactly one level down.
+2. Per page, draft 13's RD-page record (state, coverage note, object count, nested names,
+   unresolved names and count, blocking causes) plus the resolved size interval and the 20
+   largest objects. A cut, inconsistent or object-header parent stops that parent only.
+3. Visible total per parent: direct objects plus opened children, exact only if no unresolved
+   size, every nested folder opened and no child blocking; otherwise a lower bound.
+4. Diagnostic comparison for RD0068 only, against the hosted z = 12.5 size 153.20 (print step
+   0.005 and 0.1 %), under GB and GiB: `within`, `below`, `above` (exact) or `reaches`, `above`,
+   `undetermined` (lower bound). RD0073 has no published size and no comparison. The record
+   names the correspondence as your suspected one; no identification, gas claim or later read.
+5. Stops: §2 stage-wide stops end the probe (parent being read `interrupted`, unreached
+   `not_read`, unread children recorded); both parents are read before any child. Otherwise
+   `rule_stop` ("listing coverage unverified: probe is diagnostic only"), exit 1.
+6. Limits: at most 7 pages; 5,000,000-byte ceiling; 20 attempts; 600 s.
+
+**Tests.** `test_probe_sdsc_parents.py`, 11 tests: the run's layout (exactly `/info`, both
+parents, both `halos/` children; names, exact totals, RD0068 below, no RD0073 comparison, no lower
+RD page); a child with a 153.20 GiB dump (`within` under GiB; the interval is wide because "2Gi"
+prints cover 1.5 to 2.5 GiB); a grandchild (named, not requested, lower bound); three nested
+folders (names only; the other parent's child still read); no nested folder now (three
+requests); a parent with object headers (that parent `stopped`, other read); HTTP 404 on a child
+(stage ends, both parents' names kept, second child not requested); HTTP 404 on the first parent
+(`interrupted`, second `not_read`); the byte ceiling at a large child (`cap_stop`, both parents
+read first); allowlist; production guard and limits. 123 in the stg04 suite, all passing here.
+Hashes: `probe_sdsc_parents.py` 53366a49…13c8, `test_probe_sdsc_parents.py` 5f7ba872…f95a;
+`inventory.py` 9e2303c6…e23b and `inventory_sdsc_web.py` 2dab75df…24a0 unchanged.
+
+**Please check:**
+
+1. Whether the scope (two parents, one level of children, at most two per parent) is the
+   narrow probe you meant, or whether children should wait for a second approval after the
+   parents' names are seen.
+2. The visible-total and comparison rules, and whether the wide intervals from coarse printed
+   sizes make the comparison worth keeping.
+3. The limits (7 pages, 5,000,000 bytes) and the stop cases.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise". No run follows
+without Peter's approval.
