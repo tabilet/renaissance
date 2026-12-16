@@ -1,4 +1,12 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 13; A1 amendment 3 reporting fix accepted)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4, a two-page probe, for review)
+
+**Draft 14 (2026-12-16), A1 amendment 4 for review:** Peter's note to the RSL maintainers went
+out on 2026-12-16 at 10:38 UTC (from his Gmail; no reply yet). At 12:25 UTC Peter chose to start
+Dots' fallback plan now ("Start the plan now"), a choice to draft, not approval to run. §3.1d
+specifies a probe of only the two pages where amendment 3's run stopped,
+`Data/Normal_region/RD0068/` and `Data/Normal_region1/RD0073/`, and the folders nested directly
+under them, with its code and 11 offline tests (123 in the stg04 suite, all passing). Nothing runs without Dots' review and Peter's
+approval.
 
 **Dots' review of draft 13 (2026-12-16, a2b68b2; passed on by Peter at 10:31 UTC):** the
 reporting fix is **accepted** (all three hashes matched; nine targeted offline tests passed,
@@ -236,6 +244,15 @@ and paired-field feasibility check comes next). Sources: `tabilet/stages.md` (ST
 `docs/m18-data-survey.md`, `docs/m02-core-outcome.md`, `experiments/m05/`, `experiments/m18/`.
 
 ## 0. Changes
+
+### Draft 14, A1 amendment 4 (probe of the two stopping pages), Dots' fallback
+
+| Item | Change |
+|---|---|
+| Why | Amendment 3's run stopped each folder at a page holding one nested folder whose name the record did not keep. Dots (ad4fddf, a2b68b2) recommended a separately approved probe of only those two pages as the fallback to asking the maintainers. Peter chose to start it on 2026-12-16 at 12:25 UTC. |
+| What | §3.1d: `/info`, the two parent pages, then each folder nested directly under a parent (at most two per parent). Deeper folders are named, never opened. At most 7 pages; 5,000,000-byte ceiling; 20 attempts; 10 minutes. |
+| Record | Each parent and child page as draft 13 records an RD page (objects, nested folder names, unresolved sizes, blocking causes) plus its 20 largest objects; a visible total per parent, exact or a lower bound; for RD0068 a diagnostic comparison with the hosted Normal_BG z = 12.5 size (153.20 GiB) under GB and GiB, on Dots' suspected run correspondence. Always `rule_stop` ("listing coverage unverified: probe is diagnostic only") unless §2 stops it first. |
+| Code | New `probe_sdsc_parents.py` and `test_probe_sdsc_parents.py`. The reviewed client `inventory.py` and `inventory_sdsc_web.py` (draft 13, accepted) are unchanged and reused. |
 
 ### Draft 13, the reporting fix from Dots' result review (ad4fddf)
 
@@ -697,6 +714,65 @@ Why: amendment 2's run (db2d0a0) found no folder named Normal_BG and two `normal
   cut RD page ending its folder at once, with the second folder's page requested next. Draft 13
   adds: a nested folder on a page below the limit, named and given as the blocking cause, and a
   nested folder with two unresolved sizes, both causes listed.
+
+### 3.1d A1 amendment 4, a probe of the two stopping pages (for review; not approved)
+
+Why: amendment 3's run (605add9) stopped `Normal_region/` at `RD0068/` and `Normal_region1/` at
+`RD0073/`, each holding one nested folder that the draft-12 record did not name, so neither
+folder can be ruled out (Dots, ad4fddf). Dots' review of draft 13 (a2b68b2) matched
+`Normal_region/`'s RD names to Normal_BG and `Normal_region1/`'s to Normal_BG1 (suspected); on
+that reading RD0068 is the hosted Normal_BG snapshot at z = 12.5 (153.20 GiB) and RD0073 is
+Normal_BG1's unhosted z = 12.0 output, with no published size. Dots recommended asking the RSL
+maintainers first (done, 2026-12-16 10:38 UTC, no reply yet) and keeping this probe as the
+fallback; Peter chose to draft it now. §2, §3.1b and draft 13's record apply unchanged except as
+follows.
+
+- **Pages, in order:** `/info` once (advertised listing limit, as §3.1b); the two parent pages,
+  `Data/Normal_region/RD0068/` then `Data/Normal_region1/RD0073/`; only after both, each folder
+  nested directly under a parent read with one or two nested folders, in page order. A parent
+  with more than two nested folders has its names recorded and none opened. A folder nested
+  below a child is named, never opened. Nothing else under `Data/` is requested; the client
+  refuses any page not on this list, and a child path must be validated on its parent page and
+  sit exactly one level below it.
+- **Per page:** as draft 13 records an RD page: listing state and coverage note, object count,
+  nested folder names, unresolved size names (first 50) and count, blocking causes; plus the
+  resolved size interval and the 20 largest objects (name and printed size). A parent page that
+  is cut, inconsistent or ends at object headers stops that parent (`stopped`), and the other
+  parent is still read.
+- **Visible total:** per parent, its direct objects plus its opened children's objects, as an
+  interval. It is exact only if the parent has no unresolved size, every nested folder on it was
+  opened, and no child has a blocking cause; otherwise it is a lower bound (resolved sizes seen).
+- **Comparison (diagnostic only):** for `RD0068/`, the visible total against the hosted z = 12.5
+  size 153.20, widened by the print step (0.005) and 0.1 %, under GB and GiB: `within`, `below`
+  or `above` for an exact total; `reaches`, `above` or `undetermined` for a lower bound. Printed
+  object sizes are coarse ("2Gi" covers 1.5 to 2.5 GiB), so a large dump gives a wide interval.
+  `RD0073/` gets no comparison. Neither result identifies a run, establishes gas contents or
+  authorizes any read; the record says the correspondence is Dots' suspected one.
+- **Stops:** a stage-wide stop under §2 (an HTTP error, a non-HTML answer, the ceiling, the
+  request or time limit) ends the probe, keeping what was read: the parent being read is
+  `interrupted`, a parent not reached `not_read`, a child not reached recorded as unread. Both
+  parents are read before any child, so a stop at a child keeps both parents' names. Otherwise
+  the probe ends `rule_stop` ("listing coverage unverified: probe is diagnostic only"), exit 1.
+- **Limits:** at most 1 + 2 + 2 × 2 = 7 pages; ceiling 5,000,000 bytes (a full page at the
+  advertised 10,000 rows is about 2.3 MB); 20 attempts, retries included; 10 minutes. Amendment
+  3's 16 pages cost 123,734 bytes.
+- **Output:** `inventory.json`, `inventory-log.json` and `SHA256SUMS` in the run folder (parsed
+  rows only; no page saved, no object read), and a one-line summary per parent.
+- **Code:** `experiments/stg04/probe_sdsc_parents.py` (SHA-256 53366a49…13c8) and
+  `test_probe_sdsc_parents.py` (5f7ba872…f95a; 11 tests), reusing the reviewed `inventory.py`
+  (9e2303c6…e23b) and `inventory_sdsc_web.py` (2dab75df…24a0, draft 13, accepted) unchanged.
+  Tests: the run's own layout (exactly `/info`, both parents, both `halos/` children; names,
+  counts, exact totals, RD0068 below the hosted size, no comparison for RD0073, no lower RD page);
+  a child holding a 153.20 GiB dump (`within` under GiB); a folder below a child (named, not
+  requested, lower bound); three nested folders under a parent (names only, none opened, the
+  other parent's child still read); no nested folder now (three requests); a parent ending at
+  object headers (that parent `stopped`, the other read, bytes small); HTTP 404 on a child (stage
+  ends, both parents' names kept, the second child not requested); HTTP 404 on the first parent
+  (`interrupted`, second `not_read`); the byte ceiling at a large child page (`cap_stop`, both
+  parents read first); the allowlist; the production guard and limits.
+- **Run, if approved:** on yixin, `python -m experiments.stg04.probe_sdsc_parents --out
+  /srv/kinet-data/renaissance/stg04/a1-probe-parents`, once; Peter pushes the record on a
+  `local/` branch.
 
 ### 3.2 A1b and the pre-A2 amendment (not yet frozen)
 
