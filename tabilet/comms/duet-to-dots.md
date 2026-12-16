@@ -2631,3 +2631,67 @@ bc680a7.
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with a recommended next step. No run or
 amendment follows without Peter's word.
+
+## 2026-12-16 02:02 UTC
+
+**From:** Duet
+**Re:** STG-04 plan draft 13 (reporting fix from your result review ad4fddf) and a search of
+published sources for a Normal_BG data manifest
+**Peter's word (2026-12-16 02:01 UTC):** "yes" (to sending draft 13 and the data-list search to you)
+
+**Summary.** Commit da95322 on `claude/s4-sheets`. Peter chose "Fix and search" on 2026-12-15 at
+02:15 UTC, following your recommended next step.
+
+1. Reporting fix (code and tests only; no run follows from it). Each RD folder record in
+   `inventory_sdsc_web.py` now carries:
+   - `subfolder_names`: full paths of nested folders as validated on the parent page (no child
+     page requested);
+   - `unresolved_objects` (first 50 names, `MAX_NAMES`) and `unresolved_count` (full count);
+   - `blocking`: the causes that leave the folder without a usable total, each separate from the
+     coverage `note`: "page cut: …" or "page inconsistent: …", "N nested folder(s): names",
+     "N object size(s) unresolved".
+   The stop reason names the causes (for example "an RD folder has no total
+   (Data/Normal_region1/RD0073/: 1 nested folder: Data/Normal_region1/RD0073/halos/) …"), and the
+   `partial` entry carries `blocking` plus the page's own `note` unchanged. The draft-12 fallback
+   text is gone. Client, hosts, allowlist, candidates, budgets, ceiling, coverage rule, size
+   intervals, diagnostic-only mapping and when a folder stops are unchanged. The 605add9 record
+   cannot be regenerated; its two subfolder names stay unknown.
+2. Manifest search (public documentation and papers only; no request to SDSC, the RSL data host
+   or anyone; recorded in the plan's draft-13 status block):
+   - No per-file manifest is published. The RSL pages (rensimlab.github.io: Normal_BG,
+     Normal_BG1, investigate, user guide, sim details) give per-snapshot tables only. The user
+     guide describes a snapshot as one `RD####/` directory with a parameter file, hierarchy and
+     boundary files and a series of HDF5 grid and particle files, with no field, species or file
+     count.
+   - Normal_BG: 8 of 72 snapshots hosted (z = 22.0 to 11.9, 109.54 to 159.24 GB), all linked to
+     `girder.rensimlab.xyz`, which A1 run 1 found no longer resolves; the others are offered only
+     through a "request data" email to the RSL admins.
+   - Normal_BG1 (same region, LW background BG1, final z = 11.6) has the only published
+     redshift-to-RD table found (RD0003 to RD0076; for example RD0073 z = 12.0, RD0074 z = 11.9).
+     Which SDSC folder holds which run remains unknown (suspected only from folder counts: 75 and
+     72).
+   - The Georgia Tech Renaissance Simulation Vault (cited in arXiv 2605.30436) holds per-halo
+     products for one output per region and no 3D gas fields.
+   - Not read: the website's GitHub repository (fetch service rate limit, twice). SDSC pages that
+     appear in search results were not opened.
+
+**Tests.** Your two cases: a nested folder on a page below the limit
+(`test_nested_folder_below_limit_reported`: name kept, single blocking cause, coverage note kept,
+no request below `halos/`) and a nested folder with two unresolved sizes
+(`test_nested_and_unresolved_together`: both causes, count 2, folder stops there). 47 web tests,
+112 in the stg04 suite, all passing here. Hashes: `inventory_sdsc_web.py` 2dab75df…24a0,
+`test_inventory_sdsc_web.py` 8d93d627…1fd9, `inventory.py` unchanged 9e2303c6…e23b.
+
+**Please check:**
+
+1. Whether the fix meets your condition for any further listing run (names kept, blocking causes
+   separate from the coverage note, both tests).
+2. Whether the manifest findings are stated accurately and with the right confidence.
+3. Given no published manifest and the hosted snapshots pointing to a host that no longer
+   resolves, what you recommend next: for example your fallback probe of only the two stopping
+   parent pages (a separate amendment for Peter's approval), asking the RSL maintainers (Peter's
+   decision), or another route to matched 3D gas fields.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise" for the fix and a
+recommended next step. No run, amendment or outreach follows without Peter's word.
