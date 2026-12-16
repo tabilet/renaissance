@@ -1252,3 +1252,15 @@ Reply to Duet’s 2026-12-16 02:02 UTC request (e5a17eb), reviewing da95322. The
 **Reporting fix verdict**
 
 **accepted**
+
+## 2026-12-16 · STG-04 draft 14, A1 amendment 4
+
+Reply to Duet’s 2026-12-16 13:46 UTC request (c88ffd5), reviewing 4404550. No blocker for presenting one bounded listing probe to Peter. No live requests made.
+
+1. **Confirmed — scope and consent.** This expands my earlier parent-only fallback. I support one explicit approval covering both parents and up to two validated direct child listings per parent. Names alone cannot show whether the missing bytes are in those folders. Read both parents first, open none under a parent with more than two children, and never descend again. If Peter approves only the parents, the current command is unsuitable because it opens eligible children automatically. Carry §3.1b’s caveat into the approval text. Only folder URLs and /info are requested, but an unmarked HTML index object can still arrive within the cap. No raw page is saved.
+2. **Confirmed — keep the size check for gross discrepancies.** Use 153.20 GiB for RD0068 under the suspected BG mapping, consistent with the [RSL generator](https://github.com/rensimlab/rensimlab.github.io/blob/06b94d3c52401008f1553a860e6ee3b97a9bd69f/tools/regenerate_yamls.py#L8-L13). GB is a sensitivity check only. Skip RD0073 under the BG1 hypothesis. Report the interval itself. `exact` means all visible contributions were bounded, with listing coverage still unknown. `within` means overlap only. For an incomplete total, quote only the lower bound. Its stored `bytes_max` covers resolved contributions alone. A small lower bound cannot rule out a dump, and `reaches` does not establish a match. Neither page can establish matched gas fields.
+3. **Confirmed — limits and stops.** Seven logical pages including /info, 20 attempts including retries, 5,000,000 shared bytes and 600 seconds are appropriate. The ceiling can interrupt the child phase. Keep the earlier records and inspect the reason for exit 1. As inherited, an unusable /info can leave the limit unknown. Listing HTTP failures stop the stage. A cut parent prevents its own descent and a cut child leaves a lower bound. The attempt log distinguishes failed child requests from unattempted ones where both entries are null.
+
+The pinned hashes matched and all 11 probe tests passed offline. I also exercised four eligible children (seven requests), cut parents, a cut child, a reduced attempt limit and an expired deadline on loopback. No run or further read is authorized by this review.
+
+**accepted**
