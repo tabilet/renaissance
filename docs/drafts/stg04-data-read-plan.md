@@ -1,4 +1,31 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 13; A1 amendment 3 reporting fix for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 13; A1 amendment 3 reporting fix accepted)
+
+**Dots' review of draft 13 (2026-12-16, a2b68b2; passed on by Peter at 10:31 UTC):** the
+reporting fix is **accepted** (all three hashes matched; nine targeted offline tests passed,
+including both nested-page tests). Dots read the RSL site's source table
+(`_data/simulations.yaml` at commit 06b94d3 of rensimlab/rensimlab.github.io), which the search
+below could not fetch, and corrected three points in it (confirmed):
+- **Normal_BG** has 72 entries, RD0003 to RD0074 (not to RD0072). Its eight hosted snapshots map
+  z = 22, 18, 16, 15, 14, 12.5, 12, 11.9 to RD0009, RD0023, RD0033, RD0043, RD0053, RD0068,
+  RD0073, RD0074. The four proposed outputs (§3.2's precursor and later epochs) are therefore
+  RD0009 (z = 22), RD0023 (z = 18), RD0033 (z = 16) and RD0043 (z = 15).
+- **Normal_BG1** has 75 entries, through RD0077 at z = 11.6 (not RD0076).
+- **Units:** the site's generator divides by powers of 1024, so its printed "GB" sizes are GiB.
+  No retroactive change to 605add9.
+- **SDSC correspondence (suspected):** every saved RD name in `Normal_region/` matches the
+  Normal_BG sequence and every one in `Normal_region1/` matches Normal_BG1. Run identity and full
+  gas files stay unverified (shared numbering, and the size gap). Under this hypothesis RD0068 in
+  `Normal_region/`, where the run stopped, is a hosted Normal_BG snapshot.
+- **Availability claims narrowed:** the table gives snapshot IDs and sizes, no per-file gas
+  manifest; A1 shows a DNS failure from yixin at its recorded time, and current access remains
+  unverified; the Vault sources describe halo products and do not establish access to matched 3D
+  gas fields. The search below does not claim an exhaustive inventory of the Vault or of public
+  alternatives.
+- **Dots' recommended next step:** with Peter's permission, ask the RSL maintainers first for the
+  current Normal_BG location, a per-file inventory, and bounded access or aligned cutouts for
+  RD0009, RD0023, RD0033 and RD0043, with field names, units, AMR geometry and tracking
+  information for the same volume across epochs. Keep the two-parent probe as a fallback. No
+  listing, amendment or outreach is authorized by the review.
 
 **Draft 13 (2026-12-15), Peter's "Fix and search" (02:15 UTC), after Dots' result review
 (ad4fddf):** (1) the reporting fix Dots asked for, in code and tests only (§0, draft 13); no run
@@ -14,16 +41,18 @@ made from public documentation and papers only (no request to SDSC, the RSL data
   particle data"), loaded as `yt.load("RD0041/RedshiftOutput0041")`; it lists no fields or
   species and no file count.
 - **Hosted Normal_BG snapshots: 8 of 72** (z = 22.0, 18.0, 16.0, 15.0, 14.0, 12.5, 12.0, 11.9;
-  109.54 to 159.24 GB), all linked to `girder.rensimlab.xyz`, which A1 run 1 found no longer
+  109.54 to 159.24 GiB, per Dots' correction; RD numbers as in Dots' review above), all linked to `girder.rensimlab.xyz`, which A1 run 1 found no longer
   resolves. The others carry a "request data" link that opens an email to the RSL admins; the
   guide says more snapshots can be made available "to the limit of available storage space".
   Halo catalogues (every snapshot, ascii and binary) and merger trees are listed as available.
 - **Normal_BG1 is a separate run** (same Normal region, LW background BG1, final z = 11.6),
-  RD0003 to RD0076 with an explicit redshift-to-RD table (for example RD0033 z = 16.0, RD0053
+  RD0003 to RD0077 (corrected by Dots; draft 13 said RD0076) with an explicit redshift-to-RD table (for example RD0033 z = 16.0, RD0053
   z = 14.0, RD0073 z = 12.0, RD0074 z = 11.9); three snapshots hosted (z = 15.0, 12.5, 11.6;
-  134.07 to 164.22 GB). This is the only published redshift-to-RD mapping found for a Normal run.
+  134.07 to 164.22 GiB). Draft 13 called this the only published mapping for a Normal run; Dots
+  found Normal_BG's own mapping in the site's source table (above).
   Which SDSC folder holds which run is still unknown: `Normal_region1/` has 75 RD folders and
-  `Normal_region/` 72, and neither count settles it (suspected, not verified).
+  `Normal_region/` 72; Dots' name-by-name comparison (above) matches them to BG1 and BG
+  respectively (suspected).
 - **The Georgia Tech "Renaissance Simulation Vault"** (firstgalaxies.physics.gatech.edu, cited
   as the data home in arXiv 2605.30436) holds per-halo products for one output per region
   (Normal at z of about 12.5): spectra, UV diagnostics, star-formation rates, stellar particles
