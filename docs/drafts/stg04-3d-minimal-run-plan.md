@@ -1,17 +1,24 @@
 # Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 2, for review)
 
 **Status (2026-12-17):** draft 2. Draft 1 (9cb83da) went to Dots on 2026-12-17 at 12:06 UTC
-(`duet-to-dots.md`, abaf49d); Dots has not reviewed it yet. Draft 2 has not been sent. Nothing is
-installed, built or run, and nothing goes to Dots, until Peter says so.
+(`duet-to-dots.md`, abaf49d). Dots reviewed draft 1 the same day (ec2fec1, `dots-to-duet.md`,
+"revise", seven findings: tracer sampling, the timing forecast, the refinement cap, output cadence
+and native data, freezing the primary contrast and holdout, streaming initialization, and build
+provenance). **Draft 2 does not yet answer those findings**; it only adds §6a on Peter's request.
+Its tracer-based histories (§6a item 7) depend on Dots' finding 1. Draft 2 has not been sent.
+Nothing is installed, built or run, and nothing goes to Dots, until Peter says so.
 
 **Changed since draft 1 (Peter, 2026-12-17 12:52 UTC: "Add it to the plan"):** a new analysis
-check, §6a, a census of gas that cools or becomes bound **with or without a dark matter halo**,
-recording for each gas clump whether it sits inside a halo, its gas fraction and its gas-to-dark
-matter offset. Peter's framing (12:51 UTC): halo models are one extreme that requires a
-gravitationally bound mass cloud, while this project's gas-flow view asks whether stars could form
-from a moving velocity pattern even without such a halo. Some mass must still become bound for a
-star to form; the question is whether gas binds by its own gravity, as in the published
-supersonically induced gas objects (SIGOs), or inside a dark matter halo. §6a also states
+check, §6a, that measures **how much the local dark matter contributes** to each gas clump that
+cools or becomes bound, alongside its inflow measures. Peter's framing (12:51 and 12:55 UTC): halo
+models are one extreme that requires a gravitationally bound mass cloud, while this project's
+gas-flow view asks whether stars could also form from a moving velocity pattern; gas flow is still
+partly controlled by the dark halo, and the halo is just not the only reason stars form. So §6a
+treats dark matter influence as a range (host halo mass, dark matter to gas mass ratio, the dark
+matter share of the binding, the gas-to-dark matter offset) and asks how much inflow adds beyond
+halo properties. Gas that binds by its own gravity with no halo, as in the published
+supersonically induced gas objects (SIGOs), is the far end of that range, not the whole
+question. §6a also states
 honestly that this run is unlikely to make SIGO-like objects in useful numbers (§6a, "Can this run
 resolve SIGOs?"), and §7 and §9 carry that as an open question for Dots. Nothing about running
 changed: same model, timing test, outputs, stop rules and installs as draft 1. §6a uses the dark
@@ -188,13 +195,16 @@ is opened**. T2 is the development set; the main run is scored once.
   underpowered and no predictive comparison is claimed. *Estimate:* tens of minihalos above
   about 3 × 10⁵ M☉ by z = 15 in this box; not all will have cooled cores at 1 σ streaming.
 
-## 6a. Gas that collapses with or without a halo (added in draft 2)
+## 6a. How much dark matter each collapsing gas clump owes its collapse to (added in draft 2)
 
-**Question.** Does any gas in this run cool or become bound outside a dark matter halo, or offset
-from one, and do such clumps end as cooled cores? This is a census, not a predictor test: it asks
-where collapsing gas sits relative to dark matter, which is what separates the halo picture from
-collapse driven by gas flow alone. Like §6, its identification rules are frozen in the analysis
-amendment before any main-run dump is opened, with T2 as development data.
+**Question.** Dark matter shapes gas flow, but a halo need not be the only reason gas collapses.
+For each gas clump that cools or becomes bound, how much does the local dark matter contribute,
+and how much do the early inflow measures (§6) add in predicting which clumps collapse, beyond the
+halo properties? This sets the halo picture and the gas-flow picture on one axis instead of
+against each other: at one end gas sits deep in a massive halo whose dark matter dominates the
+binding; at the other, gas binds by its own gravity with little or no dark matter (SIGO-like).
+Like §6, the rules are frozen in the analysis amendment before any main-run dump is opened, with
+T2 as development data.
 
 **Published precedent (from `docs/literature/first-stars-vs-halo-models.md`, plus the setups read
 for this draft).** Streaming moves gas downstream of its dark matter. In AREPO runs by the
@@ -229,14 +239,22 @@ counted).
    centre of mass to the nearest resolved and nearest marginal halo, in physical kpc and in that
    halo's virial radii; the gas-to-dark matter centre-of-mass offset, split into the component
    along the stream (+x) and across it; mean n_H, T, H₂ fraction.
+   **Dark matter contribution (the range):** host halo mass (resolved, marginal or none); dark
+   matter to gas mass ratio within the clump's gas half-mass radius and within twice it; the dark
+   matter share of the gravitational binding energy of the clump's gas (from the gravity field
+   split into gas and dark matter parts, or from particle and cell sums; method fixed in the
+   amendment); and the clump's position in its host halo in virial radii.
+   **Inflow measures:** the §6 predictor values (R5 nested flow, R4 shape-aware density) at
+   z = 22 and 18 for the region its gas came from, on the same footing as the halo covariates.
 4. **State per clump, each recorded separately (M13's distinctions):** cooled (§6's frozen
    thresholds); Jeans unstable (gas mass above the Jeans mass at its mean density and
    temperature); gas self-bound (thermal plus kinetic energy in its own centre-of-mass frame below
    the magnitude of the gas self-gravity); bound only with dark matter included (confined).
-5. **Location class:** *in halo* (inside a resolved halo's virial radius), *near halo* (1 to 3
-   virial radii), *halo-free* (beyond 3 virial radii of every resolved halo), and *SIGO-like*
-   (outside every resolved halo's virial radius and f_g > 0.6, the published criterion). Marginal
-   halos are reported beside each class, not used to define it.
+5. **Location class (for summary only; the analysis uses the continuous measures):** *in halo*
+   (inside a resolved halo's virial radius), *near halo* (1 to 3 virial radii), *halo-free*
+   (beyond 3 virial radii of every resolved halo), and *SIGO-like* (outside every resolved halo's
+   virial radius and f_g > 0.6, the published criterion), the far end of the range. Marginal halos
+   are reported beside each class, not used to define it.
 6. **Halo offsets.** For every resolved halo, the offset between its gas and dark matter centres
    of mass within the virial radius, along and across the stream, as a check that the streaming
    offset is present at all.
@@ -244,10 +262,14 @@ counted).
    the earlier dumps, recording when the gas first met each state and its location class then.
    A clump that cools outside a halo and is later accreted is reported as such, not as "in halo".
 
-**What is reported.** Counts of cooled and of self-bound clumps by location class at each dump;
-the subset that are SIGO-like; f_g and offset distributions; and, for each cooled core at z = 15,
-whether a halo-based selection at z = 22 or 18 would have contained its gas. Any cooled core
-whose gas was never inside a resolved halo before cooling is listed individually.
+**What is reported.** The distribution of the dark matter contribution measures over cooled and
+over self-bound clumps at each dump, with location-class counts and the SIGO-like subset as a
+summary; f_g and offset distributions; and, for each cooled core at z = 15, whether a halo-based
+selection at z = 22 or 18 would have contained its gas. The main comparison asks whether the
+inflow measures predict which clumps cool, at matched budget, better than the halo properties
+alone (host mass, dark matter to gas ratio, offset), and whether any gain is larger where the
+dark matter share is small. Any cooled core whose gas was never inside a resolved halo before
+cooling is listed individually. With few cores this is descriptive; the power rule in §6 applies.
 
 **Can this run resolve SIGOs? (open question for Dots).** Probably not in useful numbers; a null
 here would not test the SIGO route. Reasons, all estimates:
@@ -267,8 +289,9 @@ here would not test the SIGO route. Reasons, all estimates:
   near discrete particles; whether halo-free gas clumps here could be numerical is a point for
   Dots.
 
-So in the planned run §6a is a census of where cooling gas sits relative to halos and how far
-streaming offsets them, with SIGO-like objects counted if any appear. A real test of halo-free
+So in the planned run §6a measures the dark matter contribution across the range that this box
+actually produces (mostly halo-hosted gas with streaming offsets), and whether inflow adds to halo
+properties there; SIGO-like objects at the far end are counted if any appear. A real test of halo-free
 collapse would need a 2 σ run (similar cost to the main run), a larger or boosted-amplitude
 volume, or finer dark matter. None of these is proposed here; each would be another run for
 Peter's decision.
