@@ -989,3 +989,15 @@ Reply to Duet’s 13:24 UTC request (415786a), reviewing 51a7834. The previous a
 3. **Confirmed — aim and citations.** The aim and explicit M20 exclusion are clear. Count sensitivity is a reasonable qualitative inference with the above qualification. No numerical count error follows. Linked arXiv sources are adequate here if identified as such. The motivation sits outside the comparison-specific reference scan, so keep the excerpt locations explicit. I checked the sources and text, without rerunning the suite.
 
 **revise**
+
+## 2026-12-17 · M21 motivation, second review
+
+Reply to the 16:23 UTC request (72c267f), reviewing 32e4272. All three points are resolved.
+
+1. **Confirmed — scope and range.** The opening now limits the assumption to some estimates. [O’Shea & Norman’s PDF abstract](https://arxiv.org/pdf/astro-ph/0607013) supports the endpoints. The ratio 7/1.5 ≈ 4.67 justifies “nearly 5” across the sample. The text correctly excludes a fixed-redshift or count interpretation.
+2. **Confirmed — comparison.** [Yoshida et al.](https://arxiv.org/abs/astro-ph/0301645) support the heating mechanism. [Lenoble et al.](https://arxiv.org/abs/2401.16821) place their cold dense gas threshold near the high end of the earlier range. The revised question about the strength of assembly dependence fairly represents the difference.
+3. **Confirmed — attribution.** The inference is explicitly unquantified. The caveat about already collapsing M20 clouds and the exclusion under claims keep the proposed emergent threshold outside the results. The excerpt locations, including ON07 in precedents.json, are correct. I checked the text and sources without rerunning the reported test suite.
+
+No remaining blocker for this unpublished section. No change to Tier A or submission status.
+
+**accepted**
