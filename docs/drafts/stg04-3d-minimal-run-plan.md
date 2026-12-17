@@ -1,359 +1,446 @@
-# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 2, for review)
+# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 3, for review)
 
-**Status (2026-12-17):** draft 2. Draft 1 (9cb83da) went to Dots on 2026-12-17 at 12:06 UTC
-(`duet-to-dots.md`, abaf49d). Dots reviewed draft 1 the same day (ec2fec1, `dots-to-duet.md`,
-"revise", seven findings: tracer sampling, the timing forecast, the refinement cap, output cadence
-and native data, freezing the primary contrast and holdout, streaming initialization, and build
-provenance). **Draft 2 does not yet answer those findings**; it only adds §6a on Peter's request.
-Its tracer-based histories (§6a item 7) depend on Dots' finding 1. Draft 2 has not been sent.
-Nothing is installed, built or run, and nothing goes to Dots, until Peter says so.
+**Status (2026-12-17):** draft 3. Draft 1 (9cb83da) went to Dots at 12:06 UTC (`duet-to-dots.md`,
+abaf49d). Dots answered "revise" with seven findings (ec2fec1, `dots-to-duet.md`). Draft 2
+(a852651, 8ea66c0) added a dark matter census on Peter's request but did not answer the findings.
+**Draft 3 answers all seven findings** (§0), reframes the science question in Peter's words, and
+adds where this run fits beside the analytical model. Draft 3 has not been sent to Dots. Nothing is
+installed, built or run, and nothing goes to Dots, until Peter says so.
 
-**Changed since draft 1 (Peter, 2026-12-17 12:52 UTC: "Add it to the plan"):** a new analysis
-check, §6a, that measures **how much the local dark matter contributes** to each gas clump that
-cools or becomes bound, alongside its inflow measures. Peter's framing (12:51 and 12:55 UTC): halo
-models are one extreme that requires a gravitationally bound mass cloud, while this project's
-gas-flow view asks whether stars could also form from a moving velocity pattern; gas flow is still
-partly controlled by the dark halo, and the halo is just not the only reason stars form. So §6a
-treats dark matter influence as a range (host halo mass, dark matter to gas mass ratio, the dark
-matter share of the binding, the gas-to-dark matter offset) and asks how much inflow adds beyond
-halo properties. Gas that binds by its own gravity with no halo, as in the published
-supersonically induced gas objects (SIGOs), is the far end of that range, not the whole
-question. §6a also states
-honestly that this run is unlikely to make SIGO-like objects in useful numbers (§6a, "Can this run
-resolve SIGOs?"), and §7 and §9 carry that as an open question for Dots. Nothing about running
-changed: same model, timing test, outputs, stop rules and installs as draft 1. §6a uses the dark
-matter particles and gas fields already in the planned dumps.
+## The question (Peter, 2026-12-17)
 
-Peter's decision (2026-12-17 11:52 UTC, project
-chat): "we can run a minimal 3d model of 1-week in yixin." This plan turns that into a staged
-proposal: a short timing test first (§4), then one main run of about a week (§3), with every
-install named for Peter's approval (§5). The analysis rules that score the run are frozen later,
-in their own amendment, before any main-run output is opened (§6).
+Peter's framing, 12:55 to 13:01 UTC: "gas flow is still partly controlled by dark halo. it is just
+that the halo is not the only reason to make stars"; "our study is about how gas flow affects the
+first stars besides halo. for example, halo is not yet bound gravitationally, but some stars
+already formed"; "I am not claim gas flow forms star, we need to consider how it affects very first
+stars when halo are not yet bounded."
 
-**Why.** STG-04 asks whether early 3D gas inflow, including streaming, predicts where cooled gas
-cores and first stars form, beyond the density field. It is blocked on matched 3D gas data: the
-M05 gate and S4-07 are open, the SDSC search is paused (Dots, be6e861) and the RSL maintainers
-have not answered Peter's note of 2026-12-16. A small run made here gives matched 3D gas fields at
-the four target epochs (z = 22, 18, 16, 15) without waiting on another group's data.
+So the dark matter halo still forms the first stars. The study asks **how gas flow affects the very
+first collapse while the host halo is still assembling and not yet gravitationally bound, beyond
+what the halo's own properties predict.** This run turns that into one measurable question:
 
-**What this run is and is not.** It is a controlled test of one specified model: one random
-realization, one streaming speed, one small box, no radiation. A result from it is "conditional on
-the tested model" in M16's terms. It does not clear the M05 data gate or S4-07, which ask for
-qualified external simulations, and it does not stand for nature. Cores here are
-resolution-limited cooled gas, not protostars or stars.
+> Among progenitor halos at z = 22 and 18, does gas inflow measured during the pre-bound stage
+> predict which halos host cooled gas first, better than halo mass, assembly and boundedness alone,
+> at equal follow-up budget? And how bound was each host when its gas first cooled?
 
-**Scope change this needs.** `AGENTS.md` lists "producing cosmological simulations" as out of
-scope (owned by external groups). Running this plan needs Peter's approval of a requested change
-(§8): a new STG-04 milestone, proposed here as **M22** (unused ID), and a one-line boundary
-exception for a minimal project-run simulation. No memory-bank file changes until he approves.
+Gas that collapses with no detectable halo at all (supersonically induced gas objects, SIGOs) is
+kept only as the far end of that range (§6.4); this box will probably not resolve it.
 
-All costs below marked *estimate* are mine, from typical Enzo performance, not measurements on
-yixin. The timing test exists to replace them.
+**Out of scope, stated plainly.** This minimal run has **no star formation and no stellar
+feedback**: no star or sink particles, no radiation, no supernovae. Peter's example, stars that form
+and feed back before the halo is bound, cannot be modelled here. The run can show only whether gas
+**cools** before or after its host halo is bound. Whether that gas would form a star, and how its
+feedback would change the halo's collapse, would need a later run with star formation and feedback,
+for Peter's separate decision.
+
+## Where this run fits (Peter, 2026-12-17 13:07 UTC: "Add this framing")
+
+Peter's point (13:07 UTC): "simulations using small box but fine grids, for halo models, could not
+answer questions reliable about halos large-scale distraction such as their total numbers during
+cosmological evolution. benefits of our analytical model are to keep the large-scale predictable, as
+well as fine scale for star formation."
+
+A small box with fine grids can resolve how gas collapses in a few halos, but it cannot give reliable
+large-scale halo statistics: how many halos form over cosmic time, or how many rare early ones
+there are. Its volume is too small and the modes larger than the box are missing. Streaming makes
+this sharper: the relative velocity is coherent over a few comoving Mpc, so a 1 Mpc/h box sees a
+single streaming value and cannot say how first-star counts vary from region to region.
+
+The intended structure has three layers:
+
+| Layer | What it covers | State today |
+|---|---|---|
+| **Large scale, analytical** | How many halos form, when, and under which streaming speed, as published semi-analytic models do with a halo mass function and streaming built in | **Not built yet** in this project |
+| **Fine scale, our 1D model** | How inflow into a collapsing cloud turns into a cooled seed and a star | Exists, but covers **only the fine scale**: it follows gas from a collapsing cloud inward and does not yet sit on a large-scale layer |
+| **This minimal 3D run** | A check on the link between the two: whether early inflow in halos that are not yet bound predicts which ones collapse first | This plan |
+
+So this run is not meant to give halo counts or a streaming-averaged first-star rate. It tests one
+link, in one specified model, that the analytical layers would rely on. The large-scale layer is not
+part of M22 (§8); it would be its own piece of work for Peter's decision.
+
+**What this run is and is not.** A controlled test of one specified model: one random realization,
+one streaming speed (1 σ), one 1 Mpc/h box, no radiation. Its target is **"cooled gas under imposed
+streaming"**. A result is "conditional on the tested model" in M16's terms. It cannot establish star
+formation, a streaming effect (one speed, no control), halo counts, or M20 sink rates. It does not
+clear the M05 data gate or S4-07, which ask for qualified external simulations.
+
+**Scope change this needs.** `AGENTS.md` lists "producing cosmological simulations" as out of scope.
+Running this plan needs Peter's approval of a requested change (§8): milestone **M22** (unused ID),
+bounded to the tests in §4 and one main realization. No memory-bank file changes until he approves.
+
+Costs marked *estimate* are mine, not measurements on yixin. The tests in §4 exist to replace them.
+
+## 0. Dots' seven findings on draft 1 and where draft 3 answers them
+
+| # | Finding (short) | Draft 3 response | Where |
+|---|---|---|---|
+| 1 | 128³ tracers are too sparse (about 5 per 3 × 10⁵ M☉ halo); untested tracking | 256³ tracers (about 39 per such halo's baryons). A known-flow test in T1 (pancake, periodic wrap, restart, ID stability); occupancy and mass-recovery checks in T2; support, ambiguity and empty-link rules frozen before T3; a coverage gate that returns to Peter | §1, §4 (T1, T2), §6.3 |
+| 2 | Timing forecast uncalibrated; B selection bug; disk and memory budgets incomplete | T2 becomes a 0.5 Mpc/h, 128³ box at A's exact mass and spatial resolution, run to z = 15, so late AMR, chemistry and memory costs are measured. Per-level counters, aggregate memory, I/O separate. Central and adverse forecasts for A and for the replacement B. Hard stops first, then A or B only if its adverse forecast fits. Full disk budget; disk checked before writes; elapsed time carried through restarts; T0 to T3 budgeted separately | §3, §4 |
+| 3 | Refinement cap untreated; B (level 7) may be unusable; Kulkarni counts not comparable | Enzo's minimum pressure support at the finest level (Jeans length ≥ 4 cells), checked in source. Gas held by that floor and its descendants are flagged and their binding and persistence labels censored. A cooled label needs a resolved first crossing. Level-7 B dropped. No expected count is taken from Kulkarni et al.; T2 measures it | §1, §4, §6.2 |
+| 4 | z = 16 to 15 is 23.5 Myr against a 4.5 Myr free-fall time; level-1 grids lose data | Primary outcome is snapshot cooling at z = 16 and 15 only. Persistence is secondary, from tracer-only dumps every 4.5 Myr. Native AMR dumps kept with all fields and the potential; round-trip checks in T1 and T2; patch-relative proper velocity with the Hubble term; a translation test; FoF completeness checked | §2, §4, §6 |
+| 5 | Freeze the primary contrast, candidate universe, holdout, power and precision rules | Frozen here: seeds, early-only candidate universe, flow-free outcome labels, common valid mask, the primary contrast (halo baseline versus halo plus inflow, equal top-K), the secondary R5 versus R4 contrast with union charged and spherical control, exclusion of already-cooled gas, development and holdout roles, a stop floor counted in distinct assessable hosts, a worthwhile gain and a precision rule. Exact scales and thresholds go in the blind amendment | §5 |
+| 6 | Streaming and IC conventions not pinned or tested | Reference z and 3D rms convention stated; omission of pre-z_init streaming effects stated; normalization, transfer units, k coverage and initial thermal and chemical state pinned; T1 checks of separate density and velocity modes, energy after the boost, and v_bc decay. HD claim removed | §1, §4 (T1) |
+| 7 | Scope and provenance | M22 bounded to these tests and one realization; target stated as cooled gas under imposed streaming; MUSIC version, commit and dependencies fixed before install (the old MUSIC repository now redirects to MUSIC2); T0 approved alone, the install list approved after T0 | §5.2, §8, §9 |
 
 ## 1. Physics and code
 
 | Choice | Setting | Reason |
 |---|---|---|
-| Code | Enzo (public AMR hydro + N-body), built with Grackle | Used for minihalo and streaming studies, including Kulkarni, Visbal & Bryan (2021), which M04 already cites; Renaissance itself is Enzo, so outputs read the same way (yt). |
-| Chemistry | Grackle, `primordial_chemistry = 2` (H, H⁺, He, He⁺, He⁺⁺, e⁻, H⁻, H₂, H₂⁺), Compton cooling, CMB temperature floor | H₂ cooling is what makes minihalo gas cool. HD (`= 3`) is left out: it matters below about 200 K, after the outcome label (§6) is reached. |
-| Radiation | None: no Lyman–Werner background, no UV, no stars, no feedback | Minimal run. LW would raise the cooling threshold (Kulkarni et al. 2021); stated as a limit. |
+| Code | Enzo (enzo-project/enzo-dev, one pinned commit) with Grackle | Used for minihalo and streaming studies; Renaissance is Enzo, so outputs read the same way (yt). |
+| Chemistry | Grackle 3.4.0, `primordial_chemistry = 2` (H, H⁺, He, He⁺, He⁺⁺, e⁻, H⁻, H₂, H₂⁺), Compton cooling, CMB temperature floor | H₂ is what makes minihalo gas cool. HD (`= 3`) is left out; how much HD would change cooling at these densities is a stated limit (§7), not assumed negligible. |
+| Star formation, feedback, radiation | **None**: no star or sink particles, no supernovae, no Lyman–Werner or UV background | Minimal run. Out of scope, as stated above. |
 | Metals | None | Primordial gas. |
-| Cosmology | M08's flat ΛCDM: H₀ = 67.4, Ω_b h² = 0.0224, Ω_c h² = 0.120, n_s = 0.965, A_s = 2.10 × 10⁻⁹, T_CMB = 2.7255 K, Y_He = 0.245 (so Ω_m = 0.3135, Ω_b = 0.0493) | Same background as the project's linear work. Renaissance used WMAP7; cosmic times at matched redshift differ by a few percent, so z, not time, is the matched coordinate. |
-| Initial conditions | MUSIC (Hahn & Abel 2011), z_init = 200, a CAMB 2.0.5 transfer table at z = 200 with separate CDM and baryon columns, from the M08 manifest | Separate baryon and CDM transfers matter at z = 200, where baryons still lag. Whether MUSIC also uses the baryon transfer for gas velocities is checked in T1 (§4); if not, that is a stated limit. |
-| Streaming | A uniform relative velocity added to the gas along +x at z_init: v_bc = 1 σ ≈ 5.9 km/s at z = 200 (σ ≈ 30 km/s at recombination, scaling as 1 + z; Tseliakhovich & Hirata 2010) | A uniform offset is the standard treatment for boxes much smaller than the ~Mpc coherence length of the streaming field. 1 σ is a typical patch; 0 σ and 2 σ are left for later runs. |
-| Box | 1.0 comoving Mpc/h (1.48 Mpc), periodic | The coordinator's estimate; enough minihalos to count, small enough for a week. Modes larger than the box are missing, which lowers halo abundance; stated as a limit. |
-| Root grid and particles | 256³ cells and 256³ dark matter particles (main run, option A) | DM particle 6.5 × 10³ M☉, gas per root cell 1.2 × 10³ M☉: a 10⁶ M☉ minihalo has about 130 particles, a 3 × 10⁵ M☉ one about 40. |
-| Refinement | Up to level 8 (option A): cell 22.6 comoving pc, 1.4 physical pc at z = 15. Refine on baryon and DM overdensity (super-Lagrangian, `MinimumMassForRefinementLevelExponent` about −0.2) and on the Jeans length (4 cells) | Level 8 resolves the Jeans length with 4 cells up to n ≈ 10³ cm⁻³ at 200 K, enough to see H₂-cooled gas settle in minihalo centres. Capping the level keeps the timestep from collapsing when a core runs away: gas above that density stays unresolved. |
-| Gas tracking | Enzo tracer particles on a 128³ lattice over the whole box, created at z_init, moved with the gas velocity | Needed to link early gas to late cores across epochs (M16). Velocity-advected tracers follow the flow only approximately (they cannot follow mixing); stated as a limit. Parameter names (`TracerParticleOn`, creation lattice and edges) are checked in the pinned Enzo version in T1. |
-
-Hydro: PPM with the dual-energy formalism, 64-bit precision, periodic boundaries, gravity by FFT
-on the root grid and multigrid on subgrids (Enzo's default for cosmology runs).
+| Cosmology | M08's flat ΛCDM: H₀ = 67.4, Ω_b h² = 0.0224, Ω_c h² = 0.120, n_s = 0.965, A_s = 2.10 × 10⁻⁹ at k = 0.05 Mpc⁻¹, T_CMB = 2.7255 K, Y_He = 0.245 (Ω_m = 0.3135, Ω_b = 0.0493) | Same background as the project's linear work. z, not time, is the matched coordinate with Renaissance. |
+| Normalization | Power set from A_s through the CAMB table, not by a separate σ₈ input; the IC generator's σ₈ field set to the value CAMB reports for this A_s (about 0.81), recorded, and checked in T1 to agree to 0.5% | One normalization, written once. |
+| Initial conditions | z_init = 200. CAMB 2.0.5 transfer table at z = 200 (repo build), separate CDM, baryon and total columns, k in the units the IC generator expects (h/Mpc for MUSIC), k_max ≥ 1.5 × the 256³ Nyquist wavenumber (804 h/Mpc, so ≥ 1,200 h/Mpc). Generator fixed before install (§5.2) | Separate baryon and CDM density and velocity modes matter at z = 200. T1 checks they arrive separately (§4). |
+| Initial gas state | T_gas, x_e and f_H₂ at z = 200 from a recombination calculation (T_gas and x_e from CAMB's RECFAST history; f_H₂ from a published primordial chemistry history), written into the run sheet with their source before T1; uniform over the box | No hand-set values. |
+| Streaming | A uniform gas velocity offset along +x added at z_init: v_bc = 1 σ, where σ is the **3D rms** relative speed, 30 km/s at z_ref = 1020 (Tseliakhovich & Hirata 2010), scaled as (1 + z): **5.9 km/s at z = 200** | Standard for boxes much smaller than the streaming coherence length. 1 σ is a typical patch (the median |v_bc| is about 0.89 σ). |
+| What streaming omits | Streaming between recombination and z = 200 (the extra gas–dark matter displacement and suppressed baryon growth before z_init) is not in the initial conditions; only the offset from z = 200 on is | Stated limit (§7). It makes the streaming effect here a lower bound for this speed. |
+| Box | 1.0 comoving Mpc/h (1.48 Mpc), periodic | Small enough for a week; modes larger than the box are missing, and only one streaming value is sampled (§7). |
+| Root grid and particles | 256³ cells and 256³ dark matter particles (option A) | DM particle 6.5 × 10³ M☉, gas per root cell 1.2 × 10³ M☉. |
+| Refinement | Up to level 8: cell 22.6 comoving pc, 1.4 physical pc at z = 15. Refine on baryon and DM overdensity (super-Lagrangian, exponent about −0.2) and on the Jeans length (4 cells; Enzo's definition and safety-factor convention checked in source in T1) | Level 8 keeps 4 cells per Jeans length up to about 940 cm⁻³ at 200 K and 380 cm⁻³ at 80 K at z = 15, above the 10² cm⁻³ cooled threshold. |
+| Refinement cap | `UseMinimumPressureSupport = 1`, `MinimumPressureSupportParameter = 16` (Jeans length ≥ 4 cells at the finest level; parameter meaning checked in source in T1) | Without it, gas past the cap becomes Jeans-unresolved and can fragment numerically. With it, gas is held up artificially instead. Every cell where the floor acts is flagged (§6.2). |
+| Gas tracking | Enzo tracer particles on a **256³** lattice over the whole box, created at z_init, moved with the gas velocity, IDs kept | About 1.2 × 10³ M☉ of gas per tracer on average; a 3 × 10⁵ M☉ halo's baryons carry about 39. Velocity tracers follow the flow only approximately (§7). |
+| Hydro and gravity | PPM with dual energy, 64-bit, periodic; FFT gravity on the root grid, multigrid on subgrids; `WritePotential = 1` | The stored potential feeds the binding measures (§6). |
 
 ## 2. Outputs
 
-- **Full data dumps** at z = 22, 20, 18, 17, 16 and 15 (the four target epochs plus z = 20 and 17
-  for cadence between them). If the disk rule in §4 fails, z = 20 and 17 are dropped first.
-- **One rolling restart dump** about every 24 wall hours, deleted once the next one is written.
-- **Logs:** Enzo's performance log, `OutputLog`, the redshift–wall-clock record (§4's script),
-  peak memory, and `SHA256SUMS` of every kept output file.
-- **Where:** `/srv/kinet-data/renaissance/stg04-3d/<run>/` on yixin. Data dumps stay on yixin.
-  Only logs, the timing record, hashes and small summaries come back, on a `local/stg04-3d-<step>`
-  branch, as before.
-- *Estimate:* 4 to 8 GB per dump at 256³ with level-8 refinement and tracers, so 25 to 50 GB for
-  six dumps. yixin's run volume had 54 GB free on 2026-11-26; T0 measures it now.
+- **Full native dumps** at z = 22, 20, 18, 17, 16 and 15, every field Enzo writes: densities,
+  three velocity components, total and internal energy, all species, temperature, gravitational
+  potential, dark matter positions, velocities, masses and IDs, tracer positions, velocities and IDs,
+  grid hierarchy, times, units and the box frame. No level-1 covering grids are stored as the data
+  product; covering grids are derived on demand and recomputable.
+- **Tracer-only dumps** every 4.5 Myr (one free-fall time at 10² cm⁻³) from z = 18 (207 Myr) to
+  z = 15 (268 Myr), about 14 dumps, with tracer IDs, positions, velocities, and gas density and
+  temperature at each tracer (`dtTracerParticleDump`; which fields it writes, and whether IDs are
+  included, is checked in T1). These feed the secondary persistence measure only. If they cannot
+  carry IDs, persistence is not scored.
+- **Restart dumps** at least every 24 wall hours. The previous one is deleted only after the new
+  one is written and verified, so two can exist at once (counted in §3's disk budget).
+- **Logs:** Enzo's `performance.out` (per-level timing, set by `TimingCycleSkip`), `OutputLog`,
+  the watcher's records (§3), and `SHA256SUMS` of every kept file.
+- **Where:** `/srv/kinet-data/renaissance/stg04-3d/<run>/` on yixin. Dumps stay on yixin; logs,
+  timing records, hashes and small summaries come back on `local/stg04-3d-<step>` branches.
 
-## 3. Main run (about a week)
+## 3. Main run and the rules that stop it
 
-- One run, option A unless the timing test picks B (§4): 256³, 1.0 Mpc/h, level 8, v_bc = 1 σ,
-  random seed `S_main` (fixed in the run sheet; different from T2's seed).
-- 8 MPI ranks, one per core; nothing else of the project runs on yixin meanwhile.
-- **Stop rules:** the run ends at z = 15, or at 7 days of wall time, or if free disk on the run
-  volume drops below 20 GB, or if resident memory passes 85% of physical RAM, whichever comes
-  first. An early stop is recorded with its reason; any target epoch not reached is reported as
-  "not reached", never extrapolated. One restart from the last restart dump is allowed after a
-  crash or host reboot, recorded as the same attempt; a second failure stops the run for Peter's
-  decision.
-- *Estimate:* a few thousand core-hours for option A, 1 to 3 weeks on 8 cores. The one-week
-  budget is 1,344 core-hours, so the timing test may well move the run to option B.
+- One run: 256³, 1.0 Mpc/h, level 8, v_bc = 1 σ, seed S_main (§5.1). 8 MPI ranks, one per core;
+  nothing else of the project runs on yixin meanwhile.
+- **Watcher.** A small script started with the run records every 30 s: the summed resident memory
+  of all Enzo ranks, free disk on the run volume, and the last root step and redshift; it also
+  copies `performance.out`. It stops the run (SIGTERM to `mpirun`) if free disk falls below
+  **20 GB plus the size of the next scheduled dump** (so no write starts that could fill the disk),
+  if summed memory passes 85% of physical RAM, or if no root step completes in 2 hours (stall). The
+  wall-time limit uses Enzo's `StopCPUTime`, set on each restart to the budget remaining.
+- **Elapsed time** counts across restarts: the run sheet records each segment's start and end, and
+  the 7-day limit is the sum of segments plus down time between them.
+- **Stop rules, in order:** z = 15 reached; a watcher stop; 7 days elapsed. Any target epoch not
+  reached is reported "not reached", never extrapolated. One restart from the last verified
+  restart dump is allowed after a crash, reboot or watcher stall; a second failure ends the run for
+  Peter's decision.
+- **Disk budget for option A** (*estimates*; T2 measures each item at one-eighth scale):
 
-## 4. Timing test (first, about a day of yixin time)
-
-Each step runs only after Peter's approval of this plan and the installs, from a run sheet like
-`experiments/stg04/a1-run.md`, and returns its record on its own `local/` branch.
-
-**T0, host inventory (read-only, minutes).** Records `nproc`, `lscpu`, `free -g`, `df -h` on the
-home disk and `/srv/kinet-data`, `uptime` (other load), OS release, and whether `gfortran`, `g++`,
-`mpicc`/`mpirun`, HDF5, FFTW3, GSL and `libtool` are present, with versions. Installs nothing. Its
-record fixes which items in §5's system list are actually needed.
-
-**T1, build and smoke check (after the installs are approved, about 1 to 2 hours).** Build
-Grackle, Enzo (with Grackle) and MUSIC at their pinned versions; record commit IDs and binary
-hashes. Run Grackle's own cooling test and one short Enzo test problem (a Zel'dovich pancake) on 8
-ranks. Generate the z = 200 transfer table with the repo's CAMB 2.0.5 build and hash it. Check
-the tracer and stop/restart parameter names in the pinned Enzo source. Check whether MUSIC
-writes baryon velocities from the baryon transfer.
-
-**T2, timing run at 128³ (wall cap 18 hours).** Same physics and refinement rules as the main
-run (level cap 8, tracers, v_bc = 1 σ), 128³ root grid, 1.0 Mpc/h, a different random seed from
-the main run. Dumps at z = 50, 30 and 20 only (none at a scored epoch). Records wall clock and
-redshift at every root step, peak resident memory (sampled every 60 s), cells per level at each
-dump, and dump sizes. One deliberate stop and restart (stop at about 6 hours with `StopCPUTime`,
-restart from the dump) checks that restarts continue cleanly: same redshift sequence, no lost
-particles.
-
-**T3, start segment at 256³ (wall cap 2 hours).** The main run's settings and seed, run from
-z = 200 for two hours, then deleted except its log. Measures the root-step cost and memory at
-full size while the grid is still nearly uniform. (Same seed is safe: nothing collapses in two
-hours of wall time, and no output is kept.)
-
-**Forecast and choice (written into the run sheet before the main run starts):**
-
-- Cost ratio r = T3's wall time per unit of ln(1 + z) divided by T2's over the same redshift range.
-- Main-run forecast F = (T2's wall time from z = 200 to z = 15, or its extrapolation if capped
-  first) × r × 1.5, the 1.5 covering more refined cells at higher root resolution (*estimate*).
-- Memory forecast = T3's peak + 8 × (T2's peak − T2's start memory). Disk forecast = 8 × T2's z = 20
-  dump size × the number of kept dumps.
-
-| Outcome | Choice |
+| Item | Estimate |
 |---|---|
-| F ≤ 5 days, memory ≤ 70% of RAM, disk ≤ free − 20 GB | **A:** 256³, level 8, all six dumps |
-| 5 < F ≤ 9 days, or the disk rule fails | **B:** 256³, level 7 (cores resolved to about 250 cm⁻³ at 200 K), drop z = 20 and 17 dumps. *Estimate:* one fewer level roughly halves the late cost |
-| F > 9 days, or memory > 70% at 256³ | **Stop and ask Peter:** options would be 128³ in a 0.5 Mpc/h box (same mass resolution, an eighth of the volume and halos), a longer budget, or another host |
+| Initial conditions (256³ gas, DM, tracers) | 2 to 3 GB |
+| Builds and venv | 3 GB |
+| Six full dumps | 25 to 50 GB |
+| About 14 tracer-only dumps (16.8 million tracers: IDs, positions, velocities, density, temperature) | 8 to 15 GB |
+| Two restart dumps coexisting | 8 to 16 GB |
+| Logs and watcher records | under 1 GB |
+| Margin kept free | 20 GB |
+| **Total** | **about 70 to 110 GB** |
 
-T2's outputs are **development data only**: they may be used to check the reader and to tune the
-outcome thresholds before the analysis amendment is frozen, and are never scored.
+yixin's run volume had 54 GB free on 2026-11-26. T0 measures it now. If the measured budget does not
+fit, §4's choice rule returns to Peter before the main run, with the options of dropping the z = 20
+and 17 dumps, thinning tracer dumps, or using another volume.
 
-## 5. Installs on yixin (each named for Peter's approval)
+## 4. Tests before the main run
 
-**System packages (apt; need sudo; only those T0 finds missing):**
-`build-essential` (gcc, g++), `gfortran`, `openmpi-bin` and `libopenmpi-dev`, `libhdf5-dev`
-(serial HDF5), `libfftw3-dev`, `libgsl-dev`, `libtool`. The MESA SDK's own compilers stay as
-they are and are not used for this build.
+Each step runs only after Peter's approval, from a run sheet like `experiments/stg04/a1-run.md`,
+and returns its record on its own `local/` branch. Budgets are separate: T0 minutes, T1 at most
+3 hours, T2 at most 30 hours, T3 at most 2 hours.
+
+**T0, host inventory (read-only, minutes; approved on its own, §9).** `nproc`, `lscpu`, `free -g`,
+`df -h` on home and `/srv/kinet-data`, `uptime`, OS release, and whether `gfortran`, `g++`,
+`mpicc`/`mpirun`, HDF5, FFTW3, GSL and `libtool` are present, with versions. Installs nothing. Its
+record decides the package list that Peter then approves (§5.2).
+
+**T1, build and correctness checks (after the installs are approved; at most 3 hours).**
+- Build Grackle, Enzo (with Grackle) and the IC generator at their pinned commits; record commits,
+  compiler versions and binary hashes. Run Grackle's own cooling test.
+- **Source checks** in the pinned Enzo: the tracer parameters and lattice, whether
+  `dtTracerParticleDump` writes IDs, the Jeans refinement convention, the meaning of
+  `MinimumPressureSupportParameter`, `WritePotential`, and how restarts handle tracers.
+- **Tracer known-flow tests** on 8 ranks: (a) a Zel'dovich pancake with tracers, comparing tracer
+  positions with the analytic displacement before the caustic (provisional pass: within 0.1
+  finest-cell widths); (b) a uniform-flow box in which tracers cross the periodic boundary several
+  times (pass: no tracer lost or duplicated, positions wrapped correctly); (c) a stop at a dump and a
+  restart, compared with the same run done without stopping (pass: identical tracer IDs and
+  positions to round-off at the next dump).
+- **IC checks** on a 64³ test box with the main run's settings: the measured power of gas density,
+  DM density, gas velocity and DM velocity against the transfer table's own columns (each within 5%
+  over the resolved k range, gas and DM each matching their own column, not each other); after the
+  v_bc boost, total energy equals internal plus kinetic energy in every cell; the reported σ₈
+  agrees with A_s to 0.5%.
+- **Streaming decay test:** a uniform box with no perturbations and the v_bc offset, run from
+  z = 200 to 100; the offset must fall as 1/a, to 101/201 of its start, within 1%. A failed
+  velocity or energy check stops the plan for a model decision with Peter and Dots before any
+  further step.
+- **Round-trip:** read a test dump with yt; total gas and DM mass, momentum and species totals match
+  Enzo's own values to round-off; a covering grid derived from it conserves mass to 10⁻⁶.
+
+**T2, matched-resolution timing and development run (wall cap 30 hours).** A **0.5 Mpc/h box with a
+128³ root grid**: the same mass resolution and finest cell as option A, one-eighth of its volume.
+All main-run physics, level 8, minimum pressure support, 128³ tracers (the same tracer mass as A),
+v_bc = 1 σ, seed S_main + 1, run to z = 15 with the main run's output schedule. It records:
+- per root step: wall time, redshift, and from `performance.out` per level the time, zone updates,
+  active cells and substeps; I/O time for each dump separately;
+- summed resident memory across ranks every 30 s, and its peak;
+- every dump's size, the tracer-only dump sizes and the restart dump size;
+- one deliberate stop and restart (with `StopCPUTime` at about 8 hours) to check restarts at scale;
+- tracer occupancy and mass recovery on its z = 16 and 15 cooled cores and their hosts (§6.3), and
+  FoF completeness (§6.1);
+- the number of distinct cooled hosts at z = 16 and 15.
+
+T2 is **development data only**: it tunes thresholds, fixes the combination weights of the primary
+contrast (§5.1) and tests the analysis code. It is never scored. If T2 hits its 30-hour cap before
+z = 15, the late costs are **unknown**: that is reported to Peter, not filled in by assumption.
+
+**T3, start segment at 256³ (wall cap 2 hours).** Main-run settings, seed S_main + 2 (not the main
+seed), from z = 200 for 2 hours. Keeps only the timing counters and memory record. Measures the
+root-grid cost and baseline memory at full size.
+
+**Forecasts (written into the run sheet before the main run).** All on a common measured interval:
+- *Early part* (z = 200 to the redshift at which T3 stopped): T3's measured cost.
+- *Late part* (from there to z = 15): T2's per-level zone updates × 8 (eight times the volume at the
+  same resolution, so about eight times the halos) × T3's measured cost per zone update, by level.
+  **Adverse case:** × 16, covering cosmic variance in a box eight times smaller (missing large-scale
+  modes underproduce halos) and deeper substepping in the largest halos.
+- *Memory:* T3's baseline plus 8 × (T2's peak minus T2's baseline); adverse case with 16.
+- *Disk:* §3's budget with every item taken from T2's measured sizes × 8 (tracer dumps from the
+  tracer count, which is exact).
+- **Option B**, replacing draft 1's level-7 option: A's settings with the run ending at **z = 16**
+  (one outcome epoch, no z = 15 dump), forecast from the same counts up to z = 16.
+
+**Choice rule, applied in this order:**
+1. *Hard limits:* if the adverse memory forecast exceeds 70% of RAM, or the disk budget (with its
+   20 GB margin) exceeds the free space T0 measured, stop and return to Peter, whatever the time
+   forecast.
+2. **A** if A's adverse time forecast is ≤ 7 days.
+3. Otherwise **B** if B's adverse time forecast is ≤ 7 days.
+4. Otherwise, or if any late cost is unknown, stop and return to Peter: options would be a longer
+   budget, another host, or a smaller box.
+5. *Power check:* if T2's distinct cooled hosts × 8 is below 10, report to Peter before the main run
+   that the run is likely to close as unscored (§5.1), and let him decide whether it is still worth
+   a week.
+
+## 5. What is frozen now, and installs
+
+### 5.1 Frozen before any test output is seen
+
+- **Seeds.** S_main = 20261217 for the main run; T2 = S_main + 1; T3 = S_main + 2. The IC
+  generator's per-level seeds follow from these by its own convention, recorded in the run sheet.
+- **Roles.** T1 test problems and T2 are development data. T3 keeps timing counters only. The main
+  run is the holdout, scored once under the analysis amendment, frozen before any main-run dump is
+  opened.
+- **Candidate universe, from early data only.** At each prediction epoch (z = 22 and 18): every FoF
+  dark matter group of at least 32 particles, plus the R4 and R5 candidate patches (S4 pipeline)
+  that lie outside any such group, merged where they overlap. Nothing from z ≤ 17 chooses or shapes
+  a candidate.
+- **Already-cooled gas.** A candidate that already holds gas meeting the cooled thresholds at its
+  prediction epoch is excluded from the primary contrast and reported separately.
+- **Outcome labels, independent of flow.** Cooled core: a connected region passing the n_H, T and
+  f_H₂ thresholds (provisionally n_H ≥ 10² cm⁻³, T ≤ 400 K, f_H₂ ≥ 10⁻⁴), first crossed in gas not
+  held by the pressure floor (§6.2). Labels use thermal and chemical state only, never velocity.
+  A candidate is *positive* if a cooled core at z = 16 or 15 draws at least half its linked tracers
+  from it (§6.3).
+- **Common valid mask.** Every contrast is scored on the same candidates: those with a valid value
+  of every predictor in both arms and an assessable outcome. Unassessable candidates stay in the
+  reported denominators.
+- **Primary contrast P1 (Peter's question).** At equal top-K follow-up budget, does adding gas inflow
+  measured in the pre-bound stage to a halo baseline rank the positive candidates higher?
+  - *Baseline:* halo mass, DM accretion rate between the two prediction epochs, virial ratio
+    2K/|W|, and the local DM and gas density, shape and tides (the R4 inputs).
+  - *Baseline plus inflow:* the same, plus the inflow measures of §6.1 (gas mass flux through shells,
+    the gas-to-DM inflow ratio η, the gas–DM offset, the R5 nested-flow value).
+  - Both arms are ranked by a combination whose form and weights are fixed on T2 and frozen; the
+    main run only applies them. K is fixed in the amendment.
+- **Secondary contrast P2.** Patch-level R5 against R4 at equal cost, each given identical density,
+  shape, tide and halo information, with their union charged the sum of its distinct candidates and
+  duplicates removed, and a spherical Jeans (top-hat) control as the M16 coverage baseline.
+- **Stop floor (not a power claim).** If fewer than 10 distinct assessable positive hosts exist,
+  counting each host once across both outcome epochs, the run closes as **unscored**: described, with
+  no predictive claim.
+- **Worthwhile gain and precision.** A gain is reported as found only if baseline plus inflow
+  recovers at least 3 more positive hosts than the baseline in the top K, and the 90% interval of
+  the gain from a host-clustered paired bootstrap excludes zero. If the interval's width exceeds the
+  number of positives, the result is reported as imprecise, whatever its sign.
+- **Unscored closure** is always allowed: missing epochs, a failed T1 or T2 check, or a failed
+  coverage gate (§6.3) closes the run as unscored, with the reason.
+- **In the blind amendment, not here:** exact shell radii, K, the clump and core thresholds, the FoF
+  completeness limit, the virial-ratio "bound" threshold, and the combination form, each set from T2
+  before the main run is opened.
+
+### 5.2 Installs on yixin (each named for Peter's approval, after T0)
+
+**System packages (apt, sudo; only those T0 finds missing):** `build-essential`, `gfortran`,
+`openmpi-bin` and `libopenmpi-dev`, `libhdf5-dev`, `libfftw3-dev`, `libgsl-dev`, `libtool`.
 
 **Built from source into `/srv/kinet-data/renaissance/stg04-3d/opt/` (no sudo):**
-- **Grackle 3.4.0** (grackle-project/grackle, release tag; latest documented release when this
-  was written).
-- **Enzo** (enzo-project/enzo-dev), pinned to one commit on its main branch, recorded in T1;
-  built `grackle-yes`, `opt-high`, 64-bit precision.
-- **MUSIC** (cosmo-sims/MUSIC, the original MUSIC, not monofonIC), pinned to one commit,
-  recorded in T1.
+- **Grackle 3.4.0** (grackle-project/grackle, release tag).
+- **Enzo** (enzo-project/enzo-dev), one pinned commit; `grackle-yes`, `opt-high`, 64-bit.
+- **IC generator.** Enzo's documentation points to MUSIC's old Bitbucket repository, which is gone;
+  `cosmo-sims/MUSIC` on GitHub is now **MUSIC2**, which has an Enzo output plugin and is not
+  backward compatible with MUSIC 1. Before asking Peter to approve installs I will pin one of:
+  (a) an archived MUSIC 1 release with its established Enzo output, if a trustworthy source exists;
+  (b) MUSIC2 at one commit, with its Enzo plugin, accepted only after T1's IC checks pass; or
+  (c) Enzo's bundled `inits` as a fallback. The choice, version, commit and its dependencies (FFTW3,
+  GSL, HDF5) go into the install request.
 
-**Python, in a new venv `/srv/kinet-data/renaissance/stg04-3d/venv/`** (the project venv stays
-untouched): `yt` 4.x, `h5py` and `yt_astro_analysis` (friends-of-friends halo catalogues for the
-halo covariate), versions pinned at install and recorded in T1.
+**Python, in a new venv `/srv/kinet-data/renaissance/stg04-3d/venv/`:** `yt` 4.x, `h5py`,
+`yt_astro_analysis`, versions pinned at install.
 
-**Already present, reused:** CAMB 2.0.5 via `experiments/m07/build_camb.sh` (class R build) for
-the transfer table, and the project venv for any repo test.
+**Already present, reused:** CAMB 2.0.5 via `experiments/m07/build_camb.sh`; the project venv.
 
-Disk for builds and the venv: *estimate* about 3 GB on the run volume.
+## 6. What the run measures
 
-## 6. What the run can measure for inflow versus density
+The scored rules are frozen in the analysis amendment (§5.1) before any main-run dump is opened.
+All analysis reads the native AMR data.
 
-This section sets the outline only. The scored rules (scales, thresholds, ranking, budgets) are
-frozen in an analysis amendment that Dots reviews and Peter approves **before any main-run dump
-is opened**. T2 is the development set; the main run is scored once.
+### 6.1 Per progenitor halo, in its pre-bound stage
 
-- **Prediction epochs z = 22 and 18.** Uniform covering grids at level 1 over the whole box
-  (512³, 2.9 comoving kpc, about 130 physical pc at z = 22): gas density, dark matter density
-  (deposited), three gas velocity components, temperature, H₂ fraction. Predictors, using the
-  S4 pipeline where it fits: (a) the shape-aware density baseline (R4) with gas and matter
-  density and tides, (b) the nested-flow detector (R5) on the gas velocity, which includes the
-  streaming offset, and (c) their union. The frame for the velocity (box frame or with v_bc
-  removed) is declared in the amendment.
-- **Outcome epochs z = 16 and 15.** Cooled cores found on the AMR data independently of early
-  geometry: connected regions where n_H, T and the H₂ fraction pass frozen thresholds
-  (provisionally n_H ≥ 10² cm⁻³, T ≤ 400 K, f_H₂ ≥ 10⁻⁴). Gas self-binding and confinement by the
-  halo are scored separately (M13's distinction). Labels are "cooled core (resolution-limited)",
-  never protostar or star.
-- **Linking.** Tracers that end in each core at z = 15 locate its gas at z = 22 and 18. Recovery
-  is counted at matched follow-up budgets for (a), (b) and (c), with false positives, nulls and
-  unassessable cases, as M16's acceptance asks.
-- **Covariates.** A friends-of-friends halo catalogue at each prediction epoch (membership, mass,
-  distance to the nearest halo). Streaming is uniform in this box, so it is a fixed setting here,
-  not a variable.
-- **Power rule.** If fewer than 10 cooled cores exist at z = 15, the result is reported as
-  underpowered and no predictive comparison is claimed. *Estimate:* tens of minihalos above
-  about 3 × 10⁵ M☉ by z = 15 in this box; not all will have cooled cores at 1 σ streaming.
+At each full dump (z = 22, 20, 18, 17, 16, 15; T2's for development):
 
-## 6a. How much dark matter each collapsing gas clump owes its collapse to (added in draft 2)
+1. **Halos.** FoF on DM particles (linking length 0.2), *resolved* at ≥ 100 particles, *marginal* at
+   32 to 99; R_200 from the FoF mass. Progenitors linked across dumps by shared particle IDs.
+   **Completeness:** the FoF mass function is compared with an analytic one for this cosmology and
+   box; the mass below which counts fall more than 20% short is reported, and candidates below it
+   are flagged as possibly incomplete.
+2. **Boundedness.** For DM plus gas within R_200: virial ratio 2K/|W|, with K the kinetic energy in
+   the halo's centre-of-mass frame plus the gas thermal energy, and W from the stored potential.
+   Provisionally "bound" below 1.5 (frozen from T2). The **pre-bound stage** of a host is every dump
+   before it first meets that threshold, including dumps where it is still below 32 particles
+   ("no detectable host").
+3. **Inflow.** In the halo's frame, with **proper velocity including the Hubble term** (peculiar plus
+   H(z) r): the gas mass flux through shells at fixed proper radii and at 0.5 and 1 R_200, split
+   radial and tangential; the same for DM; their ratio scaled by the cosmic baryon fraction,
+   η = Ṁ_gas / ((Ω_b/Ω_c) Ṁ_DM), which is 1 when gas simply follows the dark matter, so η measures
+   gas flow beyond the halo; the gas-to-DM centre-of-mass offset along and across the stream; and
+   the R5 nested-flow value at the halo's location. The gas–DM drift from streaming is kept as its
+   own covariate, not removed.
+4. **At first cooling.** For each host whose gas first crosses the cooled thresholds: its virial
+   ratio, its mass and particle count, its pre-bound inflow history, and the DM share of the binding
+   energy of the cooled gas. This answers "how bound was the halo when its gas first cooled?" as a
+   distribution over hosts.
 
-**Question.** Dark matter shapes gas flow, but a halo need not be the only reason gas collapses.
-For each gas clump that cools or becomes bound, how much does the local dark matter contribute,
-and how much do the early inflow measures (§6) add in predicting which clumps collapse, beyond the
-halo properties? This sets the halo picture and the gas-flow picture on one axis instead of
-against each other: at one end gas sits deep in a massive halo whose dark matter dominates the
-binding; at the other, gas binds by its own gravity with little or no dark matter (SIGO-like).
-Like §6, the rules are frozen in the analysis amendment before any main-run dump is opened, with
-T2 as development data.
+A **unit test** checks that every inflow measure is unchanged when the whole box is given a common
+velocity translation, while the gas–DM drift stays as it was.
 
-**Published precedent (from `docs/literature/first-stars-vs-halo-models.md`, plus the setups read
-for this draft).** Streaming moves gas downstream of its dark matter. In AREPO runs by the
-Supersonic Project, some gas objects end up outside the virial radius of any halo with a high gas
-fraction: SIGOs. Their setup: a 1.4 comoving Mpc/h box, 512³ dark matter particles
-(1.9 × 10³ M☉) and 512³ gas cells (360 M☉), σ₈ = 1.7 (a boosted, rare overdense region),
-v_bc = 2 σ (11.8 km/s at z = 200), Grackle with H₂ and HD. Williams et al. 2023
-(arXiv:2211.02066) count 69 SIGOs at z = 20 with H₂ cooling and none without streaming, with a
-mean total mass about 2 × 10⁵ M☉. Nakazato et al. 2022 (arXiv:2111.10089) follow one SIGO that
-becomes Jeans unstable at z = 21.4 at about 100 cm⁻³ and 200 K (Jeans mass about 10⁵ M☉), about
-0.9 physical kpc from the nearest halo (virial radius 0.24 kpc), and runs away by z = 20; their
-counts at z = 25 are 68 with streaming and 5 without. Lake et al. 2023 (arXiv:2306.01047) find
-SIGOs form stars and are accreted by halos within a few hundred Myr. Their SIGO criterion: a gas
-friends-of-friends object whose centre lies outside the virial radius of the nearest halo, with
-gas fraction M_gas / (M_gas + M_DM) above 0.6 (raised from 0.4 because filaments were being
-counted).
+### 6.2 The refinement cap
 
-**Identification at each dump (z = 22, 20, 18, 17, 16, 15; T2's dumps for development).**
+- Every cell where the minimum pressure floor raises the pressure above the gas's own is flagged at
+  every dump, and the tracers in flagged cells carry the flag forward to all later dumps.
+- Binding and persistence labels for flagged gas and its descendants are **censored** (reported as
+  "resolution-limited", not as bound or persistent).
+- A cooled label counts only if the gas first crossed the thresholds while unflagged; otherwise the
+  core is reported as "unresolved crossing" and is unassessable for P1 and P2.
 
-1. **Dark matter halos.** Friends-of-friends on dark matter particles (`yt_astro_analysis`),
-   linking length 0.2 of the mean particle separation. A halo is *resolved* with at least 100
-   particles (6.5 × 10⁵ M☉) and *marginal* with 32 to 99 (2.1 to 6.4 × 10⁵ M☉). Virial radius
-   from the FoF mass at 200 times the mean matter density (convention fixed in the amendment).
-   Halos below 32 particles cannot be seen; "outside a halo" therefore always means "outside any
-   halo of at least 2 × 10⁵ M☉".
-2. **Gas clumps.** Connected regions on the AMR gas field where gas overdensity exceeds a frozen
-   threshold (provisionally 100 times the mean baryon density), found with yt's clump finder on
-   the native grids, independently of the dark matter. Clumps under 3 × 10⁴ M☉ of gas (about 25
-   root-cell masses) are not classified.
-3. **Measurements per clump.** Gas mass; dark matter mass inside the same region (particles
-   whose positions fall in the clump's cells); gas fraction f_g; distance from the clump's gas
-   centre of mass to the nearest resolved and nearest marginal halo, in physical kpc and in that
-   halo's virial radii; the gas-to-dark matter centre-of-mass offset, split into the component
-   along the stream (+x) and across it; mean n_H, T, H₂ fraction.
-   **Dark matter contribution (the range):** host halo mass (resolved, marginal or none); dark
-   matter to gas mass ratio within the clump's gas half-mass radius and within twice it; the dark
-   matter share of the gravitational binding energy of the clump's gas (from the gravity field
-   split into gas and dark matter parts, or from particle and cell sums; method fixed in the
-   amendment); and the clump's position in its host halo in virial radii.
-   **Inflow measures:** the §6 predictor values (R5 nested flow, R4 shape-aware density) at
-   z = 22 and 18 for the region its gas came from, on the same footing as the halo covariates.
-4. **State per clump, each recorded separately (M13's distinctions):** cooled (§6's frozen
-   thresholds); Jeans unstable (gas mass above the Jeans mass at its mean density and
-   temperature); gas self-bound (thermal plus kinetic energy in its own centre-of-mass frame below
-   the magnitude of the gas self-gravity); bound only with dark matter included (confined).
-5. **Location class (for summary only; the analysis uses the continuous measures):** *in halo*
-   (inside a resolved halo's virial radius), *near halo* (1 to 3 virial radii), *halo-free*
-   (beyond 3 virial radii of every resolved halo), and *SIGO-like* (outside every resolved halo's
-   virial radius and f_g > 0.6, the published criterion), the far end of the range. Marginal halos
-   are reported beside each class, not used to define it.
-6. **Halo offsets.** For every resolved halo, the offset between its gas and dark matter centres
-   of mass within the virial radius, along and across the stream, as a check that the streaming
-   offset is present at all.
-7. **Histories.** Tracers in each cooled or self-bound clump at z = 15 are traced back through
-   the earlier dumps, recording when the gas first met each state and its location class then.
-   A clump that cools outside a halo and is later accreted is reported as such, not as "in halo".
+### 6.3 Linking cores to their early gas
 
-**What is reported.** The distribution of the dark matter contribution measures over cooled and
-over self-bound clumps at each dump, with location-class counts and the SIGO-like subset as a
-summary; f_g and offset distributions; and, for each cooled core at z = 15, whether a halo-based
-selection at z = 22 or 18 would have contained its gas. The main comparison asks whether the
-inflow measures predict which clumps cool, at matched budget, better than the halo properties
-alone (host mass, dark matter to gas ratio, offset), and whether any gain is larger where the
-dark matter share is small. Any cooled core whose gas was never inside a resolved halo before
-cooling is listed individually. With few cores this is descriptive; the power rule in §6 applies.
+- A core's linked tracers are those within a fixed proper radius of its density peak (provisionally
+  20 pc) at the outcome epoch; a host's are those within R_200.
+- **Support rule:** at least 10 linked tracers to make a link; the top early candidate must hold at
+  least half of them, otherwise the link is "ambiguous"; fewer than 10 is "unassessable". Ambiguous
+  and unassessable cases stay in every denominator and are never dropped.
+- **Mass recovery:** tracer count × mean tracer mass against the AMR gas mass of the same region,
+  reported per object (provisional pass: within a factor of 2).
+- **Coverage gate (checked on T2):** if more than half of T2's cooled hosts are unassessable or fail
+  mass recovery, the main run does not start as planned; Peter chooses between a costed 512³ tracer
+  lattice (eight times the tracer memory and tracer dump size) and restricting the run to field
+  statistics and core feasibility without linking.
+- Positives are never selected by how many tracers they hold.
 
-**Can this run resolve SIGOs? (open question for Dots).** Probably not in useful numbers; a null
-here would not test the SIGO route. Reasons, all estimates:
+### 6.4 The far end of the range: gas collapsing with no detectable halo
 
-- *Streaming speed:* this run uses 1 σ; SIGOs in the papers read are a 2 σ result, and their
-  counts drop to about zero without streaming. Abundance between 0 and 2 σ is not known to me.
-- *Clustering amplitude and time:* the papers use σ₈ = 1.7; this run uses M08's cosmology
-  (σ₈ about 0.81). Linear growth scales as 1/(1 + z) at these redshifts, so their z = 20 to 25
-  corresponds roughly to z = 9 to 11 here, after this run stops at z = 15. By then the stream has
-  also decayed further (v_bc ∝ 1 + z).
-- *Volume:* 1.0 Mpc/h, about 36% of their 1.4 Mpc/h box.
-- *Dark matter resolution:* 6.5 × 10³ M☉ particles, 3.4 times theirs. A SIGO with 2 × 10⁴ to
-  5 × 10⁴ M☉ of dark matter would hold 3 to 8 particles, so f_g has Poisson errors of 35 to 60%
-  and the f_g > 0.6 cut is noisy. Gas resolution is not the limit: level 8 resolves a 10⁵ M☉
-  Jeans mass at 100 cm⁻³ and 200 K with many cells.
-- *Numerics:* gas refined well below the dark matter particle scale can fragment artificially
-  near discrete particles; whether halo-free gas clumps here could be numerical is a point for
-  Dots.
+Gas clumps are also found directly on the AMR gas field (yt clump finder above a frozen overdensity,
+provisionally 100 times the mean baryon density; gas mass ≥ 3 × 10⁴ M☉), independently of the halos.
+Each records its gas fraction f_g, distance to the nearest resolved and marginal halo in R_200, and
+state (cooled, Jeans unstable, gas self-bound, confined). Clumps outside every resolved halo's R_200
+with f_g > 0.6, the published SIGO criterion (Williams et al. 2023), are listed individually.
 
-So in the planned run §6a measures the dark matter contribution across the range that this box
-actually produces (mostly halo-hosted gas with streaming offsets), and whether inflow adds to halo
-properties there; SIGO-like objects at the far end are counted if any appear. A real test of halo-free
-collapse would need a 2 σ run (similar cost to the main run), a larger or boosted-amplitude
-volume, or finer dark matter. None of these is proposed here; each would be another run for
-Peter's decision.
+This box probably cannot resolve SIGOs in useful numbers, so a null is not evidence against them
+(*estimates*): the published SIGOs come from 2 σ streaming and σ₈ = 1.7, whose z = 20 to 25 maps to
+roughly z = 9 to 11 here, after this run ends; the box is about 36% of their volume; and a SIGO would
+hold 3 to 8 DM particles here, giving f_g Poisson errors of 35 to 60%. Gas refined far below the DM
+particle scale can also fragment numerically near discrete particles. Any halo-free clump is
+therefore reported with its particle count and a note that it may be numerical. A real test of the
+halo-free end would need another run (2 σ, a boosted volume or finer DM), for Peter's decision.
+
+### 6.5 Secondary: persistence
+
+From the tracer-only dumps every 4.5 Myr: for each cooled core at z = 15, the first dump at which
+its linked gas met the cooled thresholds, and whether it stayed cooled through later dumps. Scored
+only if tracer IDs are written (T1) and the dumps fit the disk rule; otherwise reported as not
+measured. The full dumps alone (23.5 Myr apart) are never used to claim persistence.
 
 ## 7. What it cannot show
 
-- Anything about how streaming changes the answer: one speed only. A 0 σ control (and 2 σ) would
-  each be another run of similar cost.
-- Robustness across realizations or larger volumes: one 1 Mpc/h box, few dozen halos at most,
-  modes larger than the box missing.
-- Effects of Lyman–Werner radiation, HD cooling below about 200 K, metals, stars or feedback.
-- Collapse beyond about 10³ cm⁻³ (level 8) or 250 cm⁻³ (level 7): the run cannot follow a core to
-  a protostar or tell whether it fragments.
-- Exact material tracking: tracers follow the velocity field, not mass exchange.
-- Whether gas can form stars without a halo in general: at 1 σ, normal σ₈ and z ≥ 15 this box
-  will probably make few or no SIGO-like objects (§6a), and halos under 2 × 10⁵ M☉ are invisible,
-  so a null in §6a is not evidence against halo-free collapse.
-- Code dependence: one code and one hydro scheme.
-- Clearing M05 or S4-07: this is a project-made model, not qualified external data.
+- **Star formation or feedback:** none is modelled. The run cannot say whether stars form before the
+  halo is bound, or how their feedback would change its collapse. It shows only when gas cools
+  relative to its host's boundedness.
+- **Large-scale halo statistics:** halo counts over cosmic time, rare early halos, and how first-star
+  counts vary with the local streaming speed. These belong to the analytical large-scale layer, which
+  is not built yet.
+- **A streaming effect:** one speed, no 0 σ control. Streaming before z = 200 is also omitted, so
+  the offset here understates its effect at this speed.
+- **Robustness:** one realization, one small box, large-scale modes missing.
+- **Radiation, HD and metals:** no Lyman–Werner background, no HD cooling, no metals.
+- **Collapse past about 10³ cm⁻³:** the pressure floor holds gas there; no protostar, no
+  fragmentation result.
+- **Exact material tracking:** velocity tracers do not follow mixing.
+- **Halo-free collapse in general:** see §6.4; halos below about 2 × 10⁵ M☉ are invisible.
+- **Code dependence:** one code, one hydro scheme.
+- **M05, S4-07 or M20:** not qualified external data; no sink rates.
 
 ## 8. Requested change (for Peter's approval; not applied)
 
-Intended outcome: one approved minimal 3D run on yixin and its timing record, scored once under
-a frozen analysis amendment, reported as conditional on the tested model.
+Milestone **M22 (STG-04) - Minimal 3D streaming run on yixin**, bounded to the T0 to T3 tests of
+§4 and **one main realization**. Target: cooled gas under imposed streaming. Owner rows:
+1. Freeze this plan (Dots accepts; Peter approves the plan and the scope change).
+2. T0 host inventory (Peter's approval on its own).
+3. Installs (Peter approves the list T0 produces) and T1 checks.
+4. T2 and T3; forecasts and the A, B or stop choice recorded.
+5. Analysis amendment frozen from T2 (Dots accepts; Peter approves).
+6. Main run (Peter's approval after the forecast; one attempt plus one restart).
+7. Scoring once, report and closure (scored, imprecise or unscored).
 
-Proposed owner rows for a new milestone **M22 (STG-04) - Minimal 3D streaming run on yixin**:
-1. Freeze this plan (Dots accepts; Peter approves the plan and the §5 installs).
-2. T0 host inventory.
-3. Installs and T1 build check.
-4. T2 and T3 timing; forecast and choice of A or B recorded.
-5. Analysis amendment frozen (Dots accepts; Peter approves), using T2 as development data.
-6. Main run (Peter's approval; class R, one attempt plus one restart).
-7. Scoring, report and closure.
+Acceptance: test records and forecasts committed; the main run reaches z = 15 or stops under a
+recorded rule; every kept file hashed; scoring done once under the frozen amendment; the report
+separates measured, imposed and uncertain, and says it is conditional on the tested model. Any
+second realization, other streaming speed, star-formation physics, or the analytical large-scale
+layer is outside M22.
 
-Acceptance: the timing record and forecast are committed; the main run either reaches z = 15 or
-stops under a recorded rule; every kept output is hashed; the analysis is scored once under the
-frozen amendment; the report separates measured, imposed and uncertain, and labels the result as
-conditional on the tested model or underpowered.
-
-File actions after approval: add M22 to `tabilet/memory-bank/milestone.md` under STG-04 milestones
-and create `status-M22.md`; add one line to `AGENTS.md`'s boundaries allowing this minimal
-project-run simulation as a controlled test; add Enzo, Grackle, MUSIC and the yt venv to
-`tech-stack.md` after T1; note the M22 route in `tabilet/stages.md`'s STG-04 paragraph. M16 and
-S4-07 stay as they are.
+File actions after approval: add M22 to `tabilet/memory-bank/milestone.md` and create
+`status-M22.md`; one line in `AGENTS.md`'s boundaries allowing this minimal project-run simulation
+as a controlled test; Enzo, Grackle, the IC generator and the venv in `tech-stack.md` after T1; the
+M22 route in `tabilet/stages.md`. M16 and S4-07 stay as they are.
 
 ## 9. Decisions for Peter
 
-1. Send draft 2 to Dots as an addition to the draft 1 request? The open questions for Dots in
-   §6a: whether a 1 Mpc/h box at this resolution, 1 σ and normal σ₈ can make SIGO-like objects
-   at all by z = 15; whether halo-free gas clumps here could be numerical; and whether §6a is
-   worth keeping as a census if the answer is no.
-2. After Dots: approve the plan, the M22 scope change, and the §5 installs (system packages only
-   if T0 finds them missing).
-3. Then T0 to T3 from a run sheet; the main run needs its own yes after the forecast.
+1. Send draft 3 to Dots as the revision of draft 1?
+2. After Dots accepts: approve the plan and the M22 scope change, and T0 on its own.
+3. After T0: approve the install list it produces, including the IC generator choice in §5.2.
+4. Then T1 to T3 from a run sheet; the main run needs its own yes after the forecast.
 
 ## References
 
-- Kulkarni, Visbal & Bryan (2021), arXiv:2010.04169: critical halo mass with streaming and LW.
 - Tseliakhovich & Hirata (2010), arXiv:1005.2416: baryon–dark matter relative velocity.
+- Kulkarni, Visbal & Bryan (2021), arXiv:2010.04169: critical halo mass with streaming and LW.
 - Hahn & Abel (2011), arXiv:1103.6031: MUSIC initial conditions.
 - Bryan et al. (2014), arXiv:1307.2265: Enzo.
 - Smith et al. (2017), arXiv:1610.09591: Grackle.
+- Machacek, Bryan & Abel (2001), arXiv:astro-ph/0007198: minimum pressure support in minihalo runs.
 - Nakazato et al. (2022), arXiv:2111.10089: H₂ cooling and collapse of a SIGO.
 - Williams et al. (2023), arXiv:2211.02066: SIGO identification and counts.
 - Lake et al. (2023), arXiv:2306.01047: star formation in SIGOs.
