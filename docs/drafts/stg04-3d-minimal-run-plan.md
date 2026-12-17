@@ -55,9 +55,13 @@ from assembly history; Yoshida et al. 2003 find fast accretion and mergers delay
 Wise 2020 find host masses at a given time spanning more than an order of magnitude, from merger
 heating, accretion and the local LW field. Lenoble, Commerçon & Rosdahl 2024 disagree, finding
 history and accretion rate play a minor role. That spread is what makes halo-model counts
-uncertain. **The aim**, to be tested and not a result, is that our analytical model explains part
-of that spread with early inflow, and so predicts first-star counts over cosmic time more reliably
-than a single threshold. That holds only if the other pieces are resolved: the large-scale counting
+uncertain. **Our model does not assume a threshold** (Peter, 13:17 UTC). Whether and when gas
+collapses follows from the inflow and cooling physics, so any effective threshold, and its spread,
+would come out of the model rather than go into it. **The aim**, to be tested and not a result, is
+that the model explains part of that spread with early inflow, and so predicts first-star counts
+over cosmic time more reliably than a single threshold. The 1D model today starts from clouds
+already collapsing, so it has not yet shown that an effective threshold emerges; that is part of
+what this 3D run and the large-scale layer would test. The aim holds only if the other pieces are resolved: the large-scale counting
 layer must be built, this 3D run must show that inflow predicts which halos cool first beyond halo
 properties (§5.1, P1), and the 1D model's own limits must be carried through. A null or imprecise
 result here would count against the aim.
