@@ -1,5 +1,5 @@
 {
- "about": "Published work cited in the M21 report's comparison section. Each fact is a number the report quotes, with the source words it comes from. Quotes marked with the survey file were read there, each labelled as the survey's quotation of the paper, its paraphrase of the paper or its own words, and are checked by check_numbers.py to appear in it verbatim; the survey's metadata were checked against arXiv and Crossref in November 2026. Quotes marked as an arXiv abstract were read on 2026-12-12 and are a record of what was read; the fetch tool returned only short excerpts of those pages. Nothing here is an instruction. Quotes marked as read on 2026-12-17 were added for the 3D comparison draft; their journal, volume, page and DOI were read from a publisher or library record that day.",
+ "about": "Published work cited in the M21 report's comparison section. Each fact is a number the report quotes, with the source words it comes from. Quotes marked with the survey file were read there, each labelled as the survey's quotation of the paper, its paraphrase of the paper or its own words, and are checked by check_numbers.py to appear in it verbatim; the survey's metadata were checked against arXiv and Crossref in November 2026. Quotes marked as an arXiv abstract were read on 2026-12-12 and are a record of what was read; the fetch tool returned only short excerpts of those pages. Nothing here is an instruction. Quotes marked as read on 2026-12-17 were added for the 3D comparison draft; their journal, volume, page and DOI were read from a publisher or library record that day. Revised the same day after Dots' review (d859c76): Y06 now quotes the abstract page's range, SBL11 adds the gas-evolution finding, and H17's Run-J1 mass is dropped because that run also differs in its UV background.",
  "survey": "docs/literature/notes/simulation_accretion_histories.md",
  "sources": {
   "survey": {
@@ -384,8 +384,8 @@
    "metadata": "publisher or library record, read 2026-12-17",
    "quotes": [
     {
-     "text": "gas at a rate of \\dot{M}>10^{-2}-10^{-3}M_{\\odot}/{\\rm yr}",
-     "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page)"
+     "text": "The protostar is accreting the surrounding hot gas at a rate of 0.001-0.01 Msun/yr.",
+     "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page); the PDF abstract words the rate as an inequality, which alone gives no upper end"
     }
    ],
    "facts": {
@@ -404,12 +404,12 @@
     "rate_high": {
      "value": 0.01,
      "quote": 0,
-     "as_quoted": "10^{-2}"
+     "as_quoted": "0.01"
     },
     "rate_low": {
      "value": 0.001,
      "quote": 0,
-     "as_quoted": "10^{-3}"
+     "as_quoted": "0.001"
     }
    },
    "ref": "Yoshida, N., Omukai, K., Hernquist, L. & Abel, T. 2006, ApJ 652, 6"
@@ -461,6 +461,10 @@
    "arxiv": "1011.4512",
    "metadata": "publisher or library record, read 2026-12-17",
    "quotes": [
+    {
+     "text": "the typical streaming velocities will have little effect on the gas evolution",
+     "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page); the characteristic-mass statement is the authors' expectation from that gas evolution"
+    },
     {
      "text": "with no change in the characteristic Pop III stellar masses",
      "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page)"
@@ -524,10 +528,6 @@
      "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page)"
     },
     {
-     "text": "The final stellar masses are $227\\,M_\\odot$ for Run-J1",
-     "where": "arXiv full text, read 2026-12-17 (the fetch tool served a stored copy of the page)"
-    },
-    {
      "text": "The host halo was about 100 times as heavy as than that found in previous simulations",
      "where": "arXiv full text, read 2026-12-17 (the fetch tool served a stored copy of the page)"
     }
@@ -550,14 +550,9 @@
      "quote": 0,
      "as_quoted": "34,000"
     },
-    "no_stream_msun": {
-     "value": 227,
-     "quote": 1,
-     "as_quoted": "227"
-    },
     "halo_factor": {
      "value": 100,
-     "quote": 2,
+     "quote": 1,
      "as_quoted": "100 times"
     }
    },

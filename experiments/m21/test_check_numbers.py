@@ -187,6 +187,28 @@ class CheckNumbers(unittest.TestCase):
                                 "([doi](https://doi.org/10.1093/mnras/stab3698)")
         self.assertTrue(any("links its recorded DOI" in p for p in problems), problems)
 
+    def test_letter_page_changed_in_record(self):
+        # Dots' 2026-12-17 finding 5: a changed letter page must fail, not be skipped.
+        def change(src):
+            src["SBL11"]["facts"]["page"]["value"] = "L2"
+        problems = self.altered_record(change)
+        self.assertTrue(any("letter page" in p or "are in its ref" in p for p in problems), problems)
+
+    def test_letter_page_changed_in_draft(self):
+        self.assertTrue(self.planted("2011, ApJ 730, L1 ([doi]", "2011, ApJ 730, L2 ([doi]"))
+
+    def test_stray_letter_page(self):
+        # L1 is allowed only where its reference ends.
+        problems = self.planted("characteristic Pop III stellar masses\". Where",
+                                "characteristic Pop III stellar masses\" (L1). Where")
+        self.assertTrue(any("unknown identifier L1" in p for p in problems), problems)
+
+    def test_quote_altered_in_3d_section(self):
+        # The quote check now covers the 1D-to-3D section as well as the comparison.
+        problems = self.planted("but would not assign M20's clouds an epoch.",
+                                "but would not assign M20's clouds \"a fixed epoch\".")
+        self.assertTrue(any("quoted in the comparison" in p for p in problems), problems)
+
     def test_finding_id_swapped(self):
         # Dots' draft 2 finding 3: FND-10 relabelled FND-11 used to pass.
         self.assertTrue(self.planted("16% | [FND-10]", "16% | [FND-11]"))

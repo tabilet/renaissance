@@ -43,7 +43,7 @@ WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
          "nineteen", "twenty"]
 WORD_VALUE = {w: i for i, w in enumerate(WORDS, start=1)}
 IDENT_OK = [r"FND-\d\d", r"M1[3-9]", r"M2[01]", r"S0[68]", r"A\d{1,2}", r"C1[ab]", r"x(?:0|10)",
-            r"r26\.04\.1", r"1D", r"3D", r"L1"]
+            r"r26\.04\.1", r"1D", r"3D"]
 DATES_OK = {"2026-12-12", "2026-12-17"}
 GROUP_PHRASE = r"\bone[ -]at[ -]a[ -]time\b"
 FILES = {"check_numbers.py", "audit.py", "audit_opacity.py", "report-numbers.json"}
@@ -738,14 +738,16 @@ def registry(s):
         # 3D comparison draft, 2026-12-17: cosmological rates, fragmentation and streaming
         ("The comparisons with cosmological rates, fragmentation and streaming draw on arXiv abstracts and full texts read on 2026-12-17.",
          []),
-        ("in the cosmological simulation of [Yoshida et al. (2006)](https://doi.org/10.1086/507978), the protostar accretes at 10⁻³ to 10⁻² M☉/yr. M20's slowest mean, 0.093 M☉/yr, is about 9 times the top of that range and its fastest about 1,000 times",
-         [yr("Y06"), Q("10⁻³", "Y06", "rate_low"), Q("10⁻²", "Y06", "rate_high"), ("v", "0.093", rate_lo),
+        ("in the cosmological simulation of [Yoshida et al. (2006)](https://doi.org/10.1086/507978), \"The protostar is accreting the surrounding hot gas at a rate of 0.001-0.01 Msun/yr\". M20's slowest mean, 0.093 M☉/yr, is about 9 times the top of that range and its fastest about 1,000 times. M20's means are taken through a 10 AU boundary over the first 100 M☉ gained",
+         [yr("Y06"), Q("0.001", "Y06", "rate_low"), Q("0.01", "Y06", "rate_high"), ("v", "0.093", rate_lo),
+          ("p", "10", "10 AU sink", "P20"), (F, "100", "the gain window defined above"),
           ("v", "9", fold(rate_lo, fact("Y06", "rate_high"))),
           ("v", "1,000", fold(rate_hi, fact("Y06", "rate_high")), 100)]),
         ("in [Greif et al. (2012)](https://doi.org/10.1111/j.1365-2966.2012.21212.x) the disk around the first protostar fragments",
          [yr("G12")]),
         ("With radiation feedback from several protostars, Sugimura et al. (2023) find", [yr("S23")]),
-        ("neither paper gives a correction for a 1D sink.", []),
+        ("Neither paper calibrates how much of the inflow through an isolated 10 AU sink reaches stars",
+         [("p", "10", "10 AU sink", "P20")]),
         ("[Greif et al. (2011)](https://doi.org/10.1088/0004-637X/736/2/147) find it \"delaying Population III star formation by dz ~ 4\" and \"increasing the typical virial mass required for efficient cooling by a factor of three\"",
          [yr("G11"), Q("4", "G11", "delay_dz"), Q("three", "G11", "mass_factor")]),
         ("[Stacy, Bromm & Loeb (2011)](https://doi.org/10.1088/2041-8205/730/1/L1) find", [yr("SBL11")]),
@@ -756,15 +758,17 @@ def registry(s):
          [("p", "10", "10 AU sink", "P20"), yr("S23"), yr("Y06")]),
         ("(Kimura et al. 2021; Greif et al. 2012)", [yr("K21"), yr("G12")]),
         ("Of M21's results this is the one most likely to hold in 3D", [(F, "one", "the result named")]),
-        ("stand between the inflow and any one star", [(F, "one", "a single star")]),
-        ("not the mass of one star", [(F, "one", "a single star")]),
-        ("more fragments starve the most massive one (Prole et al. 2022), while the total mass follows the cloud-scale supply (Sugimura et al. 2023)",
-         [yr("P22"), (F, "one", "a single fragment"), yr("S23")]),
+        ("Similar central density and a common radius alone cannot test M20's mean over the first 100 M☉ gained",
+         [(F, "100", "the gain window defined above")]),
+        ("a rule for clouds that never gain 100 M☉", [(F, "100", "the gain window defined above")]),
+        ("its growth after creation measures model inflow through 10 AU", [("p", "10", "10 AU sink", "P20")]),
+        ("and in Sugimura et al. (2023) the total mass grows", [yr("S23")]),
+        ("more fragments starve the most massive one (Prole et al. 2022)", [yr("P22"), (F, "one", "a single fragment")]),
         ("Hirano et al. (2014) find that accretion rates differ strongly", [yr("H14")]),
-        ("(Greif et al. 2011; Hirano et al. 2017), while typical streaming leaves characteristic stellar masses unchanged (Stacy, Bromm & Loeb 2011)",
-         [yr("G11"), yr("H17"), yr("SBL11")]),
-        ("[Hirano et al. (2017)](https://doi.org/10.1126/science.aai9119) find a host halo \"about 100 times as heavy\" as in earlier simulations and a star that \"acquires 34,000 solar masses\", against 227 M☉",
-         [yr("H17"), Q("100", "H17", "halo_factor"), Q("34,000", "H17", "final_msun"), Q("227", "H17", "no_stream_msun")]),
+        ("raises the halo mass needed for cooling (Greif et al. 2011), while Stacy, Bromm & Loeb (2011) expect",
+         [yr("G11"), yr("SBL11")]),
+        ("[Hirano et al. (2017)](https://doi.org/10.1126/science.aai9119) find a host halo \"about 100 times as heavy\" as in earlier simulations and a star that \"acquires 34,000 solar masses\". That is one case",
+         [yr("H17"), Q("100", "H17", "halo_factor"), Q("34,000", "H17", "final_msun"), (F, "one", "a single case")]),
         ("Omukai & Nishi estimate the rate onto the core as 3.7 × 10⁻² M☉/yr scaled by the core mass in solar masses to the power −0.37",
          [Q("3.7 × 10⁻²", "ON98", "rate_coeff"), Q("−0.37", "ON98", "rate_exp")]),
         ("carried to 100 M☉, which the paper does not do, that estimate takes about 1.1 × 10⁴ years from zero mass, a mean of about 9 × 10⁻³ M☉/yr; M20's slowest mean is about 10 times that and its fastest about 1,100 times",
@@ -811,13 +815,13 @@ def registry(s):
     ]
     for k, src in PR.items():
         if "ref" in src:
-            page = fact(k, "page")  # a letter page such as L1 holds no numeral to check
+            page = fact(k, "page")  # a letter page such as L1 is checked by the claims below
             E.append((f"- {src['ref']} ([doi]",
                       [yr(k), Q(str(fact(k, "volume")), k, "volume")]
                       + ([Q(str(page), k, "page")] if isinstance(page, int) else [])))
     survey_text = s["survey_text"]
     quotes = [q["text"] for src in PR.values() for q in src["quotes"]]
-    section = s["draft_text"].split("## Comparison with published work", 1)[-1].split("\n## ", 1)[0]
+    section = s["draft_text"].split("## Comparison with published work", 1)[-1].split("\n## Limitations", 1)[0]
     claims += [
         ("every quote marked as from the survey appears in it verbatim",
          all(q["text"] in survey_text for src in PR.values() for q in src["quotes"] if q["where"] == s["PR"]["survey"])),
@@ -842,6 +846,14 @@ def registry(s):
              for src in PR.values() if "ref" in src)
          and set(re.findall(r"https://doi\.org/([^)]+)\)", section)) == {src["doi"] for src in PR.values() if "ref" in src}
          and set(re.findall(r"https://arxiv\.org/abs/([^)]+)\)", section)) == {src["arxiv"] for src in PR.values() if "ref" in src}),
+        ("every page that is not a number is a letter page that ends its reference",
+         all(isinstance(src["facts"]["page"]["value"], int)
+             or (re.fullmatch(r"[A-Z]\d+", src["facts"]["page"]["value"])
+                 and src["ref"].endswith(", " + src["facts"]["page"]["value"]))
+             for src in PR.values() if "ref" in src)),
+        ("Greif et al. (2012) is quoted for about half the secondary protostars and one survivor in three",
+         "about half of the secondary protostars" in PR["G12"]["quotes"][0]["text"]
+         and "only every third protostar survives" in PR["G12"]["quotes"][1]["text"]),
         ("every passage quoted in the comparison is in a recorded quote",
          all(any(q.rstrip(".") in rq for rq in quotes) for q in re.findall(r"\"([^\"]+)\"", section))),
         ("1,000 years is shorter than the published growth time it is set against",
@@ -861,7 +873,7 @@ def blank(text, spans):
     return "".join(chars)
 
 
-def tokens(text, problems, known_names):
+def tokens(text, problems, known_names, letter_refs=()):
     """Return the tokens to account for, as (start, end, printed): code spans (each a known run
     or file name), numerals and spelled counts. Link targets, dates, commit hashes, identifiers
     and the group phrase "one at a time" are blanked, each checked first."""
@@ -886,6 +898,8 @@ def tokens(text, problems, known_names):
             problems.append(f"commit {m.group()} not found in the repository")
         spans.append(m.span())
     spans += [m.span() for m in re.finditer(GROUP_PHRASE, text, re.I)]
+    for ref, page in letter_refs:  # a letter page such as L1 is allowed only where its reference ends
+        spans += [(m.end() - len(page), m.end()) for m in re.finditer(re.escape(ref), text)]
     text = blank(text, spans)
     spans = []
     for m in re.finditer(r"\b(?:[A-Za-z]+-?\d[\w.]*\w|[A-Za-z]+\d|[13]D)\b", text):
@@ -1079,7 +1093,9 @@ def check(text=None):
     for l in lines:
         offsets.append(offsets[-1] + len(l) + 1)
     prose = blank(text, [(offsets[i], offsets[i + 1] - 1) for i in t1_rows])
-    toks = tokens(prose, problems, known)
+    letter_refs = [(src["ref"], src["facts"]["page"]["value"]) for src in s["PR"]["sources"].values()
+                   if "ref" in src and not isinstance(src["facts"]["page"]["value"], int)]
+    toks = tokens(prose, problems, known, letter_refs)
     covered = [False] * len(toks)
 
     counts = dict(source=0, imposed=0, definitional=0, published=0)
