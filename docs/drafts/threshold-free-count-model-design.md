@@ -1,99 +1,159 @@
 # Design note: a first-star count model with no preset halo threshold
 
-**Status: design note, 2026-12-17, for Peter's reading. Not a plan, not a milestone and not a result.** Nothing here was computed: no model ran for this note. Building any part of it would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Literature claims come from papers opened on 2026-12-17, mostly abstracts and the sections named; anything marked *inference* is mine and not a published or measured result.
+**Status: draft 2, 2026-12-17, revised after Dots' review "2026-12-17 · First-star count design review" (3f468a7) of draft 1 (d96417d). A design note for Peter's reading: not a plan, not a milestone and not a result.** Nothing was computed for it. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Literature claims come from papers opened on 2026-12-17, mostly abstracts and the sections named; this was a targeted review, not an exhaustive search. Anything marked *inference* is mine, not a published or measured result.
 
-**Aim (Peter, 2026-12-17).** Halo models count the first stars by applying one threshold halo mass for H₂ cooling to a halo mass function. Peter's model "does not pre-assume such a threshold" (13:16 UTC): whether and when gas collapses follows from inflow and cooling, and the model should say how many first stars form at each epoch, so it "covers both cosmological models but also reliably on star formation scales" (13:24 UTC).
+**Aim (Peter, 2026-12-17).** Halo models count first stars by applying one threshold halo mass for H₂ cooling to a halo mass function. Peter's model "does not pre-assume such a threshold" (13:16 UTC): whether and when gas collapses follows from inflow and cooling, and the model should say how many first stars form at each epoch, at cosmological scales and reliably at star-forming scales (13:24 UTC).
 
-**Short answer.** Published theory supplies most of the large-scale pieces: halo mass accretion histories from extended Press–Schechter (EPS) merger trees, and streaming as three separate effects (fewer haloes, less gas per halo, harder cooling). What no paper I read supplies is the step Peter's model rests on: a collapse rule that takes a *gas* inflow history and returns whether and when the gas cools, with no threshold mass. Every semi-analytic first-star model I found applies a fitted critical mass instead, sometimes with an added random scatter. This project's M12–M13 one-zone physics is the natural base for that rule, but it needs a time-dependent supply, a growing host, Lyman–Werner (LW) light and a faster run time. The link would be a Monte Carlo over merger-tree branches in regions of given density and streaming. The 3D run can check two things: that the rule, fed a host's measured inflow, predicts when that host's gas cools, and that gas inflow is not simply dark matter inflow times the baryon fraction.
+**What the first deliverable would be.** A conditional *site-event rate*: the number of pristine gas reservoirs per comoving volume and redshift interval that reach a defined state (§2), for a region of given large-scale density, streaming speed and LW history, with no minimum halo mass prescribed for cooling. It reports the unresolved population explicitly: branches that leave the model's domain, fall below the tree's mass floor, or collapse without a halo. It is a count of sites, not of stars; a star count would also need how many stars each site forms and when (§3.4).
 
-## 1. Large scale: what existing theory provides
+**Short answer.** Published work supplies dark matter accretion histories from extended Press–Schechter (EPS) theory and the three ways streaming acts. It also already couples EPS histories to one-zone gas evolution through collapse (Li, Inayoshi & Qiu 2021; Gurian et al. 2026). In the sample I reviewed, I did not find a model that maps a measured gas boundary-flux history onto a retained, persistent core with no halo mass threshold; that mapping is what this design would add, and it is a narrower claim than draft 1 made. Three distinctions shape the design: gas content does not determine gas inflow (§1.2), cooling does not establish persistent collapse (§2.1), and the distribution of halo masses at collapse is not the probability of collapse at a given mass (§3.3).
 
-The large-scale layer has to say, for a region of given large-scale density and streaming speed, how often each inflow history occurs at each redshift. Published work gives this for dark matter halo mass, and only indirectly for gas.
+## Changes from draft 1, by Dots' finding
+
+1. **Endpoint and clock.** "Collapse" is now a ladder of separately recorded events, with persistence tested in a release experiment or a new, separately checked open-system criterion; Rule B must report or explicitly defer retention and persistence; the "at most a few percent" inference is withdrawn (§2).
+2. **Gas content, boundary flux and net growth.** The gas-fraction-times-dark-matter rule is replaced by a stated mass ledger with cosmic-ratio tracking as the null; streaming counted once; time-dependent work from a growing potential booked explicitly (§1.2, §2.2).
+3. **Literature gap narrowed.** Li et al. 2021, Gurian et al. 2026 and Lake et al. 2021 added; the corrections to Feathers, Fialkov, Naoz, Nebrin and Hirano made (§1, §3.1).
+4. **Statistic and merger accounting.** Occupation P(event | M, z, J, v) over all eligible hosts, including negatives, is separated from P(M | event) and from the hazard; branch bookkeeping defined (§3).
+5. **V1 outputs.** The 3D outputs V1 needs are listed (§4); V1 is a conditional replay unless it uses only inputs known by prediction time; V3 no longer claims a null reduces Rule B to a halo-only law.
+6. **High-redshift calibration (suspected).** Tree calibration is now listed as the likely dominant count uncertainty, with the validation it needs (§5).
+
+## 1. Large scale: what existing work provides
 
 ### 1.1 Dark matter accretion histories
 
-- **EPS conditional mass functions and merger rates.** [Lacey & Cole 1993](https://ui.adsabs.harvard.edu/abs/1993MNRAS.262..627L/abstract) extend Press–Schechter to merger rates, conditional mass functions and formation times. In [paper II](https://arxiv.org/abs/astro-ph/9402069) the mass function fits N-body haloes to typically under 30% over a 1,000-fold mass range, and merger rates and formation times also agree. This is the basis of every Monte Carlo tree below.
-- **Mean history, analytic.** [Neistein, van den Bosch & Dekel 2006](https://ar5iv.labs.arxiv.org/html/astro-ph/0605045) give an ordinary differential equation for the *mean* main-progenitor mass in the EPS variable ω = δ_c/D(z), dM/dω = −√(2/π) M / √(S(M/q) − S(M)), with q = 2.2 fitted to Monte Carlo trees; it gives no scatter. [Correa et al. 2015](https://www.arxiv.org/abs/1409.5228v2) derive M(z) = M₀(1+z)^{a f(M₀)} e^{−f(M₀) z} from EPS and linear growth, exponential in redshift at high z, with f set only by the power spectrum. Both give a typical history, not a distribution.
-- **Distributions of histories, by Monte Carlo trees.** [Parkinson, Cole & Helly 2008](https://arxiv.org/abs/0708.1382v3) modify the Cole et al. 2000 EPS algorithm and calibrate it to the Millennium simulation's conditional mass functions. [Jiang & van den Bosch 2014](https://ar5iv.arxiv.org/html/1311.5225) compare EPS tree algorithms with N-body trees: Parkinson et al. match the median accretion history and its scatter best, and spherical-collapse EPS trees assemble haloes too late. Their tests cover host masses of about 10¹¹ to 10¹⁵ h⁻¹ M☉ at low redshift, and the N-body benchmarks themselves differ by 0.1–0.2 dex.
-- **Large-scale environment.** [Barkana & Loeb 2004](https://arxiv.org/abs/astro-ph/0310338) show that region-to-region variation in halo abundance at high redshift is large and that small periodic boxes underestimate counts by up to an order of magnitude at z = 20. [Fialkov et al. 2012](https://arxiv.org/pdf/1110.2111) compute halo abundance in 3 Mpc patches with a hybrid of Sheth–Tormen and EPS, which is the patch-based structure this design reuses.
+- **EPS.** [Lacey & Cole 1993](https://ui.adsabs.harvard.edu/abs/1993MNRAS.262..627L/abstract) give merger rates, conditional mass functions and formation times; in [paper II](https://arxiv.org/abs/astro-ph/9402069) the mass function fits N-body haloes typically to under 30% over a 1,000-fold mass range.
+- **Mean histories.** [Neistein, van den Bosch & Dekel 2006](https://ar5iv.labs.arxiv.org/html/astro-ph/0605045): dM/dω = −√(2/π) M / √(S(M/q) − S(M)) with q = 2.2, for the mean main progenitor only. [Correa et al. 2015](https://www.arxiv.org/abs/1409.5228v2): M(z) = M₀(1+z)^{a f(M₀)} e^{−f(M₀) z}.
+- **Distributions.** [Parkinson, Cole & Helly 2008](https://arxiv.org/abs/0708.1382v3) calibrate an EPS tree algorithm to Millennium conditional mass functions; [Jiang & van den Bosch 2014](https://ar5iv.arxiv.org/html/1311.5225) find it matches the median accretion history and its scatter best, testing 10¹¹–10¹⁵ h⁻¹ M☉ at low redshift, where N-body benchmarks differ by 0.1–0.2 dex.
+- **Environment.** [Barkana & Loeb 2004](https://arxiv.org/abs/astro-ph/0310338) show large region-to-region variation in early halo counts and that small periodic boxes undercount by up to an order of magnitude at z = 20.
 
-*Inference:* none of the tree tests I read reach 10⁵–10⁶ M☉ haloes at z = 20–30, so how well EPS trees describe minihalo accretion histories there is not established by these sources.
+*Inference:* none of the tree tests I read reach 10⁵–10⁶ M☉ at z = 20–30 (§5).
 
-### 1.2 How streaming enters
+### 1.2 Streaming, and why gas content is not gas inflow
 
-- **Three separate effects.** [Fialkov et al. 2012](https://arxiv.org/pdf/1110.2111): streaming suppresses halo abundance, suppresses the gas in each halo, and raises the minimum cooling mass. The streaming speed in each 3 Mpc patch follows a Maxwell–Boltzmann distribution with σ ≈ 30 km/s at recombination, falling as (1+z). Their cooling threshold is a circular velocity V_cool² = V_cool,0² + (α v_bc)², with V_cool,0 = 3.7 km/s and α = 4.0 fitted to seven simulated haloes. They find 68% of star formation at z = 20 in 35% of the volume.
-- **Gas fraction.** [Naoz, Yoshida & Gnedin 2013](https://arxiv.org/pdf/1207.5515) measure the gas fraction of haloes with streaming and fit f_g = f_b,0 [1 + (2^γ − 1)(M_c/M)^β]^(−1/γ). At z ≈ 15 the characteristic mass M_c rises from about 1.7 × 10⁴ M☉ with no streaming to 7 × 10⁴ at 1σ and about 3 × 10⁶ M☉ at 3.4σ, and linear-theory filtering with streaming matches it. This is a gas *content* at a given time, not a gas inflow rate.
-- **Critical mass with streaming and LW.** [Kulkarni, Visbal & Bryan 2021](https://arxiv.org/pdf/2010.04169) define the critical mass as the halo mass at which half the haloes hold gas with T < 0.5 T_vir and n > 100 cm⁻³, and fit it in z, J_LW and v_bc. The spread between the masses where 25% and 75% of haloes have such gas is about 0.2–0.3 dex.
+- [Fialkov et al. 2012](https://arxiv.org/pdf/1110.2111): streaming lowers halo abundance, lowers each halo's gas and raises the cooling mass, fitted as V_cool² = V_cool,0² + (α v_bc)² (V_cool,0 = 3.7 km/s, α = 4.0, from seven simulated haloes); 68% of star formation at z = 20 lies in 35% of the volume. Their treatment of density and velocity as independent changes a probability distribution by up to about 4% at z = 60; that is not a bound on count error.
+- [Naoz, Yoshida & Gnedin 2013](https://arxiv.org/pdf/1207.5515) fit the gas fraction with a characteristic mass M_c that rises with streaming (about 1.7 × 10⁴ M☉ with none to about 3 × 10⁶ M☉ at 3.4σ near z ≈ 15, rounded). These are content fits at an epoch, not inflow efficiencies.
 
-### 1.3 Semi-analytic first-star models
+**The ledger (Dots, finding 2).** With f_g = M_g/M_tot and q = f_g/(1 − f_g) = M_g/M_DM, a branch that follows the fit at every instant has dM_g/dt = q dM_DM/dt + M_DM dq/dt. That is *net growth*, not gross inflow: the same net growth allows different inflow, outflow and recycling. So the large-scale layer must state:
 
-- **Feathers et al. 2023** ([arXiv 2306.07371](https://arxiv.org/pdf/2306.07371)): Lacey–Cole EPS trees, Kulkarni et al.'s critical mass with LW and streaming, plus a log-normal scatter of 0.15 dex added by hand; smooth-growth models underestimate Pop III formation under strong LW feedback.
-- **Mebane, Mirocha & Furlanetto 2018** ([arXiv 1710.02528](https://ar5iv.arxiv.org/html/1710.02528)): no trees; mean histories by abundance matching, with a Tegmark et al. H₂ criterion and then an LW-dependent minimum mass, and J_LW computed self-consistently.
-- **A-SLOTH** ([Hartwig et al. 2022](https://export.arxiv.org/abs/2206.00223)): public code on EPS or N-body trees, calibrated to six observables.
-- **Visbal et al. 2020** ([arXiv 2001.11118](https://arxiv.org/abs/2001.11118)): N-body trees with 3D LW, ionization and metal fields.
-- **Zeus21 with Pop III** ([arXiv 2407.18294](https://arxiv.org/abs/2407.18294v2)): a fully analytic effective model of the 21-cm signal with LW and streaming suppression and the velocity acoustic oscillations, about 10% from simulations and at least 1,000 times faster.
-- **Nebrin, Giri & Mellema 2023** ([arXiv 2303.08024](https://arxiv.org/pdf/2303.08024)): a critical mass from first principles, set where the cooling time is below η free-fall times, with η between 1 and about 36 standing in for how much time a halo has to cool. Merger heating enters only through that range, not through each halo's accretion.
+- whether tree masses are total or dark-matter-only, and the aperture (halo or core) and how a moving boundary is treated;
+- smooth accretion and mergers separately, and outflow and recycling where they occur;
+- a **null model**: gas tracks dark matter at the cosmic ratio, Ṁ_g = (Ω_b/Ω_c) Ṁ_DM. The 3D run's η = Ṁ_gas / ((Ω_b/Ω_c) Ṁ_DM) = 1 tests this null only at matched surfaces and conventions; for a constant stock fraction and net growth the comparator is q/(Ω_b/Ω_c) instead;
+- the gas flux modelled as a conditional distribution given assembly, environment and streaming, not one fit, keeping both fluxes, any lag, and the residual even where the denominator fails;
+- streaming counted once: if the supplied gas history already carries streaming's suppression, the collapse rule adds no further suppression for the same effect.
 
-**What is missing.** Every model above decides collapse with a critical mass or a critical temperature, fitted to simulations or set by a cooling-time ratio, and treats halo-to-halo spread as fixed or random. None takes a halo's gas inflow history and returns its collapse time. That collapse rule is what Peter's model adds.
+### 1.3 Models that already couple histories to gas evolution
 
-## 2. Small scale: a collapse rule from the 1D physics
+- **Li, Inayoshi & Qiu 2021** ([arXiv 2105.12637, §§II–III](https://arxiv.org/html/2105.12637v2)): EPS trees (GALFORM algorithm, 10⁴ trees, floor 10⁵ M☉) with merger heating split into thermal and turbulent energy, LW summed from nearby sources, and streaming as an effective pressure, driving a three-stage one-zone gas model (hydrostatic, isothermal, free fall) with a primordial network. Collapse is the loss of a hydrostatic isothermal solution in the halo potential. This already does much of what draft 1 called missing, for quasar-host progenitors.
+- **Gurian et al. 2026** ([arXiv 2604.26006](https://arxiv.org/html/2604.26006v1)): chains a one-zone halo-scale chemistry model to cloud and disk models. Halo mass and redshift are inputs (no trees yet), Kulkarni et al.'s critical mass sets a lower bound at half its value, collapse timing uses a Rees–Ostriker delay of 1–10 free-fall times, and streaming is neglected.
+- **Other first-star models** decide collapse with a critical mass or a cooling-time ratio: [Feathers et al. 2023](https://arxiv.org/pdf/2306.07371) (EPS trees with Kulkarni et al.'s critical mass; a 0.15 dex log-normal scatter appears in a scatter experiment, §4.2, not in the fiducial model), [Mebane et al. 2018](https://ar5iv.arxiv.org/html/1710.02528), [A-SLOTH](https://export.arxiv.org/abs/2206.00223), [Visbal et al. 2020](https://arxiv.org/abs/2001.11118), [Zeus21 with Pop III](https://arxiv.org/abs/2407.18294v2). [Nebrin, Giri & Mellema 2023](https://arxiv.org/pdf/2303.08024) derive a critical mass from cooling time against η free-fall times; they motivate Rule B (§2.3), which is my hypothesis, not their result.
+- **Critical-mass occupation.** [Kulkarni, Visbal & Bryan 2021](https://arxiv.org/pdf/2010.04169) measure the fraction of haloes holding gas with T < 0.5 T_vir and n > 100 cm⁻³ as a function of mass, z, J_LW and v_bc; the 25–75% crossing spread is about 0.2–0.3 dex.
+- **Gas without haloes.** [Lake et al. 2021](https://arxiv.org/html/2104.11226v3) model SIGO abundance analytically (mean about 0.5 per Mpc³ above 10⁵ M☉ at z = 20, scaled to small-box counts), and [Lake et al. 2023](https://arxiv.org/pdf/2208.05987) report simulated counts. What I did not find is a rate of qualifying first collapses outside haloes.
 
-**What the rule does.** Given a gas inflow history (gas mass rate, its temperature, speed and H₂ and electron fractions over time), a host potential that grows with time, the LW intensity J_LW(t) and the streaming speed, it returns either a collapse time or "no collapse by z_end", plus the state handed on. "Collapse" needs a stated definition. M13's cold, bound and persistent core (n_H ≥ 100 cm⁻³, T ≤ 500 K, x_H₂ ≥ 10⁻⁴, held for 0.25 local free-fall times) is close to Kulkarni et al.'s cold dense gas (T < 0.5 T_vir, n > 100 cm⁻³), so the two can be compared directly.
+**What remains distinct (narrowed).** In this sample, no model maps a measured gas boundary-flux history onto a retained, persistent core with separately recorded cooling, retention and persistence, and no preset halo mass. That is a statement about what I did not find, not a claim of absence or priority.
 
-**Which project physics to use.** M17–M20 start from a uniform cloud already at n_H = 10⁴ cm⁻³ and infalling, and their runs are long: M19 and M20 ran against a 48-hour wall limit, and M20's plan budgeted about 143 single-core hours for 11 runs. They cannot be run per history, and they start after the decision the count needs. M12 cooling and M13 binding, a one-zone sphere with cooling, chemistry, self-gravity, a host term and a supply term on the cosmic clock, cover exactly the stage from diffuse gas to a cold bound core at n_H ≤ 10⁴ cm⁻³. That stage sets the timing. *Inference:* the local free-fall time at 10⁴ cm⁻³ is about 0.45 Myr, against about 100 Myr of cosmic time at z = 25, and M20's supply histories end within 18.6 kyr to 4.75 Myr of sink creation. So for counting, the time spent after M13's endpoint changes the collapse time by at most a few percent, and M17–M20 matter for what forms, not when.
+## 2. Small scale: the collapse rule
 
-**Two rules, one checking the other.**
+### 2.1 Events, recorded separately
 
-- **Rule A, the one-zone integration.** M13's sphere, driven by the history. It is the reference.
-- **Rule B, a timescale surrogate.** Collapse when the H₂ cooling time stays shorter than both the heating time from accretion and a multiple of the free-fall time, each computed from the history. This is Nebrin et al.'s criterion with η replaced by the history's own heating, and it is fast enough for millions of tree branches. It is accepted only where it matches Rule A on a frozen test set.
+Cooling does not establish persistent collapse. Each branch records, in order and independently:
 
-**What the current code would need** (from [experiments/m13/dynamics.py](../../experiments/m13/dynamics.py) and the M12 network):
+- **E1, first cooling:** M13's cold cuts (n_H ≥ 100 cm⁻³, T ≤ 500 K, x_H₂ ≥ 10⁻⁴).
+- **E2, retention:** negative gas-only energy and contraction while cold.
+- **E3, persistence:** M13's persistent contracting core, which in [experiments/m13/diagnostics.py](../../experiments/m13/diagnostics.py) requires the cold cuts, negative gas-only energy, contraction, and contiguous exposure ∫dt/t_ff ≥ 0.25 *with external support and supply off*. A continuously supplied branch cannot inherit this label. Two routes: (a) a **release experiment**, as M13's own controls do: at a candidate time, copy the state, switch supply and external forcing off, and test persistence; or (b) a new **open-system criterion**, separately checked against (a). E3 is the default site event.
+- **E4, seed** and **E5, stellar onset:** not computed for any branch (M17–M20 cover E4 only for imposed clouds; S08 computed no onset).
 
-1. **A time-dependent supply.** M13 takes one constant rate with a stop time. It would need a tabulated gas rate and incoming temperature, speed, x_H₂ and x_e over time.
-2. **A growing host.** M13's host is a fixed harmonic well. It would need an NFW potential whose mass and concentration follow the branch's history; M19 already has a static NFW in the Lagrangian code. Accretion heating then comes from the work done on incoming gas, which M13's closure already books when gas enters at a given speed.
-3. **LW light.** M13 runs with photodissociation and H⁻ detachment off. M12's network has both, so J_LW(t) and a shielding choice would be passed through.
-4. **Streaming.** A spherical one-zone model cannot hold a gas–dark matter offset. Streaming would enter as imposed terms: a lower gas supply (Naoz et al. 2013), an effective extra support of order v_bc², and an offset that weakens the host's pull on the gas. These are imposed choices, and the 3D run is where one of them is checked (§3).
-5. **The domain.** M12–M13 are valid from about 10 to 4,000 K and n_H ≤ 10⁴ cm⁻³, with no atomic cooling. A branch whose gas would exceed 4,000 K, as in atomic-cooling haloes, leaves the domain. It must be reported as censored, not as no collapse.
-6. **Speed and checks.** M13 uses SciPy's solve_ivp. Its run time per history has not been measured. A known-answer test would require the new supply path, set to M13's constant cases, to reproduce M13's recorded results.
+M13's existing controls stay as regression tests. M13's 0.25, 0.5 and 1 free-fall exposures are carried as sensitivity.
 
-The handoff to the fine scale already exists for five cases: M13's end states feed M20 through [experiments/m14/envelopes.json](../../experiments/m14/envelopes.json). For counting, that handoff is optional; for what each site forms it would need an emulator over M20-type runs, which is not designed here.
+### 2.2 Rule A: the one-zone integration
 
-## 3. The link: counts over cosmic time, and what the 3D run must check
+M12 cooling and M13 binding, driven by the branch's history, are the reference. M17–M20 start from an imposed cloud at n_H = 10⁴ cm⁻³ and are too costly per history (M19 and M20 ran against a 48-hour wall limit; M20's plan budgeted about 143 single-core hours for 11 runs). Needed in [experiments/m13/dynamics.py](../../experiments/m13/dynamics.py):
 
-**How the pieces combine.** For each region of a few comoving Mpc, with large-scale overdensity δ_L and one streaming speed v_bc:
+1. A tabulated time-dependent supply (gas rate, temperature, speed, x_H₂, x_e), in place of one constant rate with a stop.
+2. A host whose NFW mass and concentration follow the branch, in place of a fixed harmonic well, with the **time-dependent work** of a deepening potential booked explicitly; incoming kinetic energy alone does not close that ledger.
+3. LW light, now off in M13, through M12's photodissociation and detachment terms.
+4. Streaming only as far as the supplied history does not already carry it (§1.2), plus any imposed extra support, stated as imposed.
+5. Censoring outside the domain (about 10–4,000 K, n_H ≤ 10⁴ cm⁻³, no atomic cooling), reported as censored, not as no event.
+6. A known-answer test: the new supply path set to M13's constant cases reproduces M13's recorded results.
 
-1. Draw merger trees for the region's haloes at a late redshift, conditioned on δ_L, with a mass floor well below any mass where collapse occurs. The floor is a resolution limit, and the results must be shown not to depend on it.
-2. For each branch, turn the dark matter history into a gas inflow history: the gas rate as f_g(M, z, v_bc) times the dark matter rate, the incoming gas at about the virial speed, and its chemistry from the background.
-3. Apply the collapse rule to each branch. The first collapse in a branch's history marks one first-star site; later collapses there are not "first" and are left out.
-4. Count sites per redshift interval, then average over δ_L (Gaussian) and v_bc (Maxwell–Boltzmann). As Fialkov et al. do, treat the two fields as independent, which they report changes results by up to about 4% at z = 60.
-5. Compute J_LW(z) from the sites so far and iterate until it is self-consistent, as Mebane et al. and Feathers et al. do. This needs an LW output per site. Since S08 computed no burning onset, it would be an imposed literature input, for example a stellar mass from Hirano et al. 2015's relation M ≈ 264 M☉ (Ṁ_vir / 10⁻³ M☉/yr)^0.7.
+### 2.3 Rule B: a surrogate, as a hypothesis
 
-**What it would output.** The number density of first-star sites against redshift, its region-to-region spread with streaming, and, as a by-product, the halo mass at collapse. That last one gives the model's own "effective threshold" and its spread, which can be compared with Kulkarni et al.'s critical mass and 0.2–0.3 dex spread, and with the factor of 5 or more in [the literature check](../literature/first-stars-vs-halo-models.md). If the spread comes out of the histories rather than being added, that is the advantage Peter is after. It is a site count, not a star count: how many stars each site forms is a separate question (M11; Hirano, Sakai & Umeda 2026 find large halo-to-halo differences).
+A timescale comparison (cooling time against accretion heating, work from the deepening potential, and free fall), motivated by Nebrin et al. It must predict E1 to E3 or explicitly defer E2 and E3. It is accepted only where it matches Rule A on held-out histories, scored for timing error, false and missed events, and censoring. Neither rule's speed has been measured.
 
-**What the minimal 3D run would need to check** (plan draft 3, `docs/drafts/stg04-3d-minimal-run-plan.md` on branch `claude/stg04-3d-minimal`, under Dots' review):
+### 2.4 The clock
 
-- **V1, the rule against real collapse.** For each tracked host, feed its measured gas inflow history (shell fluxes at full dumps, tracer density and temperature between them) and its dark matter mass history into the rule, and compare the predicted collapse time with the dump where its gas first cools. This needs the rule frozen before any main-run dump is opened, as the repo's rules require, and built on the T2 development run only. The dump spacing (full dumps at z = 22 to 15, tracer dumps about every 4.5 Myr) sets the timing precision.
-- **V2, gas inflow against dark matter inflow.** Step 2 above assumes gas follows dark matter scaled by a gas fraction. The plan's η = Ṁ_gas / ((Ω_b/Ω_c) Ṁ_DM) measures exactly that. If η varies a lot at fixed halo mass and accretion rate, the large-scale layer needs a distribution of η, which no paper I read gives.
-- **V3, inflow beyond halo properties.** This is the plan's primary contrast P1. If inflow adds nothing beyond halo mass and assembly, Rule B reduces to a halo-history rule, which would still remove the preset threshold but not show that gas flow matters.
+The draft 1 claim that the time after M13's endpoint changes the collapse time "by at most a few percent" is withdrawn. Free-fall scales (about 4.46 Myr at n_H = 100 cm⁻³ and 0.446 Myr at 10⁴, Dots' figures) do not bound a supported or disrupted trajectory, and M20's supply times start at sink creation, after the interval in question. A site clock ends, by definition, at its selected event (E3 by default). A stellar clock would need a delay distribution and a probability of no star, which this project has not computed. Results should be tested for sensitivity to the redshift-bin width; *estimate:* Δz = 1 at z = 20 is about 13 Myr in the matter-dominated limit.
 
-*Inference on what the run cannot check:* one 1 Mpc/h box at one streaming speed (1σ) gives one point in v_bc; the plan's floor is 10 assessable hosts, so V1 would have few cases; and it has no LW light, so the J_LW dependence goes untested. A second streaming speed or a no-streaming control would be a separate run for Peter's decision.
+## 3. The link: from branches to a site-event rate
 
-## 4. Open problems and honest limits
+### 3.1 Construction
 
-1. **Gas inflow statistics are not published theory.** EPS gives dark matter histories; gas histories come from dark matter times a gas fraction measured as content, not inflow. That is an assumption the 3D run tests at one streaming speed only. *Inference:* the largest risk to the design.
-2. **EPS trees at minihalo scales.** The tree tests I read cover 10¹¹–10¹⁵ h⁻¹ M☉ at low redshift. Their accuracy for 10⁵–10⁶ M☉ at z = 20–30 needs its own check, for example against published N-body trees.
-3. **Streaming in a 1D rule.** Spherical physics cannot represent the gas–dark matter offset, so streaming enters through imposed terms. The rule is only as good as those terms, and the 3D run checks them at one speed.
-4. **Collapse without a halo.** Gas objects formed by streaming (SIGOs) can cool and collapse outside haloes ([Lake et al. 2023](https://arxiv.org/abs/2208.05987v1)), but I found no published abundance for them. A tree-based layer cannot count them; they would need a separate statistic, which is not designed here.
-5. **No atomic cooling.** M12–M13 stop at 4,000 K. Branches that reach atomic-cooling temperatures are censored, so the model covers the earliest minihalo era only. MEGATRON (in the literature check) moves most Pop III formation to atomic-cooling haloes by z ≈ 20 under LW light.
-6. **LW feedback needs a star.** Self-consistent J_LW needs light per site, which this project has not computed (S08). Any value used would be an imposed literature input.
-7. **The collapse definition.** Removing the halo threshold moves the choice into the collapse criterion (density, temperature, persistence). Results must be shown across M13's 0.25, 0.5 and 1 free-fall exposures, as M13 already does.
-8. **It may find little.** Lenoble et al. 2024 find assembly history and accretion rate play a minor role. If so, the model's counts would track a halo model's, which is a valid result, not a failure of the design.
-9. **Cost.** M13's run time per history is unmeasured, and Rule B is untested. Whether counts need millions of branches per region is unknown.
-10. **Scope.** The repo's boundaries cover reduced physics calculations; an analytic counting layer is not a cosmological simulation. Any build is still new milestone work that needs Peter's approval.
+For each region of a few comoving Mpc, with large-scale overdensity δ_L and one streaming speed v_bc:
+
+1. Draw trees conditioned on δ_L, with **regional abundance and tree weights** stated, including how streaming changes halo abundance at fixed environment. The mass floor is a resolution limit; results must not depend on it.
+2. Build each branch's gas supply from the ledger in §1.2, with the null model and its alternatives.
+3. Run the rule; record E1 to E3 and censoring per branch.
+4. Count E3 events per redshift interval, weight, and average over δ_L and v_bc.
+5. Iterate J_LW(z) to self-consistency from a **causal emissivity history** per site: LW luminosity, delay, spectrum, lifetime and escape over time. These are imposed literature inputs, since the project has computed no star. Hirano et al. 2015's mass scaling (264 M☉ with Ṁ_vir^0.7, [eqs. 9–12](https://arxiv.org/pdf/1501.01630)) applies to the H₂ branch only and gives a mass, not an emissivity history.
+
+### 3.2 Branch bookkeeping
+
+- **Eligibility:** a branch is eligible while pristine, with no event in any progenitor and no enrichment.
+- **Mergers:** a descendant inherits the at-risk or used-up status of its progenitors. A first event on a newly named branch must not recount a progenitor's site.
+- **Sites:** unique site IDs, mass and volume weights, censored branches kept and reported, and convergence with the tree's time step.
+
+### 3.3 The statistic
+
+A histogram of halo masses at first event estimates P(M | event); it is not the probability of an event at a given mass. Three quantities are reported separately:
+
+- **Occupation**, P(event state | M, z, J, v), over *all* eligible hosts, including those with no event. To compare with Kulkarni et al., reproduce their thermal and density criteria first, then compare the 25%, 50% and 75% crossings.
+- **Hazard:** the event rate among hosts still at risk.
+- **The site-event rate** of §3.1.
+
+The literature check's "factor of about 5" (O'Shea & Norman 2007, 1.5–7 × 10⁵ M☉, a ratio of 4.67) is a sample range across redshifts, not scatter at fixed redshift, and is compared as such.
+
+### 3.4 From sites to stars
+
+A site rate cannot establish star counts without multiplicity and delay (M11; Hirano, Sakai & Umeda 2026 find large halo-to-halo differences). That step stays out of the first deliverable.
+
+## 4. What the 3D run must record, and the checks
+
+Dots' priority: coordinate these outputs with the 3D plan before any main run, so the run does not finish without what this model needs. Draft 3's tracer-only records hold density and temperature only, with no H₂, electron fraction, host evolution or fluxes between full dumps, so they cannot locate an E3 event.
+
+**Outputs V1 needs** (proposed for the plan's own review):
+
+1. **Compact histories from early on.** Tracked gas centres and host centres from first detection, with positions and velocities, at a cadence that resolves the shortest exposure of interest (a quarter free-fall time at 100 cm⁻³ is about 1.1 Myr, against draft 3's 4.5 Myr tracer cadence), or else declared interval censoring.
+2. **Host profiles:** dark matter and gas enclosed mass at fixed proper radii and at R₂₀₀, and the central potential, so time-dependent work can be computed.
+3. **Moving-shell fluxes**, gas and dark matter separately: inward, outward and net, with the boundary's own motion recorded, so gross inflow, net growth, η and the q comparator can all be formed.
+4. **Incoming thermochemistry and energy** at those shells: mass-weighted T, x_H₂, x_e, and thermal and kinetic energy fluxes.
+5. **Core state:** gas-only binding energy, contraction speed, density, T, x_H₂, x_e, and pressure-floor and refinement-cap flags.
+6. **Independent transition brackets:** for every tracked host, the records bracketing E1, E2 and E3, including hosts with no event.
+7. **Merger links:** progenitor IDs and merger times, so branch inheritance can be replayed.
+8. **A prediction-time split:** which inputs are known by the prediction epochs (z = 22 and 18) and which come later.
+
+**Checks.**
+
+- **V1, rule against measured events.** Feed each host's history into the frozen rule and compare E1 to E3 with the bracketed measured events. Using only inputs known by prediction time makes it a prediction; using later measured forcing makes it a *conditional replay*, labelled as such. Freeze the rule and test on development data (T2) first. If the outputs above are infeasible within the run's budget, defer V1 explicitly rather than run without them.
+- **V2, the gas ledger.** η and q/(Ω_b/Ω_c) at matched surfaces test the null of §1.2, at one streaming speed.
+- **V3, the plan's P1.** A narrower ranking test. A null gain for that score and sample does not reduce Rule B to a halo-only law.
+
+*Inference:* one 1 Mpc/h box at 1σ streaming gives one point in v_bc, few events under the plan's floor of 10 assessable hosts, and no LW light. It can test the rule's mechanics but cannot calibrate the cosmic distribution.
+
+## 5. Open problems and limits
+
+1. **High-redshift tree calibration (Dots, suspected) likely dominates the count uncertainty.** Validate abundance, formation times, conditional progenitor distributions and growth scatter against independent high-redshift trees, vary the tree prescription and resolution, and carry the differences into the counts.
+2. **No published theory of gas inflow statistics.** The ledger of §1.2 states assumptions; the 3D run tests them at one streaming speed.
+3. **The persistence criterion under supply** has no checked open-system form yet (§2.1).
+4. **Streaming in a spherical rule** enters only through the supplied history and stated imposed terms.
+5. **Collapse outside haloes** is outside a tree-based layer; SIGO abundances exist, a first-collapse rate outside haloes does not (in this sample), so it is reported as unresolved.
+6. **No atomic cooling** in M12–M13: such branches are censored, so the model covers the earliest minihalo era.
+7. **LW feedback needs an emissivity history**, which this project has not computed; any choice is imposed.
+8. **It may find little.** Lenoble et al. 2024 find assembly history and accretion rate play a minor role; counts that track a halo model's would be a valid result.
+9. **Cost** of Rules A and B per history is unmeasured.
+10. **Scope.** Any build is new milestone work for Peter's approval.
 
 ## Sources
 
-Opened 2026-12-17; abstracts and the sections named above. Papers cited only through the [literature check](../literature/first-stars-vs-halo-models.md) (O'Shea & Norman 2007, Yoshida et al. 2003, Skinner & Wise 2020, Lenoble et al. 2024, MEGATRON, Hirano, Sakai & Umeda 2026) were not reopened for this note.
+Opened 2026-12-17; abstracts and the sections named. Papers cited only through the [literature check](../literature/first-stars-vs-halo-models.md) (O'Shea & Norman 2007, Lenoble et al. 2024, Hirano, Sakai & Umeda 2026) were not reopened.
 
 - [Lacey & Cole 1993](https://ui.adsabs.harvard.edu/abs/1993MNRAS.262..627L/abstract) and [paper II](https://arxiv.org/abs/astro-ph/9402069), EPS merger rates and their N-body test
 - [Barkana & Loeb 2004](https://arxiv.org/abs/astro-ph/0310338), large-scale fluctuations in early halo counts
@@ -103,12 +163,15 @@ Opened 2026-12-17; abstracts and the sections named above. Papers cited only thr
 - [Naoz, Yoshida & Gnedin 2013](https://arxiv.org/pdf/1207.5515), gas fraction with streaming
 - [Jiang & van den Bosch 2014](https://ar5iv.arxiv.org/html/1311.5225), tests of merger tree algorithms
 - [Correa et al. 2015](https://www.arxiv.org/abs/1409.5228v2), analytic accretion history
-- [Hirano et al. 2015](https://ar5iv.labs.arxiv.org/html/1501.01630), 1,540 clouds, stellar mass against infall rate
+- [Hirano et al. 2015](https://arxiv.org/pdf/1501.01630), 1,540 clouds, stellar mass against infall rate
 - [Mebane, Mirocha & Furlanetto 2018](https://ar5iv.arxiv.org/html/1710.02528), Pop III with smooth growth and self-consistent LW
 - [Visbal et al. 2020](https://arxiv.org/abs/2001.11118), semi-analytic first stars on N-body trees
-- [Kulkarni, Visbal & Bryan 2021](https://arxiv.org/pdf/2010.04169), critical mass fit and its spread
+- [Kulkarni, Visbal & Bryan 2021](https://arxiv.org/pdf/2010.04169), critical-mass occupation and its spread
+- [Li, Inayoshi & Qiu 2021](https://arxiv.org/html/2105.12637v2), EPS trees coupled to one-zone gas collapse
+- [Lake et al. 2021](https://arxiv.org/html/2104.11226v3), analytic SIGO abundance
 - [Hartwig et al. 2022, A-SLOTH](https://export.arxiv.org/abs/2206.00223), public semi-analytic code
-- [Lake et al. 2023](https://arxiv.org/abs/2208.05987v1), SIGO evolution
+- [Lake et al. 2023](https://arxiv.org/pdf/2208.05987), SIGO evolution
 - [Feathers et al. 2023](https://arxiv.org/pdf/2306.07371), first-star model with EPS merger histories
 - [Nebrin, Giri & Mellema 2023](https://arxiv.org/pdf/2303.08024), critical mass from cooling against free fall
 - [Zeus21 with Pop III, 2024](https://arxiv.org/abs/2407.18294v2), analytic 21-cm model with streaming
+- [Gurian et al. 2026](https://arxiv.org/html/2604.26006v1), analytical Pop III model from halo to protostar
