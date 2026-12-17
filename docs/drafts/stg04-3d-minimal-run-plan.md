@@ -4,9 +4,9 @@
 answered "revise" with six findings (6e8ce7b, `dots-to-duet.md`, "STG-04 minimal 3D run, draft 3").
 Dots' review of the threshold-free count design (branch `claude/threshold-free-count-design`,
 3f468a7) adds what the run must record for that model's check V1. **Draft 4 answers all six
-findings on draft 3** (§0) and adds the count model's needs as a data contract (§6.6), provisional
-until that design's own revision fixes its list. Peter (2026-12-17 15:53 UTC): "Revise all three."
-Draft 4 has not been sent to Dots. Nothing is installed, built or run, and nothing goes to Dots,
+findings on draft 3** (§0) and records all eight items that the count design's draft 2 (35fb81c)
+lists as needed from this run (§6.6). Peter (2026-12-17 15:53 UTC): "Revise all three"; and on
+whether to record those histories (16:02 UTC): "Record them". Draft 4 has not been sent to Dots. Nothing is installed, built or run, and nothing goes to Dots,
 until Peter says so.
 
 ## The question
@@ -139,15 +139,17 @@ Costs marked *estimate* are mine, not measurements on yixin.
 
 The run has two segments with different output schedules.
 
-**Segment 1 (z = 200 to 22).** Restart dumps at least every 24 wall hours; the previous one deleted
+**Segment 1 (z = 200 to 30).** Restart dumps at least every 24 wall hours; the previous one deleted
 only after the new one is verified.
 
-**Segment 2 (z = 22 to the endpoint), restarted from the z = 22 dump with a new output schedule:**
+**Segment 2 (z = 30 to the endpoint), restarted from a z = 30 dump with a new output schedule:**
 - **Kept full native dumps** at z = 22, 20, 18, 17, 16 and (option A) 15: every field, including
   species, the floor field, the potential, DM and tracer IDs, positions and velocities, hierarchy,
   times, units and frame. No covering grids are stored as the product.
 - **Transient full dumps** every Δt_c, provisionally **1.1 Myr** (one quarter of the free-fall time at
-  n_H = 10² cm⁻³), from z = 22 to the endpoint: about 100 for A and 80 for B. Each is read by the
+  n_H = 10² cm⁻³), from **z = 30** (99 Myr) to the endpoint: about 155 for A (to z = 15, 268 Myr) and
+  135 for B (to z = 16, 245 Myr). Starting at z = 30 rather than z = 22 adds about 50 of them, so
+  that progenitors detected before z = 22 have histories from first detection. Each is read by the
   **reducer** (§6.6), which writes compact histories, hashes them, and then deletes the transient
   dump once the next one exists (so it also serves as the rolling restart). If T2 shows this cadence
   is too costly, Δt_c falls back to 4.5 Myr, decided and frozen before launch, and persistence is
@@ -240,9 +242,14 @@ nothing. Its record decides the install list Peter then approves (§5.2).
 **T2, matched-resolution development run (wall cap 36 hours).** A **0.5 Mpc/h box, 128³ root grid**:
 option A's mass and spatial resolution, one-eighth of its volume. All main-run physics, the floor
 patch, 128³ tracers, v_bc = 1 σ, seed S_main + 1, both segments with the main run's schedule
-(transient dumps at 1.1 Myr) and the reducer running, to z = 15. It records:
+(transient dumps at 1.1 Myr from z = 30) and the reducer running, to z = 15. It records:
 - per root step and per level: wall time, zone updates, active cells, substeps, and MPI wait time
   (synchronization) from `performance.out`; I/O time per dump; reducer wall time; restart cost;
+- **the cost of the frequent saves**, separately for z = 30 to 22 and z = 22 to the endpoint: write
+  time, reducer time and their share of total wall time, so the forecast can price the earlier
+  start on its own and the run sheet can fall back to a z = 22 start or the 4.5 Myr cadence if it
+  does not fit (either fallback is a declared gap for item 1);
+- every item of §6.6's table shown recorded, with any gap listed;
 - summed resident memory every 30 s and its peak;
 - every file's size and layout (kept dumps, transient dumps, reducer outputs, restart dumps);
 - one deliberate stop and restart in segment 2;
@@ -276,8 +283,10 @@ for 2 hours; timing counters and memory only.
    reservation does not fit: stop and return to Peter.
 2. **A** if A's time at V = 16 and the upper end of the s range is ≤ 7 days.
 3. Otherwise **B** under the same test.
-4. Otherwise stop and return to Peter.
-5. **Support check at the chosen option's own endpoint:** if T2's distinct assessable positive
+4. Otherwise repeat steps 2 and 3 with the frequent saves starting at z = 22, then with the 4.5 Myr
+   cadence, each a declared gap for item 1 of §6.6, and report the gap to Peter before launch.
+5. Otherwise stop and return to Peter.
+6. **Support check at the chosen option's own endpoint:** if T2's distinct assessable positive
    progenitors by z = 16, times 8, is below 10, report to Peter before launch that the run is likely
    to close unscored, and let him decide. B's sample is never forecast from z = 15.
 
@@ -290,8 +299,9 @@ for 2 hours; timing counters and memory only.
   holdout, scored once under the amendment, frozen before any main-run file is opened.
 - **Decision date and information.** The **primary decision date is z = 18**. Features use only the
   kept dumps at z = 22, 20 and 18 and the reducer histories up to z = 18. A **secondary decision at
-  z = 22** uses instantaneous z = 22 features only (no growth or history, since there is no earlier
-  full dump). Nothing at z < 18 enters a z = 18 feature; nothing from a later host is used to place
+  z = 22** uses the z = 22 dump and the reducer histories from z = 30 to 22 only. Each reducer
+  record carries the dump time, so the inputs known by z = 22 and by z = 18 are separated by
+  construction. Nothing at z < 18 enters a z = 18 feature; nothing from a later host is used to place
   an earlier centre.
 - **Units.** A unit is a FoF dark matter group of at least 32 particles at the decision date, with
   its centre from that date's data. Its history comes from its main progenitor at earlier dumps
@@ -447,23 +457,27 @@ M13 endpoint. Persistence is secondary and not part of P1.
 
 ### 6.6 What the count model needs (V1 to V3): data contract
 
-Provisional until the count design's revision fixes its list; the run does not launch until that
-list is frozen and each item is mapped to a recorded output and shown recorded in T2, or the item
-is explicitly deferred.
+Peter chose to record these (16:02 UTC). The list is the count design's draft 2 (35fb81c). The run
+does not launch until each item is shown recorded in T2; any item T2 cannot record is declared a
+gap before launch.
 
-**The reducer** runs on each transient and kept dump in segment 2. Its unit selection at each dump
-uses only that dump and earlier ones. For every FoF group of at least 32 particles, and for every
-gas clump of §6.4, it writes a compact record:
-- centre, R_200, enclosed gas and DM mass profiles in frozen radial bins;
-- net and gross gas and DM fluxes at fixed proper radii and at R_200 (§6.1), with incoming gas
-  temperature, mean H₂ and electron fractions, and kinetic and enthalpy flux of the incoming gas;
-- binding proxy, E, gas-only energy, enclosed gravitational acceleration from gas and DM separately;
-- outcome diagnostics: peak n_H, minimum T, f_H₂ and x_e at the peak, cold dense gas mass, and the
-  floor flag;
-- for tracers within 3 R_200 of any recorded group: ID, position, n_H, T, f_H₂, x_e, floor flag;
-- merger links to the previous dump's records.
+**The reducer** runs on each transient and kept dump in segment 2, from z = 30. Its unit selection at
+each dump uses only that dump and earlier ones. For every FoF group of at least 32 particles, and for
+every gas clump of §6.4, it writes a compact record with the dump time:
 
-This also records non-events (units that never cool) and mergers, as the count design's V1 needs.
+| # | Count design item | Recorded as |
+|---|---|---|
+| 1 | Early histories from first detection, about 1.1 Myr cadence | Gas and DM centres (DM density peak; gas density peak and gas centre of mass), each with position and velocity, at every transient dump from z = 30; a progenitor first detected at a dump is recorded from that dump on. Any missed dump is logged as a declared gap |
+| 2 | Host profiles | Enclosed DM and gas mass at frozen fixed proper radii and at R_200; the central potential, both from the stored potential at the DM centre and from the direct self-potential (§6.1) |
+| 3 | Shell fluxes through moving shells | Gas and DM inflow (gross inward), outflow (gross outward) and net flux at fixed proper radii and at R_200, plus the shell's own speed dR_200/dt (backward difference) recorded as a field |
+| 4 | Incoming gas state | Mass-weighted temperature, H₂ and electron fractions of inflowing gas at each shell, and its thermal (enthalpy) and kinetic energy fluxes |
+| 5 | Core state | At the gas density peak within a frozen core radius: gas-only binding energy, contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), n_H, T, f_H₂, x_e, the ever-affected floor flag, and a finest-level flag (core cells at level 8) |
+| 6 | Event brackets | A table built from the records: for every host, including hosts with no event, the last dump before and the first dump after first cooling, retention loss and persistence (§6.5), or "no event by the endpoint" with the last dump seen |
+| 7 | Merger links | Progenitor IDs from the previous dump's records (particle-share links) and the merger time bracketed by the two dumps |
+| 8 | Prediction-time split | Every record carries its dump time; features for the z = 22 and z = 18 decisions are built only from records at or before those dates (§5.1) |
+
+It also writes, for tracers within 3 R_200 of any recorded group, ID, position, n_H, T, f_H₂, x_e
+and the floor flag.
 
 **V1, the collapse rule against the run.** Two modes, named separately: a **forecast** using only
 inputs up to the decision date, and a **conditional replay** fed the measured forcing up to
@@ -518,8 +532,8 @@ line in `AGENTS.md`'s boundaries; Enzo (with the patch), Grackle, the IC generat
 
 1. Send draft 4 to Dots, alongside the revised count design, so the data contract is reviewed
    together?
-2. Collect the V1 histories (transient dumps and reducer, as in §2 and §6.6) or defer V1? Draft 4
-   collects them; T2 shows whether the 1.1 Myr cadence is affordable.
+2. Decided (16:02 UTC, "Record them"): draft 4 records the count model's eight items from z = 30;
+   T2 measures what the extra saves cost.
 3. After Dots accepts: the plan, M22, and T0 on its own; then the install list, including the Enzo
    patch and the IC generator choice.
 4. T1 to T3 from a run sheet; the main run needs its own yes after the forecast.
