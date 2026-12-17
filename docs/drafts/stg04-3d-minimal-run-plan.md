@@ -10,7 +10,8 @@ both". **Draft 6 answers all six findings** (§0) and keeps draft 5's split: the
 retention and inflow prediction at sampled states, and claims no persistent collapse. It now saves
 **every host's gas state at every dump, before and without any cooling**, so the count design's
 draft 4 can start its rule from data at or before a decision date for every host, including those
-that never cool (§6.6, item 5). Release physics (M13 removes the host's force) is the count
+that never cool, in an aperture that is also a flux surface, as the count design's draft 4 (e6b6c6b,
+§2.3 and §4) asks (§6.6, items 3 and 5, V0 and V1). Release physics (M13 removes the host's force) is the count
 design's matter and does not change this run. Draft 6 has not been sent to Dots. Nothing is
 installed, built or run, and nothing goes to Dots, until Peter says so.
 
@@ -129,7 +130,7 @@ findings: 8dd7e30, §0).
 
 | # | Finding (short) | Draft 6 response | Where |
 |---|---|---|---|
-| 1 | Data sufficiency: cores exist only at E1, so nothing initializes an earlier forecast or a never-cooled host; T2 rebuild on noncoolers; one gate for the replay; freeze links and save link IDs and decision-time assignments; aperture tracers; partial-400 K and multi-unit ambiguous cases; exact unknown rule | Every host now has a **host gas state** at every dump, centred on its own gas density peak, with or without E1, in the 20 pc aperture and at the fixed radii; the forecast starts from the host state at the last dump at or before the decision date. The T2 rebuild covers a sample of noncoolers. **One gate:** the main run launches only after a T2 replay from compact files passes, or with Peter's written waiver, and T2's check dumps are kept until the replay is done. Links use **membership** only; link IDs and each tracer's unit at z = 22 and 18 are saved; aperture tracers saved wherever they are. Each 400 K region inside an E1 component is its own labelled core. Unknown outcomes defined exactly. Synthetic reducer tests for both cases | §4, §5.1, §6.3, §6.6 |
+| 1 | Data sufficiency: cores exist only at E1, so nothing initializes an earlier forecast or a never-cooled host; T2 rebuild on noncoolers; one gate for the replay; freeze links and save link IDs and decision-time assignments; aperture tracers; partial-400 K and multi-unit ambiguous cases; exact unknown rule | Every host now has an **aperture record** at every dump from first detection, with or without E1: a 20 pc sphere around its iterated gas centre of mass (DM peak as a sensitivity), which is also a flux surface, with left-censoring flags at first detection. As in the count design's draft 4, the forecast starts from the first-detection record and is driven by measured supply to the decision date; V0 compares the tree rule's initial states with these records. The T2 rebuild covers a sample of noncoolers. **One gate:** the main run launches only after a T2 replay from compact files passes, or with Peter's written waiver, and T2's check dumps are kept until the replay is done. Links use **membership** only; link IDs and each tracer's unit at z = 22 and 18 are saved; aperture tracers saved wherever they are. Each 400 K region inside an E1 component is its own labelled core. Unknown outcomes defined exactly. Synthetic reducer tests for both cases | §4, §5.1, §6.3, §6.6 |
 | 2 | Schedule and forecast: 4.5 Myr not a multiple of 1.1; anchor the grid; rebuild links and differences on retained samples; z = 22 start lacks prior samples; no earlier kept dump for growth at z = 22; T2b without a preceding dump or E1; extreme-host element counts, memory parts, flux cost, final drain; gates per option; missing z = 15 excludes only A; T2 budget | Fallback cadence is **4.4 Myr**, every fourth point of one fixed grid anchored at z = 30. Subsampled evaluations rebuild links and backward differences from retained samples only. Under a z = 22 start the secondary z = 22 decision is deferred. DM growth comes from reducer records, not kept dumps, at both dates. T2b rules for a missing E1 or a missing preceding dump. Forecast adds a fitted mass-to-element rule, measured memory parts, flux cost and the final drain; disk and memory gates per option and combination; missing z = 15 removes only A. T2 has its own disk budget | §2, §4, §5.1 |
 | 3 | Restart safety: delete before opening a third dump; datasets, shapes and full restart load; injected failures; duplicates contradictory; reconcile pauses with failures | The next chunk starts only after the older transient's deletion is confirmed. Verification checks every expected dataset and shape, reads every payload, and loads the dump as a restart with particle IDs and flags compared. T2 injects a missing dataset, a truncated file and corrupt bytes. Identical duplicates are idempotent; divergent ones pause the run, both kept, and downstream records rebuilt from one verified chain. One rule: any failed check pauses and is retried once; a second failure is the run's one failure retry | §2, §3, §4 |
 | 4 | Null test not executable; singleton blocks; which interval targets zero; negative lower bound under null; P1b separately | **Permutation test on the holdout:** whole residual vectors permuted among units within halo-mass strata (minimum stratum size, minimum distinct permutations, "unevaluable" otherwise), with frozen weights. A gain is found when the lower-bound gain is at least 3 and above the 95th percentile of its own permutation distribution. The bootstrap interval targets the expected gain and is calibrated on T2 against the permutation mean, a known null value. P1b has its own test | §5.1 |
@@ -252,7 +253,7 @@ start is a **scheduled restart**, not a failure retry (§3).
 | Builds and venv | 3 GB |
 | Six kept full dumps | 25 to 50 GB |
 | Transient dumps, two at once at most | 8 to 16 GB |
-| Reducer outputs, including host gas states, per-dump DM group membership and tracer records (§6.6) | 6 to 22 GB, measured in T2 |
+| Reducer outputs, including aperture records, per-dump DM group membership and tracer records (§6.6) | 6 to 22 GB, measured in T2 |
 | Segment-1 restart dumps, two at once | 4 to 8 GB |
 | Logs | under 1 GB |
 | Margin | 20 GB |
@@ -339,7 +340,7 @@ their own cores, to z = 15. Its z = 30 transition dump is kept. It records:
 - per root step and per level: wall time, zone updates, active cells, substeps, and MPI wait time
   (synchronization) from `performance.out`; per dump: write time and bytes; per chunk: restart
   overhead; per dump: reducer wall time split into FoF, clump finding, self-energy (with each host's
-  element count and mass), fluxes, host gas states and tracer records, and reducer peak memory split
+  element count and mass), fluxes, aperture records and tracer records, and reducer peak memory split
   the same way; Enzo memory per level and for particles; and any time Enzo waited for the reducer.
   Each interval is timestamped once, so no cost is counted twice;
 - **the cost of the frequent saves**, separately for z = 30 to 22 and z = 22 to the endpoint;
@@ -354,7 +355,7 @@ their own cores, to z = 15. Its z = 30 transition dump is kept. It records:
   a truncated file and overwritten bytes inside a payload. Each must fail verification and pause
   the driver;
 - **compact-file check:** one transient dump in ten is also kept native. For each, the agreed
-  quantities (masks, cores, host gas states, fluxes, profiles, energies, memberships, link IDs,
+  quantities (masks, cores, aperture records, fluxes, profiles, energies, memberships, link IDs,
   unit assignments) are recomputed from the native dump and compared with the reducer's records,
   within tolerances frozen beforehand. Then every unit's outcome, event brackets, P1 features and
   forecast initial state are rebuilt **from the compact files alone** and compared with the same
@@ -395,7 +396,7 @@ summed:
   compute; on overlapping levels, the larger of T2's and T3's fractions.
 - **I/O:** bytes per dump × V ÷ bandwidth measured in T2, × the number of dumps of each kind.
 - **Chunk restarts:** T2's overhead per chunk, scaled with dump size, × the number of chunks.
-- **Reducer, per component:** FoF, tracer records and host gas states scale with particle and host
+- **Reducer, per component:** FoF, tracer records and aperture records scale with particle and host
   count (× V); clump finding with the cells at levels ≥ 5 (× V); fluxes with the number of hosts × the
   cells and particles in their shells (× V); self-energy per host from a **mass-to-element rule**: a
   power law of element count within R_200 against host mass, fitted on T2 and frozen, applied to the
@@ -619,7 +620,8 @@ At each kept dump, and at each transient dump through the reducer (§6.6):
    **positive outward**. Rates are reported as **inflow rate** Ṁ_in = Σ over inward-moving mass of
    m |v_r − v_s| / Δr, **outflow rate** Ṁ_out likewise for outward-moving mass, and **net inflow**
    Ṁ_net = Ṁ_in − Ṁ_out, positive when mass enters; v_s is the surface's own speed. At fixed proper
-   radii (frozen from T2), v_s = 0, labelled **instantaneous at a fixed radius**. At R_200, v_s =
+   radii (frozen from T2, and including the aperture radius r_a = 20 pc around the aperture's own
+   centre, §6.6 item 5), v_s = 0, labelled **instantaneous at a fixed radius**. At R_200, v_s =
    dR_200/dt by a backward difference over the main progenitor's R_200 at the previous dump. Where no
    valid backward difference exists (a first detection, or a merger where no progenitor holds more
    than half the particles), the R_200 flux is **not reported** at that dump and is flagged; the
@@ -741,16 +743,16 @@ record keyed by dump time and cycle:
 |---|---|---|
 | 1 | Early histories from first detection, about 1.1 Myr cadence | Gas and DM centres (DM density peak; gas density peak and gas centre of mass), each with position and velocity, at every transient dump from z = 30; a progenitor first detected at a dump is recorded from that dump on, with "first detection" flagged. Missed dumps listed as unknown intervals |
 | 2 | Host profiles | Enclosed DM and gas mass at the frozen fixed proper radii and at R_200; the **potential profile** Φ(r) at those radii from the isolated self-potential of the mass within the largest fixed radius, zero at infinity, so the same reference holds at every dump; and the **work terms** within each fixed radius: the gas-weighted potential change ∫ρ_gas ∂Φ/∂t dV between consecutive dumps (same reference, same gas), and the potential-energy flux through each surface (item 4), from which the time-dependent work of a deepening potential is computed. The stored Enzo potential at the DM centre alongside, as a diagnostic |
-| 3 | Shell fluxes through moving shells | Gas and DM Ṁ_in, Ṁ_out and Ṁ_net at the fixed radii and at R_200 (§6.1), plus the surface speed v_s and a flag where it is undefined |
+| 3 | Shell fluxes through moving shells | Gas and DM Ṁ_in, Ṁ_out and Ṁ_net at the fixed radii and at R_200 (§6.1), plus the surface speed v_s and a flag where it is undefined; and at the aperture surface r_a around the aperture's own centre (item 5), so the aperture's initial state and its later supply share one surface |
 | 4 | Incoming gas state and energy | At each surface, **weighted by the inward mass flux in the surface's frame**: T, x_H₂, x_e and the other Grackle species fractions; radial and tangential momentum flux relative to the surface; and kinetic (in the surface frame), thermal enthalpy and potential energy fluxes, the last with item 2's reference |
-| 5 | Host gas state and core state | **Host gas state, for every host at every dump, with or without E1:** around the host's own gas density peak at that dump, in the common 20 pc proper aperture and within each fixed radius: gas mass, centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), gas-only thermal, kinetic and self-gravitational energies, the external term (the gas's potential energy in the field of all other mass, item 2's reference), contraction speed, and the floor and finest-level flags. This is the **pre-cooling state**, so the count design's rule can be started from data at or before a decision date for every host, including those that never cool. **Core state, for every core:** Cores are all connected regions of E1-masked gas (yt clump finder within the E1 mask), so a host can have several. For each: an ID and lineage (item 7), gas mass, radius (mass-weighted and half-mass), centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), whether it also carries the cooled label, gas-only thermal, kinetic and self-gravitational energies separately (softening as §6.1), the **external term** (the core gas's potential energy in the field of all other mass, with item 2's reference), contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), the floor-affected flag, and a finest-level flag (any core cell at level 8). The same quantities are also recorded in a **common aperture**, a fixed proper radius (20 pc, the same aperture as the host gas state) around the core's density peak, so the one-zone model's initial state can be rebuilt the same way for every core |
+| 5 | Aperture record and core state | **Aperture record, for every host from first detection and every decision unit at z = 22 and z = 18, at every dump, with or without E1** (the count design's §2.3 initial state): in the **aperture**, a sphere of fixed proper radius r_a = 20 pc (frozen) centred on the host's **gas centre of mass within r_a, iterated** to convergence: gas mass, centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), mass-weighted radial velocity relative to the centre (proper, with the Hubble term), gas angular momentum about the centre after removing bulk motion, the residual velocity dispersion, gas-only thermal, kinetic and self-gravitational energies, the external term (the gas's potential energy in the field of all other mass, item 2's reference), and the floor and finest-level flags. The aperture's sphere is also a **flux surface** (item 3), around the same centre, so supply into it is measured at the same surface. The same record is repeated around the DM density peak as a sensitivity case, and the same quantities within each other fixed radius. This is the **pre-cooling state** for every host, including those that never cool; at first detection it carries **left-censoring flags** for E1 and E2 (already met then). **Core state, for every core:** Cores are all connected regions of E1-masked gas (yt clump finder within the E1 mask), so a host can have several. For each: an ID and lineage (item 7), gas mass, radius (mass-weighted and half-mass), centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), whether it also carries the cooled label, gas-only thermal, kinetic and self-gravitational energies separately (softening as §6.1), the **external term** (the core gas's potential energy in the field of all other mass, with item 2's reference), contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), the floor-affected flag, and a finest-level flag (any core cell at level 8). The same quantities are also recorded in a **common aperture**, a fixed proper radius (20 pc, the same radius as the host aperture) around the core's density peak, so the one-zone model's initial state can be rebuilt the same way for every core |
 | 6 | Event brackets | Built from the records, per core and per host, including hosts with none: brackets for E1, the cooled label, E2 onset and E2 loss, with each of the four kinds of missing information marked (§6.5). No E3 bracket |
 | 7 | Links through mergers and splits | Host links: progenitor IDs by particle share from the previous dump, with the merger bracketed by the two dumps. Core links: a core inherits the ID of the previous core holding the most of its tracers; when one core splits, the largest share keeps the ID and the others get new IDs that record their parent; when cores merge, the merged core records every parent |
 | 8 | Prediction-time split | Every record carries its dump time and cycle; features for the z = 22 and z = 18 decisions are built only from records at those dates or earlier (§5.1) |
 
 To rebuild outcomes after transient dumps are deleted, it also keeps:
 - **tracer records:** for tracers within 3 R_200 of any recorded group, within any recorded clump, or
-  within the 20 pc aperture of any host's gas peak or any core, wherever that is: ID, position, n_H,
+  within any host's aperture (or its DM-peak sensitivity sphere) or 20 pc of any core, wherever that is: ID, position, n_H,
   T, x_H₂, x_e, φ and the sticky flag;
 - **memberships and link IDs:** each core's and each labelled core's member tracer IDs at each dump,
   which are the link IDs of §6.3;
@@ -761,15 +763,22 @@ To rebuild outcomes after transient dumps are deleted, it also keeps:
   exclusion.
 
 **V1, the collapse rule against the run, for E1 and E2 only.** Two modes, named separately: a
-**forecast** using only inputs up to the decision date, started for every unit, cooler or not, from
-its host gas state (item 5) at the last sampled dump at or before the decision date, and a
-**conditional replay** fed the measured forcing up to the event. The replay is not a prediction.
+**forecast**, which starts every unit, cooler or not, from its aperture record at first detection
+(item 5), is driven by the measured supply through the aperture surface up to the decision date,
+and after it by the model's own supply prediction from the host's state at that date; and a
+**conditional replay**, driven by the measured supply to the end. A unit already meeting E1 or E2 at
+first detection is counted but left-censored for that event, and its timing is not forecast.
+Noncoolers enter as units with no event observed by the endpoint. The replay is not a prediction.
 Both are frozen and tested on T2 first, and compared with measured brackets under the four kinds of
 missing information (§6.5). E3 is not tested here; the count model's E3 rests on M13's release
 experiment. **One gate** with the count design: unique data (the main run's transient dumps) are
 deleted only after T2's replay from compact files has passed, or under Peter's written waiver that
 V1's data sufficiency is unverified (§4). Without a frozen rule, V1 on the main run is deferred and
 the reducer records the data anyway.
+
+**V0, the initialization check (the count design's §2.3):** the run supplies every host's aperture
+record at first detection; the count design compares its imposed tree initial states with them at
+matched host mass and redshift.
 
 **V2, gas inflow against DM inflow:** η, both fluxes and the residual at matched surfaces and times,
 with q alongside (§6.1).
