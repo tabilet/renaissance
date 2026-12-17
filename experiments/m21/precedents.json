@@ -386,6 +386,10 @@
     {
      "text": "The protostar is accreting the surrounding hot gas at a rate of 0.001-0.01 Msun/yr.",
      "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page); the PDF abstract words the rate as an inequality, which alone gives no upper end"
+    },
+    {
+     "text": "We obtain an accurate gas mass accretion rate within a 10 Msun innermost region around the protostar.",
+     "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page)"
     }
    ],
    "facts": {
@@ -410,6 +414,11 @@
      "value": 0.001,
      "quote": 0,
      "as_quoted": "0.001"
+    },
+    "inner_msun": {
+     "value": 10,
+     "quote": 1,
+     "as_quoted": "10 Msun"
     }
    },
    "ref": "Yoshida, N., Omukai, K., Hernquist, L. & Abel, T. 2006, ApJ 652, 6"

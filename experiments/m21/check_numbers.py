@@ -738,9 +738,9 @@ def registry(s):
         # 3D comparison draft, 2026-12-17: cosmological rates, fragmentation and streaming
         ("The comparisons with cosmological rates, fragmentation and streaming draw on arXiv abstracts and full texts read on 2026-12-17.",
          []),
-        ("in the cosmological simulation of [Yoshida et al. (2006)](https://doi.org/10.1086/507978), \"The protostar is accreting the surrounding hot gas at a rate of 0.001-0.01 Msun/yr\". M20's slowest mean, 0.093 M☉/yr, is about 9 times the top of that range and its fastest about 1,000 times. M20's means are taken through a 10 AU boundary over the first 100 M☉ gained",
+        ("in the cosmological simulation of [Yoshida et al. (2006)](https://doi.org/10.1086/507978), \"The protostar is accreting the surrounding hot gas at a rate of 0.001-0.01 Msun/yr\". M20's slowest mean, 0.093 M☉/yr, is about 9 times the top of that range and its fastest about 1,000 times. M20's means are taken through a 10 AU boundary over the first 100 M☉ gained, while Yoshida et al. estimate accretion in the innermost 10 M☉",
          [yr("Y06"), Q("0.001", "Y06", "rate_low"), Q("0.01", "Y06", "rate_high"), ("v", "0.093", rate_lo),
-          ("p", "10", "10 AU sink", "P20"), (F, "100", "the gain window defined above"),
+          ("p", "10", "10 AU sink", "P20"), (F, "100", "the gain window defined above"), Q("10", "Y06", "inner_msun"),
           ("v", "9", fold(rate_lo, fact("Y06", "rate_high"))),
           ("v", "1,000", fold(rate_hi, fact("Y06", "rate_high")), 100)]),
         ("in [Greif et al. (2012)](https://doi.org/10.1111/j.1365-2966.2012.21212.x) the disk around the first protostar fragments",
@@ -761,7 +761,7 @@ def registry(s):
         ("Similar central density and a common radius alone cannot test M20's mean over the first 100 M☉ gained",
          [(F, "100", "the gain window defined above")]),
         ("a rule for clouds that never gain 100 M☉", [(F, "100", "the gain window defined above")]),
-        ("its growth after creation measures model inflow through 10 AU", [("p", "10", "10 AU sink", "P20")]),
+        ("separately from the mass initially assigned to the 10 AU sink", [("p", "10", "10 AU sink", "P20")]),
         ("and in Sugimura et al. (2023) the total mass grows", [yr("S23")]),
         ("more fragments starve the most massive one (Prole et al. 2022)", [yr("P22"), (F, "one", "a single fragment")]),
         ("Hirano et al. (2014) find that accretion rates differ strongly", [yr("H14")]),
@@ -852,7 +852,8 @@ def registry(s):
                  and src["ref"].endswith(", " + src["facts"]["page"]["value"]))
              for src in PR.values() if "ref" in src)),
         ("Greif et al. (2012) is quoted for about half the secondary protostars and one survivor in three",
-         "about half of the secondary protostars" in PR["G12"]["quotes"][0]["text"]
+         "about half the secondary protostars migrate inward and merge" in section
+         and "about half of the secondary protostars" in PR["G12"]["quotes"][0]["text"]
          and "only every third protostar survives" in PR["G12"]["quotes"][1]["text"]),
         ("every passage quoted in the comparison is in a recorded quote",
          all(any(q.rstrip(".") in rq for rq in quotes) for q in re.findall(r"\"([^\"]+)\"", section))),

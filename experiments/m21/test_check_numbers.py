@@ -209,6 +209,12 @@ class CheckNumbers(unittest.TestCase):
                                 "but would not assign M20's clouds \"a fixed epoch\".")
         self.assertTrue(any("quoted in the comparison" in p for p in problems), problems)
 
+    def test_greif_share_changed_in_draft(self):
+        # Dots' second M21 1D-to-3D review, finding 6: the unquoted "about half" must be bound.
+        problems = self.planted("about half the secondary protostars migrate",
+                                "nearly all the secondary protostars migrate")
+        self.assertTrue(any("Greif et al. (2012)" in p for p in problems), problems)
+
     def test_finding_id_swapped(self):
         # Dots' draft 2 finding 3: FND-10 relabelled FND-11 used to pass.
         self.assertTrue(self.planted("16% | [FND-10]", "16% | [FND-11]"))
