@@ -1,6 +1,6 @@
 # Design note: a first-star count model with no preset halo threshold
 
-**Status: draft 5, 2026-12-17, revised after Dots' review "2026-12-17 · Count design draft 4 review" (bedc7ec) of draft 4 (e6b6c6b) and Peter's merger decision (17:25 UTC), and aligned with 3D plan draft 7 as revised (28654b8). Earlier reviews: c595df6 of draft 3 (b36b501), aad5ad3 of draft 2 (35fb81c) and 3f468a7 of draft 1 (d96417d). A design note for Peter's reading: not a plan, not a milestone and not a result.** Nothing was computed for it. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Literature claims come from papers opened on 2026-12-17, mostly abstracts and the sections named; this was a targeted review, not an exhaustive search, and it cannot establish priority. Statements about M13's code and recorded results were checked against [experiments/m13/dynamics.py](../../experiments/m13/dynamics.py) and [experiments/m13/diagnostics.py](../../experiments/m13/diagnostics.py) and [experiments/m13/binding-results.json](../../experiments/m13/binding-results.json) on 2026-12-17. Anything marked *inference* is mine, not a published or measured result.
+**Status: draft 6, 2026-12-17, revised after Dots' review "2026-12-17 · Count design draft 5 review" (ce77bee) of draft 5 (0285f78), and Dots' reviews of rule-S draft 3 and plan draft 7 where they touch the shared definitions. From draft 6 this note owns the definitions the three drafts share (next section). Earlier reviews: bedc7ec of draft 4 (e6b6c6b), c595df6 of draft 3 (b36b501), aad5ad3 of draft 2 (35fb81c) and 3f468a7 of draft 1 (d96417d). A design note for Peter's reading: not a plan, not a milestone and not a result.** Nothing was computed for it. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Literature claims come from papers opened on 2026-12-17, mostly abstracts and the sections named; this was a targeted review, not an exhaustive search, and it cannot establish priority. Statements about M13's code and recorded results were checked against [experiments/m13/dynamics.py](../../experiments/m13/dynamics.py) and [experiments/m13/diagnostics.py](../../experiments/m13/diagnostics.py) and [experiments/m13/binding-results.json](../../experiments/m13/binding-results.json) on 2026-12-17. Anything marked *inference* is mine, not a published or measured result.
 
 **Aim (Peter, 2026-12-17).** Some estimates of primordial star formation count haloes above an adopted cooling mass. Their predictions then depend on that mass and on how the model treats variation among haloes, and crossing a cooling criterion alone does not guarantee a star. Peter's model "does not pre-assume such a threshold" (13:16 UTC): whether and when gas collapses follows from inflow and cooling, and the model should say how many first stars form at each epoch, at cosmological scales and reliably at star-forming scales (13:24 UTC). The objective Peter set for the rule-S note (cc8afb7 on `claude/rule-s-note`) makes replacing a prescribed minimum halo mass the central aim, from cosmological initial conditions through gas collapse and star formation to the later UV background. This note covers the first two links, from cosmology to gas supply and from gas to a candidate site; the rule-S note covers sites to stars. Progress is measured as that objective states: at fixed redshift, radiation field and streaming speed, the fraction of haloes reaching a specified state as a function of halo mass, with the 25%, 50% and 75% crossing masses where they exist. The effective mass scale and its spread should come out of the calculation, not go into it.
 
@@ -9,6 +9,53 @@
 **Short answer.** Published work supplies dark matter accretion histories from extended Press–Schechter (EPS) theory and the three ways streaming acts. [Li, Inayoshi & Qiu (2021)](https://arxiv.org/html/2105.12637v2) already couple EPS merger trees to one-zone gas evolution through collapse; [Gurian et al. (2026)](https://arxiv.org/html/2604.26006v1) chain one-zone models from halo to protostar with halo mass as an input and discuss adding trees later. In the sample I reviewed, I did not find a model that maps a measured gas boundary-flux history onto a retained, persistent core with no halo mass threshold; that mapping is what this design would add. Three distinctions shape the design: gas content does not determine gas inflow (§1.2), cooling does not establish persistent collapse (§2.1), and the distribution of halo masses at collapse is not the probability of collapse at a given mass (§3.3).
 
 **Division of evidence (Dots' second review, Peter's decision at 16:46 UTC).** Persistent collapse (E3) is established in the reduced model by a release test that matches M13's own (§2.2), as a separate physical diagnostic. The 3D run tests cooling (E1), retention (E2), inflow and recovery of cooled gas by z = 16 only. A persistently driven 3D host cannot show what its gas would do with all forcing removed, and samples every 1.1 Myr cannot establish uninterrupted collapse, so independent 3D validation of E3 is deferred (§4).
+
+## Shared definitions (owned by this note)
+
+STG-04 3D plan and the rule-S note use these definitions and cite them by label (S-E1, S-M3 and so on). From draft 6 they are settled here first; the other two drafts follow, and a change is made here before it is made there.
+
+**S-E, events.** Each is recorded per branch (or per 3D host) with its own history, risk set and ledger.
+
+1. **E1, first cooling:** n_H ≥ 100 cm⁻³, T ≤ 500 K and x_H₂ ≥ 10⁻⁴ (x_H₂ = n_H₂/n_H, so f_H₂ = 2x_H₂ ≥ 2 × 10⁻⁴). In 3D, the **cooled label** (400 K with the same x_H₂ cut) is a separate endpoint with its own history.
+2. **E2, retention:** the E1 cuts with negative gas-only energy and contraction (M13's `cold_bound_contracting` point test); onset and each loss are recorded.
+3. **E3, lasting collapse:** first success of the release test (§2.2), in the reduced model only. It is counted at the **release time** of the earliest successful candidate; the **confirmation time** (when that copy's exposure reaches 0.25) is kept separately.
+4. **E4, seed:** creation of the first sink or protostar from a site. **E5, stellar birth:** the birth of one individual star. Neither is computed by this note; the rule-S note supplies them.
+5. **Clocks:** release, confirmation, seed, each birth, end of growth and UV onset are separate times. A delay is always named by its two ends (for example "confirmation to seed"), and a delay measured in one case is not applied to every branch.
+
+**S-M, mergers.** Applied to each endpoint separately (E1, the cooled label, E2, E3, and first birth in an ancestry, S-B1), as Peter decided at 17:25 UTC:
+
+1. **Known earlier event:** if any parent has a known earlier event for the endpoint, the descendant adds no new first event for it. The descendant can still count toward occupation. The continuing main progenitor (the parent holding the largest share of the descendant's dark matter), if it was at risk, is censored at the merger for that endpoint, and the merger is reported as a competing outcome.
+2. **Known success outranks unknown ancestry.** A known success whose time is uncertain exhausts the endpoint for its descendants from the latest time in its feasible set (§2.2) onward; before that, the possible times are carried as assignments (S-R6).
+3. **Otherwise unknown stays unknown:** if any parent's ancestry is unknown (below the mass floor, censored, lost) or its first event is unresolved, the descendant is unknown, never at risk.
+4. **All parents known at risk:** at most one newly observed descendant event is counted, assigned to the continuing main progenitor.
+5. **Unresolved order:** an event and a merger in the same tree step or between the same two saves are carried both ways, as assignments.
+6. **Separate histories:** a prior E1 does not use up E2 or E3, and a prior E2 does not use up E3.
+
+**S-B, sites and individual births.**
+
+1. **First birth in an ancestry** is the endpoint a first-star count of ancestries uses, and only it follows S-M's first-event rule.
+2. **Sites keep their IDs through mergers.** Every site (a branch's E3, or a 3D host's labelled core) has an ID. A site that has reached its event but formed no star yet (a pending site) keeps its ID through any merger, so several pending sites can sit in one descendant.
+3. **Each star is counted once, by its own ID.** Every individual star carries an ID and its site's ID, and enters the birth rate and the emissivity once, whichever halo holds it later.
+4. **Generations are set by enrichment, not by merger order.** A star born after a merger from a site that was pending before it is a birth in the same ancestry, not a second stellar generation.
+5. **Multiplicity and delays:** the number of stars per site and their birth delays (from rule-S) enter the birth rate through each site's own clock.
+
+**S-R, rates and denominators.**
+
+1. **Starting cohort:** for each interval and endpoint, the hosts known to be at risk at the interval's start and observed at both ends. Hosts of unknown ancestry are reported, not counted as at risk; a starting cohort may be empty, and is then reported as empty.
+2. **Hazard:** first events among that starting cohort only, divided by its size, reported with the interval's duration and as the equivalent constant rate −ln(1 − h)/Δt; no rate when h = 1 or the cohort is empty. Entrants during the interval count toward site counts and exposure, not toward that interval's hazard.
+3. **Volumetric site-event rate:** weighted first events per comoving volume per unit time. It has no risk denominator and stays defined when every eligible host succeeds.
+4. **Birth rate:** individual births (S-B3) per comoving volume per unit time, kept distinct from the site-event rate and from stellar mass formed per unit time.
+5. **Cohort ledger,** per endpoint: starting hosts, entrants, events, mergers (descendant used up, unknown or at risk), losses and censoring. Risk over complete links is reported as conditional on follow-up.
+6. **Losses are not censored candidates.** A censored release copy says nothing about later candidates while its live branch continues; a live branch lost before later candidates could be tested leaves its follow-up unknown from the loss onward.
+7. **Timing bounds are conditional** on fixed histories, weights and radiation field (§3.3). With feedback, an earlier event can change another tree's later candidates through the shared UV field, so feedback-inclusive scenarios are solved forward again for each consistent emissivity history.
+
+**S-F, the aperture's frames and flags** (the starting state, §2.3).
+
+1. **Centre:** gas centre of mass within r_a = 20 pc proper, iterated from the dark matter density peak until it moves less than 1% of r_a, at most 20 times; a host that does not converge is flagged and treated as unknown coverage at that save, and its dark-matter-peak record is still saved.
+2. **Internal motions** (the homologous fit v_r = a r, the spin J and the residual dispersion) are measured in the gas bulk frame within r_a, with the bulk velocity removed once, at every save including first detection.
+3. **Boundary flux** is measured relative to the moving centre, whose velocity is a backward difference of its position. At first detection there is none, so supply for the interval ending at the first save is unavailable and flagged, and measured supply starts with the first interval bounded by two saves.
+4. **Mapping:** edge speed v = a r_a, with (4/3)⟨v_r⟩ as a check; σ² = 2K_res/(3M) after removing the bulk, homologous and solid-body motion (through the gas inertia tensor); the energy closure is reported. If the model's radial plus rotational energy exceeds the measured kinetic energy, no real σ closes it, and that sensitivity is flagged infeasible.
+5. **Separate flags:** present at the run's first save; left-censored for E1; left-censored for the cooled label; left-censored for E2; centre failed; no backward centre velocity. Presence at the first save and left censoring can overlap.
 
 ## Changes from draft 4, by Dots' fourth-review finding
 
