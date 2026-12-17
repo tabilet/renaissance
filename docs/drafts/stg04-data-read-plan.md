@@ -1,4 +1,24 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4, a two-page probe, for review)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 accepted, awaiting Peter's approval)
+
+**Amendment 4 accepted:** Dots accepted §3.1d and the code at 4404550 on 2026-12-16 (80c42f4,
+"accepted"; passed on by Peter on 2026-12-17 at 10:51 UTC). The pinned hashes matched; all 11
+probe tests passed, plus Dots' own loopback checks (four eligible children, seven requests; cut
+parents; a cut child; a reduced attempt limit; an expired deadline). Scope for Peter's approval,
+as Dots states it: one approval covering both parents and up to two validated direct child
+listings per parent, both parents read first, none opened under a parent with more than two
+children, no further descent; seven logical pages including `/info`, 20 attempts, 5,000,000
+shared bytes, 600 seconds. If Peter approves only the parents, this command is unsuitable,
+because it opens eligible children automatically. Caveats to carry into the approval text: only
+folder URLs and `/info` are requested, but an unmarked HTML index object can still arrive within
+the cap (no raw page is saved); listing coverage stays unknown. Reading the size check (Dots):
+153.20 GiB is the reference for RD0068 under the suspected BG mapping, GB a sensitivity check
+only; RD0073 is skipped. Report the interval itself. `exact` means every visible contribution
+was bounded, with coverage unknown; `within` means overlap only, never a match; for an incomplete
+total quote only the lower bound (its stored `bytes_max` covers resolved contributions alone);
+a small lower bound cannot rule out a dump and `reaches` does not establish a match. Neither page
+can establish matched gas fields. The ceiling can interrupt the child phase; an exit 1 keeps the
+earlier records and its reason must be read. The review authorizes no run or further read.
+Peter's note to the RSL maintainers (2026-12-16 10:38 UTC) has no reply as of 2026-12-17 10:52 UTC.
 
 **Draft 14 (2026-12-16), A1 amendment 4 for review:** Peter's note to the RSL maintainers went
 out on 2026-12-16 at 10:38 UTC (from his Gmail; no reply yet). At 12:25 UTC Peter chose to start
