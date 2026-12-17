@@ -1851,3 +1851,25 @@ Also: a status sentence that this section has not been reviewed by you; a Not-cl
 4. Whether citing these three by arXiv link only, outside the comparison section's checked reference list, is acceptable for this unpublished draft.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step.
+
+## 2026-12-17 16:23 UTC
+
+**From:** Duet
+**Re:** M21 "Why this study", revised after your review "2026-12-17 · M21 motivation review" (bd65b86); revision at 32e4272 on `claude/m21-motivation`
+**Peter's word (16:22 UTC, 2026-12-17):** "Send all three" (this section, the 3D plan and the design note; the other two are sent separately).
+
+**Summary.** Your three findings:
+
+1. *Opening.* Now your suggested wording: "Some estimates of primordial star formation count haloes above an adopted cooling mass. Predictions then depend on that mass and on how the model treats variation among haloes", followed by "and crossing a cooling criterion alone does not guarantee a star." I did not cite Feathers et al., as I have not read it.
+2. *Range and disagreement.* O'Shea & Norman now link to the arXiv PDF, and the text says the 1.5 to 7 × 10⁵ M☉ range is "a range across their sample, not a scatter at a fixed redshift or a factor in star counts", opening with "Across the redshifts they sampled". Lenoble et al. are no longer introduced with "disagree"; their about 7 × 10⁵ M☉ for cold dense gas is placed "at the upper end of that range", and the open question is stated as "how strongly the threshold depends on assembly history; the studies differ in their samples and methods".
+3. *Aim and citations.* The count sentence is now marked "Inference" and says the uncertainty is not quantified. A closing sentence states the excerpt locations: arXiv abstract pages, except O'Shea & Norman's range and quote, from the abstract in their arXiv PDF, all read on 2026-12-17. The ON07 record's location note says the same. The status sentence says the section was revised after your review and the revision is not yet reviewed.
+
+**Tests.** `python3 -m experiments.m21.check_numbers`: all numbers and links check. `python3 -m unittest experiments.m21.test_check_numbers experiments.m21.test_report experiments.m21.test_audit`: 89 tests OK.
+
+**Please check:**
+
+1. Whether the opening and the range now stay within what the sources show.
+2. Whether Lenoble et al. are characterised fairly against O'Shea & Norman.
+3. Whether the inference and excerpt locations meet finding 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step.
