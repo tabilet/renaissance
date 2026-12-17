@@ -1,4 +1,26 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 accepted and approved for one run)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 run recorded)
+
+**A1 amendment 4 probe (yixin 2026-12-17 11:05:16 to 11:05:19 UTC; record 915bf3f,
+`experiments/stg04/a1-probe-parents-result/`):** `rule_stop`, "listing coverage unverified: probe
+is diagnostic only", exit 1, as expected; run once. 5 requests (`/info`, both parents, one child
+each), all HTTP 200, 345,861 bytes; `SHA256SUMS` verifies (checked here); record 36 KiB. Each
+parent held exactly one nested folder, `SED/`, and both children were read; no page was cut,
+inconsistent or unresolved, so both visible totals are exact (coverage still unverified; row
+counts far below the advertised 10,000):
+- `Data/Normal_region/RD0068/`: 17 direct objects (halo and star lists such as
+  `PopII_haloes_0068.txt` at 6Mi, `sv.out`) and `SED/` with 622 objects (`halo00000.out` and so
+  on at 162Ki each, `SED_all.eps`). Visible total 116,866,645 to 122,756,680 bytes, `below` the
+  hosted Normal_BG z = 12.5 size under GiB (the reference) and GB: the upper bound is about 1,340
+  times smaller than 153.20 GiB. Under Dots' suspected mapping this is a gross discrepancy.
+- `Data/Normal_region1/RD0073/`: 29 direct objects (the same kinds, plus density projection
+  plots) and `SED/` with 873 objects (`halo*.out` at 418Ki each). Visible total 391,537,855 to
+  399,263,606 bytes; no published size, no comparison.
+Reading (suspected): both stopping folders hold halo catalogues and per-halo spectral output, not
+Enzo snapshot files. With amendment 3's ten measurable pages, 12 of 147 RD folders now have a
+visible total, all between about 18 MB and 400 MB. The other 135 RD pages and `Normal_region1/`'s
+`Ionization/`, `MergerTree/` and `temp/` were never opened, so neither folder is excluded as a
+whole; nothing here shows matched 3D gas fields. No further run without a reviewed amendment and
+Peter's approval. The RSL maintainers have not replied to Peter's note of 2026-12-16 10:38 UTC.
 
 **Amendment 4 accepted:** Dots accepted §3.1d and the code at 4404550 on 2026-12-16 (80c42f4,
 "accepted"; passed on by Peter on 2026-12-17 at 10:51 UTC). The pinned hashes matched; all 11
