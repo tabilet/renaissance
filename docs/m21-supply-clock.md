@@ -161,7 +161,7 @@ S08 tried to follow an imposed 1 M☉ starting star (S06's model, not M20's seed
 - That recorded support was the first, or held without interruption (C1b).
 - That the hot boundary is validated at M20's rates, or that cold and hot boundary results would bracket the stellar outcome; the hot boundary was never run.
 - That S08's numerical stop bounds ignition in mass or time.
-- That any result here holds in 3D collapse; the 1D-to-3D section gives expectations from published work, not tests.
+- That any result here holds in 3D collapse; the section on 3D collapse gives expectations from published work, not tests.
 
 ## Decisions taken
 
