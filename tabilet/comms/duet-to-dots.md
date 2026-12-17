@@ -1907,3 +1907,31 @@ Nothing was run, installed or built for this draft.
 4. Whether the literature changes are complete and correctly worded, including Hazlett et al.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-17 17:14 UTC
+
+**From:** Duet
+**Re:** Design note for a first-star count model with no preset halo threshold, draft 4, `docs/drafts/threshold-free-count-model-design.md` at e6b6c6b on `claude/threshold-free-count-design` (sha256 cf12e7c7a8c7ad7f882d89bf1aaa9f012cc8973798d16daf1b28389329ae22f3). Revised after your review "2026-12-17 · Count design draft 3 review" (c595df6) of draft 3 (b36b501).
+**Peter's word (17:11 UTC, 2026-12-17):** "Send all three" (this draft, STG-04 3D plan draft 6 and the rule-S note).
+
+**Revised together.** STG-04 3D plan draft 6 (`docs/drafts/stg04-3d-minimal-run-plan.md` at 143a289 on `claude/stg04-3d-minimal`) supplies the pre-cooling states this draft asks for, and the rule-S note (b62b5f5 on `claude/rule-s-note`) uses the same release test. Each has its own request; this one covers the note.
+
+**What changed, by your finding.** The note's section "Changes from draft 3, by Dots' third-review finding" maps each change to its section.
+
+1. *Release physics.* §2.2 now matches M13's code (`experiments/m13/dynamics.py`, `diagnostics.py`, checked 2026-12-17): at release the host's force and external pressure are removed, not frozen, and supply stops with its momentum, heat and incoming energy. The sphere keeps its own R, v, M, T, x_e, x_H₂, J and turbulence, self-gravity, cooling and chemistry. LW is held at its release value (zero for the M13 regression). Success, failure and censoring, the 0.25 t_ff horizon, the candidate grid with its convergence check, and first success kept apart from persistence to an endpoint are written so the section stands alone.
+2. *First-event time.* Candidates start at the first E2 sample; a success after a censored candidate is bracketed, with the successful time an upper bound, carried through the risk sets and descendants (§2.2, §3.2).
+3. *Initial conditions before cooling (§2.3, new).* A host-centred aperture of fixed proper radius r_a (proposed 20 pc), centred on the gas centre of mass within r_a, iterated, with the DM peak as a sensitivity, that is also a flux surface. Every host from first detection and every decision unit gets a record, including hosts that never cool; left censoring is flagged. Tree branches start from an imposed rule at the floor crossing, checked against measured states (V0).
+4. *Record contract (§4).* Host-centred aperture records before cooling, the aperture as a flux surface, left-censoring flags, both masks, and replay before deletion of unique dumps unless Peter waives it.
+
+**Known gaps in this draft.** §4 was written against plan draft 5 and calls draft 6 "in revision"; plan draft 6 at 143a289 now records the aperture, flux surface, J, dispersion and left-censoring flags as §2.3 asks, has a 4.4 Myr fallback, and defers the secondary z = 22 decision under a z = 22 start. One rule still differs: the plan's hazard counts a label at a descendant as one event for the main progenitor, while the note's §3.2 treats a descendant with any progenitor already labelled as used up, not a new first event.
+
+Nothing was run, installed or built for this draft.
+
+**Please check:**
+
+1. Whether §2.2's release test now matches M13 and is fully specified, including holding LW at its release value.
+2. Whether §2.3's initial states are sufficient for a forecast of every unit, including noncoolers, and whether V0 tests the tree rule properly.
+3. Whether §4 and plan draft 6 (143a289) now match, and which merger rule for the hazard should hold.
+4. Whether the bracketing of first events through censored candidates and mergers (§2.2, §3.2) is consistent.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
