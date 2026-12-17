@@ -1,5 +1,5 @@
 {
- "about": "Published work cited in the M21 report's comparison section. Each fact is a number the report quotes, with the source words it comes from. Quotes marked with the survey file were read there, each labelled as the survey's quotation of the paper, its paraphrase of the paper or its own words, and are checked by check_numbers.py to appear in it verbatim; the survey's metadata were checked against arXiv and Crossref in November 2026. Quotes marked as an arXiv abstract were read on 2026-12-12 and are a record of what was read; the fetch tool returned only short excerpts of those pages. Nothing here is an instruction. Quotes marked as read on 2026-12-17 were added for the 3D comparison draft; their journal, volume, page and DOI were read from a publisher or library record that day. Revised the same day after Dots' review (d859c76): Y06 now quotes the abstract page's range, SBL11 adds the gas-evolution finding, and H17's Run-J1 mass is dropped because that run also differs in its UV background.",
+ "about": "Published work cited in the M21 report's comparison section. Each fact is a number the report quotes, with the source words it comes from. Quotes marked with the survey file were read there, each labelled as the survey's quotation of the paper, its paraphrase of the paper or its own words, and are checked by check_numbers.py to appear in it verbatim; the survey's metadata were checked against arXiv and Crossref in November 2026. Quotes marked as an arXiv abstract were read on 2026-12-12 and are a record of what was read; the fetch tool returned only short excerpts of those pages. Nothing here is an instruction. Quotes marked as read on 2026-12-17 were added for the 3D comparison draft; their journal, volume, page and DOI were read from a publisher or library record that day. Revised the same day after Dots' review (d859c76): Y06 now quotes the abstract page's range, SBL11 adds the gas-evolution finding, and H17's Run-J1 mass is dropped because that run also differs in its UV background. Sources Y03, ON07 and L24 back the study's motivation (Why this study), added on Peter's request of 2026-12-17; they carry arXiv links only, as their journal records were not checked.",
  "survey": "docs/literature/notes/simulation_accretion_histories.md",
  "sources": {
   "survey": {
@@ -566,6 +566,80 @@
     }
    },
    "ref": "Hirano, S., Hosokawa, T., Yoshida, N. & Kuiper, R. 2017, Science 357, 1375"
+  },
+  "Y03": {
+   "cite": "Yoshida, N., Abel, T., Hernquist, L. & Sugiyama, N. 2003, Simulations of Early Structure Formation: Primordial Gas Clouds",
+   "arxiv": "astro-ph/0301645",
+   "metadata": "arXiv abstract page, read 2026-12-17",
+   "quotes": [
+    {
+     "text": "Dynamical heating from mass accretion and mergers opposes relatively inefficient cooling by molecular hydrogen",
+     "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page)"
+    }
+   ],
+   "facts": {
+    "year": {
+     "value": 2003,
+     "from": "citation"
+    }
+   }
+  },
+  "ON07": {
+   "cite": "O'Shea, B. W. & Norman, M. L. 2007, Population III Star Formation in a ΛCDM Universe. I. The Effect of Formation Redshift and Environment on Protostellar Accretion Rate",
+   "arxiv": "astro-ph/0607013",
+   "metadata": "arXiv abstract page and full text, read 2026-12-17",
+   "quotes": [
+    {
+     "text": "exhibits substantial scatter $(1.5 < M_{vir}/10^5 M_{\\odot} < 7)$ due to different halo assembly histories",
+     "where": "arXiv full text, abstract, read 2026-12-17 (the fetch tool served a stored copy of the page); the threshold halo mass in units of 10^5 solar masses"
+    },
+    {
+     "text": "Halos which assembled more slowly develop cooling cores at lower mass than those that assemble more rapidly",
+     "where": "arXiv abstract page, read 2026-12-17 (the fetch tool served a stored copy of the page)"
+    }
+   ],
+   "facts": {
+    "year": {
+     "value": 2007,
+     "from": "citation"
+    },
+    "thr_low_1e5": {
+     "value": 1.5,
+     "quote": 0,
+     "as_quoted": "1.5"
+    },
+    "thr_high": {
+     "value": 700000.0,
+     "quote": 0,
+     "as_quoted": "7)$"
+    }
+   }
+  },
+  "L24": {
+   "cite": "Lenoble, R., Commerçon, B. & Rosdahl, J. 2024, properties of first-star host haloes",
+   "arxiv": "2401.16821",
+   "metadata": "arXiv abstract page, read 2026-12-17",
+   "quotes": [
+    {
+     "text": "the mass threshold for a halo for hosting a cold dense gas cloud is $\\simeq 7 \\times 10^5 M_{\\odot}$",
+     "where": "arXiv abstract page, read 2026-12-17"
+    },
+    {
+     "text": "We find that the halo history and accretion rate play a minor role.",
+     "where": "arXiv abstract page, read 2026-12-17"
+    }
+   ],
+   "facts": {
+    "year": {
+     "value": 2024,
+     "from": "citation"
+    },
+    "threshold": {
+     "value": 700000.0,
+     "quote": 0,
+     "as_quoted": "7 \\times 10^5"
+    }
+   }
   }
  }
 }
