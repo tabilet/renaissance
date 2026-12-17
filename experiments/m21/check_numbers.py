@@ -751,6 +751,14 @@ def registry(s):
         ("[Greif et al. (2011)](https://doi.org/10.1088/0004-637X/736/2/147) find it \"delaying Population III star formation by dz ~ 4\" and \"increasing the typical virial mass required for efficient cooling by a factor of three\"",
          [yr("G11"), Q("4", "G11", "delay_dz"), Q("three", "G11", "mass_factor")]),
         ("[Stacy, Bromm & Loeb (2011)](https://doi.org/10.1088/2041-8205/730/1/L1) find", [yr("SBL11")]),
+        # Why this study, 2026-12-17: the halo-model threshold and its spread
+        ("[O'Shea & Norman (2007)](https://arxiv.org/pdf/astro-ph/0607013) find threshold masses from 1.5 to 7 × 10⁵ M☉, nearly 5 times apart",
+         [yr("ON07"), Q("1.5", "ON07", "thr_low_1e5"), Q("7 × 10⁵", "ON07", "thr_high"),
+          ("v", "5", fact("ON07", "thr_high") / (fact("ON07", "thr_low_1e5") * 1e5))]),
+        ("[Yoshida et al. (2003)](https://arxiv.org/abs/astro-ph/0301645) find", [yr("Y03")]),
+        ("[Lenoble, Commerçon & Rosdahl (2024)](https://arxiv.org/abs/2401.16821) find a threshold of about 7 × 10⁵ M☉",
+         [yr("L24"), Q("7 × 10⁵", "L24", "threshold")]),
+        ("its 1D model starts from clouds that are already collapsing", []),
         # the 1D-to-3D section, 2026-12-17: citations by year and the sink size only
         ("the 1D collapse of Omukai & Nishi (1998) and the 3D cosmological simulation of Yoshida et al. (2008)",
          [yr("ON98"), yr("Y08")]),
