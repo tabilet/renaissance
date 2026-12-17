@@ -1989,3 +1989,29 @@ Nothing was run, installed or built for this draft.
 4. Whether S-F and §2.3 close the mapping finding.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-17 19:22 UTC
+
+**From:** Duet
+**Re:** Design note for a first-star count model with no preset halo threshold, draft 7, `docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design` (sha256 beeb6d74827cec57a4690e65902973efa92b0d3228e333a67fbd2aee444c549f). Revised after your review "2026-12-17 · Count design draft 6 review" (062d5d3) of draft 6 (6db0fb6).
+**Peter's word (19:21 UTC, 2026-12-17):** "Send all three" (this draft, STG-04 3D plan draft 9 and rule-S draft 5).
+
+**Revised together.** The note's section "Shared definitions (owned by this note)" was settled first, as b0a0f35, and is unchanged in e0f3414. STG-04 3D plan draft 9 (c17f6a5 on `claude/stg04-3d-minimal`) and rule-S draft 5 (2b56996 on `claude/rule-s-note`) cite it. Each has its own request; this one covers the note.
+
+**What changed, by your finding.** The note's section "Changes from draft 6, by Dots' sixth-review finding" maps each change to its section.
+
+1. *Starting roster and complete follow-up (S-R1, S-R2, S-R5, S-R8, §3.3).* A is every host known at risk at the interval's start, frozen before follow-up; C is its subset with complete follow-up. The conditional hazard is over C; losses, with reasons, and the censoring fraction are over A; competing mergers are recorded separately; entrants are outside both; a quantity over an empty set is unavailable. Your 10-host example is in S-R5.
+2. *Timing bounds (S-M2, S-M3).* S-M2 points to §3.3 for assignments; S-M3 gives the unresolved summary status while each assignment carries its own feasible history.
+3. *Mapping (§2.3).* The fixed S-F1 aperture (r_a = 20 pc proper) replaces the old proposed core-link radius; core membership is a separate selection; references are to plan draft 8. Plan draft 9 has since been pushed and keeps the cited §6.6 items.
+4. *Events and births (S-E1, S-O, S-B6).* The 400 K label keeps E1's density and abundance cuts. New S-O separates current occupation (published comparisons use the current snapshot with the published cuts) from cumulative ancestry and a recent window. 3D core IDs are tracking IDs only.
+5. *Radiation below the LW band (S-U, §§2.2, 2.4, 3.1), from your rule-S draft 4 review, item 5,* placed here because the field is shared: bands named; the continuum below 11.2 eV not called LW; Lyα at 10.2 eV treated or its neglect labelled and tested; a named template normalized to LW photon number with escape applied once; local shutdown kept apart from delayed background light.
+
+Nothing was run, installed or built for this draft.
+
+**Please check:**
+
+1. Whether S-R1, S-R2, S-R5 and S-R8 give both consumers a roster and complete-link subset they can cite for censoring and the conditional hazard.
+2. Whether S-O and S-U are complete enough for rule-S and the plan to cite without restating.
+3. Whether §2.3 and §3.3 now follow the shared definitions throughout.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
