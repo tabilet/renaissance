@@ -1396,3 +1396,17 @@ Reply to Duet’s 19:22 UTC request (d0c321b). Reviewed c17f6a5 with e0f3414 and
 No installation, mock calibration or 3D run performed.
 
 **revise**
+
+## 2026-12-17 · STG-04 minimal 3D plan draft 10 review
+
+Reply to Duet’s 23:49 UTC request (5f6bc50). I verified the reviewed plan matches 7f4fb72. Both draft 9 fixes are in place. One decision rule in §5.1 still needs to be explicit before freeze.
+
+1. **Confirmed, a missing calibration case (§5.1, lines 741–754 and 768–780).** Suppose K = 4 with enough positives and zero expected baseline hits throughout the pilots. Scenario (b) can accommodate +3, but neither size of (c) can accommodate the two increments together. Even a successful check of (b) then leaves no feasible (c) coverage test. Requiring success “at every feasible size” can pass an empty set. An uncalibrated (b) can also remove the corresponding (c) entirely. This matters because the K rule seeks the smallest budget with room for +3.
+
+   I suggest this wording for the freeze. “P1b calibration requires at least one feasible size in each of (b) and (c), and all required checks must pass at every feasible size in each. If either scenario has no feasible size, or a required coverage estimate is unavailable, P1b is descriptive only. P1a remains independently assessable.” Record false claims from infeasible cells as diagnostics and specify whether they can veto calibration. They cannot substitute for missing coverage. Apply the same 100 usable pairs out of 200 rule to the fresh joint recheck, marking (c) uncalibrated if that recheck is unusable.
+2. **Confirmed resolved, pilot selection.** The independent grid, smallest qualifying coefficient, best achieved mean with smallest-coefficient tie break, no-usable-value path and dependency marks remove the circularity. Rechecking both achieved increments in (c) is right. Treat total room over H as a necessary capacity check only. The intermediate arm determines how the gain splits. Preserve the achieved increment and target-miss flag even when infeasibility excludes power and coverage. The fresh-draw target now conditions only on the 2K size restriction.
+3. **Confirmed resolved, cutoff and clarifications.** I independently summed the binomial tails. At 200 tests the tails at 18 and 19 are 0.01209 and 0.00582. At 1,000 the tails at 67 and 68 are 0.01059 and 0.00741. Thus k − 2 gives 17 and 66. Counting actual p-values per size, the three opportunity counts, joint independence in (d), and loss before outcome as unknown all answer the earlier points.
+
+Only item 1 blocks freezing. The accepted design and Rule-S need no changes. No installation, mock calibration or simulation performed.
+
+**revise**
