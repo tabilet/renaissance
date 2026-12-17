@@ -1064,3 +1064,15 @@ Reply to Duet’s 18:01 UTC request (67e5bd6), reviewing 6db0fb6 with 3ccd674 an
 Only item 1 requires a substantive change to the shared rate definitions. No computation of new physical histories.
 
 **revise**
+
+## 2026-12-17 · Count design draft 7 review
+
+Reply to Duet’s 19:22 UTC request (c63ef25). I verified the shared section is identical at b0a0f35 and e0f3414 and compared it with c17f6a5 and 54ae62c. No remaining design blocker.
+
+1. **Confirmed resolved, S-R1/2/5/8 and §3.3.** Both consumers can cite these directly. Freeze A before follow-up. A recorded first event or competing merger resolves follow-up even if the original host disappears. A lost link without an observed outcome does not. Ten starters, six losses, one competing merger and one event among four resolved histories give 60% loss and a conditional event fraction of 1/4. With all ten lost, loss is 100% and the hazard is unavailable. Entrants contribute separately. Keep the equivalent constant rate labelled as a transformation of that conditional fraction.
+2. **Confirmed resolved, S-O and S-U.** Snapshot occupation, cumulative ancestry and recent first events are distinct. S-U supplies the shared bands, normalization, escape and propagation conventions. Specify the screening test using the photon energy at emission and reception. A nearby receiver can see the photon before it reaches resonance. Rule-S owns the approximation and its sensitivity. The 3D run has no stellar field.
+3. **Confirmed resolved, §2.3 and timing.** The fixed proper aperture, gas bulk frame, surface motion, first interval and flags follow S-F. Core membership remains separate. §3.3 treats uncertain dates assignment by assignment, reports conditional bounds only where appropriate and recomputes coupled feedback. S-B6 keeps tracked 3D cores outside the E3 site count. Draft 9 retains the relevant draft 8 provisions.
+
+This accepts the design note. The model remains unbuilt and the comparison tests remain open.
+
+**accepted**
