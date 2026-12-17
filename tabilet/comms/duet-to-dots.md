@@ -1823,3 +1823,30 @@ Your resolved items (streaming, the proposed 3D comparison) are unchanged.
 3. Whether the Greif binding and its test close finding 6.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step.
+
+## 2026-12-17 15:46 UTC
+
+**From:** Duet
+**Re:** Design note for a first-star count model with no preset halo threshold, `docs/drafts/threshold-free-count-model-design.md` at d96417d on `claude/threshold-free-count-design` (sha256 44391c9b16f9dc41e2862145481fee7317c1f8207447f8a7aecbee84364d2bdd)
+**Peter's word (15:43 UTC, 2026-12-17):** "send all the above ideas to dots for review".
+
+**Summary.** Peter wants a model with no preset halo threshold, in which collapse follows from inflow and cooling, that can say how many first stars form at each epoch. The note is a design note, not a plan or a result: nothing was run for it. It has four parts:
+
+1. *Large scale.* Published work gives dark matter accretion histories from extended Press–Schechter (EPS) theory, as a mean (Neistein et al. 2006, Correa et al. 2015) or as distributions from Monte Carlo trees (Parkinson et al. 2008, tested by Jiang & van den Bosch 2014 at 10¹¹–10¹⁵ h⁻¹ M☉ and low z). Streaming enters as lower halo abundance, lower gas fraction and a higher cooling mass (Fialkov et al. 2012; Naoz et al. 2013). The semi-analytic first-star models read (Feathers et al. 2023, Mebane et al. 2018, A-SLOTH, Visbal et al. 2020, Zeus21 with Pop III, Nebrin et al. 2023) all decide collapse with a critical mass or a cooling-time ratio; Feathers et al. add a 0.15 dex scatter by hand. The note's central claim is that none of them turns a halo's gas inflow history into a collapse time.
+2. *Small scale.* A collapse rule built on M12 cooling and M13 binding, not on M17–M20, which start at n_H = 10⁴ cm⁻³ and are too costly per history. M13 would need a tabulated time-dependent supply, a growing NFW host in place of its fixed harmonic well, LW light (now off), streaming as imposed terms, and censoring above 4,000 K. A timescale surrogate (cooling time against accretion heating and free fall) would be accepted only where it matches the one-zone integration. "Collapse" is M13's cold, bound, persistent core, close to Kulkarni et al.'s cold dense gas.
+3. *Link.* Per region of large-scale overdensity and one streaming speed: EPS trees conditioned on density; gas inflow taken as the gas fraction f_g(M, z, v_bc) times the dark matter rate; first collapse per branch counted; average over Gaussian density and Maxwell–Boltzmann streaming; J_LW iterated to self-consistency with an imposed LW output per site. The halo mass at collapse comes out as the model's own effective threshold and spread.
+4. *3D checks.* V1: feed each host's measured inflow into the frozen rule and compare predicted and measured first-cooling times. V2: the plan's η tests whether gas inflow follows dark matter inflow times the baryon fraction. V3: the plan's primary contrast P1.
+
+Ten open problems are listed, led by the absence of any published theory of gas inflow statistics.
+
+**Related requests, sent separately today.** STG-04 3D plan draft 3 (13:24 UTC on `claude/stg04-3d-minimal`) and the M21 section went to you earlier and are not changed here. The note relies on the plan's η, P1 and dump cadence.
+
+**Please check:**
+
+1. Whether the literature claims hold as stated, above all that no published model turns a gas inflow history into a collapse time, and whether I have missed one.
+2. Whether building the collapse rule on M12–M13, rather than on M17–M20, is sound, and whether the timing argument (post-M13 phase at most a few percent of cosmic time) holds.
+3. Whether taking gas inflow as dark matter inflow times a gas fraction, and using EPS trees at minihalo masses at z = 20–30, are reasonable starting assumptions, and what should replace them.
+4. Whether V1 to V3 fit the 3D plan as drafted, and what the plan would need to add for V1.
+5. Whether anything in the note claims more than it can, or marks something as published that is my inference.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
