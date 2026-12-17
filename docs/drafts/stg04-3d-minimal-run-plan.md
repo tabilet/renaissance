@@ -1,20 +1,19 @@
 # Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 8, for review)
 
-**Status (2026-12-17):** draft 8, in progress. Draft 7 (56abf34) went to Dots at 17:36 UTC (9361efb),
-with the count design note's draft 5 (0285f78) and the rule-S note's draft 3 (b8ac779). Dots answered
+**Status (2026-12-17):** draft 8. Draft 7 (56abf34) went to Dots at 17:36 UTC (9361efb), with the
+count design note's draft 5 (0285f78) and the rule-S note's draft 3 (b8ac779). Dots answered
 "revise" with five findings (6e68a66, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 7 review").
 Peter (17:51 UTC): the 3D plan "still needs statistical calibration and data-reconstruction
 corrections"; (17:52 UTC) "Revise all three". This round the **count design note owns the shared
-parts** (the merger rule, event definitions and the counting of star births); this plan will match
-its draft 6 exactly once that is passed on, and until then §5.1's merger references, §6.1 item 5
-and the V0 fields in §6.6 stand as in draft 7. **Draft 8 so far answers Dots' findings 1, 2, 4 and
-5** (§0): a reference pass that rebuilds every scored feature, history, flag and replay input on its
-own, checked with the reducer's outputs locked away; a fully specified mock generator with
-scenarios for each contrast, an evaluability floor and conditional interval targets; the weaker
-read-back mode named; and the larger reference pass priced. Finding 3 (the hazard's starting cohort
-and V0 frames) waits for the note's draft 6. It keeps the split: the run tests cooling, retention
-and inflow prediction at sampled states, and claims no persistent collapse. Nothing is installed,
-built or run, and nothing goes to Dots, until Peter says so.
+definitions** (events and clocks S-E, mergers S-M, sites and births S-B, rates S-R, the aperture's
+frames and flags S-F, in its draft 6, dddcd25); this plan cites them by label and matches them.
+**Draft 8 answers all five findings** (§0): a reference pass that rebuilds every scored feature,
+history, flag and replay input on its own, checked with the reducer's outputs locked away; a fully
+specified mock generator with scenarios for each contrast, an evaluability floor and conditional
+interval targets; the hazard on the starting cohort; the weaker read-back mode named; and the larger
+reference pass priced. It keeps the split: the run tests cooling, retention and inflow prediction at
+sampled states, and claims no persistent collapse, seeds or births. Nothing is installed, built or
+run, and nothing goes to Dots, until Peter says so.
 
 ## The question
 
@@ -139,7 +138,7 @@ findings: 143a289; draft 4 findings: cfe449f; draft 3 findings: 8dd7e30).
 |---|---|---|---|
 | 1 | Reference content: the reference list cannot rebuild H's R_200 binding proxy, R4 shapes and tides, P1b's R5 and offset, the host potential and work terms, incoming composition and energy, or E2's energy and contraction; an independent source for every scored feature, history, flag and replay input; keys compared both ways; a rebuild with the reducer's outputs disabled; full cohort or a sample; a waiver defers V1 but cannot establish P1 | The reference pass now recomputes **every** quantity that a score, history, uncertainty flag or replay uses, listed item by item, from the native fields with its own code. Records are matched on keys **in both directions**, so a host missing from either side fails. T2 shows a rebuild with the reducer's outputs **unreadable** to the rebuilding process. The check covers the **full cohort**, every host, unit and core. A waiver can defer V1 only; P1 cannot be scored unless T2's full-cadence check has passed | §2, §4, §6.6 |
 | 2 | Calibration and size: joint baseline and eligibility draws, a three-category outcome law, effect sizes per contrast, the small-sample family law; P1a true with P1b null, P1b features conditional on H and flux; which mocks are evaluable, and their fraction; an always-unscored pipeline must not pass; each interval against its own conditional target with the development fit and K fixed; both effect sizes and the unstable rule; budget the nested draws; fresh mocks after a method change; the 66 cutoff is a project choice | The generator is specified in full: whole T2 families resampled with their baseline features **and** eligibility together; a multinomial logit for positive, unknown and negative with a family random effect; effect sizes for P1a and P1b set to expected gains of 3 and 6 at K; a stated family law when T2 is small. Four scenarios, including **P1a true with P1b null**, P1b's features drawn given H and flux. Evaluable fraction reported per scenario, at least 80% required, with power reported. Each interval checked against its own target with that mock's fit and K held fixed. Nested draws costed. A changed method gets 1,000 fresh mocks. The 66-in-1,000 limit is labelled a project cutoff, stricter than the exact one-sided 1% rule (67); it screens these generators and does not prove exchangeability in the box | §4, §5.1 |
-| 3 | Merger and V0: the hazard numerator from the same starting cohort as its denominator; entrants separate; how a fully known starting cohort is established, or an empty cohort reported; internal radial fit and dispersion in the gas bulk frame even at first detection; the missing first centre velocity flagged separately for flux | **Held for the count design's draft 6**, which owns the merger rule and event definitions this round; this plan will match it exactly | §6.1, §6.6 |
+| 3 | Merger and V0: the hazard numerator from the same starting cohort as its denominator; entrants separate; how a fully known starting cohort is established, or an empty cohort reported; internal radial fit and dispersion in the gas bulk frame even at first detection; the missing first centre velocity flagged separately for flux | Matched to the count design's **shared definitions** (dddcd25): the hazard counts first events among the **starting cohort** only (S-R1, S-R2), entrants kept apart, unknown ancestry reported and never at risk, an empty cohort reported as empty; merger rule S-M1 to S-M6; ledger S-R5; a volumetric site-event rate (S-R3). Internal motions in the gas bulk frame at every dump including first detection (S-F2); the missing first centre velocity flagged separately and supply starting at the first two-save interval (S-F3); six separate flags (S-F5). Labelled cores keep site IDs through mergers (S-B2); no births are recorded, since no stars form | §5.1, §6.1, §6.6 |
 | 4 | Safeguards: with read-back hashing only, the write-corruption test cannot pass as specified, so that is a weaker mode needing the decision; keep a verified successor before deleting the previous restart | The read-back-only mode is named as **weaker**: its write-corruption test is recorded as not passable, and the run proceeds in it only on Peter's decision. No restart file, in either segment, is deleted until a **verified successor** exists | §2, §4 |
 | 5 | Schedule and floor resolved; reprice the expanded reference pass; performance unmeasured | The forecast prices the expanded pass, self-energies included, by the same per-component rules as the reducer; disk tables updated. Performance stays unmeasured until T1 and T2 | §3, §4 |
 
@@ -547,7 +546,7 @@ own counts of dumps, chunks, verifications and reference passes.
 - **Roles.** T1 problems, T2 and T2b are development data; T3 keeps timing only; the main run is the
   holdout, scored once under the amendment, frozen before any main-run file is opened.
 - **Masks, both saved separately at every dump:**
-  - **E1 (M13's cold cuts):** n_H ≥ 10² cm⁻³, T ≤ 500 K, x_H₂ ≥ 10⁻⁴.
+  - **E1 (M13's cold cuts; the count design's S-E1):** n_H ≥ 10² cm⁻³, T ≤ 500 K, x_H₂ ≥ 10⁻⁴.
   - **Cooled label (the P1 outcome):** n_H ≥ 10² cm⁻³, T ≤ 400 K, x_H₂ ≥ 10⁻⁴, provisional, frozen
     from T2. The 400 K cut is stricter than E1, so every labelled cell is in E1.
   - Both use x_H₂ = n_H₂/n_H (§1; x_H₂ ≥ 10⁻⁴ is f_H₂ ≥ 2 × 10⁻⁴ in draft 4's terms), cuts inclusive,
@@ -555,7 +554,7 @@ own counts of dumps, chunks, verifications and reference passes.
     in gas not floor-affected (§6.2).
   - A **labelled core** is a connected region of label-masked gas. An E1 component holding two
     separate 400 K regions holds two labelled cores (§6.3).
-- **Retention, E2:** an E1 core whose gas-only energy is negative and whose gas contracts (§6.6, item
+- **Retention, E2 (S-E2):** an E1 core whose gas-only energy is negative and whose gas contracts (§6.6, item
   5), at a sampled dump. Onset and loss are both recorded. E2 is secondary and not part of P1.
 - **Decision dates and information.** The **primary decision date is z = 18**. Features use only
   data at **z ≥ 18**: the kept dumps at z = 22, 20 and 18 and the reducer records from z = 30 to 18.
@@ -569,7 +568,7 @@ own counts of dumps, chunks, verifications and reference passes.
   membership; its descendant at later dumps is the group receiving the largest share of its
   particles. When units merge, each keeps its own ID and its own outcome; the merged descendant is not
   a new unit. Units are defined once and used by every arm. P1's outcome is **tracer recovery**, unit
-  by unit, a separate outcome from the first-event counts of §6.1, so §6.1's merger rule does not
+  by unit, a separate outcome from the first-event counts of §6.1, so the merger rule (S-M) does not
   change it.
 - **Unit assignment of tracers at the decision date.** A tracer belongs to the unit within whose
   R_200 it lies; where R_200 spheres overlap, to the unit with the smallest r/R_200; outside every
@@ -798,31 +797,32 @@ At each kept dump, and at each transient dump through the reducer (§6.6):
      the cooled label (and, separately, E1), including hosts that cooled earlier, descendants of
      cooled parents, and hosts that never cool. Reproduced also with Kulkarni et al.'s cold dense gas criteria (T < 0.5 T_vir,
      n > 100 cm⁻³) for comparison.
-   - *Hazard, per endpoint,* for E1, the cooled label and E2 separately, under **Peter's merger rule**
-     (17:25 UTC; the count design's §3.2): over each interval between consecutive sampled dumps, h =
-     the number of hosts first seen with that endpoint at the interval's end divided by the hosts
-     **at risk** at its start, observed at both ends. A host is at risk while neither it nor any
-     known progenitor has had that endpoint and its ancestry is fully known.
-     - *Mergers.* If any parent has a **known** earlier event for the endpoint, the descendant is
-       used up: it may count toward occupation but adds **no new first event**, and the continuing
-       main progenitor (the parent holding the largest share of the descendant's DM particles) is
-       **censored at the merger** for that endpoint, with the merger reported as a competing outcome.
-       A known earlier event outranks unknown ancestry. Otherwise, if any parent's ancestry is
-       unknown (first detected already above the mass floor, below the completeness limit, or lost
-       and found) or its event is only bracketed across a gap, the descendant is **unknown**, not at
-       risk, and stays unknown. Only when every parent is known to be at risk is the descendant at
-       risk; then at most one newly observed event is counted, assigned to the continuing main.
-     - *Separate histories:* a prior E1 does not use up E2; each endpoint keeps its own record.
-     - *Unresolved order:* when an event and a merger fall in the same interval, the interval is
-       computed both ways (event before the merger and after it) and both are reported.
-     - *Cohort ledger:* for each endpoint, every starting host and, interval by interval, its entries,
-       events, mergers (with the descendant used up, unknown or at risk), losses and censorings, so
-       every host is accounted for at every dump (§6.6).
-     - The hazard among hosts with complete links is reported as **conditional on follow-up**: it
-       describes hosts that stayed linked, not every host.
+   - *Hazard, per endpoint,* for E1, the cooled label and E2 separately, as the count design's
+     **S-R1, S-R2 and S-M1 to S-M6** (Peter's merger rule, 17:25 UTC):
+     - *Starting cohort (S-R1):* for each interval, the hosts known to be at risk at its start and
+       observed at both ends. Hosts of unknown ancestry (first detected already above the mass floor,
+       with an unresolved parent, censored or lost) are reported, not counted at risk; a cohort may
+       be empty and is then reported as empty.
+     - *Hazard (S-R2):* first events **among that starting cohort only**, divided by its size.
+       Entrants during the interval count toward site counts and exposure, not toward that interval's
+       hazard.
+     - *Mergers (S-M1 to S-M4):* a parent with a known earlier event for the endpoint means the
+       descendant adds no new first event, though it can count toward occupation; the continuing main
+       progenitor (largest DM share), if at risk, is censored at the merger, with the merger reported
+       as a competing outcome. A known success outranks unknown ancestry; otherwise unknown stays
+       unknown and is never at risk. With all parents known at risk, at most one newly observed
+       event is counted, assigned to the continuing main.
+     - *Unresolved order (S-M5):* an event and a merger between the same two dumps are carried both
+       ways, as assignments.
+     - *Separate histories (S-M6):* a prior E1 does not use up E2, and each endpoint keeps its own
+       record.
+     - *Cohort ledger (S-R5):* per endpoint, starting hosts, entrants, events, mergers (descendant
+       used up, unknown or at risk), losses and censoring (§6.6). Risk over complete links is
+       reported as conditional on follow-up. Losses are not censored candidates (S-R6).
      - h is reported per interval **with its duration Δt**, and as the **equivalent constant hazard
-       rate** −ln(1 − h)/Δt per Myr. When h = 1, no rate is given ("all at-risk hosts reached the
-       endpoint"); when no host is at risk, neither h nor a rate is given ("empty risk set").
+       rate** −ln(1 − h)/Δt per Myr; no rate when h = 1 or the cohort is empty.
+   - *Volumetric site-event rate (S-R3):* first events per comoving volume per unit time, for each
+     endpoint, with no risk denominator, so it stays defined when every eligible host succeeds.
    - The mass distribution at first sampled cooling is reported only beside these, as P(M | event).
 6. **Translation test.** Every inflow measure is unchanged under a common velocity translation of
    the box, while the gas–DM drift, kept as its own covariate, is unchanged too.
@@ -922,9 +922,9 @@ record keyed by dump time and cycle:
 | 2 | Host profiles | Enclosed DM and gas mass at the frozen fixed proper radii and at R_200; the **potential profile** Φ(r) at those radii from the isolated self-potential of the mass within the largest fixed radius, zero at infinity, so the same reference holds at every dump; and the **work terms** within each fixed radius: the gas-weighted potential change ∫ρ_gas ∂Φ/∂t dV between consecutive dumps (same reference, same gas), and the potential-energy flux through each surface (item 4), from which the time-dependent work of a deepening potential is computed. The stored Enzo potential at the DM centre alongside, as a diagnostic |
 | 3 | Shell fluxes through moving shells | Gas and DM Ṁ_in, Ṁ_out and Ṁ_net at the fixed radii and at R_200 (§6.1), plus the surface speed v_s and a flag where it is undefined; and at the aperture surface r_a around the aperture's own centre (item 5), moving with that centre, so the aperture's initial state and its later supply share one surface |
 | 4 | Incoming gas state and energy | At each surface, **weighted by the inward mass flux in the surface's frame**: T, x_H₂, x_e and the other Grackle species fractions; radial and tangential momentum flux relative to the surface; and kinetic (in the surface frame), thermal enthalpy and potential energy fluxes, the last with item 2's reference |
-| 5 | Aperture record and core state | **Aperture record, for every host from first detection and every decision unit at z = 22 and z = 18, at every dump, with or without E1** (the count design's §2.3 initial state): in the **aperture**, a sphere of fixed proper radius r_a = 20 pc (frozen) centred on the host's **gas centre of mass within r_a, iterated**: started from the DM density peak and repeated until the centre moves less than 1% of r_a, at most 20 times; the convergence flag and iteration count are saved, and a host that does not converge is flagged and treated as **unknown coverage** at that dump (its DM-peak record is still saved). The aperture **moves with its centre**, whose velocity is a backward difference of the centre's proper position from the previous dump (the gas bulk velocity within r_a as a sensitivity case; at first detection there is none, flagged). Recorded: gas mass, centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), mass-weighted radial velocity ⟨v_r⟩ relative to the centre (proper, with the Hubble term), the slope a of a mass-weighted fit v_r = a r within r_a (so the edge speed for M13's variables is a r_a, with (4/3)⟨v_r⟩ as a check), the gas inertia tensor about the centre, the residual kinetic energy after removing bulk, homologous (a r) and solid-body motion (the last from J and the inertia tensor), with the energy closure of that split, gas angular momentum about the centre after removing bulk motion, the residual velocity dispersion, gas-only thermal, kinetic and self-gravitational energies, the external term (the gas's potential energy in the field of all other mass, item 2's reference), and the floor and finest-level flags. The aperture's sphere is also a **flux surface** (item 3), around the same centre, so supply into it is measured at the same surface. The same record is repeated around the DM density peak as a sensitivity case, and the same quantities within each other fixed radius. This is the **pre-cooling state** for every host, including those that never cool; at first detection it carries **left-censoring flags** for E1 and E2 (already met then). **Core state, for every core:** Cores are all connected regions of E1-masked gas (yt clump finder within the E1 mask), so a host can have several. For each: an ID and lineage (item 7), gas mass, radius (mass-weighted and half-mass), centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), whether it also carries the cooled label, gas-only thermal, kinetic and self-gravitational energies separately (softening as §6.1), the **external term** (the core gas's potential energy in the field of all other mass, with item 2's reference), contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), the floor-affected flag, and a finest-level flag (any core cell at level 8). The same quantities are also recorded in a **common aperture**, a fixed proper radius (20 pc, the same radius as the host aperture) around the core's density peak, so the one-zone model's initial state can be rebuilt the same way for every core |
+| 5 | Aperture record and core state | **Aperture record, for every host from first detection and every decision unit at z = 22 and z = 18, at every dump, with or without E1** (the count design's §2.3 initial state): in the **aperture**, a sphere of fixed proper radius r_a = 20 pc (frozen) centred as the count design's **S-F1**: the gas centre of mass within r_a, iterated from the DM density peak until it moves less than 1% of r_a, at most 20 times, with the convergence flag and iteration count saved; a host that does not converge is flagged and treated as **unknown coverage** at that dump, and its DM-peak record is still saved. **Internal motions (S-F2):** the bulk velocity within r_a is removed once, and the homologous fit v_r = a r, the spin J and the residual dispersion are measured in that gas bulk frame, at every dump **including first detection**. **Boundary flux (S-F3):** measured relative to the moving centre, whose velocity is a backward difference of its proper position from the previous dump; at first detection there is none, so supply for the interval ending at the first save is unavailable and flagged, and measured supply starts with the first interval bounded by two saves. Recorded: gas mass, centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), the mass-weighted radial velocity ⟨v_r⟩ in the bulk frame (proper, with the Hubble term), the slope a of the mass-weighted fit v_r = a r, the gas angular momentum J, the gas inertia tensor about the centre, the residual kinetic energy K_res after removing the bulk, homologous and solid-body motion (through the inertia tensor), gas-only thermal, kinetic and self-gravitational energies, the external term (the gas's potential energy in the field of all other mass, item 2's reference), and the floor and finest-level flags; so the **S-F4** mapping (edge speed a r_a with (4/3)⟨v_r⟩ as a check, σ² = 2K_res/(3M), energy closure, and the infeasible flag when the model's radial plus rotational energy exceeds the measured kinetic energy) can be computed. The aperture's sphere is also a **flux surface** (item 3), around the same centre, so supply into it is measured at the same surface. The same record is repeated around the DM density peak as a sensitivity case, and the same quantities within each other fixed radius. This is the **pre-cooling state** for every host, including those that never cool. **Separate flags (S-F5):** present at the run's first save; left-censored for E1; left-censored for the cooled label; left-censored for E2; centre failed; no backward centre velocity. Presence at the first save and left censoring can overlap. **Core state, for every core:** Cores are all connected regions of E1-masked gas (yt clump finder within the E1 mask), so a host can have several. For each: an ID and lineage (item 7), gas mass, radius (mass-weighted and half-mass), centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), whether it also carries the cooled label, gas-only thermal, kinetic and self-gravitational energies separately (softening as §6.1), the **external term** (the core gas's potential energy in the field of all other mass, with item 2's reference), contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), the floor-affected flag, and a finest-level flag (any core cell at level 8). The same quantities are also recorded in a **common aperture**, a fixed proper radius (20 pc, the same radius as the host aperture) around the core's density peak, so the one-zone model's initial state can be rebuilt the same way for every core |
 | 6 | Event brackets | Built from the records, per core and per host, including hosts with none: brackets for E1, the cooled label, E2 onset and E2 loss, with each of the four kinds of missing information marked (§6.5). No E3 bracket |
-| 7 | Links through mergers and splits | Host links: progenitor IDs and each one's DM particle share from the previous dump, with the merger bracketed by the two dumps; for each endpoint, the merger brackets and whether each progenitor was used up, unknown or at risk, which feed the cohort ledger. Core links: a core inherits the ID of the previous core holding the most of its tracers; when one core splits, the largest share keeps the ID and the others get new IDs that record their parent; when cores merge, the merged core records every parent |
+| 7 | Links through mergers and splits | Host links: progenitor IDs and each one's DM particle share from the previous dump, with the merger bracketed by the two dumps; for each endpoint, the merger brackets and whether each progenitor was used up, unknown or at risk, which feed the cohort ledger. Core links: a core inherits the ID of the previous core holding the most of its tracers; when one core splits, the largest share keeps the ID and the others get new IDs that record their parent; when cores merge, the merged core records every parent. **Site IDs (S-B2):** every labelled core is a site with its own ID, which it keeps through any merger of its host, so one descendant can hold several sites. No star or sink forms in this run, so seeds and individual births (S-E4, S-E5, S-B3 to S-B5) are not recorded |
 | 8 | Prediction-time split | Every record carries its dump time and cycle; features for the z = 22 and z = 18 decisions are built only from records at those dates or earlier (§5.1) |
 
 To rebuild outcomes after transient dumps are deleted, it also keeps:
@@ -960,11 +960,9 @@ the reducer records the data anyway.
 record from first detection. **Matched selection:** a host's first detection is the first dump at
 which its FoF group has at least 32 DM particles and lies above the completeness limit (§6.1), the
 same selection the tree's mass floor is to use; earlier, smaller groups are recorded but flagged.
-The comparison is at matched host mass and redshift. **Mapping to M13's variables (the count design's
-draft 5, §2.3):** the edge speed is a r_a from item 5's fitted slope, with (4/3)⟨v_r⟩ reported as a
-check; the turbulent term is the residual kinetic energy after bulk, homologous and solid-body
-motion are removed; the energy closure is reported. The centre rule and the aperture's motion are
-item 5's.
+The comparison is at matched host mass and redshift, with already-present and left-censored hosts
+kept apart (S-F5). **Mapping to M13's variables:** as the count design's **S-F4**, from item 5's
+records. The centre, frames and flux are item 5's (S-F1 to S-F3).
 
 **V2, gas inflow against DM inflow:** η, both fluxes and the residual at matched surfaces and times,
 with q alongside (§6.1).
