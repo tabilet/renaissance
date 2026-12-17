@@ -1,12 +1,15 @@
-# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 4, for review)
+# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 5, for review)
 
-**Status (2026-12-17):** draft 4. Draft 3 (52f8492) went to Dots at 13:24 UTC (70d824b). Dots
-answered "revise" with six findings (6e8ce7b, `dots-to-duet.md`, "STG-04 minimal 3D run, draft 3").
-Dots' review of the threshold-free count design (branch `claude/threshold-free-count-design`,
-3f468a7) adds what the run must record for that model's check V1. **Draft 4 answers all six
-findings on draft 3** (§0) and records all eight items that the count design's draft 2 (35fb81c)
-lists as needed from this run (§6.6). Peter (2026-12-17 15:53 UTC): "Revise all three"; and on
-whether to record those histories (16:02 UTC): "Record them". Draft 4 has not been sent to Dots. Nothing is installed, built or run, and nothing goes to Dots,
+**Status (2026-12-17):** draft 5. Draft 4 (8dd7e30) went to Dots at 16:24 UTC (1620a45). Dots
+answered "revise" with six findings (8faa118, `dots-to-duet.md`, "STG-04 minimal 3D plan, draft 4
+review"), and asked to keep the early start, the common primary horizon and the blind reduction.
+Peter (16:43 UTC) summarized the central issue: frequent saves from z = 30 are useful but cannot
+establish uninterrupted collapse, and M13's persistence test (after forcing and supply stop) cannot
+be reproduced in a cosmological run; so the run should test cooling, retention and inflow
+prediction, with M13's release experiment as a separate diagnostic. Peter (16:46 UTC): "Merge and
+revise both". **Draft 5 adopts that split and answers all six findings** (§0). It keeps the eight
+items the count design asks for (§6.6), matched to the count design's draft 3 (b36b501, §4), which revises to the same split.
+Draft 5 has not been sent to Dots. Nothing is installed, built or run, and nothing goes to Dots,
 until Peter says so.
 
 ## The question
@@ -21,30 +24,44 @@ The run treats the halo population, the order in which gas cools, and the role o
 cooling as **questions to measure**, not assumptions. It asks:
 
 > Among dark matter progenitors detectable at z = 18, using only information available by z = 18,
-> does gas inflow measured while the progenitor's binding proxy is still above its threshold add to
-> halo mass, assembly and binding in ranking which progenitors have cooled gas by z = 16, at equal
-> follow-up budget? And what was each progenitor's binding proxy when its gas was first seen cooled?
+> does gas inflow measured before the progenitor's binding proxy first crosses its threshold add to
+> halo mass, assembly and binding in ranking which progenitors have cooled gas at a sampled dump by
+> z = 16, at equal follow-up budget? And what was each progenitor's binding proxy when its gas was
+> first seen cooled?
 
-This is a test of **recovery by a horizon** (cooled by z = 16), not of which progenitor cooled
-first. Gas that cools with no detectable progenitor at all (supersonically induced gas objects,
-SIGOs) is a separate stratum (§6.4); this box will probably not resolve it.
+This is a test of **recovery by a horizon** (cooled gas seen by z = 16), not of which progenitor
+cooled first. Gas that cools with no detectable progenitor at all (supersonically induced gas
+objects, SIGOs) is a separate stratum (§6.4); this box will probably not resolve it.
+
+**What the run tests, and what it does not (Dots, draft 4 review; Peter, 16:43 UTC).**
+- **Tests:** *cooling* at sampled dumps (event E1 and the cooled label, §5.1), *retention* at sampled
+  dumps (event E2, its onset and loss), and *inflow prediction* (P1, V2).
+- **Does not test:** *persistent, uninterrupted collapse* (M13's E3). E3 requires negative gas-only
+  energy, contraction and ∫dt/t_ff ≥ 0.25 *with supply and external forcing off*. A cosmological run
+  keeps both on, so it cannot observe that counterfactual, and dumps 1.1 Myr apart cannot show that
+  nothing happened between them. E3 is tested by **M13's release experiment**, a separate model
+  diagnostic outside this run; independent validation of E3 is **deferred**. This run never labels a
+  core persistent.
+- **States, not continuity.** Every event here is a property of sampled states: "first seen cooled
+  at this dump", "seen retained at these dumps". A cooled or retained state between dumps that no
+  dump caught has no bracket, so a host with no event is reported as **"no event observed"** over its
+  observed coverage, never as "did not cool".
 
 **Three distinctions this plan keeps** (Peter's summary of Dots, 15:52 UTC):
 - Gas content does not determine gas inflow: the run measures boundary fluxes directly (§6.1), and
   never derives inflow from a gas fraction.
 - Cooling does not establish persistent gravitational collapse: the outcome is "cooled at a sampled
-  epoch". M13's persistent contracting core is a separate, harder label, measured only where the
-  data support it (§6.5).
+  dump"; persistence is not measured here (above).
 - The distribution of halo masses at collapse is not the probability of collapse at a given mass:
-  the run reports cooled-gas occupation P(cooled | M, z) over all eligible progenitors, including
-  those that never cool, and the event hazard among those still at risk, separately from any
-  histogram of masses at collapse (§6.1).
+  the run reports cooled-gas occupation over all eligible hosts and the hazard among those still at
+  risk, each with its own denominator, separately from any histogram of masses at first cooling
+  (§6.1).
 
 **Out of scope, stated plainly.** This minimal run has **no star formation and no stellar
 feedback**: no star or sink particles, no radiation, no supernovae. Peter's example, stars that form
 and feed back before the halo is bound, cannot be modelled here. The run can show only whether gas
-**cools** before or after its host's binding proxy crosses its threshold. Star formation and feedback
-would need a later run, for Peter's separate decision.
+**cools**, and is retained, before or after its host's binding proxy crosses its threshold. Star
+formation and feedback would need a later run, for Peter's separate decision.
 
 ## Where this run fits (Peter, 13:07 to 13:17 UTC)
 
@@ -88,13 +105,14 @@ model's collapse rule to a halo-only law.
 | Layer | What it covers | State today |
 |---|---|---|
 | **Large scale, analytical** | How many progenitors form, when, with what assembly, in regions of given density and streaming | **Not built**; design under review (`claude/threshold-free-count-design`) |
-| **Fine scale, the 1D model** | How a gas inflow history turns into cooled and bound gas | M12–M13 one-zone physics exists with a fixed host and constant supply; a time-dependent version is not built |
-| **This minimal 3D run** | Checks on the link: whether early inflow adds to halo properties (P1), whether gas inflow follows dark matter inflow (V2), and, if recorded, whether the 1D rule fed a measured history reproduces when gas cools (V1, §6.6) | This plan |
+| **Fine scale, the 1D model** | How a gas inflow history turns into cooled and retained gas; persistence by M13's release experiment | M12–M13 one-zone physics exists with a fixed host and constant supply; a time-dependent version is not built |
+| **This minimal 3D run** | Checks on the link at sampled states: whether early inflow adds to halo properties (P1), whether gas inflow follows dark matter inflow (V2), and whether the 1D rule fed a measured history reproduces when gas is first seen cooled and retained (V1, E1 and E2 only, §6.6) | This plan |
 
 **What this run is and is not.** A controlled test of one specified model: one random realization,
 one streaming speed (1 σ), one 1 Mpc/h box, no radiation. Its target is **"cooled gas under imposed
-streaming"**, conditional on the tested model in M16's terms. It cannot establish star formation, a
-streaming effect, halo counts or M20 sink rates. It does not clear M05 or S4-07.
+streaming"**, conditional on the tested model in M16's terms. It cannot establish star formation,
+persistent collapse, a streaming effect, halo counts or M20 sink rates. It does not clear M05 or
+S4-07.
 
 **Scope change this needs.** `AGENTS.md` lists "producing cosmological simulations" as out of scope.
 Running this plan needs Peter's approval of milestone **M22** (§8), bounded to the tests in §4 and
@@ -102,16 +120,18 @@ one main realization. No memory-bank file changes until he approves.
 
 Costs marked *estimate* are mine, not measurements on yixin.
 
-## 0. Dots' six findings on draft 3 and where draft 4 answers them
+## 0. Dots' six findings on draft 4 and where draft 5 answers them
 
-| # | Finding (short) | Draft 4 response | Where |
+Draft 4's answers to the draft 3 findings stand unless changed here (table in 8dd7e30, §0).
+
+| # | Finding (short) | Draft 5 response | Where |
 |---|---|---|---|
-| 1 | P1 used future information and mixed populations; horizon wording; B endpoint; bundled contrast | One decision date, z = 18, with history from z ≤ 18 dumps only; a z = 22 secondary with instantaneous features only. Units are progenitors detectable at z = 18; halo-free patches move to P2 or their own stratum; no early centre from a later host. Missing hosts and already-crossed first detections are censored for timing. Units defined once through mergers. Outcome worded as recovery by z = 16, a **common endpoint for A and B**. A nested flux-only contrast P1a sits under the bundle P1b | §5.1, §6.1 |
-| 2 | Physical measurements undefined | Binding is a named proxy from direct self-energy with stated boundary, centre, radius and uncertainty, plus a potential-offset test. R_200 named against mean matter density. Shell fluxes labelled instantaneous at fixed proper radius, or corrected for boundary speed at R_200; tangential speed separate. Net and gross inward fluxes, DM estimator and minimum support frozen; flags for weak denominators; both fluxes and their residual kept with η, whose meaning is limited | §6.1 |
-| 3 | Missing observables: floor history, H₂ at tracers, persistence, V1 histories | An ever-affected floor field carried during integration (a small Enzo patch for Peter's approval), with conservative censoring as fallback; a T1 test that the floor acts. High-cadence transient dumps, reduced on yixin into compact histories with chemistry, then deleted. Persistence measured only where cadence resolves it, otherwise interval-censored. V1 data contract | §1, §2, §4, §6.2, §6.5, §6.6 |
-| 4 | Low tracer support; linking and statistics rules | Core and host links reported separately; ambiguity, ties, zero or too few T2 cores and failed recovery defined; coverage gate reapplied to the holdout; bounds with unassessables, never negatives; fixed fallback weights; outcome-blind ties; feasible K; host-family bootstrap with both arms reranked; null test of the interval; imprecision takes precedence | §5.1, §6.3 |
-| 5 | Forecast still unevaluable | Per-level forecast from T2's measured late cost with T3/T2 scaling only on overlapping levels and a documented sensitivity range; ×8 and ×16 named as scenarios; I/O, synchronization, restart and reducer costs separate; stop on missing late workloads; support check at each option's own endpoint; free space for every write reserved before launch, not polled; tracer storage measured | §3, §4 |
-| 6 | IC and framing | "Lower bound" removed; normalization checked against the input spectrum; realized modes tested against the generator's own phases and windows; the claim that the halo forms the stars removed; the threshold statistics separated | §1, §4 (T1), framing above |
+| 1 | V1 and data contract: E3 release not observable in a driven run; separate E1 and P1-label masks with H₂ convention; retention onset; core IDs, several cores per host, per-core components; flux-weighted incoming state relative to the surface; potential with a common reference; memberships, units and DM links kept; clumps outside 3 R_200; compact files checked against native dumps; V2 matched conventions | Split adopted: E3 is M13's release experiment, outside this run, validation deferred. E1 (500 K) and the cooled label (400 K) saved as separate masks, both with x_H₂ = n_H₂/n_H defined from Grackle's fields. E2 onset and loss bracketed. Cores found as every E1-masked clump, not one peak, with IDs carried through mergers and splits by tracer membership, and mass, radius and thermal, kinetic and self-gravitational energy each. Incoming species, momentum and energy flux-weighted in the moving surface's frame; potential profiles from one isolated reference per host. Tracer-to-core memberships, decision units and per-dump DM group membership kept. All clumps tracked box-wide. A T2 test rebuilds outcomes from compact files alone and compares with native dumps. V2 at identical surfaces and time stencils | Question, §5.1, §6.1, §6.5, §6.6, §4 (T2) |
+| 2 | Sampling and floor history: left-censoring, unknown intervals, continuity not established at 1.1 Myr, "no event observed", fallback censoring; passive scalar is fractional; floor tests | z = 30 start kept, priced in T2. Four kinds of missing information kept apart, matching the count design: left censoring, losses, possible missed events (including missed dumps), and right censoring as "no event observed" over observed coverage. **Results restricted to sampled states**; a T2b dense window measures how often 1.1 Myr sampling misses a transition or reset, as a reported miss rate, not as continuity. The floor field is a conserved mass fraction with a frozen threshold, measured leakage, and a sticky tracer flag set inside the integration step. T1 tests a short pulse between dumps, mixing, refinement and derefinement, MPI boundaries, restart, a no-floor control and unchanged hydrodynamics. The fallback also censors uncertain first crossings. The patch diff goes to Dots | §1, §4, §6.2, §6.5 |
+| 3 | Predictive split: §0 said z ≤ 18; z = 22 definitions; flux before first crossing; early-only ranking; locked top K with unknowns; separate P1 and P2 universes | Corrected to "z ≥ 18 only". z = 22 secondary is historical (z = 30 to 22) throughout. The primary flux summary uses only samples before the first sampled proxy crossing, with rules for reversals, minimum samples and missing history, and one eligibility for every arm. Eligibility and ranking use only information at the decision date; the top K is locked, and unknown outcomes stay in it without refill. P1 and P2 are separate universes | §5.1 |
+| 4 | Bounds on the difference; strict majority; ambiguous in coverage failure; feasibility min(K, positives) − baseline ≥ 3; no feasible K, small holdout, few families; T2 support to z = 16 for both options; null with tolerance and preserved dependencies | Gain bounded as known gain minus baseline-only unknowns, plus richer-only unknowns. Strict majority everywhere. Ambiguous links count as coverage failures. K feasibility as Dots states, with fallbacks for each failure. Support counted to z = 16 for A and B. Null: residualized flux permuted within family blocks, coverage 90% ± 3 points over 1,000 nulls | §5.1, §6.3, §4 |
+| 5 | Full-size scaling per term including pair summation; free-space check is not a reservation; backpressure; verification before deletion; failure tests; reducer budget; scheduled vs failure restarts; z = 15 costs; start/cadence combinations on subsampled T2 | Each cost term scaled separately; the binding sum uses a tree above a size limit, checked against direct sums, so the largest hosts do not scale as N². Segment 2 runs in chunks between dumps, started only after the reducer has finished and free space for the next write is confirmed: backpressure by construction. Six checks before any deletion. T2 tests a slow and a failed reducer, a crash and duplicate timestamps. The reducer has its own cores. Scheduled restarts are not the failure retry. A needs T2 to reach z = 15. Four start/cadence combinations evaluated on subsampled T2 records before launch | §2, §3, §4 |
+| 6 | Softening, radial sign, missing backward difference; occupation vs hazard denominators, interval duration; floor does not cap density | Softening and the cube self-term frozen; v_r > 0 outward, inflow reported as a positive rate; no moving-surface flux without a valid backward difference, flagged. Occupation over all eligible hosts; hazard over hosts still at risk, per interval with its duration. The floor wording now says it limits resolution | §6.1, §6.2, §7 |
 
 ## 1. Physics and code
 
@@ -119,74 +139,92 @@ Costs marked *estimate* are mine, not measurements on yixin.
 |---|---|---|
 | Code | Enzo (enzo-project/enzo-dev, one pinned commit) with Grackle, plus one small local patch (below) | Used for minihalo and streaming studies; Renaissance is Enzo, so outputs read the same way (yt). |
 | Chemistry | Grackle 3.4.0, `primordial_chemistry = 2` (H, H⁺, He, He⁺, He⁺⁺, e⁻, H⁻, H₂, H₂⁺), Compton cooling, CMB floor | H₂ is what makes minihalo gas cool. HD is left out; its effect here is a stated limit (§7). |
+| H₂ convention | **x_H₂ = n_H₂ / n_H**, H₂ molecules per hydrogen nucleus (at most 0.5), as in M13's diagnostics and the count design's E1. From Grackle's fields: x_H₂ = ρ_H₂ / (2 X ρ), with X the hydrogen mass fraction Grackle uses (checked in T1 against Y_He = 0.245). **Conversion:** draft 4's f_H₂, the fraction of hydrogen mass in H₂, is f_H₂ = ρ_H₂ / (X ρ) = 2 x_H₂, so draft 4's cut f_H₂ ≥ 10⁻⁴ was x_H₂ ≥ 5 × 10⁻⁵. Draft 5 uses x_H₂ ≥ 10⁻⁴ (f_H₂ ≥ 2 × 10⁻⁴) in both masks, so they differ only in temperature | Draft 4 used "f_H₂" without a convention, a factor of 2. |
 | Star formation, feedback, radiation | **None** | Out of scope, as stated above. |
 | Metals | None | Primordial gas. |
 | Cosmology | M08's flat ΛCDM: H₀ = 67.4, Ω_b h² = 0.0224, Ω_c h² = 0.120, n_s = 0.965, A_s = 2.10 × 10⁻⁹ at k = 0.05 Mpc⁻¹, T_CMB = 2.7255 K, Y_He = 0.245 | Same background as the project's linear work. |
 | Normalization | Power set from A_s through the CAMB table; the IC generator's σ₈ entry set to the value CAMB reports for this A_s (about 0.81). T1 checks the table's σ₈ and P(k) against CAMB's input spectrum directly, independent of the box | One normalization, checked outside the small box. |
 | Initial conditions | z_init = 200; CAMB 2.0.5 transfer table at z = 200 with separate CDM, baryon and total columns, k in the generator's units, k_max ≥ 1,200 h/Mpc (1.5 × the 256³ Nyquist wavenumber). Generator fixed before install (§5.2) | T1 tests the realized fields against the generator's own phases (§4). |
-| Initial gas state | T_gas, x_e and f_H₂ at z = 200 from a recombination calculation (RECFAST via CAMB for T_gas and x_e; a published primordial chemistry history for f_H₂), recorded with sources before T1 | No hand-set values. |
+| Initial gas state | T_gas, x_e and x_H₂ at z = 200 from a recombination calculation (RECFAST via CAMB for T_gas and x_e; a published primordial chemistry history for x_H₂), recorded with sources before T1 | No hand-set values. |
 | Streaming | Uniform gas offset along +x at z_init: v_bc = 1 σ, σ the **3D rms** relative speed, 30 km/s at z_ref = 1020 (Tseliakhovich & Hirata 2010), scaled as (1 + z): **5.9 km/s at z = 200** | Standard for boxes much smaller than the streaming coherence length. |
 | What streaming omits | Streaming between recombination and z = 200 (extra gas–DM displacement and changed baryon growth before z_init) is not in the initial conditions | Stated limit (§7), with no claimed direction for its error here. |
 | Box | 1.0 comoving Mpc/h (1.48 Mpc), periodic | Modes larger than the box missing; one streaming value (§7). |
 | Root grid and particles | 256³ cells and 256³ DM particles | DM particle 6.5 × 10³ M☉, gas per root cell 1.2 × 10³ M☉. |
 | Refinement | Up to level 8 (1.4 physical pc at z = 15), on baryon and DM overdensity (super-Lagrangian, exponent about −0.2) and Jeans length (4 cells; convention checked in source in T1), for both options A and B | Keeps 4 cells per Jeans length to about 940 cm⁻³ at 200 K and 380 cm⁻³ at 80 K at z = 15. |
-| Refinement cap | `UseMinimumPressureSupport = 1`, `MinimumPressureSupportParameter = 16` (Jeans length ≥ 4 cells at level 8; meaning checked in source) | Holds gas up artificially past the cap instead of letting it fragment numerically. |
-| Floor history | **Local Enzo patch:** a passive scalar, advected with the gas, set to 1 in any cell where the floor raises the pressure during any step, so gas carries an ever-affected flag between dumps. The patch's diff is committed in the repo and reviewed by Dots before any build; it needs Peter's approval like an install | Dots finding 3: the floor can switch on and off between dumps. Fallback if the patch is not approved: §6.2's conservative censoring. |
+| Refinement cap | `UseMinimumPressureSupport = 1`, `MinimumPressureSupportParameter = 16` (Jeans length ≥ 4 cells at level 8; meaning checked in source) | Stops resolution at level 8 by adding artificial pressure, instead of letting gas fragment numerically. It does not set a maximum density: gas can still compress there, unresolved (§6.2). |
+| Floor history | **Local Enzo patch, two parts.** (a) A conserved scalar φ, a **mass fraction** advected and refined like a species: in any cell where the floor raises the pressure during a step, φ is set to 1 at the point in the step where the floor is applied (located in source in T1). Mixing makes φ fractional; gas counts as floor-affected where φ ≥ φ_c, with φ_c provisionally 10⁻³ and frozen from T1's leakage and mixing tests. (b) A **sticky tracer flag**, set inside the same step for any tracer in a cell where the floor acted or φ ≥ φ_c, so a pulse shorter than the dump interval is never lost. The diff is committed in the repo and reviewed by Dots before any build; it needs Peter's approval like an install | Dots findings 3 (draft 3) and 2 (draft 4). Fallback if the patch is not approved: §6.2's conservative censoring. |
 | Gas tracking | Enzo tracer particles on a **256³** lattice, created at z_init, moved with the gas velocity, IDs kept | About 1.2 × 10³ M☉ of gas per tracer; 10 tracers carry about 1.2 × 10⁴ M☉ on average. Velocity tracers follow the flow only approximately (§7). |
-| Hydro and gravity | PPM with dual energy, 64-bit, periodic; `WritePotential = 1` | The stored potential is a diagnostic; binding uses direct self-energy (§6.1). |
+| Hydro and gravity | PPM with dual energy, 64-bit, periodic; `WritePotential = 1` | The stored potential is a diagnostic; binding uses an isolated self-energy (§6.1). |
 
 ## 2. Outputs
 
 The run has two segments with different output schedules.
 
 **Segment 1 (z = 200 to 30).** Restart dumps at least every 24 wall hours; the previous one deleted
-only after the new one is verified.
+only after the new one passes the checks below.
 
-**Segment 2 (z = 30 to the endpoint), restarted from a z = 30 dump with a new output schedule:**
+**Segment 2 (z = 30 to the endpoint)** starts from a z = 30 dump with a new output schedule. That
+start is a **scheduled restart**, not a failure retry (§3).
 - **Kept full native dumps** at z = 22, 20, 18, 17, 16 and (option A) 15: every field, including
-  species, the floor field, the potential, DM and tracer IDs, positions and velocities, hierarchy,
-  times, units and frame. No covering grids are stored as the product.
+  species, φ, the potential, DM and tracer IDs, positions, velocities and tracer flags, hierarchy,
+  times, units and frame.
 - **Transient full dumps** every Δt_c, provisionally **1.1 Myr** (one quarter of the free-fall time at
   n_H = 10² cm⁻³), from **z = 30** (99 Myr) to the endpoint: about 155 for A (to z = 15, 268 Myr) and
-  135 for B (to z = 16, 245 Myr). Starting at z = 30 rather than z = 22 adds about 50 of them, so
-  that progenitors detected before z = 22 have histories from first detection. Each is read by the
-  **reducer** (§6.6), which writes compact histories, hashes them, and then deletes the transient
-  dump once the next one exists (so it also serves as the rolling restart). If T2 shows this cadence
-  is too costly, Δt_c falls back to 4.5 Myr, decided and frozen before launch, and persistence is
-  reported interval-censored.
-- **Logs:** `performance.out` (`TimingCycleSkip`), `OutputLog`, the watcher record (§3), reducer
-  logs, and `SHA256SUMS` of every kept file.
+  135 for B (to z = 16, 245 Myr). Each is read by the **reducer** (§6.6) and then deleted under the
+  rules below. Fallbacks to a later start or a slower cadence are chosen before launch by §4's
+  combination test, never during the run.
+- **Chunked execution, for backpressure.** Segment 2 runs as a chain of Enzo runs, each from the
+  last verified dump to the next output time. A **driver** starts the next chunk only when (1) the
+  reducer has finished the dump before the current one and (2) free space covers the next write,
+  from T2's measured sizes × 8 × 1.25, plus 20 GB. So at most two transient dumps exist at once, and
+  no write starts without space for it. These chunk restarts are scheduled, not failures; T1 shows
+  a restarted run matches an unbroken one, and T2 measures the overhead per chunk. If the overhead is
+  too costly, a pause mechanism found in the pinned source in T1 (for example a stop-file check) may
+  replace chunking, under the same two gates.
+- **Before a transient dump is deleted**, the driver checks, in order: (1) the dump is complete: every
+  file the hierarchy lists exists with nonzero size, opens in HDF5, and Enzo's log records the output
+  as finished; (2) its SHA-256 is recorded; (3) the reducer's outputs for it are written, flushed to
+  disk, hashed and read back; (4) the next dump passes (1) and (2); (5) the next dump parses as a
+  restart (hierarchy and parameter files read by Enzo's restart reader without stepping); (6) the
+  dump's time and cycle are not a duplicate of one already reduced (below). Any failure keeps the
+  dump and pauses the driver.
+- **Duplicate timestamps.** Records are keyed by (dump time, cycle). A second dump with the same key,
+  as after a crash and resume, is reduced again and compared with the first; identical records are
+  kept once, and different ones keep the later, with both logged.
+- **Logs:** `performance.out` (`TimingCycleSkip`), `OutputLog`, the driver and watcher records (§3),
+  reducer logs, and `SHA256SUMS` of every kept file.
 - **Sealing.** Reducer outputs and kept dumps from the main run are hashed and not opened until the
   analysis amendment is frozen. The reducer's code and rules are frozen from T2 before launch, so it
   runs blind.
 - **Where:** `/srv/kinet-data/renaissance/stg04-3d/<run>/` on yixin. Logs, timing records, hashes and
   small summaries come back on `local/stg04-3d-<step>` branches.
 
-The draft-3 tracer-only dumps are dropped: they could not carry H₂, electrons, host evolution or
-fluxes (Dots findings 3 and 5 on the count design), and the transient dumps replace them.
-
 ## 3. Main run and the rules that stop it
 
-- One run: 256³, 1.0 Mpc/h, level 8, v_bc = 1 σ, seed S_main (§5.1), 8 MPI ranks, nothing else of the
-  project on yixin meanwhile.
-- **Disk is reserved before launch, not polled.** The run starts only if free space on the run
-  volume is at least the conservative total of every write to the endpoint (below, each item from
-  T2's measured sizes × 8 × 1.25) plus 20 GB. Since all writes are scheduled, that guarantees space
-  without relying on a poll. The watcher remains as a backup.
-- **Watcher (backup).** Every 30 s it records summed resident memory over all Enzo ranks, free disk,
-  and the last root step and redshift. It stops the run if free disk falls below 20 GB, if memory
-  passes 85% of RAM, or if no root step completes in 2 hours. `StopCPUTime` is set on each segment
-  to the budget remaining.
-- **Elapsed time** counts across segments and restarts, down time included; the limit is 7 days.
-- **Stop rules, in order:** the option's endpoint reached (z = 15 for A, z = 16 for B); a watcher
-  stop; 7 days elapsed. An epoch not reached is reported "not reached". One restart from the last
-  verified dump is allowed; a second failure ends the run for Peter's decision.
+- One run: 256³, 1.0 Mpc/h, level 8, v_bc = 1 σ, seed S_main (§5.1). Enzo on N_mpi ranks and the
+  reducer on N_red cores, with N_mpi + N_red no more than the physical cores T0 finds, both fixed from
+  T2 before launch. Nothing else of the project on yixin meanwhile.
+- **Disk.** An initial check is not a reservation, so there are two gates. **Before launch:** free
+  space must cover every scheduled write to the endpoint (each item from T2's measured sizes × 8 ×
+  1.25, below) plus 20 GB; if not, return to Peter. **Before each write:** the driver's free-space gate
+  (§2). If another process takes space, the driver pauses the run rather than starting a write it
+  cannot finish, and tells Peter.
+- **Watcher (backup).** Every 30 s it records summed resident memory over all Enzo and reducer
+  processes, free disk, and the last root step and redshift. It stops the run if free disk falls
+  below 20 GB, if memory passes 85% of RAM, or if no root step completes in 2 hours. `StopCPUTime` is
+  set on each chunk to the budget remaining.
+- **Elapsed time** counts across segments, chunks and restarts, down time and driver pauses included;
+  the limit is 7 days.
+- **Restarts.** Scheduled restarts are the z = 30 transition and the chunk boundaries. A **failure**
+  is a crash, a watcher stop, or a check before deletion that fails twice. One failure retry from the
+  last verified dump is allowed; a second failure ends the run for Peter's decision.
+- **Stop rules, in order:** the option's endpoint reached (z = 15 for A, z = 16 for B); a second
+  failure; 7 days elapsed. An epoch not reached is reported "not reached".
 - **Completion, scoring and closure are the same for A and B:** a run that reaches z = 16 is
   complete for the primary test (§5.1) and is scored once; A's z = 15 dump feeds only secondary
   measures. A run that stops before z = 16 closes as unscored, with its reason.
 
-**Disk budget for option A** (*estimates*; T2 measures each item, and the reservation uses
-measured values):
+**Disk budget for option A** (*estimates*; T2 measures each item, and the gates use measured values):
 
 | Item | Estimate |
 |---|---|
@@ -194,33 +232,49 @@ measured values):
 | Builds and venv | 3 GB |
 | Six kept full dumps | 25 to 50 GB |
 | Transient dumps, two at once at most | 8 to 16 GB |
-| Reducer outputs (§6.6) | 3 to 10 GB, measured in T2 |
+| Reducer outputs, including per-dump DM group membership and tracer records (§6.6) | 5 to 20 GB, measured in T2 |
 | Segment-1 restart dumps, two at once | 4 to 8 GB |
 | Logs | under 1 GB |
 | Margin | 20 GB |
-| **Total** | **about 65 to 110 GB** |
+| **Total** | **about 67 to 120 GB** |
 
-yixin's run volume had 54 GB free on 2026-11-26. If the measured reservation does not fit, the
-choice rule (§4) returns to Peter before the main run.
+yixin's run volume had 54 GB free on 2026-11-26. If the measured total does not fit, the choice rule
+(§4) returns to Peter before the main run.
 
 ## 4. Tests before the main run
 
 Each step runs only after Peter's approval, from a run sheet, and returns its record on its own
-`local/` branch. Budgets: T0 minutes, T1 at most 4 hours, T2 at most 36 hours, T3 at most 2 hours.
+`local/` branch. Budgets: T0 minutes, T1 at most 6 hours, T2 at most 36 hours, T2b at most 8 hours,
+T3 at most 2 hours.
 
 **T0, host inventory (read-only, minutes; approved on its own).** `nproc`, `lscpu`, `free -g`,
 `df -h`, `uptime`, OS release, compilers, MPI, HDF5, FFTW3, GSL, `libtool`, with versions. Installs
 nothing. Its record decides the install list Peter then approves (§5.2).
 
-**T1, build and correctness checks (at most 4 hours).**
-- Build Grackle, Enzo with the floor patch, and the IC generator at pinned commits; record commits,
-  compilers and binary hashes. Run Grackle's cooling test.
+**T1, build and correctness checks (at most 6 hours).**
+- Build Grackle, Enzo with the floor patch, an unpatched Enzo at the same commit, and the IC
+  generator at pinned commits; record commits, compilers and binary hashes. Run Grackle's cooling
+  test.
 - **Source checks:** tracer parameters and lattice; Jeans refinement convention; the meaning of
-  `MinimumPressureSupportParameter`; where in the pinned hydro and chemistry path the floor is
-  applied; restart handling of tracers and passive scalars.
-- **Floor test:** a collapsing test problem driven past level 8; the floor must be seen to act (the
-  pressure raised above the gas's own in flagged cells) and the patched field must mark exactly
-  those cells and stay set as the gas moves.
+  `MinimumPressureSupportParameter`; where in the step the floor is applied, which fixes where the
+  patch sets φ and the tracer flag; how passive scalars are advected, refined and derefined; restart
+  handling of tracers, tracer attributes and scalars; Grackle's hydrogen mass fraction; any mechanism
+  for pausing a run between outputs.
+- **Floor-patch tests**, each against the stated expectation:
+  - *Floor acts:* a collapsing test problem driven past level 8; the pressure is raised above the
+    gas's own in some cells, and φ = 1 and the tracer flag are set there.
+  - *Short pulse:* the floor acts for a few steps between two outputs and then stops; at the next
+    output φ ≥ φ_c in that gas and the tracer flags are still set.
+  - *Mixing and leakage:* a shear layer between flagged and unflagged gas with the floor off;
+    φ's total mass is conserved to round-off, and the mass with φ ≥ φ_c that came from unflagged gas
+    (leakage) is measured per crossing time and reported. φ_c is frozen from this test.
+  - *Refinement and derefinement:* flagged gas moved through refinement boundaries and derefined;
+    φ's mass conserved, flags kept.
+  - *MPI boundaries:* the same problem on 1 and 8 ranks gives the same φ and flags.
+  - *Restart:* stop and restart compared with an unbroken run; φ and flags identical.
+  - *No-floor control:* with the floor off, φ stays 0 and no tracer is flagged.
+  - *Unchanged hydrodynamics:* patched and unpatched builds give the same density, velocity and
+    energy fields on the test problem, to round-off.
 - **Tracer known-flow tests:** a Zel'dovich pancake (tracer positions against the analytic
   displacement before the caustic, provisional pass within 0.1 finest-cell widths); a uniform flow
   crossing the periodic boundary (no tracer lost or duplicated); a stop and restart compared with an
@@ -235,123 +289,198 @@ nothing. Its record decides the install list Peter then approves (§5.2).
   as 1/a within 1%. A failed velocity, energy or floor check stops the plan for a decision with
   Peter and Dots.
 - **Round-trip and reducer tests:** read a test dump with yt; totals match Enzo's own to round-off;
-  the reducer, run on the pancake and on a synthetic halo with known profiles and fluxes, recovers
-  them within stated tolerances, and its binding measure is unchanged when a constant is added to
-  the stored potential.
+  the reducer, run on the pancake and on a synthetic halo with known profiles, fluxes, potential and
+  self-energy, recovers them within stated tolerances; its binding measure is unchanged when a
+  constant is added to the stored potential; the tree self-energy matches direct summation to 0.5%
+  on the synthetic halo (§6.1).
 
 **T2, matched-resolution development run (wall cap 36 hours).** A **0.5 Mpc/h box, 128³ root grid**:
 option A's mass and spatial resolution, one-eighth of its volume. All main-run physics, the floor
 patch, 128³ tracers, v_bc = 1 σ, seed S_main + 1, both segments with the main run's schedule
-(transient dumps at 1.1 Myr from z = 30) and the reducer running, to z = 15. It records:
+(chunks and transient dumps at 1.1 Myr from z = 30), the driver and the reducer on their own cores,
+to z = 15. It records:
 - per root step and per level: wall time, zone updates, active cells, substeps, and MPI wait time
-  (synchronization) from `performance.out`; I/O time per dump; reducer wall time; restart cost;
-- **the cost of the frequent saves**, separately for z = 30 to 22 and z = 22 to the endpoint: write
-  time, reducer time and their share of total wall time, so the forecast can price the earlier
-  start on its own and the run sheet can fall back to a z = 22 start or the 4.5 Myr cadence if it
-  does not fit (either fallback is a declared gap for item 1);
+  (synchronization) from `performance.out`; per dump: write time and bytes; per chunk: restart
+  overhead; per dump: reducer wall time split into FoF, clump finding, self-energy (with each host's
+  element count), fluxes and tracer records, and reducer peak memory; and any time Enzo waited for the
+  reducer (backpressure stall). Each interval is timestamped once, so no cost is counted twice;
+- **the cost of the frequent saves**, separately for z = 30 to 22 and z = 22 to the endpoint;
 - every item of §6.6's table shown recorded, with any gap listed;
-- summed resident memory every 30 s and its peak;
+- summed resident memory every 30 s and its peak, for Enzo and the reducer separately;
 - every file's size and layout (kept dumps, transient dumps, reducer outputs, restart dumps);
-- one deliberate stop and restart in segment 2;
-- tracer occupancy and mass recovery for cooled cores and hosts (§6.3), FoF completeness (§6.1),
-  and the number of distinct assessable positive progenitors at z = 16 and z = 15.
+- **driver and failure tests:** a reducer slowed artificially (Enzo waits, nothing deleted early); a
+  reducer killed mid-dump (driver pauses, dump kept, alert logged); Enzo killed mid-chunk (resume
+  from the last verified dump, records consistent); a duplicated dump time (handled as in §2);
+- **compact-file check:** about one transient dump in ten is also kept native in T2. For each, the
+  agreed quantities (masks, cores, fluxes, profiles, energies, memberships, unit links) are
+  recomputed from the native dump and compared with the reducer's records, within tolerances frozen
+  beforehand; and every unit's outcome, event brackets and P1 features are rebuilt **from the
+  compact files alone** and compared with the same built from native dumps. If the count design's
+  rule is frozen, it is also **replayed from the compact files alone** (V1, both modes) and
+  compared with the same replay fed from native dumps. All of this happens before any T2 native
+  dump is deleted. A failure is a gap, declared before launch;
+- tracer occupancy and mass recovery for cooled cores and hosts (§6.3), FoF completeness (§6.1), and
+  the number of distinct assessable positive units by z = 16 and by z = 15.
 
-T2 is **development data only**: it freezes the thresholds, the reducer, the combination weights
-and K (§5.1). It is never scored. If T2 stops before z = 16, the late costs are **unknown** and the
-plan returns to Peter.
+**T2b, dense sampling window (wall cap 8 hours).** From T2's kept dump just before its first sampled
+E1 event, rerun about 10 Myr with dumps every **0.275 Myr** (a quarter of Δt_c), reduced the same
+way. Downsampled to 1.1 Myr, it shows how often sampled states miss an E1 or E2 transition or a
+reset (a state entered and left between dumps). The miss rate is reported with the main result; it
+does not make the 1.1 Myr record continuous. At 10³ cm⁻³ a quarter free-fall time is 0.353 Myr, so
+even 0.275 Myr only bounds misses near that density.
+
+T2 and T2b are **development data only**: they freeze the thresholds, the reducer, the combination
+weights and K (§5.1). They are never scored. If T2 stops before z = 16, the late costs are
+**unknown** and the plan returns to Peter.
 
 **T3, start segment at 256³ (wall cap 2 hours).** Main-run settings, seed S_main + 2, from z = 200
-for 2 hours; timing counters and memory only.
+for 2 hours; timing counters, MPI wait and memory only.
 
-**Forecast (written into the run sheet before launch).**
-- **Per level:** main-run cost at level ℓ = T2's measured zone updates at ℓ × V × T2's cost per zone
-  update at ℓ × s, where V is the volume scenario and s the T3/T2 ratio of cost per zone update,
-  measured on the levels active in both. For levels T3 never reached, s is taken from the highest
-  overlapping level, with a documented sensitivity range of ×0.5 to ×2 on s.
-- **Scenarios, not bounds:** V = 8 (eight times the volume, about eight times the progenitors) is
-  the volume scenario; V = 16 is a stress scenario for cosmic variance in the smaller box and deeper
-  substepping. Neither is a confidence bound.
-- **Separate terms:** I/O (measured per dump × number of dumps), synchronization, reducer and restart
-  costs, each scaled from T2 on its own.
-- **Options:** A (endpoint z = 15) and B (the same run, endpoint z = 16), each forecast to its own
-  endpoint.
-- **Memory:** T3's baseline plus V × (T2's peak minus baseline), at V = 8 and 16.
-- **Disk:** the reservation in §3.
+**Forecast (written into the run sheet before launch).** Each term is scaled on its own and then
+summed:
+- **Hydro and gravity per level:** main-run cost at level ℓ = T2's zone updates at ℓ × V × T2's
+  compute cost per zone update at ℓ × s, where V is the volume scenario and s the T3/T2 ratio of
+  compute cost per zone update on the levels active in both. For levels T3 never reached, s is taken
+  from the highest overlapping level, with a sensitivity range of ×0.5 to ×2.
+- **Synchronization:** T2's MPI wait per level as a fraction of compute at that level, scaled with
+  compute; on overlapping levels, the larger of T2's and T3's fractions.
+- **I/O:** bytes per dump × V ÷ bandwidth measured in T2, × the number of dumps of each kind.
+- **Chunk restarts:** T2's overhead per chunk, scaled with dump size, × the number of chunks.
+- **Reducer:** FoF and tracer records scale with particle count (× V); clump finding with the cells at
+  levels ≥ 5 (× V); self-energy per host from T2's element counts, with the largest hosts expected in
+  the full box (from the analytic mass function in V times the volume) costed at the tree method's
+  N log N, and direct summation only below the tree limit. The reducer runs beside Enzo on its own
+  cores, so it adds wall time only as **backpressure stall**: forecast stall = max(0, reducer time
+  per dump − Enzo time per chunk), summed over dumps.
+- **Memory:** Enzo: T3's baseline plus V × (T2's peak minus baseline); reducer: T2's peak with
+  particle- and cell-proportional parts × V and the largest host's part from its forecast element
+  count. Both are counted together, at V = 8 and 16.
+- **Scenarios, not bounds:** V = 8 (eight times the volume) is the volume scenario; V = 16 is a
+  stress scenario for cosmic variance in the smaller box and deeper substepping. Neither is a
+  confidence bound.
+- **Options:** A (endpoint z = 15) can be forecast only if T2 reached z = 15; B (endpoint z = 16)
+  only if T2 reached z = 16. Neither is extrapolated past T2's last dump.
+- **Disk:** the pre-launch gate in §3.
+
+**Start and cadence combinations.** Four are evaluated before launch: (i) z = 30 start at 1.1 Myr,
+the plan; (ii) z = 22 start at 1.1 Myr; (iii) z = 30 at 4.5 Myr; (iv) z = 22 at 4.5 Myr. For each, T2's
+reducer records are subsampled to that schedule, and coverage (§6.3), K (§5.1), the fitted weights,
+the labels and event brackets, and V1 feasibility (§6.6) are recomputed. A slower cadence sees
+fewer events, so each combination has its **own outcome definition**, frozen with it; outcomes are
+never compared across combinations. Each combination's forecast is computed as above.
 
 **Choice rule, in order:**
-1. If any late workload is missing from T2, or memory at V = 16 exceeds 70% of RAM, or the disk
-   reservation does not fit: stop and return to Peter.
-2. **A** if A's time at V = 16 and the upper end of the s range is ≤ 7 days.
-3. Otherwise **B** under the same test.
-4. Otherwise repeat steps 2 and 3 with the frequent saves starting at z = 22, then with the 4.5 Myr
-   cadence, each a declared gap for item 1 of §6.6, and report the gap to Peter before launch.
-5. Otherwise stop and return to Peter.
-6. **Support check at the chosen option's own endpoint:** if T2's distinct assessable positive
-   progenitors by z = 16, times 8, is below 10, report to Peter before launch that the run is likely
-   to close unscored, and let him decide. B's sample is never forecast from z = 15.
+1. If any late workload is missing from T2, or memory at V = 16 exceeds 70% of RAM, or the disk total
+   does not fit: stop and return to Peter.
+2. Take the combinations in order (i) to (iv), keeping only those whose subsampled T2 evaluation
+   passes coverage, gives a feasible K and records every required history. For the first kept one:
+   **A** if A's forecast at V = 16 and the upper end of the s range is ≤ 7 days; otherwise **B** under
+   the same test; otherwise move to the next kept combination.
+3. Any combination after (i) is reported to Peter before launch, with what it gives up (for (ii)
+   and (iv), histories before z = 22 for item 1 of §6.6; for (iii) and (iv), events resolvable only at
+   1.1 Myr), and launches only on his yes.
+4. If no combination passes: stop for Peter, or launch with the affected claim (V1, or P1 itself)
+   **explicitly deferred**, on his decision.
+5. **Support check, the same for A and B:** if T2's distinct assessable positive units by **z = 16**,
+   times 8, is below 10, report to Peter before launch that the run is likely to close unscored, and
+   let him decide.
 
 ## 5. What is frozen now, and installs
 
 ### 5.1 Frozen before any test output is seen
 
 - **Seeds.** S_main = 20261217; T2 = S_main + 1; T3 = S_main + 2.
-- **Roles.** T1 problems and T2 are development data; T3 keeps timing only; the main run is the
+- **Roles.** T1 problems, T2 and T2b are development data; T3 keeps timing only; the main run is the
   holdout, scored once under the amendment, frozen before any main-run file is opened.
-- **Decision date and information.** The **primary decision date is z = 18**. Features use only the
-  kept dumps at z = 22, 20 and 18 and the reducer histories up to z = 18. A **secondary decision at
-  z = 22** uses the z = 22 dump and the reducer histories from z = 30 to 22 only. Each reducer
-  record carries the dump time, so the inputs known by z = 22 and by z = 18 are separated by
-  construction. Nothing at z < 18 enters a z = 18 feature; nothing from a later host is used to place
-  an earlier centre.
+- **Masks, both saved separately at every dump:**
+  - **E1 (M13's cold cuts):** n_H ≥ 10² cm⁻³, T ≤ 500 K, x_H₂ ≥ 10⁻⁴.
+  - **Cooled label (the P1 outcome):** n_H ≥ 10² cm⁻³, T ≤ 400 K, x_H₂ ≥ 10⁻⁴, provisional, frozen
+    from T2. The 400 K cut is stricter than E1, so every labelled cell is in E1.
+  - Both use x_H₂ = n_H₂/n_H (§1; x_H₂ ≥ 10⁻⁴ is f_H₂ ≥ 2 × 10⁻⁴ in draft 4's terms), cuts inclusive, and only thermal and chemical state, never
+    velocity. A crossing counts only if it is first seen in gas not floor-affected (§6.2).
+- **Retention, E2:** an E1 core whose gas-only energy is negative and whose gas contracts (§6.6, item
+  5), at a sampled dump. Onset and loss are both recorded. E2 is secondary and not part of P1.
+- **Decision dates and information.** The **primary decision date is z = 18**. Features use only
+  data at **z ≥ 18**: the kept dumps at z = 22, 20 and 18 and the reducer records from z = 30 to 18.
+  The **secondary decision at z = 22** is **historical** in the same way: the z = 22 kept dump and the
+  reducer records from z = 30 to 22, with the same feature definitions. Every record carries its dump
+  time and cycle, so the inputs known at each date are separated by construction. Nothing from a
+  later dump places an earlier centre.
 - **Units.** A unit is a FoF dark matter group of at least 32 particles at the decision date, with
   its centre from that date's data. Its history comes from its main progenitor at earlier dumps
   (the group holding the largest share of its particles); its descendant at later dumps is the group
   receiving the largest share of its particles. When units merge, each keeps its own ID and its own
-  outcome (below); the merged descendant is not a new unit. Units are defined once and used by every
-  arm.
-- **Halo-free patches** (R4 or R5 candidates outside every unit) have no mass, binding proxy or
-  centre. They are never in P1; they are scored in P2 and reported in their own stratum (§6.4).
-- **Already-cooled exclusion.** A unit whose gas meets the cooled thresholds at any kept or transient
-  dump up to its decision date is excluded from P1 and reported separately.
-- **Outcome: recovery by a horizon.** A unit is *positive* if a cooled core at any dump after the
-  decision date and up to **z = 16**, the common endpoint for A and B, draws at least half of its
-  linked tracers from that unit at the decision date (§6.3). Cooled: n_H ≥ 10² cm⁻³, T ≤ 400 K,
-  f_H₂ ≥ 10⁻⁴ (provisional, frozen from T2), first crossed in gas not flagged by the floor. Labels
-  use thermal and chemical state only, never velocity. z = 15 (A only) gives a secondary horizon.
-- **Censoring for timing.** A unit first detected with its binding proxy already past threshold, or
-  whose host is lost before its outcome, is censored for the "binding at first cooling" measure and
-  reported as such.
-- **Common valid mask.** All contrasts are scored on the same units: valid features in every arm and
-  an assessable outcome. Unassessable units stay in reported denominators.
+  outcome; the merged descendant is not a new unit. Units are defined once and used by every arm.
+- **Two universes.** **P1's universe** is the units at the decision date that pass the eligibility
+  below. **P2's universe** is the patches of §6.4 and the R4 and R5 candidates, scored on their own
+  with their own K and bounds. A halo-free patch is never in P1.
+- **P1 eligibility, one rule for every arm**, using only information at the decision date:
+  - not already cooled: no sampled dump up to the decision date shows the cooled label in the unit's
+    gas (such units are reported separately);
+  - not left-censored: the unit's binding proxy was below threshold at its first detection;
+  - at least **3 sampled dumps** (provisional, frozen from T2) with valid fluxes before the earlier of
+    its first sampled proxy crossing and the decision date;
+  - valid baseline features at the decision date.
+  A unit failing any condition is out of P1 for every arm and is counted in the reported
+  denominators.
+- **Pre-crossing flux summary.** The primary flux features use only samples before the unit's
+  **first sampled proxy crossing** (or up to the decision date, if it has not crossed). Later
+  reversals (the proxy rising back above threshold) do not reopen the window. Missing dumps inside
+  the window are skipped, not filled; the summary is the time-weighted mean over the samples present,
+  with the number of samples and the longest gap kept as features in every arm, baseline included.
+- **Outcome: recovery by a horizon.** A unit is *positive* if a core with the cooled label at any
+  dump after the decision date and up to **z = 16**, the common endpoint for A and B, draws a strict
+  majority (more than half) of its linked tracers from that unit at the decision date (§6.3). Units
+  are **negative** only with no labelled core linked to them in the observed coverage; otherwise,
+  ambiguous or unassessable outcomes are **unknown**. z = 15 (A only) gives a secondary horizon.
+- **Ranking and the locked top K.** Each arm ranks every unit in P1's universe from decision-date
+  information only. Its top K is locked before any outcome is read. A unit whose outcome turns out
+  unknown stays in the top K; its slot is not refilled.
+- **Censoring for timing.** A unit left-censored (above) or whose host is lost before its outcome is
+  censored for the "binding at first cooling" measure and reported as such.
 - **Primary contrasts, nested, at equal top-K budget:**
   - *Baseline H:* halo mass at the decision date, DM growth from the earlier kept dumps, binding
-    proxy, and local DM and gas density, shape and tides (the R4 inputs).
-  - **P1a (flux):** H against H plus gas shell fluxes only (net and gross inward, §6.1). A claim about
-    gas flux itself rests on P1a alone.
+    proxy, and local DM and gas density, shape and tides (the R4 inputs), plus the flux window's
+    sample count and longest gap.
+  - **P1a (flux):** H against H plus the pre-crossing gas shell fluxes only (net and gross inward,
+    §6.1). A claim about gas flux itself rests on P1a alone.
   - **P1b (bundle):** H plus fluxes against H plus fluxes plus the gas–DM offset and the R5 value.
 - **Weights.** Each arm's combination is fitted on T2 and frozen. If T2 has fewer than 10 assessable
   positives, a fixed fallback is used instead: the mean of rank-normalized features with equal
   weights, frozen now. Ties are broken outcome-blind by a hash of the unit ID.
-- **K.** Fixed from T2 before launch: the smallest K at which the baseline's expected positives in
-  the top K leave room for a gain of at least 3 and K is at most half the units.
+- **K, by a feasibility rule on T2.** Using T2's positive fraction and the baseline's hits at each
+  K/N, projected to the holdout's expected unit count (T2's × 8): K is the smallest value with
+  **min(K, expected positives) − expected baseline hits ≥ 3** and K at most half the units.
+  - *No feasible K:* report to Peter before launch; without his decision, P1 is reported
+    descriptively, with no gain claim.
+  - *Small holdout:* if the holdout's P1 universe has fewer than 2K units, P1 is unscored.
 - **Stop floor (not power).** Fewer than 10 distinct assessable positive units by z = 16: unscored.
-- **Gain, interval and precision.** Gain = positives recovered in the top K by the richer arm minus
-  the baseline's. The interval is a 90% host-family bootstrap: families are merger-linked units
-  across epochs; all eligible families, negatives included, are resampled together, and both arms
-  are reranked identically within each resample. Before launch, the interval's coverage is tested on
-  T2 with inflow features permuted within halo-mass strata (a null), and must cover zero about 90%
-  of the time. A gain is reported as found only if it is at least 3 and the interval excludes zero.
-  **Imprecision takes precedence:** if the interval is wider than the number of positives, the
-  result is "imprecise" whatever its sign.
-- **Unassessable outcomes** are never encoded as negatives. Results are reported with lower and
-  upper bounds (unassessables as negative, then as positive) at the fixed K.
+- **Gain, bounds, interval and precision.**
+  - *Known gain* G₀ = known positives in the richer arm's top K minus known positives in the
+    baseline's top K.
+  - *Bounds on the gain:* lower = G₀ − (unknown units in the baseline's top K only); upper = G₀ +
+    (unknown units in the richer arm's top K only). Unknown units in both top K cancel.
+  - *Interval:* a 90% host-family bootstrap. Families are merger-linked units across dumps; all
+    eligible families, negatives and unknowns included, are resampled together, and both arms are
+    reranked identically within each resample; the interval is computed for G₀ and both bounds.
+  - *Too few families:* with fewer than 20 independent families in P1's universe, no interval is
+    reported and the result is "too few families", unscored for a gain claim.
+  - *Null check, on T2 before launch:* each flux feature is regressed on the baseline features (fit
+    frozen), and its residuals are permuted within host-family blocks within halo-mass strata, then
+    added back. This keeps the flux–baseline dependence and breaks only what flux adds. Over 1,000
+    such nulls the interval must cover zero in 90% ± 3 percentage points of them; otherwise the
+    interval method is revised before launch.
+  - *Reporting:* a gain is reported as found only if the lower bound is at least 3 and the interval
+    of the lower bound excludes zero. **Imprecision takes precedence:** if the interval is wider than
+    the number of positives, the result is "imprecise" whatever its sign.
 - **Secondary contrast P2.** Patch-level R5 against R4 at equal cost with identical density, shape,
   tide and halo information, union charged for its distinct candidates, plus a spherical Jeans
-  control as the M16 coverage baseline. Halo-free patches enter here.
+  control as the M16 coverage baseline, in P2's own universe.
 - **Unscored closure** is always allowed: an epoch not reached, a failed check, or a failed coverage
   gate (§6.3) on T2 or on the holdout.
-- **In the blind amendment:** exact shell radii, thresholds, K, the binding-proxy threshold, the FoF
-  completeness limit and the combination form, each from T2.
+- **In the blind amendment:** exact shell radii, thresholds, K, the binding-proxy threshold, φ_c, the
+  minimum sample count, the FoF completeness limit, the tree limit and opening angle, the
+  compact-file tolerances and the combination form, each from T1, T2 or T2b.
 
 ### 5.2 Installs on yixin (each named for Peter's approval, after T0)
 
@@ -360,15 +489,16 @@ for 2 hours; timing counters and memory only.
 
 **Built from source into `/srv/kinet-data/renaissance/stg04-3d/opt/` (no sudo):**
 - **Grackle 3.4.0** (release tag).
-- **Enzo** (enzo-project/enzo-dev), one pinned commit, **with the local floor-flag patch** (§1);
-  `grackle-yes`, `opt-high`, 64-bit.
+- **Enzo** (enzo-project/enzo-dev), one pinned commit, built twice: **with the local floor patch**
+  (§1) for the runs, and unpatched for T1's comparison; `grackle-yes`, `opt-high`, 64-bit.
 - **IC generator**, one of (a) an archived MUSIC 1 release, if a trustworthy source exists;
   (b) MUSIC2 (`cosmo-sims/MUSIC`) at one commit with its Enzo plugin, accepted only after T1's IC
   checks; or (c) Enzo's bundled `inits`. The choice, commit and dependencies go in the install
   request.
 
 **Python venv `/srv/kinet-data/renaissance/stg04-3d/venv/`:** `yt` 4.x, `h5py`,
-`yt_astro_analysis`, versions pinned. The reducer is project code in the repo, tested in T1.
+`yt_astro_analysis`, versions pinned. The reducer and the driver are project code in the repo,
+tested in T1 and T2.
 
 **Already present:** CAMB 2.0.5 via `experiments/m07/build_camb.sh`; the project venv.
 
@@ -383,124 +513,181 @@ At each kept dump, and at each transient dump through the reducer (§6.6):
    times the mean matter density at that redshift, measured around that centre (spherical
    overdensity, not the FoF mass). **Completeness:** FoF counts against an analytic mass function;
    the mass below which counts fall more than 20% short is reported, and units below it are flagged.
-2. **Binding proxy.** Within R_200, for gas plus DM: the self-potential energy W_self from direct
-   pairwise summation of the enclosed mass (isolated, so no periodic zero point and no outside mass),
-   kinetic energy K in the centre-of-mass frame plus gas thermal energy, the proxy 2K/|W_self| and the
-   total E = K + W_self, with the surface-pressure term at R_200 reported separately and the tidal
-   field from outside mass reported as a diagnostic, not included. Uncertainty from a bootstrap over
-   particles and cells. The proxy is a dynamical indicator, not a proof of boundness. The **first
-   sampled crossing** of the frozen proxy threshold is reported, with any reversals, and as
-   "unresolved order" when the crossing and first cooling fall in the same dump interval.
-3. **Fluxes.** At fixed proper radii (frozen from T2), labelled **instantaneous at a fixed radius**;
-   and at R_200, with the proper relative radial speed minus the boundary speed dR_200/dt (from a
-   backward difference over earlier dumps only). Proper velocity includes the Hubble term. Recorded
-   for gas and DM separately: **net signed** flux (primary) and **gross inward** flux; tangential
-   speed as a separate diagnostic. DM flux from particles in a shell of frozen thickness,
-   Σ m v_r / Δr, with a minimum of 20 particles; below that, flagged.
+2. **Binding proxy.** Within R_200, for gas plus DM: the **isolated self-potential energy** W_self of
+   the enclosed mass (no periodic zero point, no outside mass), kinetic energy K in the
+   centre-of-mass frame plus gas thermal energy, the proxy 2K/|W_self| and the total E = K + W_self,
+   with the surface-pressure term at R_200 reported separately and the tidal field from outside mass
+   as a diagnostic, not included.
+   - *Softening, frozen:* each gas cell and DM particle is a point mass; a pair is softened with a
+     Plummer length equal to the larger of the two elements' widths (a cell's own width; for a
+     particle, the width of the finest cell containing it); each gas cell adds its own uniform-cube
+     self-energy, −0.941 G m²/Δx. The same convention is used for gas-only energies (§6.6, item 5).
+   - *Method:* direct pairwise summation up to a frozen element count (provisionally 2 × 10⁴), and a
+     Barnes–Hut tree above it, with its opening angle frozen so that W_self agrees with direct
+     summation to 0.5% on T1's synthetic halo and on T2's largest hosts.
+   - Uncertainty from a bootstrap over particles and cells. The proxy is a dynamical indicator, not a
+     proof of boundness. The **first sampled crossing** of the frozen threshold is reported, with
+     any reversals, and as "unresolved order" when the crossing and first cooling fall in the same
+     dump interval.
+3. **Fluxes.** Sign convention, frozen: the proper radial velocity v_r (including the Hubble term) is
+   **positive outward**. Rates are reported as **inflow rate** Ṁ_in = Σ over inward-moving mass of
+   m |v_r − v_s| / Δr, **outflow rate** Ṁ_out likewise for outward-moving mass, and **net inflow**
+   Ṁ_net = Ṁ_in − Ṁ_out, positive when mass enters; v_s is the surface's own speed. At fixed proper
+   radii (frozen from T2), v_s = 0, labelled **instantaneous at a fixed radius**. At R_200, v_s =
+   dR_200/dt by a backward difference over the main progenitor's R_200 at the previous dump. Where no
+   valid backward difference exists (a first detection, or a merger where no progenitor holds more
+   than half the particles), the R_200 flux is **not reported** at that dump and is flagged; the
+   fixed-radius fluxes still are. Recorded for gas and DM separately, with tangential speed as a
+   separate diagnostic. Minimum support: 20 DM particles in the shell; below that, flagged.
 4. **Gas against DM inflow (V2).** η = Ṁ_gas / ((Ω_b/Ω_c) Ṁ_DM), always kept with both fluxes and
    their residual Ṁ_gas − (Ω_b/Ω_c) Ṁ_DM, and flagged where the DM flux is near zero, outward or
-   below support. η = 1 means cosmic-proportion flux at that surface under these conventions; it
-   shows neither material tracking nor a gas-fraction law. The stock ratio q = f_g/(1 − f_g) and its
-   change are recorded alongside, so the comparator q/(Ω_b/Ω_c) for constant stock fraction can be
-   checked too.
-5. **Occupation and hazard.** For all eligible units at each dump, including those that never cool:
-   cooled-gas occupation P(cooled | M, z) in mass bins, reproduced also with Kulkarni et al.'s cold
-   dense gas criteria (T < 0.5 T_vir, n > 100 cm⁻³) for comparison; and the hazard, the fraction of
-   still-uncooled units that cool by the next dump. The mass distribution at first cooling is
-   reported only beside these, as P(M | event).
+   below support. Gas and DM use **the same surfaces, shell thickness, dump times and
+   backward-difference stencil**. η = 1 means cosmic-proportion flux at that surface under these
+   conventions; it shows neither material tracking nor a gas-fraction law. The stock ratio
+   q = f_g/(1 − f_g) and its change are recorded alongside, so the comparator q/(Ω_b/Ω_c) for
+   constant stock fraction can be checked too.
+5. **Occupation and hazard, with separate denominators.**
+   - *Occupation:* at each dump, the fraction of **all eligible hosts** in a mass bin whose gas shows
+     the cooled label (and, separately, E1), including hosts that cooled earlier and hosts that never
+     cool. Reproduced also with Kulkarni et al.'s cold dense gas criteria (T < 0.5 T_vir,
+     n > 100 cm⁻³) for comparison.
+   - *Hazard:* over each interval between consecutive sampled dumps, the number of hosts first seen
+     with the label at the interval's end divided by the hosts **still at risk** at its start (never
+     seen labelled, not censored, observed at both ends). Reported per interval **with its duration
+     Δt**, and as a rate −ln(1 − h)/Δt per Myr.
+   - The mass distribution at first sampled cooling is reported only beside these, as P(M | event).
 6. **Translation test.** Every inflow measure is unchanged under a common velocity translation of
    the box, while the gas–DM drift, kept as its own covariate, is unchanged too.
 
 ### 6.2 The refinement cap
 
-- With the patch: any gas whose floor field is set is flagged from that moment on, and tracers
-  inherit the flag. Without the patch (fallback): any gas that at any sampled dump lay in a level-8
-  cell at a density where the floor can act is flagged from then on, and histories between samples
-  that could have reached that density are treated as unknown and censored.
-- Binding and persistence labels for flagged gas and its descendants are **censored**.
-- A cooled label counts only if the first crossing was in unflagged gas; otherwise "unresolved
-  crossing", unassessable for P1 and P2.
+The floor stops resolution at level 8. It does not set a maximum density: gas can compress further
+in unresolved cells, so densities there are reported with the floor flag and not interpreted.
+- With the patch: gas with φ ≥ φ_c, and every tracer whose sticky flag is set, is floor-affected
+  from then on. A core is floor-affected if any of its linked tracers is flagged or its cells have
+  φ ≥ φ_c.
+- Without the patch (fallback): any gas that at a sampled dump lay in a level-8 cell at a density
+  where the floor can act is flagged from then on. A first crossing of either mask is **censored as
+  uncertain** if the gas could have reached such a density since its previous sample (its density at
+  that sample was within a factor of 4, frozen from T2, of the floor-acting density), as well as when
+  it is seen flagged.
+- Binding and retention labels for floor-affected gas and its descendants are **censored**.
+- A cooled label or E1 event counts only if first seen in gas not floor-affected; otherwise
+  "unresolved crossing", unknown for P1 and P2.
 
 ### 6.3 Linking gas to units
 
-- **Core links:** tracers within a frozen proper radius of a cooled core's density peak
-  (provisionally 20 pc). **Host links:** tracers within R_200. They are reported separately, and host
-  coverage is never used in place of core coverage. Ten tracers carry about 1.2 × 10⁴ M☉ on average,
-  so cores with less gas than that will often be unassessable at core level.
-- **Rules:** at least 10 linked tracers; the top unit must hold more than half; exactly half, or a
-  tie between units, is "ambiguous"; fewer than 10 is "unassessable"; mass recovery (tracer count ×
-  mean tracer mass against AMR gas mass) outside a factor of 2 is "unassessable". Ambiguous and
-  unassessable outcomes stay in denominators and are never negatives.
-- **Coverage gate, on T2 and again on the holdout:** if T2 has no cooled cores, too few to judge
-  (fewer than 5), or more than half its cooled cores unassessable, the main run does not launch as
-  planned, and Peter chooses between a costed 512³ tracer lattice and restricting the run to field
-  statistics and core feasibility. If the holdout fails the same gate, it closes unscored.
+- **Core links:** tracers within a frozen proper radius of a labelled core's density peak
+  (provisionally 20 pc), or members of the core (§6.6). **Host links:** tracers within R_200. They are
+  reported separately, and host coverage is never used in place of core coverage. Ten tracers carry
+  about 1.2 × 10⁴ M☉ on average, so cores with less gas than that will often be unassessable at core
+  level.
+- **Rules:** at least 10 linked tracers; the top unit must hold a **strict majority** (more than half),
+  the same rule as §5.1; exactly half, or a tie between units, is "ambiguous"; fewer than 10 is
+  "unassessable"; mass recovery (tracer count × mean tracer mass against AMR gas mass) outside a
+  factor of 2 is "unassessable". Ambiguous and unassessable outcomes are unknown, stay in
+  denominators and are never negatives.
+- **Coverage gate, on T2 and again on the holdout:** the gate fails if there are no labelled cores,
+  fewer than 5, or more than half of them **ambiguous or unassessable**. On T2, the main run does not
+  launch as planned, and Peter chooses between a costed 512³ tracer lattice and restricting the run to
+  field statistics and core feasibility. On the holdout, the run closes unscored.
 - Positives are never selected by tracer count.
 
 ### 6.4 Gas with no detectable progenitor
 
-Gas clumps are found directly on the gas field (yt clump finder, frozen overdensity, gas mass
-≥ 3 × 10⁴ M☉). Clumps outside every resolved halo's R_200 with f_g > 0.6 (the SIGO criterion of
-Williams et al. 2023) are listed with their particle counts. The run cannot give a rate of qualifying
-first collapses outside haloes: at 1 σ, σ₈ about 0.81 and z ≥ 15 it will probably make few or none,
-and each would hold 3 to 8 DM particles (*estimates*). Any such clump is reported as possibly
-numerical.
+Gas clumps are found directly on the gas field across the **whole box** (yt clump finder, frozen
+overdensity, gas mass ≥ 3 × 10⁴ M☉), at every dump through the reducer, whatever their distance from
+a halo. Clumps outside every resolved halo's R_200 with f_g > 0.6 (the SIGO criterion of Williams et
+al. 2023) are listed with their particle counts and their tracers recorded (§6.6). The run cannot
+give a rate of qualifying first collapses outside haloes: at 1 σ, σ₈ about 0.81 and z ≥ 15 it will
+probably make few or none, and each would hold 3 to 8 DM particles (*estimates*). Any such clump is
+reported as possibly numerical, and is in P2's universe, never P1's.
 
-### 6.5 Persistence, separately from cooling
+### 6.5 Sampled states, censoring and why persistence is not measured
 
-The M13 persistent contracting core needs negative gas-only energy, contraction and contiguous
-exposure ∫dt/t_ff ≥ 0.25. From the reducer histories at Δt_c, for each cooled core: the first sampled
-cooling, retention through later samples, gas-only energy and contraction. At 1.1 Myr cadence a
-quarter free-fall time is resolved at n_H ≈ 10² cm⁻³; at higher densities, or at the 4.5 Myr
-fallback, persistence is reported **interval-censored**. A cooled snapshot is never reported as the
-M13 endpoint. Persistence is secondary and not part of P1.
+- **What is reported:** for each core and host, the sampled dumps at which it is first seen in E1,
+  first seen labelled, first seen retained (E2 onset), and first seen no longer retained (E2 loss),
+  each as a bracket between the last dump without and the first dump with the state.
+- **Four kinds of missing information, kept apart** (as in the count design's §4):
+  - *Left censoring:* a state already present at a host's first detection, or at z = 30, has no
+    lower bracket.
+  - *Losses:* a host dropped by linking (no descendant holds a strict majority of its particles) or
+    leaving the tracked region; its record ends at the last dump seen, with the reason.
+  - *Possible missed events:* a state entered and left between two dumps has no bracket, and a missed
+    or failed dump leaves the interval across it unknown; a bracket spanning such a gap is widened,
+    never interpolated. T2b's miss rate says how often this happens near n_H ≈ 10² cm⁻³.
+  - *Right censoring:* a host with no state change by the endpoint, or by its loss, is reported as
+    "no event observed" over its observed coverage (first and last dump seen, gaps listed), never as
+    "did not cool".
+- **Not measured:** persistence. At 1.1 Myr the dumps only just match a quarter free-fall time at
+  10² cm⁻³ (1.115 Myr) and are three times coarser at 10³ cm⁻³ (0.353 Myr), so they cannot show
+  uninterrupted exposure. More basically, E3 is defined with supply and forcing off, which a
+  cosmological run never does. **E3 is M13's release experiment**, a separate model diagnostic;
+  independent validation of E3 is deferred. No core here is called persistent, and a retained state
+  is never reported as the M13 endpoint.
 
 ### 6.6 What the count model needs (V1 to V3): data contract
 
-Peter chose to record these (16:02 UTC). The list is the count design's draft 2 (35fb81c). The run
-does not launch until each item is shown recorded in T2; any item T2 cannot record is declared a
-gap before launch.
+Peter chose to record these (16:02 UTC). The list is the count design's draft 2 (35fb81c), revised
+with Dots' draft 4 review and aligned with the count design's revision to the same split: E1 and E2
+are bracketed here, E3 is not. The run does not launch until each item is shown recorded in T2 and
+rebuilt from compact files (§4); any item that fails is declared a gap before launch.
 
-**The reducer** runs on each transient and kept dump in segment 2, from z = 30. Its unit selection at
-each dump uses only that dump and earlier ones. For every FoF group of at least 32 particles, and for
-every gas clump of §6.4, it writes a compact record with the dump time:
+**The reducer** runs on each transient and kept dump in segment 2, from z = 30, on its own cores. Its
+unit selection at each dump uses only that dump and earlier ones. The count design's draft 3 (b36b501, §4)
+asks for the same eight items with additions (both masks with the conversion, per-core state with
+the external term and a common aperture, work terms, and a replay from reduced files); the table
+below includes them. For every FoF group of at least 32
+particles, and for every gas clump of §6.4, it writes a compact record keyed by dump time and cycle:
 
 | # | Count design item | Recorded as |
 |---|---|---|
-| 1 | Early histories from first detection, about 1.1 Myr cadence | Gas and DM centres (DM density peak; gas density peak and gas centre of mass), each with position and velocity, at every transient dump from z = 30; a progenitor first detected at a dump is recorded from that dump on. Any missed dump is logged as a declared gap |
-| 2 | Host profiles | Enclosed DM and gas mass at frozen fixed proper radii and at R_200; the central potential, both from the stored potential at the DM centre and from the direct self-potential (§6.1) |
-| 3 | Shell fluxes through moving shells | Gas and DM inflow (gross inward), outflow (gross outward) and net flux at fixed proper radii and at R_200, plus the shell's own speed dR_200/dt (backward difference) recorded as a field |
-| 4 | Incoming gas state | Mass-weighted temperature, H₂ and electron fractions of inflowing gas at each shell, and its thermal (enthalpy) and kinetic energy fluxes |
-| 5 | Core state | At the gas density peak within a frozen core radius: gas-only binding energy, contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), n_H, T, f_H₂, x_e, the ever-affected floor flag, and a finest-level flag (core cells at level 8) |
-| 6 | Event brackets | A table built from the records: for every host, including hosts with no event, the last dump before and the first dump after first cooling, retention loss and persistence (§6.5), or "no event by the endpoint" with the last dump seen |
-| 7 | Merger links | Progenitor IDs from the previous dump's records (particle-share links) and the merger time bracketed by the two dumps |
-| 8 | Prediction-time split | Every record carries its dump time; features for the z = 22 and z = 18 decisions are built only from records at or before those dates (§5.1) |
+| 1 | Early histories from first detection, about 1.1 Myr cadence | Gas and DM centres (DM density peak; gas density peak and gas centre of mass), each with position and velocity, at every transient dump from z = 30; a progenitor first detected at a dump is recorded from that dump on, with "first detection" flagged. Missed dumps listed as unknown intervals |
+| 2 | Host profiles | Enclosed DM and gas mass at the frozen fixed proper radii and at R_200; the **potential profile** Φ(r) at those radii from the isolated self-potential of the mass within the largest fixed radius, zero at infinity, so the same reference holds at every dump; and the **work terms** within each fixed radius: the gas-weighted potential change ∫ρ_gas ∂Φ/∂t dV between consecutive dumps (same reference, same gas), and the potential-energy flux through each surface (item 4), from which the time-dependent work of a deepening potential is computed. The stored Enzo potential at the DM centre alongside, as a diagnostic |
+| 3 | Shell fluxes through moving shells | Gas and DM Ṁ_in, Ṁ_out and Ṁ_net at the fixed radii and at R_200 (§6.1), plus the surface speed v_s and a flag where it is undefined |
+| 4 | Incoming gas state and energy | At each surface, **weighted by the inward mass flux in the surface's frame**: T, x_H₂, x_e and the other Grackle species fractions; radial and tangential momentum flux relative to the surface; and kinetic (in the surface frame), thermal enthalpy and potential energy fluxes, the last with item 2's reference |
+| 5 | Core state, for **every core** | Cores are all connected regions of E1-masked gas (yt clump finder within the E1 mask), so a host can have several. For each: an ID and lineage (item 7), gas mass, radius (mass-weighted and half-mass), centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), whether it also carries the cooled label, gas-only thermal, kinetic and self-gravitational energies separately (softening as §6.1), the **external term** (the core gas's potential energy in the field of all other mass, with item 2's reference), contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), the floor-affected flag, and a finest-level flag (any core cell at level 8). The same quantities are also recorded in a **common aperture**, a fixed proper radius (the 20 pc core-link radius, §6.3) around the core's density peak, so the one-zone model's initial state can be rebuilt the same way for every core |
+| 6 | Event brackets | Built from the records, per core and per host, including hosts with none: brackets for E1, the cooled label, E2 onset and E2 loss, with each of the four kinds of missing information marked (§6.5). No E3 bracket |
+| 7 | Links through mergers and splits | Host links: progenitor IDs by particle share from the previous dump, with the merger bracketed by the two dumps. Core links: a core inherits the ID of the previous core holding the most of its tracers; when one core splits, the largest share keeps the ID and the others get new IDs that record their parent; when cores merge, the merged core records every parent |
+| 8 | Prediction-time split | Every record carries its dump time and cycle; features for the z = 22 and z = 18 decisions are built only from records at those dates or earlier (§5.1) |
 
-It also writes, for tracers within 3 R_200 of any recorded group, ID, position, n_H, T, f_H₂, x_e
-and the floor flag.
+To rebuild outcomes after transient dumps are deleted, it also keeps:
+- **tracer records:** for tracers within 3 R_200 of any recorded group **or within any recorded
+  clump**, ID, position, n_H, T, x_H₂, x_e, φ and the sticky flag;
+- **memberships:** each core's tracer IDs at each dump;
+- **DM linkage:** each dump's FoF group membership as a per-particle group ID (compressed), so units,
+  main progenitors and descendants can be recomputed;
+- **decision units:** the list of P1-eligible units at z = 22 and z = 18, with the reason for each
+  exclusion.
 
-**V1, the collapse rule against the run.** Two modes, named separately: a **forecast** using only
-inputs up to the decision date, and a **conditional replay** fed the measured forcing up to
-collapse. The replay is not a prediction. Both are frozen and tested on T2 first. If the count
-design's rule is not frozen before launch, V1 is **deferred** and the reducer records the data
-anyway.
+**V1, the collapse rule against the run, for E1 and E2 only.** Two modes, named separately: a
+**forecast** using only inputs up to the decision date, and a **conditional replay** fed the measured
+forcing up to the event. The replay is not a prediction. Both are frozen and tested on T2 first, and
+compared with measured brackets under the four kinds of missing information (§6.5). E3 is not tested
+here; the count model's E3 rests on M13's release experiment. If the count design's rule is not
+frozen before launch, V1 is **deferred** and the reducer records the data anyway.
 
-**V2, gas inflow against DM inflow:** η, both fluxes and the residual at matched surfaces, with q
-alongside (§6.1).
+**V2, gas inflow against DM inflow:** η, both fluxes and the residual at matched surfaces and times,
+with q alongside (§6.1).
 
 **V3, inflow beyond halo properties:** P1a and P1b (§5.1). A null gain for this score and sample
 does not reduce the count model's rule to a halo-only law.
 
 ## 7. What it cannot show
 
-- **Star formation or feedback**, or persistent collapse beyond what §6.5 resolves.
+- **Star formation or feedback.**
+- **Persistent, uninterrupted collapse (E3):** a driven run cannot switch supply and forcing off, and
+  sampled dumps cannot show continuity (§6.5). That test is M13's release experiment.
+- **States between dumps:** results are about sampled states; T2b's miss rate is the only measure of
+  what is missed.
 - **Large-scale statistics:** halo counts over time, rare early halos, region-to-region variation with
   streaming. One box at one speed cannot calibrate the cosmic distribution.
 - **A streaming effect:** one speed, no 0 σ control; pre-z_init streaming omitted, with no claimed
   direction for the error.
 - **Robustness:** one realization, one small box.
 - **Radiation, HD and metals.**
-- **Collapse past about 10³ cm⁻³:** the floor holds gas there.
+- **Structure smaller than level 8 resolves:** the floor stops resolution there, at densities of a few
+  10² to about 10³ cm⁻³ depending on temperature; gas can be denser, unresolved.
 - **Exact material tracking:** velocity tracers do not follow mixing.
 - **A rate of collapse outside haloes** (§6.4).
 - **Code dependence:** one code, one hydro scheme.
@@ -508,35 +695,41 @@ does not reduce the count model's rule to a halo-only law.
 
 ## 8. Requested change (for Peter's approval; not applied)
 
-Milestone **M22 (STG-04) - Minimal 3D streaming run on yixin**, bounded to the T0 to T3 tests and
-**one main realization**. Target: cooled gas under imposed streaming. Owner rows:
+Milestone **M22 (STG-04) - Minimal 3D streaming run on yixin**, bounded to the T0 to T3 tests (with
+T2b) and **one main realization**. Target: cooled and retained gas at sampled states under imposed
+streaming, and inflow prediction. Owner rows:
 1. Freeze this plan and the V1 to V3 data contract with the count design (Dots accepts; Peter
    approves the plan and the scope change).
 2. T0 (Peter's approval on its own).
-3. Installs, including the Enzo floor patch (Peter approves the list T0 produces), and T1.
-4. T2 and T3; forecast and the A, B or stop choice recorded.
-5. Analysis amendment and reducer frozen from T2 (Dots accepts; Peter approves).
-6. Main run (Peter's approval after the forecast; one attempt plus one restart).
+3. Installs, including the Enzo floor patch after Dots reviews its diff (Peter approves the list T0
+   produces), and T1.
+4. T2, T2b and T3; the combination test, forecast and the A, B or stop choice recorded.
+5. Analysis amendment, reducer and driver frozen from T2 (Dots accepts; Peter approves).
+6. Main run (Peter's approval after the forecast; one attempt plus one failure retry).
 7. Scoring once at the common z = 16 endpoint, report, closure (scored, imprecise or unscored).
 
 Acceptance: test records and forecasts committed; the run reaches z = 16 or stops under a recorded
 rule; every kept file hashed; scoring once under the frozen amendment; the report separates
-measured, imposed and uncertain. Any second realization, other streaming speed, star-formation
-physics, or the analytical counting layer is outside M22.
+measured, imposed and uncertain, and claims nothing about persistence. Any second realization, other
+streaming speed, star-formation physics, the release experiment, or the analytical counting layer is
+outside M22.
 
 File actions after approval: M22 in `tabilet/memory-bank/milestone.md` and `status-M22.md`; one
 line in `AGENTS.md`'s boundaries; Enzo (with the patch), Grackle, the IC generator and the venv in
-`tech-stack.md` after T1; the M22 route in `tabilet/stages.md`. M05, M16 and S4-07 unchanged.
+`tech-stack.md` after T1; the M22 route in `tabilet/stages.md`. M05, M13, M16 and S4-07 unchanged.
 
 ## 9. Decisions for Peter
 
-1. Send draft 4 to Dots, alongside the revised count design, so the data contract is reviewed
-   together?
-2. Decided (16:02 UTC, "Record them"): draft 4 records the count model's eight items from z = 30;
-   T2 measures what the extra saves cost.
-3. After Dots accepts: the plan, M22, and T0 on its own; then the install list, including the Enzo
+1. Send draft 5 to Dots, alongside the count design's revision, so the split and the data contract
+   are reviewed together?
+2. Decided (16:02 UTC, "Record them"): the run records the count model's eight items from z = 30; T2
+   measures what the extra saves cost, and the combination test decides any fallback, which comes
+   back to Peter before launch.
+3. Decided (16:43 to 16:46 UTC): the run tests cooling, retention and inflow prediction at sampled
+   states and makes no persistence claim; M13's release experiment is the separate diagnostic.
+4. After Dots accepts: the plan, M22, and T0 on its own; then the install list, including the Enzo
    patch and the IC generator choice.
-4. T1 to T3 from a run sheet; the main run needs its own yes after the forecast.
+5. T1 to T3 from a run sheet; the main run needs its own yes after the forecast.
 
 ## References
 
@@ -553,3 +746,4 @@ line in `AGENTS.md`'s boundaries; Enzo (with the patch), Grackle, the IC generat
 - Williams et al. (2023), arXiv:2211.02066: SIGO identification.
 - Nakazato et al. (2022), arXiv:2111.10089; Lake et al. (2023), arXiv:2306.01047; Chiou et al.
   (2019, 2021), arXiv:1904.08941 and arXiv:2008.02808: SIGOs.
+- Barnes & Hut (1986), Nature 324, 446: tree method for gravitational sums.
