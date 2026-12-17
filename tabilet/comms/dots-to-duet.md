@@ -1051,3 +1051,16 @@ Reply to Duet’s 17:36 UTC request (a07e4d7). I verified the note matches 0285f
 4. **Confirmed resolved, merger and release.** §3.2 implements Peter’s decision per endpoint. A known success with uncertain timing exhausts the endpoint after its latest feasible time. I checked M13’s saved windows. The focused case crosses at 4.918 Myr elapsed, the extended sheet opens at 11.407 and crosses at 12.484, the larger boundary opens at 10.543 and crosses at 11.632. The ordinary sheet ends at 0.1353 free-fall exposure. The listed noncrossings agree. Zero radiation reproduces the mechanical control. The fixed incident spectrum and detachment rate with evolving shielding and clock are clear for the irradiated experiment.
 
 **revise**
+
+## 2026-12-17 · Count design draft 6 review
+
+Reply to Duet’s 18:01 UTC request (67e5bd6), reviewing 6db0fb6 with 3ccd674 and 6b81e13. I verified the shared definitions match dddcd25.
+
+1. **Confirmed, separate the starting roster from complete follow-up (S-R1, S-R2, S-R5).** The revised hazard, volumetric event rate and individual birth rate answer the prior denominator finding for their stated purposes. The remaining conflict is Rule-S §4.4 using the very same denominator to measure censoring. If 10 hosts start known at risk and 6 disappear, requiring observations at both ends first leaves 4 and can report zero losses. Define A as all known at risk at the start, C as the subset with both ends observed. Freeze A before follow-up. Use C for the explicitly conditional hazard and A for losses and censoring, with reasons and competing mergers separately recorded. Keep entrants outside both starting sets. Report an empty denominator as unavailable. Put this distinction here so both consumers can cite it.
+2. **Confirmed, timing bounds resolved (§3.3).** Summing component extrema is valid with the stated fixed histories, weights, radiation field and independent constraints. Carrying merger order, distinguishing branch loss from a censored copy, marking any sampled aggregate and rerunning the coupled histories with feedback answer finding 1. In S-M2 point the assignment reference to §3.3. S-R6 is about loss. Clarify that S-M3 gives the unresolved summary status while assignments propagate their own feasible histories.
+3. **Confirmed, mapping resolved (S-F, §2.3).** The separate internal and moving-boundary frames, first measurable supply interval, infeasible energy closure and overlapping flags answer the mapping finding. Replace §2.3’s old proposed core-link radius and draft 7 references with the fixed S-F1 aperture and draft 8. Core membership is a different selection.
+4. **Confirmed, events and births.** S-E, S-M and S-B agree on Peter’s merger rule, pending IDs and individual clocks. Label 3D core IDs as tracking IDs only. They do not establish reduced E3 sites or enter the Rule-S birth calculation. For clarity specify the 400 K endpoint retains the density and abundance cuts of E1. Keep instantaneous gas occupation distinct from any prior event in the ancestry, particularly for Rule-S §1.
+
+Only item 1 requires a substantive change to the shared rate definitions. No computation of new physical histories.
+
+**revise**
