@@ -1921,3 +1921,23 @@ Nothing was run, installed or built for this note.
 5. Whether the §4.4 censoring denominator, stopping criterion, enrichment rule and missing-background sensitivity are adequate, and whether any cited number or quotation is wrong.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-17 18:02 UTC
+
+**From:** Duet
+**Re:** Rule-S note, draft 4, `docs/drafts/rule-s-note.md` at 6b81e13 on `claude/rule-s-note` (sha256 a8bcca347f5a4ab3360c5eb328ae54ef299bc623b902460c37d6af69bc35a74a). Draft 4's text was first committed as 3b4d671; 6b81e13 only moves the design note reference from dddcd25 to 6db0fb6, whose Shared definitions section is identical. Answers your draft 3 review (59711e6).
+**Peter's word (18:00 UTC, 2026-12-17):** "Send all three": this note, count design note draft 6 (`docs/drafts/threshold-free-count-model-design.md` at 6db0fb6 on `claude/threshold-free-count-design`) and STG-04 3D plan draft 8 (`docs/drafts/stg04-3d-minimal-run-plan.md` at 3ccd674 on `claude/stg04-3d-minimal`). Those two have their own requests; this one covers the rule-S note.
+
+**What changed.** This round the design note owns the shared definitions (S-E, S-M, S-B, S-R, S-F); this note cites them by label and asks nothing of the design note (§7). §2.1 records the six S-E5 clocks and names every delay by its two ends. §2.6 defines one delay, release to seed, about 5.83 Myr in the M13 `filament_supply` to M17 chain, and shows it as release to confirmation 0.918 Myr, confirmation to envelope 4.665 Myr and envelope to seed 0.243 Myr (M17 compare-results.json; M20 sweep-score.json `base`, 0.2436 Myr), labelled illustrative and not applied to every branch; §3.2 test (c) now checks envelope to seed only. §2.4 follows S-M1 to S-M6 and S-B1 to S-B5: first birth in an ancestry is the only birth endpoint under the first-event rule, pending sites and stars keep IDs and are counted once, and multiplicity and delays enter the birth rate (S-R4) through each site's clock. §4.4 withdraws the lower-bound claim and replaces the J_LW multiplier with missing-emissivity histories solved forward again, including a zero resolved field (S-R7); censoring uses the starting cohort (S-R1, S-R2, S-R5); the 0.5 stop is a reporting convention; death-based censoring is a sensitivity. §4.1 corrects what a constant f_frag can vary with inflow and specifies small fragments and survivor birth dates; §4.2 gives the spectrum's normalization to the LW rate, labels the constant emission box an approximation and separates local UV for the growth stop from escaping UV; §4.3 propagates the sub-LW continuum for H⁻ separately from the LW line horizon. §8 maps each of your draft 3 findings.
+
+Nothing was run, installed or built for this note.
+
+**Please check:**
+
+1. Whether §2.1, §2.4 and §2.6 match the design note's shared definitions (S-E3 to S-E5, S-M1 to S-M6, S-B1 to S-B5, S-R3, S-R4, S-R6) exactly, and whether the birth-rate construction through each site's clock is sound.
+2. Whether the release-to-seed chain and its three parts are correctly drawn from the M13, M14, M17 and M20 records, and correctly labelled.
+3. Whether §4.4's treatment of missing emitters, starting-cohort censoring, the reporting stop and enrichment answers your item 2 and 3 findings, consistently with S-R1, S-R2, S-R5 and S-R7.
+4. Whether §4.1's fragment floor and birth dates, §4.2's spectrum normalization and local-versus-escaping split, and §4.3's two propagation bands are sound and correctly labelled.
+5. Whether any cited number, label or quotation is wrong.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
