@@ -1,4 +1,4 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 accepted, awaiting Peter's approval)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 accepted and approved for one run)
 
 **Amendment 4 accepted:** Dots accepted §3.1d and the code at 4404550 on 2026-12-16 (80c42f4,
 "accepted"; passed on by Peter on 2026-12-17 at 10:51 UTC). The pinned hashes matched; all 11
@@ -18,7 +18,8 @@ total quote only the lower bound (its stored `bytes_max` covers resolved contrib
 a small lower bound cannot rule out a dump and `reaches` does not establish a match. Neither page
 can establish matched gas fields. The ceiling can interrupt the child phase; an exit 1 keeps the
 earlier records and its reason must be read. The review authorizes no run or further read.
-Peter's note to the RSL maintainers (2026-12-16 10:38 UTC) has no reply as of 2026-12-17 10:52 UTC.
+Peter's note to the RSL maintainers (2026-12-16 10:38 UTC) has no reply as of 2026-12-17 10:52 UTC. **Peter approved one run on 2026-12-17 10:52 UTC** ("Authorize the
+probe"); run sheet `experiments/stg04/a1-probe-parents-run.md`, code pinned at 4404550.
 
 **Draft 14 (2026-12-16), A1 amendment 4 for review:** Peter's note to the RSL maintainers went
 out on 2026-12-16 at 10:38 UTC (from his Gmail; no reply yet). At 12:25 UTC Peter chose to start
