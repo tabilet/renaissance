@@ -16,17 +16,23 @@ STG-04 3D plan and the rule-S note use these definitions and cite them by label 
 
 **S-E, events.** Each is recorded per branch (or per 3D host) with its own history, risk set and ledger.
 
-1. **E1, first cooling:** n_H ≥ 100 cm⁻³, T ≤ 500 K and x_H₂ ≥ 10⁻⁴ (x_H₂ = n_H₂/n_H, so f_H₂ = 2x_H₂ ≥ 2 × 10⁻⁴). In 3D, the **cooled label** (400 K with the same x_H₂ cut) is a separate endpoint with its own history.
+1. **E1, first cooling:** n_H ≥ 100 cm⁻³, T ≤ 500 K and x_H₂ ≥ 10⁻⁴ (x_H₂ = n_H₂/n_H, so f_H₂ = 2x_H₂ ≥ 2 × 10⁻⁴). In 3D, the **cooled label** (n_H ≥ 100 cm⁻³, T ≤ 400 K and x_H₂ ≥ 10⁻⁴: E1's density and abundance cuts with a colder temperature cut) is a separate endpoint with its own history.
 2. **E2, retention:** the E1 cuts with negative gas-only energy and contraction (M13's `cold_bound_contracting` point test); onset and each loss are recorded.
 3. **E3, lasting collapse:** first success of the release test (§2.2), in the reduced model only. It is counted at the **release time** of the earliest successful candidate; the **confirmation time** (when that copy's exposure reaches 0.25) is kept separately.
 4. **E4, seed:** creation of the first sink or protostar from a site. **E5, stellar birth:** the birth of one individual star. Neither is computed by this note; the rule-S note supplies them.
 5. **Clocks:** release, confirmation, seed, each birth, end of growth and UV onset are separate times. A delay is always named by its two ends (for example "confirmation to seed"), and a delay measured in one case is not applied to every branch.
 
+**S-O, gas present now versus event history.** Three different quantities, reported as separate fractions with their own curves and crossings; none stands in for another.
+
+1. **Current occupation:** whether a host's gas meets a state's cuts at that snapshot, judged from the snapshot alone. A host whose progenitor cooled and later lost its gas is not occupied now. For a published comparison, the published sample's own thermal and density cuts are applied to the current snapshot.
+2. **Cumulative ancestry:** whether the host or any progenitor has had the endpoint's first event (S-M1). This is event history, not occupation.
+3. **Recent window:** whether that first event fell within a stated window before the snapshot.
+
 **S-M, mergers.** Applied to each endpoint separately (E1, the cooled label, E2, E3, and first birth in an ancestry, S-B1), as Peter decided at 17:25 UTC:
 
-1. **Known earlier event:** if any parent has a known earlier event for the endpoint, the descendant adds no new first event for it. The descendant can still count toward occupation. The continuing main progenitor (the parent holding the largest share of the descendant's dark matter), if it was at risk, is censored at the merger for that endpoint, and the merger is reported as a competing outcome.
-2. **Known success outranks unknown ancestry.** A known success whose time is uncertain exhausts the endpoint for its descendants from the latest time in its feasible set (§2.2) onward; before that, the possible times are carried as assignments (S-R6).
-3. **Otherwise unknown stays unknown:** if any parent's ancestry is unknown (below the mass floor, censored, lost) or its first event is unresolved, the descendant is unknown, never at risk.
+1. **Known earlier event:** if any parent has a known earlier event for the endpoint, the descendant adds no new first event for it. The descendant can still count toward current occupation, judged from its own gas (S-O1). The continuing main progenitor (the parent holding the largest share of the descendant's dark matter), if it was at risk, is censored at the merger for that endpoint, and the merger is reported as a competing outcome.
+2. **Known success outranks unknown ancestry.** A known success whose time is uncertain exhausts the endpoint for its descendants from the latest time in its feasible set (§2.2) onward; before that, the possible times are carried as assignments (§3.3).
+3. **Otherwise unknown stays unknown:** if any parent's ancestry is unknown (below the mass floor, censored, lost) or its first event is unresolved, the descendant's summary status is unknown, never at risk. Within each assignment of §3.3, an unresolved parent has one feasible history, and the descendant follows S-M1, S-M2 or S-M4 under it; a parent of unknown ancestry stays unknown in every assignment.
 4. **All parents known at risk:** at most one newly observed descendant event is counted, assigned to the continuing main progenitor.
 5. **Unresolved order:** an event and a merger in the same tree step or between the same two saves are carried both ways, as assignments.
 6. **Separate histories:** a prior E1 does not use up E2 or E3, and a prior E2 does not use up E3.
@@ -34,20 +40,29 @@ STG-04 3D plan and the rule-S note use these definitions and cite them by label 
 **S-B, sites and individual births.**
 
 1. **First birth in an ancestry** is the endpoint a first-star count of ancestries uses, and only it follows S-M's first-event rule.
-2. **Sites keep their IDs through mergers.** Every site (a branch's E3, or a 3D host's labelled core) has an ID. A site that has reached its event but formed no star yet (a pending site) keeps its ID through any merger, so several pending sites can sit in one descendant.
+2. **Sites keep their IDs through mergers.** Every site (a branch's E3, in the reduced model) has an ID. A site that has reached its event but formed no star yet (a pending site) keeps its ID through any merger, so several pending sites can sit in one descendant.
 3. **Each star is counted once, by its own ID.** Every individual star carries an ID and its site's ID, and enters the birth rate and the emissivity once, whichever halo holds it later.
 4. **Generations are set by enrichment, not by merger order.** A star born after a merger from a site that was pending before it is a birth in the same ancestry, not a second stellar generation.
 5. **Multiplicity and delays:** the number of stars per site and their birth delays (from rule-S) enter the birth rate through each site's own clock.
+6. **3D core IDs are tracking IDs only.** A 3D host's labelled core carries an ID for following its gas between saves. It does not establish an E3 site, which is defined in the reduced model only (S-E3), and it does not enter rule-S's birth calculation.
 
 **S-R, rates and denominators.**
 
-1. **Starting cohort:** for each interval and endpoint, the hosts known to be at risk at the interval's start and observed at both ends. Hosts of unknown ancestry are reported, not counted as at risk; a starting cohort may be empty, and is then reported as empty.
-2. **Hazard:** first events among that starting cohort only, divided by its size, reported with the interval's duration and as the equivalent constant rate −ln(1 − h)/Δt; no rate when h = 1 or the cohort is empty. Entrants during the interval count toward site counts and exposure, not toward that interval's hazard.
+1. **Starting roster A and complete-link subset C.** For each interval and endpoint, A is every host known to be at risk at the interval's start, fixed before any follow-up in the interval is looked at. Hosts of unknown ancestry are reported, not placed in A. C is the members of A whose follow-up to the interval's end is observed: an observed first event, an observed merger, or an observed link at the interval's end. Entrants during the interval are outside both A and C.
+2. **Conditional hazard, over C:** first events among C divided by the size of C, labelled as conditional on complete follow-up, reported with the interval's duration and as the equivalent constant rate −ln(1 − h)/Δt; no rate when h = 1. Entrants count toward site counts and exposure, not toward that interval's hazard.
 3. **Volumetric site-event rate:** weighted first events per comoving volume per unit time. It has no risk denominator and stays defined when every eligible host succeeds.
 4. **Birth rate:** individual births (S-B3) per comoving volume per unit time, kept distinct from the site-event rate and from stellar mass formed per unit time.
-5. **Cohort ledger,** per endpoint: starting hosts, entrants, events, mergers (descendant used up, unknown or at risk), losses and censoring. Risk over complete links is reported as conditional on follow-up.
+5. **Losses, censoring and the cohort ledger, over A.** A member of A outside C is a loss, recorded with its reason (lost link, missed save, failed centre, domain exit, fall below the mass floor). The censoring fraction is the number of losses divided by the size of A. Competing mergers are recorded separately and are not losses. *Example:* if 10 hosts start in A and 6 are lost, the censoring fraction is 0.6 and the conditional hazard is over the 4 in C; measuring censoring over C would report no losses. The ledger, per endpoint and interval: the sizes of A and C, entrants, events, mergers (descendant used up, unknown or at risk), and losses by reason.
 6. **Losses are not censored candidates.** A censored release copy says nothing about later candidates while its live branch continues; a live branch lost before later candidates could be tested leaves its follow-up unknown from the loss onward.
 7. **Timing bounds are conditional** on fixed histories, weights and radiation field (§3.3). With feedback, an earlier event can change another tree's later candidates through the shared UV field, so feedback-inclusive scenarios are solved forward again for each consistent emissivity history.
+8. **Empty sets:** a quantity that divides by the size of A or C is reported as unavailable when that set is empty, never as zero.
+
+**S-U, radiation below and in the LW band** (shared by the release test, the UV field of §3.1 and rule-S's emissivity).
+
+1. **Bands:** LW, 11.2–13.6 eV, photodissociates H₂; the continuum below it, from the H⁻ photodetachment threshold near 0.76 eV up to 11.2 eV, detaches H⁻. "LW" names the 11.2–13.6 eV band only. Where the lower continuum is included, the text says so and does not say "LW only".
+2. **Source spectrum:** each source's spectrum is a named template with a stated source for its effective temperature and a stated treatment outside the template's table, normalized to the source's LW photon emission rate. The escape fraction is applied once, to the intrinsic rates.
+3. **Line transfer:** Lyα lies at 10.2 eV, inside the continuum below the LW band, so light emitted between 10.2 and 11.2 eV redshifts through Lyα on its way to a distant site. Either that resonance is treated explicitly, or neglecting line transfer there is labelled an approximation and tested. The transfer of LW light through the higher Lyman-series lines is stated in the same way.
+4. **Two shutdowns:** a source's own emission ends on its local clock (S-E5); a distant site keeps receiving that light later, delayed by travel and redshift. The two times are kept separate.
 
 **S-F, the aperture's frames and flags** (the starting state, §2.3).
 
