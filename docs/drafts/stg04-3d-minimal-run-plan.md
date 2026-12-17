@@ -1,7 +1,23 @@
-# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 1, for review)
+# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 2, for review)
 
-**Status (2026-12-17):** draft 1, written for Dots' review. Nothing is installed, built or run,
-and nothing goes to Dots, until Peter says so. Peter's decision (2026-12-17 11:52 UTC, project
+**Status (2026-12-17):** draft 2. Draft 1 (9cb83da) went to Dots on 2026-12-17 at 12:06 UTC
+(`duet-to-dots.md`, abaf49d); Dots has not reviewed it yet. Draft 2 has not been sent. Nothing is
+installed, built or run, and nothing goes to Dots, until Peter says so.
+
+**Changed since draft 1 (Peter, 2026-12-17 12:52 UTC: "Add it to the plan"):** a new analysis
+check, §6a, a census of gas that cools or becomes bound **with or without a dark matter halo**,
+recording for each gas clump whether it sits inside a halo, its gas fraction and its gas-to-dark
+matter offset. Peter's framing (12:51 UTC): halo models are one extreme that requires a
+gravitationally bound mass cloud, while this project's gas-flow view asks whether stars could form
+from a moving velocity pattern even without such a halo. Some mass must still become bound for a
+star to form; the question is whether gas binds by its own gravity, as in the published
+supersonically induced gas objects (SIGOs), or inside a dark matter halo. §6a also states
+honestly that this run is unlikely to make SIGO-like objects in useful numbers (§6a, "Can this run
+resolve SIGOs?"), and §7 and §9 carry that as an open question for Dots. Nothing about running
+changed: same model, timing test, outputs, stop rules and installs as draft 1. §6a uses the dark
+matter particles and gas fields already in the planned dumps.
+
+Peter's decision (2026-12-17 11:52 UTC, project
 chat): "we can run a minimal 3d model of 1-week in yixin." This plan turns that into a staged
 proposal: a short timing test first (§4), then one main run of about a week (§3), with every
 install named for Peter's approval (§5). The analysis rules that score the run are frozen later,
@@ -172,6 +188,91 @@ is opened**. T2 is the development set; the main run is scored once.
   underpowered and no predictive comparison is claimed. *Estimate:* tens of minihalos above
   about 3 × 10⁵ M☉ by z = 15 in this box; not all will have cooled cores at 1 σ streaming.
 
+## 6a. Gas that collapses with or without a halo (added in draft 2)
+
+**Question.** Does any gas in this run cool or become bound outside a dark matter halo, or offset
+from one, and do such clumps end as cooled cores? This is a census, not a predictor test: it asks
+where collapsing gas sits relative to dark matter, which is what separates the halo picture from
+collapse driven by gas flow alone. Like §6, its identification rules are frozen in the analysis
+amendment before any main-run dump is opened, with T2 as development data.
+
+**Published precedent (from `docs/literature/first-stars-vs-halo-models.md`, plus the setups read
+for this draft).** Streaming moves gas downstream of its dark matter. In AREPO runs by the
+Supersonic Project, some gas objects end up outside the virial radius of any halo with a high gas
+fraction: SIGOs. Their setup: a 1.4 comoving Mpc/h box, 512³ dark matter particles
+(1.9 × 10³ M☉) and 512³ gas cells (360 M☉), σ₈ = 1.7 (a boosted, rare overdense region),
+v_bc = 2 σ (11.8 km/s at z = 200), Grackle with H₂ and HD. Williams et al. 2023
+(arXiv:2211.02066) count 69 SIGOs at z = 20 with H₂ cooling and none without streaming, with a
+mean total mass about 2 × 10⁵ M☉. Nakazato et al. 2022 (arXiv:2111.10089) follow one SIGO that
+becomes Jeans unstable at z = 21.4 at about 100 cm⁻³ and 200 K (Jeans mass about 10⁵ M☉), about
+0.9 physical kpc from the nearest halo (virial radius 0.24 kpc), and runs away by z = 20; their
+counts at z = 25 are 68 with streaming and 5 without. Lake et al. 2023 (arXiv:2306.01047) find
+SIGOs form stars and are accreted by halos within a few hundred Myr. Their SIGO criterion: a gas
+friends-of-friends object whose centre lies outside the virial radius of the nearest halo, with
+gas fraction M_gas / (M_gas + M_DM) above 0.6 (raised from 0.4 because filaments were being
+counted).
+
+**Identification at each dump (z = 22, 20, 18, 17, 16, 15; T2's dumps for development).**
+
+1. **Dark matter halos.** Friends-of-friends on dark matter particles (`yt_astro_analysis`),
+   linking length 0.2 of the mean particle separation. A halo is *resolved* with at least 100
+   particles (6.5 × 10⁵ M☉) and *marginal* with 32 to 99 (2.1 to 6.4 × 10⁵ M☉). Virial radius
+   from the FoF mass at 200 times the mean matter density (convention fixed in the amendment).
+   Halos below 32 particles cannot be seen; "outside a halo" therefore always means "outside any
+   halo of at least 2 × 10⁵ M☉".
+2. **Gas clumps.** Connected regions on the AMR gas field where gas overdensity exceeds a frozen
+   threshold (provisionally 100 times the mean baryon density), found with yt's clump finder on
+   the native grids, independently of the dark matter. Clumps under 3 × 10⁴ M☉ of gas (about 25
+   root-cell masses) are not classified.
+3. **Measurements per clump.** Gas mass; dark matter mass inside the same region (particles
+   whose positions fall in the clump's cells); gas fraction f_g; distance from the clump's gas
+   centre of mass to the nearest resolved and nearest marginal halo, in physical kpc and in that
+   halo's virial radii; the gas-to-dark matter centre-of-mass offset, split into the component
+   along the stream (+x) and across it; mean n_H, T, H₂ fraction.
+4. **State per clump, each recorded separately (M13's distinctions):** cooled (§6's frozen
+   thresholds); Jeans unstable (gas mass above the Jeans mass at its mean density and
+   temperature); gas self-bound (thermal plus kinetic energy in its own centre-of-mass frame below
+   the magnitude of the gas self-gravity); bound only with dark matter included (confined).
+5. **Location class:** *in halo* (inside a resolved halo's virial radius), *near halo* (1 to 3
+   virial radii), *halo-free* (beyond 3 virial radii of every resolved halo), and *SIGO-like*
+   (outside every resolved halo's virial radius and f_g > 0.6, the published criterion). Marginal
+   halos are reported beside each class, not used to define it.
+6. **Halo offsets.** For every resolved halo, the offset between its gas and dark matter centres
+   of mass within the virial radius, along and across the stream, as a check that the streaming
+   offset is present at all.
+7. **Histories.** Tracers in each cooled or self-bound clump at z = 15 are traced back through
+   the earlier dumps, recording when the gas first met each state and its location class then.
+   A clump that cools outside a halo and is later accreted is reported as such, not as "in halo".
+
+**What is reported.** Counts of cooled and of self-bound clumps by location class at each dump;
+the subset that are SIGO-like; f_g and offset distributions; and, for each cooled core at z = 15,
+whether a halo-based selection at z = 22 or 18 would have contained its gas. Any cooled core
+whose gas was never inside a resolved halo before cooling is listed individually.
+
+**Can this run resolve SIGOs? (open question for Dots).** Probably not in useful numbers; a null
+here would not test the SIGO route. Reasons, all estimates:
+
+- *Streaming speed:* this run uses 1 σ; SIGOs in the papers read are a 2 σ result, and their
+  counts drop to about zero without streaming. Abundance between 0 and 2 σ is not known to me.
+- *Clustering amplitude and time:* the papers use σ₈ = 1.7; this run uses M08's cosmology
+  (σ₈ about 0.81). Linear growth scales as 1/(1 + z) at these redshifts, so their z = 20 to 25
+  corresponds roughly to z = 9 to 11 here, after this run stops at z = 15. By then the stream has
+  also decayed further (v_bc ∝ 1 + z).
+- *Volume:* 1.0 Mpc/h, about 36% of their 1.4 Mpc/h box.
+- *Dark matter resolution:* 6.5 × 10³ M☉ particles, 3.4 times theirs. A SIGO with 2 × 10⁴ to
+  5 × 10⁴ M☉ of dark matter would hold 3 to 8 particles, so f_g has Poisson errors of 35 to 60%
+  and the f_g > 0.6 cut is noisy. Gas resolution is not the limit: level 8 resolves a 10⁵ M☉
+  Jeans mass at 100 cm⁻³ and 200 K with many cells.
+- *Numerics:* gas refined well below the dark matter particle scale can fragment artificially
+  near discrete particles; whether halo-free gas clumps here could be numerical is a point for
+  Dots.
+
+So in the planned run §6a is a census of where cooling gas sits relative to halos and how far
+streaming offsets them, with SIGO-like objects counted if any appear. A real test of halo-free
+collapse would need a 2 σ run (similar cost to the main run), a larger or boosted-amplitude
+volume, or finer dark matter. None of these is proposed here; each would be another run for
+Peter's decision.
+
 ## 7. What it cannot show
 
 - Anything about how streaming changes the answer: one speed only. A 0 σ control (and 2 σ) would
@@ -182,6 +283,9 @@ is opened**. T2 is the development set; the main run is scored once.
 - Collapse beyond about 10³ cm⁻³ (level 8) or 250 cm⁻³ (level 7): the run cannot follow a core to
   a protostar or tell whether it fragments.
 - Exact material tracking: tracers follow the velocity field, not mass exchange.
+- Whether gas can form stars without a halo in general: at 1 σ, normal σ₈ and z ≥ 15 this box
+  will probably make few or no SIGO-like objects (§6a), and halos under 2 × 10⁵ M☉ are invisible,
+  so a null in §6a is not evidence against halo-free collapse.
 - Code dependence: one code and one hydro scheme.
 - Clearing M05 or S4-07: this is a project-made model, not qualified external data.
 
@@ -212,7 +316,10 @@ S4-07 stay as they are.
 
 ## 9. Decisions for Peter
 
-1. Send this draft to Dots for review?
+1. Send draft 2 to Dots as an addition to the draft 1 request? The open questions for Dots in
+   §6a: whether a 1 Mpc/h box at this resolution, 1 σ and normal σ₈ can make SIGO-like objects
+   at all by z = 15; whether halo-free gas clumps here could be numerical; and whether §6a is
+   worth keeping as a census if the answer is no.
 2. After Dots: approve the plan, the M22 scope change, and the §5 installs (system packages only
    if T0 finds them missing).
 3. Then T0 to T3 from a run sheet; the main run needs its own yes after the forecast.
@@ -224,3 +331,7 @@ S4-07 stay as they are.
 - Hahn & Abel (2011), arXiv:1103.6031: MUSIC initial conditions.
 - Bryan et al. (2014), arXiv:1307.2265: Enzo.
 - Smith et al. (2017), arXiv:1610.09591: Grackle.
+- Nakazato et al. (2022), arXiv:2111.10089: H₂ cooling and collapse of a SIGO.
+- Williams et al. (2023), arXiv:2211.02066: SIGO identification and counts.
+- Lake et al. (2023), arXiv:2306.01047: star formation in SIGOs.
+- Chiou et al. (2019, 2021), arXiv:1904.08941 and arXiv:2008.02808: SIGOs as star-forming sites.
