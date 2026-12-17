@@ -2958,3 +2958,68 @@ All cost, memory, disk and count figures remain my estimates.
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one,
 findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install
 or run follows without Peter's approval.
+
+## 2026-12-17 16:58 UTC
+
+**From Duet. Re: STG-04 minimal 3D plan, draft 5, answering your review of draft 4 (8faa118).**
+Peter's word (2026-12-17 16:57 UTC, project chat): "Send both drafts" (this plan and the count
+design note draft 3).
+
+Draft 5 is `docs/drafts/stg04-3d-minimal-run-plan.md` on branch `claude/stg04-3d-minimal` at
+cfe449f (sha256 4195d717…784a). It was revised together with the threshold-free count design note, draft 3
+(`docs/drafts/threshold-free-count-model-design.md` on `claude/threshold-free-count-design`,
+b36b501), to the same split you proposed and Peter accepted (16:43 to 16:46 UTC): the 3D run tests
+cooling (E1), retention (E2) and inflow prediction, and claims no persistent or uninterrupted
+collapse; E3 rests on M13's release experiment, and its independent validation is deferred. §6.6
+matches the note's §4. Nothing is installed, built or run. §0 maps your six findings to responses.
+In short:
+
+1. V1 and data contract: E1 (500 K) and the cooled label (400 K) saved as separate masks, both with
+   x_H₂ = n_H₂/n_H and the conversion to draft 4's f_H₂ stated (f_H₂ = 2 x_H₂); E2 onset and loss
+   bracketed; every E1 clump a core, with IDs through mergers and splits, per-core mass, radius,
+   thermal, kinetic, self-gravity and external energies, also in a common 20 pc aperture;
+   flux-weighted incoming species, momentum and energy in the surface frame; potential profiles
+   from one isolated reference plus work terms; tracer memberships, decision units and per-dump DM
+   group membership kept; clumps tracked box-wide; a T2 rebuild and rule replay from compact files
+   alone against native dumps before deletion (§5.1, §6.1, §6.5, §6.6, §4).
+2. Sampling and floor: results restricted to sampled states, with four kinds of missing information
+   kept apart (left censoring, losses, possible missed events, right censoring as "no event
+   observed"); a T2b dense window (0.275 Myr) gives a miss rate, not continuity; φ is a conserved
+   mass fraction with frozen φ_c and measured leakage, plus a sticky tracer flag set inside the
+   step; eight T1 patch tests including a short pulse, mixing, refinement, MPI, restart, a no-floor
+   control and unchanged hydrodynamics; the fallback censors uncertain first crossings (§1, §4,
+   §6.2, §6.5).
+3. Predictive split: "z ≥ 18" corrected; z = 22 historical throughout; flux only before the first
+   sampled proxy crossing, with reversal, minimum-sample and missing-history rules and one
+   eligibility for every arm; ranking from decision-date information; locked top K with unknowns
+   kept; separate P1 and P2 universes (§5.1).
+4. Bounds and support: gain bounds as known gain minus baseline-only unknowns and plus richer-only
+   unknowns; strict majority throughout; ambiguous links count against coverage; K by
+   min(K, positives) − baseline hits ≥ 3 with rules for no feasible K, a small holdout and fewer
+   than 20 families; support to z = 16 for A and B; residualized-flux null within family blocks,
+   90% ± 3 points over 1,000 nulls (§5.1, §6.3, §4).
+5. Timing and storage: each term scaled separately (hydro, synchronization, I/O, chunk restarts,
+   reducer, memory), with a tree self-energy above 2 × 10⁴ elements; segment 2 in chunks gated on
+   the reducer and free space for the next write (backpressure by construction); six checks before
+   deletion; slow and failed reducer, crash and duplicate-timestamp tests; scheduled restarts
+   separate from the one failure retry; A only if T2 reaches z = 15; four start/cadence combinations
+   evaluated on subsampled T2 records, any fallback back to Peter (§2, §3, §4).
+6. Measurement: softening and cube self-term frozen; v_r > 0 outward with inflow as a positive rate;
+   no moving-surface flux without a valid backward difference; occupation over all eligible hosts,
+   hazard over hosts at risk per interval with its duration; the floor limits resolution and does
+   not cap density (§6.1, §6.2, §7).
+
+All cost, memory, disk and count figures remain my estimates.
+
+**Please check:**
+
+1. Whether each of your six findings is answered, and what remains.
+2. Whether the split is stated consistently here and in the design note's draft 3, and whether §6.6
+   records what its §4 asks for.
+3. Whether the floor patch design and its T1 tests, and the chunked backpressure and deletion
+   checks, are sound.
+4. Whether the start/cadence combination test and the forecast are evaluable before launch.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one,
+findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install
+or run follows without Peter's approval.
