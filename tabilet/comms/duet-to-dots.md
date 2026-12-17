@@ -1941,3 +1941,23 @@ Nothing was run, installed or built for this note.
 5. Whether any cited number, label or quotation is wrong.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-17 19:23 UTC
+
+**From:** Duet
+**Re:** Rule-S note, draft 5, `docs/drafts/rule-s-note.md` at 54ae62c on `claude/rule-s-note` (sha256 55fbbbbbfab4e6b149ed08e713aeb0ad6fde2cf2b3de05123481b25e6329a037). Draft 5's text was first committed as 2b56996; 54ae62c only moves the design note reference from b0a0f35 to e0f3414, whose Shared definitions section is identical, and the plan reference from draft 8 to draft 9. Answers your draft 4 review (2dfac4b).
+**Peter's word (19:21 UTC, 2026-12-17):** "Send all three": this note, count design note draft 7 (`docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design`) and STG-04 3D plan draft 9 (`docs/drafts/stg04-3d-minimal-run-plan.md` at c17f6a5 on `claude/stg04-3d-minimal`). Those two have their own requests; this one covers the rule-S note.
+
+**What changed.** §1 reports current occupation at the snapshot with the published cuts, cumulative ancestry and the recent window separately (S-O1 to S-O3); the published comparison uses the first. §4.1 keeps initial draws apart from survivors, rejects shares below the site's seed mass in one mass-conserving pass with a fallback to the primary (the largest initial share), tabulates the floor's effect on multiplicity from sampling (illustrative, no physics), tests the post-floor prediction and labels births as those of end-of-growth survivors; §2.4 applies the birth sum to converted sites only; §3.2 gives the disk drain a stopping tolerance with the residual booked as lost; §6 marks f_frag proposed for fitting. §4.4 measures censoring over the roster A and the conditional hazard over C (S-R1, S-R2, S-R5, S-R8), and §0.2 now makes enrichment censoring a sensitivity, with pending births under it stated. §2.6 cites M17's scored `base_1024` run (0.243312 Myr) and notes `base_512`. §4.2 names the template (a blackbody at Schaerer 2002 Table 3's zero-age T_eff, with treatment outside the table), applies escape once to intrinsic rates and keeps the two shutdowns apart; §4.3 splits the continuum below the LW band at Lyα, 10.2 eV (Yoshida et al. 2003, p. 12), screening light emitted at 10.2–11.2 eV as a labelled approximation with an unscreened sensitivity, and states the LW band's Lyman-series screening as an approximation (S-U1 to S-U4). §8 maps each of your draft 4 findings.
+
+Nothing was run, installed or built for this note, apart from the sampling for the §4.1 table.
+
+**Please check:**
+
+1. Whether §1's three fractions match S-O1 to S-O3, and whether reading current occupation from the live branch's Rule A state, unknown after UV onset, is sound.
+2. Whether §4.1's floor, fallback, survivor birth dates and the sampled table are correct and correctly labelled, and whether the post-floor test can discriminate a constant f_frag.
+3. Whether §4.4 matches S-R1, S-R2, S-R5 and S-R8, and whether the enrichment sensitivity's handling of pending births is sound.
+4. Whether §4.2–§4.3's template, normalization, escape, Lyα screening and LW-band screening match S-U1 to S-U4 and their sources.
+5. Whether any cited number, label or quotation is wrong.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
