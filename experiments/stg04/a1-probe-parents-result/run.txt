@@ -1,0 +1,4 @@
+2026-12-17T11:05:16Z
+2026-12-17T11:05:19Z
+{"state": "rule_stop", "reason": "listing coverage unverified: probe is diagnostic only", "bytes_counted": 345861, "attempts": 5, "parents": [{"path": "Data/Normal_region/RD0068/", "state": "read", "reason": null, "nested": ["Data/Normal_region/RD0068/SED/"], "children_read": 1, "visible_total": {"exact": true, "bytes_min": 116866645, "bytes_max": 122756680}, "comparison": {"GB": "below", "GiB": "below"}}, {"path": "Data/Normal_region1/RD0073/", "state": "read", "reason": null, "nested": ["Data/Normal_region1/RD0073/SED/"], "children_read": 1, "visible_total": {"exact": true, "bytes_min": 391537855, "bytes_max": 399263606}, "comparison": null}]}
+exit 1
