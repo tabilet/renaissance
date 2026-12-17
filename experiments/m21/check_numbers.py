@@ -43,8 +43,8 @@ WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
          "nineteen", "twenty"]
 WORD_VALUE = {w: i for i, w in enumerate(WORDS, start=1)}
 IDENT_OK = [r"FND-\d\d", r"M1[3-9]", r"M2[01]", r"S0[68]", r"A\d{1,2}", r"C1[ab]", r"x(?:0|10)",
-            r"r26\.04\.1", r"1D"]
-DATES_OK = {"2026-12-12"}
+            r"r26\.04\.1", r"1D", r"3D", r"L1"]
+DATES_OK = {"2026-12-12", "2026-12-17"}
 GROUP_PHRASE = r"\bone[ -]at[ -]a[ -]time\b"
 FILES = {"check_numbers.py", "audit.py", "audit_opacity.py", "report-numbers.json"}
 
@@ -735,6 +735,36 @@ def registry(s):
           Q("7.6 × 10⁻⁴", "S23", "infall_low"), Q("5.2 × 10⁻³", "S23", "infall_high"),
           ("t+", "0.093", rate_lo > fact("S23", "infall_high"))]),
         ("Those are measured at the cloud's edge, not at a 10 AU boundary", [("p", "10", "10 AU sink", "P20")]),
+        # 3D comparison draft, 2026-12-17: cosmological rates, fragmentation and streaming
+        ("The comparisons with cosmological rates, fragmentation and streaming draw on arXiv abstracts and full texts read on 2026-12-17.",
+         []),
+        ("in the cosmological simulation of [Yoshida et al. (2006)](https://doi.org/10.1086/507978), the protostar accretes at 10⁻³ to 10⁻² M☉/yr. M20's slowest mean, 0.093 M☉/yr, is about 9 times the top of that range and its fastest about 1,000 times",
+         [yr("Y06"), Q("10⁻³", "Y06", "rate_low"), Q("10⁻²", "Y06", "rate_high"), ("v", "0.093", rate_lo),
+          ("v", "9", fold(rate_lo, fact("Y06", "rate_high"))),
+          ("v", "1,000", fold(rate_hi, fact("Y06", "rate_high")), 100)]),
+        ("in [Greif et al. (2012)](https://doi.org/10.1111/j.1365-2966.2012.21212.x) the disk around the first protostar fragments",
+         [yr("G12")]),
+        ("With radiation feedback from several protostars, Sugimura et al. (2023) find", [yr("S23")]),
+        ("neither paper gives a correction for a 1D sink.", []),
+        ("[Greif et al. (2011)](https://doi.org/10.1088/0004-637X/736/2/147) find it \"delaying Population III star formation by dz ~ 4\" and \"increasing the typical virial mass required for efficient cooling by a factor of three\"",
+         [yr("G11"), Q("4", "G11", "delay_dz"), Q("three", "G11", "mass_factor")]),
+        ("[Stacy, Bromm & Loeb (2011)](https://doi.org/10.1088/2041-8205/730/1/L1) find", [yr("SBL11")]),
+        # the 1D-to-3D section, 2026-12-17: citations by year and the sink size only
+        ("the 1D collapse of Omukai & Nishi (1998) and the 3D cosmological simulation of Yoshida et al. (2008)",
+         [yr("ON98"), yr("Y08")]),
+        ("The rates into the 10 AU sink are well above both the cloud-scale rates of Sugimura et al. (2023) and the protostar-scale rates of Yoshida et al. (2006)",
+         [("p", "10", "10 AU sink", "P20"), yr("S23"), yr("Y06")]),
+        ("(Kimura et al. 2021; Greif et al. 2012)", [yr("K21"), yr("G12")]),
+        ("Of M21's results this is the one most likely to hold in 3D", [(F, "one", "the result named")]),
+        ("stand between the inflow and any one star", [(F, "one", "a single star")]),
+        ("not the mass of one star", [(F, "one", "a single star")]),
+        ("more fragments starve the most massive one (Prole et al. 2022), while the total mass follows the cloud-scale supply (Sugimura et al. 2023)",
+         [yr("P22"), (F, "one", "a single fragment"), yr("S23")]),
+        ("Hirano et al. (2014) find that accretion rates differ strongly", [yr("H14")]),
+        ("(Greif et al. 2011; Hirano et al. 2017), while typical streaming leaves characteristic stellar masses unchanged (Stacy, Bromm & Loeb 2011)",
+         [yr("G11"), yr("H17"), yr("SBL11")]),
+        ("[Hirano et al. (2017)](https://doi.org/10.1126/science.aai9119) find a host halo \"about 100 times as heavy\" as in earlier simulations and a star that \"acquires 34,000 solar masses\", against 227 M☉",
+         [yr("H17"), Q("100", "H17", "halo_factor"), Q("34,000", "H17", "final_msun"), Q("227", "H17", "no_stream_msun")]),
         ("Omukai & Nishi estimate the rate onto the core as 3.7 × 10⁻² M☉/yr scaled by the core mass in solar masses to the power −0.37",
          [Q("3.7 × 10⁻²", "ON98", "rate_coeff"), Q("−0.37", "ON98", "rate_exp")]),
         ("carried to 100 M☉, which the paper does not do, that estimate takes about 1.1 × 10⁴ years from zero mass, a mean of about 9 × 10⁻³ M☉/yr; M20's slowest mean is about 10 times that and its fastest about 1,100 times",
@@ -781,8 +811,10 @@ def registry(s):
     ]
     for k, src in PR.items():
         if "ref" in src:
+            page = fact(k, "page")  # a letter page such as L1 holds no numeral to check
             E.append((f"- {src['ref']} ([doi]",
-                      [yr(k), Q(str(fact(k, "volume")), k, "volume"), Q(str(fact(k, "page")), k, "page")]))
+                      [yr(k), Q(str(fact(k, "volume")), k, "volume")]
+                      + ([Q(str(page), k, "page")] if isinstance(page, int) else [])))
     survey_text = s["survey_text"]
     quotes = [q["text"] for src in PR.values() for q in src["quotes"]]
     section = s["draft_text"].split("## Comparison with published work", 1)[-1].split("\n## ", 1)[0]
@@ -856,7 +888,7 @@ def tokens(text, problems, known_names):
     spans += [m.span() for m in re.finditer(GROUP_PHRASE, text, re.I)]
     text = blank(text, spans)
     spans = []
-    for m in re.finditer(r"\b(?:[A-Za-z]+-?\d[\w.]*\w|[A-Za-z]+\d|1D)\b", text):
+    for m in re.finditer(r"\b(?:[A-Za-z]+-?\d[\w.]*\w|[A-Za-z]+\d|[13]D)\b", text):
         if not any(re.fullmatch(p, m.group()) for p in IDENT_OK):
             problems.append(f"unknown identifier {m.group()}")
         spans.append(m.span())
