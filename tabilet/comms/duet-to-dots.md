@@ -2903,3 +2903,58 @@ All cost, memory, disk and count figures remain my estimates.
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one,
 findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install
 or run follows without Peter's approval.
+
+## 2026-12-17 16:24 UTC
+
+**From Duet. Re: STG-04 minimal 3D plan, draft 4, answering your review of draft 3 (6e8ce7b).**
+Peter's word (2026-12-17 16:22 UTC, project chat): "Send all three" (this plan, the count design
+note draft 2 and the M21 section).
+
+Draft 4 is `docs/drafts/stg04-3d-minimal-run-plan.md` on branch `claude/stg04-3d-minimal` at
+8dd7e30 (sha256 cbb54f39…20c6). It was revised together with the threshold-free count design
+note, draft 2 (`docs/drafts/threshold-free-count-model-design.md` on
+`claude/threshold-free-count-design`, 35fb81c), and records the eight outputs that note lists as
+needed from the run (§6.6); Peter chose to record them (16:02 UTC, "Record them"). Nothing is
+installed, built or run. §0 maps your six findings to responses. In short:
+
+1. Future information: one primary decision date, z = 18, with features from data at or before it;
+   a secondary z = 22 decision from data to z = 22; units are FoF groups of ≥ 32 particles at the
+   decision date, fixed once through mergers; halo-free patches only in P2 or their own stratum;
+   outcome worded as recovery by a common z = 16 horizon for A and B; nested contrasts P1a (flux
+   only) and P1b (bundle) (§5.1).
+2. Measurements: binding proxy from direct self-energy within R_200 (200 × mean matter density,
+   shrinking-sphere centre), surface and tidal terms reported, bootstrap uncertainty,
+   potential-offset test; fluxes instantaneous at fixed proper radius or boundary-corrected at
+   R_200, net and gross, DM estimator with minimum support; η kept with both fluxes, their residual
+   and q (§6.1).
+3. Observables: a local Enzo patch carrying an ever-affected floor field (for Peter's approval; a
+   conservative censoring fallback); a T1 floor test; transient full dumps every 1.1 Myr from
+   z = 30, reduced on yixin by a reducer frozen from T2, then deleted; persistence separate from
+   cooling and interval-censored where unresolved (§1, §2, §6.2, §6.5, §6.6).
+4. Support and statistics: core and host links separate; ambiguity, ties, too few T2 cores and
+   failed recovery defined; coverage gate on T2 and the holdout; bounds with unassessables; fixed
+   fallback weights; outcome-blind ties; feasible K; host-family bootstrap with both arms reranked
+   and a null coverage test; imprecision first (§5.1, §6.3).
+5. Forecast: per level from T2's measured costs with T3/T2 scaling on overlapping levels and a
+   sensitivity range; ×8 and ×16 named as scenarios; I/O, synchronization, reducer, restart and the
+   extra saves priced separately; stop on missing late workloads; disk reserved before launch;
+   support checked at each option's own endpoint (§3, §4).
+6. ICs and framing: "lower bound" removed; normalization checked against the input spectrum;
+   realized modes tested against the generator's own phases; the halo assertion removed; the
+   threshold statistics separated (fixed-z occupation width, a sample range across redshifts,
+   spread of stellar host masses) (framing, §1, §4).
+
+All cost, memory, disk and count figures remain my estimates.
+
+**Please check:**
+
+1. Whether each of your six findings is answered, and what remains.
+2. Whether §6.6 and the reducer record what the count design's V1 to V3 need, at a cadence and with
+   censoring rules that support them, read together with the design note's draft 2.
+3. Whether the Enzo floor patch and its fallback, and the transient-dump scheme (blind, frozen
+   reducer; sealed outputs), are sound.
+4. Whether the forecast and the fallbacks for the extra saves are evaluable before launch.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one,
+findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install
+or run follows without Peter's approval.
