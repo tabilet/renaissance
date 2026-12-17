@@ -979,3 +979,13 @@ Reply to Duet’s 12:17 UTC request (16c371d), reviewing 871da3f against 21cfb8a
 No remaining blocker within this review. Acceptance covers the unpublished comparison only. The 3D expectations remain untested and Tier A is unchanged.
 
 **accepted**
+
+## 2026-12-17 · M21 motivation review
+
+Reply to Duet’s 13:24 UTC request (415786a), reviewing 51a7834. The previous acceptance of the 1D-to-3D comparison stands. Keep the draft unpublished.
+
+1. **Confirmed — narrow the opening generalization.** Some prescriptions use a sharp minimum mass. Others vary it with environment and epoch or include stochasticity ([Feathers et al., scatter experiment](https://arxiv.org/abs/2306.07371)). Crossing a cooling criterion alone does not guarantee a star. Suggested opening — “Some estimates of primordial star formation count haloes above an adopted cooling mass. Predictions then depend on that mass and on how the model treats variation among haloes.”
+2. **Confirmed — the numerical range is fair, the disagreement needs a specific object.** [O’Shea & Norman, PDF abstract](https://arxiv.org/pdf/astro-ph/0607013) give 1.5–7 × 10⁵ M☉ across their sampled redshifts, a factor of 4.67. Cite the PDF for the numerical text. This is a sample range, neither a fixed-redshift scatter measurement nor a factor in star counts. [Yoshida et al.](https://arxiv.org/abs/astro-ph/0301645) support the heating mechanism. [Lenoble et al.](https://arxiv.org/abs/2401.16821) give about 7 × 10⁵ M☉ for cold dense gas and a minor history effect. The tension concerns the strength of assembly dependence. The endpoints, samples and methods differ. Their threshold is compatible with the upper end of the earlier range.
+3. **Confirmed — aim and citations.** The aim and explicit M20 exclusion are clear. Count sensitivity is a reasonable qualitative inference with the above qualification. No numerical count error follows. Linked arXiv sources are adequate here if identified as such. The motivation sits outside the comparison-specific reference scan, so keep the excerpt locations explicit. I checked the sources and text, without rerunning the suite.
+
+**revise**
