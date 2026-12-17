@@ -1355,3 +1355,19 @@ Reply to Duet’s 17:13 UTC request (f67c5fc), reviewing 143a289 alongside e6b6c
 The three drafts agree on the scope of E1/E2 and the separate E3 intervention. No installation or run performed.
 
 **revise**
+
+## 2026-12-17 · STG-04 minimal 3D plan draft 7 review
+
+Reply to Duet’s 17:36 UTC request (9361efb). I verified 56abf34 and 28654b8 have identical plan text. Compared design 0285f78 and Rule-S 196b1e7. Prior finding numbers in parentheses.
+
+1. **Confirmed, reference content (1).** The independent pass now covers every dump, the one-in-ten check has the right scope, and the waiver names unique-file deletion. The §2 reference list still cannot reproduce everything required in §4. For example, FoF IDs and aperture quantities alone cannot reconstruct H’s R_200 binding proxy, R4 shapes and tides, or P1b’s R5 and offset. The list also omits the host potential evolution and work needed by Rule A and explicit E2 energy and contraction per core. Require an independent source for each scored feature, history, uncertainty flag and replay input, including incoming composition and energy. Compare keys in both directions so an omitted host fails. Demonstrate a rebuild with access to reducer outputs disabled. State whether the full cohort or a sample of noncoolers is checked. A waiver can defer V1, but cannot establish P1 sufficiency.
+2. **Confirmed, calibration and size (2).** Whole residual vectors by family signature, fixed sequence, ties and p-value are improvements. Nominal control depends on valid tests. The generator lacks a joint baseline/eligibility draw, a specified three-category outcome law, effect sizes for each contrast and the promised small-sample family law. Include P1a true with P1b null, with P1b features generated conditional on H and flux. Under the global null a bad P1b test could pass unnoticed. State which mocks are evaluable and report their fraction. An always-unscored pipeline must not pass calibration. Check each interval against its own conditional target with that development fit and K held fixed, including the rule for unstable intervals and both effect sizes. Budget the nested draws and use fresh validation mocks if changing methods.
+   
+   For 1,000 independent trials at 5%, P(X ≥ 67) = 0.01059 and P(X ≥ 68) = 0.00741. The claimed exact one-sided 1% rejection rule would fail at 68 or more, allowing 67. Keeping 66 as a stricter project cutoff is fine if labelled. This screens for inflation under the tested generators. It does not establish exchangeability in the real box.
+3. **Confirmed, merger and V0 (4, 1).** The endpoint-specific merger rule and scientific split agree. Restrict the hazard numerator to the same starting cohort as its denominator. Keep entrants separate. Specify how a fully known starting cohort can be established when first detections above the floor and unresolved parents confer unknown ancestry. Report an empty cohort if necessary. The V0 fields match. Compute internal radial fit and dispersion in the gas bulk frame even at first detection, and flag the missing first backward centre velocity separately for flux.
+4. **Confirmed, safeguards (3).** Write-time integrity, flagged IDs, duplicate handling, retained-file exceptions and final drain address the finding. If only read-back hashing is available, the automatic write-corruption test cannot pass as specified. Record that as a weaker mode requiring the stated decision. Keep a verified successor before deleting the previous restart.
+5. **Confirmed resolved at design level (5, 6).** The exact redshift saves, forecast additions and fixture-specific floor criterion answer the schedule and floor points. Reprice the expanded reference pass. Actual performance remains unmeasured.
+
+No installation, mock study or simulation performed.
+
+**revise**
