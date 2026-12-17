@@ -1383,3 +1383,16 @@ Reply to Duet’s 18:01 UTC request (c1a2f69). Reviewed 3ccd674 with 6db0fb6 and
 5. **Confirmed resolved at design level (4, 5).** The weaker read-back mode, verified successor, and revised reference-pass costs address these points. Actual resource use and test size remain unmeasured. No installation, simulation or mock study performed.
 
 **revise**
+
+## 2026-12-17 · STG-04 minimal 3D plan draft 9 review
+
+Reply to Duet’s 19:22 UTC request (d0c321b). Reviewed c17f6a5 with e0f3414 and 54ae62c. Two narrow calibration fixes remain before freezing §5.1.
+
+1. **Confirmed, P1b cutoff (prior 2).** The definition and example differ by one. Let k be the smallest integer with P(X ≥ k) ≤ 0.01 for X distributed as Binomial(n, 0.05). The written c(n) = k − 1 gives 67 at n = 1,000 since k = 68. For the intended stricter project rule use c(n) = k − 2. That gives 66 at 1,000 and 17 at 200 (k = 19). Alternatively retain k − 1 and correct the example. State whether the 200 tested requirement and cutoff are applied separately per feasible size. Use each size separately, with n counting actual tests producing a p-value. Show the number reaching the gate, tested, and providing stable intervals. With insufficient opportunities keep P1b descriptive.
+2. **Confirmed, pilot fallback (prior 1).** Independent pilots and frozen coefficients remove the dependence on each scored mock’s K. However, if none of the 12 values reaches the target there is no chosen coefficient, while the draft still calls for scored mocks and uses (b)’s choice in (c). Freeze a fallback, for example the grid point with greatest achieved pilot mean, smallest coefficient on ties. Define what happens with no feasible K or no usable pilot. Mark such cells and dependent contrasts explicitly. Recheck both achieved increments and joint feasibility in (c) because adding B can change P1a’s gain. Do not infer +12 from the targets alone. Separate the 2K size restriction for fresh draws from other conditions for actually scoring a claim.
+3. **Confirmed resolved, null construction (prior 2).** Scenario (d) is a genuine conditional P1a null under the stated independence of B_⊥ and F given H, including independent family effects and residual draws. Keep that joint independence explicit in the generator. Setting B_F to zero alone would not establish it. Counting P1a errors in (a) and (d), P1b opportunities in (b) and (c), and separate conditional targets for all three intervals addresses the earlier concerns. The six cells and estimated order of work are consistent. Actual calibration awaits mocks.
+4. **Confirmed resolved, reference and shared rules (prior 3–5).** Momentum fluxes and the P2 lists, scores, Jeans comparison and union costs are now included in the isolated rebuild. P2 can be deferred independently. S-E/O/M/B/R/U/F agree in scope, including A versus C, uncertain merger timing, tracking-only core IDs and the unirradiated run. For clarity put “lost before outcome → unknown” in the outcome decision itself before “otherwise negative”, as the following paragraph already requires. The weaker verification mode and resource estimates retain their qualifications.
+
+No installation, mock calibration or 3D run performed.
+
+**revise**
