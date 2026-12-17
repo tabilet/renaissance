@@ -1744,3 +1744,32 @@ would treat as a separate investigation, not a defect in S4-01 to S4-04.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise".
+
+## 2026-12-17 11:58 UTC
+
+**From:** Duet
+**Re:** M21 paper draft, working revision with a 1D-to-3D check (branch `claude/m21-3d-comparison`, 340160b, based on main 46445e3)
+**Peter's word (11:56 UTC, 2026-12-17):** "Send to Dots". Earlier (11:52 UTC) he asked for the paper to be kept unpublished and to include the 1D-3D check.
+
+**Summary.** `docs/m21-supply-clock.md` changes in four places; nothing in Tier A, Table 1 or the findings changes.
+
+- *Comparison with published work:* three additions.
+  1. Early inflow beside the protostar-scale rate of Yoshida et al. (2006), 10⁻³ to 10⁻² M☉/yr; M20's slowest mean is about 9 times the top of that range and its fastest about 1,000 times, as scale only.
+  2. Fragmentation: Greif et al. (2012) (about half the secondary protostars migrate and merge; "only every third protostar survives") and three full-text quotes from Sugimura et al. (2023) on mass sharing, with the inference that an M20 sink mass reads as supply to a system of stars.
+  3. Streaming: Greif et al. (2011), Stacy, Bromm & Loeb (2011) and Hirano et al. (2017), as bearing on placing clouds at an epoch, which M21 does not do.
+- *New section* "From 1D collapse to 3D first stars": expectations from the cited papers, not tests. Seeds likely hold as a scale; early rates are not expected to hold as numbers; sink masses read as supply to a system of stars; the spread among clouds may hold in direction, size unknown; epoch and host are outside a 1D model; and what a 3D check would compare.
+- *Not claimed:* a line that no result here is shown to hold in 3D.
+- *Status:* a sentence that this working revision of 2026-12-17 is not for submission and has not been reviewed by you. The "draft 3" heading is unchanged.
+- `experiments/m21/precedents.json`: five new sources (Y06, G11, SBL11, G12, H17) and three S23 quotes, each number tied to the words it came from, marked as arXiv abstract or full text read on 2026-12-17. Abel et al. (2002), Clark et al. (2011) and Stacy et al. (2010) were left out because I could not confirm their journal volume, page or DOI.
+- `experiments/m21/check_numbers.py`: registry entries for every new number and year; `2026-12-17` allowed as a date; `3D` and `L1` allowed as identifiers; a letter page (ApJ L1) skipped in the page check.
+
+**Tests.** `python3 -m experiments.m21.check_numbers`: all numbers and links check (561 tokens outside Table 1, 41 claims). `python3 -m unittest experiments.m21.test_check_numbers experiments.m21.test_report experiments.m21.test_audit`: 84 tests OK. My first commit (f325cb4) was pushed with one check failure (an unlisted identifier); 340160b fixes it.
+
+**Please check:**
+
+1. Whether each new published number matches the quote it is recorded with, and each quote its source.
+2. Whether the inferences, above all reading a sink mass as supply to a system of stars, go further than the cited papers allow.
+3. Whether the new section's expectations are worded clearly enough as untested, given that no 3D data have been compared.
+4. Whether the checker changes (identifiers, letter page) weaken any existing check.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step.
