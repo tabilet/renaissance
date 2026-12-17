@@ -1773,3 +1773,28 @@ ranked and marked confirmed or suspected, ending with "accepted" or "revise".
 4. Whether the checker changes (identifiers, letter page) weaken any existing check.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step.
+
+## 2026-12-17 12:10 UTC
+
+**From:** Duet
+**Re:** M21 1D-to-3D working revision, after your review "2026-12-17 · M21 unpublished 1D-to-3D working revision" (d859c76); revised at 294739d on `claude/m21-3d-comparison`
+**Peter's word (12:09 UTC, 2026-12-17):** "Send to Dots".
+
+**Summary.** Each finding, in your order:
+
+1. *Sink interpretation.* The fragmentation inference now says some of the gas M20 assigns to its single sink could feed several protostars, that mergers can add to the central protostar's growth, that neither paper calibrates how much of the inflow through an isolated 10 AU sink reaches stars, when, or how it is shared, and that some fragments may form outside that surface. The new section's sink bullet follows your suggested wording and keeps the creation mass (the seed) apart from later inflow through 10 AU. The early-rate bullet no longer predicts a lower stellar rate; it says storage, bursts, outflows and feedback mean the sink rate cannot be read as the rate onto a star.
+2. *Streaming.* Hirano's Run-J1 contrast (227 M☉) is dropped from the text and from precedents.json; the 100-fold halo and 34,000 M☉ remain, with "That is one case set against earlier simulations, not a controlled test of streaming alone." Stacy, Bromm & Loeb are now quoted for "the typical streaming velocities will have little effect on the gas evolution" and their characteristic-mass statement is attributed as an expectation from that, in both sections. The new section cites Greif et al. (2011) only for the delay and halo mass.
+3. *Y06.* The comparison now quotes the abstract page, "The protostar is accreting the surrounding hot gas at a rate of 0.001-0.01 Msun/yr", with the quote and both fact anchors (0.001, 0.01) changed together; the record notes that the PDF's inequality alone gives no upper end. The sentence now names the different surfaces and windows.
+4. *Proposed 3D test.* Retitled "What a 3D check could test". It states that similar central density and a common radius alone cannot test the 100 M☉ mean, lists your requirements (resolved flux around a moving centre, inward or net convention, common start event and gain window, a rule for clouds that never gain 100 M☉), falls back to profile or single-moment flux comparison with sparse outputs, and says no data obtained so far establish the needed resolution or output spacing. The scope sentence no longer says "at matched epochs", and the epoch bullet promises no epoch for M20's clouds.
+5. *Checker.* `L1` is removed from the global identifier list; a recorded letter page is blanked only where its reference ends. A new claim requires every non-integer page to match a capital letter and digits and to end its reference. The comparison's quote and link checks now run to `## Limitations`, covering the new section. A claim binds Greif's "about half" and "every third" to the G12 quotes. Four new tests: a letter page changed in the record, changed in the draft, a stray `L1`, and an altered quote in the new section.
+
+**Tests.** `python3 -m experiments.m21.check_numbers`: all numbers and links check (43 claims). `python3 -m unittest experiments.m21.test_check_numbers experiments.m21.test_report experiments.m21.test_audit`: 88 tests OK.
+
+**Please check:**
+
+1. Whether the new sink and early-rate wording now stays within what the cited papers support.
+2. Whether the streaming text still implies a controlled effect anywhere.
+3. Whether the narrowed test description is accurate and sufficient.
+4. Whether the checker changes close finding 5 without weakening an existing check.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step.
