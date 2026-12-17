@@ -1,19 +1,22 @@
-# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 8, for review)
+# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 9, for review)
 
-**Status (2026-12-17):** draft 8. Draft 7 (56abf34) went to Dots at 17:36 UTC (9361efb), with the
-count design note's draft 5 (0285f78) and the rule-S note's draft 3 (b8ac779). Dots answered
-"revise" with five findings (6e68a66, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 7 review").
-Peter (17:51 UTC): the 3D plan "still needs statistical calibration and data-reconstruction
-corrections"; (17:52 UTC) "Revise all three". This round the **count design note owns the shared
-definitions** (events and clocks S-E, mergers S-M, sites and births S-B, rates S-R, the aperture's
-frames and flags S-F, in its draft 6, dddcd25); this plan cites them by label and matches them.
-**Draft 8 answers all five findings** (§0): a reference pass that rebuilds every scored feature,
-history, flag and replay input on its own, checked with the reducer's outputs locked away; a fully
-specified mock generator with scenarios for each contrast, an evaluability floor and conditional
-interval targets; the hazard on the starting cohort; the weaker read-back mode named; and the larger
-reference pass priced. It keeps the split: the run tests cooling, retention and inflow prediction at
-sampled states, and claims no persistent collapse, seeds or births. Nothing is installed, built or
-run, and nothing goes to Dots, until Peter says so.
+**Status (2026-12-17):** draft 9. Draft 8 (3ccd674) went to Dots at 18:01 UTC (c1a2f69), with the
+count design note's draft 6 (6db0fb6) and the rule-S note's draft 4 (3b4d671). Dots answered
+"revise" with five findings (1dd3089, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 8 review").
+Peter (18:09 UTC) pasted the verdicts: the 3D statistical calibration "still contains a circular
+dependency" and censoring "must include hosts lost during follow-up"; then "Revise all three". The
+**count design note still owns the shared definitions** (events and clocks S-E, occupation S-O,
+mergers S-M, sites and births S-B, rates S-R, radiation S-U, the aperture's frames and flags S-F); this plan cites them
+by label and matches them, in the note's draft 7 (b0a0f35), which adds current occupation against event history
+(S-O), the roster A and subset C for losses (S-R1, S-R5) and radiation bands (S-U). **Draft 9 answers
+all five findings** (§0): effect coefficients chosen on pilot
+draws and frozen before any scored mock, with targets for each contrast's own increment and
+infeasible cells recorded; a genuine P1a null in scenario (d); mocks drawn from pre-exclusion
+families; P1b's opportunities reported and its calibration required separately; momentum fluxes and
+P2's inputs added to the isolated comparison, with P2 deferred if they fail; and the hosts lost
+during follow-up kept measurable. It keeps the split: the run tests cooling, retention and inflow
+prediction at sampled states, and claims no persistent collapse, seeds or births. Nothing is
+installed, built or run, and nothing goes to Dots, until Peter says so.
 
 ## The question
 
@@ -56,9 +59,9 @@ objects, SIGOs) is a separate stratum (§6.4); this box will probably not resolv
 - Cooling does not establish persistent gravitational collapse: the outcome is "cooled at a sampled
   dump"; persistence is not measured here (above).
 - The distribution of halo masses at collapse is not the probability of collapse at a given mass:
-  the run reports cooled-gas occupation over all eligible hosts and the hazard among those still at
-  risk, each with its own denominator, separately from any histogram of masses at first cooling
-  (§6.1).
+  the run reports current cooled-gas occupation, cumulative cooling history and the hazard among
+  hosts still at risk as separate quantities, each with its own denominator, separately from any
+  histogram of masses at first cooling (§6.1).
 
 **Out of scope, stated plainly.** This minimal run has **no star formation and no stellar
 feedback**: no star or sink particles, no radiation, no supernovae. Peter's example, stars that form
@@ -97,8 +100,8 @@ Whatever the statistic, a single number leaves real halo-to-halo variation unexp
 a source of uncertainty in halo-model counts. **Replacing the prescribed halo-mass threshold is
 the project's central aim** (Peter, 17:25 UTC; Dots' rule-S review, cc8afb7): to connect
 cosmological initial conditions through gas collapse to the first stars, and to test whether an
-effective threshold emerges. This run contributes only pieces of that test: cooled-gas occupation
-and hazard by host mass (§6.1), the initialization check V0, the collapse rule's E1 and E2 (V1),
+effective threshold emerges. This run contributes only pieces of that test: current cooled-gas
+occupation, cooling history and hazard by host mass (§6.1), the initialization check V0, the collapse rule's E1 and E2 (V1),
 and inflow prediction (P1). It says nothing about persistent collapse or protostellar growth.
 **Our model does not assume a threshold** (Peter,
 13:17 UTC): whether and when gas cools follows from inflow and cooling physics, so any effective
@@ -129,18 +132,18 @@ one main realization. No memory-bank file changes until he approves.
 
 Costs marked *estimate* are mine, not measurements on yixin.
 
-## 0. Dots' five findings on draft 7 and where draft 8 answers them
+## 0. Dots' five findings on draft 8 and where draft 9 answers them
 
-Earlier answers stand unless changed here (draft 6 findings: table in 56abf34, §0; draft 5
-findings: 143a289; draft 4 findings: cfe449f; draft 3 findings: 8dd7e30).
+Earlier answers stand unless changed here (draft 7 findings: table in 3ccd674, §0; draft 6
+findings: 56abf34; draft 5 findings: 143a289; draft 4 findings: cfe449f; draft 3 findings: 8dd7e30).
 
-| # | Finding (short) | Draft 8 response | Where |
+| # | Finding (short) | Draft 9 response | Where |
 |---|---|---|---|
-| 1 | Reference content: the reference list cannot rebuild H's R_200 binding proxy, R4 shapes and tides, P1b's R5 and offset, the host potential and work terms, incoming composition and energy, or E2's energy and contraction; an independent source for every scored feature, history, flag and replay input; keys compared both ways; a rebuild with the reducer's outputs disabled; full cohort or a sample; a waiver defers V1 but cannot establish P1 | The reference pass now recomputes **every** quantity that a score, history, uncertainty flag or replay uses, listed item by item, from the native fields with its own code. Records are matched on keys **in both directions**, so a host missing from either side fails. T2 shows a rebuild with the reducer's outputs **unreadable** to the rebuilding process. The check covers the **full cohort**, every host, unit and core. A waiver can defer V1 only; P1 cannot be scored unless T2's full-cadence check has passed | §2, §4, §6.6 |
-| 2 | Calibration and size: joint baseline and eligibility draws, a three-category outcome law, effect sizes per contrast, the small-sample family law; P1a true with P1b null, P1b features conditional on H and flux; which mocks are evaluable, and their fraction; an always-unscored pipeline must not pass; each interval against its own conditional target with the development fit and K fixed; both effect sizes and the unstable rule; budget the nested draws; fresh mocks after a method change; the 66 cutoff is a project choice | The generator is specified in full: whole T2 families resampled with their baseline features **and** eligibility together; a multinomial logit for positive, unknown and negative with a family random effect; effect sizes for P1a and P1b set to expected gains of 3 and 6 at K; a stated family law when T2 is small. Four scenarios, including **P1a true with P1b null**, P1b's features drawn given H and flux. Evaluable fraction reported per scenario, at least 80% required, with power reported. Each interval checked against its own target with that mock's fit and K held fixed. Nested draws costed. A changed method gets 1,000 fresh mocks. The 66-in-1,000 limit is labelled a project cutoff, stricter than the exact one-sided 1% rule (67); it screens these generators and does not prove exchangeability in the box | §4, §5.1 |
-| 3 | Merger and V0: the hazard numerator from the same starting cohort as its denominator; entrants separate; how a fully known starting cohort is established, or an empty cohort reported; internal radial fit and dispersion in the gas bulk frame even at first detection; the missing first centre velocity flagged separately for flux | Matched to the count design's **shared definitions** (dddcd25): the hazard counts first events among the **starting cohort** only (S-R1, S-R2), entrants kept apart, unknown ancestry reported and never at risk, an empty cohort reported as empty; merger rule S-M1 to S-M6; ledger S-R5; a volumetric site-event rate (S-R3). Internal motions in the gas bulk frame at every dump including first detection (S-F2); the missing first centre velocity flagged separately and supply starting at the first two-save interval (S-F3); six separate flags (S-F5). Labelled cores keep site IDs through mergers (S-B2); no births are recorded, since no stars form | §5.1, §6.1, §6.6 |
-| 4 | Safeguards: with read-back hashing only, the write-corruption test cannot pass as specified, so that is a weaker mode needing the decision; keep a verified successor before deleting the previous restart | The read-back-only mode is named as **weaker**: its write-corruption test is recorded as not passable, and the run proceeds in it only on Peter's decision. No restart file, in either segment, is deleted until a **verified successor** exists | §2, §4 |
-| 5 | Schedule and floor resolved; reprice the expanded reference pass; performance unmeasured | The forecast prices the expanded pass, self-energies included, by the same per-component rules as the reducer; disk tables updated. Performance stays unmeasured until T1 and T2 | §3, §4 |
+| 1 | Effect calibration is circular: coefficients set to give gain 3 or 6 at the same mock's fit and K; K can be 3; two successive +6 targets need +12; use independent pilot draws, record achieved gains and infeasibility, freeze before scored pairs; keep fresh target draws after fitting; targets for G₀, G_L and G_U separately; a fresh holdout that is too small | Coefficients are chosen on **pilot pairs** with their own seeds, on a frozen grid, against each contrast's **own increment** in expected G₀ (+3 and +6 per contrast, so about +12 over H in (c) at the larger size), and **frozen before any scored mock is drawn**. Each cell records the chosen coefficients, the achieved increment in G₀, G_L and G_U, and its **infeasible** fraction; an infeasible cell is reported and left out of power and coverage. Each scored mock's targets for G₀, G_L and G_U are computed **after its fit** from 2,000 fresh holdouts; a fresh holdout below 2K units is discarded and redrawn, the fraction recorded, and above 5% the mock counts as unstable | §5.1 |
+| 2 | Null and size: scenario (d) is no P1a null when the offset correlates with flux; freeze added-feature laws and family-effect dependence under each null; sample eligibility from pre-exclusion records; report P1b's opportunities and evaluability; an untested P1b shows no calibration; the draw budget is an estimate | The offset and R5 value are split into parts predicted by H and by flux and an **independent residual**; P1b's effect uses the residual only, and in (d) the flux-predicted part is zero, so given H the outcome is independent of flux: **P1a is a genuine null in (d)**, and its false claims are counted there as in (a). Added-feature family effects are drawn independently of the outcome's; the laws are frozen per scenario. Mocks resample **pre-exclusion families** and apply eligibility inside. P1b's tested count, evaluability, claims and coverage are reported; P1b's calibration needs at least 200 tested mocks in each of (b) and (c), otherwise P1b is descriptive. The budget, with pilot pairs, is about 1.5 × 10⁸ rerankings, an *estimate* until T2 times it | §4, §5.1 |
+| 3 | Reference pass: name the radial and tangential momentum fluxes; the isolated comparison omits P2's candidate lists, R4 and R5 patch scores, the Jeans control and union costs; add them or defer P2; keep P1 independent | Momentum fluxes are listed in the reference pass and the rebuild. P2's complete candidate lists, patch scores, Jeans control and union costs are recomputed by the reference pass and rebuilt in the isolated comparison; if they fail, **P2 is deferred**, and P1's check stands on its own inputs | §2, §4, §5.1 |
+| 4 | Shared definitions agree; carry S-M2's uncertain-date qualification into §6.1; keep the roster at interval start apart from the complete-link subset so losses stay measurable; S-F5 flags overlap; no E3, births or feedback measured | Matched to the count design's shared definitions for this round (b0a0f35). The **starting roster A** is fixed at each interval's start, the **complete-link subset C** carries the conditional hazard (S-R1, S-R2), and **hosts lost during follow-up** are losses with their reasons, the censoring fraction taken over A (S-R5); empty sets are unavailable, never zero (S-R8). S-M2's uncertain-time rule and S-M3's assignments are carried into §6.1. **Current occupation, cumulative ancestry and a recent window** are three separate fractions (S-O1 to S-O3). The cooled label is stated as E1's density and H₂ cuts at 400 K (S-E1). Core IDs are tracking IDs only, not E3 sites (S-B6). §7 states that no LW or lower-continuum light is included (S-U1). Overlapping S-F5 flags and the absence of E3, births and feedback are stated | §5.1, §6.1, §6.5, §6.6, §7 |
+| 5 | Weaker read-back mode, verified successor and costs resolved at design level; resource use and test size unmeasured | No change; both stay unmeasured until T1 and T2 | §3, §4 |
 
 ## 1. Physics and code
 
@@ -219,14 +222,17 @@ start is a **scheduled restart**, not a failure retry (§3).
      DM growth, local DM and gas density, shape and tides (the R4 inputs);
   3. *Fluxes and supply:* gas and DM Ṁ_in, Ṁ_out and Ṁ_net at every fixed radius, at R_200 and at
      the aperture surface, with v_s and its flags; the incoming gas's composition (T, every species
-     fraction) and energy fluxes (kinetic, enthalpy, potential), flux-weighted (§6.6 items 3 and 4);
+     fraction), its radial and tangential momentum fluxes relative to the surface, and its energy fluxes
+     (kinetic, enthalpy, potential), all weighted by the inward mass flux (§6.6 items 3 and 4);
   4. *Host potential and work:* Φ(r) at the fixed radii with item 2's reference, and the work terms
      (§6.6 item 2);
   5. *Apertures:* every aperture record quantity (§6.6 item 5);
   6. *Cores and events:* both masks and each tracer's mask state; E1 and labelled cores, member
      tracer IDs and core links; each core's gas-only energies, external term and contraction speed
      (E2's inputs); floor flags;
-  7. *P1b and P2:* the gas–DM offset and the R5 value; the §6.4 clumps;
+  7. *P1b and P2:* the gas–DM offset and the R5 value; the §6.4 clumps; and P2's inputs in full:
+     the complete R4 and R5 candidate lists, each patch's R4 and R5 scores, the spherical Jeans
+     control's candidates and scores, and the union's distinct candidates with their cost;
   8. *Tracers and units:* the tracer records and each tracer's unit at z = 22 and z = 18.
   It keeps these as the **reference record**, enough on its own to rebuild every outcome, feature,
   first transition, bracket, history and flag at full cadence, and to drive V1's replay. At every
@@ -431,14 +437,16 @@ their own cores, to z = 15. Its z = 30 transition dump is kept. It records:
   beforehand. Then, for the **full cohort** (every host, unit and core, coolers and noncoolers),
   every outcome, P1 feature (H, fluxes, offset and R5), first transition (E1, the cooled label, E2
   onset and loss), bracket, history, uncertainty flag, the cohort ledger and every replay input
-  (aperture states, supply, incoming composition and energy, potential and work terms) is rebuilt
+  (aperture states, supply, incoming composition, momentum and energy fluxes, potential and work
+  terms), and P2's candidate lists, patch scores, Jeans control and union costs, is rebuilt
   **from the compact files alone** and **from the reference records alone**, at full cadence, and
   compared. The reference rebuild runs as a separate user to which the reducer's output directory is
   **unreadable**, which shows that it needs nothing from the reducer. A transition, feature or key
   that one side has and the other lacks is a failure. To check the reference itself, one transient
   dump in ten is also kept native and the reference quantities are recomputed from it by separate yt
   scripts; that checks the reference at those dumps only. A failure is a gap, declared before
-  launch, and a failure in a P1 input leaves P1 unscorable;
+  launch. A failure in a P1 input leaves P1 unscorable. A failure in a P2 input marks **P2
+  deferred**, with no P2 claim, and does not touch P1, whose check stands on its own inputs;
 - **replay gate:** if the count design's rule is frozen, it is replayed (V1, both modes) from the
   compact files alone and from the reference records alone, at full cadence, and the two are
   compared. T2's check dumps are kept until this has passed. If the rule is not frozen by the main
@@ -488,7 +496,8 @@ summed:
   the hosts × their shell contents; its own self-energies by the mass-to-element rule below, at the
   most massive expected host and twice that; all × V. It runs beside Enzo, so it adds wall time only
   as stall, counted with the reducer's; its memory is counted with Enzo's and the reducer's.
-- **Mock study:** its measured time per mock on T2 (below), × the number of mocks, before launch.
+- **Mock study:** its measured times per scored mock and per pilot pair on T2 (below), × their
+  numbers, before launch.
 - **Reducer, per component:** FoF, tracer records and aperture records scale with particle and host
   count (× V); clump finding with the cells at levels ≥ 5 (× V); fluxes with the number of hosts × the
   cells and particles in their shells (× V); self-energy per host from a **mass-to-element rule**: a
@@ -547,8 +556,9 @@ own counts of dumps, chunks, verifications and reference passes.
   holdout, scored once under the amendment, frozen before any main-run file is opened.
 - **Masks, both saved separately at every dump:**
   - **E1 (M13's cold cuts; the count design's S-E1):** n_H ≥ 10² cm⁻³, T ≤ 500 K, x_H₂ ≥ 10⁻⁴.
-  - **Cooled label (the P1 outcome):** n_H ≥ 10² cm⁻³, T ≤ 400 K, x_H₂ ≥ 10⁻⁴, provisional, frozen
-    from T2. The 400 K cut is stricter than E1, so every labelled cell is in E1.
+  - **Cooled label (the P1 outcome; S-E1):** n_H ≥ 10² cm⁻³, T ≤ 400 K and x_H₂ ≥ 10⁻⁴: E1's density
+    and abundance cuts with a colder temperature cut. Every labelled cell is therefore in E1. It is a
+    separate endpoint with its own history.
   - Both use x_H₂ = n_H₂/n_H (§1; x_H₂ ≥ 10⁻⁴ is f_H₂ ≥ 2 × 10⁻⁴ in draft 4's terms), cuts inclusive,
     and only thermal and chemical state, never velocity. A crossing counts only if it is first seen
     in gas not floor-affected (§6.2).
@@ -577,8 +587,9 @@ own counts of dumps, chunks, verifications and reference passes.
   below. **P2's universe** is the patches of §6.4 and the R4 and R5 candidates, scored on their own
   with their own K, bounds and test. A halo-free patch is never in P1.
 - **P1 eligibility, one rule for every arm**, using only information at the decision date:
-  - not already cooled: no sampled dump up to the decision date shows the cooled label in the unit's
-    gas (such units are reported separately);
+  - not already cooled, by cumulative ancestry (S-O2): no sampled dump up to the decision date shows
+    the cooled label in the gas of the unit or any of its progenitors, whether or not that gas is
+    still cold (such units are reported separately);
   - not left-censored: the unit's binding proxy was below threshold at its first detection;
   - at least **3 sampled dumps** (provisional, frozen from T2) with valid fluxes before the earlier of
     its first sampled proxy crossing and the decision date;
@@ -604,7 +615,9 @@ own counts of dumps, chunks, verifications and reference passes.
   information only. Its top K is locked before any outcome is read. A unit whose outcome turns out
   unknown stays in the top K; its slot is not refilled.
 - **Censoring for timing.** A unit left-censored (above) or whose host is lost before its outcome is
-  censored for the "binding at first cooling" measure and reported as such.
+  censored for the "binding at first cooling" measure and reported as such. Units lost before their
+  outcome are counted over the decision-date universe, not dropped from it: the fraction lost is
+  reported beside the result, and a lost unit's outcome is unknown (§5.1 bounds).
 - **Primary contrasts, nested, at equal top-K budget:**
   - *Baseline H:* halo mass at the decision date; DM growth of the main progenitor from the reducer
     records over the 22 Myr before the decision date (20 grid steps; provisional, frozen from T2), or
@@ -664,65 +677,112 @@ own counts of dumps, chunks, verifications and reference passes.
 - **Mock study on T2, before launch.** It decides whether the test and the interval may be used.
   It screens for false claims and poor coverage under these generators; it does not prove that
   families are exchangeable in the real box.
-  - *Units and eligibility, drawn together:* each mock resamples whole T2 families with each unit's
-    baseline features H **and** its eligibility record (sample count, left-censoring, already
-    cooled, valid features) together, so eligibility keeps its dependence on H. Continuous features
-    get a frozen jitter (10% of each feature's T2 spread) so resamples are not exact copies.
-  - *Family law when T2 is small:* with fewer than 20 families in T2's P1 universe, family sizes are
+  - *Units and eligibility, drawn together, before exclusion:* each mock resamples whole
+    **pre-exclusion families** of T2: the units at the decision date **before** P1's eligibility is
+    applied, joined by merger links as in "Families and signatures". Each unit carries its baseline
+    features H **and** its eligibility record (sample count, left-censoring, already cooled, valid
+    features), resampled together, so eligibility keeps its dependence on H. The frozen eligibility
+    rule is then applied inside the mock, and P1's universe and its families are formed from what
+    passes, as on the holdout. (Families formed on P1's universe alone would hold only eligible units
+    and could not reproduce exclusion.) Continuous features get a frozen jitter (10% of each feature's
+    T2 spread) so resamples are not exact copies.
+  - *Family law when T2 is small:* with fewer than 20 pre-exclusion families in T2, family sizes are
     1 + Poisson(λ), λ the expected number of mergers per unit from first detection to z = 16 from the
     extended Press–Schechter merger rate over T2's mass range, frozen now; units within a family
-    draw H from T2's unit distribution with a shared family offset whose variance is T2's
-    between-family variance, or 0.25 of the total variance if T2 cannot estimate it. The study is
-    flagged.
+    draw H and the eligibility record together from T2's unit distribution with a shared family
+    offset whose variance is T2's between-family variance, or 0.25 of the total variance if T2 cannot
+    estimate it. The study is flagged.
   - *Outcomes:* a **multinomial logit** for positive, unknown and negative, linear in H, with a
-    family random effect, fitted on T2. If T2 has fewer than 5 unknowns, the unknown probability is
-    T2's unknown fraction, constant, and the logit is binary for the rest.
-  - *Added features:* fluxes drawn given H with a family random effect; P1b's offset and R5 drawn
-    given **H and the fluxes** with a family random effect, all fitted on T2.
-  - *Effect sizes, per contrast:* the coefficient on the flux score (P1a) or the offset and R5 score
-    (P1b) in the outcome logit, set by search on the generator so the **expected gain at the mock's
-    K is 3**, and separately **6**.
-  - *Scenarios:* (a) global null: neither adds; (b) **P1a true, P1b null**, at both effect sizes;
-    (c) both true, at both effect sizes; (d) P1a null, P1b true, at the larger size. 1,000 mocks
-    each, 6,000 in all, with independent seeds.
-  - *Each mock* is an independent pair: a development set the size of T2 and a holdout of T2's size
-    × 8. The whole frozen pipeline is rerun: weight fitting (or the fixed fallback), K selection,
-    eligibility and missingness, the decision rule, the permutation test, the fixed sequence and the
-    bootstrap.
-  - *Evaluability:* a mock is **evaluable** when the pipeline reaches a decision for P1a: it is not
-    unscored, "unevaluable", "too few families" or below the stop floor. The fraction evaluable is
-    reported per scenario and must be **at least 80%** in each, so a pipeline that is mostly unscored
-    fails calibration rather than passing it. Power (the fraction with a found gain) is reported for
-    scenarios (b) to (d).
-  - *False claims:* in (a), P1a found in at most **66 of 1,000** mocks, counted over all mocks; in
-    (b), P1b found in at most 66 of 1,000. The 66 is a **project cutoff**, stricter than the exact
-    one-sided 1% binomial rule at 5%, which would allow 67 (P(X ≥ 67) = 0.0106, P(X ≥ 68) = 0.0074).
-  - *Coverage, separately:* for each evaluable mock with a stable interval, whether the 90% interval
-    covers that mock's **conditional target**, the expected gain with its own development fit and K
-    held fixed, computed from 2,000 fresh holdouts drawn from the generator. Coverage must be 90% ± 3
-    points in each scenario and at each effect size. Unstable intervals are counted and reported, and
-    a scenario with more than 10% unstable fails.
-  - *Draws and cost:* per mock, 10,000 permutations per tested contrast, 2,000 bootstrap resamples
-    and 2,000 target holdouts; about 1.6 × 10⁴ rerankings, so about 10⁸ in all. At an estimated
-    10⁻⁴ s each for a few hundred units that is about 3 core-hours, *estimate*; T2 measures the time
-    per mock and the forecast carries it.
+    family random effect u_out, fitted on T2. If T2 has fewer than 5 unknowns, the unknown probability
+    is T2's unknown fraction, constant, and the logit is binary for the rest. The effect terms below
+    enter the positive-against-negative logit only.
+  - *Added features, frozen separately under each null:* fluxes F are drawn given H with their own
+    family random effect u_F; the offset and R5 value B are drawn as **B = B_H + B_F + B_⊥**, where
+    B_H is the part predicted by H, B_F the part predicted by F given H (both fitted on T2), and B_⊥
+    an independent residual with its own family random effect u_⊥. The effect term for P1b uses
+    **B_⊥ only**, so it carries no information that F carries. In every scenario u_F and u_⊥ are
+    drawn **independently of u_out**, so a family-level correlation cannot carry a signal through the
+    added features; any signal comes only through the effect terms. These laws, their
+    fitted coefficients and their family-effect variances are frozen in the blind amendment, one set
+    per scenario.
+  - *Scenarios:* (a) **global null:** no effect terms; (b) **P1a true, P1b null:** an effect on F
+    only; (c) **both true:** effects on F and on B_⊥; (d) **P1a null, P1b true:** an effect on B_⊥
+    only, and B_F set to zero, so given H the outcome is independent of F and **P1a is a genuine
+    null** there; no mediated signal reaches F. (b) and (c) at two effect sizes, (a) and (d) at one
+    (d at the larger size): 1,000 scored mocks each, 6,000 in all, with independent seeds.
+  - *Effect sizes, set by pilot draws and frozen before any scored mock:* the targets are set on
+    each contrast's **own increment** in the expected **known gain G₀**: for P1a, H plus F against
+    H; for P1b, H plus F plus B against H plus F. The smaller target is **+3** and the larger **+6**
+    per contrast, so in (c) at the larger size the total over H is about +12. For each scenario and
+    size, the coefficient is chosen on **pilot pairs** drawn with seeds kept apart from the scored
+    mocks: on a frozen grid of 12 coefficient values from 0 upward, 200 pilot pairs per value, each
+    run through the development fit and K selection, with its increment estimated from 500 fresh
+    holdouts at that pair's fit and K. The chosen coefficient is the smallest grid value whose mean
+    pilot increment reaches the target. In (c), P1a's coefficient is (b)'s at the same size and P1b's
+    is searched with it held. Recorded per cell: the chosen coefficients, the achieved mean and
+    spread of the increment in G₀, G_L and G_U, and the **infeasible fraction**, the pilot pairs whose
+    K cannot hold the target (the most the richer arm can gain, min(K, expected positives) minus the
+    comparison arm's expected hits, is below the target, as whenever K = 3 and the target is +6). A cell is **infeasible** if no grid
+    value reaches the target or more than 20% of its pilot pairs are infeasible; an infeasible cell is
+    reported, keeps its scored mocks for false claims and evaluability, and is left out of power and
+    coverage. The coefficients are frozen, and only then are the scored mocks drawn; nothing is
+    searched on a scored mock.
+  - *Each scored mock* is an independent pair: a development set the size of T2 and a holdout of
+    T2's size × 8, both drawn from pre-exclusion families. The whole frozen pipeline is rerun:
+    eligibility, weight fitting (or the fixed fallback), K selection, missingness, the decision rule,
+    the permutation test, the fixed sequence and the bootstrap.
+  - *Evaluability:* a mock is **evaluable for P1a** when the pipeline reaches a decision for P1a: it
+    is not unscored, "unevaluable", "too few families" or below the stop floor. The fraction evaluable
+    is reported per scenario and must be **at least 80%** in each, so a pipeline that is mostly
+    unscored fails calibration rather than passing it. Power (the fraction with a found gain) is
+    reported for each contrast that is true in a scenario.
+  - *P1b's opportunities, separately:* P1b is tested only after P1a is found, so per scenario the
+    study reports the number of mocks in which P1b was **tested**, and among those the fraction
+    evaluable for P1b, its claims and its coverage. P1b's calibration is **demonstrated** only if at
+    least 200 mocks tested P1b in each of (b) and (c), and then P1b's false-claim and coverage checks
+    run over the tested mocks. Otherwise P1b's calibration is "not demonstrated" and P1b is reported
+    descriptively on the main run, whatever P1a shows.
+  - *False claims:* P1a found in at most **66 of 1,000** mocks in each of (a) and (d), the two
+    scenarios where P1a is null, counted over all mocks, evaluable or not. P1b's false claims are
+    counted in (b), where it is null, over the mocks that tested it: at most c(n), with n the number
+    tested and c(n) one less than the smallest count whose one-sided tail under Binomial(n, 0.05) is
+    at most 1%. At n = 1,000 this gives 66: a **project cutoff**, one stricter than that 1% rule,
+    which allows 67 (P(X ≥ 67) = 0.0106, P(X ≥ 68) = 0.0074).
+  - *Coverage, separately for G₀, G_L and G_U:* for each evaluable mock with a stable interval,
+    whether each 90% interval covers **its own conditional target**: the expected G₀, G_L or G_U
+    (G_L and G_U under the generator's missingness), with that mock's development fit and K held
+    fixed, computed **after the fit** from 2,000 fresh holdouts drawn from the generator. A fresh
+    holdout whose P1 universe has fewer than 2K units is discarded and redrawn until 2,000 are
+    accepted, and the discarded fraction is recorded; the target is then conditional on a scorable
+    holdout, the same condition the scored analysis meets. A mock whose discarded fraction exceeds 5%
+    counts as unstable. Coverage must be 90% ± 3 points in each scenario and each feasible size, for
+    each of the three quantities. Unstable intervals are counted and reported, and a scenario with
+    more than 10% unstable fails.
+  - *Draws and cost, estimate:* per scored mock, 10,000 permutations for each contrast tested (one or
+    two), 2,000 bootstrap resamples and 2,000 target holdouts, so up to about 2.4 × 10⁴ rerankings,
+    about 1.4 × 10⁸ over 6,000 mocks; pilot pairs add 12 values × 200 pairs × 5 cells × 500 holdouts,
+    about 6 × 10⁶. At an estimated 10⁻⁴ s per reranking of a few hundred units that is about 4
+    core-hours, plus the fits, which are not yet timed. All of this is an *estimate* until T2 measures
+    the time per mock and per pilot pair; the forecast carries the measured figures.
   - *If the permutation test fails:* a **conditional generator** (null datasets drawn from the fitted
     clustered model for the added features given the baseline and the family) replaces it, and is
     checked on **1,000 fresh mocks per scenario** with new seeds, never the mocks that showed the
-    failure. If both fail, or the interval fails coverage, P1 is reported descriptively, with no gain
-    claim, and Peter is told before launch.
+    failure, with the pilot coefficients kept. If both fail, or the interval fails coverage, P1 is
+    reported descriptively, with no gain claim, and Peter is told before launch.
   - *Too few positives:* if T2 has fewer than 10 assessable positives, no generator is trusted: P1 is
     descriptive, reported to Peter before launch.
 - **Imprecision takes precedence:** if the interval for G₀ is wider than the number of positives,
   the result is "imprecise" whatever the test says.
 - **Secondary contrast P2.** Patch-level R5 against R4 at equal cost with identical density, shape,
   tide and halo information, union charged for its distinct candidates, plus a spherical Jeans
-  control as the M16 coverage baseline, in P2's own universe.
+  control as the M16 coverage baseline, in P2's own universe. P2 is claimed only if T2's isolated
+  comparison reproduced its candidate lists, patch scores, Jeans control and union costs (§4);
+  otherwise it is **deferred**. P1 does not depend on P2's check.
 - **Unscored closure** is always allowed: an epoch not reached, a failed check, or a failed coverage
   gate (§6.3) on T2 or on the holdout.
 - **In the blind amendment:** exact shell radii, thresholds, K, the binding-proxy threshold, φ_c, the
   minimum sample count, the growth span, the mass strata, the residualizing fits, the mock generator,
-  its jitter, family law and effect sizes, the reference-record tolerances, the write-time digest mechanism, the FoF
+  its jitter, family law, per-scenario feature laws and pilot-set coefficients, the reference-record tolerances, the write-time digest mechanism, the FoF
   completeness limit, the tree limit and opening angle, the compact-file tolerances and the
   combination form, each from T1, T2 or T2b.
 
@@ -792,35 +852,56 @@ At each kept dump, and at each transient dump through the reducer (§6.6):
    conventions; it shows neither material tracking nor a gas-fraction law. The stock ratio
    q = f_g/(1 − f_g) and its change are recorded alongside, so the comparator q/(Ω_b/Ω_c) for
    constant stock fraction can be checked too.
-5. **Occupation and hazard, with separate denominators.**
-   - *Occupation:* at each dump, the fraction of **all eligible hosts** in a mass bin whose gas shows
-     the cooled label (and, separately, E1), including hosts that cooled earlier, descendants of
-     cooled parents, and hosts that never cool. Reproduced also with Kulkarni et al.'s cold dense gas criteria (T < 0.5 T_vir,
-     n > 100 cm⁻³) for comparison.
+5. **Occupation, event history and hazard, with separate denominators.**
+   - *Three fractions, never standing in for one another (S-O1 to S-O3),* per endpoint (E1, the
+     cooled label, E2), at each dump, over **all eligible hosts** in a mass bin, coolers and
+     noncoolers alike, each with its own curve and crossing:
+     - *Current occupation (S-O1):* the host's gas meets the state's cuts at that dump, judged from
+       that dump alone. A host whose progenitor cooled and later lost its gas is not occupied now; a
+       descendant of a cooled parent counts only if its own gas meets the cuts (S-M1). For the
+       comparison with Kulkarni et al., their cold dense gas cuts (T < 0.5 T_vir, n > 100 cm⁻³) are
+       applied to the current dump in the same way.
+     - *Cumulative ancestry (S-O2):* the host or any progenitor has had the endpoint's first event.
+       This is event history, not occupation.
+     - *Recent window (S-O3):* that first event fell within a stated window before the dump (frozen
+       from T2: provisionally the last 10 grid steps, 11 Myr).
    - *Hazard, per endpoint,* for E1, the cooled label and E2 separately, as the count design's
-     **S-R1, S-R2 and S-M1 to S-M6** (Peter's merger rule, 17:25 UTC):
-     - *Starting cohort (S-R1):* for each interval, the hosts known to be at risk at its start and
-       observed at both ends. Hosts of unknown ancestry (first detected already above the mass floor,
-       with an unresolved parent, censored or lost) are reported, not counted at risk; a cohort may
-       be empty and is then reported as empty.
-     - *Hazard (S-R2):* first events **among that starting cohort only**, divided by its size.
-       Entrants during the interval count toward site counts and exposure, not toward that interval's
-       hazard.
+     **S-R1, S-R2, S-R5, S-R8 and S-M1 to S-M6** (Peter's merger rule, 17:25 UTC):
+     - *Starting roster A and complete-link subset C (S-R1):* for each interval, A is every host
+       known to be at risk at its start, **fixed before any follow-up in the interval is looked
+       at**. Hosts of unknown ancestry (first detected already above the mass floor, with an
+       unresolved parent, censored or lost) are reported, not placed in A. C is the members of A
+       whose follow-up to the interval's end is observed: an observed first event, an observed merger
+       or an observed link at the interval's end. Entrants during the interval are outside both.
+     - *Conditional hazard, over C (S-R2):* first events among C divided by the size of C, labelled
+       as conditional on complete follow-up. Entrants count toward site counts and exposure, not
+       toward that interval's hazard.
+     - *Losses and censoring, over A (S-R5):* a member of A outside C is a **loss**, recorded with its
+       reason (lost link, missed dump, failed centre, leaving the tracked region, fall below the mass
+       floor). The censoring fraction is the number of losses divided by the size of A. Competing
+       mergers are recorded separately and are not losses. The cohort ledger, per endpoint and
+       interval: the sizes of A and C, entrants, events, mergers (descendant used up, unknown or at
+       risk), and losses by reason (§6.6).
+     - *Empty sets (S-R8):* a quantity that divides by the size of A or C is reported as unavailable
+       when that set is empty, never as zero.
      - *Mergers (S-M1 to S-M4):* a parent with a known earlier event for the endpoint means the
-       descendant adds no new first event, though it can count toward occupation; the continuing main
-       progenitor (largest DM share), if at risk, is censored at the merger, with the merger reported
-       as a competing outcome. A known success outranks unknown ancestry; otherwise unknown stays
-       unknown and is never at risk. With all parents known at risk, at most one newly observed
-       event is counted, assigned to the continuing main.
+       descendant adds no new first event, though it can count toward current occupation, judged from
+       its own gas (S-O1); the continuing main progenitor (largest DM share), if at risk, is censored
+       at the merger, with the merger reported as a competing outcome. A known success outranks
+       unknown ancestry (S-M2); where its time is uncertain, it exhausts the endpoint for its
+       descendants from the latest time in its feasible set onward, and before that the possible
+       times are carried as assignments. Otherwise a descendant with a parent of unknown ancestry or
+       an unresolved first event has the summary status unknown and is never at risk (S-M3); within
+       each assignment, an unresolved parent has one feasible history and the descendant follows S-M1,
+       S-M2 or S-M4 under it, while a parent of unknown ancestry stays unknown in every assignment.
+       With all parents known at risk, at most one newly observed event is counted, assigned to the
+       continuing main (S-M4).
      - *Unresolved order (S-M5):* an event and a merger between the same two dumps are carried both
        ways, as assignments.
      - *Separate histories (S-M6):* a prior E1 does not use up E2, and each endpoint keeps its own
        record.
-     - *Cohort ledger (S-R5):* per endpoint, starting hosts, entrants, events, mergers (descendant
-       used up, unknown or at risk), losses and censoring (§6.6). Risk over complete links is
-       reported as conditional on follow-up. Losses are not censored candidates (S-R6).
      - h is reported per interval **with its duration Δt**, and as the **equivalent constant hazard
-       rate** −ln(1 − h)/Δt per Myr; no rate when h = 1 or the cohort is empty.
+       rate** −ln(1 − h)/Δt per Myr; no rate when h = 1 or C is empty.
    - *Volumetric site-event rate (S-R3):* first events per comoving volume per unit time, for each
      endpoint, with no risk denominator, so it stays defined when every eligible host succeeds.
    - The mass distribution at first sampled cooling is reported only beside these, as P(M | event).
@@ -885,8 +966,10 @@ reported as possibly numerical, and is in P2's universe, never P1's.
 - **Four kinds of missing information, kept apart** (as in the count design's §4):
   - *Left censoring:* a state already present at a host's first detection, or at z = 30, has no
     lower bracket.
-  - *Losses:* a host dropped by linking (no descendant holds a strict majority of its particles) or
-    leaving the tracked region; its record ends at the last dump seen, with the reason.
+  - *Losses:* a host dropped by linking (no descendant holds a strict majority of its particles), a
+    missed dump, a failed centre, leaving the tracked region or falling below the mass floor; its
+    record ends at the last dump seen, with the reason. A loss from an interval's starting roster A
+    counts in that interval's censoring fraction over A (S-R5, §6.1), never as a non-event.
   - *Possible missed events:* a state entered and left between two dumps has no bracket, and a missed
     or failed dump leaves the interval across it unknown; a bracket spanning such a gap is widened,
     never interpolated. T2b's miss rate, relative to its 0.275 Myr window, says how often this happens near n_H ≈ 10² cm⁻³.
@@ -924,7 +1007,7 @@ record keyed by dump time and cycle:
 | 4 | Incoming gas state and energy | At each surface, **weighted by the inward mass flux in the surface's frame**: T, x_H₂, x_e and the other Grackle species fractions; radial and tangential momentum flux relative to the surface; and kinetic (in the surface frame), thermal enthalpy and potential energy fluxes, the last with item 2's reference |
 | 5 | Aperture record and core state | **Aperture record, for every host from first detection and every decision unit at z = 22 and z = 18, at every dump, with or without E1** (the count design's §2.3 initial state): in the **aperture**, a sphere of fixed proper radius r_a = 20 pc (frozen) centred as the count design's **S-F1**: the gas centre of mass within r_a, iterated from the DM density peak until it moves less than 1% of r_a, at most 20 times, with the convergence flag and iteration count saved; a host that does not converge is flagged and treated as **unknown coverage** at that dump, and its DM-peak record is still saved. **Internal motions (S-F2):** the bulk velocity within r_a is removed once, and the homologous fit v_r = a r, the spin J and the residual dispersion are measured in that gas bulk frame, at every dump **including first detection**. **Boundary flux (S-F3):** measured relative to the moving centre, whose velocity is a backward difference of its proper position from the previous dump; at first detection there is none, so supply for the interval ending at the first save is unavailable and flagged, and measured supply starts with the first interval bounded by two saves. Recorded: gas mass, centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), the mass-weighted radial velocity ⟨v_r⟩ in the bulk frame (proper, with the Hubble term), the slope a of the mass-weighted fit v_r = a r, the gas angular momentum J, the gas inertia tensor about the centre, the residual kinetic energy K_res after removing the bulk, homologous and solid-body motion (through the inertia tensor), gas-only thermal, kinetic and self-gravitational energies, the external term (the gas's potential energy in the field of all other mass, item 2's reference), and the floor and finest-level flags; so the **S-F4** mapping (edge speed a r_a with (4/3)⟨v_r⟩ as a check, σ² = 2K_res/(3M), energy closure, and the infeasible flag when the model's radial plus rotational energy exceeds the measured kinetic energy) can be computed. The aperture's sphere is also a **flux surface** (item 3), around the same centre, so supply into it is measured at the same surface. The same record is repeated around the DM density peak as a sensitivity case, and the same quantities within each other fixed radius. This is the **pre-cooling state** for every host, including those that never cool. **Separate flags (S-F5):** present at the run's first save; left-censored for E1; left-censored for the cooled label; left-censored for E2; centre failed; no backward centre velocity. Presence at the first save and left censoring can overlap. **Core state, for every core:** Cores are all connected regions of E1-masked gas (yt clump finder within the E1 mask), so a host can have several. For each: an ID and lineage (item 7), gas mass, radius (mass-weighted and half-mass), centre and bulk velocity, n_H, T, x_H₂, x_e (mass-weighted and at the peak), whether it also carries the cooled label, gas-only thermal, kinetic and self-gravitational energies separately (softening as §6.1), the **external term** (the core gas's potential energy in the field of all other mass, with item 2's reference), contraction speed (mass-weighted radial velocity of core gas relative to the core centre, proper, with the Hubble term), the floor-affected flag, and a finest-level flag (any core cell at level 8). The same quantities are also recorded in a **common aperture**, a fixed proper radius (20 pc, the same radius as the host aperture) around the core's density peak, so the one-zone model's initial state can be rebuilt the same way for every core |
 | 6 | Event brackets | Built from the records, per core and per host, including hosts with none: brackets for E1, the cooled label, E2 onset and E2 loss, with each of the four kinds of missing information marked (§6.5). No E3 bracket |
-| 7 | Links through mergers and splits | Host links: progenitor IDs and each one's DM particle share from the previous dump, with the merger bracketed by the two dumps; for each endpoint, the merger brackets and whether each progenitor was used up, unknown or at risk, which feed the cohort ledger. Core links: a core inherits the ID of the previous core holding the most of its tracers; when one core splits, the largest share keeps the ID and the others get new IDs that record their parent; when cores merge, the merged core records every parent. **Site IDs (S-B2):** every labelled core is a site with its own ID, which it keeps through any merger of its host, so one descendant can hold several sites. No star or sink forms in this run, so seeds and individual births (S-E4, S-E5, S-B3 to S-B5) are not recorded |
+| 7 | Links through mergers and splits | Host links: progenitor IDs and each one's DM particle share from the previous dump, with the merger bracketed by the two dumps; for each endpoint, the merger brackets and whether each progenitor was used up, unknown or at risk, which feed the cohort ledger. Core links: a core inherits the ID of the previous core holding the most of its tracers; when one core splits, the largest share keeps the ID and the others get new IDs that record their parent; when cores merge, the merged core records every parent. **Core IDs are tracking IDs only (S-B6):** a labelled core's ID follows its gas between dumps; it does not establish an E3 site, which is defined in the reduced model only (S-E3), and it does not enter rule-S's birth calculation. No star or sink forms in this run, so seeds and individual births (S-E4, S-E5, S-B1 to S-B5) are not recorded |
 | 8 | Prediction-time split | Every record carries its dump time and cycle; features for the z = 22 and z = 18 decisions are built only from records at those dates or earlier (§5.1) |
 
 To rebuild outcomes after transient dumps are deleted, it also keeps:
@@ -938,8 +1021,10 @@ To rebuild outcomes after transient dumps are deleted, it also keeps:
   main progenitors and descendants can be recomputed;
 - **decision units:** the list of P1-eligible units at z = 22 and z = 18, with the reason for each
   exclusion;
-- **cohort ledger:** for each endpoint, §6.1's ledger, built from the reducer's records and again
-  from the reference record (§2).
+- **cohort ledger:** for each endpoint and interval, §6.1's ledger (S-R5): the starting roster A,
+  the complete-link subset C, entrants, events, mergers and losses by reason, with each host's ID in
+  A and its fate, so the censoring fraction over A can be recomputed; built from the reducer's
+  records and again from the reference record (§2).
 
 **V1, the collapse rule against the run, for E1 and E2 only.** Two modes, named separately: a
 **forecast**, which starts every unit, cooler or not, from its aperture record at first detection
@@ -982,7 +1067,10 @@ does not reduce the count model's rule to a halo-only law.
 - **A streaming effect:** one speed, no 0 σ control; pre-z_init streaming omitted, with no claimed
   direction for the error.
 - **Robustness:** one realization, one small box.
-- **Radiation, HD and metals.**
+- **Radiation, HD and metals:** no light in the LW band (11.2–13.6 eV) or in the continuum below
+  it (from the H⁻ photodetachment threshold near 0.76 eV to 11.2 eV) is included (S-U1), so the run
+  shows neither H₂ photodissociation nor H⁻ photodetachment. Where the count design or rule-S adds
+  such light, its bands, spectra and line transfer follow S-U1 to S-U4, not this run.
 - **Missed floor-affected mass in the main run:** T1's 1% limit describes its test fixture only.
 - **Structure smaller than level 8 resolves:** the floor stops resolution there, at densities of a few
   10² to about 10³ cm⁻³ depending on temperature; gas can be denser, unresolved.
@@ -1018,7 +1106,7 @@ line in `AGENTS.md`'s boundaries; Enzo (with the patch), Grackle, the IC generat
 
 ## 9. Decisions for Peter
 
-1. Send draft 8 to Dots, alongside the count design's draft 6 and the rule-S note's draft 4, once
+1. Send draft 9 to Dots, alongside the count design's draft 7 and the rule-S note's draft 5, once
    all three are ready?
 2. Decided (16:02 UTC, "Record them"): the run records the count model's items from z = 30; T2
    measures what the extra saves cost, and the combination test decides any fallback, which comes
