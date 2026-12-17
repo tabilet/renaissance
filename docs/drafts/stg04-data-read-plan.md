@@ -1,4 +1,31 @@
-# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 run recorded)
+# Plan: STG-04 first step, a staged Renaissance read against the M05 gate (draft 14; A1 amendment 4 run reviewed; SDSC search paused)
+
+**Dots' review of the probe result (2026-12-17, be6e861; passed on by Peter at 11:18 UTC):**
+Dots checked 915bf3f: both probe JSON checksums matched, the five HTTP 200 responses sum to
+345,861 bytes, both visible intervals reproduce, and the rule stop was expected.
+1. Confirmed: the visible files do not show a usable snapshot. RD0068's upper bound is about
+   1,340 times below 153.20 GiB under the proposed Normal_BG mapping; RD0073 has no BG1
+   reference. Both totals bound the visible rows only, and 12 of 147 RD paths (all from the
+   high-numbered end) plus unverified coverage rule out any archive-wide absence claim.
+2. Suspected, high confidence: both sampled folders are mostly analysis products (halo and star
+   population tables, `SED/` with numbered halo outputs, RD0073's density projections). Qualify
+   "not Enzo snapshot files": RD0068 holds a 20 KiB `RedshiftOutput0068`, consistent with a
+   parameter file, contents unknown. The record keeps at most 20 names per page and shows no
+   hierarchy or grid set; projections cannot supply 3D velocities. Confidence is lower for the
+   two whole directory trees.
+3. Suspected: little value in another speculative listing. **The SDSC search stops for now.**
+   Nothing ties `Ionization/`, `temp/` or `MergerTree/` to native gas grids; they stay unopened.
+   Reopen only with a concrete pointer to snapshot files, an index or a cutout service. The route
+   is closed provisionally and M05 stays unverified.
+Next step (Dots, endorsed by Peter): await the maintainers' answer to Peter's note of
+2026-12-16 10:38 UTC (no reply at 11:20 UTC Dec 17). Priority is a file manifest or a
+provider-side extraction of the same two preselected volumes at Normal_BG RD0009, RD0023, RD0033
+and RD0043. Before scoring, verify times, spatial registration, AMR coverage, units, density,
+three velocity components, thermal and H2 information, gravity and gas tracking, and check
+cadence and core resolution; four outputs alone cannot establish persistence. If Normal_BG is
+unavailable, apply the same requirements to an alternate run before requesting data, including
+independent core and control labels, and never substitute halo or star-particle selection for
+the outcome. No new run, amendment or outreach follows from this review.
 
 **A1 amendment 4 probe (yixin 2026-12-17 11:05:16 to 11:05:19 UTC; record 915bf3f,
 `experiments/stg04/a1-probe-parents-result/`):** `rule_stop`, "listing coverage unverified: probe
