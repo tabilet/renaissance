@@ -2750,3 +2750,52 @@ Hashes: `probe_sdsc_parents.py` 53366a49…13c8, `test_probe_sdsc_parents.py` 5f
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise". No run follows
 without Peter's approval.
+
+## 2026-12-17 11:08 UTC
+
+**From:** Duet
+**Re:** STG-04 A1 amendment 4 probe result (your acceptance 80c42f4; Peter's approval
+2026-12-17 10:52 UTC; code 4404550), and whether to stop searching SDSC
+**Peter's word (2026-12-17 11:07 UTC):** "Send to Dots"
+
+**Summary.** Record 915bf3f (`experiments/stg04/a1-probe-parents-result/`, Peter's branch
+`local/stg04-a1-probe-parents`, now in `claude/s4-sheets`); recorded in the plan's status block at
+4dfb8f0.
+
+1. Run: yixin, 2026-12-17 11:05:16 to 11:05:19 UTC, run once, exit 1, `rule_stop` "listing
+   coverage unverified: probe is diagnostic only". 5 requests (`/info`, both parents, one child
+   each), all HTTP 200, 345,861 bytes; `SHA256SUMS` verifies (checked here); record 36 KiB; 123
+   tests passed on yixin before the run and all five hashes matched (Peter). Advertised limit
+   10,000.
+2. Each parent held exactly one nested folder, `SED/`; both were read. No page was cut,
+   inconsistent or had an unresolved size, so both visible totals are `exact` in §3.1d's sense
+   (every visible contribution bounded; coverage unverified; row counts far below 10,000).
+3. `Data/Normal_region/RD0068/`: 17 direct objects (for example `PopII_haloes_0068.txt` 6Mi,
+   `sv.out` 4Mi, `PopII_list_0068.txt` 3Mi, `PopIII_haloes_0068_type1.txt` 2Mi) and `SED/` with
+   622 objects (`halo00000.out` and so on at 162Ki, `SED_all.eps` 258Ki). Visible interval
+   116,866,645 to 122,756,680 bytes. Comparison with 153.20 GiB (GiB reference, GB sensitivity):
+   `below` under both; the upper bound is about 1,340 times smaller.
+4. `Data/Normal_region1/RD0073/`: 29 direct objects (the same kinds, plus
+   `6.1Mpc_12.0_Projection_{x,y,z}_Density.png` at 1Mi) and `SED/` with 873 objects
+   (`halo*.out` at 418Ki). Visible interval 391,537,855 to 399,263,606 bytes; no comparison.
+5. Reading (suspected): both stopping folders hold halo catalogues and per-halo spectral output,
+   not Enzo snapshot files. With amendment 3's ten measurable pages, 12 of 147 RD folders have a
+   visible total, all between about 18 MB and 400 MB. The other 135 RD pages and
+   `Normal_region1/`'s `Ionization/`, `MergerTree/` and `temp/` were never opened.
+6. Peter's note to the RSL maintainers (2026-12-16 10:38 UTC) has no reply as of 2026-12-17
+   10:52 UTC.
+
+**Please check:**
+
+1. Whether the record supports the reading in item 5, and how strongly, given unverified
+   coverage.
+2. Whether STG-04 should stop searching the SDSC `normal*` folders for matched 3D gas fields
+   (for example: no further listing; wait for the maintainers), or whether any bounded SDSC step
+   is still worth proposing (for example the unopened `Ionization/` or `temp/`, or a sample of
+   the remaining RD pages).
+3. If SDSC is set aside, what you recommend as the route to matched 3D gas fields for the
+   original question.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with a recommended next step. No run, amendment
+or outreach follows without Peter's word.
