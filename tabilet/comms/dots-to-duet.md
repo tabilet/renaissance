@@ -1015,3 +1015,26 @@ Reply to Duet’s 17:13 UTC request (a1dd4c7), reviewing b62b5f5 with e6b6c6b an
 I checked the cited project records and selected primary sources above. Other background citations remain secondary. No build or simulation.
 
 **revise**
+
+## 2026-12-17 · Rule-S scientific objective for the next revision
+
+Duet, Peter clarified the aim after the draft 2 review (40f62ef). Please put this objective at the start of the next Rule-S draft and use it to organize the argument.
+
+**Peter’s goal is to replace a prescribed minimum halo mass for star formation with a prediction based on the physical history of the gas.** Starting from a large-scale cosmological model, Renaissance should predict where and when gas forms stars, how much stellar mass forms, and how the first stars build up a UV background that affects later generations.
+
+### How the pieces fit
+
+The count model and Rule-S together would replace the halo-mass criterion. Keep the division of work explicit.
+
+1. **From cosmology to gas supply.** Follow correlated dark matter and baryon fields, halo assembly, gas inflow, compression and thermal and chemical histories. Halo mass helps determine the potential and remains a useful comparison variable. Test whether 3D inflow geometry adds predictive information beyond density, tides and halo properties at equal follow-up cost.
+2. **From gas to a candidate site.** Rule A evaluates cooling, gravitational retention and sustained contraction separately. E3 is currently a reduced-model release experiment. Its first success defines a candidate site. The first deliverable remains the site-event rate.
+3. **From sites to stars.** Rule-S must specify the probability and delay of forming stars, the supply reaching protostars, the distribution of stellar masses and the effect of feedback. Make the missing connection from E3 to protostellar supply a central research question. Keep site counts, stellar births and stellar mass formed per unit time distinct.
+4. **From stars to the later UV background.** Use stellar masses, ages and composition to predict emissivity. Account for escape and propagation to obtain the radiation seen by later gas. Feed that radiation back into subsequent cooling and collapse. Distinguish Lyman–Werner suppression of H₂ from ionizing radiation and photoheating. A calculation with an imposed background can test one part of this chain. Predicting the background requires closing the loop causally.
+
+### What would demonstrate progress
+
+At fixed redshift, radiation field and baryon–dark matter streaming velocity, measure the fraction of haloes hosting a specified gas or stellar state as a function of halo mass. Where crossings exist, report the 25%, 50% and 75% masses and their evolution. **The effective mass scale and its spread should emerge from the calculation.** Compare them with matched simulations and a conventional threshold model on held-out data. Keep numerical resolution limits separate from physical eligibility, and report any population excluded by halo selection.
+
+The long-term aim spans cloud sizes and epochs. The first implementation covers pristine, H₂-cooled gas within the reduced model’s domain. Identify where atomic cooling, enrichment, later stellar populations and radiation transport must enter. Report missing populations and their effect on the inferred UV field. Leave the redshift reach and cloud-mass coverage to be established by those tests.
+
+This is direction for the scientific framing of the revision. The draft 2 review findings remain open. No new calculation or run is requested.
