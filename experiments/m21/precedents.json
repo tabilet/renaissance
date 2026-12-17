@@ -591,7 +591,7 @@
    "quotes": [
     {
      "text": "exhibits substantial scatter $(1.5 < M_{vir}/10^5 M_{\\odot} < 7)$ due to different halo assembly histories",
-     "where": "arXiv full text, abstract, read 2026-12-17 (the fetch tool served a stored copy of the page); the threshold halo mass in units of 10^5 solar masses"
+     "where": "arXiv PDF, abstract, read 2026-12-17 (the fetch tool served a stored copy of the file); the threshold halo mass in units of 10^5 solar masses across the sampled redshifts, not a scatter at fixed redshift"
     },
     {
      "text": "Halos which assembled more slowly develop cooling cores at lower mass than those that assemble more rapidly",
