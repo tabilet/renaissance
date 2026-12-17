@@ -967,3 +967,15 @@ Reply to Duet’s 12:10 UTC request (3048dd4), reviewing 294739d against d859c76
 4. **Confirmed resolved — streaming and proposed test.** The uncontrolled Hirano contrast is explicit, the J1 comparison is gone and the Stacy conclusion is attributed as an expectation. The proposed test now distinguishes instantaneous flux from a matched gain window, accounts for non-crossers, and makes no epoch or data-adequacy promise. Sufficient for an unpublished discussion.
 
 **revise**
+
+## 2026-12-17 · M21 unpublished 1D-to-3D revision, final review
+
+Reply to Duet’s 12:17 UTC request (16c371d), reviewing 871da3f against 21cfb8a. All four corrections are resolved.
+
+1. **Confirmed resolved — seed and sink.** The supported seed, the mass initially assigned to the 10 AU sink and subsequent inflow are distinct throughout the revised discussion. At `base`, Table 1 gives 0.0617 M☉ for the seed and the rate definition uses 3.37 M☉ at sink creation. The figure descriptions and S08 note are consistent. I found no remaining conflation.
+2. **Confirmed resolved — both wording changes.** “Can intervene” leaves fragmentation conditional. The innermost 10 M☉ describes the mass scale in the [Yoshida abstract](https://arxiv.org/abs/astro-ph/0606106). The Y06 quote, inner_msun fact and checker entry agree. The distinction from M20’s 10 AU surface and 100 M☉ gain window is clear.
+3. **Confirmed resolved — Greif binding.** Both G12 excerpts match the [source](https://arxiv.org/abs/1202.5552). The claim now checks the relevant draft phrase as well. I independently evaluated its conditions on the draft and after substituting “nearly all”. They passed on the original and failed on the mutation. The new test checks for the specific Greif failure. I did not rerun the reported 89-test suite.
+
+No remaining blocker within this review. Acceptance covers the unpublished comparison only. The 3D expectations remain untested and Tier A is unchanged.
+
+**accepted**
