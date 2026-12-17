@@ -1,21 +1,21 @@
-# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 9, for review)
+# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 10, for review)
 
-**Status (2026-12-17):** draft 9. Draft 8 (3ccd674) went to Dots at 18:01 UTC (c1a2f69), with the
-count design note's draft 6 (6db0fb6) and the rule-S note's draft 4 (3b4d671). Dots answered
-"revise" with five findings (1dd3089, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 8 review").
-Peter (18:09 UTC) pasted the verdicts: the 3D statistical calibration "still contains a circular
-dependency" and censoring "must include hosts lost during follow-up"; then "Revise all three". The
-**count design note still owns the shared definitions** (events and clocks S-E, occupation S-O,
-mergers S-M, sites and births S-B, rates S-R, radiation S-U, the aperture's frames and flags S-F); this plan cites them
-by label and matches them, in the note's draft 7 (b0a0f35), which adds current occupation against event history
-(S-O), the roster A and subset C for losses (S-R1, S-R5) and radiation bands (S-U). **Draft 9 answers
-all five findings** (§0): effect coefficients chosen on pilot
-draws and frozen before any scored mock, with targets for each contrast's own increment and
-infeasible cells recorded; a genuine P1a null in scenario (d); mocks drawn from pre-exclusion
-families; P1b's opportunities reported and its calibration required separately; momentum fluxes and
-P2's inputs added to the isolated comparison, with P2 deferred if they fail; and the hosts lost
-during follow-up kept measurable. It keeps the split: the run tests cooling, retention and inflow
-prediction at sampled states, and claims no persistent collapse, seeds or births. Nothing is
+**Status (2026-12-17):** draft 10. Draft 9 (c17f6a5) went to Dots at 19:22 UTC (d0c321b), with the
+count design note's draft 7 (e0f3414) and the rule-S note's draft 5 (2b56996). Dots **accepted** the
+design note and rule-S, which are now fixed references, and answered "revise" on this plan with two
+calibration fixes (c4eaa8b, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 9 review"). Peter
+(23:43 UTC) pasted the verdicts, "An off-by-one error in the statistical cutoff" and "An undefined
+fallback when pilot calibration cannot achieve its target", then "Start draft 10". The shared
+definitions (events and clocks S-E, occupation S-O, mergers S-M, sites and births S-B, rates S-R,
+radiation S-U, the aperture's frames and flags S-F) are the accepted design note's, unchanged since
+b0a0f35; this plan cites them by label and matches them. **Draft 10 answers both fixes and Dots'
+two clarifications** (§0): P1b's cutoff is c(n) = k − 2, giving 66 at 1,000 and 17 at 200, applied
+at each feasible size over the mocks that produced a p-value; a frozen fallback and explicit marks
+for pilot cells that miss their target or have no usable pilot, with (c) rechecked jointly and no
+total inferred from the targets; the size restriction on fresh target draws kept apart from the
+conditions for scoring a claim; B_⊥'s joint independence of F stated; and "lost before the outcome"
+made a case of unknown in the outcome rule. It keeps the split: the run tests cooling, retention and
+inflow prediction at sampled states, and claims no persistent collapse, seeds or births. Nothing is
 installed, built or run, and nothing goes to Dots, until Peter says so.
 
 ## The question
@@ -132,18 +132,19 @@ one main realization. No memory-bank file changes until he approves.
 
 Costs marked *estimate* are mine, not measurements on yixin.
 
-## 0. Dots' five findings on draft 8 and where draft 9 answers them
+## 0. Dots' findings on draft 9 and where draft 10 answers them
 
-Earlier answers stand unless changed here (draft 7 findings: table in 3ccd674, §0; draft 6
-findings: 56abf34; draft 5 findings: 143a289; draft 4 findings: cfe449f; draft 3 findings: 8dd7e30).
+Earlier answers stand unless changed here (draft 8 findings: table in c17f6a5, §0; draft 7
+findings: 3ccd674; draft 6 findings: 56abf34; draft 5 findings: 143a289; draft 4 findings:
+cfe449f; draft 3 findings: 8dd7e30). Dots confirmed findings 3 and 4 resolved; their two requests
+for clarity are answered here too.
 
-| # | Finding (short) | Draft 9 response | Where |
+| # | Finding (short) | Draft 10 response | Where |
 |---|---|---|---|
-| 1 | Effect calibration is circular: coefficients set to give gain 3 or 6 at the same mock's fit and K; K can be 3; two successive +6 targets need +12; use independent pilot draws, record achieved gains and infeasibility, freeze before scored pairs; keep fresh target draws after fitting; targets for G₀, G_L and G_U separately; a fresh holdout that is too small | Coefficients are chosen on **pilot pairs** with their own seeds, on a frozen grid, against each contrast's **own increment** in expected G₀ (+3 and +6 per contrast, so about +12 over H in (c) at the larger size), and **frozen before any scored mock is drawn**. Each cell records the chosen coefficients, the achieved increment in G₀, G_L and G_U, and its **infeasible** fraction; an infeasible cell is reported and left out of power and coverage. Each scored mock's targets for G₀, G_L and G_U are computed **after its fit** from 2,000 fresh holdouts; a fresh holdout below 2K units is discarded and redrawn, the fraction recorded, and above 5% the mock counts as unstable | §5.1 |
-| 2 | Null and size: scenario (d) is no P1a null when the offset correlates with flux; freeze added-feature laws and family-effect dependence under each null; sample eligibility from pre-exclusion records; report P1b's opportunities and evaluability; an untested P1b shows no calibration; the draw budget is an estimate | The offset and R5 value are split into parts predicted by H and by flux and an **independent residual**; P1b's effect uses the residual only, and in (d) the flux-predicted part is zero, so given H the outcome is independent of flux: **P1a is a genuine null in (d)**, and its false claims are counted there as in (a). Added-feature family effects are drawn independently of the outcome's; the laws are frozen per scenario. Mocks resample **pre-exclusion families** and apply eligibility inside. P1b's tested count, evaluability, claims and coverage are reported; P1b's calibration needs at least 200 tested mocks in each of (b) and (c), otherwise P1b is descriptive. The budget, with pilot pairs, is about 1.5 × 10⁸ rerankings, an *estimate* until T2 times it | §4, §5.1 |
-| 3 | Reference pass: name the radial and tangential momentum fluxes; the isolated comparison omits P2's candidate lists, R4 and R5 patch scores, the Jeans control and union costs; add them or defer P2; keep P1 independent | Momentum fluxes are listed in the reference pass and the rebuild. P2's complete candidate lists, patch scores, Jeans control and union costs are recomputed by the reference pass and rebuilt in the isolated comparison; if they fail, **P2 is deferred**, and P1's check stands on its own inputs | §2, §4, §5.1 |
-| 4 | Shared definitions agree; carry S-M2's uncertain-date qualification into §6.1; keep the roster at interval start apart from the complete-link subset so losses stay measurable; S-F5 flags overlap; no E3, births or feedback measured | Matched to the count design's shared definitions for this round (b0a0f35). The **starting roster A** is fixed at each interval's start, the **complete-link subset C** carries the conditional hazard (S-R1, S-R2), and **hosts lost during follow-up** are losses with their reasons, the censoring fraction taken over A (S-R5); empty sets are unavailable, never zero (S-R8). S-M2's uncertain-time rule and S-M3's assignments are carried into §6.1. **Current occupation, cumulative ancestry and a recent window** are three separate fractions (S-O1 to S-O3). The cooled label is stated as E1's density and H₂ cuts at 400 K (S-E1). Core IDs are tracking IDs only, not E3 sites (S-B6). §7 states that no LW or lower-continuum light is included (S-U1). Overlapping S-F5 flags and the absence of E3, births and feedback are stated | §5.1, §6.1, §6.5, §6.6, §7 |
-| 5 | Weaker read-back mode, verified successor and costs resolved at design level; resource use and test size unmeasured | No change; both stay unmeasured until T1 and T2 | §3, §4 |
+| 1 | P1b cutoff off by one: c(n) = k − 1 gives 67 at 1,000; use k − 2 for the stricter project rule (66 at 1,000, 17 at 200) or correct the example; apply the 200-tested rule and cutoff per feasible size, n counting tests that produce a p-value; report the numbers reaching the gate, tested and with stable intervals; too few opportunities leaves P1b descriptive | **c(n) = k − 2**, k the smallest integer with P(X ≥ k) ≤ 0.01 under Binomial(n, 0.05): 66 at n = 1,000 (k = 68), 17 at n = 200 (k = 19). The 200-tested rule and the cutoff apply **at each feasible size separately**, n counting mocks whose P1b test produced a p-value. Per scenario and size: mocks reaching the gate, tested, and with a stable P1b interval. Too few at any feasible size: P1b's calibration not demonstrated, P1b descriptive | §5.1 |
+| 2 | Pilot fallback undefined: no chosen coefficient when no grid value reaches the target, yet (c) uses (b)'s; freeze a fallback; define no feasible K or no usable pilot; mark such cells and dependent contrasts; recheck both increments and joint feasibility in (c); do not infer +12; separate the 2K restriction on fresh draws from other scoring conditions | A pilot pair is **usable** if a feasible K exists and its increment is estimated; a grid value is usable with at least 100 of 200. **Fallback, frozen:** the usable value with the greatest achieved mean, smallest on ties, marked **"target not reached"**, its power and coverage reported at the achieved size. **No usable value: uncalibrated**, no scored mocks. Dependent cells marked: (b) uncalibrated makes (c) so at that size; (d) uncalibrated leaves P1a's null check on (a) alone. (c) is rechecked on fresh pilots for **both** achieved increments and **joint feasibility**. The "+12" is gone; totals come from pilots. Fresh target draws are conditioned on **the 2K size restriction only**; the other scoring conditions decide only whether a claim is made | §5.1 |
+| 3 | Resolved; keep the joint independence of B_⊥ and F given H explicit, since B_F = 0 alone does not establish the null | Stated in the generator: B_⊥'s residual draws and family effect are independent of F's given H, and (d) cites it beside B_F = 0 | §5.1 |
+| 4 | Resolved; put "lost before outcome → unknown" in the outcome decision before "otherwise negative" | Added to the outcome rule, with S-R5's loss reasons | §5.1 |
 
 ## 1. Physics and code
 
@@ -609,6 +610,9 @@ own counts of dumps, chunks, verifications and reference passes.
   - otherwise **unknown** if some labelled core in that window is ambiguous, unassessable, or an
     "unresolved crossing" (§6.2), and draws at least one linked tracer from that unit, or, having no
     linked tracers, lies within that unit's descendant's R_200;
+  - otherwise **unknown** if the unit's host is **lost before the outcome**: its record ends before
+    the horizon, for any of S-R5's reasons (lost link, missed dump, failed centre, leaving the tracked
+    region, falling below the mass floor);
   - otherwise **negative**.
   z = 15 (A only) gives a secondary horizon by the same rule.
 - **Ranking and the locked top K.** Each arm ranks every unit in P1's universe from decision-date
@@ -699,34 +703,59 @@ own counts of dumps, chunks, verifications and reference passes.
   - *Added features, frozen separately under each null:* fluxes F are drawn given H with their own
     family random effect u_F; the offset and R5 value B are drawn as **B = B_H + B_F + B_⊥**, where
     B_H is the part predicted by H, B_F the part predicted by F given H (both fitted on T2), and B_⊥
-    an independent residual with its own family random effect u_⊥. The effect term for P1b uses
-    **B_⊥ only**, so it carries no information that F carries. In every scenario u_F and u_⊥ are
-    drawn **independently of u_out**, so a family-level correlation cannot carry a signal through the
-    added features; any signal comes only through the effect terms. These laws, their
+    an independent residual with its own family random effect u_⊥. **B_⊥ is independent of F given
+    H, jointly:** its unit-level residual draws and its family effect u_⊥ are drawn independently of
+    F's residual draws and of u_F. The effect term for P1b uses **B_⊥ only**, so it carries no
+    information that F carries. In every scenario u_F and u_⊥ are also drawn **independently of
+    u_out**, so a family-level correlation cannot carry a signal through the added features; any
+    signal comes only through the effect terms. These laws, their
     fitted coefficients and their family-effect variances are frozen in the blind amendment, one set
     per scenario.
   - *Scenarios:* (a) **global null:** no effect terms; (b) **P1a true, P1b null:** an effect on F
     only; (c) **both true:** effects on F and on B_⊥; (d) **P1a null, P1b true:** an effect on B_⊥
-    only, and B_F set to zero, so given H the outcome is independent of F and **P1a is a genuine
-    null** there; no mediated signal reaches F. (b) and (c) at two effect sizes, (a) and (d) at one
-    (d at the larger size): 1,000 scored mocks each, 6,000 in all, with independent seeds.
+    only, with B_F set to zero; together with the joint independence of B_⊥ and F given H above (both
+    the residual draws and the family effects), given H the outcome is independent of F, so **P1a is
+    a genuine null** there and no mediated signal reaches F. (b) and (c) at two effect sizes, (a) and
+    (d) at one (d at the larger size): 1,000 scored mocks per cell, at most 6,000 in all, with
+    independent seeds; an uncalibrated cell (below) draws none.
   - *Effect sizes, set by pilot draws and frozen before any scored mock:* the targets are set on
     each contrast's **own increment** in the expected **known gain G₀**: for P1a, H plus F against
-    H; for P1b, H plus F plus B against H plus F. The smaller target is **+3** and the larger **+6**
-    per contrast, so in (c) at the larger size the total over H is about +12. For each scenario and
-    size, the coefficient is chosen on **pilot pairs** drawn with seeds kept apart from the scored
-    mocks: on a frozen grid of 12 coefficient values from 0 upward, 200 pilot pairs per value, each
-    run through the development fit and K selection, with its increment estimated from 500 fresh
-    holdouts at that pair's fit and K. The chosen coefficient is the smallest grid value whose mean
-    pilot increment reaches the target. In (c), P1a's coefficient is (b)'s at the same size and P1b's
-    is searched with it held. Recorded per cell: the chosen coefficients, the achieved mean and
-    spread of the increment in G₀, G_L and G_U, and the **infeasible fraction**, the pilot pairs whose
-    K cannot hold the target (the most the richer arm can gain, min(K, expected positives) minus the
-    comparison arm's expected hits, is below the target, as whenever K = 3 and the target is +6). A cell is **infeasible** if no grid
-    value reaches the target or more than 20% of its pilot pairs are infeasible; an infeasible cell is
-    reported, keeps its scored mocks for false claims and evaluability, and is left out of power and
-    coverage. The coefficients are frozen, and only then are the scored mocks drawn; nothing is
-    searched on a scored mock.
+    H; for P1b, H plus F plus B against H plus F. The smaller target is **+3** and the larger **+6**,
+    per contrast. No total over H is inferred from the targets; it is recorded from the pilots.
+    - *Pilot pairs:* drawn with seeds kept apart from the scored mocks, on a frozen grid of 12
+      coefficient values from 0 upward, 200 pilot pairs per value, each run through the development
+      fit and K selection, with its increment estimated from 500 fresh holdouts at that pair's fit
+      and K. A pilot pair is **usable** if a feasible K exists by the K rule and its increment could
+      be estimated; a grid value is usable if at least 100 of its 200 pairs are. The increment is
+      averaged over usable pairs only, and every count is recorded.
+    - *Choice:* the chosen coefficient is the smallest usable grid value whose mean pilot increment
+      reaches the target; the cell is **calibrated**.
+    - *Fallback, frozen now:* if usable grid values exist but none reaches the target, the
+      coefficient is the usable grid value with the **greatest achieved mean increment**, the
+      smallest coefficient on ties. The cell is marked **"target not reached"**, with its achieved
+      increment; its scored mocks are drawn with that coefficient and count for false claims and
+      evaluability, and its power and coverage are reported as at the achieved size, not the
+      target.
+    - *No usable pilot:* if no grid value is usable (for example, no feasible K in most pilot pairs),
+      the cell is **uncalibrated**: no scored mocks are drawn for it, and it is reported as such.
+    - *Dependent cells, marked explicitly:* (c) takes P1a's coefficient from (b) at the same size and
+      searches P1b's with it held, so if (b) is uncalibrated at a size, (c) is too, and P1b has no
+      opportunities at that size. If (d) is uncalibrated, P1a's false-claim check rests on (a) alone
+      and is marked so. A "target not reached" (b) carries its mark into (c).
+    - *Rechecking (c) jointly:* at (c)'s chosen coefficients, a fresh set of 200 pilot pairs
+      records **both** achieved increments, since adding B can change P1a's gain, and the **joint
+      feasibility**, the fraction of pairs whose most possible gain over H at K, min(K, expected
+      positives) minus the baseline arm's expected hits, holds both targets together. (c) is marked
+      "target not reached" if either achieved increment falls short of its target.
+    - *Infeasible fraction:* per cell, the pilot pairs whose K cannot hold the target (the most the
+      richer arm can gain, min(K, expected positives) minus the comparison arm's expected hits, is
+      below it, as whenever K = 3 and the target is +6), or in (c) cannot hold both. A cell with more
+      than 20% of its usable pairs infeasible is marked **infeasible**: it keeps its scored mocks for
+      false claims and evaluability and is left out of power and coverage.
+    - *Recorded per cell:* the status (calibrated, target not reached, uncalibrated, infeasible), the
+      chosen coefficients, the usable count, and the achieved mean and spread of the increment in
+      G₀, G_L and G_U. The coefficients are frozen, and only then are the scored mocks drawn; nothing
+      is searched on a scored mock.
   - *Each scored mock* is an independent pair: a development set the size of T2 and a holdout of
     T2's size × 8, both drawn from pre-exclusion families. The whole frozen pipeline is rerun:
     eligibility, weight fitting (or the fixed fallback), K selection, missingness, the decision rule,
@@ -736,25 +765,32 @@ own counts of dumps, chunks, verifications and reference passes.
     is reported per scenario and must be **at least 80%** in each, so a pipeline that is mostly
     unscored fails calibration rather than passing it. Power (the fraction with a found gain) is
     reported for each contrast that is true in a scenario.
-  - *P1b's opportunities, separately:* P1b is tested only after P1a is found, so per scenario the
-    study reports the number of mocks in which P1b was **tested**, and among those the fraction
-    evaluable for P1b, its claims and its coverage. P1b's calibration is **demonstrated** only if at
-    least 200 mocks tested P1b in each of (b) and (c), and then P1b's false-claim and coverage checks
-    run over the tested mocks. Otherwise P1b's calibration is "not demonstrated" and P1b is reported
-    descriptively on the main run, whatever P1a shows.
+  - *P1b's opportunities, separately per feasible size:* P1b is tested only after P1a is found, so
+    for each scenario and each feasible size the study reports three counts: the mocks **reaching
+    the gate** (P1a found), the mocks **tested** (P1b's permutation test produced a p-value), and
+    the mocks with a **stable** P1b interval. n is the number tested. P1b's calibration is
+    **demonstrated** only if n is at least 200 at every feasible size of (b) and (c), and its
+    false-claim check (in (b)) and coverage check (over the tested mocks with stable intervals, in
+    (b) and (c)) pass at each size separately. With fewer opportunities at any feasible size,
+    P1b's calibration is "not demonstrated" and P1b is reported descriptively on the main run,
+    whatever P1a shows.
   - *False claims:* P1a found in at most **66 of 1,000** mocks in each of (a) and (d), the two
     scenarios where P1a is null, counted over all mocks, evaluable or not. P1b's false claims are
-    counted in (b), where it is null, over the mocks that tested it: at most c(n), with n the number
-    tested and c(n) one less than the smallest count whose one-sided tail under Binomial(n, 0.05) is
-    at most 1%. At n = 1,000 this gives 66: a **project cutoff**, one stricter than that 1% rule,
-    which allows 67 (P(X ≥ 67) = 0.0106, P(X ≥ 68) = 0.0074).
+    counted in (b), where it is null, separately at each feasible size, over the n mocks that tested
+    it: at most **c(n) = k − 2**, where k is the smallest integer with P(X ≥ k) ≤ 0.01 for X
+    distributed as Binomial(n, 0.05). This is a **project cutoff**, one count stricter than that 1%
+    rule. At n = 1,000, k = 68 (P(X ≥ 67) = 0.0106, P(X ≥ 68) = 0.0074), so c = 66, the same limit as
+    P1a's; at n = 200, k = 19, so c = 17.
   - *Coverage, separately for G₀, G_L and G_U:* for each evaluable mock with a stable interval,
     whether each 90% interval covers **its own conditional target**: the expected G₀, G_L or G_U
     (G_L and G_U under the generator's missingness), with that mock's development fit and K held
-    fixed, computed **after the fit** from 2,000 fresh holdouts drawn from the generator. A fresh
-    holdout whose P1 universe has fewer than 2K units is discarded and redrawn until 2,000 are
-    accepted, and the discarded fraction is recorded; the target is then conditional on a scorable
-    holdout, the same condition the scored analysis meets. A mock whose discarded fraction exceeds 5%
+    fixed, computed **after the fit** from 2,000 fresh holdouts drawn from the generator. The fresh draws
+    are conditioned on **the size restriction only**: a fresh holdout whose P1 universe has fewer
+    than 2K units at that mock's K is discarded and redrawn until 2,000 are accepted, and the
+    discarded fraction is recorded. No other condition for scoring a claim (the stop floor, "too few
+    families", an unevaluable permutation, the decision rule) is applied to fresh draws, so each
+    target is the expected value given a holdout of at least 2K units; those other conditions decide
+    only whether the scored mock's own claim is made. A mock whose discarded fraction exceeds 5%
     counts as unstable. Coverage must be 90% ± 3 points in each scenario and each feasible size, for
     each of the three quantities. Unstable intervals are counted and reported, and a scenario with
     more than 10% unstable fails.
@@ -782,7 +818,8 @@ own counts of dumps, chunks, verifications and reference passes.
   gate (§6.3) on T2 or on the holdout.
 - **In the blind amendment:** exact shell radii, thresholds, K, the binding-proxy threshold, φ_c, the
   minimum sample count, the growth span, the mass strata, the residualizing fits, the mock generator,
-  its jitter, family law, per-scenario feature laws and pilot-set coefficients, the reference-record tolerances, the write-time digest mechanism, the FoF
+  its jitter, family law, per-scenario feature laws, pilot-set coefficients and each pilot cell's
+  status, the reference-record tolerances, the write-time digest mechanism, the FoF
   completeness limit, the tree limit and opening angle, the compact-file tolerances and the
   combination form, each from T1, T2 or T2b.
 
@@ -1106,8 +1143,8 @@ line in `AGENTS.md`'s boundaries; Enzo (with the patch), Grackle, the IC generat
 
 ## 9. Decisions for Peter
 
-1. Send draft 9 to Dots, alongside the count design's draft 7 and the rule-S note's draft 5, once
-   all three are ready?
+1. Send draft 10 to Dots? The count design's draft 7 and the rule-S note's draft 5 are accepted
+   and stay as they are.
 2. Decided (16:02 UTC, "Record them"): the run records the count model's items from z = 30; T2
    measures what the extra saves cost, and the combination test decides any fallback, which comes
    back to Peter before launch.
