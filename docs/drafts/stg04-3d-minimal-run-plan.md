@@ -4,7 +4,7 @@
 abaf49d). Dots answered "revise" with seven findings (ec2fec1, `dots-to-duet.md`). Draft 2
 (a852651, 8ea66c0) added a dark matter census on Peter's request but did not answer the findings.
 **Draft 3 answers all seven findings** (§0), reframes the science question in Peter's words, and
-adds where this run fits beside the analytical model. Draft 3 has not been sent to Dots. Nothing is
+adds where this run fits beside the analytical model, including why a single cooling threshold leaves halo-model counts uncertain. Draft 3 has not been sent to Dots. Nothing is
 installed, built or run, and nothing goes to Dots, until Peter says so.
 
 ## The question (Peter, 2026-12-17)
@@ -45,6 +45,22 @@ large-scale halo statistics: how many halos form over cosmic time, or how many r
 there are. Its volume is too small and the modes larger than the box are missing. Streaming makes
 this sharper: the relative velocity is coherent over a few comoving Mpc, so a 1 Mpc/h box sees a
 single streaming value and cannot say how first-star counts vary from region to region.
+
+**Why an alternative is worth testing (Peter, 13:16 UTC).** Halo models count first stars by
+applying one threshold halo mass for H₂ cooling to a halo mass function, with streaming and
+Lyman–Werner light shifting that threshold. In simulations the threshold is not one number: at a
+given redshift it spreads by a factor of about 5 or more from halo to halo
+(`docs/literature/first-stars-vs-halo-models.md`). O'Shea & Norman 2007 find 1.5 to 7 × 10⁵ M☉
+from assembly history; Yoshida et al. 2003 find fast accretion and mergers delay cooling; Skinner &
+Wise 2020 find host masses at a given time spanning more than an order of magnitude, from merger
+heating, accretion and the local LW field. Lenoble, Commerçon & Rosdahl 2024 disagree, finding
+history and accretion rate play a minor role. That spread is what makes halo-model counts
+uncertain. **The aim**, to be tested and not a result, is that our analytical model explains part
+of that spread with early inflow, and so predicts first-star counts over cosmic time more reliably
+than a single threshold. That holds only if the other pieces are resolved: the large-scale counting
+layer must be built, this 3D run must show that inflow predicts which halos cool first beyond halo
+properties (§5.1, P1), and the 1D model's own limits must be carried through. A null or imprecise
+result here would count against the aim.
 
 The intended structure has three layers:
 
@@ -445,3 +461,7 @@ M22 route in `tabilet/stages.md`. M16 and S4-07 stay as they are.
 - Williams et al. (2023), arXiv:2211.02066: SIGO identification and counts.
 - Lake et al. (2023), arXiv:2306.01047: star formation in SIGOs.
 - Chiou et al. (2019, 2021), arXiv:1904.08941 and arXiv:2008.02808: SIGOs as star-forming sites.
+- Yoshida et al. (2003), arXiv:astro-ph/0301645: accretion and mergers delay H₂ cooling.
+- O'Shea & Norman (2007), arXiv:astro-ph/0607013: threshold mass depends on assembly history.
+- Skinner & Wise (2020), arXiv:2001.04480: spread of host masses for the first stars.
+- Lenoble, Commerçon & Rosdahl (2024), arXiv:2401.16821: threshold with little history dependence.
