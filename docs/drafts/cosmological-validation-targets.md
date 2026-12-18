@@ -40,7 +40,7 @@
    - **ST2a:** split into a gas-node endpoint and the stars assigned to it. The gas-node counts are eligible; the star counts and the masses derived from flux encode a prescription.
    - **HP1 and HP2:** their published summaries alone cannot isolate aperture flux.
 4. **Alignment with the other notes (§§2.4–2.5, 7).**
-   - **Arm columns:** the measured columns each arm replaces, and the gross or net flux and conservation convention, are stated.
+   - **Arm columns:** the measured columns each arm replaces, and the flux and conservation convention, are stated. After alignment with Rule-S general draft 6 and population draft 4, the convention is inward only: the arms take measured inward flux, outward flow is modelled, and an all-measured version gets no credit.
    - **Stage 2:** the warning about fixed histories now covers M-S1f.
    - **The baseline:** its definition now includes conditioning on survival through the ancestry, as our forecast rule, together with the floor min(scattered threshold, atomic-cooling threshold).
    - **References:** updated to Rule-S general draft 5 and population draft 3.
@@ -238,10 +238,16 @@ Rule-S itself is still scored on every T target; the exclusions apply only to th
 **Models.** These are Rule-S general draft 3 §5.6's H, S0 and S1, plus one arm that separates inflow from what travels with it:
 - **M-H:** baseline 2 as above, its threshold frozen and not refitted.
 - **M-S0:** Rule-S on the gas history that the halo history implies (route A, K6), without measured inflow, spin, dispersion or anisotropy.
-- **M-S1f:** M-S0 with one measured column, the mass flux through the moving aperture surface (S-F3); spin, dispersion, anisotropy, thermal state and chemistry stay at M-S0's values. This arm isolates flux.
-- **M-S1:** M-S0 with three measured columns, as Rule-S general draft 5 restricts it: the flux, the spin J and the residual dispersion (S-F2, S-F3). The rest of the supply table stays modelled. Population draft 3 currently replaces the whole supply table, and the two notes need to align on these columns.
+- **M-S1f:** M-S0 with one measured column, the gross inward mass flux through the moving aperture surface (S-F3). Outward flow stays modelled, and so do spin, dispersion, anisotropy, thermal state and chemistry. This arm isolates the supply.
+- **M-S1:** M-S1f plus measured spin J and residual dispersion (S-F2), as Rule-S general draft 6 (a6f8634) and population draft 4 (5c71c96) define it. Outward flow and the rest of the supply table stay modelled.
+- **All-measured version:** every column measured, outward flow included. It is reported separately as a diagnostic and gets no credit.
 
-**Flux convention, frozen before scoring.** The primary column is net flux, inward minus outward, through the surface moving with the centre (S-F3). Gross inward and gross outward fluxes are recorded separately, and the gross inward column is run as a labelled sensitivity. The ledger then debits delivered mass from the gas available inside the aperture, carries outflow separately, and flags any interval where the cumulative delivered mass exceeds the gas available, or the energy budget does not close within its stated tolerance.
+**Flux convention, frozen before scoring: inward only, as in the other two notes.**
+- **What is measured:** gross inward and gross outward fluxes are both recorded through the surface moving with the centre (S-F3).
+- **What the arms use:** M-S1f and M-S1 take the inward flux only. Outward flow is computed by the model.
+- **Why:** outward flow is part of the gas's response, through pressure, heating and, after onset, feedback, which Rule-S and the ledger are meant to predict. Swapping in measured net flux would import the simulation's own response and could carry information about the outcome. The inward supply is the forcing the arms are compared on.
+- **Net flux:** a measured net flux appears only in the all-measured version, with no credit.
+- **Conservation:** the ledger adds measured inward mass, removes modelled outflow and delivery to stars, and flags any interval where modelled outflow or delivery exceeds the gas available. It also flags any interval where the modelled aperture mass departs from the measured one by more than a stated tolerance; that check is reported, never used to tune.
 
 A gain of M-S1 over M-S0 with no gain of M-S1f is credited to the bundle, not to inflow. No model is refitted on test data. Rule-S's fitted parts stay as §2.1 sets them: K1 on ST1, and K10 on CL2a and the development histories. No arm is credited on a target used to choose its construction (§1 rule 9).
 
