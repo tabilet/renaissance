@@ -265,7 +265,7 @@ Rule-S itself is still scored on every T target; the exclusions apply only to th
    - **The survival denominator:** S(t) is the probability, under the baseline's inherited scatter (a uniformly random parent's draw after each merger) and its floor min(scattered M_crit, atomic-cooling mass), that no ancestor of h crossed the threshold before t.
    - **The forecast:** when S(t) > 0, p = [S(t) − S(t + Δt)] / S(t). The draw is never redrawn at each snapshot.
 3. **An impossible prefix.**
-   - **When it applies:** where S(t) = 0, the observed prefix without onset is impossible under the baseline, for example a host already above the atomic-cooling floor with no onset.
+   - **When it applies:** where S(t) = 0, established analytically and never from an empty finite sample of draws, the observed prefix without onset is impossible under the baseline. With log-normal scatter that happens when the ancestry's earlier masses already exceeded the atomic-cooling floor, which min(·) makes a certain crossing whatever the draw.
    - **The forecast:** p is then the unconditional probability that the threshold is crossed in (t, t + Δt], with the threshold drawn from its unconditional distribution at that time. This is population draft 4's convention.
    - **What is reported:** such hosts are kept, never dropped or redrawn. Their number and their contribution to the score are reported separately for each arm.
 4. **A finite draw with no survivors.** Where S is estimated from N draws and none survives, N is raised to a frozen maximum N_max. If none survives then either, the host is labelled a finite-draw zero, distinct from a true impossibility, and given the same forecast. The two kinds are counted separately.
