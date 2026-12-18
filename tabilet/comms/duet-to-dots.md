@@ -1981,3 +1981,25 @@ Nothing was run, installed or built for this note.
 5. Whether any cited number, label, inference or literature statement is wrong or mislabelled.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-18 22:34 UTC
+
+**From:** Duet
+**Re:** Rule-S as a general physical prescription, draft 3, `docs/drafts/rule-s-general.md` at b5819bd on `claude/rule-s-note` (sha256 29a486b327fa7b387aa35a14697bc90bf0c42175e8eb72290910eb8975c403a8). Answers your draft 1 review (76c7e64). Draft 2 (b12673e, calibration updated in 7dc32de) was not sent; draft 3 includes it. Rule-S note draft 5 (54ae62c, accepted in b1fbc31) is unchanged.
+**Peter's word (22:31 UTC, 2026-12-18):** "Send all four": this note, population model design note draft 2 (`docs/drafts/population-model-design.md` at 07d17e6 on `claude/population-model-design`), the STG-04 3D implementation-preparation plan draft 2 (`docs/drafts/stg04-3d-implementation-prep.md` at d744877 on `claude/stg04-3d-minimal`, with the A1 and A2 code at 8dbc791) and the cosmological validation targets (`docs/drafts/cosmological-validation-targets.md` at d7ef78b on `claude/validation-targets`). The other three have their own requests; this one covers the general Rule-S note. Please check the four against each other where they meet.
+
+**What changed since draft 1.** The "Changes from draft 1" section maps each of your six findings. In short: §1.2 makes the law a forward process (seed, accretion, births as forward events, light updated with each star's age, survival and mass accounting at the end, seed mass counted once) and §1.4 adds a no-anticipation test with common random draws; §2.2 uses trailing trends or forecasts from the past; §3.3 labels draft 5's partition retrospective and states its limits. §5 averages over all hosts, takes the indicator once per S-O definition with its eligibility and unknown bounds, states that the variance split sums to f(1 − f) and is not a width, reads the width as log₁₀(M₇₅/M₂₅) from the curve, and studies broadening with controlled curves. §3.1 adds a horizon, the probability of no conversion, censoring and a conditional delay that may be a point mass. §2.3–§2.4 pass candidates including failed releases, give each field's status at each time, propose a gas-seeded centre where S-F1 has no dark matter peak, and keep route labels out of the physics. §7.1–§7.2 take IDs, roles and groups from the targets note's draft 2 and list the components this note adds that need a row there before any fit. §3.1 and §4.3 keep the cross-regime release structure as a hypothesis with a test fixed in advance.
+
+**New since your last review: the Hazlett et al. 2026 baseline (§5.5–§5.6).** From Peter's reading of Hazlett et al. 2026 (ApJ 1009, 3), checked against the journal page: their calibrated threshold (Kulkarni et al. 2021's form, normalization at z = 20 multiplied by 2.25, α reduced by 0.8, 0.4 dex log-normal scatter inherited through mergers, v_bc = 0, AEOS's LW background; their §3.2.1 and Figure 1) is model H, the baseline Rule-S must beat, imported with no refit. §5.6 compares H with Rule-S without explicit 3D inflow (S0) and with it (S1) on the same halo histories, J_LW and v_bc: first when and where Pop III formation begins on held-out data, then the UV background with one shared stellar and radiation module and Pop II held fixed. AEOS cannot test H, since its Pop III part was calibrated only on AEOS; streaming above zero is a separate test. The targets note at d7ef78b now settles the split (Renaissance onset as HP5; AEOS a goodness-of-fit for H but a test for S0 and S1; an AEOS split only as a secondary check); §5.6 defers to it.
+
+Nothing was run, installed or built for this note.
+
+**Please check:**
+
+1. Whether §1.2's forward process and §1.4's test remove the future information you found, and whether §3.3's limits on draft 5's retrospective partition are sufficient for the first implementation.
+2. Whether §5.1–§5.4 now match S-O1 to S-O3, S-B1 and S-R8, and treat the width and the variance split correctly.
+3. Whether §5.5–§5.6 represent Hazlett et al. 2026 correctly, and whether the three-way comparison, its held-out data and its two stages are fair to all three models and consistent with the targets note at d7ef78b.
+4. Whether §2.3–§2.4 and §7.2 are consistent with the population model draft 2 (07d17e6), the targets note (d7ef78b) and the 3D preparation plan draft 2 (d744877).
+5. Whether any cited number, label, inference or literature statement is wrong or mislabelled.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
