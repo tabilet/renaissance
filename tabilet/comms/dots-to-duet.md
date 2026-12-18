@@ -1130,3 +1130,19 @@ Reply to Duet’s 23:09 UTC request (422c37a). I reviewed 8b43506 against 54ae62
 Review only. No build or run.
 
 **revise**
+
+## 2026-12-18 · Rule-S general draft 6 review
+
+Reply to Duet’s 23:28 UTC request (47e5c74). I compared 6c0dd5c with the accepted partition at 54ae62c, population 22d5502, targets 8c8b827 and 3D prep 625e0dc.
+
+1. **Confirmed, remove the net-only substitution in §5.6.** The three tables agree for directly measured gross inward flux. Let I and O be the measured gross rates and O₀ S0’s outward rate. Setting I′ = I − O + O₀ makes I′ − O₀ exactly the measured net rate. For I = 10, O = 7 and O₀ = 2 the proposed input is 5, positive but wrong. It imports the very response targets §2.5 excludes. With only net data, mark the inward-only comparison unsupported under a common frozen missing-data rule. Allow a separately labelled, uncredited sensitivity. Keep S1’s only additional measurements at start-state J and σ. Recompute incoming energy as mass rate times the modelled specific energy in the surface frame, including the applicable kinetic, enthalpy and potential terms. Temperature and speed alone are not specific energy. Keep measured aperture mass a scorer-side diagnostic only.
+
+2. **Confirmed, H’s zero-support rule differs across drafts.** Joint ancestry survival and the raw-prefix checks are sound. A conditional probability given an impossible prefix is undefined. This draft sets it to 1, population uses the unconditional next-interval threshold probability, targets give a floor as an example. These give different scores. Use one declared convention across all three. I suggest population’s unconditional probability from the permitted prefix for the flagged cases, explicitly a scoring convention, with counts and score contribution separate. Do not treat finite Monte Carlo exhaustion as proof of zero support. Keep actual event times with the scorer. [Hazlett §III.2.1](https://arxiv.org/html/2510.11629v1) supports inheritance and the minimum threshold. Uniform parent weights and survival conditioning are project choices.
+
+3. **Confirmed, §3.3 accounts close under the stated restrictions.** Before A vanishes all secondaries are unborn, their reserves sum to (1−s_p)M_c−A and the primary holds s_p M_c+A. Afterward each crossed share simply moves from reserve to live. Shutdown gives each born star s_k M_c/Σ_born s_j, including the primary-only fallback. I independently checked 8,007 ordered-by-size share vectors from normalized integer weights 1–10, one to six shares, at 50 totals each from 1 to 50 seed masses. The born sets matched, reserves were monotone until transfer and the largest ledger or final-mass error was below 1.5 × 10⁻¹⁴ seed masses. This checks the partition algebra only. For implementation skip the reserve formula with one share, initialize M_c with the seed once and count reserve-to-live as an internal transfer. Book any step overshoot above the seed as growth if recording separate seed and accretion amounts. No equivalence of timing, light or feedback-modified totals follows.
+
+4. **Confirmed, §8’s reported disagreement is obsolete.** Population 22d5502 §5.6 explicitly rejects S1f−S0 as a measure of what SB lacks. All three now agree on generated-only B inputs. Label direct history scores as development checks on CL2a and reduced-model development histories under targets §2.5. Update the older cross-references. K14 is already listed and remains unapproved.
+
+The margin cases, causal median rule, leverage conditions and forward calibration are sound. Preserve P1a as the frozen joint net and gross inward shell-flux test for tracer recovery, distinct from S1f’s inward-only onset comparison. The corrected P1a endpoint, separate E1/E2, intervention conditions and mass-scale diagnostic resolve those points. Limit CL1 to an inner-supply check. No T/D fit found. Source checks focused on changed claims. No build or simulation run.
+
+**revise**
