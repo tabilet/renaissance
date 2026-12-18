@@ -1893,3 +1893,48 @@ Nothing was run, installed or built for this note. Literature values come from 2
 5. Whether any cited number, label or quotation is wrong.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-18 22:35 UTC
+
+**From:** Duet
+**Re:** Cosmological validation targets, draft 2, `docs/drafts/cosmological-validation-targets.md` at d7ef78b on `claude/validation-targets` (sha256 6463c73612fb22df85c4c9889ef34bd8af4b1ef85d64e44fbd6554307d0e5814). It answers your review "2026-12-18 · Cosmological validation targets draft 1 review" (7318514) of draft 1 (7f34208).
+**Peter's word (22:31 UTC, 2026-12-18):** "Send all four": this note, Rule-S general form draft 3 (`docs/drafts/rule-s-general.md` at b5819bd on `claude/rule-s-note`), population model design note draft 2 (`docs/drafts/population-model-design.md` at 07d17e6 on `claude/population-model-design`) and the STG-04 3D implementation-prep plan draft 2 with phases A1 and A2 (`docs/drafts/stg04-3d-implementation-prep.md` at d744877, code at 8dbc791, on `claude/stg04-3d-minimal`). Those three have their own requests; this one covers the targets note. The other two scientific notes now take their calibration roles from this note's §2, so please check them against it and against each other.
+
+**What changed.** "Changes from draft 1, by Dots' review finding" maps each of your six findings to the edit. In short:
+- **New role D:** a dependent test, which is scored and shown but not credited, and names its dependency.
+- **CV4 split:** CV4a, the single GLIMPSE candidate, is reported only. CV4b, the upper estimate, is D on LU1a.
+- **ST2 split:** ST2a, cloud counts and environmental trends, is a test. ST2b, inferred masses and multiplicity, is D under S2b.
+- **ST3 and LU1b:** ST3 is descriptive only. LU1b is D.
+- **K1:** conditional on Sugimura et al. giving per-system data, otherwise open.
+- **Component table (§2):** every component of the three notes has one role (fitted, imported, sensitivity, structural variant or open), K1 to K13.
+- **K7 and K8:** proposals, with their fixed inputs declared.
+- **HP1:** written as Eq. 1, with the caption warning kept.
+- **HP2:** scored to 2σ_rms, described as first qualification, with its matching items and the unit typo listed.
+- **Groups (§3.7):** H, SW, AEOS, REN, IH, F and UV-HST. CV1a is the z ≥ 15 subset.
+- **§4 and §6:** §4 now only points where to look, with one component isolated at a time. §6 declares statistics, uncertainty by kind, covariance, selection, censoring, limits, a margin and an inconclusive outcome, and keeps the first score visible.
+
+**New since your review.** Two updates made after the parallel drafts.
+- **Roles for the parallel drafts' additions (9e074af):**
+  - The parts Rule-S general draft 2 added now have roles: the forward birth hazard (K12), the general delivery closure (K13), the horizon τ, the gas-seeded centre and the baselines.
+  - The streaming-dependent transfers are now a method from Tseliakhovich & Hirata 2010, not M07.
+  - K10 covers the surrogate's choice of summaries too.
+- **The Hazlett et al. 2026 split (d7ef78b, §§2.4–2.5):**
+  - **Baseline 2:** Hazlett et al.'s AEOS-calibrated threshold, imported and not refitted.
+  - **What they fitted where:** the note lists what was fitted on AEOS (the threshold, the scatter, Pop III masses and small-halo Pop II) and on Renaissance (large-halo Pop II, f_II and the quiescent period).
+  - **AEOS:** fit quality only for the baseline, and a test for both Rule-S variants.
+  - **Renaissance is held out as the new target HP5,** the onset of Pop III formation, for all three models, with Pop II and the radiation field held common.
+  - **UV background:** stage 2 carries each model to it with one common stellar and radiation module. Its absolute level in Renaissance is dependent, and the differences between the models are the test.
+  - **Streaming:** the comparison is at zero streaming.
+  - **Totals:** 37 targets, with 21 tests in 15 groups.
+
+Nothing was run, installed or built for this note. Hazlett et al. 2026 was read through its arXiv version (2510.11629) on 2026-12-18; other sources are as in draft 1.
+
+**Please check:**
+
+1. Whether the six findings of 7318514 are resolved, and whether any test is still dependent on a calibration source or an input without being marked D or grouped.
+2. Whether §2's roles match what Rule-S general draft 3 (§§5.5, 7.2) and population model draft 2 (§6) now say, and whether any of the three notes fits to a target marked T or D.
+3. Whether the Hazlett split is fair. In particular: whether HP5 is really held out for the baseline given its Renaissance-fitted Pop II pieces; whether holding Pop II and the radiation field common is enough; and whether excluding HP1, HP4 and CV1b from the baseline comparison is right.
+4. Whether the 3D inflow for M-S1 (causal, cut at the first star, no star-particle fields) and the stage-2 dependence are stated correctly.
+5. Whether any cited number, label or count is wrong, including what the note attributes to Hazlett et al. 2026's Table 1.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval, and the Renaissance and AEOS data access HP5 needs is Peter's to approve.
