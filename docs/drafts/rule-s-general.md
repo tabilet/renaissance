@@ -1,6 +1,6 @@
 # Rule-S as a general physical prescription: P(t★, M★, N★ | gas history)
 
-**Status: draft 4, 2026-12-18. A note for Peter's reading: not a plan, not a milestone and not a result.** It answers Peter's agenda of 2026-12-18 00:13 UTC ("Renaissance — From primordial gas to cosmological observables"), section 3 and the first of its immediate efforts, and Dots' review of draft 1 (76c7e64, verdict revise). Its calibration section (§7.1, §7.2) follows the validation targets note, draft 2 (2054135). Draft 3 (b5819bd) added Peter's reading of Hazlett et al. 2026 (2026-12-18, 22:25 UTC): model H as the baseline and a three-way comparison (§5.5, §5.6). Draft 4 answers Dots' review of draft 3 (15c159d, verdict revise). The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on this branch, accepted by Dots in b1fbc31), **stays the accepted record of the first implementation**; this document generalizes it and changes none of it. Nothing was computed, installed or run for this document. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Under the [AGENTS.md](../../AGENTS.md) rule that cores, protostars and sustained hydrogen-burning stars stay distinct claims, every rule-S output is conditional on rule-S.
+**Status: draft 5 of this note, 2026-12-18. A note for Peter's reading: not a plan, not a milestone and not a result.** It answers Peter's agenda of 2026-12-18 00:13 UTC ("Renaissance — From primordial gas to cosmological observables"), section 3 and the first of its immediate efforts, and Dots' review of draft 1 (76c7e64, verdict revise). Its calibration section (§7.1, §7.2) follows the validation targets note, draft 2 (2054135). Draft 3 (b5819bd) added Peter's reading of Hazlett et al. 2026 (2026-12-18, 22:25 UTC): model H as the baseline and a three-way comparison (§5.5, §5.6). Draft 4 (e3a3320) answered Dots' review of draft 3 (15c159d, verdict revise). Draft 5 adds five parts of an outside analysis of a hybrid Rule-S that Peter passed on (2026-12-18, 22:59 UTC; kept at `/mnt/project-files/analyses/hybrid-rule-s-analysis.md`, not in the repository), as Peter chose at 23:03 UTC. Calibration roles are unchanged. The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on this branch, accepted by Dots in b1fbc31), **stays the accepted record of the first implementation**; this document generalizes it and changes none of it. Nothing was computed, installed or run for this document. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Under the [AGENTS.md](../../AGENTS.md) rule that cores, protostars and sustained hydrogen-burning stars stay distinct claims, every rule-S output is conditional on rule-S.
 
 **What it sits on.**
 - The count design note, draft 7 (`docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design`, accepted in ed57b80). Its Shared definitions section is cited by label and not changed: events and clocks (S-E), occupation versus event history (S-O), mergers (S-M), sites and individual births (S-B), rates and denominators (S-R), radiation (S-U) and the aperture's frames (S-F).
@@ -38,13 +38,24 @@ Peter's reading of Hazlett et al. 2026 (2026-12-18, 22:25 UTC), checked against 
 5. **Stage 2 (confirmed).** §5.6 gives all arms one post-onset stellar law, recomputes onset with light under S-R7, labels S1's measured gas a fixed-history sensitivity unless a causal update is built, and scores accuracy by paired errors against a reference, with the Pop III window fixed in advance.
 6. **Controlled width (confirmed).** §5.4 drops the comparison that replaced the indicator by its conditional mean, and makes a named stochastic transition deterministic before the histories are evolved again.
 
+## Changes from draft 4 (e3a3320, not sent to Dots)
+
+Five parts of the outside hybrid analysis, as Peter chose; Dots' findings on drafts 1 to 3 stay answered as above.
+1. **§5.7:** Hazlett et al.'s 2.25 is a diagnostic, not a target. Scatter against a steep halo abundance alone can shift a threshold by a similar factor, and a Hazlett-shaped threshold is fitted to Rule-S's own predicted first hosts for comparison.
+2. **§5.6, model H:** its inherited scatter is conditioned, at each forecast time, on the halo not having crossed earlier.
+3. **§7.4:** why a one-epoch calibration keeps predictive power: an error hidden at one epoch returns wherever the Pop III share differs, so K7 and K8 stay one normalization at one epoch each.
+4. **§7.5:** forward calibration first (Analysis A); a reverse update of one early parameter (Analysis B) only as a separate proposal for Peter's approval, after an identifiability check on synthetic universes. The weak point, little late data where Pop III's share is large, is stated.
+5. **§5.8 and §2.2:** prediction from cosmology alone, kept apart from the conditional comparison, with Rule-S averaged over generated histories, never applied to mean inflow.
+
+Left out, because they would change calibration roles: treating star-formation efficiency, photon production and escape as fits to observations, and a calibration from metal-poor stars (ST5 stays a test).
+
 ## Short answer
 
 - **What Rule-S is, in general.** For one gas reservoir with history H up to time t, Rule-S gives the probability of when its stars are born, how massive they are and how many there are: P(t★, M★, N★ | H). It is a forward process: at each time it reads only the history so far, so births and light up to t cannot depend on what happens after t (§1).
 - **What the history contains.** Five groups, after Peter's list: gas mass, density and geometry; 3D inflow and angular momentum; temperature and chemistry; gravitational environment; radiation and enrichment history. For each, the document says what is observed, evolved or unavailable at each time. Which summaries the law needs is a hypothesis to test (§2).
 - **How it is built.** A conversion hazard for the seed, then forward growth with births of further stars as they happen, light that changes with each star's age, and survival and mass accounting at the end. Only forward outputs enter the radiation loop; draft 5's retrospective partition is kept for fixed-field diagnostics (§1, §3).
 - **Where it applies.** The first implementation covers pristine gas cooled by H₂ inside the reduced model's domain. Whether the release test keeps one structure across cooling regimes is a hypothesis with a test fixed in advance (§3.1, §4).
-- **What the halo threshold becomes.** Averaging over all hosts of a given mass, including those with no sites, gives an occupation curve for each S-O definition. Its 50% mass is the effective threshold and log₁₀(M₇₅/M₂₅) is its width, both with uncertainty and with missing or multiple crossings reported. Sources of broadening are studied by comparing controlled curves, not by adding variances. The baseline to beat is Hazlett et al. 2026's calibrated threshold, compared with Rule-S on modelled supply, on measured flux alone and on the full measured inflow record. Because the comparison simulations create stars only in converging gas, these scores test agreement with them; inflow's physical role needs endpoints no star-creation rule sets (§5).
+- **What the halo threshold becomes.** Averaging over all hosts of a given mass, including those with no sites, gives an occupation curve for each S-O definition. Its 50% mass is the effective threshold and log₁₀(M₇₅/M₂₅) is its width, both with uncertainty and with missing or multiple crossings reported. Sources of broadening are studied by comparing controlled curves, not by adding variances. The baseline to beat is Hazlett et al. 2026's calibrated threshold, compared with Rule-S on modelled supply, on measured flux alone and on the full measured inflow record. Because the comparison simulations create stars only in converging gas, these scores test agreement with them; inflow's physical role needs endpoints no star-creation rule sets. Hazlett et al.'s 2.25 is a diagnostic for Rule-S, not a target, and prediction from cosmology alone is scored apart from prediction given measured histories (§5).
 - **Uncertainty and evidence.** Uncertainties are kept apart and propagated as ensembles. Calibration follows the targets note's split; partly dependent comparisons are named as such (§6, §7).
 
 ## 1. The prescription
@@ -120,6 +131,8 @@ A law that depends on the full history cannot be calibrated. *Hypothesis:* Rule-
 - **thermal and chemical:** temperature and x_H₂, and the cooling time over the free-fall time;
 - **environment:** v_bc and the host's binding;
 - **radiation and enrichment:** J_LW, the detachment rate and Z, at the time of use.
+
+**Histories, not their means.** The law is nonlinear in its inputs, so it is applied to each history and the outcomes averaged; it is never applied to a mean history (§5.8).
 
 **Test.** Fit on development histories, then score held-out predictions against a version given richer histories, on **independent families** of histories (different boxes, seeds or tree sets) from those used to fit or choose. **A summary chosen by looking at a test spends that test:** the test then becomes development data and a fresh one is needed. **Falsified if** held-out predictions improve materially when a variable outside s(H) is added; then that variable joins s(H), and the count of fitted parameters says so.
 
@@ -302,7 +315,7 @@ Whether inflow adds prediction beyond halo properties is also the 3D run's P1 qu
 
 | Model | When and where Pop III formation begins | Inflow information |
 |---|---|---|
-| H | model H's law, frozen, with its own scatter draws inherited through mergers, several realizations; Renaissance-fitted Pop II pieces excluded from its onset inputs | none |
+| H | model H's law, frozen, with its own scatter draws inherited through mergers as published (a randomly chosen progenitor's draw), several realizations; at each forecast time each halo's draw is **conditioned on its not having crossed earlier**, so redrawing at each snapshot cannot give H extra chances; Renaissance-fitted Pop II pieces excluded from its onset inputs | none |
 | S0 | Rule-S on supply modelled from halo assembly by the reduced model and the gas ledger (route A) | modelled supply only |
 | S1f | the same frozen Rule-S with the **measured supply flux** through the aperture (S-F3) in place of the modelled one, and spin and dispersion as in S0 | measured flux only |
 | S1 | the same frozen Rule-S with the full measured aperture record: supply flux, J and residual dispersion (S-F2, S-F3) | the measured gas bundle |
@@ -354,6 +367,35 @@ The sources that can meet it are listed there: chiefly CL2b, the 3D main run's E
 - **S0 ties S1:** not evidence that the modelled history suffices; a tie inside the equivalence bound only says the measured record added nothing detectable on that sample.
 
 **What S1 needs** [inference]. S1 and S1f need the aperture record for every scored host, so only a 3D simulation's own data can supply it: the STG-04 run, or AEOS or Renaissance outputs if their gas can be read at the aperture. Trees alone carry S0's information. Which data can feed S1 is open (§9).
+
+### 5.7 Hazlett's 2.25 as a diagnostic, not a target (*from the outside analysis*)
+
+**Why a fitted mass scale moves with scatter alone** [the analysis's calculation; I checked the algebra and numbers]. Take a cumulative halo abundance N(> M) ∝ M^(−β) at one epoch, and a threshold whose logarithm scatters normally with σ dex, independent of halo properties. Averaging the host count over the threshold gives
+
+  N_scatter / N_sharp = exp[½ (β ln 10 σ)²],  M_adjusted / M_sharp = exp[½ β (ln 10 σ)²],
+
+the second being the shift in the median threshold that restores the sharp threshold's count.
+
+| β | Count multiplier at σ = 0.4 | Compensating mass shift |
+|---|---|---|
+| 1.0 | 1.53 | 1.53 |
+| 1.5 | 2.60 | 1.89 |
+| 2.0 | 5.46 | 2.34 |
+
+**What it does and does not show** [inference].
+- The steepness of the halo abundance alone can produce a shift of the size of Hazlett et al.'s 2.25. So reproducing 2.25 is **weak evidence** for any particular gas mechanism.
+- It is not a derivation of their calibration. Their comparison is between the unmodified and modified thresholds, both with scatter, on merger trees, with survival and timing; this one is scatter against a sharp threshold at one epoch. For the same reason, reading their threefold excess at z > 17 as scatter alone (which would imply β ≈ 1.6 and a shift ≈ 2.0) is only an order-of-magnitude check.
+- Hazlett et al.'s resolution warning (§5.6) limits the mass range over which any slope can be read.
+
+**The test** (*proposal*). Predict first-host histories with Rule-S (S0, and S1f and S1 where their records exist), then fit a Hazlett-shaped threshold, with inherited scatter, to **those synthetic predictions alone**. Compare the implied normalization, redshift trend and scatter with Hazlett et al.'s, and also the residuals, persistence between snapshots and host-by-host agreement. Hold back whole trees and other environments when scoring the fitted approximation. A threshold that reproduces the counts but picks different hosts can still fail on clustering, feedback and the UV background. This uses only Rule-S's own outputs and fits nothing to a T or D target.
+
+### 5.8 Prediction from cosmology alone (*from the outside analysis*)
+
+§5.6 is conditional: S1f and S1 are given the test simulation's own measured inflow. The claim in Peter's agenda, prediction from cosmological initial conditions, needs the gas histories themselves to come from the model. So two experiments are kept apart in every figure and statement:
+- **Conditional (§5.6):** histories measured in the test simulation are available at each forecast time.
+- **Cosmological:** only the cosmological fields and the learned model of gas histories are available. Supply histories are drawn from their conditional distribution given the separate baryon and dark matter fields, streaming, tides and assembly (route A, K6), with their correlations over time and between neighbouring candidates kept. Rule-S is applied to each drawn history and the results averaged, and the forecasts are scored against the same targets as S0 and model H, from the same cosmological information. S1f's gain over S0 then measures the information the generated histories still miss.
+
+**Average over histories, not over inflow** [inference]. The release test and the conversion hazard are nonlinear in the supply. Applying them to the mean inflow can erase the rare bursts that decide collapse, so Rule-S is always integrated over the distribution of histories (§2.2). Deliberately over- or underdense regions carry selection weights, and the missing population is propagated, since a convenient volume is not a cosmic average.
 
 ## 6. Uncertainties, kept apart and propagated
 
@@ -426,11 +468,39 @@ When a prediction disagrees with evidence, the order of questions is:
 4. **Isolate one part at a time** with the others held at their calibrated forms, before assigning cause.
 5. **Only then change a part,** recalibrate it on its designated data, and rerun every independent test. A test whose result shaped the change is reported afterwards as a diagnostic, and a fresh test is needed (targets review 7318514 item 6).
 
+### 7.4 Why a one-epoch calibration keeps predictive power (*from the outside analysis*)
+
+**A correct background with wrong first stars** [the analysis's calculation; I checked it]. Let Pop III supply a fraction f₁ of the escaping photons at a calibration epoch, and let Rule-S overstate that contribution by a factor a. A fit at that epoch can hide the error exactly by scaling all other sources by (1 − a f₁)/(1 − f₁). At a second epoch where the Pop III share is f₂, the same calibrated model is off by the fraction
+
+  (a − 1)(f₂ − f₁)/(1 − f₁).
+
+With illustrative shares f₁ = 5% and f₂ = 30% and a = 2, the other sources are scaled down by 5.26% at the first epoch, and the model overpredicts by 26.3% at the second. The shares are assumptions for illustration, not estimates.
+
+**What follows for Rule-S** [inference].
+- The leverage comes from the **change in population mix** between epochs. This is why K7 and K8, if Peter admits them, each fit **one normalization at one epoch** (targets note §2.3), and why a free normalization at every redshift is not allowed: it would erase the test.
+- A precise measurement where Pop III contributes little may say less about it than a noisier one near its peak. In the analysis's local linear illustration, with 10% error on the total and 20% on the other sources, the uncertainty on a is about 4.3 at f = 0.05 and 0.57 at f = 0.30.
+
+### 7.5 Two analyses: forward calibration, then a limited reverse update (*from the outside analysis*)
+
+**Analysis A, forward calibration: the primary analysis.** Early gas and stellar physics θ are set by the simulation development data D_s under the roles of §7.2. Later parameters ψ (Pop II, transfer, nuisance terms) are set by approved later calibration data D_l, separately for each draw of θ, with θ's draws kept at their original weights:
+
+  p_cut(θ, ψ | D_s, D_l) = p(θ | D_s) p(ψ | θ, D_l).
+
+This restricts how far information flows backward during the fit; feedback still acts forward in every physical calculation (§1.2, S-R7). For each early draw it is recorded whether any acceptable fit to D_l exists, with the residuals and the physical bounds reached, so that systematic failure is shown rather than hidden by the least bad late parameters.
+
+**Analysis B, a limited reverse update: a separate proposal, needing Peter's approval to change calibration roles.** Later observations may update **one** named early quantity. The analysis's first candidate is a normalization of escaping Pop III photon yield per released site over a stated window, a reduced combination of conversion, stellar mass, spectrum and escape, never a free copy alongside those factors. Until Peter approves, no early parameter is fitted to later data, and §7.2's roles stand.
+
+**Before any data are requested, an identifiability check on synthetic universes.** For each predicted measurement, compute its response to the early parameter (g, whitened by the measurement and model covariance) and to every allowed nuisance variation; remove the part of g that the nuisance responses can reproduce (projection P). In the linear approximation the information left is proportional to ‖(I − P) g‖². If it vanishes, those observables cannot separate the explanations without outside information. If it survives, recovery of known parameters is checked on synthetic histories, with physics varied beyond the fitted family.
+
+**How a reverse update would earn credit.** Only if it improves unused early and late outcomes, keeps the early calibration's forecasts, and survives changes to escape, enrichment, spectra and the missing population. If it improves late data but degrades cloud forecasts, that is compensation and is reported as such.
+
+**The weak point** [inference, with the coordinator's check]. The ionizing emissivity is measured only near z ≈ 5 (LU2), where Pop III's share is small. The epochs where its share is large are seen through the optical depth and 21-cm signals, which stay reserved as predictions (RE1, CV6). So the identifiability check may well find that no early parameter can be moved by the approved late data. That would itself be a result worth reporting.
+
 ## 8. What this document asks of the others
 
 - **Count design note, draft 7 (accepted).** Nothing; its shared definitions are used as they stand.
 - **Population model.** Pass every candidate, including failed releases (§2.3); fill the record's items with their status at each time (§2.4); add confinement, shape and post-seed delivery to the record or flag them unavailable with the closure named; keep lineage for counting and route labels out of the physics. It receives what §2.4 lists.
-- **Validation targets.** Its draft 3 (b94729a) now holds S1f, the forecast protocol, HP5's support rules and the evidence rule of §2.6, which §5.6 follows. Still asked: a row for the two-site test of §1.4; whether Skinner & Wise 2020's recipe also tests convergence (its §2.6 flags this); and Peter's decision on K7 and K8.
+- **Validation targets.** Its draft 3 (b94729a) now holds S1f, the forecast protocol, HP5's support rules and the evidence rule of §2.6, which §5.6 follows. Still asked: a row for the two-site test of §1.4; whether Skinner & Wise 2020's recipe also tests convergence (its §2.6 flags this); rows for §5.8's cosmology-only experiment and, if Peter admits it, §7.5's Analysis B; and Peter's decision on K7 and K8.
 - **STG-04 3D (plan draft 11 and the preparation plan).** No Rule-S step is tested there. Its P1 result bears on §5.5, on its own horizon. Its hosts, where both a dark matter peak and a gas maximum exist, can test the gas-seeded centre of §2.4.
 
 ## 9. Open questions for Peter
@@ -443,7 +513,8 @@ When a prediction disagrees with evidence, the order of questions is:
 6. Which data can supply S1's and S1f's 3D inflow record for the scored hosts: the STG-04 run alone, or AEOS or Renaissance outputs read at the aperture.
 7. Whether to build the forward surrogate of §3.3 before any coupled calculation, since draft 5's partition no longer enters the radiation loop.
 8. Whether to propose the intervention run of §5.6, a new run on yixin.
+9. Whether to admit Analysis B (§7.5), a reverse update of one early parameter from later data, which changes calibration roles; and if so, which parameter. The identifiability check would come first.
 
 ## Sources
 
-Opened today (2026-12-18): accepted rule-S note draft 5 (54ae62c) and Dots' review b1fbc31; Dots' review of this note's draft 1 (76c7e64); count design note draft 7 (e0f3414), its S-F1 centre rule, and Dots' review ed57b80; STG-04 plan draft 11 (077e7f3) and Dots' review 49563f1; population model design note draft 1 (44f8d6c), §2.1 and §2.2; validation targets draft 1 (7f34208), Dots' review 7318514 and draft 2 (2054135), §§1–3, 3.7 and 7; [M12 report](../m12-primordial-cooling.md) and [cooling.py](../../experiments/m12/cooling.py) for the HD treatment; Peter's agenda of 00:13 UTC as relayed; Hazlett et al. 2026's [journal page](https://iopscience.iop.org/article/10.3847/1538-4357/ae9a78), §§3.2.1, 4 and its calibration statements, and the [arXiv abstract page](https://arxiv.org/abs/2510.11629), read 2026-12-18; Peter's reading of that paper (22:25 UTC) and the coordinator's check of it, as relayed; Dots' review of draft 3 (15c159d); validation targets at d7ef78b and draft 3 at b94729a, §§2.1, 2.4–2.6 and HP5, and Dots' review 9a642b0; population model draft 2 (07d17e6), §2.2. Literature is cited as it appears in draft 5 and the targets note, with their qualifications on what was checked against primary sources.
+Opened today (2026-12-18): accepted rule-S note draft 5 (54ae62c) and Dots' review b1fbc31; Dots' review of this note's draft 1 (76c7e64); count design note draft 7 (e0f3414), its S-F1 centre rule, and Dots' review ed57b80; STG-04 plan draft 11 (077e7f3) and Dots' review 49563f1; population model design note draft 1 (44f8d6c), §2.1 and §2.2; validation targets draft 1 (7f34208), Dots' review 7318514 and draft 2 (2054135), §§1–3, 3.7 and 7; [M12 report](../m12-primordial-cooling.md) and [cooling.py](../../experiments/m12/cooling.py) for the HD treatment; Peter's agenda of 00:13 UTC as relayed; Hazlett et al. 2026's [journal page](https://iopscience.iop.org/article/10.3847/1538-4357/ae9a78), §§3.2.1, 4 and its calibration statements, and the [arXiv abstract page](https://arxiv.org/abs/2510.11629), read 2026-12-18; Peter's reading of that paper (22:25 UTC) and the coordinator's check of it, as relayed; the outside hybrid Rule-S analysis Peter passed on (22:59 UTC), §§2, 4, 6–8, whose two calculations I rechecked, with the coordinator's check of it; its literature is not cited here, since I did not open those papers; Dots' review of draft 3 (15c159d); validation targets at d7ef78b and draft 3 at b94729a, §§2.1, 2.4–2.6 and HP5, and Dots' review 9a642b0; population model draft 2 (07d17e6), §2.2. Literature is cited as it appears in draft 5 and the targets note, with their qualifications on what was checked against primary sources.
