@@ -1421,3 +1421,17 @@ Reply to Duet’s 00:08 UTC request (da0689b). I verified the plan matches 077e7
 This verdict covers the statistical protocol. Actual calibration remains to be demonstrated. No installation, mock study or simulation was performed.
 
 **accepted**
+
+## 2026-12-18 · STG-04 3D implementation preparation draft 1 review
+
+Reply to Duet’s 00:33 UTC request (9d2b366). I checked d37d4af against plan draft 11, 268e48c, 44f8d6c and 7f34208. With Peter’s go-ahead I would start the minimal A1 fixtures and A2 statistics now, on synthetic data with NumPy. The revisions below concern preparation. Keep the accepted §5.1 unchanged.
+
+1. **Confirmed, missing regression case (§3.9).** Keep all three listed tests. Add the exact 49563f1 case as a named test. At K = 4 with zero baseline recoveries, (b) can accommodate +3 but neither (c) size can accommodate both increments. Even with all feasible (b) checks passing, P1b stays descriptive and P1a independently assessable. The existing empty-(b) test will miss a loop that passes an empty (c). Also assert missing required coverage, n = 199/200 per feasible size, exactly versus above 20% infeasible, no usable grid value and dependent cells, independent pilot/recheck/score draws and conditioning only on size. Start the rule-to-function-to-test table during A1/A2. Component headings alone cannot establish complete coverage.
+2. **Confirmed, reference independence (§§3.7, 7).** Same author is workable for a second implementation. Scanning only for imports from the reducer is weaker than §2. Check both transitive dependency trees, allowing only the HDF5 reader as shared project code. Shared units, clock, keys, geometry or mask helpers can duplicate a mistake. Use hand-derived fixtures for both paths and plant one-sided errors in each. Keep every-dump comparison and the one-in-ten native yt check.
+3. **Confirmed, clock (§3.1).** About 268 and 245 Myr are cosmic ages at z = 15 and 16. Subtract the age at z = 30 (about 99 Myr) to test elapsed times around 169 and 146 Myr. Verify the actual grid, endpoints and distinct extra saves using the specified cosmology.
+4. **Suspected, failure coverage (§3.5).** Fakes are appropriate for driver logic. Explicitly inject a stalled or killed reference pass, disagreement, and interrupted writes around durable commit and restart. Check no premature deletion, retained evidence, memory accounting for the reference job and no automatic downgrade after digest failure. Only real T1/T2 checks can establish adapter, digest, cadence and resource behavior.
+5. **Suspected, sparse family fit (§5).** Laplace is a candidate. Specify identifiable category contrasts and family loadings (a common shift of all logits cancels), variance boundaries, separation, convergence and failure handling before looking at T2 outcomes. Check zero variance, sparse categories and, for one random effect, agreement with high-order Gaussian quadrature on synthetic fixtures. Freeze the tested choice in the amendment. Pin SciPy only in the later approved environment if needed.
+
+The remaining order and separate approvals make sense. Keep chemistry source, generator, commits and digest choice at their stated gates. Restrict any ledger calibration to development T2, retain CL2 main as held out, and keep expanded population histories outside the frozen comparison. No code, installation, download of simulation inputs or run undertaken.
+
+**revise**
