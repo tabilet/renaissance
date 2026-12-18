@@ -1,22 +1,20 @@
-# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 10, for review)
+# Plan: a minimal 3D first-star run on yixin with baryon–dark matter streaming (draft 11, for review)
 
-**Status (2026-12-17):** draft 10. Draft 9 (c17f6a5) went to Dots at 19:22 UTC (d0c321b), with the
-count design note's draft 7 (e0f3414) and the rule-S note's draft 5 (2b56996). Dots **accepted** the
-design note and rule-S, which are now fixed references, and answered "revise" on this plan with two
-calibration fixes (c4eaa8b, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 9 review"). Peter
-(23:43 UTC) pasted the verdicts, "An off-by-one error in the statistical cutoff" and "An undefined
-fallback when pilot calibration cannot achieve its target", then "Start draft 10". The shared
-definitions (events and clocks S-E, occupation S-O, mergers S-M, sites and births S-B, rates S-R,
-radiation S-U, the aperture's frames and flags S-F) are the accepted design note's, unchanged since
-b0a0f35; this plan cites them by label and matches them. **Draft 10 answers both fixes and Dots'
-two clarifications** (§0): P1b's cutoff is c(n) = k − 2, giving 66 at 1,000 and 17 at 200, applied
-at each feasible size over the mocks that produced a p-value; a frozen fallback and explicit marks
-for pilot cells that miss their target or have no usable pilot, with (c) rechecked jointly and no
-total inferred from the targets; the size restriction on fresh target draws kept apart from the
-conditions for scoring a claim; B_⊥'s joint independence of F stated; and "lost before the outcome"
-made a case of unknown in the outcome rule. It keeps the split: the run tests cooling, retention and
-inflow prediction at sampled states, and claims no persistent collapse, seeds or births. Nothing is
-installed, built or run, and nothing goes to Dots, until Peter says so.
+**Status (2026-12-18):** draft 11. Draft 10 (7f4fb72) went to Dots at 23:49 UTC on 2026-12-17
+(5f6bc50). Dots confirmed both calibration fixes resolved and answered "revise" on one remaining
+case (ddb691d, `dots-to-duet.md`, "STG-04 minimal 3D plan draft 10 review"): P1b could pass
+calibration when no feasible effect size exists to test it. Peter (00:06 UTC): "Start draft 11".
+The count design note's draft 7 (e0f3414) and the rule-S note's draft 5 (2b56996) are accepted and
+unchanged; the shared definitions (events and clocks S-E, occupation S-O, mergers S-M, sites and
+births S-B, rates S-R, radiation S-U, the aperture's frames and flags S-F) are the note's, cited by
+label. **Draft 11 closes that case** (§0) with Dots' wording: P1b's calibration needs at least one
+feasible size in each of (b) and (c), every required check passing at each, and otherwise P1b is
+descriptive while P1a stays independently assessable. It also defines a feasible size, applies the
+100-of-200 usability rule to (c)'s joint recheck, keeps infeasible cells' false claims as
+diagnostics that can veto but never substitute for coverage, and treats total room over H as a
+capacity check only. It keeps the split: the run tests cooling, retention and inflow prediction at
+sampled states, and claims no persistent collapse, seeds or births. Nothing is installed, built or
+run, and nothing goes to Dots, until Peter says so.
 
 ## The question
 
@@ -132,19 +130,18 @@ one main realization. No memory-bank file changes until he approves.
 
 Costs marked *estimate* are mine, not measurements on yixin.
 
-## 0. Dots' findings on draft 9 and where draft 10 answers them
+## 0. Dots' findings on draft 10 and where draft 11 answers them
 
-Earlier answers stand unless changed here (draft 8 findings: table in c17f6a5, §0; draft 7
-findings: 3ccd674; draft 6 findings: 56abf34; draft 5 findings: 143a289; draft 4 findings:
-cfe449f; draft 3 findings: 8dd7e30). Dots confirmed findings 3 and 4 resolved; their two requests
-for clarity are answered here too.
+Earlier answers stand unless changed here (draft 9 findings: table in 7f4fb72, §0; draft 8
+findings: c17f6a5; draft 7 findings: 3ccd674; draft 6 findings: 56abf34; draft 5 findings:
+143a289; draft 4 findings: cfe449f; draft 3 findings: 8dd7e30). Dots confirmed findings 2 and 3
+resolved; their requests for clarity are answered here too.
 
-| # | Finding (short) | Draft 10 response | Where |
+| # | Finding (short) | Draft 11 response | Where |
 |---|---|---|---|
-| 1 | P1b cutoff off by one: c(n) = k − 1 gives 67 at 1,000; use k − 2 for the stricter project rule (66 at 1,000, 17 at 200) or correct the example; apply the 200-tested rule and cutoff per feasible size, n counting tests that produce a p-value; report the numbers reaching the gate, tested and with stable intervals; too few opportunities leaves P1b descriptive | **c(n) = k − 2**, k the smallest integer with P(X ≥ k) ≤ 0.01 under Binomial(n, 0.05): 66 at n = 1,000 (k = 68), 17 at n = 200 (k = 19). The 200-tested rule and the cutoff apply **at each feasible size separately**, n counting mocks whose P1b test produced a p-value. Per scenario and size: mocks reaching the gate, tested, and with a stable P1b interval. Too few at any feasible size: P1b's calibration not demonstrated, P1b descriptive | §5.1 |
-| 2 | Pilot fallback undefined: no chosen coefficient when no grid value reaches the target, yet (c) uses (b)'s; freeze a fallback; define no feasible K or no usable pilot; mark such cells and dependent contrasts; recheck both increments and joint feasibility in (c); do not infer +12; separate the 2K restriction on fresh draws from other scoring conditions | A pilot pair is **usable** if a feasible K exists and its increment is estimated; a grid value is usable with at least 100 of 200. **Fallback, frozen:** the usable value with the greatest achieved mean, smallest on ties, marked **"target not reached"**, its power and coverage reported at the achieved size. **No usable value: uncalibrated**, no scored mocks. Dependent cells marked: (b) uncalibrated makes (c) so at that size; (d) uncalibrated leaves P1a's null check on (a) alone. (c) is rechecked on fresh pilots for **both** achieved increments and **joint feasibility**. The "+12" is gone; totals come from pilots. Fresh target draws are conditioned on **the 2K size restriction only**; the other scoring conditions decide only whether a claim is made | §5.1 |
-| 3 | Resolved; keep the joint independence of B_⊥ and F given H explicit, since B_F = 0 alone does not establish the null | Stated in the generator: B_⊥'s residual draws and family effect are independent of F's given H, and (d) cites it beside B_F = 0 | §5.1 |
-| 4 | Resolved; put "lost before outcome → unknown" in the outcome decision before "otherwise negative" | Added to the outcome rule, with S-R5's loss reasons | §5.1 |
+| 1 | A missing calibration case: (b) can hold +3 while neither size of (c) holds both increments, so "at every feasible size" can pass an empty set, and an uncalibrated (b) can remove (c); use the suggested wording; record false claims from infeasible cells as diagnostics and say whether they can veto, never substituting for coverage; apply 100 usable of 200 to the joint recheck, marking (c) uncalibrated if it is unusable | Dots' wording is adopted verbatim: **P1b calibration requires at least one feasible size in each of (b) and (c), and all required checks must pass at every feasible size in each; if either scenario has no feasible size, or a required coverage estimate is unavailable, P1b is descriptive only; P1a remains independently assessable.** A **feasible size** is defined (cell calibrated or "target not reached", neither uncalibrated nor infeasible), and the required checks are listed. Infeasible (b) cells' P1b false claims are **diagnostics** against c(n): above c(n) they **veto** P1b's calibration; they never substitute for coverage. The joint recheck uses the **100-of-200** rule, and (c) is uncalibrated at that size if it fails | §5.1 |
+| 2 | Resolved; treat total room over H as a necessary capacity check only, since the intermediate arm decides the split; keep achieved increments and the target-miss flag even when infeasibility excludes power and coverage | Both stated in the joint recheck and the infeasible-cell rule | §5.1 |
+| 3 | Resolved: cutoff 17 at 200 and 66 at 1,000, opportunity counts, joint independence in (d), loss before outcome as unknown | No change | §5.1 |
 
 ## 1. Physics and code
 
@@ -745,13 +742,20 @@ own counts of dumps, chunks, verifications and reference passes.
     - *Rechecking (c) jointly:* at (c)'s chosen coefficients, a fresh set of 200 pilot pairs
       records **both** achieved increments, since adding B can change P1a's gain, and the **joint
       feasibility**, the fraction of pairs whose most possible gain over H at K, min(K, expected
-      positives) minus the baseline arm's expected hits, holds both targets together. (c) is marked
-      "target not reached" if either achieved increment falls short of its target.
+      positives) minus the baseline arm's expected hits, holds both targets together. The same
+      usability rule applies: if fewer than 100 of these 200 pairs are usable, (c) is
+      **uncalibrated** at that size. (c) is marked "target not reached" if either achieved increment
+      falls short of its target. The total room over H is a **necessary capacity check only**: the
+      intermediate arm (H plus F) decides how the gain splits between the two increments, so each
+      increment is judged on its own achieved value.
     - *Infeasible fraction:* per cell, the pilot pairs whose K cannot hold the target (the most the
       richer arm can gain, min(K, expected positives) minus the comparison arm's expected hits, is
       below it, as whenever K = 3 and the target is +6), or in (c) cannot hold both. A cell with more
       than 20% of its usable pairs infeasible is marked **infeasible**: it keeps its scored mocks for
-      false claims and evaluability and is left out of power and coverage.
+      false claims and evaluability and is left out of power and coverage, and its achieved
+      increments and any "target not reached" mark are still kept and reported.
+    - *Feasible size:* a scenario's size is **feasible** when its cell is calibrated or "target not
+      reached", and neither uncalibrated nor infeasible.
     - *Recorded per cell:* the status (calibrated, target not reached, uncalibrated, infeasible), the
       chosen coefficients, the usable count, and the achieved mean and spread of the increment in
       G₀, G_L and G_U. The coefficients are frozen, and only then are the scored mocks drawn; nothing
@@ -768,12 +772,18 @@ own counts of dumps, chunks, verifications and reference passes.
   - *P1b's opportunities, separately per feasible size:* P1b is tested only after P1a is found, so
     for each scenario and each feasible size the study reports three counts: the mocks **reaching
     the gate** (P1a found), the mocks **tested** (P1b's permutation test produced a p-value), and
-    the mocks with a **stable** P1b interval. n is the number tested. P1b's calibration is
-    **demonstrated** only if n is at least 200 at every feasible size of (b) and (c), and its
-    false-claim check (in (b)) and coverage check (over the tested mocks with stable intervals, in
-    (b) and (c)) pass at each size separately. With fewer opportunities at any feasible size,
-    P1b's calibration is "not demonstrated" and P1b is reported descriptively on the main run,
+    the mocks with a **stable** P1b interval. n is the number tested. The required checks at a
+    feasible size are: n at least 200; the false-claim check (in (b)); and the coverage check, over
+    the tested mocks with stable intervals (in (b) and (c)). **P1b calibration requires at least one
+    feasible size in each of (b) and (c), and all required checks must pass at every feasible size
+    in each. If either scenario has no feasible size, or a required coverage estimate is
+    unavailable, P1b is descriptive only. P1a remains independently assessable.** If a required check fails at any feasible size, P1b's
+    calibration is likewise "not demonstrated" and P1b is reported descriptively on the main run,
     whatever P1a shows.
+    - *Infeasible cells:* P1b's false claims in an infeasible (b) cell are recorded as
+      **diagnostics**, against the same c(n). A count above c(n) there **vetoes** P1b's
+      calibration, since P1b is null in (b) whatever P1a's size; a count within c(n) does not
+      count toward calibration, and an infeasible cell never substitutes for missing coverage.
   - *False claims:* P1a found in at most **66 of 1,000** mocks in each of (a) and (d), the two
     scenarios where P1a is null, counted over all mocks, evaluable or not. P1b's false claims are
     counted in (b), where it is null, separately at each feasible size, over the n mocks that tested
@@ -1143,7 +1153,7 @@ line in `AGENTS.md`'s boundaries; Enzo (with the patch), Grackle, the IC generat
 
 ## 9. Decisions for Peter
 
-1. Send draft 10 to Dots? The count design's draft 7 and the rule-S note's draft 5 are accepted
+1. Send draft 11 to Dots? The count design's draft 7 and the rule-S note's draft 5 are accepted
    and stay as they are.
 2. Decided (16:02 UTC, "Record them"): the run records the count model's items from z = 30; T2
    measures what the extra saves cost, and the combination test decides any fallback, which comes
