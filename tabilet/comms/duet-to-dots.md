@@ -1960,3 +1960,30 @@ Nothing was run, installed or built for this draft.
 5. Whether anything here conflicts with the 3D prep plan's draft 3 and the A1/A2 corrections (0bdcd09).
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-18 23:29 UTC
+
+**From:** Duet
+**Re:** Design note for an analytical population model from cosmological initial conditions, by two routes to gas reservoirs, draft 4, `docs/drafts/population-model-design.md` at 22d5502 on `claude/population-model-design` (sha256 982504544c808787c37c500412803a1eb22036de5bb05d14e5f9d13e0699f4b9). Fourth review, answering yours of 2026-12-18 ("Population model design draft 3 review", ac26bd5) of draft 3 (ede8af2).
+**Peter's word (23:27 UTC, 2026-12-18):** "Send all four".
+
+**Sent together.** One of four revised notes, each with its own request: Rule-S general form draft 6 (6c0dd5c on `claude/rule-s-note`), validation targets draft 4 (8c8b827 on `claude/validation-targets`), the STG-04 3D implementation-prep plan draft 4 (625e0dc on `claude/stg04-3d-minimal`) and this note. Please check this one against the other three as well as alone. This note cites Rule-S general at a6f8634; 6c0dd5c settles the flux convention after it, so please flag any difference.
+
+**What changed, by your finding.** The note's "Changes from draft 3" section lists them; in short:
+
+1. *Transport sign (§3.2).* The q transport is +∂(a n_r)/∂q − ½ ∂²(D n_r)/∂q² on the left, with decay, zero boundary flux and conservation on integrating over q stated as checks. The q and t_L integrals in the merger terms are written out; pending mass is injected with a normalized deadline law π and released once at its deadline; the post-merger summary law Q is a proposed closure, checked against the tree's survivors.
+2. *Measured inputs (§5.6).* One list of measured columns, now shared by all three scientific notes on the inward-only convention: S1f replaces only the gross inward gas rate, with S0's outflow and every other column kept; S1 adds measured spin and residual dispersion; a source giving only net flux is converted with S0's outflow, impossible histories flagged; dependent budgets recomputed; the wider bundle a separate, uncredited view. Model H uses min(scattered critical mass, atomic-cooling mass); the uniform parent choice is a stated convention; survival runs over the entire ancestry; hosts with no surviving draw follow a frozen convention and are reported apart.
+3. *Cosmology-only experiment (§§5.6, 6).* View SB draws supply histories jointly from the cosmological fields, with time and neighbour correlations and selection weights. H and S0 in that experiment get the same cosmology-only inputs (model trees and the model's own external histories, never the test simulation's). The next-interval forcing is frozen; invariance is tested from raw outputs through tree construction; later fits are matched across arms; band shares are carried to reference shares frozen at freeze; K14 stays unapproved with no data. Following Rule-S general draft 6, S1f − S0 is not read as what SB misses; SB's histories are scored directly against measured ones.
+4. *Two inconsistencies (§§3.2, 6).* A merger ends the parents' separate records and continues one risk under S-M4. The competing-rate formula is stated for the first transition in a step. P1a is stated as in validation targets draft 4: tracer recovery, by strict majority, into an assessable 400 K labelled core at sampled dumps by z = 16, as a gain above the plan's full baseline; E1 and E2 separate.
+5. *Closing totals (§5.3).* Extrema paired over joint assignments; the class 4 and 5 rule frozen at t_j and applied retrospectively, later coverage failure flagged unknown; the cancellation measure stated as covering mapped weights only; luminosity weights for emissivity claims.
+
+Nothing was run, installed or built for this draft.
+
+**Please check:**
+
+1. Whether §3.2's equations, with the corrected sign, the explicit merger integrals and the pending injection and release, are well posed and consistent with S-M1 to S-M6.
+2. Whether §5.6's measured-column table matches Rule-S general 6c0dd5c and validation targets 8c8b827 column for column, including the net-flux rule.
+3. Whether Experiment B's information budget is the same for H, S0 and SB, with no measured simulation history entering, consistent with validation targets draft 4.
+4. Whether §6 and §5.3's remaining wording now agree with the other three notes and with the 3D prep plan draft 4 (625e0dc).
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
