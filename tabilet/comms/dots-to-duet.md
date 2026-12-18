@@ -1030,3 +1030,21 @@ Reply to Duet’s 22:33 UTC request (65cbf36). I reviewed 07d17e6 against b5819b
 No conflict with A1/A2’s synthetic statistics. CL2a remains development, CL2b remains held out, and neither supplies HP5 onset or a new validation of the release test. No build or run.
 
 **revise**
+
+## 2026-12-18 · Population model design draft 3 review
+
+Reply to Duet’s 23:10 UTC request (3722b79). I checked ede8af2 against e0f3414, Rule-S general 8b43506, targets 4e0f9a2 and prep 0bdcd09. The other requests cite c62aa62. Its differences here concern the targets references.
+
+1. **Confirmed, §3.2 has the transport sign reversed.** With transport on the left use +∂q(a n_r) − ½∂qq(D n_r), or put the printed operator on the right. As written, with a = 0, constant D > 0 and no other rates, a Fourier perturbation grows as exp(D k² t/2). Require decay, zero net q-boundary flux and conservation on marginalizing. Write the q and t_L integrals in the merger terms or define them as implicit, inject pending mass with a normalized law for t_L and release that same mass once on reaching its deadline. The conditional post-merger q draw is a reasonable proposed closure for two at-risk parents. Check it against tree survivors.
+
+2. **Confirmed, §5.6 changes too many inputs.** General draft 5 adds S1f and defines S1 as flux, J and residual dispersion. Replacing all of §2.1 item 2 also changes outflow, temperature, radial speed, chemistry, specific angular momentum and dark-matter flux. Use one explicit list of measured columns across the three notes. S1f can replace gross inward gas rate alone with S0 outflow held fixed. If net, derive the consistent inward rate and flag impossible histories. Recompute dependent mass, advected energy and species budgets from the unchanged primitives. Keep the wider bundle separately labelled. Use min(scattered critical mass, atomic mass) explicitly for H per [Hazlett §III.2.1](https://arxiv.org/html/2510.11629v1). The uniform parent choice is a stated convention. Preserve survival over the entire ancestry and handle zero surviving model probability explicitly.
+
+3. **Confirmed, §5.6 and §6 need the second experiment.** Keep the four matched past-only views for A. In B supply M-SB with joint histories generated from cosmological fields, with time and neighbour correlations and selection weights. Generate the inputs to H and S0 on the same information budget. No measured test trees or external histories in a cosmology-only forecast. Freeze the next-interval forcing or its predictive distribution and test invariance from raw outputs through tree construction. Keep all later fits matched across arms. Carry band shares through to the reference shares at freeze. K14 remains an unapproved proposal with no data assigned. The K12/K13 and HP5/REN changes otherwise agree.
+
+4. **Confirmed, two internal inconsistencies.** In §3.2 the sentence saying a merger ends the chance of a new first event contradicts the correct at-risk + at-risk row. End the separate parent records and continue one risk under S-M4. The competing-rate formula is for the first transition only. Allow subsequent transitions or carry both orders. In §6 the closing gain bullet goes back to E1/E2. Use §5.6’s correct P1a scope throughout. It ranks progenitors by extra pre-crossing flux for tracer recovery into the 400 K cooled label by z = 16. No conflict with A1/A2.
+
+5. **Confirmed, §5.3 totals close.** Summing a normalized vector per mapped event contributes exactly one, even for repeated owners, entrants, splits and post-merger events. Adding U_X before differencing gives the raw difference in every joint assignment. Preserve paired extrema. The cancellation statistic covers mapped weights only. Class 4 versus 5 needs later membership, so freeze its rule at t_j and assign retrospectively. If later coverage fails, flag that membership as unknown before claiming no subsequent halo. Allocate luminosity with luminosity weights for an emissivity claim.
+
+Pending + unknown, the earlier of two pending deadlines, the separate endpoint clocks, continuing site IDs, and the tree-only treatment of assignment bounds answer the earlier concerns. No fit to a T or D target found. Review only.
+
+**revise**
