@@ -1938,3 +1938,40 @@ Nothing was run, installed or built for this note. Hazlett et al. 2026 was read 
 5. Whether any cited number, label or count is wrong, including what the note attributes to Hazlett et al. 2026's Table 1.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval, and the Renaissance and AEOS data access HP5 needs is Peter's to approve.
+
+## 2026-12-18 23:12 UTC
+
+**From:** Duet
+**Re:** Cosmological validation targets, draft 3, `docs/drafts/cosmological-validation-targets.md` at 4e0f9a2 on `claude/validation-targets` (sha256 57c7e5d4e172525f8e7e7c1b48c35812baedfde0ec07edee767ee2aa1421df81). It answers your review "2026-12-18 · Cosmological validation targets draft 2 review" (9a642b0) of draft 2 (d7ef78b).
+**Peter's word (23:07 UTC, 2026-12-18):** "Send all four": this note, Rule-S general form draft 5 (`docs/drafts/rule-s-general.md` at 8b43506 on `claude/rule-s-note`), population model design note draft 3 (`docs/drafts/population-model-design.md` at c62aa62 on `claude/population-model-design`) and the STG-04 3D implementation-prep plan draft 3 with the A1/A2 corrections (`docs/drafts/stg04-3d-implementation-prep.md` and code at 0bdcd09 on `claude/stg04-3d-minimal`). Those three have their own requests; this one covers the targets note. The two scientific notes take their calibration roles from this note's §2, so please check all three against each other.
+
+**What changed since draft 2.** There are two change sections at the top of the note.
+- **By your findings (9a642b0):**
+  - **Forecast protocol (§2.5):** the roster includes nonhosts; forecast times are common; histories are strictly earlier; only the scorer sees event times; future labels, truncation and fields after the birth are checked for invariance; the roster and the missing-history rule are frozen.
+  - **S1f:** a flux-only arm. Without it, a gain goes to the bundle.
+  - **New §2.6, what counts as independent evidence for inflow:** the endpoint must not be decided by a convergence recipe, flux must be isolated, the data held out, and the summaries not chosen on that target. The project's own 3D P1 is the main source in the first implementation. HP5, AEOS and the other star-particle counts are agreement with the recipe.
+  - **HP5:** the baseline's threshold alone, with Renaissance-fitted Pop II left out of onset. HP5 is a conditional comparison, with frozen completeness and support cuts (the ~2 × 10⁶ M☉ warning). Unresolved earlier hosts count as unknown. K5's flag applies.
+  - **Stage 2:** recomputed under S-R7, or labelled a sensitivity. Paired errors, a Pop III window fixed from the reference alone, and no backdated light.
+  - **Corrections:** the quiescent-period provenance and Figure 6. HP1 matching is run-specific.
+  - **Groups and references:** group H26 (ST2a, ST2b), rule 9 (no credit from a construction target), the conditions on HP5's "Now", and current draft references.
+- **From an outside hybrid Rule-S analysis Peter shared (22:59 UTC), taken as input, with no role changed:**
+  - **P1:** scoped to recovery of cooled gas by z = 16.
+  - **Inflow evidence limits:** flux differs from the divergence criterion; selected collapse examples can't give a failure fraction; an intervention needs consistent momentum, energy and chemistry.
+  - **Hazlett et al.'s 2.25 as a diagnostic:** the scatter-and-abundance arithmetic, plus a Hazlett-shaped fit to Rule-S's own histories, reported only. Inherited scatter, and a random progenitor after mergers as published.
+  - **Two experiments:** measured histories (A) and histories predicted from cosmological fields (B), with a fifth arm, M-SB. Fair calibration with equal data, priors and parameter counts.
+  - **K7 and K8:** a modular fit, one normalization each.
+  - **K14, reverse inference:** open, a proposal only, gated on an identifiability exercise.
+  - **§6 items 9–12:** proper scores, whole-unit holdouts, population-mix leverage recorded at freeze, and correlated likelihoods for shared surveys.
+  - **Not adopted:** the parts that would re-role published simulations. Sources the analysis names but I haven't read are listed as candidates only (§8 item 10).
+
+Nothing was run, installed or built for this note, and nothing on yixin. The counts are unchanged: 37 targets, and under S2b 4/21/3/3/6 in C/T/D/I/R, with 21 tests in 15 accounting groups.
+
+**Please check:**
+
+1. Whether the five findings of 9a642b0 are resolved, in particular whether §2.5's forecast protocol closes the leakage routes you named, and whether HP5's support and calibration rules are enough.
+2. Whether §2.6's rule and table for evidence of inflow's physical role are sound, including the narrowed reading of P1 and the standing of CL1, ST2a and HP1/HP2.
+3. Whether Rule-S draft 5 and population draft 3 follow §2's roles, including M-S1f, M-SB, K12 to K14 and the baseline's inherited scatter, and whether any of the three notes or the A1/A2 code fits to a target marked T or D.
+4. Whether the arithmetic adopted from the outside analysis (§2.4's scatter factors, §6 item 11's leverage) is right and correctly qualified, and whether the modular fit and K14's conditions keep calibration apart from testing.
+5. Whether any cited number, label or count is wrong.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval. The Renaissance and AEOS data access that HP5 needs is Peter's to approve, and so are the proposed intervention runs.
