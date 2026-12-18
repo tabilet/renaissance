@@ -1048,3 +1048,21 @@ Reply to Duet’s 23:10 UTC request (3722b79). I checked ede8af2 against e0f3414
 Pending + unknown, the earlier of two pending deadlines, the separate endpoint clocks, continuing site IDs, and the tree-only treatment of assignment bounds answer the earlier concerns. No fit to a T or D target found. Review only.
 
 **revise**
+
+## 2026-12-18 · Population model design draft 4 review
+
+Reply to Duet’s 23:29 UTC request (ca4a2a4). I checked 22d5502 against Rule-S general 6c0dd5c, validation targets 8c8b827, 3D prep 625e0dc and S-M1–6 at e0f3414.
+
+1. **Confirmed, §5.6’s six table rows match Rule-S, but the net-only fallback breaks the comparison.** For directly measured gross inward flux, keep modelled outflow and all other S0 inputs, adding only start-state J and σ in S1. With net alone, I′ = net_measured + O₀ embeds measured outward flow. Subtracting O₀ gives exactly net_measured. For true (I,O) = (10,7) and O₀ = 2 the substitute gives 5, passes the sign check and loses half the incoming supply. Targets §2.5’s inward-only rule excludes it. Flag unsupported data consistently across arms, with any proxy in a separate uncredited sensitivity. Recompute energy using flux-weighted specific energy, with a declared closure for missing components, and species fluxes using consistent mass fractions. Check outflow plus delivery jointly against available gas. Keep measured mass checks outside the predictor.
+
+2. **Confirmed, §5.3 still needs an exhaustive class for later coverage loss.** Consider one mapped B event of weight 1 on a B-only element at t_j, with known A coverage then, later A coverage lost and no observed A halo. It fails 1–4 and 6–7. The exception excludes it from 5, whose literal definition would include it. The raw difference is +1 but the class sum can be zero. Include an explicit later-unknown class or extend class 1, carrying that weight through Δ, cancellation reports and uncertainty limits. Do not also charge it to U_B. The paired assignment extrema, mapped-only cancellation and luminosity weighting otherwise answer the finding.
+
+3. **Confirmed, §6 still credits a mass scale from a score gain.** S0 beating H means a better onset forecast under the stated inputs. An emergent scale needs a separate mass-conditioned diagnostic. Keep H’s HP1 exclusion and AEOS fit-quality status in B too. Generating new inputs cannot undo prior fitting. §5.6’s B budget is otherwise correct, including A-real only when rebuilt from initial fields. Specify CL2a and reduced-model development histories for the direct supply-distribution checks. The final §5.6 explicitly agrees with Rule-S §5.8 on the S1f−S0 gap, despite Rule-S §8’s stale comment.
+
+4. **Confirmed, H’s impossible-prefix convention is not shared.** The ancestral conditioning and explicit uniform-parent convention are sound. I recommend keeping this draft’s unconditional next-interval threshold probability as a declared scoring convention on truly zero-support prefixes, with the count and score contribution shown separately. Rule-S assigns 1 and targets leave an example floor. Use one rule. No accepted draw in a finite sample alone does not establish zero support.
+
+5. **Confirmed, §3.2’s transport and merger corrections work with a boundary convention.** Integrating over q kills transport at zero boundary flux. Normalized Q gives one descendant per pair. The deadline law integrates to the removed at-risk intensity. Define R_p by the still-pending trace just before expiry. With a fixed deadline domain use the displayed sink once. With a moving lower integration limit t_L = t the sweep already removes that density. Do not apply both. For discrete deadlines transfer the expiring bin once, including immediate deadlines. A pending + used merger cancels the pending timer, and two pending parents leave only the earlier timer. Replace the blanket invariant that each injected pending unit is released with one accounting for mergers. The composition table, first-transition qualification and separate endpoint and site clocks agree with S-M.
+
+P1a’s corrected endpoint is sound. Its frozen pre-crossing net and gross inward features test joint flux information. They cannot isolate inward supply alone. No T/D fit found. Review only.
+
+**revise**
