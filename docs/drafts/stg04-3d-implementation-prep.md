@@ -1,7 +1,10 @@
-# STG-04 minimal 3D comparison: implementation preparation (draft 1)
+# STG-04 minimal 3D comparison: implementation preparation (draft 2)
 
-**Status.** Draft 1, 2026-12-18, written for Peter on his agenda's item 3 ("Prepare the accepted
-STG-04 3D comparison", 00:13 UTC; "Start all four", 00:22 UTC). Not yet sent to Dots.
+**Status.** Draft 2, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
+accepted STG-04 3D comparison", 00:13 UTC; "Start all four", 00:22 UTC) and reviewed by Dots
+(a0f8f7a, revise). Draft 2 folds in that review's five findings and the ledger note, and records
+phases A1 and A2, which Peter authorised at 01:51 UTC, as written and tested (§4.1). Not yet sent
+to Dots.
 
 **What this is.** A plan for building and checking everything the accepted run plan needs before
 its first step on yixin: the code, the inputs, the configurations, the analysis scripts and the
@@ -66,13 +69,17 @@ run, and the run step that checks it for real.
 ### 3.1 Common pieces
 
 - **Cosmology clock.** t(z) and z(t) for §1's cosmology (radiation included), used for the 1.1 Myr
-  grid. *Local check:* against CAMB's or an independent numerical integration to 10⁻⁶ in t; the
-  plan's own figures (about 268 Myr from z = 30 to 15 and 245 Myr to 16) reproduced.
+  grid. *Local check:* against the closed form for matter plus Λ (radiation off) to 10⁻¹⁰, and
+  the ages at the plan's redshifts. Draft 1 called about 268 and 245 Myr the time from z = 30; those
+  are the ages at z = 15 and 16. The age at z = 30 is 98.9 Myr, so segment 2 lasts 169.3 Myr to
+  z = 15 and 145.9 Myr to z = 16 (Dots, a0f8f7a item 3). Written in A1.
 - **Output grid (§2).** t_k = t(z = 30) + k Δt_c, Δt_c = 1.1 Myr, to the endpoint; kept dumps at
   z = 22, 20, 18, 17, 16 and (A) 15 off the grid; fallbacks: the z = 22 start keeps grid points at or
-  after t(z = 22), the 4.4 Myr cadence keeps k divisible by 4. *Local check:* counts about 155 (A)
-  and 135 (B); each fallback is a subset of the base grid; kept dumps appear in every combination;
-  no other times.
+  after t(z = 22), the 4.4 Myr cadence keeps k divisible by 4. *Local check:* transient saves
+  (grid points after the transition dump and strictly before the endpoint) number 153, 102, 38 and
+  26 for combinations (i) to (iv) under option A, and 132, 81, 33 and 21 under B; each fallback is a
+  subset of the base grid; kept dumps and the endpoint are distinct extra saves (closest to a grid
+  point: 0.078 Myr), present in every combination; no other times. Written in A1.
 - **Keys and hashes.** Every record keyed by (dump time, cycle); SHA-256 helpers; the sealing
   manifest (§2, "Sealing").
 
@@ -160,6 +167,14 @@ run, and the run step that checks it for real.
   pausing the driver, the exemptions of the deletion gate, the disk gates refusing a write that
   cannot finish, and the elapsed clock and stop rules in order. Restart-load verification is stubbed
   locally and tested for real in T1 and T2.
+- *Further failure injections* (Dots, a0f8f7a item 4), on the same fakes: a stalled reference pass
+  and a killed one; a disagreement between the reducer and the reference record; writes interrupted
+  just before, during and just after the durable commit, each followed by a restart. Each case
+  checks that nothing is deleted early, that the evidence of the failure is retained, that the
+  memory watcher counts the reference job with Enzo and the reducer, and that a digest failure never
+  falls back to the weaker read-back mode by itself (only Peter's recorded decision does). These
+  tests check the driver's logic only; the adapters, the digest mechanism, the save cadence and the
+  real resource use are established only by T1 and T2.
 
 ### 3.6 Reducer (§6.1 to §6.6)
 
@@ -190,14 +205,19 @@ amendment (§5.1, "In the blind amendment"); the code takes them as configuratio
   R_200, links; baseline H inputs and its own self-energy and tree; fluxes and supply; potential and
   work; apertures; masks, cores, member tracers and core links; P1b and P2 inputs; tracer records and
   unit assignments.
-- **Independence.** No imports from `reducer/`, enforced by a test that scans imports. Where the
-  plan's numbers allow, it uses a different algorithm: for example a grid-linked FoF where the
-  reducer uses yt's or a KD-tree, and a separately written tree for the self-energy. Both are written
-  by the same author, so a shared misreading of the plan is not excluded; the mitigation is T2's
-  native check on one dump in ten by separate yt scripts (§4), the traceability table, and Dots'
-  review of both against the plan.
-- *Local check:* the same fixtures as the reducer, compared to the known answers, not to the
-  reducer.
+- **Independence** (Dots, a0f8f7a item 2: an import scan is weaker than §2). A test walks the
+  transitive dependency trees of `reducer/` and `reference/` and fails if they share any project
+  module other than the HDF5 reader. Units, the clock, keys, geometry and mask helpers are not
+  shared: `reference/` carries its own copies written from the plan, because a shared helper would
+  carry one mistake into both paths. Where the plan's numbers allow, the reference uses a different
+  algorithm: for example a grid-linked FoF where the reducer uses a KD-tree, and a separately written
+  tree for the self-energy. Both are written by the same author, so a shared misreading of the plan
+  is not excluded; the mitigations are the every-dump comparison, T2's native check on one dump in
+  ten by separate yt scripts (§4), the traceability table, and Dots' review of both against the plan.
+- *Local check:* fixtures whose answers are derived by hand, not by either code, run through both
+  paths and compared to those answers. Then one-sided errors are planted in each path in turn (a
+  wrong unit factor, a shifted centre, an off-by-one mask cut, a dropped key) and each must be caught
+  by the comparison.
 
 ### 3.8 Rebuild and comparison (§2, §4 T2 full-cadence check)
 
@@ -247,6 +267,15 @@ most, so it comes first among the analysis pieces.
   3. an infeasible (b) cell: a false-claim count above c(n) vetoes P1b's calibration; a count within
      c(n) adds nothing; it never supplies coverage, so (b) with no feasible size leaves P1b
      descriptive.
+- **The 49563f1 case as a named test** (Dots, a0f8f7a item 1): at K = 4 with zero baseline
+  recoveries, (b) can hold +3 but neither (c) size can hold both increments; with every feasible (b)
+  check passing, P1b stays descriptive and P1a stays independently assessable. An empty (c) loop
+  that passes would fail this test, which the empty-(b) test alone would miss.
+- **Further assertions from the same review:** missing required coverage fails; n = 199 fails and
+  200 passes at each feasible size of each scenario; exactly 20% infeasible is not infeasible and
+  above 20% is; no usable grid value gives uncalibrated; dependent cells; pilot, recheck, scored,
+  target and test draws come from separate streams; targets are conditioned on size only, so
+  holdouts below the stop floor or with few families are kept.
 - **Further boundary tests:** c(1,000) = 66 and c(200) = 17 from the exact binomial tail;
   K = 3 with a +6 target is infeasible; a holdout below 2K units is unscored; fewer than 20 families
   gives "too few families"; fewer than 10 positives gives the stop floor; a G₀ interval wider than
@@ -254,6 +283,7 @@ most, so it comes first among the analysis pieces.
   G_U; an unresolved crossing makes its units unknown, never negative.
 - **Timing.** The pipeline records its time per scored mock and per pilot pair, so T2 can price the
   study for the forecast (§4).
+- *Status:* written in A2 (`analysis/`); all the tests above are named tests and pass (§4.1).
 
 ### 3.10 P2, V0 to V3
 
@@ -298,12 +328,12 @@ that pass or stop the step, and the approval it waits for.
 | Phase | Work | Needs | Ends with |
 |---|---|---|---|
 | A1 | Common pieces, output grid, T0 script and run sheet | Peter's go-ahead | Tests pass |
-| A2 | P1 analysis and mock study, with Dots' three cases | A1 | Tests pass, timed on synthetic data |
+| A2 | P1 analysis and mock study, with Dots' cases (49563f1, a0f8f7a); family-effect fit | A1 | Tests pass, timed on synthetic data |
 | A3 | Driver, verification logic, watcher, corruption injector on fake Enzo | A1 | Every T2 driver and failure case passes on fakes |
-| A4 | Reducer and reference pass algorithms on synthetic fixtures | A1 | Fixture tests pass; import-independence test passes |
+| A4 | Reducer and reference pass algorithms on synthetic fixtures | A1 | Fixture tests pass; dependency-independence and planted-error tests pass |
 | A5 | Rebuild and comparison; P2 wiring to S4; V1 harness with a toy rule | A2, A4 | Planted disagreements detected |
 | A6 | Forecast and choice rule; parameter-file generator; input scripts | A1, A5 | Golden files and hand cases agree |
-| A7 | Traceability table | A1 to A6 | Dots reviews it |
+| A7 | Traceability table (started in A1 and A2) | A1 to A6 | Dots reviews it |
 | B | Download the pinned Enzo, Grackle and IC generator sources (hash-checked, read only); answer T1's source questions as far as reading can; write the patch diff; fill the template placeholders | Peter's yes to download | Patch diff and source notes; Dots reviews the diff |
 | C | M22 scope change (§8) and T0 request | Peter | T0 approved |
 | D | T0 on yixin; install list from its record | T0 approval | Peter approves installs and the patch |
@@ -313,6 +343,14 @@ that pass or stop the step, and the approval it waits for.
 
 Phases A1 to A7 can run in this container without installs, with NumPy only (§5 item 1). Phase B
 is the first step that touches anything outside the repository.
+
+### 4.1 Progress
+
+A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 99 tests pass with
+`python3 -m unittest discover -s experiments/stg04_3d -t .`, in about 25 seconds.
+`experiments/stg04_3d/TRACEABILITY.md` maps each rule they carry to its function and test, and
+lists the rules left to later phases. The mock study's sizes are the plan's values as defaults;
+the tests run them shrunk. The 12-value coefficient grid is a placeholder until the amendment.
 
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
@@ -325,9 +363,26 @@ is the first step that touches anything outside the repository.
    the install request that follows T0, for Peter's approval with the rest; without it, the code
    uses its own NumPy implementations, which are slower and priced by T2.
 3. **How the mock study's outcome model is fitted.** §5.1 names a multinomial logit with a family
-   random effect fitted on T2, but not the fitting method. Recommendation: a Laplace-approximated
-   fit, chosen and written into the blind amendment with the other frozen laws, and shown to Dots in
-   the traceability table.
+   random effect fitted on T2, but not the fitting method. Draft 2 specifies it before any T2
+   outcome is seen (Dots, a0f8f7a item 5), in `analysis/refit.py`:
+   - *Identifiability.* Negative is the reference outcome; the family effect enters the positive
+     contrast with loading 1 and the unknown contrast with a fitted loading, so a shift common to
+     all three outcomes cancels.
+   - *Variance boundary.* The family standard deviation is floored at 0.01; at the floor the model
+     is the fixed-effects fit.
+   - *Sparse categories.* With fewer than 5 unknowns, the unknown probability is a constant and the
+     positive-against-negative contrast is a binary fit with the same family effect.
+   - *Separation and convergence.* A ridge of 0.01, raised to 1 if the fit fails; separation is
+     flagged when a coefficient exceeds 15 in magnitude or a fitted probability falls below 10⁻⁸;
+     BFGS stops at a gradient below 10⁻⁴ or after 400 iterations; if both attempts fail, the
+     constant model is used and the cell is marked.
+   - *Check.* Against 80-point Gauss–Hermite quadrature on synthetic fixtures, the Laplace
+     log-likelihood differs by 0.004%, 0.13% and 0.56% at family standard deviations of 0.3, 0.8 and
+     1.5 (families of 1 to 4 units), and by 1.2% at 2.5. Tests cover zero variance, sparse unknowns,
+     separation, the common shift and parameter recovery.
+   Recommendation: freeze this tested choice in the blind amendment. If T2's fitted standard
+   deviation exceeds 1.5, use the quadrature fit instead, which the code already has. SciPy is not
+   needed; if it is wanted later, it is pinned only in the approved yixin environment.
 4. **Source of the initial x_H₂ history.** §1 asks for "a published primordial chemistry history".
    One source is chosen and cited before T1.
 5. **IC generator and Enzo commit.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one
@@ -337,6 +392,9 @@ is the first step that touches anything outside the repository.
    phase B; T1 decides.
 7. **Commit messages.** `AGENTS.md` says commit messages carry no AI co-author or attribution lines.
    Earlier commits on this branch carried one; from this document on, none do.
+8. **Ledger and population histories** (Dots, a0f8f7a). Any calibration of the ledger is done on
+   development T2 only; CL2's main run stays held out; expanded population histories stay outside
+   the frozen comparison.
 
 ## 6. Approvals, in the order they are needed
 
@@ -355,8 +413,10 @@ Nothing in this document is sent to Dots until Peter says so.
 
 Before the T0 request goes to Peter:
 - every phase A test passes, run with `python -m unittest discover -s experiments/stg04_3d`;
-- Dots' three cases (§3.9) are present as named tests and pass;
-- the reference pass imports nothing from the reducer;
+- Dots' cases (§3.9), including the 49563f1 regression case, are present as named tests and pass;
+- the reducer and the reference pass share no project code except the HDF5 reader, checked on
+  their transitive dependency trees, and planted one-sided errors in each are caught;
+- the failure injections of §3.5 pass on the fakes;
 - the fake-Enzo driver tests cover every T2 driver and failure case of §4;
 - the traceability table has no plan rule without a function and a test, and Dots has reviewed it;
 - the T0 script calls only read-only commands.
