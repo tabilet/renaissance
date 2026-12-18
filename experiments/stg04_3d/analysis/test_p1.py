@@ -1,5 +1,6 @@
 """P1 pipeline (plan section 5.1, Outcome to Imprecision) on hand-built fixtures."""
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -208,6 +209,61 @@ class Holdout(unittest.TestCase):
         self.assertTrue(p1.is_imprecise(wide, 10))
         self.assertFalse(p1.is_imprecise(p1.Interval(True, 0.0, (0.0, 10.0), (0, 1), (0, 1)), 10))
         self.assertFalse(p1.is_imprecise(p1.Interval(False, 0.2), 10))
+
+class FinalDecisions(unittest.TestCase):
+    """Dots, 28354b6 item 3: imprecision before the gate; empty and small inputs."""
+
+    def fm(self, K=3):
+        return Holdout.fm(None, K)
+
+    def test_wide_interval_blocks_the_claim_and_the_gate(self):
+        u = universe([P] * 12 + [N] * 30)
+        found = p1.TestResult(5, 4, 6, 0.001, True, False)
+        wide = p1.Interval(True, 0.0, (0.0, 13.0), (0.0, 13.0), (0.0, 13.0))
+        with mock.patch.object(p1, "permutation_test", return_value=found) as pt, \
+                mock.patch.object(p1, "bootstrap_interval", return_value=wide):
+            r = p1.evaluate_holdout(u, self.fm(), np.random.default_rng(0))
+        self.assertTrue(r.p1a.found)              # raw diagnostic kept
+        self.assertTrue(r.imprecise)
+        self.assertFalse(r.p1a_claim)
+        self.assertEqual(r.p1b_state, "descriptive")
+        self.assertEqual(pt.call_count, 1)        # P1b never opened
+
+    def test_p1b_imprecision_blocks_its_claim(self):
+        u = universe([P] * 12 + [N] * 30)
+        found = p1.TestResult(5, 4, 6, 0.001, True, False)
+        narrow = p1.Interval(True, 0.0, (2.0, 6.0), (1.0, 6.0), (2.0, 7.0))
+        wide = p1.Interval(True, 0.0, (0.0, 13.0), (0.0, 13.0), (0.0, 13.0))
+        with mock.patch.object(p1, "permutation_test", return_value=found), \
+                mock.patch.object(p1, "bootstrap_interval", side_effect=[narrow, wide]):
+            r = p1.evaluate_holdout(u, self.fm(), np.random.default_rng(0))
+        self.assertTrue(r.p1a_claim)
+        self.assertEqual(r.p1b_state, "tested")
+        self.assertTrue(r.p1b.found and r.imprecise_p1b)
+        self.assertFalse(r.p1b_claim)
+
+    def test_all_excluded_development(self):
+        empty = universe([P])
+        empty = empty.take(np.array([], int))
+        fm = p1.freeze(empty)
+        self.assertFalse(fm.k.feasible)
+        self.assertEqual(len(fm.cuts), 0)
+        r = p1.evaluate_holdout(universe([P] * 12 + [N] * 30), fm, np.random.default_rng(0))
+        self.assertEqual(r.status, "no feasible K")
+
+    def test_t2_entry_below_ten_positives_is_descriptive(self):
+        dev = universe([P] * 9 + [N] * 60)
+        self.assertEqual(p1.freeze_t2(dev).descriptive, p1.T2_TOO_FEW_POSITIVES)
+        self.assertIsNone(p1.freeze(dev).descriptive)   # the mocks' fallback path is separate
+        r = p1.evaluate_holdout(universe([P] * 12 + [N] * 30), p1.freeze_t2(dev),
+                                np.random.default_rng(0))
+        self.assertEqual(r.status, "descriptive")
+        self.assertIsNone(p1.freeze_t2(universe([P] * 10 + [N] * 60)).descriptive)
+
+    def test_conditional_generator_is_marked_pending(self):
+        with self.assertRaises(NotImplementedError):
+            p1.conditional_generator_test()
+
 
 if __name__ == "__main__":
     unittest.main()

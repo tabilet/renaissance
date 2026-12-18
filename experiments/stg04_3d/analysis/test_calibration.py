@@ -271,5 +271,20 @@ class P1aCalibration(unittest.TestCase):
         self.assertTrue(cal.p1a_calibration(cells, res).usable)
 
 
+class BothStagesKept(unittest.TestCase):
+    """Dots, 28354b6 item 4: a (c) grid that only reached its fallback stays "target not
+    reached" even when the fresh recheck reaches both targets."""
+
+    def test_fallback_mark_survives_a_reaching_recheck(self):
+        b = cal.Cell("b", "small", cal.CALIBRATED, (1.0,), (3.4,), 150, 0.0)
+        grid = [cal.GridValue(c, 200, (m,) * 150, (False,) * 150) for c, m in ((0.5, 2.6), (1.0, 2.9))]
+        rc = cal.Recheck(200, (3.1,) * 150, (3.1,) * 150, (False,) * 150)
+        c = cal.cell_c("small", b, grid, rc, 3.0)
+        self.assertEqual(c.status, cal.NOT_REACHED)
+        self.assertTrue(any("(c) grid: target not reached" in m for m in c.marks))
+        self.assertAlmostEqual(c.achieved[0], 3.1)
+        self.assertAlmostEqual(c.achieved[1], 3.1)
+
+
 if __name__ == "__main__":
     unittest.main()

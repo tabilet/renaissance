@@ -75,14 +75,41 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Targets conditioned on size (2K) only; holdouts below the stop floor or with few families are kept | `fresh_holdouts` | `test_discards_only_below_2k`, `test_returns_none_when_target_unreachable` |
 | Uncalibrated cells draw no scored mocks; end-to-end verdicts | `calibrate`, `run_cell`, `summarize` | `test_calibrate_*`, `test_scored_cell_a_and_verdict`, `test_scored_mock_reproducible` |
 
-## Family-effect refit (prep plan §5 item 3, a0f8f7a item 5)
+## Family-effect refit (prep plan §5 item 3; Dots a0f8f7a item 5, 28354b6 item 2)
 
 | Rule | Function | Test |
 |---|---|---|
-| Laplace agrees with 80-point Gauss–Hermite: within 0.5% at s ≤ 0.8, 1% at s = 1.5 (measured 0.004%, 0.13%, 0.56%) | `analysis/refit.py: laplace_loglik, quadrature_loglik` | `test_refit.*.test_agree_for_one_random_effect`, `test_quadrature_order_converged` |
-| Zero variance reduces to fixed effects; boundary at S_MIN | `fit` | `test_zero_variance_reduces_to_fixed_effects`, `test_zero_variance_boundary` |
-| Identifiable contrasts: a common shift cancels | `laplace_loglik` | `test_common_shift_cancels` |
-| Parameter recovery; sparse unknowns; separation flagged | `fit` | `test_recovers_parameters`, `test_sparse_unknowns`, `test_separation_is_flagged_and_finite` |
+| Adaptive Gauss–Hermite (order 15) for every fit, no switch; agrees with plain order-150 GH to 1e-3 for s ≤ 2.5 | `analysis/refit.py: marginal_loglik` | `test_refit.Integration.test_adaptive_quadrature_matches_reference` |
+| Order converged at large s and larger families (15 against 40) | `marginal_loglik` | `test_adaptive_order_converged_at_large_s` |
+| Fitted s, loading, coefficients and probabilities agree between orders 15 and 30, s = 0.8 and 2.0, family sizes 1 + Poisson(1.5) and 1 + Poisson(6) | `fit`, `predict` | `test_fitted_parameters_stable_across_orders` |
+| Laplace is order 1 and only a diagnostic | `laplace_loglik` | `test_laplace_is_order_one_and_only_a_diagnostic` |
+| Inner mode convergence checked; unconverged mode is a failure | `family_modes` | `test_inner_mode_failure_raises_in_strict_mode` |
+| A failed random-effects fit is retried and flagged, never replaced by the fixed-effects fit | `fit` | `test_failed_random_effects_fit_is_retried_and_flagged` |
+| A true variance boundary uses the fixed-effects fit, flagged, loading 0 | `fit` | `test_true_boundary_uses_fixed_effects_and_says_so`, `test_zero_variance_data` |
+| Zero variance reduces to fixed effects; a common shift cancels | `marginal_loglik` | `test_zero_variance_reduces_to_fixed_effects`, `test_common_shift_cancels` |
+| Parameter recovery; sparse unknowns; separation flagged; P1 codes refused | `fit` | `test_recovers_parameters`, `test_sparse_unknowns`, `test_separation_is_flagged_and_finite`, `test_refuses_p1_codes` |
+
+## Fit to generator (Dots 28354b6 item 1)
+
+| Rule | Function | Test |
+|---|---|---|
+| P1 codes (−1, 1, 0) converted to refit's (0, 1, 2); anything else refused | `mockgen.encode_outcome` | `test_mockstudy.TestOutcomeLaw.test_codes`, `test_unknowns_are_not_read_as_negatives` |
+| One conversion: intercepts absorb H's mean; s = 0 gives loading 0; sparse and constant fits keep the constant unknown | `mockgen.outcome_law` | `test_multinomial_at_nonzero_means`, `test_zero_variance_has_finite_loading`, `test_sparse_and_constant_fits` |
+| Non-finite laws fail | `outcome_law` | `test_nonfinite_values_fail` |
+| Real-T2 laws need the EPS merger rate, measured between-family variance and effect directions; no synthetic fallback on that path | `mockgen.t2_laws`, `mockgen.draw` | `test_t2_laws_need_every_value`, `test_no_synthetic_fallbacks_on_the_t2_path` |
+
+## Final decisions and records (Dots 28354b6 items 3 and 4)
+
+| Rule | Function | Test |
+|---|---|---|
+| Imprecision decided before the gate: a wide P1a interval blocks the claim and P1b; raw test kept | `p1.evaluate_holdout` | `test_p1.FinalDecisions.test_wide_interval_blocks_the_claim_and_the_gate` |
+| P1b's own imprecision blocks its claim | `evaluate_holdout` | `test_p1b_imprecision_blocks_its_claim` |
+| Mock counts use final claims; raw counts kept as diagnostics | `mockstudy.summarize` | `test_mockstudy.TestEndToEnd.test_summary_counts_final_claims_not_raw_tests` |
+| All units excluded in development: no feasible K, no crash | `p1.freeze`, `stratum_cuts` | `test_all_excluded_development` |
+| Real T2 below 10 assessable positives: descriptive, separate from the mocks' fallback | `p1.freeze_t2` | `test_t2_entry_below_ten_positives_is_descriptive` |
+| (c) grid fallback stays "target not reached" after a reaching recheck; both stages in the marks | `calibration.cell_c` | `test_calibration.BothStagesKept.test_fallback_mark_survives_a_reaching_recheck` |
+| Every pilot pair's record kept: G0, G_L, G_U means and spreads, discard fraction, time, reason if unusable | `mockstudy.pilot_pair`, `Calibration` | `test_calibrate_path_with_lowered_usable_minimum` |
+| One set of target holdouts per mock, shared by P1a and P1b | `mockstudy.scored_mock` | `test_shared_targets_for_both_contrasts` |
 
 ## Later phases
 
@@ -91,3 +118,7 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Reference independence: transitive dependency check, shared code limited to the HDF5 reader, hand-derived fixtures and one-sided planted errors on both paths (a0f8f7a item 2) | A5 |
 | Failure injection: stalled or killed reference pass, disagreement, interrupted writes around durable commit and restart (a0f8f7a item 4) | A4, A5 |
 | Adapter, digest, cadence and resource behaviour | T1, T2 (real runs, need approval) |
+| Conditional generator after a failed permutation calibration (fresh seeds, pilot coefficients kept); marked pending in `p1.conditional_generator_test` | F (after T2) |
+| Real input wiring: reducer records to P1's universe, pre-crossing flux summaries with sample count and longest gap, the sealed top-K record | A5 |
+| T2-fitted laws: feature laws, per-scenario directions, EPS merger rate, measured between-family spread; built only through `mockgen.t2_laws` | F |
+| The 12-value coefficient grid, frozen in the amendment | G |

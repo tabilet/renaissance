@@ -321,7 +321,10 @@ def families_from_links(ids, links):
 
 def stratum_cuts(logmass, min_count=MIN_STRATUM):
     """Quartiles of the development universe, frozen; a stratum with fewer than 5 units
-    is merged with its neighbour (the smaller one, or the only one at an edge)."""
+    is merged with its neighbour (the smaller one, or the only one at an edge). An empty
+    universe has no cuts (one stratum)."""
+    if len(logmass) == 0:
+        return np.array([])
     cuts = list(np.quantile(logmass, [0.25, 0.5, 0.75]))
     while cuts:
         counts = np.bincount(np.searchsorted(cuts, logmass, side="right"), minlength=len(cuts) + 1)
@@ -471,25 +474,56 @@ class FrozenModel:
     residualizers: dict        # contrast -> Residualizer
     cuts: np.ndarray
     k: KChoice
+    descriptive: str = None    # set on the real T2 path when P1 can only be descriptive
 
 
 def freeze(dev, signs=None):
-    """Rerun the development pipeline: weights (or fallback), residualizing fits, strata, K."""
+    """Rerun the development pipeline: weights (or fallback), residualizing fits, strata, K.
+    This is the mock study's development step; the fallback weights below 10 positives
+    are part of it. The real T2 entry point is freeze_t2."""
     sg = {} if signs is None else signs
     models = {arm: fit_arm(dev, arm, sg.get(arm)) for arm in ("H", "HF", "HFB")}
+    if len(dev) == 0:
+        return FrozenModel(models, {}, np.array([]), KChoice(0, False, 0.0, 0.0))
     res = {c: fit_residualizer(dev, c) for c in CONTRASTS}
     return FrozenModel(models, res, stratum_cuts(dev.logmass), choose_k(dev, models["H"]))
+
+
+T2_TOO_FEW_POSITIVES = "fewer than 10 assessable positives in T2: descriptive, Peter told before launch"
+
+
+def freeze_t2(dev, signs=None):
+    """Section 5.1 "Too few positives": on the real T2, fewer than 10 assessable positives
+    means no generator is trusted and P1 is descriptive. The frozen pieces are still
+    recorded, but evaluate_holdout scores nothing."""
+    fm = freeze(dev, signs)
+    if dev.n_positive < FALLBACK_MIN_POSITIVES:
+        fm.descriptive = T2_TOO_FEW_POSITIVES
+    return fm
+
+
+def conditional_generator_test(*args, **kwargs):
+    """Section 5.1 "If the permutation test fails": null data sets drawn from the fitted
+    clustered model for the added features given the baseline and the family, checked on
+    1,000 fresh mocks per scenario with new seeds and the pilot coefficients kept; if
+    that also fails, P1 is descriptive. Pending: written once the permutation test's own
+    calibration has run on T2 (phase F); until then a failed permutation calibration
+    leaves P1 descriptive."""
+    raise NotImplementedError("conditional generator: pending (prep plan section 3.9)")
 
 
 @dataclass
 class HoldoutResult:
     status: str                       # "scored", or the reason it is not
-    p1a: TestResult = None
+    p1a: TestResult = None            # raw test diagnostics, kept whatever the final claim
     p1b: TestResult = None
-    p1b_state: str = "not tested"     # "tested", "descriptive" (P1a not found), "not tested"
+    p1b_state: str = "not tested"     # "tested", "unevaluable", "descriptive" (no P1a claim)
     interval_p1a: Interval = None
     interval_p1b: Interval = None
-    imprecise: bool = False
+    imprecise: bool = False           # P1a's G0 interval wider than the positives
+    imprecise_p1b: bool = False
+    p1a_claim: bool = False           # final: found and not imprecise
+    p1b_claim: bool = False
     n_positive: int = 0
     n_families: int = 0
 
@@ -503,6 +537,9 @@ def evaluate_holdout(hold, fm, rng, n_perm=N_PERMUTATIONS, n_boot=N_BOOTSTRAP,
                      min_distinct=MIN_DISTINCT_PERMUTATIONS):
     """Scores one holdout universe (eligibility already applied) under a frozen model."""
     r = HoldoutResult("scored", n_positive=hold.n_positive, n_families=hold.n_families())
+    if fm.descriptive:
+        r.status = "descriptive"
+        return r
     if not fm.k.feasible:
         r.status = "no feasible K"
         return r
@@ -521,15 +558,19 @@ def evaluate_holdout(hold, fm, rng, n_perm=N_PERMUTATIONS, n_boot=N_BOOTSTRAP,
     if r.p1a.unevaluable:
         return r
     r.interval_p1a = bootstrap_interval(hold, "P1a", fm.models, K, rng, n_boot)
-    if r.p1a.found:
-        r.p1b = permutation_test(hold, "P1b", fm.models, fm.residualizers["P1b"], K, fm.cuts, rng,
-                                 n_perm, min_distinct)
-        r.p1b_state = "tested" if not r.p1b.unevaluable else "unevaluable"
-        if not r.p1b.unevaluable:
-            r.interval_p1b = bootstrap_interval(hold, "P1b", fm.models, K, rng, n_boot)
-    else:
-        r.p1b_state = "descriptive"
+    # "Imprecision takes precedence ... whatever the test says": decided before the gate.
     r.imprecise = is_imprecise(r.interval_p1a, r.n_positive)
+    r.p1a_claim = r.p1a.found and not r.imprecise
+    if not r.p1a_claim:
+        r.p1b_state = "descriptive"
+        return r
+    r.p1b = permutation_test(hold, "P1b", fm.models, fm.residualizers["P1b"], K, fm.cuts, rng,
+                             n_perm, min_distinct)
+    r.p1b_state = "tested" if not r.p1b.unevaluable else "unevaluable"
+    if not r.p1b.unevaluable:
+        r.interval_p1b = bootstrap_interval(hold, "P1b", fm.models, K, rng, n_boot)
+        r.imprecise_p1b = is_imprecise(r.interval_p1b, r.n_positive)
+        r.p1b_claim = r.p1b.found and not r.imprecise_p1b
     return r
 
 

@@ -1,10 +1,10 @@
-# STG-04 minimal 3D comparison: implementation preparation (draft 2)
+# STG-04 minimal 3D comparison: implementation preparation (draft 3)
 
-**Status.** Draft 2, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
+**Status.** Draft 3, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
 accepted STG-04 3D comparison", 00:13 UTC; "Start all four", 00:22 UTC) and reviewed by Dots
-(a0f8f7a, revise). Draft 2 folds in that review's five findings and the ledger note, and records
-phases A1 and A2, which Peter authorised at 01:51 UTC, as written and tested (§4.1). Not yet sent
-to Dots.
+(a0f8f7a, revise). Draft 2 folded in that review and recorded phases A1 and A2, which Peter
+authorised at 01:51 UTC; Dots reviewed it with the code (28354b6, revise). Draft 3 records the
+corrections to A1 and A2 that review asked for (§3.9, §4.1, §5 item 3). Not yet sent to Dots.
 
 **What this is.** A plan for building and checking everything the accepted run plan needs before
 its first step on yixin: the code, the inputs, the configurations, the analysis scripts and the
@@ -283,6 +283,32 @@ most, so it comes first among the analysis pieces.
   G_U; an unresolved crossing makes its units unknown, never negative.
 - **Timing.** The pipeline records its time per scored mock and per pilot pair, so T2 can price the
   study for the forecast (§4).
+- **Corrections after Dots' review of the code** (28354b6):
+  1. *Fit to generator.* One conversion (`mockgen.outcome_law`) from the fitted law to the
+     generator's: P1's outcome codes (−1, 1, 0) are converted to the fit's (0, 1, 2) and anything
+     else is refused, so an unknown can never be read as a negative; intercepts absorb the mean of H,
+     because the generator centres H; zero variance gives loading 0, never a missing value; sparse
+     and constant fits keep their constant unknown probability; a non-finite law is an error. The
+     real study's laws are built only by `mockgen.t2_laws`, which requires the EPS merger rate, the
+     measured between-family spread and the effect directions; the synthetic defaults are for tests
+     and cannot reach that path.
+  2. *Fitting method.* See §5 item 3.
+  3. *Final decisions.* Imprecision is decided before the gate: a P1a claim needs a found test and
+     a G₀ interval no wider than the number of positives, and P1b is opened only behind a P1a claim,
+     with its own imprecision rule. The raw test results are kept as diagnostics. The mock counts
+     use final claims. An empty development set gives "no feasible K" without failing. The real T2
+     entry point (`p1.freeze_t2`) makes P1 descriptive below 10 assessable positives, separately from
+     the mocks' fallback weights. The conditional generator is marked pending
+     (`p1.conditional_generator_test`), so until it is written a failed permutation calibration
+     leaves P1 descriptive.
+  4. *Records.* A (c) grid that reached only its fallback stays "target not reached" even if the
+     recheck reaches both targets, and both stages are recorded. Every pilot pair keeps its G₀,
+     G_L and G_U means and spreads, its discard fraction, its time and, if unusable, why. Each scored
+     mock draws one set of target holdouts shared by P1a and P1b. Infeasible cells keep their
+     diagnostics and stay out of power and coverage.
+  5. *Pending wiring.* The traceability table now lists what still waits for real inputs: the
+     reducer-to-universe wiring, the pre-crossing flux summaries, the sealed top-K record, and the
+     T2-fitted laws.
 - *Status:* written in A2 (`analysis/`); all the tests above are named tests and pass (§4.1).
 
 ### 3.10 P2, V0 to V3
@@ -346,8 +372,9 @@ is the first step that touches anything outside the repository.
 
 ### 4.1 Progress
 
-A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 99 tests pass with
-`python3 -m unittest discover -s experiments/stg04_3d -t .`, in about 25 seconds.
+A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 122 tests pass with
+`python3 -m unittest discover -s experiments/stg04_3d -t .`, in about 35 seconds (99 in draft 2,
+plus 23 for the corrections of §3.9).
 `experiments/stg04_3d/TRACEABILITY.md` maps each rule they carry to its function and test, and
 lists the rules left to later phases. The mock study's sizes are the plan's values as defaults;
 the tests run them shrunk. The 12-value coefficient grid is a placeholder until the amendment.
@@ -363,26 +390,31 @@ the tests run them shrunk. The 12-value coefficient grid is a placeholder until 
    the install request that follows T0, for Peter's approval with the rest; without it, the code
    uses its own NumPy implementations, which are slower and priced by T2.
 3. **How the mock study's outcome model is fitted.** §5.1 names a multinomial logit with a family
-   random effect fitted on T2, but not the fitting method. Draft 2 specifies it before any T2
-   outcome is seen (Dots, a0f8f7a item 5), in `analysis/refit.py`:
+   random effect fitted on T2, but not the fitting method. Draft 2 proposed Laplace with a switch to
+   quadrature above s = 1.5; Dots found that the switch did not exist in the code and that a
+   likelihood difference at fixed coefficients does not bound the bias in fitted values (28354b6
+   item 2). Draft 3 uses **adaptive Gauss–Hermite quadrature of order 15 for every fit**, with no
+   switch; Laplace remains only as a diagnostic. In `analysis/refit.py`:
    - *Identifiability.* Negative is the reference outcome; the family effect enters the positive
      contrast with loading 1 and the unknown contrast with a fitted loading, so a shift common to
      all three outcomes cancels.
-   - *Variance boundary.* The family standard deviation is floored at 0.01; at the floor the model
-     is the fixed-effects fit.
+   - *Inner mode.* Newton's method per family, at most 100 steps of at most 5 each; a mode that does
+     not converge makes that evaluation fail.
+   - *Failure against boundary.* A random-effects fit that does not converge is retried with the
+     stronger ridge and flagged; it is never replaced silently by the fixed-effects fit. A converged
+     fit with s below 0.01, or no likelihood gain over the fixed-effects fit, is the variance
+     boundary: the fixed-effects fit is used, flagged, with loading 0.
    - *Sparse categories.* With fewer than 5 unknowns, the unknown probability is a constant and the
      positive-against-negative contrast is a binary fit with the same family effect.
-   - *Separation and convergence.* A ridge of 0.01, raised to 1 if the fit fails; separation is
-     flagged when a coefficient exceeds 15 in magnitude or a fitted probability falls below 10⁻⁸;
-     BFGS stops at a gradient below 10⁻⁴ or after 400 iterations; if both attempts fail, the
-     constant model is used and the cell is marked.
-   - *Check.* Against 80-point Gauss–Hermite quadrature on synthetic fixtures, the Laplace
-     log-likelihood differs by 0.004%, 0.13% and 0.56% at family standard deviations of 0.3, 0.8 and
-     1.5 (families of 1 to 4 units), and by 1.2% at 2.5. Tests cover zero variance, sparse unknowns,
-     separation, the common shift and parameter recovery.
-   Recommendation: freeze this tested choice in the blind amendment. If T2's fitted standard
-   deviation exceeds 1.5, use the quadrature fit instead, which the code already has. SciPy is not
-   needed; if it is wanted later, it is pinned only in the approved yixin environment.
+   - *Separation and convergence.* A ridge of 0.01, raised to 1 on separation or failure;
+     separation is flagged when a coefficient exceeds 15 in magnitude or a fitted probability falls
+     below 10⁻⁸; BFGS stops at a gradient below 10⁻⁴ or after 400 iterations; if both ridges fail,
+     the constant model is used and flagged.
+   - *Check.* Order 15 agrees with plain 150-point Gauss–Hermite to 10⁻³ in log-likelihood for s up
+     to 2.5. Fitted s, loading, coefficients and predicted probabilities agree between orders 15 and
+     30 for s = 0.8 and 2.0, with family sizes of 1 + Poisson(1.5) and 1 + Poisson(6). A fit takes
+     about half a second for 300 families.
+   Recommendation: freeze this method and order in the blind amendment. SciPy is not needed.
 4. **Source of the initial x_H₂ history.** §1 asks for "a published primordial chemistry history".
    One source is chosen and cited before T1.
 5. **IC generator and Enzo commit.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one

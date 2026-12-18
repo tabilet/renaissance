@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from experiments.stg04_3d.analysis import p1
+from experiments.stg04_3d.analysis import p1, refit
 
 JITTER_FRACTION = 0.10          # 10% of each feature's T2 spread
 MIN_FAMILIES_FOR_RESAMPLING = 20
@@ -54,10 +54,11 @@ class Laws:
     loading_unk: float            # u_out's loading on the unknown contrast
     sd_uout: float
     constant_unknown: float = None  # set when T2 has fewer than 5 unknowns
-    merge_lambda: float = 0.3     # small-T2 family law: sizes 1 + Poisson(lambda)
-    between_var: np.ndarray = None  # small-T2 family offset variance per H feature
+    merge_lambda: float = None    # small-T2 family law: sizes 1 + Poisson(lambda), from EPS
+    between_var: np.ndarray = None  # small-T2 family offset variance per H feature, measured
     dir_F: np.ndarray = None      # effect direction in F's residual space
     dir_B: np.ndarray = None      # effect direction in B_perp space
+    origin: str = "synthetic"     # "synthetic" (tests only) or "T2"; T2 laws allow no fallbacks
 
 
 @dataclass(frozen=True)
@@ -100,8 +101,12 @@ def _small_law(src, laws, n_units, rng):
     """Fewer than 20 pre-exclusion families: sizes 1 + Poisson(lambda); units draw H and
     eligibility together from T2's units with a shared family offset."""
     rows, fam, offs = [], [], []
+    if laws.merge_lambda is None:
+        raise ValueError("small-T2 law needs merge_lambda (the EPS merger rate)")
     var = laws.between_var
     if var is None:
+        if laws.origin != "synthetic":
+            raise ValueError("T2 laws need the measured between-family variance")
         var = FALLBACK_BETWEEN_FRACTION * src.H.var(axis=0)
     c = 0
     while sum(len(r) for r in rows) < n_units:
@@ -135,23 +140,16 @@ def draw(src, laws, effects, n_units, rng, min_samples=p1.MIN_SAMPLES_PROVISIONA
     BF = 0.0 if effects.zero_BF else Fresid @ laws.C_F
     B = Z @ laws.C_H + BF + Bperp
     u_out = rng.normal(0, laws.sd_uout, nfam)[fam]
+    if laws.origin != "synthetic" and (laws.dir_F is None or laws.dir_B is None):
+        raise ValueError("T2 laws need explicit effect directions")
     dF = laws.dir_F if laws.dir_F is not None else np.ones(pF) / np.sqrt(pF)
     dB = laws.dir_B if laws.dir_B is not None else np.ones(pB) / np.sqrt(pB)
     sF = np.sqrt(laws.sd_uF ** 2 + laws.sd_eF ** 2) or 1.0
     sB = np.sqrt(laws.sd_uperp ** 2 + laws.sd_eperp ** 2) or 1.0
     Hc = H - src.H.mean(axis=0)
-    eta_pos = laws.alpha_pos + Hc @ laws.beta_pos + u_out \
-        + effects.on_F * (Fresid @ dF) / sF + effects.on_Bperp * (Bperp @ dB) / sB
+    extra = effects.on_F * (Fresid @ dF) / sF + effects.on_Bperp * (Bperp @ dB) / sB
+    p_pos, p_unk = outcome_probabilities(laws, Hc, u_out, extra)
     u = rng.random(n)
-    if laws.constant_unknown is not None:
-        p_unk = np.full(n, laws.constant_unknown)
-        p_pos = (1 - p_unk) / (1 + np.exp(-eta_pos))
-    else:
-        eta_unk = laws.alpha_unk + Hc @ laws.beta_unk + laws.loading_unk * u_out
-        m = np.maximum(0.0, np.maximum(eta_pos, eta_unk))
-        e0, ep, eu = np.exp(-m), np.exp(eta_pos - m), np.exp(eta_unk - m)
-        tot = e0 + ep + eu
-        p_pos, p_unk = ep / tot, eu / tot
     outcome = np.where(u < p_pos, p1.POSITIVE, np.where(u < p_pos + p_unk, p1.UNKNOWN, p1.NEGATIVE))
     keep = (~src.already_cooled[rows]) & (~src.left_censored[rows]) \
         & (src.n_samples[rows] >= min_samples) & src.valid[rows]
@@ -171,7 +169,90 @@ def synthetic_source(rng, n_families=60, mean_size=1.4, pH=3):
 
 
 def default_laws(pH=3, pF=2, pB=2, alpha_pos=-1.5, alpha_unk=-2.0):
-    return Laws(A_F=np.vstack([np.zeros(pF), 0.3 * np.ones((pH, pF))]), sd_eF=1.0, sd_uF=0.3,
+    """Synthetic laws for tests only; the real study builds its laws with t2_laws."""
+    return Laws(merge_lambda=0.3, A_F=np.vstack([np.zeros(pF), 0.3 * np.ones((pH, pF))]), sd_eF=1.0, sd_uF=0.3,
                 C_H=np.vstack([np.zeros(pB), 0.2 * np.ones((pH, pB))]), C_F=0.3 * np.eye(pF, pB),
                 sd_eperp=1.0, sd_uperp=0.3, alpha_pos=alpha_pos, beta_pos=np.r_[0.8, np.zeros(pH - 1)],
                 alpha_unk=alpha_unk, beta_unk=np.zeros(pH), loading_unk=0.5, sd_uout=0.4)
+
+
+# ----------------------------------------------------- the fitted outcome law
+
+_TO_REFIT = {p1.NEGATIVE: refit.NEG, p1.POSITIVE: refit.POS, p1.UNKNOWN: refit.UNK}
+
+
+def encode_outcome(outcome):
+    """P1's codes (negative -1, positive 1, unknown 0) to refit's (0, 1, 2). Any other
+    value is an error, so an unknown can never be read as a negative."""
+    o = np.asarray(outcome)
+    bad = ~np.isin(o, list(_TO_REFIT))
+    if bad.any():
+        raise ValueError(f"unexpected outcome codes: {np.unique(o[bad])}")
+    out = np.empty(o.shape, int)
+    for k, v in _TO_REFIT.items():
+        out[o == k] = v
+    return out
+
+
+def outcome_probabilities(laws, Hc, u_out, extra_pos=0.0):
+    """(p_pos, p_unk) per unit from the laws at centred features Hc."""
+    eta_pos = laws.alpha_pos + Hc @ laws.beta_pos + u_out + extra_pos
+    if laws.constant_unknown is not None:
+        p_unk = np.full(len(Hc), laws.constant_unknown)
+        return (1 - p_unk) / (1 + np.exp(-np.clip(eta_pos, -500, 500))), p_unk
+    eta_unk = laws.alpha_unk + Hc @ laws.beta_unk + laws.loading_unk * u_out
+    m = np.maximum(0.0, np.maximum(eta_pos, eta_unk))
+    e0, ep, eu = np.exp(-m), np.exp(eta_pos - m), np.exp(eta_unk - m)
+    tot = e0 + ep + eu
+    return ep / tot, eu / tot
+
+
+def fit_outcome_law(universe, order=refit.AGHQ_ORDER):
+    """Fit refit's law on a P1 universe: outcomes encoded, H as stored, families as given."""
+    return refit.fit(universe.H, encode_outcome(universe.outcome), universe.family, order)
+
+
+def outcome_law(fit, H_mean):
+    """The one conversion from a refit.Fit (on uncentred H) to the outcome fields of Laws
+    (on H centred at H_mean, as draw() uses). Intercepts absorb the centring; s = 0 gives
+    loading 0; sparse and constant fits keep their constant unknown probability. Raises
+    if any field is not finite."""
+    H_mean = np.asarray(H_mean, float)
+    p = len(H_mean)
+    if fit.kind == "constant":
+        f = fit.fractions
+        with np.errstate(divide="ignore"):
+            a_pos = np.log(f[refit.POS] / f[refit.NEG])
+            a_unk = 0.0 if fit.constant_unknown is not None else np.log(f[refit.UNK] / f[refit.NEG])
+        out = dict(alpha_pos=a_pos, beta_pos=np.zeros(p), alpha_unk=a_unk, beta_unk=np.zeros(p),
+                   loading_unk=0.0, sd_uout=0.0, constant_unknown=fit.constant_unknown)
+    else:
+        a_pos = fit.b_pos[0] + H_mean @ fit.b_pos[1:]
+        if fit.kind == "binary+constant":
+            a_unk, b_unk, load = 0.0, np.zeros(p), 0.0
+        else:
+            a_unk, b_unk = fit.b_unk[0] + H_mean @ fit.b_unk[1:], fit.b_unk[1:]
+            load = fit.loading if fit.sigma > 0 else 0.0
+        out = dict(alpha_pos=float(a_pos), beta_pos=np.array(fit.b_pos[1:], float),
+                   alpha_unk=float(a_unk), beta_unk=np.array(b_unk, float), loading_unk=float(load),
+                   sd_uout=float(fit.sigma), constant_unknown=fit.constant_unknown)
+    vals = [out["alpha_pos"], out["alpha_unk"], out["loading_unk"], out["sd_uout"],
+            *out["beta_pos"], *out["beta_unk"]]
+    if out["constant_unknown"] is not None:
+        vals.append(out["constant_unknown"])
+    if not np.all(np.isfinite(vals)):
+        raise ValueError(f"non-finite outcome law from a {fit.kind} fit: {out}")
+    return out
+
+
+def t2_laws(feature_laws, fit, src, merge_lambda, between_var, dir_F, dir_B):
+    """Laws for the real study: feature laws fitted on T2 (dict of A_F, sd_eF, sd_uF, C_H,
+    C_F, sd_eperp, sd_uperp), the fitted outcome law, and every value draw() would
+    otherwise default, given explicitly. No synthetic default reaches this path."""
+    for name, v in (("merge_lambda", merge_lambda), ("between_var", between_var),
+                    ("dir_F", dir_F), ("dir_B", dir_B)):
+        if v is None or not np.all(np.isfinite(np.atleast_1d(v))):
+            raise ValueError(f"T2 laws need a finite {name}")
+    return Laws(**feature_laws, **outcome_law(fit, src.H.mean(axis=0)),
+                merge_lambda=float(merge_lambda), between_var=np.asarray(between_var, float),
+                dir_F=np.asarray(dir_F, float), dir_B=np.asarray(dir_B, float), origin="T2")

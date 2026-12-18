@@ -9,7 +9,7 @@ from unittest import mock
 
 import numpy as np
 
-from experiments.stg04_3d.analysis import calibration as cal, mockgen, mockstudy as ms, p1
+from experiments.stg04_3d.analysis import calibration as cal, mockgen, mockstudy as ms, p1, refit
 
 
 def tiny(**kw):
@@ -102,6 +102,95 @@ class TestDraw(unittest.TestCase):
         self.assertAlmostEqual(np.mean(u.outcome == p1.UNKNOWN), 0.1, delta=0.01)
 
 
+def feature_laws():
+    L = mockgen.default_laws()
+    return {k: getattr(L, k) for k in ("A_F", "sd_eF", "sd_uF", "C_H", "C_F", "sd_eperp", "sd_uperp")}
+
+
+class TestOutcomeLaw(unittest.TestCase):
+    """Dots, 28354b6 item 1: one explicit conversion from the fit to the generator."""
+
+    def setUp(self):
+        rng = np.random.default_rng(20)
+        self.H = np.column_stack([rng.normal(6.0, 0.4, 200), rng.normal(2.0, 1, 200),
+                                  rng.normal(-1.0, 1, 200)])
+        self.mean = self.H.mean(axis=0)
+
+    def check(self, fit, u=0.0):
+        law = mockgen.outcome_law(fit, self.mean)
+        laws = replace(mockgen.default_laws(), **law)
+        pp, pu = mockgen.outcome_probabilities(laws, self.H - self.mean, np.full(len(self.H), u))
+        P = refit.predict(fit, self.H, u)
+        np.testing.assert_allclose(pp, P[:, refit.POS], atol=1e-12)
+        np.testing.assert_allclose(pu, P[:, refit.UNK], atol=1e-12)
+        return law
+
+    def test_codes(self):
+        o = np.array([p1.NEGATIVE, p1.POSITIVE, p1.UNKNOWN, p1.UNKNOWN])
+        np.testing.assert_array_equal(mockgen.encode_outcome(o), [refit.NEG, refit.POS, refit.UNK,
+                                                                  refit.UNK])
+        with self.assertRaises(ValueError):
+            mockgen.encode_outcome(np.array([2]))
+
+    def test_unknowns_are_not_read_as_negatives(self):
+        # P1's unknown code 0 is refit's NEG code; passing P1's array directly would turn
+        # every unknown into a negative. The encoded fit keeps the unknown regression.
+        src, laws = source(n_families=400), mockgen.default_laws(alpha_unk=-0.5)
+        u = mockgen.draw(src, laws, mockgen.Effects(), 3000, np.random.default_rng(21)).universe
+        f = mockgen.fit_outcome_law(u)
+        self.assertEqual(f.kind, "multinomial")
+        self.assertAlmostEqual(refit.predict(f, u.H).mean(axis=0)[refit.UNK],
+                               np.mean(u.outcome == p1.UNKNOWN), delta=0.02)
+
+    def test_multinomial_at_nonzero_means(self):
+        f = refit.Fit("multinomial", np.array([-3.0, 0.5, 0.2, 0.0]), np.array([-2.0, 0.1, 0.0, 0.3]),
+                      0.5, 0.7)
+        for u in (0.0, 1.3):
+            law = self.check(f, u)
+        self.assertAlmostEqual(law["alpha_pos"], -3.0 + self.mean @ [0.5, 0.2, 0.0])
+
+    def test_zero_variance_has_finite_loading(self):
+        f = refit.Fit("multinomial", np.array([-3.0, 0.5, 0.2, 0.0]), np.array([-2.0, 0.1, 0.0, 0.3]),
+                      0.0, float("nan"))
+        self.assertEqual(self.check(f)["loading_unk"], 0.0)
+
+    def test_sparse_and_constant_fits(self):
+        self.check(refit.Fit("binary+constant", np.array([-1.0, 0.3, 0.0, 0.0]), None, 0.4, 0.0,
+                             constant_unknown=0.02))
+        self.check(refit.Fit("constant", fractions=(0.7, 0.2, 0.1)))
+        self.check(refit.Fit("constant", fractions=(0.8, 0.2, 0.0), constant_unknown=0.01))
+
+    def test_nonfinite_values_fail(self):
+        with self.assertRaises(ValueError):
+            mockgen.outcome_law(refit.Fit("constant", fractions=(1.0, 0.0, 0.0)), self.mean)
+        with self.assertRaises(ValueError):
+            mockgen.outcome_law(refit.Fit("multinomial", np.array([0.0, 1, 0, 0]),
+                                          np.array([0.0, 0, 0, 0]), 0.5, float("nan")), self.mean)
+
+    def test_t2_laws_need_every_value(self):
+        src = source()
+        f = refit.Fit("constant", fractions=(0.7, 0.2, 0.1))
+        for missing in ("merge_lambda", "between_var", "dir_F", "dir_B"):
+            kw = dict(merge_lambda=0.4, between_var=np.ones(3), dir_F=np.ones(2), dir_B=np.ones(2))
+            kw[missing] = None
+            with self.assertRaises(ValueError, msg=missing):
+                mockgen.t2_laws(feature_laws(), f, src, **kw)
+        laws = mockgen.t2_laws(feature_laws(), f, src, 0.4, np.ones(3), np.ones(2) / 2 ** .5,
+                               np.ones(2) / 2 ** .5)
+        self.assertEqual(laws.origin, "T2")
+
+    def test_no_synthetic_fallbacks_on_the_t2_path(self):
+        small = source(n_families=12)
+        t2 = replace(mockgen.default_laws(), origin="T2")
+        with self.assertRaises(ValueError):           # between-family variance missing
+            mockgen.draw(small, t2, mockgen.Effects(), 100, np.random.default_rng(0))
+        with self.assertRaises(ValueError):           # merger rate missing
+            mockgen.draw(small, replace(mockgen.default_laws(), merge_lambda=None), mockgen.Effects(),
+                         100, np.random.default_rng(0))
+        with self.assertRaises(ValueError):           # effect directions missing
+            mockgen.draw(source(), t2, mockgen.Effects(), 100, np.random.default_rng(0))
+
+
 class TestFreshHoldouts(unittest.TestCase):
     def test_discards_only_below_2k(self):
         src, laws = source(), mockgen.default_laws()
@@ -125,7 +214,7 @@ class TestFreshHoldouts(unittest.TestCase):
 
 class TestEndToEnd(unittest.TestCase):
     def test_calibrate_with_tiny_pilots_leaves_cells_uncalibrated(self):
-        cells = ms.calibrate(source(), mockgen.default_laws(), tiny())
+        cells = ms.calibrate(source(), mockgen.default_laws(), tiny()).cells
         self.assertEqual(cells[("a", "single")].status, cal.CALIBRATED)
         for key in (("b", "small"), ("b", "large"), ("c", "small"), ("c", "large"), ("d", "large")):
             self.assertEqual(cells[key].status, cal.UNCALIBRATED, key)   # 3 pairs < 100 usable
@@ -133,7 +222,20 @@ class TestEndToEnd(unittest.TestCase):
 
     def test_calibrate_path_with_lowered_usable_minimum(self):
         with mock.patch.object(cal, "USABLE_MIN", 1):
-            cells = ms.calibrate(source(), mockgen.default_laws(), tiny())
+            c = ms.calibrate(source(), mockgen.default_laws(), tiny())
+        cells = c.cells
+        # every grid value keeps every pair's record, usable or not
+        for key, vals in c.grids.items():
+            self.assertEqual(len(vals), 2, key)
+            for v in vals:
+                self.assertEqual(len(v.pairs), 3)
+                for r in v.pairs:
+                    self.assertGreater(r.seconds, 0.0)
+                    if r.usable:
+                        self.assertEqual(set(r.gains["P1a"]), {"g0", "gl", "gu"})
+                        self.assertTrue(np.isfinite(r.discarded))
+                    else:
+                        self.assertTrue(r.reason)
         self.assertEqual(set(cells), {("a", "single"), ("b", "small"), ("b", "large"),
                                       ("c", "small"), ("c", "large"), ("d", "large")})
         for c in cells.values():
@@ -145,13 +247,35 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(res.n_mocks, cfg.scored_mocks)
         self.assertLessEqual(res.n_evaluable, res.n_mocks)
         self.assertLessEqual(res.p1b_tested, res.p1b_reaching_gate)
-        cells = ms.calibrate(src, laws, cfg)
+        cells = ms.calibrate(src, laws, cfg).cells
         results = {k: ms.run_cell(src, laws, c, cfg) for k, c in cells.items()}
         results = {k: r for k, r in results.items() if r is not None}
         v = cal.p1a_calibration(cells, results)
         self.assertEqual(v.false_claim_basis, "(a) alone")          # (d) uncalibrated at tiny sizes
         b = cal.p1b_calibration(cells, results)
         self.assertFalse(b.calibrated)
+
+    def test_shared_targets_for_both_contrasts(self):
+        # one set of target holdouts per mock: P1b's coverage uses the same draw as P1a's
+        src, laws, cfg = source(), mockgen.default_laws(), tiny(target_holdouts=4)
+        calls = []
+        real = ms.fresh_holdouts
+
+        def spy(*a, **k):
+            calls.append(1)
+            return real(*a, **k)
+        with mock.patch.object(ms, "fresh_holdouts", spy):
+            o = ms.scored_mock(src, laws, mockgen.Effects.scenario("c", 3.0, 3.0), cfg, (3, 2, 0))
+        self.assertLessEqual(len(calls), 1)
+        if o.result.p1b_state == "tested":
+            self.assertEqual(len(calls), 1)
+
+    def test_summary_counts_final_claims_not_raw_tests(self):
+        found = p1.TestResult(5, 4, 6, 0.01, True, False)
+        r = p1.HoldoutResult("scored", p1a=found, p1b_state="descriptive", imprecise=True,
+                             p1a_claim=False, n_positive=12, n_families=25)
+        s = ms.summarize([ms.MockOutcome(r)])
+        self.assertEqual((s.p1a_found, s.p1a_found_raw, s.p1b_reaching_gate), (0, 1, 0))
 
     def test_scored_mock_reproducible(self):
         src, laws, cfg = source(), mockgen.default_laws(), tiny()

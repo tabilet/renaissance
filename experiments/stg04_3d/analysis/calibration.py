@@ -38,6 +38,7 @@ class GridValue:
     n_pairs: int
     increments: tuple = ()
     infeasible: tuple = ()
+    pairs: tuple = ()          # every pair's full record (mockstudy.PairResult), usable or not
 
     @property
     def n_usable(self):
@@ -118,6 +119,7 @@ class Recheck:
     p1a_increments: tuple        # per usable pair
     p1b_increments: tuple        # per usable pair
     infeasible_joint: tuple      # per usable pair: room over H cannot hold both targets
+    pairs: tuple = ()            # every pair's full record
 
     @property
     def n_usable(self):
@@ -131,7 +133,9 @@ def cell_c(size, b_cell, p1b_values, recheck, target):
     P1b's is searched with it held, and the joint recheck decides: fewer than 100
     usable of its 200 pairs -> uncalibrated; either achieved increment short of its
     target -> target not reached; (b)'s mark carries over; joint infeasibility over
-    the recheck's usable pairs.
+    the recheck's usable pairs. Both stages are kept (Dots, 28354b6 item 4): a (c) grid
+    that only reached its fallback stays "target not reached" even if the recheck's
+    increments reach both targets, and the grid stage's mean is recorded in the marks.
     """
     marks = ["P1a coefficient from (b)"]
     if b_cell.status == UNCALIBRATED:
@@ -147,7 +151,11 @@ def cell_c(size, b_cell, p1b_values, recheck, target):
     reached = a_mean >= target and b_mean >= target
     if b_cell.status == NOT_REACHED:
         marks.append("(b) target not reached")
-    final = CALIBRATED if reached and b_cell.status == CALIBRATED else NOT_REACHED
+    marks.append(f"(c) grid: {status}, mean {v.mean:.3g} at {v.coef:.3g}")
+    if not reached:
+        marks.append("joint recheck: target not reached")
+    final = CALIBRATED if (reached and b_cell.status == CALIBRATED and status == CALIBRATED) \
+        else NOT_REACHED
     return Cell("c", size, final, (b_cell.coef[0], v.coef), (a_mean, b_mean), recheck.n_usable,
                 infeasible_fraction(recheck.infeasible_joint), tuple(marks))
 
@@ -159,15 +167,17 @@ class CellResults:
     """What the scored mocks of one cell produced."""
     n_mocks: int
     n_evaluable: int
-    p1a_found: int                      # over all mocks
-    p1b_reaching_gate: int = 0          # P1a found
+    p1a_found: int                      # final claims (found, not imprecise), over all mocks
+    p1b_reaching_gate: int = 0          # P1a claimed
     p1b_tested: int = 0                 # P1b produced a p-value
     p1b_stable: int = 0                 # tested with a stable P1b interval
-    p1b_found: int = 0                  # over the tested mocks
+    p1b_found: int = 0                  # final claims, over the tested mocks
     coverage: dict = None               # quantity -> fraction covered; None if unavailable
     p1b_coverage: dict = None
     unstable_fraction: float = 0.0
     p1b_unstable_fraction: float = 0.0
+    p1a_found_raw: int = 0              # the test alone, before imprecision (diagnostic)
+    p1b_found_raw: int = 0
 
 
 def coverage_ok(cov, unstable):
