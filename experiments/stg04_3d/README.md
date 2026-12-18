@@ -12,7 +12,7 @@ Run every test from the repository root:
 
     python3 -m unittest discover -s experiments/stg04_3d -t .
 
-About 120 tests run in under a minute. `TRACEABILITY.md` maps each plan rule to its
+About 130 tests run in under a minute. `TRACEABILITY.md` maps each plan rule to its
 function and test. The mock-study sizes in `analysis/mockstudy.py: Config` are the plan's
 values; the tests shrink them. The grid of 12 coefficient values there is a placeholder
 until the amendment freezes it.

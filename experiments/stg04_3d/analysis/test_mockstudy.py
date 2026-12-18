@@ -149,10 +149,15 @@ class TestOutcomeLaw(unittest.TestCase):
             law = self.check(f, u)
         self.assertAlmostEqual(law["alpha_pos"], -3.0 + self.mean @ [0.5, 0.2, 0.0])
 
-    def test_zero_variance_has_finite_loading(self):
+    def test_scales_pass_through(self):
         f = refit.Fit("multinomial", np.array([-3.0, 0.5, 0.2, 0.0]), np.array([-2.0, 0.1, 0.0, 0.3]),
-                      0.0, float("nan"))
-        self.assertEqual(self.check(f)["loading_unk"], 0.0)
+                      0.0, 0.0)
+        law = self.check(f, 1.0)
+        self.assertEqual((law["re_pos"], law["re_unk"]), (0.0, 0.0))
+        # Dots' eded28a case: a tiny positive scale with a material unknown scale survives
+        f = refit.Fit("multinomial", np.array([0.0, 0, 0, 0]), np.array([0.0, 0, 0, 0]), 0.005, 1.0)
+        law = self.check(f, -1.5)
+        self.assertEqual((law["re_pos"], law["re_unk"]), (0.005, 1.0))
 
     def test_sparse_and_constant_fits(self):
         self.check(refit.Fit("binary+constant", np.array([-1.0, 0.3, 0.0, 0.0]), None, 0.4, 0.0,
@@ -160,9 +165,14 @@ class TestOutcomeLaw(unittest.TestCase):
         self.check(refit.Fit("constant", fractions=(0.7, 0.2, 0.1)))
         self.check(refit.Fit("constant", fractions=(0.8, 0.2, 0.0), constant_unknown=0.01))
 
+    def test_absent_reference_class_is_unusable(self):
+        # eded28a item 3: a flagged constant fit with no negatives must not divide by zero
+        for fr in ((0.0, 0.8, 0.2), (1.0, 0.0, 0.0), (0.8, 0.2, 0.0)):
+            with self.assertRaises(mockgen.UnusableLaw, msg=fr):
+                mockgen.outcome_law(refit.Fit("constant", fractions=fr), self.mean)
+        self.check(refit.Fit("constant", fractions=(0.8, 0.2, 0.0), constant_unknown=0.0))
+
     def test_nonfinite_values_fail(self):
-        with self.assertRaises(ValueError):
-            mockgen.outcome_law(refit.Fit("constant", fractions=(1.0, 0.0, 0.0)), self.mean)
         with self.assertRaises(ValueError):
             mockgen.outcome_law(refit.Fit("multinomial", np.array([0.0, 1, 0, 0]),
                                           np.array([0.0, 0, 0, 0]), 0.5, float("nan")), self.mean)
@@ -178,6 +188,17 @@ class TestOutcomeLaw(unittest.TestCase):
         laws = mockgen.t2_laws(feature_laws(), f, src, 0.4, np.ones(3), np.ones(2) / 2 ** .5,
                                np.ones(2) / 2 ** .5)
         self.assertEqual(laws.origin, "T2")
+        self.assertEqual(laws.flags, ())
+
+    def test_t2_between_variance_fallback_is_explicit_and_flagged(self):
+        src = source()
+        f = refit.Fit("constant", fractions=(0.7, 0.2, 0.1))
+        laws = mockgen.t2_laws(feature_laws(), f, src, 0.4, mockgen.BETWEEN_VAR_FALLBACK,
+                               np.ones(2) / 2 ** .5, np.ones(2) / 2 ** .5)
+        np.testing.assert_allclose(laws.between_var, 0.25 * src.H.var(axis=0))
+        self.assertTrue(any("0.25 of total variance" in x for x in laws.flags))
+        with self.assertRaises(ValueError):
+            mockgen.t2_laws(feature_laws(), f, src, 0.4, "guess", np.ones(2), np.ones(2))
 
     def test_no_synthetic_fallbacks_on_the_t2_path(self):
         small = source(n_families=12)

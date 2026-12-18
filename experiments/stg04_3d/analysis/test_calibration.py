@@ -271,6 +271,17 @@ class P1aCalibration(unittest.TestCase):
         self.assertTrue(cal.p1a_calibration(cells, res).usable)
 
 
+class MainRunModes(unittest.TestCase):
+    def test_failed_calibration_without_a_working_fallback_is_descriptive(self):
+        bad, good = cal.P1aVerdict(False, ("coverage",), "(a) and (d)"), cal.P1aVerdict(True, (), "(a) and (d)")
+        yes, no = cal.P1bVerdict(True, ""), cal.P1bVerdict(False, "no feasible (b)")
+        self.assertEqual(cal.main_run_modes(bad, yes), {"P1a": "descriptive", "P1b": "descriptive"})
+        self.assertEqual(cal.main_run_modes(good, no), {"P1a": "claimable", "P1b": "descriptive"})
+        self.assertEqual(cal.main_run_modes(good, yes), {"P1a": "claimable", "P1b": "claimable"})
+        self.assertEqual(cal.main_run_modes(bad, yes, conditional_generator_passed=True)["P1a"],
+                         "claimable")
+
+
 class BothStagesKept(unittest.TestCase):
     """Dots, 28354b6 item 4: a (c) grid that only reached its fallback stays "target not
     reached" even when the fresh recheck reaches both targets."""

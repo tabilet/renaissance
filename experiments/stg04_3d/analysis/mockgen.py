@@ -51,14 +51,15 @@ class Laws:
     beta_pos: np.ndarray          # (pH,)
     alpha_unk: float
     beta_unk: np.ndarray
-    loading_unk: float            # u_out's loading on the unknown contrast
-    sd_uout: float
+    re_pos: float                 # family effect z ~ N(0, 1): scale on the positive contrast
+    re_unk: float                 # and on the unknown contrast (refit's a_pos, a_unk)
     constant_unknown: float = None  # set when T2 has fewer than 5 unknowns
     merge_lambda: float = None    # small-T2 family law: sizes 1 + Poisson(lambda), from EPS
     between_var: np.ndarray = None  # small-T2 family offset variance per H feature, measured
     dir_F: np.ndarray = None      # effect direction in F's residual space
     dir_B: np.ndarray = None      # effect direction in B_perp space
     origin: str = "synthetic"     # "synthetic" (tests only) or "T2"; T2 laws allow no fallbacks
+    flags: tuple = ()             # e.g. the frozen between-family variance fallback, used by T2
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,7 @@ def draw(src, laws, effects, n_units, rng, min_samples=p1.MIN_SAMPLES_PROVISIONA
     Bperp = rng.normal(0, laws.sd_uperp, (nfam, pB))[fam] + rng.normal(0, laws.sd_eperp, (n, pB))
     BF = 0.0 if effects.zero_BF else Fresid @ laws.C_F
     B = Z @ laws.C_H + BF + Bperp
-    u_out = rng.normal(0, laws.sd_uout, nfam)[fam]
+    z_out = rng.normal(0, 1, nfam)[fam]
     if laws.origin != "synthetic" and (laws.dir_F is None or laws.dir_B is None):
         raise ValueError("T2 laws need explicit effect directions")
     dF = laws.dir_F if laws.dir_F is not None else np.ones(pF) / np.sqrt(pF)
@@ -148,7 +149,7 @@ def draw(src, laws, effects, n_units, rng, min_samples=p1.MIN_SAMPLES_PROVISIONA
     sB = np.sqrt(laws.sd_uperp ** 2 + laws.sd_eperp ** 2) or 1.0
     Hc = H - src.H.mean(axis=0)
     extra = effects.on_F * (Fresid @ dF) / sF + effects.on_Bperp * (Bperp @ dB) / sB
-    p_pos, p_unk = outcome_probabilities(laws, Hc, u_out, extra)
+    p_pos, p_unk = outcome_probabilities(laws, Hc, z_out, extra)
     u = rng.random(n)
     outcome = np.where(u < p_pos, p1.POSITIVE, np.where(u < p_pos + p_unk, p1.UNKNOWN, p1.NEGATIVE))
     keep = (~src.already_cooled[rows]) & (~src.left_censored[rows]) \
@@ -173,7 +174,7 @@ def default_laws(pH=3, pF=2, pB=2, alpha_pos=-1.5, alpha_unk=-2.0):
     return Laws(merge_lambda=0.3, A_F=np.vstack([np.zeros(pF), 0.3 * np.ones((pH, pF))]), sd_eF=1.0, sd_uF=0.3,
                 C_H=np.vstack([np.zeros(pB), 0.2 * np.ones((pH, pB))]), C_F=0.3 * np.eye(pF, pB),
                 sd_eperp=1.0, sd_uperp=0.3, alpha_pos=alpha_pos, beta_pos=np.r_[0.8, np.zeros(pH - 1)],
-                alpha_unk=alpha_unk, beta_unk=np.zeros(pH), loading_unk=0.5, sd_uout=0.4)
+                alpha_unk=alpha_unk, beta_unk=np.zeros(pH), re_pos=0.4, re_unk=0.2)
 
 
 # ----------------------------------------------------- the fitted outcome law
@@ -194,13 +195,13 @@ def encode_outcome(outcome):
     return out
 
 
-def outcome_probabilities(laws, Hc, u_out, extra_pos=0.0):
-    """(p_pos, p_unk) per unit from the laws at centred features Hc."""
-    eta_pos = laws.alpha_pos + Hc @ laws.beta_pos + u_out + extra_pos
+def outcome_probabilities(laws, Hc, z_out, extra_pos=0.0):
+    """(p_pos, p_unk) per unit from the laws at centred features Hc and family effects z."""
+    eta_pos = laws.alpha_pos + Hc @ laws.beta_pos + laws.re_pos * z_out + extra_pos
     if laws.constant_unknown is not None:
         p_unk = np.full(len(Hc), laws.constant_unknown)
         return (1 - p_unk) / (1 + np.exp(-np.clip(eta_pos, -500, 500))), p_unk
-    eta_unk = laws.alpha_unk + Hc @ laws.beta_unk + laws.loading_unk * u_out
+    eta_unk = laws.alpha_unk + Hc @ laws.beta_unk + laws.re_unk * z_out
     m = np.maximum(0.0, np.maximum(eta_pos, eta_unk))
     e0, ep, eu = np.exp(-m), np.exp(eta_pos - m), np.exp(eta_unk - m)
     tot = e0 + ep + eu
@@ -212,31 +213,44 @@ def fit_outcome_law(universe, order=refit.AGHQ_ORDER):
     return refit.fit(universe.H, encode_outcome(universe.outcome), universe.family, order)
 
 
+class UnusableLaw(ValueError):
+    """The fitted law cannot drive the generator; the caller records P1's calibration
+    as not demonstrated (descriptive), it does not substitute a law."""
+
+
 def outcome_law(fit, H_mean):
     """The one conversion from a refit.Fit (on uncentred H) to the outcome fields of Laws
-    (on H centred at H_mean, as draw() uses). Intercepts absorb the centring; s = 0 gives
-    loading 0; sparse and constant fits keep their constant unknown probability. Raises
-    if any field is not finite."""
+    (on H centred at H_mean, as draw() uses). Intercepts absorb the centring; the two
+    family-effect scales pass through; sparse and constant fits keep their constant
+    unknown probability. Raises UnusableLaw for an absent category the law needs, and
+    ValueError if any field is not finite."""
     H_mean = np.asarray(H_mean, float)
     p = len(H_mean)
     if fit.kind == "constant":
         f = fit.fractions
-        with np.errstate(divide="ignore"):
-            a_pos = np.log(f[refit.POS] / f[refit.NEG])
-            a_unk = 0.0 if fit.constant_unknown is not None else np.log(f[refit.UNK] / f[refit.NEG])
+        if f[refit.NEG] <= 0:
+            raise UnusableLaw("constant fit with no negatives: the reference class is absent")
+        if f[refit.POS] <= 0:
+            raise UnusableLaw("constant fit with no positives")
+        a_pos = float(np.log(f[refit.POS] / f[refit.NEG]))
+        if fit.constant_unknown is not None:
+            a_unk = 0.0
+        elif f[refit.UNK] <= 0:
+            raise UnusableLaw("constant fit with no unknowns and no constant unknown probability")
+        else:
+            a_unk = float(np.log(f[refit.UNK] / f[refit.NEG]))
         out = dict(alpha_pos=a_pos, beta_pos=np.zeros(p), alpha_unk=a_unk, beta_unk=np.zeros(p),
-                   loading_unk=0.0, sd_uout=0.0, constant_unknown=fit.constant_unknown)
+                   re_pos=0.0, re_unk=0.0, constant_unknown=fit.constant_unknown)
     else:
         a_pos = fit.b_pos[0] + H_mean @ fit.b_pos[1:]
         if fit.kind == "binary+constant":
-            a_unk, b_unk, load = 0.0, np.zeros(p), 0.0
+            a_unk, b_unk, r_unk = 0.0, np.zeros(p), 0.0
         else:
-            a_unk, b_unk = fit.b_unk[0] + H_mean @ fit.b_unk[1:], fit.b_unk[1:]
-            load = fit.loading if fit.sigma > 0 else 0.0
+            a_unk, b_unk, r_unk = fit.b_unk[0] + H_mean @ fit.b_unk[1:], fit.b_unk[1:], fit.a_unk
         out = dict(alpha_pos=float(a_pos), beta_pos=np.array(fit.b_pos[1:], float),
-                   alpha_unk=float(a_unk), beta_unk=np.array(b_unk, float), loading_unk=float(load),
-                   sd_uout=float(fit.sigma), constant_unknown=fit.constant_unknown)
-    vals = [out["alpha_pos"], out["alpha_unk"], out["loading_unk"], out["sd_uout"],
+                   alpha_unk=float(a_unk), beta_unk=np.array(b_unk, float), re_pos=float(fit.a_pos),
+                   re_unk=float(r_unk), constant_unknown=fit.constant_unknown)
+    vals = [out["alpha_pos"], out["alpha_unk"], out["re_pos"], out["re_unk"],
             *out["beta_pos"], *out["beta_unk"]]
     if out["constant_unknown"] is not None:
         vals.append(out["constant_unknown"])
@@ -245,14 +259,28 @@ def outcome_law(fit, H_mean):
     return out
 
 
+BETWEEN_VAR_FALLBACK = "fallback"
+
+
 def t2_laws(feature_laws, fit, src, merge_lambda, between_var, dir_F, dir_B):
     """Laws for the real study: feature laws fitted on T2 (dict of A_F, sd_eF, sd_uF, C_H,
     C_F, sd_eperp, sd_uperp), the fitted outcome law, and every value draw() would
-    otherwise default, given explicitly. No synthetic default reaches this path."""
+    otherwise default, given explicitly. No synthetic default reaches this path.
+
+    between_var is T2's measured between-family variance per H feature, or, when T2 cannot
+    estimate it, BETWEEN_VAR_FALLBACK: the plan's frozen 0.25 of the total variance (§5.1),
+    which is then computed here and flagged in Laws.flags."""
+    flags = []
+    if isinstance(between_var, str):
+        if between_var != BETWEEN_VAR_FALLBACK:
+            raise ValueError(f"unknown between_var option {between_var!r}")
+        between_var = FALLBACK_BETWEEN_FRACTION * src.H.var(axis=0)
+        flags.append("between-family variance: frozen 0.25 of total variance (not estimable on T2)")
     for name, v in (("merge_lambda", merge_lambda), ("between_var", between_var),
                     ("dir_F", dir_F), ("dir_B", dir_B)):
         if v is None or not np.all(np.isfinite(np.atleast_1d(v))):
             raise ValueError(f"T2 laws need a finite {name}")
     return Laws(**feature_laws, **outcome_law(fit, src.H.mean(axis=0)),
                 merge_lambda=float(merge_lambda), between_var=np.asarray(between_var, float),
-                dir_F=np.asarray(dir_F, float), dir_B=np.asarray(dir_B, float), origin="T2")
+                dir_F=np.asarray(dir_F, float), dir_B=np.asarray(dir_B, float), origin="T2",
+                flags=tuple(flags) + tuple(f"outcome fit: {f}" for f in fit.flags))

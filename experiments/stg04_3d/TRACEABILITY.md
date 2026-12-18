@@ -75,13 +75,16 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Targets conditioned on size (2K) only; holdouts below the stop floor or with few families are kept | `fresh_holdouts` | `test_discards_only_below_2k`, `test_returns_none_when_target_unreachable` |
 | Uncalibrated cells draw no scored mocks; end-to-end verdicts | `calibrate`, `run_cell`, `summarize` | `test_calibrate_*`, `test_scored_cell_a_and_verdict`, `test_scored_mock_reproducible` |
 
-## Family-effect refit (prep plan §5 item 3; Dots a0f8f7a item 5, 28354b6 item 2)
+## Family-effect refit (prep plan §5 item 3; Dots a0f8f7a item 5, 28354b6 item 2, eded28a items 1 and 2)
 
 | Rule | Function | Test |
 |---|---|---|
 | Adaptive Gauss–Hermite (order 15) for every fit, no switch; agrees with plain order-150 GH to 1e-3 for s ≤ 2.5 | `analysis/refit.py: marginal_loglik` | `test_refit.Integration.test_adaptive_quadrature_matches_reference` |
 | Order converged at large s and larger families (15 against 40) | `marginal_loglik` | `test_adaptive_order_converged_at_large_s` |
-| Fitted s, loading, coefficients and probabilities agree between orders 15 and 30, s = 0.8 and 2.0, family sizes 1 + Poisson(1.5) and 1 + Poisson(6) | `fit`, `predict` | `test_fitted_parameters_stable_across_orders` |
+| Family effect z ~ N(0, 1) with two scales a_pos, a_unk; an unknown-only effect is representable | `marginal_loglik`, `fit` | `test_unknown_only_family_effect` |
+| Dots' counterexample: a_pos = 0.005, a_unk = 1 gives E[p] = 0.36006, E[p²] = 0.16771 against E[p]² = 0.12964 | `predict` | `test_dots_counterexample_dependence_is_material` |
+| Boundary only when both scales are below S_MIN or the penalized gain is not positive; a small positive scale with a material unknown scale is kept | `fit` | `test_small_positive_scale_keeps_a_material_unknown_effect`, `test_boundary_needs_both_scales_small` |
+| Both scales, b_pos and b_unk, and probabilities on every row at z = −1, 0, 1 agree between orders 15 and 30, for multinomial and binary fits, scales 0.8 and 2.0, family sizes 1 + Poisson(1.5) and 1 + Poisson(6) | `fit`, `predict` | `test_fitted_parameters_stable_across_orders`, `test_binary_fit_stable_across_orders` |
 | Laplace is order 1 and only a diagnostic | `laplace_loglik` | `test_laplace_is_order_one_and_only_a_diagnostic` |
 | Inner mode convergence checked; unconverged mode is a failure | `family_modes` | `test_inner_mode_failure_raises_in_strict_mode` |
 | A failed random-effects fit is retried and flagged, never replaced by the fixed-effects fit | `fit` | `test_failed_random_effects_fit_is_retried_and_flagged` |
@@ -95,7 +98,9 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 |---|---|---|
 | P1 codes (−1, 1, 0) converted to refit's (0, 1, 2); anything else refused | `mockgen.encode_outcome` | `test_mockstudy.TestOutcomeLaw.test_codes`, `test_unknowns_are_not_read_as_negatives` |
 | One conversion: intercepts absorb H's mean; s = 0 gives loading 0; sparse and constant fits keep the constant unknown | `mockgen.outcome_law` | `test_multinomial_at_nonzero_means`, `test_zero_variance_has_finite_loading`, `test_sparse_and_constant_fits` |
-| Non-finite laws fail | `outcome_law` | `test_nonfinite_values_fail` |
+| An absent class the law needs (no negatives, no positives, no unknowns without a constant) is "unusable", never a division by zero | `outcome_law`, `UnusableLaw` | `test_absent_reference_class_is_unusable` |
+| Non-finite laws fail; the two family scales pass through | `outcome_law` | `test_nonfinite_values_fail`, `test_scales_pass_through` |
+| The frozen 0.25-of-total-variance fallback for an unestimable between-family variance is passed explicitly and flagged | `t2_laws` | `test_t2_between_variance_fallback_is_explicit_and_flagged` |
 | Real-T2 laws need the EPS merger rate, measured between-family variance and effect directions; no synthetic fallback on that path | `mockgen.t2_laws`, `mockgen.draw` | `test_t2_laws_need_every_value`, `test_no_synthetic_fallbacks_on_the_t2_path` |
 
 ## Final decisions and records (Dots 28354b6 items 3 and 4)
@@ -110,6 +115,7 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | (c) grid fallback stays "target not reached" after a reaching recheck; both stages in the marks | `calibration.cell_c` | `test_calibration.BothStagesKept.test_fallback_mark_survives_a_reaching_recheck` |
 | Every pilot pair's record kept: G0, G_L, G_U means and spreads, discard fraction, time, reason if unusable | `mockstudy.pilot_pair`, `Calibration` | `test_calibrate_path_with_lowered_usable_minimum` |
 | One set of target holdouts per mock, shared by P1a and P1b | `mockstudy.scored_mock` | `test_shared_targets_for_both_contrasts` |
+| A failed calibration without a passed conditional generator leaves P1 descriptive; P1b claimable only behind a claimable P1a | `calibration.main_run_modes` | `test_calibration.MainRunModes.*` |
 
 ## Later phases
 

@@ -1,10 +1,12 @@
-# STG-04 minimal 3D comparison: implementation preparation (draft 3)
+# STG-04 minimal 3D comparison: implementation preparation (draft 4)
 
-**Status.** Draft 3, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
+**Status.** Draft 4, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
 accepted STG-04 3D comparison", 00:13 UTC; "Start all four", 00:22 UTC) and reviewed by Dots
 (a0f8f7a, revise). Draft 2 folded in that review and recorded phases A1 and A2, which Peter
-authorised at 01:51 UTC; Dots reviewed it with the code (28354b6, revise). Draft 3 records the
-corrections to A1 and A2 that review asked for (§3.9, §4.1, §5 item 3). Not yet sent to Dots.
+authorised at 01:51 UTC; Dots reviewed it with the code (28354b6, revise). Draft 3 recorded the
+corrections that review asked for; Dots reviewed it (eded28a, revise) and gave a numerical case in
+which the fit could drop a real family effect. Draft 4 records the fix (§3.9, §4.1, §5 item 3).
+Not yet sent to Dots.
 
 **What this is.** A plan for building and checking everything the accepted run plan needs before
 its first step on yixin: the code, the inputs, the configurations, the analysis scripts and the
@@ -309,6 +311,25 @@ most, so it comes first among the analysis pieces.
   5. *Pending wiring.* The traceability table now lists what still waits for real inputs: the
      reducer-to-universe wiring, the pre-crossing flux summaries, the sealed top-K record, and the
      T2-fitted laws.
+- **Corrections after Dots' review of draft 3** (eded28a):
+  1. *Family effect on two scales.* The family effect is now a standard normal z with one scale
+     per contrast, a_pos and a_unk. The old form (s, l) could call s = 0.005 with l = 200 the
+     variance boundary although the unknown contrast's family effect has a standard deviation of 1;
+     Dots' figures for that case (E[p] = 0.36006, E[p²] = 0.16771 against E[p]² = 0.12964) are a
+     named test. The boundary now needs both scales below 0.01, or no penalized likelihood gain over
+     a converged fixed-effects fit. A small positive scale with a material unknown scale, and an
+     effect on the unknown contrast alone, are kept (named regressions).
+  2. *Order checks.* The order-15 against order-30 refits now compare both scales, b_pos and b_unk,
+     and probabilities on every row at z = −1, 0 and 1, for multinomial and binary fits. The
+     likelihood gain is reported as penalized; the separation check is on observed categories at
+     z = 0.
+  3. *Absent classes.* A constant fit with no negatives (or no positives, or no unknowns without a
+     constant unknown probability) is "unusable" and never divides by zero; the frozen 0.25 of total
+     variance, used when T2 cannot estimate the between-family variance (§5.1), is passed
+     explicitly and flagged.
+  4. *Descriptive stop.* `calibration.main_run_modes` keeps it: a failed calibration without a
+     passed conditional generator leaves P1 descriptive, and P1b is claimable only behind a
+     claimable P1a.
 - *Status:* written in A2 (`analysis/`); all the tests above are named tests and pass (§4.1).
 
 ### 3.10 P2, V0 to V3
@@ -372,9 +393,9 @@ is the first step that touches anything outside the repository.
 
 ### 4.1 Progress
 
-A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 122 tests pass with
+A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 130 tests pass with
 `python3 -m unittest discover -s experiments/stg04_3d -t .`, in about 35 seconds (99 in draft 2,
-plus 23 for the corrections of §3.9).
+23 more in draft 3 and 8 more in draft 4, for the corrections of §3.9).
 `experiments/stg04_3d/TRACEABILITY.md` maps each rule they carry to its function and test, and
 lists the rules left to later phases. The mock study's sizes are the plan's values as defaults;
 the tests run them shrunk. The 12-value coefficient grid is a placeholder until the amendment.
@@ -395,25 +416,28 @@ the tests run them shrunk. The 12-value coefficient grid is a placeholder until 
    likelihood difference at fixed coefficients does not bound the bias in fitted values (28354b6
    item 2). Draft 3 uses **adaptive Gauss–Hermite quadrature of order 15 for every fit**, with no
    switch; Laplace remains only as a diagnostic. In `analysis/refit.py`:
-   - *Identifiability.* Negative is the reference outcome; the family effect enters the positive
-     contrast with loading 1 and the unknown contrast with a fitted loading, so a shift common to
-     all three outcomes cancels.
+   - *Identifiability.* Negative is the reference outcome, so a shift common to all three outcomes
+     cancels. The family effect is z ~ N(0, 1) per family with a free scale on each contrast,
+     a_pos and a_unk (draft 4; a single variance with a loading could hide a material effect on the
+     unknown contrast). The sign of z is fixed by reporting a_pos ≥ 0.
    - *Inner mode.* Newton's method per family, at most 100 steps of at most 5 each; a mode that does
      not converge makes that evaluation fail.
    - *Failure against boundary.* A random-effects fit that does not converge is retried with the
      stronger ridge and flagged; it is never replaced silently by the fixed-effects fit. A converged
-     fit with s below 0.01, or no likelihood gain over the fixed-effects fit, is the variance
-     boundary: the fixed-effects fit is used, flagged, with loading 0.
+     fit is the variance boundary only if both scales are below 0.01, or its penalized
+     log-likelihood gain over a converged fixed-effects fit is not positive: the fixed-effects fit
+     is then used, flagged, with both scales 0.
    - *Sparse categories.* With fewer than 5 unknowns, the unknown probability is a constant and the
      positive-against-negative contrast is a binary fit with the same family effect.
-   - *Separation and convergence.* A ridge of 0.01, raised to 1 on separation or failure;
-     separation is flagged when a coefficient exceeds 15 in magnitude or a fitted probability falls
-     below 10⁻⁸; BFGS stops at a gradient below 10⁻⁴ or after 400 iterations; if both ridges fail,
+   - *Separation and convergence.* A ridge of 0.01 on the slopes, raised to 1 on separation or
+     failure; separation is flagged when a fixed coefficient exceeds 15 in magnitude or a fitted
+     probability of an observed category at z = 0 falls below 10⁻⁸; BFGS stops at a gradient below 10⁻⁴ or after 400 iterations; if both ridges fail,
      the constant model is used and flagged.
-   - *Check.* Order 15 agrees with plain 150-point Gauss–Hermite to 10⁻³ in log-likelihood for s up
-     to 2.5. Fitted s, loading, coefficients and predicted probabilities agree between orders 15 and
-     30 for s = 0.8 and 2.0, with family sizes of 1 + Poisson(1.5) and 1 + Poisson(6). A fit takes
-     about half a second for 300 families.
+   - *Check.* Order 15 agrees with plain 150-point Gauss–Hermite to 10⁻³ in log-likelihood for a
+     positive scale up to 2.5 on these fixtures. Both fitted scales, b_pos, b_unk and the predicted
+     probabilities at z = −1, 0 and 1 agree between orders 15 and 30 for multinomial and binary
+     fits, with scales 0.8 and 2.0 and family sizes of 1 + Poisson(1.5) and 1 + Poisson(6). A fit
+     takes about half a second for 300 families.
    Recommendation: freeze this method and order in the blind amendment. SciPy is not needed.
 4. **Source of the initial x_H₂ history.** §1 asks for "a published primordial chemistry history".
    One source is chosen and cited before T1.

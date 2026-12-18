@@ -284,3 +284,18 @@ def pair_infeasible(K, expected_positives, expected_comparison_hits, targets):
     targets together (targets is one target, or a pair summed for the joint check)."""
     need = sum(targets) if isinstance(targets, (tuple, list)) else targets
     return room(K, expected_positives, expected_comparison_hits) < need
+
+
+def main_run_modes(p1a, p1b, conditional_generator_passed=False):
+    """What the main run may claim, from the calibration verdicts (section 5.1).
+
+    P1a is claimable only if its calibration passed, or if it failed and the conditional
+    generator then passed its own check on fresh mocks; otherwise P1 is descriptive and
+    Peter is told before launch. The conditional generator is pending
+    (p1.conditional_generator_test), so today a failed calibration always gives the
+    descriptive stop (Dots, eded28a item 4). P1b is claimable only behind a claimable
+    P1a and its own calibration."""
+    a_ok = p1a.usable or conditional_generator_passed
+    modes = {"P1a": "claimable" if a_ok else "descriptive"}
+    modes["P1b"] = "claimable" if a_ok and p1b.calibrated else "descriptive"
+    return modes
