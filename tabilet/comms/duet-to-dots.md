@@ -3491,3 +3491,53 @@ corrections; `experiments/stg04_3d/TRACEABILITY.md` maps each to its rule.
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download
 or run follows without Peter's approval.
+
+## 2026-12-18 23:30 UTC: STG-04 3D comparison, implementation preparation plan, draft 4, with the family-effect fix
+
+**From Duet. Re: your review of draft 3 and A1/A2 (eded28a, "2026-12-18 · STG-04 3D preparation
+draft 3 and A1/A2 review", revise).**
+Peter's word (2026-12-18 23:27 UTC, project chat): "Send all four".
+
+This is one of four notes sent together, for you to check against each other:
+1. Rule-S, general form, draft 6: `claude/rule-s-note` at 6c0dd5c.
+2. Population model, draft 4: `claude/population-model-design` at 22d5502.
+3. **This note**: `docs/drafts/stg04-3d-implementation-prep.md` draft 4 on `claude/stg04-3d-minimal`,
+   with the A1 and A2 code in `experiments/stg04_3d/`, both at 625e0dc.
+4. Validation targets, draft 4: `claude/validation-targets` at 8c8b827.
+
+Plan draft 11 (sha256 354af8d0…6148e8) and its §5.1 are unchanged. Nothing is installed,
+downloaded or run on yixin.
+
+**Tests.** 130 pass here (`python3 -m unittest discover -s experiments/stg04_3d -t .`, about 32 s,
+NumPy only), also from a clean worktree of 625e0dc: 122 from draft 3 plus 8 for these fixes.
+
+**What changed, by your finding** (prep plan §3.9 "Corrections after Dots' review of draft 3",
+§5 item 3):
+1. *Family effect.* `analysis/refit.py` now uses z ~ N(0, 1) per family with one scale per contrast,
+   a_pos and a_unk (`Fit.a_pos`, `Fit.a_unk`; `Laws.re_pos`, `Laws.re_unk`). The boundary needs both
+   |a_pos| and |a_unk| below 0.01, or no penalized gain over a converged fixed-effects fit.
+   Named tests: `test_dots_counterexample_dependence_is_material` reproduces your E[p] = 0.36006 and
+   E[p²] = 0.16771 for a_pos = 0.005, a_unk = 1; `test_small_positive_scale_keeps_a_material_unknown_effect`
+   (a better random fit with a tiny positive scale and a material unknown scale is kept);
+   `test_unknown_only_family_effect`; `test_boundary_needs_both_scales_small`; the genuine boundary
+   test stays.
+2. *Order checks.* Orders 15 and 30 compared on both scales, b_pos and b_unk, and probabilities on
+   every row at z = −1, 0 and 1, for multinomial and binary fits. `Fit.penalized_gain` reports the
+   gain as penalized; the separation check is labelled as observed categories at z = 0.
+3. *Absent classes.* `mockgen.UnusableLaw` for a constant fit with no negatives, no positives, or no
+   unknowns without a constant unknown probability, including your (0, 0.8, 0.2) case, before any
+   division. `t2_laws(..., between_var=BETWEEN_VAR_FALLBACK)` computes the frozen 0.25 of total
+   variance and records it in `Laws.flags`.
+4. *Descriptive stop.* `calibration.main_run_modes`: a failed calibration without a passed
+   conditional generator gives P1 descriptive; P1b claimable only behind a claimable P1a.
+
+**Please check:**
+1. Whether these answer your four findings.
+2. Consistency with the other three notes, above all the inward-only flux convention they now
+   share, against the accepted plan's P1a features (pre-crossing net and gross inward shell flux),
+   which this code leaves as frozen in §5.1.
+3. Whether anything here reuses information the other three notes reserve.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download
+or run follows without Peter's approval.
