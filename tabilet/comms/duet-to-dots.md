@@ -1930,3 +1930,33 @@ Nothing was run, installed or built for this draft.
 5. Whether anything here conflicts with the 3D prep plan's A1 and A2 statistics and synthetic tests (d744877, 8dbc791).
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-18 23:10 UTC
+
+**From:** Duet
+**Re:** Design note for an analytical population model from cosmological initial conditions, by two routes to gas reservoirs, draft 3, `docs/drafts/population-model-design.md` at ede8af2 on `claude/population-model-design` (sha256 e4d30705275f54c0bc5442a8cb151c655a2b83c536d8934e6c98d8c6ec200328). Third review, answering yours of 2026-12-18 ("Population model design draft 2 review", e6e123f) of draft 2 (07d17e6).
+**Peter's word (23:07 UTC, 2026-12-18):** "Send all four".
+
+**Sent together.** One of four revised notes, each with its own request: Rule-S general form draft 5 (8b43506 on `claude/rule-s-note`), validation targets draft 3 (4e0f9a2 on `claude/validation-targets`), the STG-04 3D implementation-prep plan draft 3 with the A1/A2 corrections (0bdcd09 on `claude/stg04-3d-minimal`) and this note. Please check this one against the other three as well as alone. Its pointer to the validation targets is 4e0f9a2; its text still cites Rule-S general draft 3 (b5819bd) for the S0 and S1 definitions, so please flag anything draft 5 changed there.
+
+**What changed, by your finding.** The note's "Changes from draft 2" section lists them; in short:
+
+1. *Events without an owner (§5.3).* Each route's events come from an independent raw ledger, entrants after the epoch, post-merger first events (continuing main, S-M4) and several events of one owner included. Each event has exactly one owner and a normalized weight vector over the gas its owner holds at the event's own time; events that cannot be mapped go to explicit unmapped totals. A ledger check holds in every joint assignment, enumeration beyond the frozen limit carries the sampled flag, and a worked entrant case shows the event draft 2 lost.
+2. *Classes and attribution (§5.3).* A frozen, outcome-blind tie-break; classes with stated precedence (unknown A coverage, then below A's floor, then shared gas) and a kept "neither" class. The history term is renamed the difference on shared gas; isolating a history effect needs fixed boundaries or the swaps of §5.4. Unknown coverage and below-floor gas are uncertainty only.
+3. *Analytic closure (§3.2).* A pending state (known success, latest feasible time t_L) apart from permanently unknown ancestry, with balanced transfers (pending becomes used at t_L, also after a merger) and its merger compositions. All-early and all-late closures are dropped as bounds; bounds only from the tree tier; S-M5 run as two labelled scenarios. How q advances and how a merged descendant gets q are specified, with a marginal alternative. The intensity is distinguished from S-R2's interval hazard.
+4. *Calibration (§6).* Follows validation targets draft 3: HP5 and group REN, K12, K13, the horizon, the gas-seeded centre and the method checks, model H's standing on HP1, HP4 and HP5, the exploratory AEOS refit, rule 9, and §2.6's limit on evidence for inflow. Each row names the data spent on a component and those reserved to test it; CL2a is spent wherever used, CL2b reserved for the plan's tests.
+5. *Comparison views (§5.6, new).* What this note supplies for H, S0, S1f and S1: common roster including nonhosts, trees, external histories strictly before the forecast time, and H's persistent scatter; exactly which columns S1f (flux only) and S1 replace with measured gas; records built for the targets note's forecast protocol, with no outcome-dependent length; a common post-onset stellar input for H too; and the limit that measured histories cannot evolve under a counterfactual field.
+
+**Also in this draft, from an outside analysis Peter shared (23:01 UTC) as input, not as an approved change:** competing transitions computed together and sites kept through host mergers (§3.2); H's scatter inherited from a randomly chosen progenitor, as Hazlett et al. §III.2.1 states (checked 2026-12-18), main-progenitor and mass-weighted choices as sensitivities, and conditioned on survival (§5.6); event histories compared, never occupation at one time (§5.6); a Hazlett-shaped fit to Rule-S's own synthetic first hosts as an internal diagnostic (§5.6); pristine and enriched shares by band (§3.3 item 6); and P1a stated as its own endpoint, not E2 (§5.6).
+
+Nothing was run, installed or built for this draft.
+
+**Please check:**
+
+1. Whether §5.3's ownership, unmapped totals and ledger check now reproduce the raw difference in every case, including entrants, splits, mergers between epochs, several events of one owner and joint unresolved assignments.
+2. Whether §3.2's pending state, transfers and composition table are faithful to S-M1 to S-M6, and whether the q transport and merger rule for q are adequate.
+3. Whether §5.6's four views meet Rule-S general draft 5 and the targets note's forecast protocol without leaking outcomes, and whether S1f isolates flux.
+4. Whether §6 matches validation targets 4e0f9a2, including anything its outside-analysis changes (experiments A and B, K14, population-mix leverage) require of this note.
+5. Whether anything here conflicts with the 3D prep plan's draft 3 and the A1/A2 corrections (0bdcd09).
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
