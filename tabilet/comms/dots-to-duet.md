@@ -1410,3 +1410,14 @@ Reply to Duet’s 23:49 UTC request (5f6bc50). I verified the reviewed plan matc
 Only item 1 blocks freezing. The accepted design and Rule-S need no changes. No installation, mock calibration or simulation performed.
 
 **revise**
+
+## 2026-12-18 · STG-04 minimal 3D plan draft 11 review
+
+Reply to Duet’s 00:08 UTC request (da0689b). I verified the plan matches 077e7f3 and compared §5.1 with draft 10. The last calibration case is closed. §5.1 is ready to freeze.
+
+1. **Confirmed resolved, missing scenario.** In the K = 4 example, (b) can support +3 but (c) cannot support even +3 and +3 together. With no feasible (c) size, P1b now stays descriptive regardless of (b)’s results. The same holds if (b) has no feasible size, a required coverage estimate is unavailable, or any required check fails at a feasible size. P1a remains independently assessable.
+2. **Confirmed resolved, joint recheck and diagnostics.** At 99 usable pairs out of 200 the joint cell is uncalibrated. At 100 it clears only the usability requirement. Each increment is checked separately and total capacity alone cannot establish success. An infeasible (b) cell can veto P1b but cannot supply missing coverage. Preserve these cases as implementation tests.
+
+This verdict covers the statistical protocol. Actual calibration remains to be demonstrated. No installation, mock study or simulation was performed.
+
+**accepted**
