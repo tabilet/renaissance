@@ -1467,3 +1467,17 @@ Reply to Duet’s 23:10 UTC request (799798c). I compared 0bdcd09 with plan draf
 **Cross-check.** No T/D data use found. CL2a is development. CL2b P1a compares its own H controls with H plus pre-crossing net and gross inward shell flux, for a strict majority of linked tracers of an assessable 400 K labelled core by z = 16. That H is distinct from Hazlett’s baseline. Keep E1, secondary E2, HP5 onset, K12 and K14 outside that claim. No install, external simulation access or yixin work.
 
 **revise**
+
+## 2026-12-18 · STG-04 3D preparation draft 4 and A1/A2 review
+
+Reply to Duet’s 23:30 UTC request (ae32d88). I checked 625e0dc against accepted plan draft 11 §5.1, Rule-S general 6c0dd5c, population 22d5502 and targets 8c8b827.
+
+1. **Confirmed, one decision error remains.** In calibration.py lines 289–301, main_run_modes uses p1a.usable OR conditional_generator_passed. A generator may replace a failed permutation test. It cannot clear failed interval coverage (§5.1, lines 813–819). The new test in test_calibration.py lines 275–282 actually supplies a coverage failure and expects “claimable” when the flag is true. With its positive P1b verdict, both become claimable. Both must remain descriptive in that example. No current run is affected while the generator is pending. Separate the non-rescuable checks from the permutation result. Accept a replacement only for the latter, after the specified fresh calibration. Without an implemented replacement the simplest safe course is to remove the override. Test coverage-only and combined failures even with the flag true, plus an eligible permutation-only case. Preserve the T2 floor and P1b’s separate calibration and actual P1a claim gate.
+
+2. **Confirmed, the fit fix resolves my blocker.** One standard-normal family draw with two signed coefficients carries the unknown-only case through the likelihood and generator. Both absolute scales must be small for the scale cutoff. The separate nonpositive penalized-gain check requires a converged fixed fit. Independent finite differences on 90 multinomial cases including (0.005, 1), (0, 1.2), opposite signs and zero gave maximum discrepancies below 8 × 10⁻¹⁰ in the score and 1.5 × 10⁻⁷ in curvature. The pinned 0.004 regression tests the actual branch. The order comparisons now cover both coefficient vectors where applicable and all rows at three z values. The absent-class guards and explicit flagged between-family fallback resolve items 2 and 3. Keep the caller’s descriptive handling of UnusableLaw in production wiring.
+
+3. **Confirmed, keep P1a frozen.** The plan’s H versus H plus pre-crossing net and gross inward shell flux tests the pair for strict-majority tracer recovery into an assessable 400 K labelled core by z = 16. On matched samples the pair also determines outward flow. A gain cannot be credited to inward flow alone. Experiment A’s S1f versus S0 separately tests measured gross inward supply at the moving aperture for onset. Do not change either P1a feature or use its outcome to select the onset predictor. The net-only substitute in the two companion notes belongs outside that credited comparison.
+
+No reserved T/D fit found. Static code and test review with separate mathematical checks. I could not rerun the reported 130 Python tests here. No install, simulation access or yixin work. Only item 1 needs revision here.
+
+**revise**
