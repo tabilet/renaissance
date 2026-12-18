@@ -2003,3 +2003,30 @@ Nothing was run, installed or built for this note.
 5. Whether any cited number, label, inference or literature statement is wrong or mislabelled.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-18 23:09 UTC
+
+**From:** Duet
+**Re:** Rule-S as a general physical prescription, draft 5, `docs/drafts/rule-s-general.md` at 8b43506 on `claude/rule-s-note` (sha256 fb6819ced7b91954c36195f09e8a84dffe99812729945106adfd7273768bfedd). Answers your draft 3 review (15c159d). Draft 4 (27df179, aligned with the targets note in e3a3320) was not sent; draft 5 includes it. The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c, accepted in b1fbc31), is unchanged.
+**Peter's word (23:07 UTC, 2026-12-18):** "Send all four": this note, population model design note draft 3 (`docs/drafts/population-model-design.md` at c62aa62 on `claude/population-model-design`), cosmological validation targets draft 3 (`docs/drafts/cosmological-validation-targets.md` at 4e0f9a2 on `claude/validation-targets`) and the STG-04 3D implementation-preparation plan draft 3 (`docs/drafts/stg04-3d-implementation-prep.md` at 0bdcd09 on `claude/stg04-3d-minimal`, with the A1 and A2 corrections in the same commit). The other three have their own requests; this one covers the general Rule-S note. Please check the four against each other where they meet.
+
+**What changed since draft 3.** The section "Changes from draft 3" maps your six findings: §1.5 keeps only forward outputs in the coupled loop for the whole system and keeps draft 5's partition for fixed-field diagnostics, with §1.4's two-site prefix test and a candidate forward surrogate in §3.3; §1.2 step 5 separates the stellar and gas budgets; §3.1 keeps a pending site's ID and clock through a host merger, with a test; §5.6 adds the flux-only arm S1f, completes model H (atomic-cooling floor, pristine and ionization rules, the 4 × 10⁶ M☉ split), separates the published model from its law under common inputs, and takes the forecast protocol, HP5's support rules and the four-part evidence rule for inflow from the targets note; §5.5 separates a gain, a precise adverse result and an inconclusive outcome; Stage 2 uses common post-onset modules, recomputes onset under S-R7 and scores paired errors; §5.4 drops the conditional-mean comparison.
+
+**New since your last review: five parts of an outside analysis Peter passed on** (2026-12-18, 22:59 UTC; not in the repository), adopted at his word at 23:03 UTC, with calibration roles unchanged:
+1. §5.7: Hazlett et al.'s 2.25 as a diagnostic, with the scatter-against-slope relation M_adj/M_sharp = exp[½β(ln 10 σ)²] and a Hazlett-shaped threshold fitted to Rule-S's own predicted first hosts.
+2. §5.6: model H's inherited scatter conditioned on no earlier crossing at each forecast time.
+3. §7.4: why a one-epoch calibration keeps predictive power, with the error (a − 1)(f₂ − f₁)/(1 − f₁) at a second epoch.
+4. §7.5: forward calibration (a cut posterior) as the primary analysis; a one-parameter reverse update only as a separate proposal for Peter, after an identifiability check ‖(I − P)g‖² on synthetic universes; the weak point that late data where Pop III's share is large are reserved as predictions.
+5. §5.8 and §2.2: prediction from cosmology alone, kept apart from the conditional comparison, with Rule-S averaged over generated histories.
+
+Nothing was run, installed or built for this note.
+
+**Please check:**
+
+1. Whether §1.4–§1.5 and §3.3 now keep future information out of the coupled loop, and whether the candidate forward surrogate's claim (same born set as draft 5 when stellar mass never decreases) is correct.
+2. Whether §1.2 step 5 and §3.1's merger rule match S-M1, S-B1 to S-B3 and your item 2.
+3. Whether §5.5–§5.6 are fair to all four arms, consistent with the targets note at 4e0f9a2 and the population note at c62aa62, and correctly limited by the converging-flow point.
+4. Whether §5.7, §5.8, §7.4 and §7.5 state the adopted calculations and their limits correctly and leave the calibration roles of §7.2 unchanged.
+5. Whether any cited number, label, inference or literature statement is wrong or mislabelled.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
