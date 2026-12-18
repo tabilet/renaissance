@@ -115,7 +115,8 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | (c) grid fallback stays "target not reached" after a reaching recheck; both stages in the marks | `calibration.cell_c` | `test_calibration.BothStagesKept.test_fallback_mark_survives_a_reaching_recheck` |
 | Every pilot pair's record kept: G0, G_L, G_U means and spreads, discard fraction, time, reason if unusable | `mockstudy.pilot_pair`, `Calibration` | `test_calibrate_path_with_lowered_usable_minimum` |
 | One set of target holdouts per mock, shared by P1a and P1b | `mockstudy.scored_mock` | `test_shared_targets_for_both_contrasts` |
-| A failed calibration without a passed conditional generator leaves P1 descriptive; P1b claimable only behind a claimable P1a | `calibration.main_run_modes` | `test_calibration.MainRunModes.*` |
+| A failed calibration without a passed conditional generator leaves P1 descriptive; P1b claimable only behind a claimable P1a; below T2's floor everything is descriptive | `calibration.main_run_modes` | `test_calibration.MainRunModes.test_failed_calibration_without_a_working_fallback_is_descriptive`, `test_t2_floor_overrides_everything` |
+| The generator may replace only a failed permutation test (false claims); failed coverage, evaluability or a combined failure is never rescued (Dots 396161f item 1) | `rescuable_by_generator`, `main_run_modes` | `test_coverage_failure_is_not_rescued_by_the_generator`, `test_evaluability_failure_is_not_rescued`, `test_combined_failure_is_not_rescued`, `test_permutation_only_failure_is_eligible`, `test_reasons_match_p1a_calibration` |
 
 ## Later phases
 
@@ -125,6 +126,6 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Failure injection: stalled or killed reference pass, disagreement, interrupted writes around durable commit and restart (a0f8f7a item 4) | A4, A5 |
 | Adapter, digest, cadence and resource behaviour | T1, T2 (real runs, need approval) |
 | Conditional generator after a failed permutation calibration (fresh seeds, pilot coefficients kept); marked pending in `p1.conditional_generator_test` | F (after T2) |
-| Real input wiring: reducer records to P1's universe, pre-crossing flux summaries with sample count and longest gap, the sealed top-K record | A5 |
+| Real input wiring: reducer records to P1's universe, pre-crossing flux summaries with sample count and longest gap, the sealed top-K record; the caller treats `UnusableLaw` as P1 descriptive | A5 |
 | T2-fitted laws: feature laws, per-scenario directions, EPS merger rate, measured between-family spread; built only through `mockgen.t2_laws` | F |
 | The 12-value coefficient grid, frozen in the amendment | G |

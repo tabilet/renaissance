@@ -286,16 +286,31 @@ def pair_infeasible(K, expected_positives, expected_comparison_hits, targets):
     return room(K, expected_positives, expected_comparison_hits) < need
 
 
-def main_run_modes(p1a, p1b, conditional_generator_passed=False):
+PERMUTATION_FAILURE_PREFIX = "false claims"
+
+
+def rescuable_by_generator(p1a):
+    """True when P1a's calibration failed only on the permutation test's false-claim
+    checks. Coverage and evaluability failures are not permutation results, and the
+    conditional generator cannot clear them (section 5.1; Dots, 396161f item 1)."""
+    return bool(p1a.reasons) and all(r.startswith(PERMUTATION_FAILURE_PREFIX) for r in p1a.reasons)
+
+
+def main_run_modes(p1a, p1b, conditional_generator_passed=False, t2_floor_met=True):
     """What the main run may claim, from the calibration verdicts (section 5.1).
 
-    P1a is claimable only if its calibration passed, or if it failed and the conditional
-    generator then passed its own check on fresh mocks; otherwise P1 is descriptive and
-    Peter is told before launch. The conditional generator is pending
-    (p1.conditional_generator_test), so today a failed calibration always gives the
-    descriptive stop (Dots, eded28a item 4). P1b is claimable only behind a claimable
-    P1a and its own calibration."""
-    a_ok = p1a.usable or conditional_generator_passed
+    - Below T2's floor of 10 assessable positives, everything is descriptive.
+    - P1a is claimable if its calibration passed, or if it failed only on the permutation
+      test's false claims and the conditional generator then passed its own check on fresh
+      mocks with the pilot coefficients kept. A coverage or evaluability failure is never
+      rescued, with or without the generator.
+    - The conditional generator is pending (p1.conditional_generator_test), so today any
+      failed calibration gives the descriptive stop, and Peter is told before launch.
+    - P1b is claimable only behind a claimable P1a and its own calibration; at run time
+      P1b is still opened only behind an actual P1a claim (p1.evaluate_holdout)."""
+    if not t2_floor_met:
+        return {"P1a": "descriptive", "P1b": "descriptive"}
+    a_ok = p1a.usable or (conditional_generator_passed and rescuable_by_generator(p1a))
     modes = {"P1a": "claimable" if a_ok else "descriptive"}
     modes["P1b"] = "claimable" if a_ok and p1b.calibrated else "descriptive"
     return modes

@@ -1,12 +1,13 @@
-# STG-04 minimal 3D comparison: implementation preparation (draft 4)
+# STG-04 minimal 3D comparison: implementation preparation (draft 5)
 
-**Status.** Draft 4, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
+**Status.** Draft 5, 2026-12-18. Draft 1 was written for Peter on his agenda's item 3 ("Prepare the
 accepted STG-04 3D comparison", 00:13 UTC; "Start all four", 00:22 UTC) and reviewed by Dots
 (a0f8f7a, revise). Draft 2 folded in that review and recorded phases A1 and A2, which Peter
 authorised at 01:51 UTC; Dots reviewed it with the code (28354b6, revise). Draft 3 recorded the
 corrections that review asked for; Dots reviewed it (eded28a, revise) and gave a numerical case in
-which the fit could drop a real family effect. Draft 4 records the fix (§3.9, §4.1, §5 item 3).
-Not yet sent to Dots.
+which the fit could drop a real family effect. Draft 4 recorded the fix; Dots passed it (396161f,
+revise) and found one remaining decision error, which draft 5 corrects (§3.9). The frozen P1a flux
+features stay as §5.1 has them. Not yet sent to Dots.
 
 **What this is.** A plan for building and checking everything the accepted run plan needs before
 its first step on yixin: the code, the inputs, the configurations, the analysis scripts and the
@@ -330,6 +331,15 @@ most, so it comes first among the analysis pieces.
   4. *Descriptive stop.* `calibration.main_run_modes` keeps it: a failed calibration without a
      passed conditional generator leaves P1 descriptive, and P1b is claimable only behind a
      claimable P1a.
+- **Correction after Dots' review of draft 4** (396161f): the conditional generator may replace
+  only a failed permutation test, that is, a calibration that failed on false claims alone. A
+  failure of interval coverage or evaluability, alone or with false claims, leaves P1
+  descriptive whether or not the generator passed (`calibration.rescuable_by_generator`). Draft 4's
+  test expected a coverage failure to be rescued; it now expects the descriptive stop, and new tests
+  cover coverage-only, evaluability-only, combined and permutation-only failures, the T2 floor,
+  and the match between these rules and the reasons `p1a_calibration` writes. P1b still needs its
+  own calibration and, at run time, an actual P1a claim. The generator itself is still pending, so
+  no current run is affected.
 - *Status:* written in A2 (`analysis/`); all the tests above are named tests and pass (§4.1).
 
 ### 3.10 P2, V0 to V3
@@ -393,9 +403,9 @@ is the first step that touches anything outside the repository.
 
 ### 4.1 Progress
 
-A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 130 tests pass with
-`python3 -m unittest discover -s experiments/stg04_3d -t .`, in about 35 seconds (99 in draft 2,
-23 more in draft 3 and 8 more in draft 4, for the corrections of §3.9).
+A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 136 tests pass with
+`python3 -m unittest discover -s experiments/stg04_3d -t .`, in about 30 seconds (99 in draft 2,
+23 more in draft 3, 8 more in draft 4 and 6 more in draft 5, for the corrections of §3.9).
 `experiments/stg04_3d/TRACEABILITY.md` maps each rule they carry to its function and test, and
 lists the rules left to later phases. The mock study's sizes are the plan's values as defaults;
 the tests run them shrunk. The 12-value coefficient grid is a placeholder until the amendment.
