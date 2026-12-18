@@ -1,12 +1,12 @@
 # Rule-S as a general physical prescription: P(t★, M★, N★ | gas history)
 
-**Status: draft 2, 2026-12-18. A note for Peter's reading: not a plan, not a milestone and not a result.** It answers Peter's agenda of 2026-12-18 00:13 UTC ("Renaissance — From primordial gas to cosmological observables"), section 3 and the first of its immediate efforts, and Dots' review of draft 1 (76c7e64, verdict revise). The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on this branch, accepted by Dots in b1fbc31), **stays the accepted record of the first implementation**; this document generalizes it and changes none of it. Nothing was computed, installed or run for this document. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Under the [AGENTS.md](../../AGENTS.md) rule that cores, protostars and sustained hydrogen-burning stars stay distinct claims, every rule-S output is conditional on rule-S.
+**Status: draft 2, 2026-12-18. A note for Peter's reading: not a plan, not a milestone and not a result.** It answers Peter's agenda of 2026-12-18 00:13 UTC ("Renaissance — From primordial gas to cosmological observables"), section 3 and the first of its immediate efforts, and Dots' review of draft 1 (76c7e64, verdict revise). Its calibration section (§7.1, §7.2) follows the validation targets note, draft 2 (2054135). The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on this branch, accepted by Dots in b1fbc31), **stays the accepted record of the first implementation**; this document generalizes it and changes none of it. Nothing was computed, installed or run for this document. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Under the [AGENTS.md](../../AGENTS.md) rule that cores, protostars and sustained hydrogen-burning stars stay distinct claims, every rule-S output is conditional on rule-S.
 
 **What it sits on.**
 - The count design note, draft 7 (`docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design`, accepted in ed57b80). Its Shared definitions section is cited by label and not changed: events and clocks (S-E), occupation versus event history (S-O), mergers (S-M), sites and individual births (S-B), rates and denominators (S-R), radiation (S-U) and the aperture's frames (S-F).
 - The STG-04 3D plan, draft 11 (`docs/drafts/stg04-3d-minimal-run-plan.md` at 077e7f3 on `claude/stg04-3d-minimal`; its statistical protocol accepted in Dots' review 49563f1).
 - The population model design note, draft 1 (44f8d6c on `claude/population-model-design`, under revision), for the gas-history record H_gas (its §2.1).
-- The cosmological validation targets, draft 1 (7f34208 on `claude/validation-targets`, reviewed in 7318514, under revision). **Its draft 2 is the reference for which data calibrate and which test.** Where this document names a target or calibration ID (K1 to K9, CL, ST, HP, CV, RE, LU), it uses draft 1's IDs; once draft 2 is out, its split governs, and no Rule-S quantity is fitted to a target it holds back.
+- The cosmological validation targets, draft 2 (`docs/drafts/cosmological-validation-targets.md` at 2054135 on `claude/validation-targets`, answering Dots' review 7318514). **It is the reference for which data calibrate and which test.** Target and calibration IDs here (K1 to K11, CL, ST, HP, CV, RE, LU, and the groups H, SW, AEOS, IH, F and UV-HST) are its draft 2 IDs, and no Rule-S quantity is fitted to a target it holds back.
 
 "Draft 5 §…" refers to the accepted rule-S note.
 
@@ -18,7 +18,7 @@
 2. **Width (confirmed).** §5 averages over all hosts, including those with no sites, takes the host indicator once for each S-O definition with its eligibility and unknown bounds, and holds M_h, z, J and v_bc fixed in both variance terms. It no longer compares the variance split with a dex width: for a binary state the two terms sum to f(1 − f), which is 0.25 at f = 0.5 however steep the curve. The width is log₁₀(M₇₅/M₂₅) from the predicted curve; broadening is studied with controlled curves; widths are not added. An environment-dependent threshold with scatter is a baseline, with the held-out gain over it fixed in advance.
 3. **Event definitions (confirmed).** §3.1 specifies conversion by a horizon, the probability of no conversion, censoring and a conditional delay distribution that allows a point mass. It states that draft 5 also assigns survivor birth times, that p_star = 1 is an assumption and that release to seed is not built. §3.5 keeps E3, E4, births and stellar mass growth separate, with persistent IDs and the S-B rules through mergers.
 4. **Common input (confirmed).** §2.3 requires both routes to pass candidates, including failed releases, so that occupation has its denominator. §2.4 lists for each field whether it is observed, evolved or unavailable at each time, names the missing confinement, shape and post-seed delivery and their closures, proposes a centre where S-F1 has no dark matter peak, and lists what goes back to the shared ledger. Route labels stay out of the physics; summaries are tested against richer histories on independent families, and a summary selected on a test spends that test.
-5. **Calibration (confirmed).** §7.2 now follows the targets note: it names what is input, what calibrates and what is only partly independent, scopes the ban on cosmological fitting to the first implementation, leaves K7 and K8 to be resolved with the targets note, forbids selecting laws on the main 3D run's held-out endpoints or on the halo-population curves, cites plan draft 11, and states that P1 tests incremental prediction on its own horizon.
+5. **Calibration (confirmed).** §7.2 now follows the targets note: it names what is input, what calibrates and what is only partly independent, scopes the ban on cosmological fitting to the first implementation, leaves K7 and K8 to be resolved with the targets note, forbids selecting laws on the main 3D run's held-out endpoints or on the halo-population curves, cites plan draft 11, and states that P1 tests incremental prediction on its own horizon. §7.1 and §7.2 use the targets note draft 2's IDs, roles and groups (2054135), and list the components this draft adds that need a row there before anything is fitted.
 6. **Cross-regime test (suspected).** §3.1 keeps the release structure as a hypothesis, says that net cooling time below free-fall time is not equivalent to S-E1, keeps S-E1 as the H₂ baseline, and requires heating, coolant transitions, mixed cases and temperature cuts to be defined before any test. §4.3 predeclares where the structure must transfer and compares variants on held-out histories with common inputs and tolerances. The trends in §3.2 and §3.3 are labelled predictions to test.
 
 ## Short answer
@@ -241,7 +241,7 @@ Widths from different sources are **not added**, in quadrature or otherwise, bec
 
 Rule-S is compared with two baselines on held-out data:
 1. a fixed threshold, M_crit(z), as a step;
-2. an **environment-dependent threshold with scatter**: M_crit(z, J, v_bc) with a log-normal scatter, fitted on the same calibration data Rule-S is allowed.
+2. an **environment-dependent threshold with scatter**: M_crit(z, J, v_bc) with a log-normal scatter. Its form and parameters are taken from a published fit, not fitted to any T or D target here, and it is scored only on targets independent of its source (for example a fit made on a simulation is never scored on that simulation, as the targets note requires for Hazlett et al.'s threshold and AEOS). Its role needs a row in the targets note (§7.2).
 
 Rule-S's claim is a **held-out gain over baseline 2**, with the score and the size of gain that would count fixed before scoring. Whether inflow adds prediction beyond halo properties is also the 3D run's P1 question, on its own horizon and endpoint (plan draft 11; design note §4 item V3). P1 is evidence on that narrower question, not a test of the occupation curve.
 
@@ -263,28 +263,48 @@ Predictions are reported as distributions with these sources separate, so that a
 
 ### 7.1 Which scale tests which part
 
-| Scale | Quantities | Parts tested | Targets (targets note draft 1 IDs) |
+IDs and roles are those of the validation targets note, draft 2 (2054135): C calibration, T independent test, D dependent test (shown, not credited), I input, R reported only.
+
+| Scale | Quantities | Parts tested | Targets and their roles (under S2b) |
 |---|---|---|---|
-| Individual cloud | cooling, collapse time, retention, accretion | conversion; delivery and growth | CL1, CL3 (a regression, not evidence), CL4, CL5; CL2 for the 3D endpoints |
-| Stellar system | stellar mass, multiplicity, lifetime, UV output | growth's stop; births; emission | ST1 to ST5; ST6 is an input |
-| Halo population | occupation, effective threshold, width | the averaged law (§5) | HP1 to HP4 |
-| Cosmological volume | star formation rate density, UV emissivity | the law with the population model | CV1 to CV6 |
-| Reionization | ionized fraction, optical depth, thermal history | emission and the radiation step | RE1 to RE6 |
-| Later Universe | galaxy statistics, Lyα forest | regimes outside the first implementation | LU1 to LU4 |
+| Individual cloud | cooling, collapse time, retention, accretion | conversion; delivery and growth | CL1 (T), CL2b (T, its specified endpoints), CL5 (T); CL2a (C for K6 and K10 only); CL3 (R, a regression); CL4 (I) |
+| Stellar system | stellar mass, multiplicity, lifetime, UV output | growth's stop; births; emission | ST2a (T), ST5 (T, one-sided, general form); ST1 (C for K1, conditional); ST2b (D); ST3 (R); ST4 and ST6 (I) |
+| Halo population | occupation, effective threshold, width | the averaged law (§5) | HP1, HP2 (T to 2σ_rms streaming, R above), HP3, HP4 (all T) |
+| Cosmological volume | star formation rate density, UV emissivity | the law with the population model | CV1a, CV1b, CV3, CV5 (T); CV4b (D); CV2, CV4a, CV6 (R) |
+| Reionization | ionized fraction, optical depth, thermal history | emission and the radiation step | RE1 to RE5 (T); RE6 (a bound) |
+| Later Universe | galaxy statistics, Lyα forest | regimes outside the first implementation | LU3, LU4 (T); LU1a (C for K7, a proposal); LU1b (D); LU2 (C for K8, a proposal) |
 
-### 7.2 Calibration and independence, following the targets note
+Rows that share observations or a simulation count once (targets note §3.7): **H** (CL4, ST2b, ST4), **SW** (ST3, HP3, CV1a), **AEOS** (HP4, CV1b), **IH** (RE1 to RE3), **F** (RE4, LU3, LU4, with forest assumptions shared with LU2 flagged) and **UV-HST** (LU1a, LU1b, CV4b). Under S2b the 20 T rows form 14 independent groups.
 
-The targets note owns the split; this section states what Rule-S takes from it and what it must not claim. Draft 1's independence claim, that every remaining comparison is independent, is withdrawn.
+### 7.2 Each Rule-S component's role, from the targets note
 
-- **Inputs, not tests.** ST6 (Schaerer 2002 tables) is an input to emission (§3.4) and tests nothing.
-- **The one first-implementation fit.** f_frag (K1) is calibrated on ST1 only if ST1 gives what the fit needs: per-system multiplicity and largest share, the epoch, and a total-to-seed definition compatible with draft 5's. If it does not, K1 stays open rather than being fitted to ranges (targets review 7318514 item 2).
-- **Partly dependent comparisons, named.**
-  - If S2b is chosen, CL4 and ST4 are its source family and not tests, and ST2's high-mass tail reuses that family's mass mapping, so it is not credited as independent; ST2's cloud counts and environmental trends can still test.
-  - ST3 draws its stars from an assumed IMF, so it stays descriptive for births.
-  - ST3, HP3 and CV1 share Skinner & Wise 2020; HP4 and CV1 share AEOS; a model tuned on AEOS is never confirmed by AEOS.
-- **Cosmological fitting.** The ban on fitting Rule-S to cosmological data applies to **the first implementation**. The general form's proposed calibrations, K7 (enriched star formation efficiency on LU1a) and K8 (ionizing escape on LU2), are resolved with the targets note before any fit. If they are used, the comparisons that depend on them are not independent: CV4's upper estimate rescales the LU1a luminosity function, LU1b shares LU1a's survey systematics, and LU3 and LU4 are partly dependent on LU2's forest assumptions.
-- **Held back from selection.** No law, closure or summary is selected on the main 3D run's held-out endpoints (CL2 main; any fit of K6 uses the development run only), or on the halo-population curves (HP1 to HP4).
-- **Draft 2 of the targets note governs.** Where its split differs from this list, this list is updated to match, and nothing is fitted to a target it holds back.
+The targets note owns the split (its §2); this section records what Rule-S takes from it. Draft 1's claim that every remaining comparison is independent is withdrawn. Picking a value or variant that best matches a T or D target is fitting and is not allowed.
+
+| Component (this note) | Targets note ID and role | Calibrated on | Then cannot test it |
+|---|---|---|---|
+| f_frag, draft 5's partition (§3.3) | K1, fitted, conditional on the ratio of total to seed mass | ST1, only if Sugimura et al. 2023 give per-system multiplicity, largest share, epoch and a compatible total and seed definition; otherwise open and run as a sensitivity | ST1 |
+| Share law, fragment floor, fallback (§3.3) | declared assumptions | — | — |
+| Release test and E3; p_star; release to seed (§3.1) | fixed definition; sensitivity; sensitivity (the 5.83 Myr example is illustrative) | — | — |
+| Growth closure S2a, S2b or S2c (§3.2) | K2, structural variant; under S2b Hirano et al. 2015 imported, with Hirano et al. 2014 in group H | S2b: CL4, ST4 (I) | CL4, ST4; ST2b dependent |
+| Disk drain time and tolerance (§3.2, §6) | sensitivity | — | — |
+| Feedback stop (§3.2) | first implementation: imported as draft 5 §3.2 names it; general form: structural variant | draft 5 §3.2's source | that source |
+| Lifetimes and photon rates; template; transfer; emission box (§3.4, §6) | imported (ST6); structural variant; structural variant; labelled approximation | ST6 | ST6 |
+| LW and sub-LW escape (§6) | K3, sensitivity, applied once (S-U2), separate from ionizing escape | — | — |
+| Missing emissivity (§6) | K4, sensitivity | — | — |
+| Coolant (§3.1) | H₂ with S-E1 fixed in the first implementation; the general form's cooling physics and critical metallicity imported, not fitted | to be named | that source |
+| Summary selection s(H) (§2.2) | K10, fitted on development records only | CL2a and the reduced model's development histories | no T or D target may enter the selection |
+| Route B barriers, if the shared candidate criterion uses them (§2.3) | K11, imported in form (Shen et al. 2006) with sensitivity; open if ever fitted | — | — |
+| Enriched star formation efficiency (general form) | K7, *proposal*, needs Peter's approval, with its fixed inputs declared | LU1a | LU1a; LU1b and CV4b dependent |
+| Ionizing escape (general form) | K8, *proposal*, needs Peter's approval, with its fixed inputs declared | LU2 | LU2 |
+| X-ray heating (general form) | K9, open | none; RE6 is a bound | — |
+
+**Scope of cosmological calibration.** In the first implementation no occupation curve, crossing mass, host count or cosmological-volume, reionization or later-Universe datum calibrates anything. In the general form, K7 and K8 are the only proposed exceptions, each at its own scale and never on occupation. If Peter admits them, this exclusion applies to the first implementation only; if he declines them, LU1a and LU2 become tests. CV5 is then the held-out test of K7.
+
+**Components this draft adds, which need a row in the targets note before anything is fitted** (targets note §2.3, "New components"): the forward birth hazard (§1.2 step 3, §3.3), the delivery closure from aperture to stars (§3.2, §2.4), the horizon τ (§3.1, assumed and frozen before any test), the gas-seeded centre (§2.4) and baseline 2's threshold (§5.5). Until each has a row, it is run only as a sensitivity or structural variant, never fitted.
+
+**Held back from selection.** No law, closure or summary is selected on CL2b or on HP1 to HP4. Anything fitted from the 3D run uses CL2a only. Plan draft 11's P1 tests incremental prediction on its own horizon and endpoint (§5.5).
+
+**The targets note governs.** Where a later draft of it differs from this section, this section is updated to match, and nothing is fitted to a target it holds back.
 
 ### 7.3 Tracing a disagreement
 
@@ -299,7 +319,7 @@ When a prediction disagrees with evidence, the order of questions is:
 
 - **Count design note, draft 7 (accepted).** Nothing; its shared definitions are used as they stand.
 - **Population model.** Pass every candidate, including failed releases (§2.3); fill the record's items with their status at each time (§2.4); add confinement, shape and post-seed delivery to the record or flag them unavailable with the closure named; keep lineage for counting and route labels out of the physics. It receives what §2.4 lists.
-- **Validation targets.** Its draft 2's split, with K1's data conditions, K7 and K8 resolved, and the dependency groups of §7.2.
+- **Validation targets.** Rows, before any fit, for the components this draft adds (§7.2): the forward birth hazard, the delivery closure, the horizon τ, the gas-seeded centre and baseline 2; and Peter's decision on K7 and K8.
 - **STG-04 3D (plan draft 11 and the preparation plan).** No Rule-S step is tested there. Its P1 result bears on §5.5, on its own horizon. Its hosts, where both a dark matter peak and a gas maximum exist, can test the gas-seeded centre of §2.4.
 
 ## 9. Open questions for Peter
@@ -311,4 +331,4 @@ When a prediction disagrees with evidence, the order of questions is:
 
 ## Sources
 
-Opened today (2026-12-18): accepted rule-S note draft 5 (54ae62c) and Dots' review b1fbc31; Dots' review of this note's draft 1 (76c7e64); count design note draft 7 (e0f3414), its S-F1 centre rule, and Dots' review ed57b80; STG-04 plan draft 11 (077e7f3) and Dots' review 49563f1; population model design note draft 1 (44f8d6c), §2.1 and §2.2; validation targets draft 1 (7f34208) and Dots' review 7318514; [M12 report](../m12-primordial-cooling.md) and [cooling.py](../../experiments/m12/cooling.py) for the HD treatment; Peter's agenda of 00:13 UTC as relayed. Literature is cited as it appears in draft 5 and the targets note, with their qualifications on what was checked against primary sources.
+Opened today (2026-12-18): accepted rule-S note draft 5 (54ae62c) and Dots' review b1fbc31; Dots' review of this note's draft 1 (76c7e64); count design note draft 7 (e0f3414), its S-F1 centre rule, and Dots' review ed57b80; STG-04 plan draft 11 (077e7f3) and Dots' review 49563f1; population model design note draft 1 (44f8d6c), §2.1 and §2.2; validation targets draft 1 (7f34208), Dots' review 7318514 and draft 2 (2054135), §§1–3, 3.7 and 7; [M12 report](../m12-primordial-cooling.md) and [cooling.py](../../experiments/m12/cooling.py) for the HD treatment; Peter's agenda of 00:13 UTC as relayed. Literature is cited as it appears in draft 5 and the targets note, with their qualifications on what was checked against primary sources.
