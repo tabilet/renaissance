@@ -1,6 +1,6 @@
 # Rule-S as a general physical prescription: P(t★, M★, N★ | gas history)
 
-**Status: draft 2, 2026-12-18. A note for Peter's reading: not a plan, not a milestone and not a result.** It answers Peter's agenda of 2026-12-18 00:13 UTC ("Renaissance — From primordial gas to cosmological observables"), section 3 and the first of its immediate efforts, and Dots' review of draft 1 (76c7e64, verdict revise). Its calibration section (§7.1, §7.2) follows the validation targets note, draft 2 (2054135). The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on this branch, accepted by Dots in b1fbc31), **stays the accepted record of the first implementation**; this document generalizes it and changes none of it. Nothing was computed, installed or run for this document. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Under the [AGENTS.md](../../AGENTS.md) rule that cores, protostars and sustained hydrogen-burning stars stay distinct claims, every rule-S output is conditional on rule-S.
+**Status: draft 3, 2026-12-18. A note for Peter's reading: not a plan, not a milestone and not a result.** It answers Peter's agenda of 2026-12-18 00:13 UTC ("Renaissance — From primordial gas to cosmological observables"), section 3 and the first of its immediate efforts, and Dots' review of draft 1 (76c7e64, verdict revise). Its calibration section (§7.1, §7.2) follows the validation targets note, draft 2 (2054135). Draft 3 adds Peter's reading of Hazlett et al. 2026 (2026-12-18, 22:25 UTC): model H as the baseline and a three-way comparison (§5.5, §5.6). Draft 2 (7dc32de) was not sent to Dots. The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on this branch, accepted by Dots in b1fbc31), **stays the accepted record of the first implementation**; this document generalizes it and changes none of it. Nothing was computed, installed or run for this document. Building any part would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision. Under the [AGENTS.md](../../AGENTS.md) rule that cores, protostars and sustained hydrogen-burning stars stay distinct claims, every rule-S output is conditional on rule-S.
 
 **What it sits on.**
 - The count design note, draft 7 (`docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design`, accepted in ed57b80). Its Shared definitions section is cited by label and not changed: events and clocks (S-E), occupation versus event history (S-O), mergers (S-M), sites and individual births (S-B), rates and denominators (S-R), radiation (S-U) and the aperture's frames (S-F).
@@ -21,13 +21,21 @@
 5. **Calibration (confirmed).** §7.2 now follows the targets note: it names what is input, what calibrates and what is only partly independent, scopes the ban on cosmological fitting to the first implementation, leaves K7 and K8 to be resolved with the targets note, forbids selecting laws on the main 3D run's held-out endpoints or on the halo-population curves, cites plan draft 11, and states that P1 tests incremental prediction on its own horizon. §7.1 and §7.2 use the targets note draft 2's IDs, roles and groups (2054135), and list the components this draft adds that need a row there before anything is fitted.
 6. **Cross-regime test (suspected).** §3.1 keeps the release structure as a hypothesis, says that net cooling time below free-fall time is not equivalent to S-E1, keeps S-E1 as the H₂ baseline, and requires heating, coolant transitions, mixed cases and temperature cuts to be defined before any test. §4.3 predeclares where the structure must transfer and compares variants on held-out histories with common inputs and tolerances. The trends in §3.2 and §3.3 are labelled predictions to test.
 
+## Changes from draft 2 (7dc32de, not sent to Dots)
+
+Peter's reading of Hazlett et al. 2026 (2026-12-18, 22:25 UTC), checked against the journal page, is folded in:
+1. §5.5 names Hazlett et al. 2026's calibrated threshold (model H) as the scattered, environment-dependent baseline Rule-S must beat, imported as published.
+2. §5.6 sets up Peter's three-way comparison on the same halo histories, J_LW and v_bc: model H, Rule-S without explicit 3D inflow (S0) and Rule-S with it (S1). It is scored first on when and where Pop III formation begins, on held-out data, then carried forward with the same stellar and radiation assumptions to the UV background.
+3. §5.6 states that AEOS cannot test model H, proposes Renaissance's Pop III hosts or a common AEOS split, keeps v_bc = 0 first and streaming as a separate test, and leaves the split to the validation targets note.
+4. §7.2, §8 and §9 list what the targets thread and Peter need to settle.
+
 ## Short answer
 
 - **What Rule-S is, in general.** For one gas reservoir with history H up to time t, Rule-S gives the probability of when its stars are born, how massive they are and how many there are: P(t★, M★, N★ | H). It is a forward process: at each time it reads only the history so far, so births and light up to t cannot depend on what happens after t (§1).
 - **What the history contains.** Five groups, after Peter's list: gas mass, density and geometry; 3D inflow and angular momentum; temperature and chemistry; gravitational environment; radiation and enrichment history. For each, the document says what is observed, evolved or unavailable at each time. Which summaries the law needs is a hypothesis to test (§2).
 - **How it is built.** A conversion hazard for the seed, then forward growth with births of further stars as they happen, light that changes with each star's age, and survival and mass accounting at the end. Draft 5 is this law restricted to pristine, H₂-cooled gas, with a retrospective partition kept as an approximation (§3).
 - **Where it applies.** The first implementation covers pristine gas cooled by H₂ inside the reduced model's domain. Whether the release test keeps one structure across cooling regimes is a hypothesis with a test fixed in advance (§3.1, §4).
-- **What the halo threshold becomes.** Averaging over all hosts of a given mass, including those with no sites, gives an occupation curve for each S-O definition. Its 50% mass is the effective threshold and log₁₀(M₇₅/M₂₅) is its width, both with uncertainty and with missing or multiple crossings reported. Sources of broadening are studied by comparing controlled curves, not by adding variances (§5).
+- **What the halo threshold becomes.** Averaging over all hosts of a given mass, including those with no sites, gives an occupation curve for each S-O definition. Its 50% mass is the effective threshold and log₁₀(M₇₅/M₂₅) is its width, both with uncertainty and with missing or multiple crossings reported. Sources of broadening are studied by comparing controlled curves, not by adding variances. The baseline to beat is Hazlett et al. 2026's calibrated threshold, in a three-way comparison with Rule-S without and with explicit 3D inflow (§5).
 - **Uncertainty and evidence.** Uncertainties are kept apart and propagated as ensembles. Calibration follows the targets note's split; partly dependent comparisons are named as such (§6, §7).
 
 ## 1. The prescription
@@ -239,13 +247,62 @@ Widths from different sources are **not added**, in quadrature or otherwise, bec
 
 ### 5.5 Baselines, and what would count against Rule-S
 
-Rule-S is compared with two baselines on held-out data:
+Rule-S is compared with two baselines:
 1. a fixed threshold, M_crit(z), as a step;
-2. an **environment-dependent threshold with scatter**: M_crit(z, J, v_bc) with a log-normal scatter. Its form and parameters are taken from a published fit, not fitted to any T or D target here, and it is scored only on targets independent of its source (for example a fit made on a simulation is never scored on that simulation, as the targets note requires for Hazlett et al.'s threshold and AEOS). Its role needs a row in the targets note (§7.2).
+2. **Hazlett et al. 2026's calibrated threshold** (model H, §5.6), the environment-dependent threshold with scatter that Rule-S has to beat. It is imported as published, never refitted to a T or D target here, and scored only on data independent of its calibration.
 
-Rule-S's claim is a **held-out gain over baseline 2**, with the score and the size of gain that would count fixed before scoring. Whether inflow adds prediction beyond halo properties is also the 3D run's P1 question, on its own horizon and endpoint (plan draft 11; design note §4 item V3). P1 is evidence on that narrower question, not a test of the occupation curve.
+Rule-S's claim is a **held-out gain over model H**, with the score and the size of gain that would count fixed before scoring (§5.6). Whether inflow adds prediction beyond halo properties is also the 3D run's P1 question, on its own horizon and endpoint (plan draft 11; design note §4 item V3). P1 is evidence on that narrower question, not a test of the occupation curve.
 
-**Falsified if** Rule-S fails to beat baseline 2 by the preset margin on held-out occupation, or matches published occupation only after tuning that plays the threshold's role.
+**Falsified if** Rule-S fails to beat model H by the preset margin on held-out data, or matches it only after tuning that plays the threshold's role.
+
+### 5.6 The three-way comparison with Hazlett et al. 2026 (*proposal*, from Peter's reading of 2026-12-18)
+
+**The baseline, as published.** Hazlett, Mead, Visbal, Bryan, Mac Low, Kulkarni, Andersson, Brauer & Wise 2026, ApJ 1009, 3 ([doi 10.3847/1538-4357/ae9a78](https://iopscience.iop.org/article/10.3847/1538-4357/ae9a78)), a semi-analytic model from Pop III stars to early galaxies, calibrated with AEOS and Renaissance. It is the published version of the arXiv preprint 2510.11629, which draft 5 and the targets note cite as Hazlett et al. 2025 [inference: same title and authors; I read the journal page and the arXiv abstract page today]. From the journal page, §3.2.1 and Figure 1:
+- the critical mass is Kulkarni et al. 2021's fit (their Eq. 1), with H₂ self-shielding and dependence on J_LW and v_bc;
+- the normalization at z = 20 is multiplied by 2.25 and the slope α is reduced by 0.8, which flattens the redshift dependence;
+- the scatter is log-normal with σ = 0.4 dex in log₁₀(M_crit/M☉), assigned when a halo forms and kept by its descendants; at a merger the descendant takes the value of one randomly chosen progenitor;
+- v_bc = 0, chosen to match AEOS; the authors note this is not typical;
+- J_LW is set to AEOS's LW background (their §2.1.1);
+- without the modification, the scatter produces too many low-mass Pop III hosts, because many more haloes lie just below the threshold than above it; their §4 adds that the unmodified threshold gives about three times AEOS's Pop III haloes at z > 17.
+
+**What this means for Rule-S** [inference]. The 0.4 dex is part of model H's prescription, set together with the normalization and slope to match AEOS. It is not a measurement of scatter from cloud physics. So model H's scatter is a fitted number, and Rule-S's width (§5.2) is compared with AEOS's occupation, never with the 0.4 dex.
+
+**Calibration, from the journal page.** The authors calibrate the Pop III part (the threshold's normalization, slope and scatter, and the Pop III stellar mass distribution) **only on AEOS**. They use Renaissance for Pop II parts: the starburst mass in haloes above 4 × 10⁶ M☉ and the steady star formation efficiency f_II. Pop II's delay time and the starburst mass in smaller haloes also come from AEOS.
+
+**Three models on the same histories.**
+
+| Model | When and where Pop III formation begins | Uses 3D inflow |
+|---|---|---|
+| H | Hazlett et al. 2026's threshold, as above, with its own scatter draws inherited through mergers, several realizations | no |
+| S0 | Rule-S with the gas history limited to what the halo history implies: Rule A driven by the supply the tree implies, without aperture-measured inflow, spin, dispersion or anisotropy (S-F2, S-F3) | no |
+| S1 | Rule-S with the explicit 3D inflow record at the aperture: supply table, J and residual dispersion (S-F2, S-F3) | yes |
+
+All three use the same halo histories, the same J_LW history and the same v_bc. Model H is imported as published, with no refit. S0 and S1 differ only in the inflow record. Any Rule-S quantity that is fitted is fitted on development data only (§7.2).
+
+**Stage 1: when and where Pop III formation begins.** On held-out data, for each host:
+- whether its ancestry has a first Pop III formation by each z, defined to match the comparison simulation's own definition ("halo hosting first Pop III formation" for AEOS's sample), as cumulative ancestry (S-O2) and first birth in an ancestry (S-B1);
+- when: the redshift of that first formation;
+- where: which haloes form first, their mass at that time, and their environment.
+
+From these: the count of first hosts against z, the host-mass distribution at first formation, M₅₀ and log₁₀(M₇₅/M₂₅) from the predicted curves (§5.2), and a per-host score of the first-formation time. The score, the margin that counts as a gain, and the inconclusive outcome are fixed before scoring.
+
+**Stage 2: the UV background.** Each model's first-formation events are carried forward with **the same stellar and radiation assumptions**: one shared star rule for mass, multiplicity and emission, one escape treatment and one propagation (S-U1 to S-U4), and each model is solved forward again with its own field (S-R7). Scored: J_LW(z), and later ionizing emissivity, against the reionization and emissivity targets the targets note assigns. The question is whether a Stage 1 gain survives at the background level, that is, whether the three models' backgrounds differ by more than the spread from the shared stellar and radiation uncertainties (§6). Pop II is held fixed and identical across models, so that differences come from Pop III onset alone.
+
+**Held-out data.** Model H was fitted to AEOS, so **AEOS cannot test model H**. Two ways to score fairly:
+1. **Renaissance's Pop III hosts**, which none of the three was fitted to: model H calibrated its Pop III part on AEOS only, and Rule-S fits nothing on occupation. Renaissance was used for model H's Pop II parts, so Stage 2 holds Pop II fixed and does not count Renaissance's Pop II as a test of model H. A matched Renaissance target needs access to its snapshots, which only Peter can approve (targets note §8 item 4).
+2. **A common split of AEOS:** refit model H's three numbers (normalization, slope change, scatter) on a development part by the authors' procedure, labelled as our refit, fit any free Rule-S quantity on the same part, and score all three on the rest. A model tuned on AEOS is never counted as confirming itself on AEOS.
+
+The split is set with the validation targets thread, whose note owns it (§7.2).
+
+**Streaming.** All three run at v_bc = 0 first, matching AEOS and model H's calibration. Streaming above zero is a separate test, in which model H's streaming dependence is only Kulkarni et al.'s, never recalibrated.
+
+**What the outcome would show.**
+- **S0 or S1 beats H by the preset margin:** an effective halo-mass scale can come out of gas history without an imposed threshold.
+- **S1 beats S0:** explicit 3D inflow is what improves the prediction.
+- **S0 matches S1:** the gain, if any, comes from gas history that the halo already sets.
+- **No Rule-S model beats H:** counts against Rule-S as stated in §5.5.
+
+**What S1 needs** [inference]. S1 needs the aperture inflow record for every scored host, so only a 3D simulation's own data can supply it: the STG-04 run, or AEOS or Renaissance outputs if their particle or grid data can be read at the aperture. Trees alone carry S0's information, not S1's. Which data can feed S1 is open (§9).
 
 ## 6. Uncertainties, kept apart and propagated
 
@@ -300,7 +357,7 @@ The targets note owns the split (its §2); this section records what Rule-S take
 
 **Scope of cosmological calibration.** In the first implementation no occupation curve, crossing mass, host count or cosmological-volume, reionization or later-Universe datum calibrates anything. In the general form, K7 and K8 are the only proposed exceptions, each at its own scale and never on occupation. If Peter admits them, this exclusion applies to the first implementation only; if he declines them, LU1a and LU2 become tests. CV5 is then the held-out test of K7.
 
-**Components this draft adds, which need a row in the targets note before anything is fitted** (targets note §2.3, "New components"): the forward birth hazard (§1.2 step 3, §3.3), the delivery closure from aperture to stars (§3.2, §2.4), the horizon τ (§3.1, assumed and frozen before any test), the gas-seeded centre (§2.4) and baseline 2's threshold (§5.5). Until each has a row, it is run only as a sensitivity or structural variant, never fitted.
+**Components this draft adds, which need a row in the targets note before anything is fitted** (targets note §2.3, "New components"): the forward birth hazard (§1.2 step 3, §3.3), the delivery closure from aperture to stars (§3.2, §2.4), the horizon τ (§3.1, assumed and frozen before any test), the gas-seeded centre (§2.4), and the three-way comparison's models S0 and S1 and its split (§5.6). Model H is imported: its Pop III part was calibrated on AEOS, so HP4, CV1b and any other AEOS target cannot test it, and it is never refitted to a T or D target (§5.6). Until each has a row, it is run only as a sensitivity or structural variant, never fitted.
 
 **Held back from selection.** No law, closure or summary is selected on CL2b or on HP1 to HP4. Anything fitted from the 3D run uses CL2a only. Plan draft 11's P1 tests incremental prediction on its own horizon and endpoint (§5.5).
 
@@ -319,7 +376,7 @@ When a prediction disagrees with evidence, the order of questions is:
 
 - **Count design note, draft 7 (accepted).** Nothing; its shared definitions are used as they stand.
 - **Population model.** Pass every candidate, including failed releases (§2.3); fill the record's items with their status at each time (§2.4); add confinement, shape and post-seed delivery to the record or flag them unavailable with the closure named; keep lineage for counting and route labels out of the physics. It receives what §2.4 lists.
-- **Validation targets.** Rows, before any fit, for the components this draft adds (§7.2): the forward birth hazard, the delivery closure, the horizon τ, the gas-seeded centre and baseline 2; and Peter's decision on K7 and K8.
+- **Validation targets.** Rows, before any fit, for the components this draft adds (§7.2): the forward birth hazard, the delivery closure, the horizon τ, the gas-seeded centre and the models of §5.6; and Peter's decision on K7 and K8. For the three-way comparison of §5.6: model H's row (imported, AEOS-calibrated); the held-out split, either Renaissance Pop III hosts or a common AEOS split; and which reionization and emissivity targets score Stage 2.
 - **STG-04 3D (plan draft 11 and the preparation plan).** No Rule-S step is tested there. Its P1 result bears on §5.5, on its own horizon. Its hosts, where both a dark matter peak and a gas maximum exist, can test the gas-seeded centre of §2.4.
 
 ## 9. Open questions for Peter
@@ -328,7 +385,9 @@ When a prediction disagrees with evidence, the order of questions is:
 2. Which regimes the cross-regime test of §4.3 must cover first. The strong-LW and high-streaming H₂ case reuses the most of what exists.
 3. Whether route B should share the release test as its candidate criterion (§2.3).
 4. The horizon τ for conversion (§3.1), to be fixed before any test.
+5. For the three-way comparison (§5.6): whether to request access to Renaissance's snapshots for a held-out Pop III target, or to use a common split of AEOS with model H refitted on its development part.
+6. Which data can supply S1's 3D inflow record for the scored hosts: the STG-04 run alone, or AEOS or Renaissance outputs read at the aperture.
 
 ## Sources
 
-Opened today (2026-12-18): accepted rule-S note draft 5 (54ae62c) and Dots' review b1fbc31; Dots' review of this note's draft 1 (76c7e64); count design note draft 7 (e0f3414), its S-F1 centre rule, and Dots' review ed57b80; STG-04 plan draft 11 (077e7f3) and Dots' review 49563f1; population model design note draft 1 (44f8d6c), §2.1 and §2.2; validation targets draft 1 (7f34208), Dots' review 7318514 and draft 2 (2054135), §§1–3, 3.7 and 7; [M12 report](../m12-primordial-cooling.md) and [cooling.py](../../experiments/m12/cooling.py) for the HD treatment; Peter's agenda of 00:13 UTC as relayed. Literature is cited as it appears in draft 5 and the targets note, with their qualifications on what was checked against primary sources.
+Opened today (2026-12-18): accepted rule-S note draft 5 (54ae62c) and Dots' review b1fbc31; Dots' review of this note's draft 1 (76c7e64); count design note draft 7 (e0f3414), its S-F1 centre rule, and Dots' review ed57b80; STG-04 plan draft 11 (077e7f3) and Dots' review 49563f1; population model design note draft 1 (44f8d6c), §2.1 and §2.2; validation targets draft 1 (7f34208), Dots' review 7318514 and draft 2 (2054135), §§1–3, 3.7 and 7; [M12 report](../m12-primordial-cooling.md) and [cooling.py](../../experiments/m12/cooling.py) for the HD treatment; Peter's agenda of 00:13 UTC as relayed; Hazlett et al. 2026's [journal page](https://iopscience.iop.org/article/10.3847/1538-4357/ae9a78), §§3.2.1, 4 and its calibration statements, and the [arXiv abstract page](https://arxiv.org/abs/2510.11629), read 2026-12-18; Peter's reading of that paper (22:25 UTC) and the coordinator's check of it, as relayed. Literature is cited as it appears in draft 5 and the targets note, with their qualifications on what was checked against primary sources.
