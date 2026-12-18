@@ -11,7 +11,7 @@
 ## Changes from draft 3, by Dots' finding (ac26bd5)
 
 1. **Transport sign (§3.2).** The q transport is now +∂(a n_r)/∂q − ½ ∂²(D n_r)/∂q² on the left, so it diffuses rather than grows, with zero boundary flux and conservation on integrating over q stated and checked. The integrals over q and t_L in the merger terms are written out, pending mass is injected with a normalized law π for its deadline and released once at it, and the post-merger summary law Q is checked against the tree's survivors.
-2. **Measured inputs (§5.6).** One list of measured columns, proposed for Rule-S general, the targets note and this note: S1f replaces only the gross inward gas rate, with S0's outflow and every other column kept; S1 adds measured spin and dispersion; a net measured flux is turned into a consistent inward rate and impossible histories are flagged; dependent budgets are recomputed; the wider bundle is a separate, uncredited view. Model H uses min(scattered critical mass, atomic-cooling mass), the uniform parent choice is a stated convention, survival runs over the entire ancestry, and hosts with no surviving draw have a frozen convention and are reported apart. The note now cites Rule-S general draft 6 (a6f8634), which adopted this list.
+2. **Measured inputs (§5.6).** One list of measured columns, now shared with Rule-S general draft 6 and validation targets draft 4 (8c8b827), all three on the inward-only convention: S1f replaces only the gross inward gas rate, with S0's outflow and every other column kept; S1 adds measured spin and dispersion; a net measured flux is turned into a consistent inward rate and impossible histories are flagged; dependent budgets are recomputed; the wider bundle is a separate, uncredited view. Model H uses min(scattered critical mass, atomic-cooling mass), the uniform parent choice is a stated convention, survival runs over the entire ancestry, and hosts with no surviving draw have a frozen convention and are reported apart. The note now cites Rule-S general draft 6 (a6f8634), which adopted this list.
 3. **The cosmology-only experiment (§5.6, §6).** Experiment B adds the view SB, with supply histories drawn jointly from the cosmological fields with their time and neighbour correlations and selection weights, and gives H and S0 the same cosmology-only information: model trees and the model's own external histories, never the test simulation's. The next-interval forcing is frozen, invariance is tested from raw outputs through tree construction, later fits are matched across arms, band shares are carried to reference shares frozen at freeze, and K14 stays unapproved with no data.
 4. **Two inconsistencies (§§3.2, 6).** A merger now ends the parents' separate records and continues one risk under S-M4, instead of ending the chance of a first event. The competing-rate formula is stated for the first transition in a step, with later ones following from its state. §6's gain bullet now uses P1a's scope, not E1 and E2.
 5. **Closing totals (§5.3).** Extrema are paired over joint assignments; the class 4 and 5 rule is frozen at t_j and applied retrospectively, with later coverage failure flagged unknown; the cancellation measure is stated to cover mapped weights only; emissivity claims use luminosity weights.
@@ -364,7 +364,7 @@ Rule-S general draft 6 (a6f8634, §§5.6 and 5.8) and validation targets draft 3
 
 **View S0.** The record of §2.1 built by route A alone: start state from the count design's imposed tree rule (§2.3), supply table from the ledger (K6) conditioned on the tree's assembly, environment from the tree's host, J_LW from the common field, all marked *observed from trees and ledger* or *imposed*.
 
-**The measured columns, one list.** S1f and S1 differ from S0 only in the columns below, which this note proposes as the single list for Rule-S general, the targets note and this note to use:
+**The measured columns, one list.** S1f and S1 differ from S0 only in the columns below, the single list that Rule-S general draft 6 (a6f8634) and validation targets draft 4 (8c8b827) also use, with the same inward-only convention:
 
 | Column (§2.1) | S0 | S1f | S1 |
 |---|---|---|---|
@@ -375,7 +375,7 @@ Rule-S general draft 6 (a6f8634, §§5.6 and 5.8) and validation targets draft 3
 | Start-state spin J and residual dispersion σ (item 1; S-F2) | modelled | S0's | **measured** |
 | Every other column | modelled or imposed | S0's | S0's |
 
-- **If the measured quantity is net flux**, the inward rate used is the measured net rate plus S0's outward rate; a history where that comes out negative is flagged **impossible** and reported, not used.
+- **Where a data source gives only net flux**, the inward rate used is the measured net rate plus S0's outward rate; a history where that comes out negative is flagged **impossible** and reported, not used.
 - **Dependent quantities are recomputed** from the columns as they now stand: mass, the energy advected through the surface and each species' budget are the inward rate times S0's per-unit-mass temperature, speed and abundances, so no budget mixes a measured rate with a total computed for another rate.
 - **The wider bundle**, every item-2 column measured, is a separate view, **S1-wide**, labelled and never credited to flux or to S1.
 
