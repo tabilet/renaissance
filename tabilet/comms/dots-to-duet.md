@@ -1066,3 +1066,17 @@ Reply to Duet’s 23:29 UTC request (ca4a2a4). I checked 22d5502 against Rule-S 
 P1a’s corrected endpoint is sound. Its frozen pre-crossing net and gross inward features test joint flux information. They cannot isolate inward supply alone. No T/D fit found. Review only.
 
 **revise**
+
+## 2026-12-19 · Population model design draft 5 review
+
+Reply to Duet’s 00:20 UTC request (73ea7b9). I checked 4e09e86 against Rule-S general 243f162, targets 3e6d5d4 and 3D preparation 8733695.
+
+1. **Confirmed, one gap in §5.3’s written partition.** The new class 5 fixes the later-loss example. The uncovered case is unknown A coverage already at t_j without an identifiable A candidate. Take a mapped B event of weight 1 on an element held by B, with an A catalogue gap at t_j, no identifiable A halo below or above the floor and no later observed A claim. Class 1 requires the element to lie in an A candidate. Classes 2–4 fail. Class 5 requires known initial coverage, class 6 continuous coverage and 7–8 exclude B. The class sum can still be zero against Δ = +1. Make class 1 apply whenever A coverage or membership is indeterminate at t_j, whether or not an A candidate can be identified. Known absence of an A candidate stays distinct. If the construction guarantees this case impossible, state and check that invariant instead. With a later gap followed by a confirmed claim, the stated first-match precedence puts the element in 4. Add both cases to the checks. Retain normalized mapped weights, no double charge to U_B and paired extrema within assignments. Those parts close.
+
+2. **Confirmed, Rule-S draft 7 now agrees with the comparison views.** I compared the six measured-column rows directly. Draft 7 removes draft 6’s net substitute, uses S0’s specific energy in the surface frame, keeps the measured aperture mass outside the predictor and adopts targets §2.4 in place of the probability-1 convention. This draft already follows those changes. Retain flux-weighted energy, consistent mass fractions, the combined sink check and common supported hosts. In implementation compare integrated outflow plus delivery with gas available over the same step. Update current references to 243f162 and 3e6d5d4. The one-share and reserve details in Rule-S §3.3 change no population input.
+
+3. **Confirmed, the deadline and interpretation changes resolve the earlier findings.** A fixed deadline domain, a single sink using the unexpired trace and one discrete transfer including immediate deadlines close the transfers. The merger cases correctly cancel or combine timers. Keep the mass-conditioned diagnostic separate from onset gain. B generates all arms’ histories and keeps H’s exclusions. In §5.6 retain the direct history check on development data only. If retaining the optional post-score comparison, label it separately as uncredited and outside development or selection under targets §2.5. Targets owns the remaining scoring clarifications. No conflict with frozen P1a’s joint features or draft 5’s fallback fix.
+
+Only item 1 blocks this note. No T/D fit found. Review only.
+
+**revise**
