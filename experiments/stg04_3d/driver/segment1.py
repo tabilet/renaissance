@@ -25,6 +25,15 @@ CPU-time dump written on the StopTime cycle, where the final writer then skips, 
 dump. An earlier verified checkpoint is never taken as the end. A crash, a dump that fails twice,
 or an endpoint that does not verify is a chain.Failure for the driver's failure rule; the driver's
 retry calls this writer again, which checks the budget, gates and resumes from the same dump.
+
+Bookkeeping comes before any hook that can stop the run (second run-sheet review): a chunk's
+outputs are recorded as pending, through the optional journal, as soon as the chunk returns, and
+a crashed chunk's partial files as soon as the scan finds them; a verifier that raises counts as a
+failed check; a scan that raises leaves a rescan for the next call, and anything still pending at
+the next call becomes evidence. One accounting covers the whole attempt, from the budget check
+and the gate through verification and cleanup, charged once in every path, a stop or an error
+included. With one_chunk (T3's timing-only run) the runner stops after the first chunk that
+leaves a verified checkpoint, with no z = 30 requirement, and releases nothing.
 """
 from dataclasses import dataclass, field
 
@@ -53,11 +62,15 @@ class Segment1Runner:
     charge: object             # (seconds) -> None, the driver's elapsed-time ledger; may stop
     remaining_s: object        # () -> seconds left on that ledger
     scan: object = None        # () -> names of segment-1 files on the volume (after a crash)
+    journal: object = None     # (state dict) -> None, persists the bookkeeping on disk
     limit_s: float = eo.DAY_S
+    one_chunk: bool = False    # T3: stop after the first verified checkpoint, release nothing
     resume: str = None         # the newest verified dump, where the next chunk starts
     lineage: list = field(default_factory=list)     # every resume point, in order
     held: list = field(default_factory=list)        # verified dumps still on the volume
     evidence: list = field(default_factory=list)    # failed or partial files, always kept
+    pending: list = field(default_factory=list)     # written, not yet classified
+    rescan: bool = False       # a scan failed: look again before the next invocation
     invocations: int = 0
     charged_s: float = 0.0
     final: str = None
@@ -65,46 +78,76 @@ class Segment1Runner:
     def write(self, save=None):
         """Run segment 1 to its transition dump; the driver calls it as save 0's writer."""
         while self.final is None:
-            left = self.remaining_s()
-            if left <= 0:
-                self.pause("no time left on the run's budget for another segment-1 chunk")
-            interval = min(self.limit_s, left)
-            self.gate()                                   # before every invocation and retry
-            known = set(self.held) | set(self.evidence)
-            t0 = self.clock()
-            self.invocations += 1
+            t0 = self.clock()                             # the attempt starts at preflight
             try:
-                out = self.invoke(self.resume, interval)
-            except Exception as e:                        # a crash or a watcher stop
-                self._charge(t0)
-                self._keep_partials(known)
-                raise chain.Failure(f"segment-1 chunk failed: {e}") from e
-            failed, verified = [], []
-            for _, _, n in out.dumps:
-                (verified if self.verify(n) or self.verify(n) else failed).append(n)
-            wall = self._charge(t0)
-            self.evidence.extend(failed)
-            self.held.extend(verified)
-            if verified:
-                newest = eo.resume_from(out.dumps, set(verified))
-                self.resume = newest[2]
-                self.lineage.append(self.resume)
-            if failed:
-                raise chain.Failure(f"segment-1 dumps failed verification twice: {failed}")
-            if not verified:
-                raise chain.Failure("segment-1 chunk left no dump")
-            if not eo.checkpoint_in_time(wall, interval):
-                self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
-                           f"{interval / 3600:.2f} h interval")
-            if out.reached_end:
-                if out.endpoint is None or out.endpoint not in verified:
-                    raise chain.Failure("segment 1 reported its end without a verified dump at "
-                                        "the final redshift")
-                self.final = self.resume = out.endpoint
-                if self.lineage[-1] != out.endpoint:
-                    self.lineage.append(out.endpoint)
-            self._release(keep=self.resume)
+                self._attempt(t0)
+            finally:
+                self._charge(t0)                          # once, in every path
         return self.final
+
+    def _attempt(self, t0):
+        self._recover()
+        if self.remaining_s() <= 0:
+            self.pause("no time left on the run's budget for another segment-1 chunk")
+        self.gate()                                       # before every invocation and retry
+        left = self.remaining_s() - (self.clock() - t0)   # preflight counts too
+        if left <= 0:
+            self.pause("no time left on the run's budget after the segment-1 checks")
+        interval = min(self.limit_s, left)
+        known = set(self.held) | set(self.evidence)
+        launch = self.clock()
+        self.invocations += 1
+        try:
+            out = self.invoke(self.resume, interval)
+        except Exception as e:                            # a crash or a watcher stop
+            self._keep_partials(known)
+            raise chain.Failure(f"segment-1 chunk failed: {e}") from e
+        self.pending = [n for _, _, n in out.dumps]
+        self._save()
+        failed, verified = [], []
+        for n in list(self.pending):
+            (verified if self._check(n) else failed).append(n)
+            self.pending.remove(n)
+            (self.held if n in verified else self.evidence).append(n)
+            self._save()
+        wall = self.clock() - launch
+        if verified:
+            newest = eo.resume_from(out.dumps, set(verified))
+            self.resume = newest[2]
+            self.lineage.append(self.resume)
+            self._save()
+        if failed:
+            raise chain.Failure(f"segment-1 dumps failed verification twice: {failed}")
+        if not verified:
+            raise chain.Failure("segment-1 chunk left no dump")
+        if not eo.checkpoint_in_time(wall, interval):
+            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
+                       f"{interval / 3600:.2f} h interval")
+        if self.one_chunk:
+            self.final = self.resume                      # timing only: kept, nothing released
+            self._save()
+            return
+        if out.reached_end:
+            if out.endpoint is None or out.endpoint not in verified:
+                raise chain.Failure("segment 1 reported its end without a verified dump at "
+                                    "the final redshift")
+            self.final = self.resume = out.endpoint
+            if self.lineage[-1] != out.endpoint:
+                self.lineage.append(out.endpoint)
+            self._save()
+        self._release(keep=self.resume)
+
+    def _check(self, n):
+        """The plan's check rule: one retry; a verifier that raises has failed that check."""
+        for _ in range(2):
+            try:
+                if self.verify(n):
+                    return True
+            except chain.StopRun:
+                raise                                     # a stop is not a failed check
+            except Exception:
+                pass
+        return False
 
     def _charge(self, t0):
         wall = self.clock() - t0
@@ -112,9 +155,35 @@ class Segment1Runner:
         self.charge(wall)
         return wall
 
+    def _recover(self):
+        """Bookkeeping an earlier attempt could not finish: anything still pending, and the
+        files a failed scan could not list, become evidence before anything else runs."""
+        if self.pending:
+            self.evidence.extend(self.pending)
+            self.pending = []
+            self._save()
+        if self.rescan:
+            self._keep_partials(set(self.held) | set(self.evidence))
+
     def _keep_partials(self, known):
-        if self.scan is not None:
-            self.evidence.extend(sorted(set(self.scan()) - known))
+        if self.scan is None:
+            return
+        try:
+            found = set(self.scan())
+        except Exception:
+            self.rescan = True
+            self._save()
+            return
+        self.rescan = False
+        self.evidence.extend(sorted(found - known))
+        self._save()
+
+    def _save(self):
+        if self.journal is not None:
+            self.journal({"resume": self.resume, "lineage": list(self.lineage),
+                          "held": list(self.held), "evidence": list(self.evidence),
+                          "pending": list(self.pending), "rescan": self.rescan,
+                          "final": self.final})
 
     def _release(self, keep):
         """Delete every verified held dump but the resume point; one not confirmed stays held.
@@ -124,3 +193,4 @@ class Segment1Runner:
             if n == keep or not self.delete(n):
                 still.append(n)
         self.held = still
+        self._save()

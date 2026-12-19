@@ -569,6 +569,12 @@ two hours and T2b's eight hours are limits for the stop budget rather than StopC
 T2b's stop dumps are reserved, and the sheets name T1's selected binary. Repository work only.
 This note changes nothing above.
 
+**After Dots' second review of the run sheets (4ef16cd, revise; 2026-12-19).** The segment-1
+runner records a chunk's outputs, and a crashed chunk's partial files, before any hook that can
+stop the run, treats a verifier that raises as a failed check, recovers cut-short bookkeeping as
+evidence, and charges each whole attempt once, gate and cleanup included. T3 uses a one-chunk
+mode that never starts a second chunk. Repository work only. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

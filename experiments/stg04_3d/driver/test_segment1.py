@@ -206,6 +206,123 @@ class Segment1(unittest.TestCase):
         self.assertIn("over the 24.00 h interval", str(e.exception))
         self.assertEqual(len(f.calls), 2)
 
+    def test_a_crash_that_crosses_the_cap_keeps_its_partial_file(self):
+        f = Fake(Volume(100.0), crash_at={0}, cap_h=10.0)
+        r = f.runner()
+        with self.assertRaises(chain.StopRun) as e:
+            r.write()                       # the charge stops the run after the bookkeeping
+        self.assertEqual(str(e.exception), "7 days elapsed")
+        self.assertEqual(r.evidence, ["partial0"])
+        self.assertEqual(f.spent, 20 * 3600.0)
+
+    def test_a_verifier_that_raises_has_failed_that_check(self):
+        f = Fake(Volume(100.0))
+        seen = {}
+
+        def verify(n):
+            seen[n] = seen.get(n, 0) + 1
+            if n == "DD0_1" and seen[n] == 1:
+                raise IOError("read error")
+            return True
+        f.verify = verify
+        self.assertEqual(f.runner().write(), "transition")       # passed on its retry
+        g = Fake(Volume(100.0))
+
+        def broken(n):
+            if n == "DD0_1":
+                raise IOError("read error")
+            return True
+        g.verify = broken
+        rg = g.runner()
+        with self.assertRaises(chain.Failure):
+            rg.write()
+        self.assertEqual((rg.evidence, rg.resume), (["DD0_1"], "DD0_0"))
+        self.assertEqual(g.spent, 20 * 3600.0)                   # charged once
+
+    def test_outputs_are_journaled_before_verification(self):
+        f = Fake(Volume(100.0), chunks=1)
+        states = []
+        r = f.runner()
+        r.journal = states.append
+        r.write()
+        first = next(st for st in states if st["pending"])
+        self.assertEqual(first["pending"], ["DD0_0", "DD0_1", "transition"])
+        self.assertEqual(first["held"] + first["evidence"], [])
+
+    def test_bookkeeping_cut_short_is_recovered_as_evidence(self):
+        # a stop in the middle of verification leaves pending names; the next call keeps them
+        f = Fake(Volume(100.0))
+        r = f.runner()
+        calls = {"n": 0}
+
+        def verify(n):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise chain.StopRun("paused for Peter: operator stop")
+            return True
+        r.verify = verify
+        with self.assertRaises(chain.StopRun):
+            r.write()
+        self.assertEqual(r.pending, ["DD0_1"])
+        r.verify = f.verify
+        self.assertEqual(r.write(), "transition")
+        self.assertIn("DD0_1", r.evidence)
+        self.assertIn("DD0_1", f.vol.files)
+
+    def test_a_failed_scan_is_retried_before_the_next_invocation(self):
+        f = Fake(Volume(100.0), crash_at={0})
+        r = f.runner()
+        r.scan = lambda: (_ for _ in ()).throw(IOError("listing failed"))
+        with self.assertRaises(chain.Failure):
+            r.write()
+        self.assertTrue(r.rescan)
+        r.scan = f.scan
+        self.assertEqual(r.write(), "transition")
+        self.assertIn("partial0", r.evidence)
+        self.assertFalse(r.rescan)
+
+    def test_gate_and_cleanup_time_are_charged(self):
+        f = Fake(Volume(100.0), chunks=2)
+        real_delete, real_gate = f.delete, f.gate
+
+        def slow_delete(n):
+            f.t += 3600.0                    # one hour per deletion
+            return real_delete(n)
+
+        def slow_gate():
+            f.t += 1800.0
+            return real_gate()
+        r = f.runner()
+        r.delete, r.gate = slow_delete, slow_gate
+        r.write()
+        # two chunks of 20 h, two gates of 0.5 h, four deletions of 1 h (DD0_0 after the first
+        # chunk; DD0_1, DD1_0 and DD1_1 after the end)
+        self.assertEqual(f.spent, (2 * 20 + 2 * 0.5 + 4) * 3600.0)
+        # a slow gate that uses up the budget pauses before any invocation
+        g = Fake(Volume(100.0), cap_h=0.25)
+        rg = g.runner()
+
+        def eat():
+            g.t += 3600.0
+        rg.gate = eat
+        with self.assertRaises(chain.StopRun):
+            rg.write()
+        self.assertEqual(g.calls, [])
+
+    def test_one_chunk_mode_never_starts_a_second_chunk(self):
+        f = Fake(Volume(100.0), chunks=5, hours=(1.5,))
+        r = f.runner()
+        r.one_chunk, r.limit_s = True, 7200.0
+        self.assertEqual(r.write(), "DD0_1")       # the verified checkpoint, no z = 30 needed
+        self.assertEqual(len(f.calls), 1)
+        self.assertEqual(f.vol.files, {"DD0_0", "DD0_1"})   # nothing released
+        late = Fake(Volume(100.0), hours=(2.5,))
+        rl = late.runner()
+        rl.one_chunk, rl.limit_s = True, 7200.0
+        with self.assertRaises(chain.StopRun):     # a late checkpoint is a pause, not a finish
+            rl.write()
+        self.assertIsNone(rl.final)
+
     def test_driven_by_the_driver_with_its_own_gate(self):
         # the runner as segment 1's writer inside chain.Driver: the driver's segment1_gate and
         # pause are what the runner calls
