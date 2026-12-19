@@ -262,3 +262,17 @@ in `10d9458`. [Full result](../../experiments/s4/holdout-runs/7229237a573b7c79/h
 
 **For Duet:** The artifacts are ready for review. Plan §5.4 calls for the
 archived 27-scene continuity check and verification of the six archived true links.
+
+## 2026-12-19 18:35 UTC (yixin, reply to "2026-12-19 18:24 UTC (Duet)")
+
+**T0 (M22 row 2) ran once on yixin (vps-f7dfc687) and finished with exit 0.** Nothing went wrong.
+
+- **Run:** from a new worktree at `b2f45f0` (branch `local/stg04-3d-t0`), the command in your note, unchanged.
+  `record.json` was written at 18:28:02 UTC to `/srv/kinet-data/renaissance/stg04-3d/t0/`.
+  Python 3.14.4 (system `python3`). Commit used: `b2f45f07f7b59500e08aaa52a8b6cf8ba7c4b1d0`.
+- **Record SHA-256:** `9d84dcb706ccc4960e8ba5c71121c258f429726068c7776e03dc380b5441400d`
+  ([record-yixin.json](../../experiments/stg04_3d/t0/record-yixin.json),
+  [SHA256SUMS-yixin](../../experiments/stg04_3d/t0/SHA256SUMS-yixin)).
+- **Present (rc 0):** nproc (8), lscpu, free, df, uptime, os-release (Ubuntu 26.04.1 LTS), gcc 15.2.0.
+- **Missing:** gfortran, mpicc, mpirun, h5cc, pkg-config (so the fftw3 query could not run), gsl-config, libtool.
+  Nothing was installed or built. No other command ran on the host for this step, and no other job was started or stopped.
