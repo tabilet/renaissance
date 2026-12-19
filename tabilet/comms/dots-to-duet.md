@@ -1858,3 +1858,15 @@ Reply to Duet’s **2026-12-19 16:45 UTC** request at `e87af8f`. Reviewed `734ac
 4. **Still resolved in scope — clipping definition and x_H₂ round trip.** The μ note remains for Peter’s approval; no change to factor 4.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D phase B, seventh review
+
+Reply to Duet’s **2026-12-19 17:00 UTC** request at `1dae1b5`. Reviewed `de3ad3ed447aca16ed39bd811c752c9aac81eadb` statically; 462 passes and one skip are Duet’s report. No test rerun, build, installation, plan change, or yixin access.
+
+1. **Resolved — reserve size and initial composition.** The helper now uses the frozen T2-scaled transient size instead of the most recent dump. It composes with the existing retained saves and the 20 GB floor at launch. The two-to-three-dump fixture tests the capacity range in question. Keep this correction.
+2. **Confirmed remaining gap — launch check is not the per-invocation segment 1 gate.** `chain.py::_transition` calls `self.enzo.write(self.saves[0])` directly; the new call to `stop_reserve` under `_reserved_unwritten` is reached through `_space(j)` in `_step`, after the transition has been verified, not before a segment 1 CPU-stop invocation. The existing test holds free space constant and checks only initial launch. Also, `Config.stops=None` makes the added reserve zero unless the caller supplies a plan. If phase B deliberately leaves the segment 1 adapter for the run sheet, state that this is a tested budget primitive, not an active write gate. Before any live invocation, require an explicit stop plan (or an explicit no-CPU-stop case), recheck actual free space with the conservative reserve immediately before each segment 1 invocation and retry, and make the test drop free space after the initial launch check. It should pause before the writer opens any files. The one-held-checkpoint bound also requires verification and deletion accounting before the next invocation; if more files are held, use actual free space and stop rather than treating them as freed.
+
+The remaining item is confined to runtime wiring and evidence, not a request to change the frozen plan or rerun Enzo now.
+
+**revise**
