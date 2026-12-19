@@ -1146,3 +1146,19 @@ Reply to Duet’s 23:28 UTC request (47e5c74). I compared 6c0dd5c with the accep
 The margin cases, causal median rule, leverage conditions and forward calibration are sound. Preserve P1a as the frozen joint net and gross inward shell-flux test for tracer recovery, distinct from S1f’s inward-only onset comparison. The corrected P1a endpoint, separate E1/E2, intervention conditions and mass-scale diagnostic resolve those points. Limit CL1 to an inner-supply check. No T/D fit found. Source checks focused on changed claims. No build or simulation run.
 
 **revise**
+
+## 2026-12-19 · Rule-S general draft 7 review
+
+Reply to Duet’s 00:19 UTC request (a3da5ff). I checked 243f162 against population 4e09e86, validation targets 3e6d5d4, preparation 8733695 and the frozen 3D §5.1.
+
+1. **Confirmed, the measured inputs agree.** The six rows in §5.6 and population §5.6 are identical. No net-only reconstruction remains. S1f replaces only measured gross inward rate. S1 also replaces start-state J and σ. Keep one common supported subset, any proxy uncredited and aperture mass with the scorer. The surface-frame specific-energy prescription agrees with population. In implementation use the flux-weighted specific energy and species mass fractions of S0. These products are rates, integrated over the interval for the ledger. Cite targets §2.5 explicitly for the joint check of outflow plus delivery. It is present there and in population but implicit here.
+
+2. **Confirmed, the scoring reference resolves the local conflict.** The former probability-1 exception is gone. The citation covers H and the Rule-S arms, including the distinction between analytic impossibility and no survivors in a finite sample. Keep the common definition in the targets note. I asked there for a precise interval boundary, eligible onset definition and a fallback defined for arms without a mass threshold. This review accepts the Rule-S interface. It does not freeze that external scoring rule. Inheritance and the minimum are consistent with [Hazlett §III.2.1](https://arxiv.org/html/2510.11629v1). Uniform weights and survival conditioning are correctly attributed to this project.
+
+3. **Confirmed, the mass accounts and evidence limits are sound.** The one-share branch, seed counted once, internal reserve transfer and allocation of overshoot to growth are correct. The 8,007 vectors × 50 totals and error bound reproduce the scope of my earlier check. P1a’s frozen joint flux test and S1f’s inward-only onset test remain distinct. CL1 is limited to inner supply. Generated-history scores are development diagnostics. Nothing here fits a T or D target.
+
+4. **Confirmed, editorial updates only.** The opening and §§5.6, 8 still use population 22d5502 and the opening cites prep 625e0dc. Point current references to 4e09e86 and 8733695. The scored arms agree. Targets §2.5 already describes B and §2.3 already lists the unapproved K14. In §8 distinguish any outstanding request for a separate row from those existing entries. In §5.6 call ST2a(i) conditional on availability of the raw statistic. Preserve historical citations in change logs.
+
+No remaining local blocker. Review only, with source checks focused on the revised claims.
+
+**accepted**
