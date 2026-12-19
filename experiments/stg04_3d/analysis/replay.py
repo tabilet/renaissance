@@ -17,6 +17,7 @@ class Unit:
     supply: list                        # measured supply through the aperture per interval
     measured: dict = field(default_factory=dict)   # endpoint -> bracket (lower_t, upper_t)
     left_censored: dict = field(default_factory=dict)  # endpoint -> bool
+    covered_to: float = None            # last time the unit's record covers (lost or gaps after)
 
 
 def run(unit, rule, mode, decision_t=None, predict=None):
@@ -28,6 +29,10 @@ def run(unit, rule, mode, decision_t=None, predict=None):
         raise ValueError(mode)
     if mode == "forecast" and (decision_t is None or predict is None):
         raise ValueError("a forecast needs the decision date and a supply predictor")
+    if mode == "forecast" and not any(abs(t - decision_t) <= 1e-9 for t in unit.times):
+        # an interval straddling the decision would use measured supply across it (Dots,
+        # 0054989 item 6): the decision must be a sampled boundary
+        raise ValueError("the decision date is not a sampled dump of this unit")
     state = dict(unit.aperture0)
     first = {}
     at_decision = None
@@ -50,8 +55,9 @@ def run(unit, rule, mode, decision_t=None, predict=None):
 
 def compare_to_brackets(unit, predicted):
     """Per endpoint: 'left-censored', 'no event observed' (noncooler with no prediction),
-    'inside' (predicted time within the measured bracket), 'early', 'late', 'missed' or
-    'spurious'."""
+    'inside' (predicted time within the measured bracket), 'early', 'late', 'missed',
+    'spurious', or 'unknown coverage': a prediction after the unit's record stops (lost or
+    beyond the last covered dump) is neither confirmed nor spurious (Dots, 0054989 item 6)."""
     out = {}
     for e, p in predicted.items():
         if p == "left-censored":
@@ -59,7 +65,12 @@ def compare_to_brackets(unit, predicted):
             continue
         br = unit.measured.get(e)
         if br is None or br[1] is None:
-            out[e] = "no event observed" if p is None else "spurious"
+            if p is None:
+                out[e] = "no event observed"
+            elif unit.covered_to is not None and p > unit.covered_to:
+                out[e] = "unknown coverage"
+            else:
+                out[e] = "spurious"
         elif p is None:
             out[e] = "missed"
         elif br[0] is not None and p <= br[0]:

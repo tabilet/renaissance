@@ -253,9 +253,86 @@ def outcomes(run, tracks, decision_z, horizon_z):
     return {u: int(o) for u, o in res.items()}, sorted(lost), len(cores)
 
 
+# ------------------------------------------------------------------------ cohort ledger
+
+def statuses(run, tracks, endpoint, mass_floor):
+    """Each host's status for one endpoint at each present dump: AT_RISK, USED_UP (an event
+    seen in its lineage, its own or a parent's) or UNKNOWN (first detected already above the
+    mass floor, a parent of unknown ancestry, or a missing or floor-affected state)."""
+    st = {}
+    for j in tracks.present:
+        for k, h in T.hosts(run[j]).items():
+            s, _ = endpoint_state(run, j, k)
+            now = None if s is None else s[0][endpoint]
+            floor = s is not None and s[1][endpoint]
+            prog = tracks.prog.get(j, {}).get(k, {})
+            if j not in tracks.prev_of or not prog:
+                base = history.UNKNOWN if (h.get("M200") or 0) >= mass_floor else history.AT_RISK
+            else:
+                a = tracks.prev_of[j]
+                base = history.descendant_status([st[(a, p)] for p in prog])
+            if now is None or floor:
+                st[(j, k)] = history.USED_UP if base == history.USED_UP else history.UNKNOWN
+            elif now:
+                st[(j, k)] = history.USED_UP
+            else:
+                st[(j, k)] = base
+    return st
+
+
+def ledger(run, endpoint, mass_floor, volume=1.0):
+    """S-R1 to S-R8 and S-M1 to S-M6 over each interval between consecutive present dumps,
+    from the records' links alone (Dots, 0054989 item 6). A is fixed at the interval's start."""
+    tr = T.Tracks(run)
+    st = statuses(run, tr, endpoint, mass_floor)
+    out = []
+    for a, b in zip(tr.present[:-1], tr.present[1:]):
+        ha, hb = T.hosts(run[a]), T.hosts(run[b])
+        A = [k for k in ha if st[(a, k)] == history.AT_RISK]
+        into = {}
+        for k in ha:
+            d, _ = tr.desc[a].get(k, (None, 0.0))
+            if d is not None:
+                into.setdefault(d, []).append(k)
+        roster = {}
+        for k in A:
+            d, _ = tr.desc[a].get(k, (None, 0.0))
+            if d is None:
+                roster[k] = history.Fate("loss", "lost link")
+                continue
+            hd = hb[d]
+            if not np.isfinite(hd.get("R200", np.nan)):
+                roster[k] = history.Fate("loss", "failed centre")
+                continue
+            if (hd.get("M200") or 0) < mass_floor:
+                roster[k] = history.Fate("loss", "below mass floor")
+                continue
+            s, why = endpoint_state(run, b, d)
+            if s is None:
+                roster[k] = history.Fate("loss", why)
+                continue
+            event, floor = s[0][endpoint], s[1][endpoint]
+            if floor:
+                roster[k] = history.Fate("loss", "floor censored")
+                continue
+            parents = into[d]
+            if len(parents) > 1:
+                main, _ = T.main_progenitor(tr.prog[b].get(d, {}))
+                fates = history.merger_fates({p: st[(a, p)] for p in parents}, main, event)
+                roster[k] = fates[k]
+            else:
+                roster[k] = history.Fate("event" if event else "linked")
+        entrants = [k for k in hb if not tr.prog[b].get(k)]
+        ent_events = sum(1 for k in entrants if (endpoint_state(run, b, k)[0] or ({endpoint: False}, {}))[0][endpoint])
+        iv = history.Interval(roster, len(entrants), run[b]["t"] - run[a]["t"], volume, ent_events)
+        out.append({"t0": run[a]["t"], "t1": run[b]["t"], "gap": any(a < g < b for g in tr.gaps),
+                    "ledger": history.ledger(iv)})
+    return out
+
+
 # ----------------------------------------------------------------------------- rebuild
 
-def rebuild(run, decision_z, horizon_z):
+def rebuild(run, decision_z, horizon_z, mass_floor=None):
     """Everything P1 and the histories need, rebuilt from one side's records alone."""
     tr = T.Tracks(run)
     out = {}
@@ -285,13 +362,17 @@ def rebuild(run, decision_z, horizon_z):
             out[("R200_flux", run[j]["t"], k[1])] = {"available": True, "v_s": v["v_s"],
                                                       **{f"{s}_{x}": v[s][x] for s in ("gas", "dm") for x in ("in", "out", "net")}}
     out[("coverage", decision_z)] = {"labelled_cores_in_window": n_cores, "gaps": [run[i]["t"] for i in tr.gaps]}
+    if mass_floor is not None:
+        for ep in ENDPOINTS:
+            for iv in ledger(run, ep, mass_floor):
+                out[("ledger", ep, iv["t0"])] = iv
     return out
 
 
 # ------------------------------------------------------------------ full-cadence gate
 
 def full_cadence_check(run_reducer, run_reference, expected, tolerances=None, decisions=((18.0, 16.0),),
-                       rtol=1e-6, atol=1e-9):
+                       rtol=1e-6, atol=1e-9, mass_floor=None):
     """Plan section 4's full-cadence check (Dots, 0054989 item 2): each side validated on its
     own (schedule, keys, required fields, explicit availability), then the records compared
     both ways at every dump, then the two rebuilds compared, all with the same frozen
@@ -309,7 +390,7 @@ def full_cadence_check(run_reducer, run_reference, expected, tolerances=None, de
         V.charge(gate, c, f"dump {i}")
     for dz, hz in decisions:
         try:
-            ra, rb = rebuild(run_reducer, dz, hz), rebuild(run_reference, dz, hz)
+            ra, rb = rebuild(run_reducer, dz, hz, mass_floor), rebuild(run_reference, dz, hz, mass_floor)
         except ValueError as e:
             gate.fail("P1", f"rebuild at z = {dz}: {e}")
             continue

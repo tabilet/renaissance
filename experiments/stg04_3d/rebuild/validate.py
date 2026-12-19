@@ -53,7 +53,7 @@ SCHEMA = {
 }
 CLAIMS = ("P1", "P1b", "replay", "P2")
 REBUILD_CLAIM = {"outcome": "P1", "feature": "P1", "eligibility": "P1", "bracket": "P1",
-                 "coverage": "P1", "R200_flux": "replay"}
+                 "coverage": "P1", "R200_flux": "replay", "ledger": "P1"}
 P1B_FEATURES = ("offset", "R5")
 # reasons that say a field does not apply to this record (a definitional absence, not a gap):
 # they are not charged to any claim; every other declared reason is a gap

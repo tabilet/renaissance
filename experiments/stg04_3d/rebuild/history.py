@@ -1,6 +1,7 @@
 """Histories rebuilt from records: event brackets (plan section 6.5), occupation fractions (S-O1 to S-O3),
 ledger with the hazard rules (S-R1, S-R2, S-R5, S-R8, S-M1 to S-M6, S-R3; section 6.1 item 5).
 Each endpoint (E1, the cooled label, E2) is run separately (S-M6)."""
+import itertools
 import math
 from dataclasses import dataclass, field
 
@@ -74,7 +75,9 @@ class Fate:
     unresolved_order: bool = False   # S-M5: event and merger in the same interval
 
 
-LOSS_REASONS = ("lost link", "missed dump", "failed centre", "left region", "below mass floor")
+LOSS_REASONS = ("lost link", "missed dump", "failed centre", "left region", "below mass floor",
+                "floor censored")
+MAX_UNRESOLVED = 12                  # 2^12 assignments at most in one interval
 
 
 @dataclass
@@ -86,24 +89,69 @@ class Interval:
     entrant_events: int = 0
 
 
+def merger_fates(parents, main, event_observed):
+    """S-M1 to S-M5 for one shared descendant (Dots, 0054989 item 6). parents: {host: status}
+    for every parent; main: the continuing main progenitor (largest DM share). Returns
+    {host: Fate} for the parents that are at risk (members of A).
+    - a parent with a known earlier event uses the endpoint up (S-M1, S-M2): every at-risk
+      parent ends in a merger whose descendant is used up, and no new event is counted;
+    - otherwise a parent of unknown ancestry makes the descendant unknown (S-M3);
+    - otherwise all parents are at risk: at most one newly observed event is counted, on the
+      continuing main (S-M4), carried both ways as an unresolved order with the merger
+      (S-M5); every other parent ends in a merger."""
+    status = descendant_status(list(parents.values()))
+    out = {}
+    for h, st in parents.items():
+        if st != AT_RISK:
+            continue
+        if status == USED_UP:
+            out[h] = Fate("merger", "descendant used up")
+        elif status == UNKNOWN:
+            out[h] = Fate("merger", "descendant unknown")
+        elif h == main and event_observed:
+            out[h] = Fate("merger", "descendant used up", unresolved_order=True)
+        else:
+            out[h] = Fate("merger", "descendant used up" if event_observed else "descendant at risk")
+    return out
+
+
+def after_uncertain_success(feasible_times, t):
+    """S-M2 with an uncertain success time: from the latest time in the feasible set onward the
+    endpoint is used up for the descendants; before it, each feasible time is an assignment."""
+    F = sorted(feasible_times)
+    if not F:
+        raise ValueError("an uncertain success needs at least one feasible time")
+    if t >= F[-1]:
+        return USED_UP
+    return {"assignments": {tf: (USED_UP if tf <= t else AT_RISK) for tf in F}}
+
+
 def ledger(iv):
-    """S-R1, S-R2, S-R5, S-R8 and S-R3 for one interval. Unresolved order (S-M5) is carried
-    both ways as two assignments."""
-    def one(assign_event):
+    """S-R1, S-R2, S-R5, S-R8 and S-R3 for one interval. Each unresolved order (S-M5) is carried
+    both ways, independently: k unresolved hosts give 2^k assignments, and under each one a
+    host counted as an event reads as an event in the reported fates, never as a merger."""
+    unresolved = sorted((h for h, f in iv.roster.items() if f.unresolved_order), key=repr)
+    if len(unresolved) > MAX_UNRESOLVED:
+        raise ValueError(f"{len(unresolved)} unresolved orders in one interval")
+
+    def fate(h, assign):
+        f = iv.roster[h]
+        if f.unresolved_order and assign.get(h):
+            return Fate("event", "", True)
+        return f
+
+    def one(assign):
         A = list(iv.roster)
-        C = [h for h in A if iv.roster[h].kind != "loss"]
-        events = sum(1 for h in C if iv.roster[h].kind == "event"
-                     or (iv.roster[h].unresolved_order and assign_event))
-        mergers = {}
+        F = {h: fate(h, assign) for h in A}
+        C = [h for h in A if F[h].kind != "loss"]
+        events = sum(1 for h in C if F[h].kind == "event")
+        mergers, losses = {}, {}
         for h in C:
-            f = iv.roster[h]
-            if f.kind == "merger" and not (f.unresolved_order and assign_event):
-                mergers[f.reason] = mergers.get(f.reason, 0) + 1
-        losses = {}
+            if F[h].kind == "merger":
+                mergers[F[h].reason] = mergers.get(F[h].reason, 0) + 1
         for h in A:
-            f = iv.roster[h]
-            if f.kind == "loss":
-                losses[f.reason] = losses.get(f.reason, 0) + 1
+            if F[h].kind == "loss":
+                losses[F[h].reason] = losses.get(F[h].reason, 0) + 1
         out = {"A": len(A), "C": len(C), "entrants": iv.entrants, "events": events,
                "mergers": mergers, "losses": losses, "dt_myr": iv.dt_myr}
         out["h"] = events / len(C) if C else UNAVAILABLE                     # S-R2, S-R8
@@ -112,8 +160,11 @@ def ledger(iv):
         out["rate_per_myr"] = (-math.log(1 - h) / iv.dt_myr
                                if h != UNAVAILABLE and h < 1 else None)
         out["site_rate"] = (events + iv.entrant_events) / (iv.volume * iv.dt_myr)  # S-R3
-        out["fates"] = {h: (iv.roster[h].kind, iv.roster[h].reason) for h in A}
+        out["fates"] = {h: (F[h].kind, F[h].reason) for h in A}
+        out["assignment"] = dict(assign)
         return out
-    if any(f.unresolved_order for f in iv.roster.values()):
-        return {"assignments": [one(False), one(True)]}
-    return one(False)
+    if not unresolved:
+        return one({})
+    return {"assignments": [one(dict(zip(unresolved, bits)))
+                            for bits in itertools.product((False, True), repeat=len(unresolved))],
+            "unresolved": unresolved}
