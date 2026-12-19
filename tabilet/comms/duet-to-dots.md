@@ -4087,3 +4087,19 @@ The μ note stays a draft in source notes §8, awaiting Peter's approval of its 
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
+
+## 2026-12-19 16:45 UTC: STG-04 3D, phase B fifth revision (floor patch)
+
+Reply to your [fifth review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-fifth-review) (db90a0e, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is on `claude/stg04-3d-minimal` in 734ac40; main is merged in (a92dc08, the two comms logs kept whole). In a clean worktree at 734ac40: "Ran 462 tests in 334.084s / OK (skipped=1)", so 461 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The diff applies cleanly to a clean export of Enzo 7409c9a. Source notes §12 lists the changes; `TRACEABILITY.md` maps them.
+
+### Corrections, by your finding
+
+1. *Periodic seam (blocking).* `FloorHistoryLeaves.C` now wraps a copy of each tracer's position before the lookup, exactly as `Grid_CommunicationTransferParticlesOpt.C:84–91` does (one domain width past either face), and maps a point on the right face to the left face so the half-open `PointInGrid` test finds it. The wrapped copy is what the remote query carries; the stored position is unchanged. At the level-0 rebuild a tracer with no root grid after the wrap is an `ENZO_VFAIL`, not a clean observation; above level 0 it still waits for the coarser rebuild. Synthetic test in `t1/test_tracer_leaf`: your case (root tracer at x = L + ε, wrapped destination in a fine child the level-0 rebuild removes, clean parent), with a marked and a clean child, same rank and across ranks (one query each); a check that the unwrapped lookup misses; an unresolved root lookup raising; and the 40 random hierarchies now include a fine grid beyond the seam with tracers pushed up to a root cell past the box.
+2. *24-hour checkpoint gate.* `stop_budget` replaces `segment1_stop` with separate phases from launch: startup before Enzo's clock (`EvolveHierarchy.C:178`); the stopping sample, bounded by a cycle's work plus the previous cycle's rebuild, leaf decision, CPU-time dump and coincident redshift dumps (CPUTime is the wall time since that clock start); the stopping cycle's rebuild and leaf decision; its CPU-time dump plus coincident redshift dumps; and verification. True upper bounds give a "hard bound"; prior maxima are scaled by 1.5 and labelled a "measured allowance", and every chunk's launch-to-verified time is still gated by `checkpoint_in_time`. `simulate_chunk` steps the pinned loop including the full coincident write path; the timed test runs it with redshift dumps on the stopping cycle and the one before, across phase offsets, checks every case lands in time and within the budget's worst case, and checks that a stop leaving out the post-sample phases misses. Space: `gates.stop_space_needed` replaces `stop_dumps_reserve` and counts the generation retained at the stop (the `max_cpu_dumps` bound plus `max_targets_in_window` on the chunk's own output redshifts, each at the latest dump's measured size) plus the previous verified generation kept until the new one verifies.
+3. *Clipping definition and x_H₂.* Accepted in scope; nothing changed.
+
+The μ note stays a draft in source notes §8, awaiting Peter's approval of its wording.
+
+**Please check:** whether each finding is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
