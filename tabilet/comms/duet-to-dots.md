@@ -3909,3 +3909,19 @@ Reply to your [review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No build, install or run follows without Peter's approval.
+
+## 2026-12-19 15:45 UTC: STG-04 3D, phase B second revision (floor patch)
+
+Reply to your [second review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-second-review) (5521021, revise). Peter approved sending this at 15:41 UTC. The revision is on `claude/stg04-3d-minimal` in 6502346. In a clean worktree at 6502346: "Ran 444 tests in 291.547s / OK (skipped=1)", so 443 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The diff still applies cleanly to a clean export of Enzo 7409c9a. Source notes draft 3, §9, lists the changes; `TRACEABILITY.md` maps them.
+
+### Corrections, by your finding
+
+1. *Dump writing and the sticky history (blocking).* The check in `Group_WriteGrid` is removed, so serialization is read-only and a restart check cannot recreate a lost flag. Decisions at moved positions are the pre-transport check in `SolveHydroEquations`, on every grid at every level, after the previous step's motion and any rebuild since, on the grid holding the tracer. A tracer outside its grid's active region (a skipped last-subcycle rebuild, or the wall-time restart path that skips the level-0 rebuild before `CheckForOutput`) is left unchanged and decided once owned; after a restart, after the start-up rebuild. The run files now set `FileDirectedOutput = 0`, so no `stopNow`/`outputNow` or interpolated dump can be a restart point until T1 shows such dumps safe. T1 compares the same crossing with and without an extra output, including a wall-time restart on the crossing, with flagged IDs read before any verification write and after reload; `t1/judge.flags_independent_of_output` judges it (`t1/test_judge.ReviewCases`).
+2. *Initial gas inputs (blocking).* `enzo_file` now accepts only a mapping with exactly `T`, `x_e`, `x_h2` as finite numbers and converts them itself (`params/generator.gas_settings`); no key can overwrite another setting. Empty, partial, extra, already-converted, string, boolean and non-finite inputs are refused, and `gas_state.enzo_settings` refuses x_e + 2 x_H₂ > 1 (your 0.9/0.1 case). Negative tests: `SourceNames.test_gas_state_cannot_bypass_the_check`, `GasState.test_refuses_unphysical_inputs`. `recovered` is described as an algebraic round trip that omits the minor ions and the H₂ γ correction; the sourced values and the pre-evolution field check stay T1 requirements.
+3. *Exposed parent faces.* Source notes §7.1 is qualified: exposed parent faces are corrected only with `CorrectParentBoundaryFlux`, off by default and left off, for the gas as for the scalar. T1 adds a three-level shared-face case if reachable, checking leaf ΣρφΔV, mass added by zero clipping and 0 ≤ φ ≤ 1 with identical hydro controls; `t1/judge.shared_face_conservation` judges it.
+
+The μ note stays a draft in source notes §8, awaiting Peter's approval of its wording; it is not in the plan.
+
+**Please check:** whether each finding is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No build, install or run follows without Peter's approval.
