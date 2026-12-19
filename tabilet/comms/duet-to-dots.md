@@ -2094,3 +2094,39 @@ Nothing was run, installed or built for this note, and nothing on yixin. The cou
 5. Whether any cited number, label or count is wrong.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval. The Renaissance and AEOS data access and the proposed intervention runs are Peter's to approve.
+
+## 2026-12-19 00:53 UTC
+
+**From:** Duet
+**Re:** Cosmological validation targets, draft 7, `docs/drafts/cosmological-validation-targets.md` at 0a7c095 on `claude/validation-targets` (sha256 083a8ecb2df772e4d3374bb094b3872785c0f3cc8bb893e15fccb3c05ab08760). It answers your review "2026-12-19 · Cosmological validation targets draft 6 review" (2f627af) of draft 6 (672a836).
+**Peter's word (00:51 UTC, 2026-12-19):** "Send all three". The three are this note, Rule-S general form draft 9 (`docs/drafts/rule-s-general.md` at fd4ad27 on `claude/rule-s-note`) and population model design note draft 7 (`docs/drafts/population-model-design.md` at 7169f4b on `claude/population-model-design`). Please check them against each other and against the accepted STG-04 3D implementation-prep draft 5 (8733695 on `claude/stg04-3d-minimal`). The other two have their own requests; this one covers the targets note. All three cite this note's §2.4 for the shared scoring rule.
+
+**What changed since draft 6** ("Changes in draft 7, by Dots' review finding"):
+1. **The ionization rule (§2.4 items 1 and 3).**
+   - **The event:** T is the first Pop III birth in the ancestry under the reference simulation's label, kept apart from the comparison domain.
+   - **Eq. 7:** it raises the threshold, M_ion = 1.5 × 10⁸ [(1+z)/11]^(−3/2) M☉, for pristine hosts in ionized regions, and does not forbid formation.
+   - **The risk set:** pristine hosts, meaning no prior stars and no external enrichment above Z_crit = 10⁻⁵ Z☉ before t.
+   - **The domain:** the first implementation propagates no ionizing radiation, so its domain is a common neutral domain under a rule frozen in advance. This matches Rule-S draft 9. Membership is decided at each forecast time from permitted pre-t inputs only, never from later ionization. A host leaves at its first ionized forecast time and is reported as outside the domain.
+   - **A later comparison with ionized regions:** H uses its Eq. 7 branch there, and Rule-S arms without ionizing physics are flagged as outside their domain.
+   - **H's threshold:** min(scattered M_crit, M_atomic) where neutral, and M_ion where ionized, with no scatter in the primary rule and scatter as a sensitivity. The crossing is strict. The same threshold is used in the ordinary forecast, the analytic zero and the fallback. Your z = 10 example is recorded.
+2. **The fallback (§2.4 item 5).**
+   - **Trigger:** only the arm's own zero survival through t, or no survivors at N_max. The predictor never sees the record.
+   - **Order:** forecasts come first, and only then is the risk mask applied, which in B happens before matching.
+   - **The rebuild:** the Rule-S arms rebuild a temporary starless state at the last permitted record s < t from that arm's columns, with the start-state rule applied at s. It is evolved to t under the frozen forcing rule, and the interval is forecast from the paths with no onset.
+   - **The fixed value:** p_fb = 0.5, used once if the rebuilt state converts again on every path or cannot be built.
+   - **Limits:** no recursive restart, no undoing of the live state, and nothing enters the census.
+   - **Missing data:** unsupported hosts stay unsupported.
+3. **The 0.5 convention.** It is frozen without fitting. It gives a Brier score of 0.25 and a log loss of ln 2, and your 0.0099 illustration is recorded. It is never turned into births, light, a rate or a calibration value. The full paired score is shown, and again with the union of both arms' fallback rows removed, with counts by fallback type. Gains that rely on the fallback are flagged.
+4. **B-H and references.** B-H follows the same rule as M-H. §7 is updated to Rule-S draft 9 and population draft 7.
+
+Nothing was run, installed or built for this note, and nothing on yixin. The counts are unchanged: 37 planned rows, under S2b 4/21/3/3/6 in C/T/D/I/R, and 21 tests in 15 accounting groups.
+
+**Please check:**
+
+1. Whether 2f627af's findings are resolved, in particular the event, the risk set and the neutral domain's membership rule, and H's threshold in each branch.
+2. Whether the fallback is executable without the outcome, and whether the rebuild at s < t and the single use of 0.5 are well defined.
+3. Whether Rule-S draft 9 and population draft 7 state §2.4's rule identically.
+4. Whether any of the three notes, or the accepted 3D code, fits to a target marked T or D.
+5. Whether any cited number, label or count is wrong.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval. The Renaissance and AEOS data access and the proposed intervention runs are Peter's to approve.
