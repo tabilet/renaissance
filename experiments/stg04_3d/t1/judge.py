@@ -1,0 +1,90 @@
+"""Judging scripts for T1's floor-patch, tracer and streaming tests (plan section 4, T1; prep
+plan §3.4). Each takes the quantities read from the test outputs and returns (passed, value).
+They are tested here on synthetic outputs that pass and that fail; T1 runs them on Enzo's."""
+import numpy as np
+
+MISSED_MASS_LIMIT = 0.01
+PANCAKE_TOL_CELLS = 0.1
+STREAMING_TOL = 0.01
+
+
+def floor_acts(pressure, own_pressure, phi, tracer_flag_in_cells):
+    """Test 1: the floor raises the pressure in some cells, and phi = 1 and the flag are set there."""
+    raised = np.asarray(pressure) > np.asarray(own_pressure)
+    ok = raised.any() and bool(np.all(np.asarray(phi)[raised] == 1)) and \
+        bool(np.all(np.asarray(tracer_flag_in_cells)[raised]))
+    return ok, int(raised.sum())
+
+
+def no_floor_control(phi, tracer_flags):
+    """Test 2: with the floor off, phi stays 0 and no tracer is flagged."""
+    return bool(np.all(np.asarray(phi) == 0) and not np.any(tracer_flags)), float(np.max(phi))
+
+
+def unchanged_hydro(patched, unpatched, rtol=1e-12):
+    """Test 3: density, velocity and energy identical to round-off."""
+    worst = max(float(np.max(np.abs(patched[k] - unpatched[k]) / (np.abs(unpatched[k]) + 1e-300)))
+                for k in unpatched)
+    return worst <= rtol, worst
+
+
+def phi_mass_conserved(phi_mass_series, rtol=1e-12):
+    """Tests 4 and 5: phi's total mass conserved to round-off."""
+    s = np.asarray(phi_mass_series, float)
+    worst = float(np.max(np.abs(s / s[0] - 1)))
+    return worst <= rtol, worst
+
+
+def leakage(phi, cell_mass, from_unflagged, phi_c, crossing_times):
+    """Test 4: mass with phi >= phi_c that came from unflagged gas, per crossing time."""
+    m = np.asarray(cell_mass)[(np.asarray(phi) >= phi_c) & np.asarray(from_unflagged)].sum()
+    return float(m) / crossing_times
+
+
+def identical(a, b):
+    """Tests 6 and 7 (MPI ranks, restart): phi and flags identical."""
+    same = all(np.array_equal(a[k], b[k]) for k in a)
+    return same, None
+
+
+def pulse_traced(flags_after):
+    """Test 8: tracers in the pulsed gas still flagged at the next output."""
+    return bool(np.all(flags_after)), int(np.sum(~np.asarray(flags_after, bool)))
+
+
+def missed_affected_mass(floored_mass, phi_after, has_flagged_tracer, cell_mass, phi_c):
+    """Test 9: floored mass that at the next output has phi < phi_c and no flagged tracer, as a
+    fraction of the floored mass; passes at most 1%."""
+    miss = np.asarray(cell_mass)[(np.asarray(phi_after) < phi_c) & ~np.asarray(has_flagged_tracer, bool)].sum()
+    frac = float(miss) / floored_mass
+    return frac <= MISSED_MASS_LIMIT, frac
+
+
+def patch_accepted(results_1_to_8, missed_fraction):
+    """The patch is used only if tests 1 to 8 pass and test 9's missed mass is at most 1%."""
+    return all(results_1_to_8) and missed_fraction <= MISSED_MASS_LIMIT
+
+
+def zeldovich_positions(q, a, a_cross, k):
+    """Analytic pancake: x = q - (a / a_cross) sin(k q) / k, before the caustic (a < a_cross)."""
+    return q - (a / a_cross) * np.sin(k * q) / k
+
+
+def pancake(tracer_x, analytic_x, finest_cell):
+    worst = float(np.max(np.abs(np.asarray(tracer_x) - np.asarray(analytic_x)))) / finest_cell
+    return worst <= PANCAKE_TOL_CELLS, worst
+
+
+def periodic_crossing(ids_before, ids_after):
+    """No tracer lost or duplicated."""
+    a, b = np.asarray(ids_before), np.asarray(ids_after)
+    ok = len(np.unique(b)) == len(b) and set(a.tolist()) == set(b.tolist())
+    return ok, len(b) - len(np.unique(b))
+
+
+def streaming_decay(offsets, a_values):
+    """The v_bc offset falls as 1/a within 1%."""
+    o, a = np.asarray(offsets, float), np.asarray(a_values, float)
+    pred = o[0] * a[0] / a
+    worst = float(np.max(np.abs(o / pred - 1)))
+    return worst <= STREAMING_TOL, worst

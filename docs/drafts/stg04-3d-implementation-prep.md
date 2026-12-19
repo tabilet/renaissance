@@ -412,6 +412,31 @@ A1 and A2 are written in `experiments/stg04_3d/` and tested with NumPy only: 136
 lists the rules left to later phases. The mock study's sizes are the plan's values as defaults;
 the tests run them shrunk. The 12-value coefficient grid is a placeholder until the amendment.
 
+**After Dots' acceptance (2026-12-19).** Peter authorised phases A3 to A7 at 00:35 UTC. They are
+written in the same folder, still with NumPy only, and 262 tests pass (one more, S4's detectors
+for P2, needs SciPy and is skipped here). This progress note changes nothing above.
+- **A3** (`driver/`): the chunk driver with its four conditions, the pause-and-retry rule, one
+  failure retry, the stop rules and the final drain; disk and deletion gates with Peter's waiver;
+  verification in four steps on a stand-in dump format with write-time digests; the corruption
+  injector; a durable record store that recovers from interrupted commits; the watcher. Every T2
+  driver and failure case of plan §4 and every injection of §3.5 is a test on fakes.
+- **A4** (`reducer/`, `reference/`, `readers/`, `fixtures/`): the reducer and the reference pass,
+  each with its own constants and code (different algorithms for FoF, R_200, the tree and the
+  connected regions), checked against hand-derived fixtures, against each other on a synthetic
+  snapshot, and with planted one-sided errors in each. A test walks both transitive dependency
+  trees and finds only the HDF5 reader shared (§3.7).
+- **A5** (`rebuild/`, `analysis/p2.py`, `analysis/replay.py`): one rebuild code run on either
+  record set, compared both ways at every dump, with planted disagreements detected; P2's Jeans
+  control and union cost, with S4 imported unchanged; V1's harness with a toy rule.
+- **A6** (`forecast/`, `params/`, `inputs/`, `t1/`): the forecast term by term against hand
+  calculations and the choice rule on every branch; parameter files with golden files and named
+  placeholders; streaming, transfer-table and IC-mode checks; T1's judging scripts.
+- **A7**: `TRACEABILITY.md` now covers A1 to A6 and lists the stand-ins and what waits for phase B,
+  real runs or T2: the real HDF5 reader and adapters, the patch diff and the filled placeholders,
+  yt's clump finder, restart-load verification against Enzo, S4 in P2, the conditional generator,
+  real input wiring, T2-fitted laws and tolerances, the coefficient grid, V1's rule and the run
+  sheets for T1 to the main run. Dots has not reviewed A3 to A7.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

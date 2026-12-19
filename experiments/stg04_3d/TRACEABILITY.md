@@ -1,8 +1,9 @@
 # STG-04 3D comparison: rule, function and test table
 
-Started in phases A1 and A2 (Dots, a0f8f7a, item 1). Each row maps one rule of the
-accepted plan (`docs/drafts/stg04-3d-minimal-run-plan.md`, draft 11) to the code that
-carries it and the test that checks it. Rows marked "later" belong to phases A3 to A7.
+Started in phases A1 and A2 (Dots, a0f8f7a, item 1) and completed in A7. Each row maps one
+rule of the accepted plan (`docs/drafts/stg04-3d-minimal-run-plan.md`, draft 11) to the code
+that carries it and the test that checks it. The last section lists what waits for phase B,
+for real runs or for values frozen from T2, and the stand-ins used here until then.
 Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 
 ## Clock and save grid (§3, segment 2)
@@ -118,14 +119,87 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | A failed calibration without a passed conditional generator leaves P1 descriptive; P1b claimable only behind a claimable P1a; below T2's floor everything is descriptive | `calibration.main_run_modes` | `test_calibration.MainRunModes.test_failed_calibration_without_a_working_fallback_is_descriptive`, `test_t2_floor_overrides_everything` |
 | The generator may replace only a failed permutation test (false claims); failed coverage, evaluability or a combined failure is never rescued (Dots 396161f item 1) | `rescuable_by_generator`, `main_run_modes` | `test_coverage_failure_is_not_rescued_by_the_generator`, `test_evaluability_failure_is_not_rescued`, `test_combined_failure_is_not_rescued`, `test_permutation_only_failure_is_eligible`, `test_reasons_match_p1a_calibration` |
 
-## Later phases
+## Driver, verification and watcher (A3; plan §2, §3; prep plan §3.5)
 
-| Rule | Phase |
+| Rule | Function | Test |
+|---|---|---|
+| Conditions 1 to 4 before each chunk; at most two transient dumps on disk; final drain | `driver/chain.py: Driver` | `driver.test_driver.NormalRun.*` |
+| One rule: a failed check pauses, keeps files, retries once; a second miss is a failure | `Driver.check` | every `pauses(...)` assertion |
+| One failure retry from the last verified dump; a second failure ends the run | `Driver._run` | `EnzoFailures.test_killed_mid_chunk_resumes_from_last_verified`, `test_second_failure_ends_the_run` |
+| Slow reducer: Enzo waits, nothing deleted early | `Driver._run` | `SlowAndKilledPasses.test_slow_reducer_enzo_waits_nothing_deleted_early` |
+| Reducer killed, reference killed or stalled; disagreement held and kept as evidence | `Driver._process` | `test_reducer_killed_mid_dump`, `test_reference_killed_and_stalled`, `test_disagreement_holds_the_dump_and_keeps_evidence`, `test_persistent_disagreement_is_a_failure` |
+| A deletion that does not complete starts no chunk | `Driver._delete` | `test_deletion_that_does_not_complete_starts_no_chunk` |
+| Verification in four steps; each injected corruption fails it and pauses the driver | `driver/dumps.py: verify`, injectors | `Corruption.*` |
+| The weaker read-back mode cannot catch write corruption; no automatic downgrade | `verify` | `test_read_back_mode_cannot_catch_write_corruption`, `test_each_injection_pauses_the_driver_in_a_run` |
+| Duplicates: identical changes nothing; different pauses and keeps both | `driver/store.py: RecordStore.commit` | `Duplicates.*` |
+| Interrupted writes around the durable commit: recovered, evidence kept, nothing deleted early | `RecordStore.recover`, `Driver._process` | `InterruptedCommit.*` |
+| Deletion gate: T2 checks or Peter's valid waiver; retained and check dumps never deleted | `driver/gates.py: deletion_allowed` | `Gates.test_no_t2_pass_and_no_waiver_holds_transients`, `test_waiver_must_name_deletion_and_v1`, `test_retained_and_check_dumps_never_deleted` |
+| Launch and per-write disk gates; no space pauses for Peter | `launch_gate`, `write_gate` | `test_launch_gate`, `test_write_gate`, `test_no_space_pauses_for_peter` |
+| Watcher: free disk, memory with the reference job, two hours without a root step; 7 days | `driver/watcher.py`, `Driver._elapse` | `Clock.*`, `test_reference_memory_counts_in_the_watcher` |
+
+## Reducer and reference pass (A4; plan §2, §6; prep plan §3.6, §3.7)
+
+| Rule | Reducer | Reference | Test (both paths unless noted) |
+|---|---|---|---|
+| FoF b = 0.2, at least 32 members, periodic | `halos.fof` (cell list, union-find) | `groups.fof_bfs` (sweep, BFS) | `test_reducer.Halos.test_fof_both_paths_and_periodic_wrap` |
+| Shrinking-sphere DM centre | `halos.shrinking_sphere` | `groups.peak` | `test_shrinking_sphere_finds_the_dense_centre` |
+| R_200 by spherical overdensity (2^(1/3) Rs for a 400 rho_mean sphere) | `halos.r200` | `groups.r200_bisect` | `test_r200_of_a_uniform_sphere_both_paths` |
+| Completeness: the mass below which counts fall 20% short | `halos.completeness_limit` | (reducer only) | `test_completeness` |
+| Isolated self-energy, pair softening by the larger width, cube term −0.941 G m²/Δx | `binding.self_energy_direct` | `energy.direct` | `SelfEnergy.test_uniform_sphere_both_paths`, `test_plummer_both_paths`, `test_single_cube_cell`, `test_pair_softened_by_the_larger_width` |
+| Trees match direct summation to 0.5% | `binding.self_energy_tree` | `energy.tree` | `test_trees_match_direct_to_half_a_percent` |
+| Binding unchanged by a constant added to the stored potential; bootstrap | `binding.binding` | (reducer only) | `test_binding_ignores_a_constant_added_to_the_stored_potential`, `test_bootstrap_error` |
+| Fluxes, sign convention, Hubble term, moving surface | `flows.shell_flux` | `gasflow.fluxes` | `Flows.test_uniform_radial_inflow_both_paths`, `test_moving_surface` |
+| V2: eta = 1 at cosmic proportion; residual | `flows.surface_fluxes` | (reducer only) | `test_cosmic_proportion_gives_eta_one` |
+| Translation changes no inflow measure | `pipeline.reduce` | | `test_translation_changes_no_inflow_measure` |
+| Incoming state weighted by inward mass flux | `flows.incoming_state` | `gasflow.incoming` | `test_two_stream_incoming_weights` |
+| Potential profile, zero at infinity; work of a deepening potential | `flows.potential_profile`, `work_term` | `gasflow.phi_at` | `test_potential_profiles`, `test_deepening_potential_work` |
+| Aperture S-F1 to S-F5 and the S-F4 mapping | `aperture.*` | `gasflow.ap_centre`, `ap_quantities` | `Aperture.*` |
+| E1 and labelled cores; linking case (a) | `cores.*` | `regions.*` | `Masks.test_linking_case_a_two_cold_regions_in_one_component`, `test_label_components_against_flood_fill`, `test_x_h2_conversion` |
+| Linking case (b): no strict majority, exactly those units unknown | `analysis/p1.py` | | `test_linking_case_b_three_units_no_majority` |
+| Host and core links; unit assignment | `links.*` | `record.build` (units) | `Links.*` |
+| Clumps and SIGO selection (stand-in for yt's finder) | `clumps.*` | — | `Clumps.test_sigo_outside_halos` |
+| The two paths agree on every key and field; planted one-sided errors caught | `pipeline.reduce` | `record.build` | `BothPaths.*` |
+| Transitive dependency check: only the HDF5 reader shared | | | `Independence.test_no_shared_project_code_but_the_reader` |
+
+## Rebuild, P2 and V1 (A5; plan §2, §4, §5.1, §6.6; prep plan §3.8, §3.10)
+
+| Rule | Function | Test |
+|---|---|---|
+| Brackets, occupation, ledger rebuilt from records (S-R1 to S-R8, S-M1 to S-M6, S-O1 to S-O3, S-R3) | `rebuild/history.py` | `test_reducer.Ledger.*` |
+| One rebuild from either record set; both ways at every dump; rebuilds compared | `rebuild/rebuild.py: full_cadence_check` | `test_rebuild.FullCadence.test_both_ways_agree`, `test_rebuild_content` |
+| Planted missing key, drifted value and one-sided transition detected | `full_cadence_check` | `test_planted_missing_key`, `test_planted_drifted_value`, `test_planted_transition_on_one_side_only` |
+| The reference rebuild needs nothing from the reducer's records | `rebuild` | `test_rebuild_from_reference_alone_needs_no_reducer_records` |
+| Subsampling to a combination's grid | `subsample` | `test_subsampled_combination_sees_a_wider_bracket` |
+| P2: S4's detectors unchanged (needs SciPy: skipped here), Jeans control, union cost | `analysis/p2.py` | `test_p2_replay.Jeans.*` |
+| V1: forecast and conditional replay, left-censored, noncoolers, comparison with brackets | `analysis/replay.py` | `test_p2_replay.Replay.*` |
+
+## Forecast, choice, parameter files, inputs, T1 judges (A6; plan §1, §4; prep plan §3.2 to §3.4, §3.11)
+
+| Rule | Function | Test |
+|---|---|---|
+| s per level, x0.5 to x2 on extrapolated levels only | `forecast/forecast.py: s_factors` | `test_forecast.Terms.test_s_per_level_and_extrapolation` |
+| Each forecast term against a hand calculation | `forecast` | `test_hand_calculation`, `test_counts_per_combination` |
+| Mass-to-element rule and the stress host; memory at V; mock-study time | `mass_to_element`, `memory`, `mock_study_seconds` | `test_mass_to_element_rule_and_stress_host`, `test_memory_and_mock_study` |
+| Choice rule, every branch and exit to Peter | `forecast/choice.py: choose` | `test_forecast.Choice.*` |
+| Parameter files: golden files, variants only where allowed, one chunk per save, placeholders refused | `params/generator.py` | `params.test_params.*` |
+| v_bc = 5.9 km/s at z = 200; total energy after the boost | `inputs/streaming.py` | `test_inputs.Streaming.*` |
+| sigma_8 and P(k) to 0.5%, k_max | `inputs/transfer.py` | `test_inputs.Transfer.*` |
+| IC fields mode by mode against known phases | `inputs/icmodes.py` | `test_inputs.ICModes.*` |
+| Floor-patch tests 1 to 9, acceptance at 1% missed mass; pancake, periodic crossing, streaming decay | `t1/judge.py` | `t1.test_judge.*` |
+
+## Later phases and stand-ins
+
+| Item | When |
 |---|---|
-| Reference independence: transitive dependency check, shared code limited to the HDF5 reader, hand-derived fixtures and one-sided planted errors on both paths (a0f8f7a item 2) | A5 |
-| Failure injection: stalled or killed reference pass, disagreement, interrupted writes around durable commit and restart (a0f8f7a item 4) | A4, A5 |
+| The real HDF5 reader and the yt and h5py adapters (the stand-in dump format and in-memory snapshots are used here) | B (written), T1 (tested on real dumps) |
+| The Enzo patch diff and filling the parameter-file placeholders from the pinned source | B, then Dots and Peter |
+| yt's clump finder in place of the stand-in in `reducer/clumps.py` | T1 |
+| Restart-load verification against the patched Enzo (stubbed here) | T1, T2 |
 | Adapter, digest, cadence and resource behaviour | T1, T2 (real runs, need approval) |
-| Conditional generator after a failed permutation calibration (fresh seeds, pilot coefficients kept); marked pending in `p1.conditional_generator_test` | F (after T2) |
-| Real input wiring: reducer records to P1's universe, pre-crossing flux summaries with sample count and longest gap, the sealed top-K record; the caller treats `UnusableLaw` as P1 descriptive | A5 |
-| T2-fitted laws: feature laws, per-scenario directions, EPS merger rate, measured between-family spread; built only through `mockgen.t2_laws` | F |
+| S4's detectors in P2 (need SciPy, named for the yixin venv) | after the install approval |
+| Conditional generator after a failed permutation calibration; marked pending in `p1.conditional_generator_test` | F (after T2) |
+| Real input wiring: reducer records to P1's universe, pre-crossing flux summaries, the sealed top-K record; the caller treats `UnusableLaw` as P1 descriptive | before T2 |
+| T2-fitted laws, tolerances and thresholds; built only through `mockgen.t2_laws` | F |
 | The 12-value coefficient grid, frozen in the amendment | G |
+| V1's collapse rule (the harness uses a toy rule until the count design freezes one) | when frozen |
+| Run sheets for T1, T2, T2b, T3 and the main run | after B, before each approval |
