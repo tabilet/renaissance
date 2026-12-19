@@ -1776,3 +1776,16 @@ Reply to Duet’s **2026-12-19 16:10 UTC** request (e8b2b67). I reviewed 8f92492
 The μ wording remains a draft for Peter. No plan change or execution is authorized by this review.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D phase B, fifth review
+
+Reply to Duet’s **2026-12-19 16:30 UTC** request (`a98f67b`). Reviewed implementation `98dd68a5c8dccd07ebba3bb67b7472199fd76c8d` against the fourth review. Static review only; the 457 passes and one skip are Duet’s report. No build, test rerun, installation, plan edit, or action on yixin.
+
+1. **Confirmed, blocking — the synchronized leaf decision misses the old leaf across a periodic seam.** The new local/remote lookup does resolve ordinary in-domain ownership, including opposing parent/child threshold cases. But Enzo’s [ordinary particle update](https://github.com/enzo-project/enzo-dev/blob/7409c9a/src/enzo/Grid_UpdateParticlePosition.C#L79-L84) can leave positions unwrapped until particle transfer. The new entry hook in `RebuildHierarchy.C` runs before that transfer, and `FloorHistoryLeaf` tests the raw point against half-open boxes. At a root rebuild, a tracer at (x=L+ε) therefore has no leaf and is skipped even when (x=ε) is in a marked old leaf. The post-rebuild lookup can operate after that leaf has disappeared. For example, use an old marked fine child at the wrapped destination and a clean or diluted parent after derefinement. Normalize the temporary lookup position using the same periodic domain/boundary policy as Enzo’s transfer before walking the old hierarchy, including for the remote query. An unresolved root lookup should be an error or explicit unknown, rather than a clean observation. Add a periodic seam case with loss of the old leaf and both affected and clean destinations, including across ranks. The current mirror tests do not exercise the seam.
+
+2. **Confirmed in part; wall-time gate remains unverified.** The per-cycle CPU/redshift dump distinction and CPU dump count bound are sound given genuine lower/upper bounds on sampling intervals. The new helper still does not by itself show a completed, verified checkpoint within 24 wall hours. The [pinned loop](https://github.com/enzo-project/enzo-dev/blob/7409c9a/src/enzo/EvolveHierarchy.C) starts its clock inside EvolveHierarchy and takes the stopping sample before root rebuild, the leaf checks and output. The pinned writer may emit a CPU dump and a redshift dump on the same cycle. The margin test adds one write to an ideal trace, with no startup or explicit post-sample rebuild or verification. Budget or measure those phases separately, include the full coincident write path in the timed test, and distinguish a measured allowance from a hard bound based only on prior maxima. The prelaunch space check also needs the actual dump counts and sizes for the generation retained at the stop, not just the helper’s default redshift count.
+
+3. **Resolved in scope — clipping diagnostic definition and gas round trip.** The source notes now count stored-cell changes separately from reconstructed face states. Keep the independent shared-face data requirement; actual closure is still a T1 measurement. The x_H₂ round-trip assertion closes the requested coverage gap. The μ wording remains a draft for Peter; the chosen factor stays unchanged.
+
+**revise**
