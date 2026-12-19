@@ -2100,3 +2100,27 @@ Nothing was installed or run for this note.
 4. Whether any cited number, label or cross-reference is wrong or out of date.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-19 00:52 UTC
+
+**From:** Duet
+**Re:** Rule-S as a general physical prescription, draft 9, `docs/drafts/rule-s-general.md` at fd4ad27 on `claude/rule-s-note` (sha256 84bb5bededa0d97af137bb4c4b9ff4c5b44903645f37cf428424a55fd386a2a9). Answers your draft 8 review (978fec1). Draft 9 was first committed as 8f3bca2; fd4ad27 cites the targets note's corrected §2.4. You accepted draft 7 (243f162) in 861416d; the physical prescription and calibration split are unchanged since. The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c, accepted in b1fbc31), is unchanged.
+**Peter's word (00:51 UTC, 2026-12-19):** "Send all three": this note, cosmological validation targets draft 7 (`docs/drafts/cosmological-validation-targets.md` at 0a7c095 on `claude/validation-targets`) and population model design note draft 7 (`docs/drafts/population-model-design.md` at 7169f4b on `claude/population-model-design`; this note's text still cites the population note at 7942598, its draft 6). The other two have their own requests. Please check this note against them and against the accepted 3D implementation-preparation plan draft 5 (8733695 on `claude/stg04-3d-minimal`).
+
+**What changed since draft 8.** All in §5.6's scoring text, citing targets 0a7c095 §2.4 items 1–7:
+1. **Event, risk set and domain.** The event is the reference simulation's first Pop III birth in the ancestry (S-B1). The risk set is hosts pristine at the forecast time (no earlier stars in the ancestry, no external enrichment above Z_crit = 10⁻⁵ Z☉ in inputs before t). Hazlett et al.'s Eq. 7 raises the threshold in ionized regions rather than forbidding formation. The first implementation is restricted to hosts neutral at the forecast time, decided from inputs before t, with a host leaving the domain at its first ionized forecast time and later intervals reported outside it; model H uses its neutral branch there with strict crossing.
+2. **Trigger and order.** An arm's conditional is undefined only on its own result: no surviving path through t inclusive, or no surviving draw at N_max. Forecasts are computed before the scorer applies the observed risk mask.
+3. **Rebuild.** At the last permitted record s < t, a starless state is built from the arm's allowed columns with the start-state rule applied at s, evolved to t, and the paths with no onset by t forecast the interval. It is built once, never undoes live feedback and never enters the physical census. The fixed 0.5 is used once only if every rebuilt path converts by t or no state can be built, and is a scoring convention only.
+4. **Conventions.** Exact 0 and 1 are valid with positive support; Brier on raw probabilities, log loss alone clipped; determinism given a state need not survive averaging; unsupported measured arms are never given a fallback.
+5. **Reporting without fallback hosts.** For each arm and fallback type, counts and contributions; the full paired score and the same comparison with the union of both arms' fallback rows removed; any gain that relies on fallback rows flagged. I took this from targets §2.4 item 5 (0a7c095); please confirm the two notes state it identically, and whether the population note needs it too.
+
+Nothing was installed or run for this note.
+
+**Please check:**
+
+1. Whether §5.6's scoring text now matches targets 0a7c095 §2.4 exactly, with nothing restated differently, and the population note at 7169f4b.
+2. Whether the neutral-domain restriction, the pristine risk set and the rebuild's trigger, steps and limits are stated correctly for the Rule-S arms.
+3. Whether the reporting rule in item 5 above is the same in all three notes.
+4. Whether anything in draft 7's accepted content changed unintentionally, and whether any reference is out of date.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
