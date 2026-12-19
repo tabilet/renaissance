@@ -27,7 +27,7 @@ Run every test from the repository root:
 
     python3 -m unittest discover -s experiments/stg04_3d -t .
 
-About 420 tests run in under four minutes, one of them skipped without SciPy. `TRACEABILITY.md` maps each plan rule to its function
+About 430 tests run in under four minutes, one of them skipped without SciPy. `TRACEABILITY.md` maps each plan rule to its function
 and test, and lists the stand-ins and what waits for phase B or for T2. The mock-study sizes
 in `analysis/mockstudy.py: Config` are the plan's values; the tests shrink them. The grid of
 12 coefficient values there is a placeholder until the amendment freezes it.
