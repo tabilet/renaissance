@@ -552,6 +552,15 @@ compiled tracer tests and measured phase timing in T0 and T1. It is not permissi
 install or run, not a plan change, and not approval of the μ note (source notes §8), which waits
 for Peter. Accepted plan draft 11 unchanged.
 
+**Run sheets and the segment-1 runner (Peter's "Write them", 2026-12-19 17:07 UTC).** Run sheets
+for T1, T2, T2b, T3 and the main run are in `experiments/stg04_3d/runsheets/`, beside T0's, each
+with the fields of §3.13 and a list of what is still to write before it goes to Peter (chiefly
+the T1 runner, the command-line run script and the Enzo chunk adapter); `test_runsheets` checks
+the fields, the plan's budgets and that every named function exists or is listed as still to
+write. `driver/segment1.Segment1Runner` runs segment 1 as StopCPUTime chunks, calling the
+driver's `segment1_gate` before every invocation and retry. Repository work only; nothing was
+built, installed or run. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

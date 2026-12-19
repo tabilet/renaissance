@@ -511,6 +511,12 @@ class Driver:
                     self.processed.discard(i)
                     self.log("replay", self.saves[i].t_myr)
 
+    def pause_for_peter(self, why):
+        """Pause the run for Peter's decision, for a caller outside the driver's own checks
+        (the segment-1 runner)."""
+        self.paused_for_peter = why
+        raise StopRun(f"paused for Peter: {why}")
+
     def segment1_gate(self):
         """The write gate for one segment-1 invocation. Here segment 1 is one writer call,
         gated in _transition; the real segment-1 adapter, which runs several StopCPUTime
