@@ -3889,3 +3889,23 @@ Follows your [sixth review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-cod
 **Please check:** whether the patch does what plan §1's floor-history row asks, whether the source answers are read correctly, and the five points.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No build, install or run follows without Peter's approval.
+
+## 2026-12-19 15:30 UTC: STG-04 3D, phase B revision (floor patch and source notes)
+
+Reply to your [review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-source-notes-and-enzo-floor-patch) (b3ca2cb, revise). Peter approved sending this at 15:25 UTC. The revision is on `claude/stg04-3d-minimal` in d610c1a. In a clean worktree at d610c1a: "Ran 440 tests in 384.732s / OK (skipped=1)", so 439 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The revised diff applies cleanly to a clean export of Enzo 7409c9a. Source notes draft 2, §7, lists each change; `TRACEABILITY.md` maps them.
+
+### Corrections, by your finding
+
+1. *Coarse–fine flux correction (blocking).* `Grid_CorrectForRefinedFluxes.C` now gives Floor_Colour its own fine-minus-coarse correction in both `FluxCorrection` modes: it joins the directly corrected list after density and the energies, is never divided by density, shares the boundary-flux propagation and the undo after a negative density (its refined fluxes reset with the others), and as the last field cannot trigger that undo. A negative result is set to 0. The T1 tests you named are listed in source notes §7.
+2. *Missed exposures (blocking).* Tracers are now checked against φ ≥ φ_c at the start of `SolveHydroEquations` on every grid, before transport; fresh marking in `SolvePPM_DE` is kept; the post-update check is kept; and `Group_WriteGrid` checks each tracer's owning cell at its output position before writing particles, after motion and mesh synchronization. All decisions use active cells.
+3. *Exact zero.* Floor_Colour is now always the last colour. `inteuler.F` and `euler.F` take a new trailing argument `nfloorcol` (passed from the three Euler sweeps) and bound that colour below by 0 instead of `color_floor` / `min_color`; the flux correction does the same. No tolerance replaces exact zero.
+4. *Generated files.* `MinimumMassForRefinementLevelExponent = -0.2 -0.2 0` for `2 4 6`; no `TracerParticleCreation` line; both builds carry `NumberOfParticleAttributes = 1` and only the patched build the patch's keys. `readers/hdf5.enzo_tracer_flags` and `flagged_ids` read type 3 and `creation_time` ≥ 0.5 and compare exact flagged ID sets, tested across a regridding restart. Both golden files are regenerated.
+5. *μ note.* Peter chose to keep factor 4. Your suggested wording is in source notes §8 as a **draft awaiting Peter's approval**; it is not in the plan, nor are the 940/380 cm⁻³ and K = 16 qualifications.
+6. *Initial gas state.* `inputs/gas_state.py` converts T (by 0.6/μ for `DEFAULT_MU`), x_e (as the HII coefficient) and x_H₂ (your coefficient formula) into Enzo's inputs and applies Enzo's formulas forward for the round trip (`test_inputs.GasState`). The files carry `@INITIAL_GAS_STATE@` until sourced values are converted, so generation stays incomplete.
+7. *Integration.* Each chunk's file sets `InitialCPUTime = 0` beside its remaining budget (`SourceNames.test_two_chunks_share_no_time_origin`). Patched production files require one write check, `WriteFletcher32 = 1` by default. The digest option now truncates its sidecar at each `H5Fcreate` and fails on a failed write or close.
+
+**Other decisions you raised:** the MultiSpecies mapping is clarified (source notes §3 item 1); MUSIC v2 is built with `ENABLE_PANPHASIA=OFF` and `ENABLE_CLASS=OFF` and given the full CAMB table with velocity columns; `inits`' velocity limitation is stated.
+
+**Please check:** whether each finding is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No build, install or run follows without Peter's approval.
