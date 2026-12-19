@@ -19,14 +19,38 @@ cycle (InitialCycleNumber), its redshift (CosmologyCurrentRedshift) and its kind
 any other "cpu"). The endpoint is the dump whose own redshift is the final redshift, whatever
 Enzo named it. A nonzero exit raises, so the runner scans and keeps the partial files.
 
+Several dumps can sit at the final redshift, a CPU-time dump and the redshift dump written on
+the same cycle (source notes §15). The adapter reports them all (`endpoints`); the runner
+verifies each, and `select_endpoint` compares their states (cycle, time, grids, particle IDs by
+type, flagged tracers, and every dataset's bytes) and takes the redshift dump when they agree, a
+data dump only when no redshift dump is there (the lowest path when there are several), and
+fails the run with both kept as evidence when they disagree (Dots 739e160 item 2).
+
+The resume dump's files are made read-only and hashed before they are linked in, and hashed
+again when Enzo exits; a change raises, so a restart cannot alter its input through the links.
+
+Crash recovery (Dots 739e160 item 3): before Enzo starts, the attempt, its argument list, its
+start time and its deadline (start + the chunk's interval) are written to inflight.json in the
+segment root, flushed and renamed into place; Enzo's process id is added once it runs, and the
+record is closed after the runner has recorded and charged the attempt. Enzo runs in its own
+process group with the interval as a hard wall timeout: past it the group is terminated and the
+attempt fails. `reconcile`, called before any new start, finds an attempt that was never closed:
+if its process is still alive (its pid exists and runs this build) nothing new starts; if not,
+the time from its start to its newest file is charged as run time and from there to now as
+downtime, and a rescan of every file is requested before the next chunk. `scan` lists every dump
+stem under the attempts, from any of its files (a parameter file, a hierarchy, an HDF5 file
+alone), so HDF5-only partials are found.
+
 The runner's bookkeeping is journaled to journal.json in the segment root, written to a new
 file and renamed into place, and `load_state` restores it into a fresh runner after the
 driver's own process restarts.
 
 Written here, run only on yixin after Peter approves the sheet that uses it."""
+import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import time
 
@@ -34,8 +58,10 @@ from experiments.stg04_3d.driver import enzo_output as eo
 from experiments.stg04_3d.driver.segment1 import ChunkOutput
 
 JOURNAL = "journal.json"
-STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final")
+INFLIGHT = "inflight.json"
+STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted")
 Z_RTOL = 1e-6
+TIMEOUT_RC = 124
 
 
 def read_params(path):
@@ -102,19 +128,120 @@ def dump_files(param_path):
     return [os.path.join(d, f) for f in sorted(os.listdir(d)) if f == name or f.startswith(name + ".")]
 
 
+def sha256(path, block=1 << 20):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(block):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def hashes(param_path):
+    return {os.path.basename(p): sha256(p) for p in dump_files(param_path)}
+
+
+def _atomic_json(path, obj):
+    tmp = path + ".new"
+    with open(tmp, "w") as f:
+        json.dump(obj, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _alive(pid, binary):
+    """The process exists and runs this build (a reused pid running something else is not)."""
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            cmd = f.read().replace(b"\0", b" ").decode(errors="replace")
+    except OSError:
+        return True
+    return binary in cmd
+
+
+def _newest_mtime(d, default):
+    newest = default
+    for root, _, files in os.walk(d):
+        for f in files:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(root, f)))
+            except OSError:
+                pass
+    return newest
+
+
 class Segment1Enzo:
     """invoke(resume, interval) for Segment1Runner, and scan() over every attempt."""
 
     def __init__(self, root, binary, ranks, enzo_text, phases, final_z, execute=None,
-                 redshift_per_cycle_max=1, clock=time.time, ic_dir=None):
+                 redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
+                 alive=_alive, file_time=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
-        self.execute = execute or _execute
+        self.execute = execute or execute_enzo
         self.clock = clock
         self.budgets = []
         self.ic_dir = ic_dir          # MUSIC's IC files, linked into the first chunk's directory
+        self.compare = compare        # (a, b) -> [differences]; enzo_verify.compare_dumps
+        self.alive = alive
+        self.file_time = file_time or (lambda d, default: _newest_mtime(d, default))
         os.makedirs(root, exist_ok=True)
+
+    # -- the in-flight record -------------------------------------------------------------
+    def _inflight_path(self):
+        return os.path.join(self.root, INFLIGHT)
+
+    def _inflight(self, **kw):
+        p = self._inflight_path()
+        rec = {}
+        if os.path.exists(p):
+            with open(p) as f:
+                rec = json.load(f)
+        rec.update(kw)
+        _atomic_json(p, rec)
+        return rec
+
+    def close_attempt(self):
+        """Called by the runner once the attempt is recorded and charged."""
+        p = self._inflight_path()
+        if os.path.exists(p):
+            with open(p) as f:
+                rec = json.load(f)
+            rec["state"] = "closed"
+            _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
+            os.remove(p)
+
+    def reconcile(self):
+        """Before any new start: None when no attempt was left open; raises chain.StopRun when
+        the open attempt's process is still running; otherwise closes it as interrupted and
+        returns what to charge."""
+        from experiments.stg04_3d.driver import chain
+        p = self._inflight_path()
+        if not os.path.exists(p):
+            return None
+        with open(p) as f:
+            rec = json.load(f)
+        if self.alive(rec.get("pid"), self.binary):
+            raise chain.StopRun(f"Enzo from {rec['attempt']} (pid {rec['pid']}) is still running")
+        now = self.clock()
+        started = float(rec["started"])
+        last = max(started, self.file_time(rec["attempt"], started))
+        out = {"attempt": rec["attempt"], "state_found": rec.get("state"),
+               "ran_s": max(0.0, last - started), "down_s": max(0.0, now - last),
+               "charge_s": max(0.0, now - started)}
+        rec.update(state="interrupted", reconciled=now, **{k: out[k] for k in ("ran_s", "down_s")})
+        _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
+        os.remove(p)
+        return out
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
@@ -131,7 +258,11 @@ class Segment1Enzo:
     def invoke(self, resume, interval):
         d = self._fresh_attempt()
         text, b = self._stop_values(interval)
+        started = self.clock()
+        self._inflight(attempt=d, state="starting", started=started,
+                       deadline=started + interval, pid=None, resume=resume, interval_s=interval)
         links = []
+        before = None
         if resume is None:
             if self.ic_dir:
                 for f in sorted(os.listdir(self.ic_dir)):
@@ -149,6 +280,10 @@ class Segment1Enzo:
             here = os.path.join(d, os.path.basename(src_dir))
             os.makedirs(here)
             for f in dump_files(resume):
+                os.chmod(f, 0o444)                      # shared inode: links are read-only too
+            before = hashes(resume)
+            self._inflight(resume_sha256=before)
+            for f in dump_files(resume):
                 if os.path.basename(f) == name:
                     continue
                 dst = os.path.join(here, os.path.basename(f))
@@ -161,8 +296,11 @@ class Segment1Enzo:
                 f.write(set_params(original, {"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"}))
             links.append(param)
             argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
+        self._inflight(argv=argv)
         try:
-            rc = self.execute(argv, d)
+            rc = self.execute(argv, d, timeout=interval,
+                              on_start=lambda pid: self._inflight(pid=pid, state="running"))
+            self._inflight(state="exited", rc=rc, ended=self.clock())
         finally:
             for p in links:
                 if os.path.exists(p):
@@ -172,32 +310,75 @@ class Segment1Enzo:
                     os.rmdir(here)                       # empty once the links are gone
                 except OSError:
                     pass
+        if before is not None and hashes(resume) != before:
+            raise RuntimeError(f"the restart input {resume} changed while Enzo ran in {d}")
+        if rc == TIMEOUT_RC:
+            raise RuntimeError(f"Enzo passed the chunk's {interval:.0f} s wall limit in {d}")
         if rc != 0:
             raise RuntimeError(f"Enzo exited with {rc} in {d}")
         found = dumps_in(d, self.final_z)
-        end = [p for _, _, p, z in found if same_redshift(z, self.final_z)]
-        if len(end) > 1:
-            raise RuntimeError(f"more than one dump at the final redshift in {d}: {end}")
+        end = sorted(p for _, _, p, z in found if same_redshift(z, self.final_z))
         return ChunkOutput(dumps=[(c, k, p) for c, k, p, _ in found], reached_end=bool(end),
-                           endpoint=end[0] if end else None)
+                           endpoint=end[0] if len(end) == 1 else None, endpoints=end)
+
+    def select_endpoint(self, names):
+        """The canonical endpoint among verified dumps at the final redshift: they must hold the
+        same state; then the redshift dump, else the first data dump by path."""
+        from experiments.stg04_3d.driver import chain
+        names = sorted(names)
+        if not names:
+            raise chain.Failure("no verified dump at the final redshift")
+        if len(names) > 1:
+            if self.compare is None:
+                raise chain.Failure(f"several dumps at the final redshift and no comparison: {names}")
+            for other in names[1:]:
+                diffs = self.compare(names[0], other)
+                if diffs:
+                    raise chain.Failure(f"dumps at the final redshift disagree ({names[0]}, "
+                                        f"{other}): {diffs}")
+        red = [n for n in names if os.path.basename(n).startswith(
+            read_params(n).get("RedshiftDumpName", "RedshiftOutput"))]
+        return (red or names)[0]
 
     def scan(self):
-        """Every dump parameter file under the segment root, finished or not: the runner keeps
-        whatever it did not already know as evidence after a crash."""
+        """Every dump stem under the segment's attempts, from any of its files, finished or not
+        (a parameter file, its hierarchy, an HDF5 file alone): the runner keeps whatever it did
+        not already know as evidence after a crash. The attempt's own bookkeeping is not listed."""
         out = set()
         for d in sorted(os.listdir(self.root)):
             if not re.fullmatch(r"attempt-\d{3}", d):
                 continue
-            for root, _, files in os.walk(os.path.join(self.root, d)):
+            top = os.path.join(self.root, d)
+            for root, _, files in os.walk(top):
                 for f in files:
-                    if "." not in f:
-                        out.add(os.path.join(root, f))
+                    if root == top:            # logs, records, IC links: not dumps
+                        continue
+                    out.add(os.path.join(root, f.split(".", 1)[0]))
         return out
 
 
-def _execute(argv, cwd):
-    with open(os.path.join(cwd, "enzo.log"), "w") as log:
-        return subprocess.run(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False).returncode
+def execute_enzo(argv, cwd, timeout=None, on_start=None):
+    """Runs Enzo in its own process group, appending to enzo.log; past `timeout` seconds the
+    group is terminated (killed 60 s later if needed) and TIMEOUT_RC is returned."""
+    with open(os.path.join(cwd, "enzo.log"), "a") as log:
+        p = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False,
+                             start_new_session=True)
+        if on_start is not None:
+            on_start(p.pid)
+        try:
+            return p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            for sig, wait in ((signal.SIGTERM, 60), (signal.SIGKILL, None)):
+                try:
+                    os.killpg(p.pid, sig)
+                except ProcessLookupError:
+                    break
+                try:
+                    p.wait(timeout=wait)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+            return TIMEOUT_RC
 
 
 def journal_writer(root):

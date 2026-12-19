@@ -108,29 +108,40 @@ def dumps_of(name, build, ranks, tag="", diag=False):
             for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
 
 
-def write_check_test(param_path, scratch):
-    """The write-time check test (plan section 4, T1) with Fletcher32: every dataset of a clean
-    dump reads; in a copy, one bit flipped inside one payload, which still opens, is detected;
-    and Enzo loads the clean dump and stops before its first step."""
+def write_check_test(param_path, scratch, schema_kw=None):
+    """The write-time check test (plan section 4, T1) with Fletcher32, through the same verifier
+    the runs use: the clean dump passes it in full (schema, Fletcher32 on every dataset, the
+    no-step reload), and what it holds beyond the expected datasets is recorded so the schema's
+    extras and item sizes are frozen from this real build; in a copy, one bit flipped inside one
+    payload, which still opens, fails the verifier."""
     import h5py
     from experiments.stg04_3d.driver import enzo_verify as ev
-    clean = [ev.read_all(h5py, f) for f in ev.grid_files(param_path)]
-    copy = os.path.join(scratch, os.path.basename(os.path.dirname(param_path)))
-    shutil.copytree(os.path.dirname(param_path), copy)
-    target = ev.grid_files(os.path.join(copy, os.path.basename(param_path)))[0]
+    ex = lambda argv, cwd, timeout=3600, on_start=None: runmod.execute(
+        argv, cwd, f"{cwd}.log", timeout)["returncode"]
+    run_dir = os.path.dirname(os.path.dirname(param_path))
+    observed = ev.observed_schema(h5py, param_path)
+    kw = dict(schema_kw or {}, extra=tuple(observed["extra"]))
+    clean = ev.make_verifier(h5py, lambda p: run_dir, runmod.enzo_binary("patched"), 8, scratch,
+                             ex, mode="fletcher32", schema_kw=kw)(param_path)
+    copy_dir = os.path.join(scratch, "flipped", os.path.basename(os.path.dirname(param_path)))
+    shutil.copytree(os.path.dirname(param_path), copy_dir)
+    copy = os.path.join(copy_dir, os.path.basename(param_path))
+    target = ev.grid_files(copy)[0]
     with h5py.File(target, "r") as f:
         grid0 = sorted(k for k in f.keys() if k.startswith("Grid"))[0]
-    at = ev.flip_one_bit(h5py, target, f"{grid0}/Density")
+        field0 = sorted(f[grid0].keys())[0]
+    at = ev.flip_one_bit(h5py, target, f"{grid0}/{field0}")
     with h5py.File(target, "r") as f:
-        opens = f"{grid0}/Density" in f
-    n, problems = ev.read_all(h5py, target)
-    loads = ev.restart_check(runmod.enzo_binary("patched"), 8, param_path, scratch,
-                             lambda argv, cwd: runmod.execute(argv, cwd, f"{cwd}.log", 3600)["returncode"])
-    ok = all(not p for _, p in clean) and opens and bool(problems) and loads
-    return {"verdict": ok, "why": "clean dump reads and loads; the flipped bit is caught" if ok else
-            "the clean dump failed or the flipped bit was not caught",
-            "clean_datasets": sum(n for n, _ in clean), "flipped_at_byte": at,
-            "flipped_problems": problems[:5], "restart_loads": loads}
+        opens = f"{grid0}/{field0}" in f
+    problems = [p for p in ev.check_file(h5py, target, {}, ev.Schema(fields=(), extra=(field0,)),
+                                         "fletcher32")
+                if f"{grid0}/{field0}:" in p and "schema" not in p]
+    ok = bool(clean) and opens and bool(problems)
+    return {"verdict": ok, "why": "the clean dump passes the full verifier; the flipped bit is "
+            "caught" if ok else "the clean dump failed or the flipped bit was not caught",
+            "clean_problems": clean.problems[:10], "clean_hashes": clean.hashes,
+            "restart": clean.restart, "observed_schema": observed, "flipped_at_byte": at,
+            "flipped_problems": problems[:5]}
 
 
 def judge_stage_a():

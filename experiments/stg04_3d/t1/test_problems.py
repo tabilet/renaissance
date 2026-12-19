@@ -119,6 +119,32 @@ class Runner(unittest.TestCase):
     def test_patch_hashes_match(self):
         R.check_patch_hashes()
 
+    def test_one_cap_across_steps_and_restarts(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            now = [1000.0]
+            c = R.Cap(os.path.join(d, "cap.json"), clock=lambda: now[0])
+            self.assertEqual(c.timeout(3 * 3600), 3 * 3600)
+            now[0] += 5 * 3600                                  # builds, stage A, a pause
+            again = R.Cap(os.path.join(d, "cap.json"), clock=lambda: now[0])   # a new process
+            self.assertEqual(again.started, 1000.0)
+            self.assertEqual(again.timeout(2 * 3600), 3600.0)   # clipped to what is left
+            now[0] += 3600
+            with self.assertRaises(R.CapReached):
+                again.timeout(60)                               # nothing starts past the cap
+
+    def test_over_cap_command_is_stopped(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            c = R.Cap(os.path.join(d, "cap.json"), cap_s=0.5)
+            with self.assertRaises(R.CapReached):
+                R.execute(["sleep", "30"], d, os.path.join(d, "x.log"), 3600, the_cap=c)
+            c2 = R.Cap(os.path.join(d, "cap2.json"))
+            r = R.execute(["sleep", "30"], d, os.path.join(d, "y.log"), 0.5, the_cap=c2)
+            self.assertTrue(r["timed_out"])                     # its own limit, not the cap
+            self.assertEqual(R.execute(["true"], d, os.path.join(d, "z.log"), 10,
+                                       the_cap=c2)["returncode"], 0)
+
     def test_refuses_without_execute(self):
         with self.assertRaises(SystemExit):
             R.main(["stageA"])

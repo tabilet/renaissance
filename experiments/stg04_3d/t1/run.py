@@ -3,7 +3,9 @@ outputs read by `t1/collect.py` and judged through `t1/evaluate.py`, and a recor
 
 Written here, not run. On yixin it runs only after Peter approves T1 from its run sheet. Every
 command is a fixed argument list run without a shell; without --execute it only prints the
-plan. Paths are the run sheet's. Stage A (builds, floor tests 1 to 7, the tracer, IC and
+plan. Paths are the run sheet's. T1 has one six-hour wall cap across the build, stage A,
+stage B and the pauses between them (`Cap`, kept in t1/cap.json from the first command), and
+every command runs within what is left of it. Stage A (builds, floor tests 1 to 7, the tracer, IC and
 streaming tests) records phi_c's leakage table and the pulse window; stage B (floor tests 8 and
 9) runs only when given the frozen phi_c, and reads the window from stage A's record.
 
@@ -184,13 +186,87 @@ def pulse_window(stage_a_record, steps=3):
     return first["time"], first["time"] + steps * dt
 
 
-def execute(argv, cwd, log, timeout):
+CAP_S = 6 * 3600.0          # T1's one cap: build, stage A, stage B and every pause between
+
+
+class CapReached(SystemExit):
+    pass
+
+
+class Cap:
+    """T1's single six-hour wall cap (Dots 739e160 item 3), kept on disk from T1's first command
+    so it runs on across steps, pauses and a restarted process: every command's timeout is the
+    smaller of its own limit and what is left, and nothing starts with none left."""
+
+    def __init__(self, path, cap_s=CAP_S, clock=time.time):
+        self.path, self.cap_s, self.clock = path, cap_s, clock
+        if os.path.exists(path):
+            with open(path) as f:
+                st = json.load(f)
+            if st["cap_s"] != cap_s:
+                raise ValueError("the cap on disk differs")
+            self.started = float(st["started"])
+        else:
+            self.started = clock()
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + ".new"
+            with open(tmp, "w") as f:
+                json.dump({"started": self.started, "cap_s": cap_s}, f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+
+    def remaining_s(self):
+        return self.cap_s - (self.clock() - self.started)
+
+    def timeout(self, own_s):
+        left = self.remaining_s()
+        if left <= 0:
+            raise CapReached(f"T1's {self.cap_s / 3600:.0f}-hour cap is used up; nothing more starts")
+        return min(own_s, left)
+
+
+_CAP = None
+
+
+def cap():
+    global _CAP
+    if _CAP is None:
+        _CAP = Cap(f"{OUT}/cap.json")
+    return _CAP
+
+
+def execute(argv, cwd, log, timeout, the_cap=None):
+    """One command in its own process group, held to min(its limit, what is left of T1's cap);
+    past it the group is terminated and the record says timed_out (and cap_reached when the cap
+    was the limit)."""
+    c = the_cap or cap()
+    limit = c.timeout(timeout)
     with open(log, "w") as f:
         t0 = time.time()
-        p = subprocess.run(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, timeout=timeout,
-                           shell=False)
-    return {"argv": argv, "cwd": cwd, "returncode": p.returncode, "wall_s": time.time() - t0,
-            "log": log}
+        p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, shell=False,
+                             start_new_session=True)
+        timed_out = False
+        try:
+            rc = p.wait(timeout=limit)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            for sig in (15, 9):
+                try:
+                    os.killpg(p.pid, sig)
+                    p.wait(timeout=60)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+                except ProcessLookupError:
+                    break
+            rc = p.wait()
+    rec = {"argv": argv, "cwd": cwd, "returncode": rc, "wall_s": time.time() - t0, "log": log,
+           "limit_s": limit, "timed_out": timed_out}
+    if timed_out and limit < timeout:
+        rec["cap_reached"] = True
+        raise CapReached(json.dumps(rec))
+    return rec
 
 
 def main(argv=None):
@@ -211,11 +287,14 @@ def main(argv=None):
         sys.exit("refusing to act without --execute")
     check_patch_hashes()
     os.makedirs(OUT, exist_ok=True)
-    record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "cap_remaining_s_at_start": cap().remaining_s()}
+    if record["cap_remaining_s_at_start"] <= 0:
+        sys.exit("T1's six-hour cap is used up; nothing more starts")
     if a.step == "build":
         record["commands"] = []
         for label, cmd, cwd in fetch_commands():
-            r = execute(cmd, cwd, f"{OUT}/fetch-{label.replace(' ', '_')}.log", 3600)
+            r = execute(cmd, cwd, f"{OUT}/fetch-{label.replace(' ', '_')}.log", 3600)  # within the cap
             r["label"] = label
             record["commands"].append(r)
             if r["returncode"] != 0:

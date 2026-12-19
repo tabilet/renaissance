@@ -1,26 +1,62 @@
 """Verification of a real Enzo dump (plan section 2, "Verification of a dump"), for the
-segment-1 runner and the driver on yixin.
+segment-1 runner and the driver on yixin (Dots' T1 prerequisites review 739e160, item 1).
 
-A dump passes when (1) Enzo recorded it as written: its name appears in the run's OutputLog,
-which Enzo appends after the whole dump is on disk (Group_WriteAllData.C); (2) every file the
-hierarchy names exists and every dataset of every grid group reads in full through h5py, which
-checks each chunk's Fletcher32 checksum when the run writes with WriteFletcher32 = 1 (patch part
-(c)) and raises on a mismatch; and (3) Enzo itself loads the dump: `restart_check` runs the build
-with -r on a copy of the dump's parameter file whose StopCycle is the dump's own cycle, in a
-scratch directory under the run's evidence area, and its exit status is the verdict. Step (3)
-writes one dump of the same size there, removed after the check, which the space reservation
-must cover (a point for Dots).
+A dump passes when all of these hold, and `verify` returns a Verdict that is true only then,
+with every problem found and the SHA-256 of every file of the dump:
 
-With the digest mechanism instead of Fletcher32, (2) also compares each dataset's FNV-1a digest
-with the dump's .digests sidecar. h5py and the process runner are passed in, so the tests here
-use stand-ins; the h5py path is exercised on real dumps in T1."""
+1. Enzo recorded it as written: the run's OutputLog names this exact dump path (its
+   "DATASET WRITTEN <path>" line, resolved from the run directory), which Enzo appends after the
+   whole dump is on disk (Group_WriteAllData.C). A file of the same name elsewhere does not count.
+2. Its schema is complete and nothing else is there: for every grid of the hierarchy, its group
+   Grid%08d holds every field of the parameter file's DataLabel list with the grid's active
+   shape (GridEndIndex - GridStartIndex + 1, stored z, y, x) and the schema's item size; a grid
+   with particles holds the particle datasets (positions, velocities, mass, index, type, and the
+   first NumberOfParticleAttributes attributes), each of the grid's NumberOfParticles. A dataset
+   that is neither expected nor named in the schema's frozen extras, a missing dataset, a wrong
+   shape or item size, or a missing file is a failure.
+3. Every dataset reads in full, and the write check the run was configured with holds for each:
+   - "fletcher32": every dataset carries the Fletcher32 filter (h5py raises on a mismatch when
+     reading); a dataset without the filter fails;
+   - "digest": the dump's .digests sidecars list exactly the datasets present, each once, with
+     the dataset's item size and element count, and the FNV-1a digest of its bytes matches;
+   - "readback": no write-time check, only the full read. Allowed only with a recorded approval
+     (a separate approval by Peter, Dots 739e160 item 1), for the unpatched fallback.
+   The mode is always passed explicitly; there is no default.
+4. Enzo itself loads it and takes no step (`restart_check`): the build runs with -r on a copy
+   of the dump's parameter file with StopCycle at the dump's own cycle and CycleSkipDataDump = 1,
+   so EvolveHierarchy stops before its first step and writes its final dump
+   (EvolveHierarchy.C:176-177, 760-773) into a scratch directory under the name rcheck. That
+   dump must show zero steps (same cycle and time), the same grids and particle counts, the same
+   particle IDs by type, and the same flagged tracer IDs (the sticky flags) as the original. The
+   original's files are hashed before and after and must not change (they are hard-linked in).
+   The check needs room for one more dump of the same size: it refuses to start with less than
+   1.05 times the dump's size free, and the run's reservations count it (gates.py). On success
+   the scratch directory is removed; on failure its text files (the edited parameter file, the
+   OutputLog, the log, the reloaded dump's parameter and hierarchy files) and a report are kept
+   as evidence, and only the reloaded dump's bulky data files are removed.
+
+h5py and the process runner are passed in, so the tests here use stand-ins; the h5py path is
+exercised on real dumps in T1 (the write check test)."""
+import hashlib
+import json
 import os
 import re
 import shutil
+from dataclasses import dataclass, field
+
+import numpy as np
 
 from experiments.stg04_3d.driver import enzo_chunk as ec
+from experiments.stg04_3d.readers import hdf5
 
 FNV_OFFSET, FNV_PRIME = 0xcbf29ce484222325, 0x100000001b3
+MODES = ("fletcher32", "digest", "readback")
+POSITION = tuple(f"particle_position_{a}" for a in "xyz")
+VELOCITY = tuple(f"particle_velocity_{a}" for a in "xyz")
+# Enzo's attribute labels in write order (New_Grid_WriteGrid.C:101-103)
+ATTRIBUTES = ("creation_time", "dynamical_time", "metallicity_fraction", "particle_jet_x",
+              "particle_jet_y", "particle_jet_z", "typeia_fraction")
+SPACE_FACTOR = 1.05
 
 
 def fnv1a64(data):
@@ -31,57 +67,139 @@ def fnv1a64(data):
     return h
 
 
+sha256, hashes = ec.sha256, ec.hashes
+
+
+@dataclass
+class Verdict:
+    ok: bool
+    problems: list = field(default_factory=list)
+    hashes: dict = field(default_factory=dict)
+    restart: dict = field(default_factory=dict)
+
+    def __bool__(self):
+        return self.ok
+
+
+@dataclass(frozen=True)
+class Schema:
+    """What every grid must hold. Item sizes and extras are frozen from T1's write check test
+    on the real build; `fields` and the attribute count come from the dump's parameter file."""
+    fields: tuple
+    n_attributes: int = 0
+    field_itemsize: int = 8
+    particle_float_itemsize: int = 8
+    index_itemsize: int = 8
+    type_itemsize: int = 4
+    extra: tuple = ()             # dataset names allowed beyond these, e.g. ("Temperature",)
+
+
+def schema_from_params(param_path, **kw):
+    prm = ec.read_params(param_path)
+    labels = sorted(((int(m.group(1)), v) for k, v in prm.items()
+                     if (m := re.fullmatch(r"DataLabel\[(\d+)\]", k))))
+    if not labels:
+        raise ValueError(f"{os.path.basename(param_path)} lists no DataLabel")
+    return Schema(fields=tuple(v for _, v in labels),
+                  n_attributes=int(prm.get("NumberOfParticleAttributes", "0")), **kw)
+
+
+def parse_hierarchy(param_path):
+    """[{id, shape (z, y, x), baryon_file, n_particles, particle_file}] for every grid."""
+    d = os.path.dirname(param_path)
+    grids, g = [], None
+    with open(param_path + ".hierarchy") as f:
+        for line in f:
+            m = re.match(r"\s*(\w+)\s*=\s*(.*?)\s*$", line)
+            if not m:
+                continue
+            k, v = m.groups()
+            if k == "Grid":
+                g = {"id": int(v), "n_particles": 0, "baryon_file": None, "particle_file": None}
+                grids.append(g)
+            elif g is None:
+                continue
+            elif k in ("GridStartIndex", "GridEndIndex"):
+                g[k] = [int(x) for x in v.split()]
+            elif k == "BaryonFileName":
+                g["baryon_file"] = os.path.join(d, os.path.basename(v))
+            elif k == "ParticleFileName":
+                g["particle_file"] = os.path.join(d, os.path.basename(v))
+            elif k == "NumberOfParticles":
+                g["n_particles"] = int(v)
+    for g in grids:
+        if "GridStartIndex" not in g or "GridEndIndex" not in g or g["baryon_file"] is None:
+            raise ValueError(f"grid {g['id']} lacks its indices or file in the hierarchy")
+        act = [e - s + 1 for s, e in zip(g["GridStartIndex"], g["GridEndIndex"])]
+        g["shape"] = tuple(reversed(act))
+        if g["n_particles"] and g["particle_file"] is None:
+            raise ValueError(f"grid {g['id']} has particles and no ParticleFileName")
+    if not grids:
+        raise ValueError("the hierarchy lists no grid")
+    return grids
+
+
+def expected(grids, schema):
+    """{file: {dataset path: (shape, item size)}} the hierarchy and schema require."""
+    out = {}
+    for g in grids:
+        grp = f"Grid{g['id']:08d}"
+        files = out.setdefault(g["baryon_file"], {})
+        for name in schema.fields:
+            files[f"{grp}/{name}"] = (g["shape"], schema.field_itemsize)
+        n = g["n_particles"]
+        if n:
+            pf = out.setdefault(g["particle_file"], {})
+            for name in POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES[:schema.n_attributes]:
+                pf[f"{grp}/{name}"] = ((n,), schema.particle_float_itemsize)
+            pf[f"{grp}/particle_index"] = ((n,), schema.index_itemsize)
+            pf[f"{grp}/particle_type"] = ((n,), schema.type_itemsize)
+    return out
+
+
+def observed_schema(h5py, param_path):
+    """What a real dump holds, for freezing the schema in T1: the dataset names beyond the
+    parameter file's fields and the particle datasets, and every dataset name's item sizes."""
+    schema = schema_from_params(param_path)
+    want = expected(parse_hierarchy(param_path), schema)
+    extra, sizes = set(), {}
+    for path in grid_files(param_path):
+        with h5py.File(path, "r") as f:
+            def visit(name, obj):
+                if hasattr(obj, "shape") and hasattr(obj, "dtype"):
+                    name = name.lstrip("/")
+                    base = name.rsplit("/", 1)[-1]
+                    sizes.setdefault(base, set()).add(_itemsize(obj))
+                    if name not in want.get(path, {}):
+                        extra.add(base)
+            f.visititems(visit)
+    return {"extra": sorted(extra), "itemsizes": {k: sorted(v) for k, v in sorted(sizes.items())}}
+
+
 def in_output_log(run_dir, param_path):
+    """Whether the run's OutputLog has a DATASET WRITTEN line for this exact dump path."""
     log = os.path.join(run_dir, "OutputLog")
     if not os.path.exists(log):
         return False
-    name = os.path.basename(param_path)
+    want = os.path.realpath(param_path)
     with open(log) as f:
-        return any(re.search(rf"(^|[\s/]){re.escape(name)}(\s|$)", line) for line in f)
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 3 and parts[0] == "DATASET" and parts[1] == "WRITTEN":
+                if os.path.realpath(os.path.join(run_dir, parts[2])) == want:
+                    return True
+    return False
 
 
 def grid_files(param_path):
-    """The data files the hierarchy names (BaryonFileName / ParticleFileName lines)."""
-    d = os.path.dirname(param_path)
-    files = set()
-    with open(param_path + ".hierarchy") as f:
-        for line in f:
-            m = re.match(r"\s*(BaryonFileName|ParticleFileName)\s*=\s*(\S+)", line)
-            if m:
-                files.add(os.path.join(d, os.path.basename(m.group(2))))
-    return sorted(files)
-
-
-def read_all(h5py, path, digests=None):
-    """Reads every dataset of every group in full. Returns (datasets read, problems)."""
-    problems, n = [], 0
-    try:
-        with h5py.File(path, "r") as f:
-            def visit(name, obj):
-                nonlocal n
-                if hasattr(obj, "shape") and hasattr(obj, "dtype"):
-                    try:
-                        data = obj[()]
-                    except Exception as e:                  # a Fletcher32 mismatch raises here
-                        problems.append(f"{os.path.basename(path)}:{name}: {e}")
-                        return
-                    n += 1
-                    if digests is not None:
-                        key = f"{os.path.basename(path)}:{name}"
-                        want = digests.get(key)
-                        got = fnv1a64(memoryview(data).cast("B")) if hasattr(data, "tobytes") else None
-                        if want is None or got != want:
-                            problems.append(f"{key}: digest {got} against {want}")
-            f.visititems(visit)
-    except Exception as e:
-        problems.append(f"{os.path.basename(path)}: {e}")
-    return n, problems
+    return sorted({p for g in parse_hierarchy(param_path)
+                   for p in (g["baryon_file"], g["particle_file"]) if p})
 
 
 def read_digests(param_path):
     """The dump's digest sidecars, as patch part (c) writes them (New_Grid_WriteGrid.C):
-    "<file> <dataset> <type size> <count> <64-bit hex digest>" per write. Keyed by file name and
-    dataset path; a dataset digested twice is refused (each must appear exactly once)."""
+    "<file> <dataset> <type size> <count> <64-bit hex digest>" per write. {file name:dataset:
+    (type size, count, digest)}; a dataset digested twice is refused."""
     out = {}
     d = os.path.dirname(param_path)
     for p in sorted(os.listdir(d)):
@@ -94,8 +212,272 @@ def read_digests(param_path):
                     key = f"{os.path.basename(parts[0])}:{parts[1].lstrip('/')}"
                     if key in out:
                         raise ValueError(f"dataset {key} digested twice")
-                    out[key] = int(parts[4], 16)
+                    out[key] = (int(parts[2]), int(parts[3]), int(parts[4], 16))
     return out
+
+
+def _itemsize(obj):
+    return int(np.dtype(obj.dtype).itemsize)
+
+
+def check_file(h5py, path, want, schema, mode, digests=None, seen=None):
+    """Problems with one file against its expected datasets; every dataset read in full."""
+    problems, found = [], set()
+    base = os.path.basename(path)
+    try:
+        with h5py.File(path, "r") as f:
+            def visit(name, obj):
+                if not (hasattr(obj, "shape") and hasattr(obj, "dtype")):
+                    return
+                name = name.lstrip("/")
+                found.add(name)
+                if seen is not None:
+                    seen.add(f"{base}:{name}")
+                spec = want.get(name)
+                if spec is None and name.rsplit("/", 1)[-1] not in schema.extra:
+                    problems.append(f"{base}:{name}: not in the schema")
+                    return
+                if spec is not None:
+                    shape, size = spec
+                    if tuple(obj.shape) != tuple(shape):
+                        problems.append(f"{base}:{name}: shape {tuple(obj.shape)}, expected {shape}")
+                    if _itemsize(obj) != size:
+                        problems.append(f"{base}:{name}: item size {_itemsize(obj)}, expected {size}")
+                if mode == "fletcher32" and not getattr(obj, "fletcher32", False):
+                    problems.append(f"{base}:{name}: written without Fletcher32")
+                try:
+                    data = obj[()]
+                except Exception as e:                  # a Fletcher32 mismatch raises here
+                    problems.append(f"{base}:{name}: {e}")
+                    return
+                if mode == "digest":
+                    key = f"{base}:{name}"
+                    rec = (digests or {}).get(key)
+                    got = (_itemsize(obj), int(data.size), fnv1a64(memoryview(np.ascontiguousarray(data)).cast("B")))
+                    if rec is None:
+                        problems.append(f"{key}: no digest line")
+                    elif rec != got:
+                        problems.append(f"{key}: digest line {rec} against {got}")
+            f.visititems(visit)
+    except Exception as e:
+        problems.append(f"{base}: {e}")
+        return problems
+    for name in sorted(set(want) - found):
+        problems.append(f"{base}:{name}: missing")
+    return problems
+
+
+def particle_inventory(h5py, param_path):
+    """{"n": count, "ids": {type: sorted IDs}, "flagged": sorted flagged tracer IDs}, the flag read
+    as readers/hdf5.enzo_tracer_flags reads it (attribute 0, creation_time, at least 0.5)."""
+    ids, flagged, n = {}, [], 0
+    for g in parse_hierarchy(param_path):
+        if not g["n_particles"]:
+            continue
+        grp = f"Grid{g['id']:08d}"
+        with h5py.File(g["particle_file"], "r") as f:
+            idx = np.asarray(f[f"{grp}/particle_index"][()], np.int64)
+            typ = np.asarray(f[f"{grp}/particle_type"][()], int)
+            key = f"{grp}/{hdf5.ENZO_FLAG_DATASET}"
+            ct = np.asarray(f[key][()], float) if key in f else np.full(len(idx), -99999.0)
+        n += len(idx)
+        for t in sorted(set(typ.tolist())):
+            ids.setdefault(t, []).extend(idx[typ == t].tolist())
+        tid, tflag = hdf5.enzo_tracer_flags(typ, idx, ct)
+        flagged.extend(tid[tflag].tolist())
+    return {"n": n, "ids": {t: sorted(v) for t, v in sorted(ids.items())},
+            "flagged": sorted(flagged)}
+
+
+def _state(param_path):
+    prm = ec.read_params(param_path)
+    return {"cycle": int(prm["InitialCycleNumber"]), "time": float(prm["InitialTime"]),
+            "grids": [(g["id"], g["shape"], g["n_particles"]) for g in parse_hierarchy(param_path)]}
+
+
+def compare_states(h5py, a, b):
+    """What differs between two dumps that must hold the same state: cycle, time, grids,
+    particle count, particle IDs by type and flagged tracer IDs."""
+    diffs = []
+    sa, sb = _state(a), _state(b)
+    if sa["cycle"] != sb["cycle"]:
+        diffs.append(f"cycle {sa['cycle']} against {sb['cycle']}")
+    if sa["time"] != sb["time"]:
+        diffs.append(f"time {sa['time']!r} against {sb['time']!r}")
+    if sa["grids"] != sb["grids"]:
+        diffs.append("grid structure differs")
+    pa, pb = particle_inventory(h5py, a), particle_inventory(h5py, b)
+    for k, what in (("n", "particle count"), ("ids", "particle IDs by type"),
+                    ("flagged", "flagged tracer IDs")):
+        if pa[k] != pb[k]:
+            diffs.append(f"{what} differ")
+    return diffs
+
+
+def content_digests(h5py, param_path):
+    """{group/dataset: SHA-256 of its bytes} over every file of the dump's hierarchy."""
+    out = {}
+    for path in grid_files(param_path):
+        with h5py.File(path, "r") as f:
+            def visit(name, obj):
+                if hasattr(obj, "shape") and hasattr(obj, "dtype"):
+                    data = obj[()]
+                    out[name.lstrip("/")] = hashlib.sha256(memoryview(np.ascontiguousarray(data)).cast("B")).hexdigest()
+            f.visititems(visit)
+    return out
+
+
+def compare_dumps(h5py, a, b):
+    """Two dumps written from one state (a CPU-time dump and a redshift dump on the same cycle,
+    Dots 739e160 item 2): their states and every dataset's bytes must agree."""
+    diffs = compare_states(h5py, a, b)
+    ca, cb = content_digests(h5py, a), content_digests(h5py, b)
+    differ = sorted(k for k in set(ca) | set(cb) if ca.get(k) != cb.get(k))
+    if differ:
+        diffs.append(f"dataset contents differ: {differ[:5]}")
+    return diffs
+
+
+def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_bytes=None,
+                  timeout_s=3600.0):
+    """Enzo loads the dump and takes no step, within `timeout_s`. Returns (ok, record)."""
+    free_bytes = free_bytes or (lambda p: shutil.disk_usage(p).free)
+    prm = ec.read_params(param_path)
+    cycle = int(prm["InitialCycleNumber"])
+    size = sum(os.path.getsize(p) for p in ec.dump_files(param_path))
+    os.makedirs(scratch_root, exist_ok=True)
+    rec = {"dump_bytes": size, "needed_bytes": int(size * SPACE_FACTOR)}
+    if free_bytes(scratch_root) < rec["needed_bytes"]:
+        rec["problems"] = [f"restart check needs {rec['needed_bytes']} bytes free in scratch"]
+        return False, rec
+    n = len([d for d in os.listdir(scratch_root) if d.startswith("restart-check-")])
+    d = os.path.join(scratch_root, f"restart-check-{n + 1:04d}")
+    os.makedirs(d)
+    rec["dir"] = d
+    before = hashes(param_path)
+    problems, links = [], []
+    try:
+        here = os.path.join(d, os.path.basename(os.path.dirname(param_path)))
+        os.makedirs(here)
+        name = os.path.basename(param_path)
+        for f in ec.dump_files(param_path):
+            if os.path.basename(f) != name:
+                dst = os.path.join(here, os.path.basename(f))
+                os.link(f, dst)
+                links.append(dst)
+        with open(param_path) as f:
+            text = f.read()
+        p = os.path.join(here, name)
+        with open(p, "w") as f:
+            f.write(ec.set_params(text, {"StopCycle": str(cycle), "StopCPUTime": "1e9",
+                                         "CycleSkipDataDump": "1", "DataDumpDir": "RC",
+                                         "DataDumpName": "rcheck"}))
+        rc = execute(["mpirun", "-np", str(ranks), binary, "-r", p], d, timeout=timeout_s)
+        rec["exit"] = rc
+        if rc != 0:
+            problems.append(f"Enzo exited with {rc} loading the dump")
+        else:
+            out = _written(d)
+            if out is None:
+                problems.append("Enzo wrote no dump after loading")
+            else:
+                rec["reloaded"] = out
+                problems += compare_states(h5py, param_path, out)
+    except Exception as e:
+        problems.append(f"restart check: {e}")
+    finally:
+        for q in links:
+            if os.path.exists(q):
+                os.remove(q)
+    if hashes(param_path) != before:
+        problems.append("the original dump's files changed during the restart check")
+    rec["problems"] = problems
+    if not problems:
+        shutil.rmtree(d, ignore_errors=True)
+        rec.pop("dir")
+        return True, rec
+    _keep_text(d)
+    with open(os.path.join(d, "report.json"), "w") as f:
+        json.dump(rec, f, indent=1, default=str)
+    return False, rec
+
+
+def _written(d):
+    log = os.path.join(d, "OutputLog")
+    if not os.path.exists(log):
+        return None
+    last = None
+    with open(log) as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 3 and parts[:2] == ["DATASET", "WRITTEN"]:
+                last = os.path.normpath(os.path.join(d, parts[2]))
+    return last if last and os.path.exists(last) else None
+
+
+def _keep_text(d):
+    """Evidence after a failed check: text files stay, bulky data files go."""
+    for root, _, files in os.walk(d):
+        for f in files:
+            if re.search(r"\.cpu\d+$", f):
+                os.remove(os.path.join(root, f))
+
+
+def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mode,
+                  readback_approval=None, schema_kw=None, free_bytes=None, record=None,
+                  restart_timeout_s=3600.0):
+    """verify(param path) -> Verdict for Segment1Runner and the driver. `mode` has no default;
+    "readback" needs `readback_approval`, the text of Peter's separate approval."""
+    if mode not in MODES:
+        raise ValueError(f"write check must be one of {MODES}")
+    if mode == "readback" and not readback_approval:
+        raise ValueError("read-back verification needs Peter's separate approval, recorded")
+
+    def verify(param_path):
+        v = Verdict(False)
+        if not in_output_log(run_dir_of(param_path), param_path):
+            v.problems.append("not in the run's OutputLog")
+        try:
+            schema = schema_from_params(param_path, **(schema_kw or {}))
+            want = expected(parse_hierarchy(param_path), schema)
+        except Exception as e:
+            v.problems.append(f"schema: {e}")
+            return _done(v, record)
+        try:
+            v.hashes = hashes(param_path)
+        except OSError as e:
+            v.problems.append(f"hash: {e}")
+        digests = None
+        if mode == "digest":
+            try:
+                digests = read_digests(param_path)
+            except Exception as e:
+                v.problems.append(f"digests: {e}")
+                digests = {}
+        seen = set()
+        for path, datasets in sorted(want.items()):
+            if not os.path.exists(path):
+                v.problems.append(f"{os.path.basename(path)}: missing file")
+                continue
+            v.problems += check_file(h5py, path, datasets, schema, mode, digests, seen)
+        if mode == "digest":
+            for key in sorted(set(digests) - seen):
+                v.problems.append(f"{key}: digest line for a dataset not in the dump")
+        if v.problems:
+            return _done(v, record)
+        ok, v.restart = restart_check(binary, ranks, param_path, scratch_root, execute, h5py,
+                                      free_bytes, restart_timeout_s)
+        if not ok:
+            v.problems += v.restart.get("problems") or ["restart check failed"]
+        v.ok = not v.problems
+        return _done(v, record)
+    return verify
+
+
+def _done(v, record):
+    if record is not None:
+        record(v)
+    return v
 
 
 def flip_one_bit(h5py, path, dataset, bit=3):
@@ -117,49 +499,3 @@ def flip_one_bit(h5py, path, dataset, bit=3):
         f.seek(offset + size // 2)
         f.write(bytes([b[0] ^ (1 << bit)]))
     return offset + size // 2
-
-
-def restart_check(binary, ranks, param_path, scratch_root, execute):
-    """Enzo loads the dump and stops before its first step: StopCycle = the dump's cycle. Runs in
-    a fresh scratch directory with the dump's files linked in; everything there is removed."""
-    prm = ec.read_params(param_path)
-    cycle = int(prm["InitialCycleNumber"])
-    os.makedirs(scratch_root, exist_ok=True)
-    n = len([d for d in os.listdir(scratch_root) if d.startswith("restart-check-")])
-    d = os.path.join(scratch_root, f"restart-check-{n + 1:04d}")
-    os.makedirs(d)
-    try:
-        here = os.path.join(d, os.path.basename(os.path.dirname(param_path)))
-        os.makedirs(here)
-        name = os.path.basename(param_path)
-        for f in ec.dump_files(param_path):
-            if os.path.basename(f) != name:
-                os.link(f, os.path.join(here, os.path.basename(f)))
-        with open(param_path) as f:
-            text = f.read()
-        p = os.path.join(here, name)
-        with open(p, "w") as f:
-            f.write(ec.set_params(text, {"StopCycle": str(cycle), "StopCPUTime": "1e9"}))
-        return execute(["mpirun", "-np", str(ranks), binary, "-r", p], d) == 0
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
-
-
-def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, mode="fletcher32"):
-    """verify(param path) -> bool for Segment1Runner and the driver."""
-    if mode not in ("fletcher32", "digest"):
-        raise ValueError(mode)
-
-    def verify(param_path):
-        if not in_output_log(run_dir_of(param_path), param_path):
-            return False
-        files = grid_files(param_path)
-        if not files or not all(os.path.exists(f) for f in files):
-            return False
-        digests = read_digests(param_path) if mode == "digest" else None
-        for f in files:
-            n, problems = read_all(h5py, f, digests)
-            if problems or n == 0:
-                return False
-        return restart_check(binary, ranks, param_path, scratch_root, execute)
-    return verify

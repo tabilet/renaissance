@@ -8,9 +8,12 @@ ledger for one run.
 What it runs now:
 - T3 completely: segment 1 for exactly one StopCPUTime chunk (`one_chunk`), an outer budget of
   2 hours on a ledger kept on disk, `Config.stops` = `gates.StopPlan(1, n)` with n from
-  `enzo_output.max_cpu_dumps`, the launch and write gates on measured free space, every dump
-  verified by `enzo_verify` (OutputLog, a full Fletcher32 read, Enzo's own load) with the plan's
-  one retry, and a record of what was written, charged and kept. It never starts segment 2.
+  `enzo_output.max_cpu_dumps`, the launch and write gates on measured free space (counting the
+  restart check's copy of one dump), every dump verified by `enzo_verify` in the write check T1
+  selected, passed explicitly (`--write-check`; read-back only with `--readback-approved`, the
+  record of Peter's separate approval), with the plan's one retry, Enzo held to the chunk's
+  interval as a wall timeout, an attempt a crash left open reconciled and charged before any new
+  start, and a record of what was written, charged, kept and verified. It never starts segment 2.
 What it refuses: T2, T2b and the main run. Their segment 1 must be gated by
 `chain.Driver.segment1_gate`, which reserves every later save of the run as well, and their
 segment 2 runs through `chain.Driver` with `enzo.run_chunk`, the reducer and the reference pass.
@@ -70,9 +73,11 @@ def free_gb(path):
 
 def segment1_gate(sizes, stops, measure=free_gb, path=ROOT):
     """T3's gate, before its chunk and any retry: measured free space covers the chunk's dumps
-    (every CPU-time dump the stop can write, all kept, gates.stop_reserve without deletion) and
+    (every CPU-time dump the stop can write, all kept, gates.stop_reserve without deletion), the
+    restart check's copy of one dump (enzo_verify.SPACE_FACTOR times the larger dump size) and
     the 20 GB floor. T3 has no later save. Files on the volume count as used."""
-    need = gates.stop_reserve(sizes, stops, deletion_permitted=False) + gates.MARGIN_GB
+    check = enzo_verify.SPACE_FACTOR * max(sizes.transient, sizes.retained)
+    need = gates.stop_reserve(sizes, stops, deletion_permitted=False) + check + gates.MARGIN_GB
 
     def gate():
         have = measure(path)
@@ -82,18 +87,29 @@ def segment1_gate(sizes, stops, measure=free_gb, path=ROOT):
 
 
 def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
-                 measure=free_gb, clock=time.time, ic_dir=None, h5py=None):
+                 measure=free_gb, clock=time.time, ic_dir=None, h5py=None, *, write_check,
+                 readback_approval=None, schema_kw=None, free_bytes=None, alive=None):
     if role != "T3":
         raise ValueError(f"{role} needs the driver's full write gate and segment 2 (not written)")
+    h5 = h5py or _h5py()
+    verdicts = []
     seg = os.path.join(out, "segment1")
     os.makedirs(seg, exist_ok=True)
     ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
     stops = gates.StopPlan(1, cpu_dumps)
     gate, need = segment1_gate(sizes, stops, measure, out)
+    extra = {} if alive is None else {"alive": alive}
     adapter = enzo_chunk.Segment1Enzo(seg, binary, ranks, enzo_text, phases, final_z=30.0,
-                                      execute=execute, clock=clock, ic_dir=ic_dir)
-    verify = enzo_verify.make_verifier(h5py or _h5py(), lambda p: os.path.dirname(os.path.dirname(p)),
-                                       binary, ranks, os.path.join(out, "evidence"), execute)
+                                      execute=execute, clock=clock, ic_dir=ic_dir,
+                                      compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b),
+                                      **extra)
+    verify = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)),
+                                       binary, ranks, os.path.join(out, "evidence"), execute,
+                                       mode=write_check, readback_approval=readback_approval,
+                                       schema_kw=schema_kw, free_bytes=free_bytes,
+                                       record=lambda v: verdicts.append(
+                                           {"ok": v.ok, "problems": v.problems, "hashes": v.hashes,
+                                            "restart": v.restart}))
     pauses = []
 
     def pause(why):
@@ -108,10 +124,13 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                             pause=pause, clock=clock, charge=ledger.charge,
                             remaining_s=ledger.remaining_s, scan=adapter.scan,
                             journal=enzo_chunk.journal_writer(seg), limit_s=limit,
-                            one_chunk=True)
+                            one_chunk=True, reconcile=adapter.reconcile,
+                            close_attempt=adapter.close_attempt,
+                            select_endpoint=adapter.select_endpoint)
     enzo_chunk.load_state(seg, runner)
     return runner, {"adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
-                    "pauses": pauses}
+                    "pauses": pauses, "verdicts": verdicts, "write_check": write_check,
+                    "readback_approval": readback_approval}
 
 
 def _h5py():
@@ -119,15 +138,12 @@ def _h5py():
     return h5py
 
 
-def _execute(argv, cwd):
-    with open(os.path.join(cwd, "enzo.log"), "a") as log:
-        import subprocess
-        return subprocess.run(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False).returncode
-
-
-def enzo_text_for(role, write_check="fletcher32", gas_state=None, build="patched"):
+def enzo_text_for(role, write_check, gas_state=None, build="patched"):
+    """The segment-1 file; a patched build carries the selected write check, the unpatched
+    fallback none (it is verified by read-back only, with Peter's separate approval)."""
     cfg = g.VARIANTS[role]
-    return g.enzo_file(g.segment1(cfg), cfg, build=build, gas_state=gas_state, write_check=write_check)
+    return g.enzo_file(g.segment1(cfg), cfg, build=build, gas_state=gas_state,
+                       write_check=write_check if build == "patched" else None)
 
 
 def main(argv=None):
@@ -144,8 +160,15 @@ def main(argv=None):
     ap.add_argument("--gas-state", required=True, help="JSON {T, x_e, x_h2}, with its sources")
     ap.add_argument("--ics", required=True, help="MUSIC's boosted IC directory, hashed in the record")
     ap.add_argument("--segment", choices=("1", "2"), default="1")
+    ap.add_argument("--write-check", choices=enzo_verify.MODES, required=True,
+                    help="the mechanism T1 selected; readback only for the unpatched fallback")
+    ap.add_argument("--readback-approved", help="Peter's separate approval of read-back, as recorded")
     ap.add_argument("--execute", action="store_true")
     a = ap.parse_args(argv)
+    if (a.build == "unpatched") != (a.write_check == "readback"):
+        sys.exit("the patched build is verified by fletcher32 or digest; the unpatched one by readback")
+    if a.write_check == "readback" and not a.readback_approved:
+        sys.exit("read-back verification needs Peter's separate approval (--readback-approved)")
     if a.role != "T3":
         sys.exit(f"{a.role} needs the driver's full write gate, the Enzo snapshot reader and the "
                  "segment-2 chunk adapter, which are not written yet")
@@ -159,14 +182,15 @@ def main(argv=None):
     phases = eo.Phases(**json.loads(a.phases))
     sizes = gates.Sizes(**json.loads(a.sizes))
     n = eo.max_cpu_dumps(a.cycle_min_s, a.cycle_max_s)
-    text = enzo_text_for(a.role, gas_state=json.loads(a.gas_state), build=a.build)
+    text = enzo_text_for(a.role, a.write_check, gas_state=json.loads(a.gas_state), build=a.build)
     out = f"{ROOT}/{a.role.lower()}"
     if not a.execute:
         print(json.dumps({"role": a.role, "out": out, "cpu_dumps_per_stop": n,
                           "budget_h": BUDGET_H[a.role], "wall_cap_s": eo.wall_cap_s(text)}, indent=1))
         return 0
-    runner, ctx = build_runner(a.role, out, a.binary, a.ranks, phases, sizes, n, _execute, text,
-                               ic_dir=a.ics)
+    runner, ctx = build_runner(a.role, out, a.binary, a.ranks, phases, sizes, n,
+                               enzo_chunk.execute_enzo, text, ic_dir=a.ics,
+                               write_check=a.write_check, readback_approval=a.readback_approved)
     rec = {"role": a.role, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            "binary_sha256": got, "build": a.build,
            "ics": {f: t1run.sha256(os.path.join(a.ics, f)) for f in sorted(os.listdir(a.ics))
@@ -180,8 +204,10 @@ def main(argv=None):
         rec["status"] = f"failure: {e}"
     rec.update(lineage=runner.lineage, held=runner.held, evidence=runner.evidence,
                invocations=runner.invocations, charged_s=runner.charged_s,
-               ledger_used_s=ctx["ledger"].used_s, budgets=ctx["adapter"].budgets,
-               gate_need_gb=ctx["gate_need_gb"])
+               interrupted=runner.interrupted, ledger_used_s=ctx["ledger"].used_s,
+               budgets=ctx["adapter"].budgets, gate_need_gb=ctx["gate_need_gb"],
+               write_check=a.write_check, readback_approved=a.readback_approved,
+               verdicts=ctx["verdicts"])
     path = os.path.join(out, f"record-{a.role}.json")
     with open(path, "w") as f:
         json.dump(rec, f, indent=1)

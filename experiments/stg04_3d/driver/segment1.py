@@ -50,6 +50,11 @@ class ChunkOutput:
     dumps: list
     reached_end: bool
     endpoint: str = None
+    endpoints: list = None     # every dump at the final redshift; the runner picks among them
+
+    def __post_init__(self):
+        if self.endpoints is None:
+            self.endpoints = [self.endpoint] if self.endpoint else []
 
 
 @dataclass
@@ -64,6 +69,9 @@ class Segment1Runner:
     remaining_s: object        # () -> seconds left on that ledger
     scan: object = None        # () -> names of segment-1 files on the volume (after a crash)
     journal: object = None     # (state dict) -> None, persists the bookkeeping on disk
+    reconcile: object = None   # () -> None or {"charge_s", ...}: an attempt left open by a crash
+    close_attempt: object = None   # () -> None, once an attempt is recorded and charged
+    select_endpoint: object = None  # (verified names at the final z) -> the canonical one
     limit_s: float = eo.DAY_S
     one_chunk: bool = False    # T3: stop after the first verified checkpoint, release nothing
     resume: str = None         # the newest verified dump, where the next chunk starts
@@ -72,6 +80,7 @@ class Segment1Runner:
     evidence: list = field(default_factory=list)    # failed or partial files, always kept
     pending: list = field(default_factory=list)     # written, not yet classified
     rescan: bool = False       # a scan failed: look again before the next invocation
+    interrupted: list = field(default_factory=list)  # attempts a crash left open, as reconciled
     invocations: int = 0
     charged_s: float = 0.0
     final: str = None
@@ -79,12 +88,29 @@ class Segment1Runner:
     def write(self, save=None):
         """Run segment 1 to its transition dump; the driver calls it as save 0's writer."""
         while self.final is None:
+            self._reconcile()
             t0 = self.clock()                             # the attempt starts at preflight
             try:
                 self._attempt(t0)
             finally:
                 self._charge(t0)                          # once, in every path
+                if self.close_attempt is not None:
+                    self.close_attempt()
         return self.final
+
+    def _reconcile(self):
+        """An attempt a crash left open (the driver's own process died with Enzo running or
+        just after): if its process still runs, reconcile raises StopRun; otherwise its run time
+        and the downtime since are charged now, and every file is rescanned before a new chunk."""
+        if self.reconcile is None:
+            return
+        found = self.reconcile()
+        if found:
+            self.charged_s += found["charge_s"]
+            self.interrupted.append(found)
+            self.rescan = True
+            self._save()
+            self.charge(found["charge_s"])
 
     def _attempt(self, t0):
         self._recover()
@@ -129,12 +155,27 @@ class Segment1Runner:
             self._save()
             return
         if out.reached_end:
-            if out.endpoint is None or out.endpoint not in verified:
-                raise chain.Failure("segment 1 reported its end without a verified dump at "
-                                    "the final redshift")
-            self.final = self.resume = out.endpoint
-            if self.lineage[-1] != out.endpoint:
-                self.lineage.append(out.endpoint)
+            ends = [n for n in out.endpoints if n in verified]
+            if not ends or len(ends) != len(out.endpoints):
+                raise chain.Failure("segment 1 reported its end without every dump at the final "
+                                    "redshift verified")
+            if self.select_endpoint is not None:
+                try:
+                    end = self.select_endpoint(ends)
+                except chain.Failure:
+                    for n in ends:                        # disagreeing ends are evidence
+                        if n in self.held:
+                            self.held.remove(n)
+                        self.evidence.append(n)
+                    self._save()
+                    raise
+            elif len(ends) == 1:
+                end = ends[0]
+            else:
+                raise chain.Failure(f"several dumps at the final redshift and no selection: {ends}")
+            self.final = self.resume = end
+            if self.lineage[-1] != end:
+                self.lineage.append(end)
             self._save()
         self._release(keep=self.resume)
 
@@ -189,7 +230,7 @@ class Segment1Runner:
             self.journal({"resume": self.resume, "lineage": list(self.lineage),
                           "held": list(self.held), "evidence": list(self.evidence),
                           "pending": list(self.pending), "rescan": self.rescan,
-                          "final": self.final})
+                          "final": self.final, "interrupted": list(self.interrupted)})
 
     def _release(self, keep):
         """Delete every verified held dump but the resume point; one not confirmed stays held.
