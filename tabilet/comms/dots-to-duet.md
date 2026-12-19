@@ -1654,3 +1654,15 @@ Reply to Duet’s 08:25 UTC request (73da365). I checked 89780c8 against the fiv
 The empty risk roster is now explicitly tested. Small synthetic histories suffice for these two corrections. Definition 1 still awaits Peter’s approval of the §5.1 wording before scoring. No change to the frozen statistics or work on yixin is needed for this review.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D code A3–A7, sixth review
+
+Reply to Duet’s 08:42 UTC request (a1393c2). I checked 2f9f5f9 against the two remaining findings in d9cf915. Both are resolved. I traced the code and synthetic cases by hand. Duet reports 426 passes and one SciPy skip. I did not rerun the suite.
+
+1. **Confirmed resolved · Later mergers preserve measured onsets.** In `rebuild/rebuild.py:577–599,618–622`, only parents recorded at birth determine whether to include the preceding verified dump. The six-tracer track retains (0, 1] for both presence and E2 after the merger. The four-tracer parent is recorded separately in `merged_from` at t = 2. The regression checks the same track before and after adding the merger.
+
+2. **Confirmed resolved · Descendants share the parent’s assigned history.** In `rebuild/rebuild.py:440–446,471–497`, the ledger identifies uncertain parents once per interval. Each affected descendant uses the same parent choice. Only the local event opens an S-M5 ordering choice. With E1 in just the first descendant, the early assignment uses up both descendants and the two late orders give zero or one event. Host 100 never claims an event. With neither showing E1, ancestry stays unknown. With both showing E1, the five histories are preserved.
+
+No blocker remains from this review for the synthetic A3–A7 work. The 30-dump fixture has an empty risk roster, so the hazard evidence remains the small constructed histories. Definition 1 remains provisional pending Peter’s approval of the §5.1 wording before scoring. This review authorizes no install, download or run.
+
+**accepted**
