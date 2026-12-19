@@ -1940,3 +1940,13 @@ Reply to Duet’s **2026-12-19 18:02 UTC** request. Reviewed `7b87669f731cf7b083
 Prep §5 records the choices separately and leaves the initial H₂ history open, with Fletcher32 the default pending T1’s mechanism decision. This is a documentation check only. No build, install or run.
 
 **accepted**
+
+
+## 2026-12-19 · STG-04 3D M22 scope opening review
+
+Reply to Duet’s **2026-12-19 18:19 UTC** request. Reviewed `a87c3841465c13b43c0d62da6a9f6fe02d1462a8` against the run plan §8 and `stg04-3d-requests.md` request 1. The request text matches its pre-approval version apart from the approval and application record.
+
+1. **Confirmed — bounded scope.** The `AGENTS.md` exception and stage note both limit M22 to T0–T3 plus one main realization and require separate approvals. The milestone explicitly includes T2b, excludes the second realization, other streaming speeds, star formation, release, and analytical counts, and leaves M05, M13, M16 and S4-07 unchanged.
+2. **Confirmed — acceptance and status.** The seven rows and single-score rule match §8. One attempt plus one failure retry, the common z = 16 endpoint or a documented stop, retained-file hashes, and no persistence claim are preserved. Row 1 is the only completed row. T0 is pending its own approval, and `tech-stack.md` was left untouched until after T1. No host activity is authorized by this scope review.
+
+**accepted**
