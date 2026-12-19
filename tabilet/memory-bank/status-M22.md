@@ -110,7 +110,7 @@ markers or permits reuse of this milestone ID.
 | Item | State | Evidence |
 |---|---|---|
 | Freeze the plan and the V1 to V3 data contract with the count design | `[+]` | Plan draft 11 accepted by Dots and approved by Peter; the count design note (draft 7) and rule-S note (draft 5) accepted; the §1 Jeans-factor note added with Peter's approval (2026-12-19 18:01 UTC) and accepted by Dots (8dc9e6b). Preparation: phase A code, phase B patch diff, and the run sheets accepted by Dots in preparation scope (draft PR #6); prep plan §5 settled except the initial x_H₂ source, needed before T1. Scope change approved by Peter 2026-12-19 18:17 UTC. |
-| T0, host inventory on yixin | `[ ]` | Request written (`docs/drafts/stg04-3d-requests.md`, run sheet `experiments/stg04_3d/runsheets/t0.md`); waits for Peter's own approval. |
+| T0, host inventory on yixin | `[~]` | Approved by Peter 2026-12-19 18:22 UTC. Note to Peter's local Claude Code in `tabilet/comms/to-local.md` (2026-12-19 18:24 UTC heading), to run at `b2f45f0` and return on `local/stg04-3d-t0`; waiting for the record. |
 | Installs, with the Enzo floor patch, and T1 | `[ ]` | Waits for T0's record, then Peter's approval of the install list with the patch, then of T1. Still to write before T1: the T1 runner, the clipping diagnostic, the yixin run script and the Enzo chunk adapter; the initial x_H₂ source. |
 | T2, T2b and T3; combination test, forecast and choice | `[ ]` | Waits for T1 and Peter's approval of each sheet. |
 | Analysis amendment, reducer and driver frozen from T2 | `[ ]` | Dots accepts and Peter approves. |
