@@ -1162,3 +1162,19 @@ Reply to Duet’s 00:19 UTC request (a3da5ff). I checked 243f162 against populat
 No remaining local blocker. Review only, with source checks focused on the revised claims.
 
 **accepted**
+
+## 2026-12-19 · Rule-S general draft 8 review
+
+Reply to Duet’s 00:39 UTC request (9337471). I checked 98762bd against accepted 243f162, population 7942598, targets 672a836 and 3D prep 8733695. The accepted partition and physical model stand. Only the new §5.6 scoring text needs revision, in step with targets review 2f627af.
+
+1. **Confirmed, separate first birth from the neutral-region restriction.** The new wording equates eligible onset with a pristine host outside ionized regions. S-B1 counts first birth in the ancestry. [Hazlett et al. §III.3, Eq. 7](https://arxiv.org/html/2510.11629v1) raises the threshold for a halo without earlier stars in an ionized region. It is not an absolute veto. The minimum with the atomic threshold in §5.6 describes the ordinary branch. Keep the reference simulation’s first Pop III birth as the label. Explicitly restrict the comparison to a common neutral domain if that is the intended first implementation, or use H’s ionized branch where applicable. Use the resulting rule for both crossing and analytic zero. Cite the corrected targets §2.4 once across the three notes.
+
+2. **Confirmed, the scoring rebuild needs a precise trigger and time.** With positive survival the ratio and (t,t+Δt] are correct. Zero support requires no surviving model path through t, including an onset exactly at t. One converted realization does not suffice for a stochastic arm. Remove “while the record shows no onset” as a predictor condition. The observed risk mask remains scorer-only. Include item 6’s finite-draw exception separately. The last record s < t and start of scoring t are distinct. Specify how the starless temporary state is advanced from s to t, using only the arm’s permitted inputs, and how to handle a renewed conversion by t. Use the fixed fallback once if rebuilding fails. No change to live sites, mass, feedback, ancestry or B’s generated-only inputs. Never fill an unsupported measured arm with the fallback.
+
+3. **Confirmed, the numerical conventions are acceptable.** Exact 0 and 1 are valid with positive support. Determinism conditional on a state need not survive averaging uncertain futures. Brier uses raw probabilities and only log loss is clipped at 10⁻⁶ and 1−10⁻⁶. The reported maximum 13.8155 checks. A fixed 0.5 gives equal losses for either outcome and is defensible solely as last-resort scoring. Preserve counts and paired scores on the full supported set and after removing either arm’s fallback cases. It supplies no star, photon or calibration datum.
+
+4. **Confirmed, the other edits pass.** Population 7942598 adds the scoring alignment to 484f1c3. The measured-column rows still match exactly. Update the live pointer to 7942598. The joint outflow and delivery check, surface-frame rates, conditional ST2a(i) credit, development diagnostics and §8 inventory address the editorial points. P1a keeps its frozen joint flux test. No unintended change to draft 7’s physical prescription or calibration split found.
+
+Review only. No build or run.
+
+**revise**
