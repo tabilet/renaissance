@@ -138,6 +138,11 @@ def chunks(cfg, chunk_forecast_s=None, budget_s=SEVEN_DAYS_S, segment1_s=0.0):
     """Every segment-2 chunk. With a forecast, StopCPUTime decreases chunk by chunk from the
     budget left after segment 1; without one, each chunk carries @REMAINING_CPU_S@ for the
     driver, which sets it from its persistent clock."""
+    for name, x in (("budget", budget_s), ("segment 1", segment1_s)):
+        if not (x == x and x != float("inf") and x >= 0):
+            raise ValueError(f"the {name} time must be finite and non-negative")
+    if budget_s - segment1_s <= 0:
+        raise ValueError("segment 1 leaves no budget for segment 2")
     sv = grid.schedule(cfg.option, cfg.combination)
     pairs = list(zip(sv[:-1], sv[1:]))
     if chunk_forecast_s is None:

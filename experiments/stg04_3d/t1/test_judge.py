@@ -69,6 +69,16 @@ class Floor(unittest.TestCase):
         self.assertTrue(j.missed_affected_mass(100.0, np.array([1.0, 99.0]), phi, flag, 0.5)[0])
         self.assertFalse(j.missed_affected_mass(100.0, np.array([1.0001, 98.9999]), phi, flag, 0.5)[0])
 
+    def test_9_needs_the_total_colour_recovered(self):
+        # Dots, b31a858 item 7: half the colour lost (to outflow, say) cannot pass as a small
+        # missed fraction
+        phi, flag = np.array([0.1, 0.9]), np.array([False, True])
+        self.assertTrue(j.colour_recovered(np.array([0.5, 99.0]), 100.0)[0])
+        ok, frac = j.missed_affected_mass(100.0, np.array([0.5, 49.5]), phi, flag, 0.5)
+        self.assertFalse(ok)
+        self.assertAlmostEqual(frac, 0.005)
+        self.assertEqual(j.colour_recovered(np.array([0.5, 49.5]), 100.0), (False, 0.5))
+
     def test_9_refuses_inconsistent_inputs(self):
         with self.assertRaises(ValueError):
             j.missed_affected_mass(100.0, np.array([60.0, 50.0]), np.zeros(2), np.zeros(2, bool), 0.5)

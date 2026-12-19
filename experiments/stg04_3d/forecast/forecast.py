@@ -17,14 +17,16 @@ import numpy as np
 from experiments.stg04_3d.common import grid, timeline
 
 SECONDS_PER_DAY = 86400.0
+TREE_LIMIT = 20_000      # the one tree limit of both paths (reducer/binding.py, reference/energy.py)
 S_RANGE = (0.5, 2.0)
 KINDS = ("transition", "transient", "kept")
 
 
 @dataclass
 class T2Record:
-    zone_updates: dict          # level -> zone updates over segment 2 (z = 30 to T2's endpoint)
-    compute_s: dict             # level -> compute seconds over segment 2
+    zone_updates: dict          # endpoint option ("A": z = 15, "B": z = 16) -> level -> zone
+                                # updates over segment 2 from z = 30 to that endpoint
+    compute_s: dict             # level -> compute seconds over segment 2 to T2's own endpoint
     mpi_wait_s: dict            # level -> MPI wait seconds over segment 2
     seg1_zone_updates: dict     # level -> zone updates over segment 1 (z = 200 to 30)
     bytes_per_dump: dict        # kind -> bytes per dump (transition, transient, kept)
@@ -34,7 +36,7 @@ class T2Record:
     reducer_s: dict             # component -> seconds per dump, without self-energies
     reference_s: dict           # same components
     hosts_elements: tuple = ()  # (mass, element count) for the mass-to-element rule
-    tree_limit: int = 2000      # elements: direct summation below, tree above (plan 6.1)
+    tree_limit: int = TREE_LIMIT  # elements: direct summation below, tree above (plan 6.1)
     direct_s_per_pair: float = 0.0
     tree_s_per_nlogn: float = 0.0
     mock_s: float = 0.0
@@ -58,7 +60,18 @@ def _finite(name, *values):
             raise ValueError(f"{name}: missing, negative or non-finite value {v!r}")
 
 
-def _validate(t2, t3, V, s_scale):
+def _validate(t2, t3, V, s_scale, option=None):
+    if "A" not in t2.zone_updates:
+        raise ValueError("T2 record has no zone updates to its own endpoint, z = 15")
+    if option is not None and option not in t2.zone_updates:
+        raise ValueError(f"T2 record has no segment-2 zone updates to option {option}'s endpoint")
+    for o, zu in t2.zone_updates.items():
+        if not isinstance(zu, dict):
+            raise ValueError("zone updates must be given per endpoint option, then per level")
+        if set(zu) != set(t2.compute_s):
+            raise ValueError(f"every T2 level needs zone updates to option {o}'s endpoint")
+    if t2.tree_limit != TREE_LIMIT:
+        raise ValueError(f"the tree limit must be the paths' shared {TREE_LIMIT}, not {t2.tree_limit}")
     for k in ("zone_updates", "compute_s", "mpi_wait_s", "seg1_zone_updates", "reducer_s",
               "reference_s", "bytes_per_dump", "verify_s_per_dump"):
         _finite(k, getattr(t2, k))
@@ -67,8 +80,8 @@ def _validate(t2, t3, V, s_scale):
             raise ValueError(f"T2 record has no {k} dump size or verification time")
     if set(t2.reducer_s) != set(t2.reference_s):
         raise ValueError("the two passes must be priced on the same components")
-    if set(t2.mpi_wait_s) != set(t2.compute_s) or set(t2.zone_updates) != set(t2.compute_s):
-        raise ValueError("every T2 level needs zone updates, compute and MPI wait")
+    if set(t2.mpi_wait_s) != set(t2.compute_s):
+        raise ValueError("every T2 level needs compute and MPI wait")
     _finite("bandwidth", t2.bandwidth)
     if t2.bandwidth <= 0:
         raise ValueError("bandwidth must be positive")
@@ -76,11 +89,15 @@ def _validate(t2, t3, V, s_scale):
     _finite("V and s", V, s_scale)
 
 
+T2_ENDPOINT = "A"        # T2 itself runs to z = 15: its compute is priced on those zone updates
+
+
 def s_factors(t2, t3, scale=1.0):
     """Per-level s: T3 over T2 compute cost per zone update on levels active in both; above the
     highest overlapping level, that level's s, times `scale` (the x0.5 to x2 range applies to
     extrapolated levels only)."""
-    t2pz = {l: t2.compute_s[l] / t2.zone_updates[l] for l in t2.zone_updates if t2.zone_updates[l] > 0}
+    zu = t2.zone_updates[T2_ENDPOINT]
+    t2pz = {l: t2.compute_s[l] / zu[l] for l in zu if zu[l] > 0}
     common = sorted(set(t2pz) & set(t3.compute_per_zone))
     if not common:
         raise ValueError("T2 and T3 share no active level")
@@ -135,10 +152,28 @@ def _sync(t2, t3, hydro):
     return sync
 
 
+def ready_for_selection(t2):
+    """Dots, b31a858 item 6: a forecast used to choose needs the measured host cost and
+    memory inputs, not defaults."""
+    missing = [n for n, ok in (("hosts_elements", len(t2.hosts_elements) >= 2),
+                               ("direct_s_per_pair", t2.direct_s_per_pair > 0),
+                               ("tree_s_per_nlogn", t2.tree_s_per_nlogn > 0),
+                               ("gb_per_element", t2.gb_per_element > 0),
+                               ("memory_gb", all(k in t2.memory_gb for k in
+                                                 ("per_level", "particles", "reducer", "reference"))))
+               if not ok]
+    if missing:
+        raise ValueError(f"a forecast for selection needs measured {', '.join(missing)}")
+
+
 def forecast(t2, t3, option, combination, V, s_scale=1.0, largest_host_mass=None,
              stress_host=False, t1_patch_ratio=None):
-    """Seconds per term and the total in days, on the driver's timeline."""
-    _validate(t2, t3, V, s_scale)
+    """Seconds per term and the total in days, on the driver's timeline. The segment-2 zone
+    updates are the chosen option's own, z = 30 to its endpoint, whatever the sampling start."""
+    _validate(t2, t3, V, s_scale, option)
+    ready_for_selection(t2)
+    if largest_host_mass is None or not math.isfinite(largest_host_mass) or largest_host_mass <= 0:
+        raise ValueError("the largest host's mass is required: its self-energies are priced")
     if t1_patch_ratio is None or not math.isfinite(t1_patch_ratio) or t1_patch_ratio <= 0:
         raise ValueError("T1's patched-to-unpatched cost ratio is required and reported")
     sv = grid.schedule(option, combination)
@@ -149,7 +184,7 @@ def forecast(t2, t3, option, combination, V, s_scale=1.0, largest_host_mass=None
     h1 = _hydro(t2, t3, t2.seg1_zone_updates, V, s, t2pz)
     terms["segment1"] = sum(h1.values()) + _sync(t2, t3, h1)
     # segment 2: Enzo's compute from z = 30 to the endpoint, whatever the sampling start
-    h2 = _hydro(t2, t3, t2.zone_updates, V, s, t2pz)
+    h2 = _hydro(t2, t3, t2.zone_updates[option], V, s, t2pz)
     terms["hydro"] = sum(h2.values())
     terms["sync"] = _sync(t2, t3, h2)
     io = {k: t2.bytes_per_dump[k] * V / t2.bandwidth for k in KINDS}
@@ -161,7 +196,7 @@ def forecast(t2, t3, option, combination, V, s_scale=1.0, largest_host_mass=None
     # each pass per dump: its components x V, plus its own self-energy of the largest host
     red = sum(t2.reducer_s.values()) * V
     ref = sum(t2.reference_s.values()) * V
-    if largest_host_mass is not None and t2.hosts_elements:
+    if True:
         A, alpha = mass_to_element(t2.hosts_elements)
         N = A * (largest_host_mass * (2 if stress_host else 1)) ** alpha
         red += self_energy_s(t2, N)
@@ -200,6 +235,8 @@ def memory(t2, t3, V, largest_host_elements=0.0):
         if k not in mem:
             raise ValueError(f"T2 record has no {k} memory")
     _finite("memory", mem, t3.baseline_memory_gb, V, largest_host_elements)
+    if largest_host_elements <= 0 or t2.gb_per_element <= 0:
+        raise ValueError("memory needs the largest host's measured element count and memory per element")
     enzo = t3.baseline_memory_gb + V * (mem["per_level"] + mem["particles"])
     host = t2.gb_per_element * largest_host_elements
     passes = (V * mem["reducer"] + host) + (V * mem["reference"] + host)

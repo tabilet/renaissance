@@ -8,13 +8,13 @@ from experiments.stg04_3d.forecast import choice, forecast as fc
 
 
 def records():
-    t2 = fc.T2Record(zone_updates={0: 1e9, 4: 2e8, 8: 5e7}, compute_s={0: 1e4, 4: 4e3, 8: 2e3},
+    t2 = fc.T2Record(zone_updates={"A": {0: 1e9, 4: 2e8, 8: 5e7}, "B": {0: 1e9, 4: 2e8, 8: 5e7}}, compute_s={0: 1e4, 4: 4e3, 8: 2e3},
                      mpi_wait_s={0: 1e3, 4: 4e2, 8: 8e2}, seg1_zone_updates={0: 3e8, 4: 1e7},
                      bytes_per_dump={"transition": 2e9, "transient": 1e9, "kept": 2e9}, bandwidth=5e8,
                      chunk_overhead_s=30.0,
                      verify_s_per_dump={"transition": 40.0, "transient": 20.0, "kept": 40.0},
                      reducer_s={"fof": 10.0, "fluxes": 20.0}, reference_s={"fof": 12.0, "fluxes": 22.0},
-                     hosts_elements=((1e5, 1e3), (1e6, 1e4), (1e7, 1e5)), tree_limit=2000,
+                     hosts_elements=((1e5, 1e3), (1e6, 1e4), (1e7, 1e5)), tree_limit=fc.TREE_LIMIT,
                      direct_s_per_pair=1e-8, tree_s_per_nlogn=1e-6, mock_s=2.0, pilot_pair_s=0.5,
                      memory_gb={"per_level": 1.0, "particles": 0.5, "reducer": 0.25, "reference": 0.25},
                      gb_per_element=1e-6)
@@ -69,7 +69,7 @@ class Terms(unittest.TestCase):
     def test_hand_calculation(self):
         t2, t3 = records()
         V = 8
-        out = fc.forecast(t2, t3, "B", "i", V, t1_patch_ratio=1.03)
+        out = fc.forecast(t2, t3, "B", "i", V, largest_host_mass=100.0, t1_patch_ratio=1.03)
         n = fc.counts("B", "i")
         hydro = {0: 1e9 * V * 1e-5 * 2.0, 4: 2e8 * V * 2e-5 * 1.5, 8: 5e7 * V * 4e-5 * 1.5}
         self.assertAlmostEqual(out["terms"]["hydro"], sum(hydro.values()))
@@ -92,7 +92,7 @@ class Terms(unittest.TestCase):
         t2, t3 = records()
         t2.reducer_s = {"fof": 3000.0, "fluxes": 0.0}
         t2.reference_s = {"fof": 0.0, "fluxes": 0.0}
-        out = fc.forecast(t2, t3, "B", "i", 8, t1_patch_ratio=1.0)
+        out = fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
         sv = fc.grid.schedule("B", "i")
         span = sv[-1].t_myr - sv[0].t_myr
         enzo = out["terms"]["hydro"] + out["terms"]["sync"]
@@ -103,8 +103,8 @@ class Terms(unittest.TestCase):
 
     def test_a_z22_start_still_evolves_from_z30(self):
         t2, t3 = records()
-        a = fc.forecast(t2, t3, "B", "i", 8, t1_patch_ratio=1.0)
-        b = fc.forecast(t2, t3, "B", "ii", 8, t1_patch_ratio=1.0)
+        a = fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
+        b = fc.forecast(t2, t3, "B", "ii", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
         self.assertEqual(a["terms"]["hydro"], b["terms"]["hydro"])
         self.assertEqual(a["terms"]["segment1"], b["terms"]["segment1"])
         self.assertLess(b["counts"]["dumps"], a["counts"]["dumps"])
@@ -117,8 +117,8 @@ class Terms(unittest.TestCase):
     def test_direct_below_and_tree_above_the_limit(self):
         t2, _ = records()
         self.assertAlmostEqual(fc.self_energy_s(t2, 1000), 1e-8 * 1000 * 999 / 2)
-        self.assertAlmostEqual(fc.self_energy_s(t2, 2000), 1e-8 * 2000 * 1999 / 2)
-        self.assertAlmostEqual(fc.self_energy_s(t2, 2001), 1e-6 * 2001 * math.log(2001))
+        self.assertAlmostEqual(fc.self_energy_s(t2, 20000), 1e-8 * 20000 * 19999 / 2)
+        self.assertAlmostEqual(fc.self_energy_s(t2, 20001), 1e-6 * 20001 * math.log(20001))
 
     def test_mass_to_element_rule_and_stress_host(self):
         t2, t3 = records()
@@ -134,13 +134,13 @@ class Terms(unittest.TestCase):
     def test_missing_or_nonfinite_inputs_are_refused(self):
         t2, t3 = records()
         with self.assertRaises(ValueError):
-            fc.forecast(t2, t3, "B", "i", 8)                       # no patch ratio
+            fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0)   # no patch ratio
         for field, bad in (("bandwidth", float("nan")), ("bytes_per_dump", {"transient": 1e9}),
                            ("mpi_wait_s", {0: 1e3, 4: 4e2}), ("reducer_s", {"fof": float("inf"), "fluxes": 1.0})):
             t2, t3 = records()
             setattr(t2, field, bad)
             with self.assertRaises(ValueError, msg=field):
-                fc.forecast(t2, t3, "B", "i", 8, t1_patch_ratio=1.0)
+                fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
 
     def test_memory_counts_both_passes_peaks(self):
         t2, t3 = records()
@@ -149,6 +149,38 @@ class Terms(unittest.TestCase):
         t2.memory_gb = {"per_level": 1.0}
         with self.assertRaises(ValueError):
             fc.memory(t2, t3, 16)
+
+    def test_the_zone_updates_are_the_options_own(self):
+        # Dots, b31a858 item 6: a cost spike between z = 16 and 15 changes A alone. T2 runs to
+        # z = 15, so its compute grows with the spike and the cost per zone update holds.
+        t2, t3 = records()
+        a, b = (fc.forecast(t2, t3, o, "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0) for o in ("A", "B"))
+        t2.zone_updates["A"] = {0: 2e9, 4: 2e8, 8: 5e7}
+        t2.compute_s = {0: 2e4, 4: 4e3, 8: 2e3}
+        a2, b2 = (fc.forecast(t2, t3, o, "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0) for o in ("A", "B"))
+        self.assertAlmostEqual(a2["terms"]["hydro"] - a["terms"]["hydro"], 1e9 * 8 * 1e-5 * 2.0)
+        self.assertAlmostEqual(b2["terms"]["hydro"], b["terms"]["hydro"])
+
+    def test_selection_needs_measured_host_inputs_and_the_shared_tree_limit(self):
+        from experiments.stg04_3d.reducer import binding
+        import inspect
+        from experiments.stg04_3d.reference import energy
+        self.assertEqual(fc.TREE_LIMIT, binding.TREE_LIMIT)
+        self.assertEqual(fc.TREE_LIMIT, inspect.signature(energy.self_energy).parameters["limit"].default)
+        for field, bad in (("tree_limit", 2000), ("hosts_elements", ()), ("direct_s_per_pair", 0.0),
+                           ("gb_per_element", 0.0), ("memory_gb", {})):
+            t2, t3 = records()
+            setattr(t2, field, bad)
+            with self.assertRaises(ValueError, msg=field):
+                fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
+        t2, t3 = records()
+        with self.assertRaises(ValueError):
+            fc.forecast(t2, t3, "B", "i", 8, t1_patch_ratio=1.0)        # no largest host
+        with self.assertRaises(ValueError):
+            fc.memory(t2, t3, 16, 0.0)                                    # no measured host size
+        del t2.zone_updates["A"]
+        with self.assertRaises(ValueError):
+            fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
 
     def test_mock_study(self):
         t2, _ = records()

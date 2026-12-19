@@ -91,6 +91,22 @@ class VelocityModes(unittest.TestCase):
                                                         offset=(5.9, 0, 0))[0])
         self.assertFalse(icmodes.compare_velocity_modes(vgas, self.noise, 2.0, self.Tgas, self.W, self.faH)[0])
 
+    def test_power_in_a_forbidden_mode_fails(self):
+        # Dots, b31a858 item 7: inject power where the expected field has none
+        n = 16
+        x = np.indices((n, n, n))
+        v = icmodes.realize_velocity(self.noise, 2.0, self.Tdm, self.W, self.faH)
+        self.assertTrue(icmodes.compare_velocity_modes(v, self.noise, 2.0, self.Tdm, self.W, self.faH)[0])
+        for c in (0, 2):
+            bad = v.copy()
+            bad[c] = bad[c] + 1e-3 * np.cos(np.pi * x[0])          # the Nyquist plane: no velocity there
+            self.assertFalse(icmodes.compare_velocity_modes(bad, self.noise, 2.0, self.Tdm, self.W, self.faH)[0], c)
+        cut = lambda k: np.where(k < 10.0, 1.0, 0.0)
+        dens = icmodes.realize(self.noise, 2.0, self.Tdm, cut)
+        self.assertTrue(icmodes.compare_modes(dens, self.noise, 2.0, self.Tdm, cut)[0])
+        spiked = dens + 1e-4 * np.cos(2 * np.pi * 7 * x[0] / n)       # a mode beyond the window's cut
+        self.assertFalse(icmodes.compare_modes(spiked, self.noise, 2.0, self.Tdm, cut)[0])
+
     def test_a_swapped_component_or_sign_is_detected(self):
         v = icmodes.realize_velocity(self.noise, 2.0, self.Tdm, self.W, self.faH)
         self.assertFalse(icmodes.compare_velocity_modes(v[[1, 0, 2]], self.noise, 2.0, self.Tdm, self.W, self.faH)[0])

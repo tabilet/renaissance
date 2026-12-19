@@ -77,6 +77,9 @@ class Variants(unittest.TestCase):
             g.chunks(g.MAIN, [86400.0] * n)              # the forecast runs out of budget
         with self.assertRaises(ValueError):
             g.remaining_budgets([float("nan")], 10.0)
+        for kw in ({"budget_s": -1.0}, {"segment1_s": -5.0}, {"segment1_s": 7 * 86400.0}):
+            with self.assertRaises(ValueError, msg=kw):
+                g.chunks(g.MAIN, [1800.0] * n, **kw)          # nonnegative budgets (b31a858 item 6)
         self.assertEqual(g.chunks(g.MAIN)[0]["StopCPUTime"], "@REMAINING_CPU_S@")   # the driver fills it
 
     def test_t2b_conditional_restart_nested_window_and_skip(self):

@@ -28,7 +28,19 @@ def compare_modes(field, noise, box, transfer, window, rtol=1e-6):
     amp = np.abs(exp)
     sel = amp > 1e-12 * amp.max()
     worst = float(np.max(np.abs(got[sel] - exp[sel]) / amp[sel]))
+    worst = max(worst, _forbidden(got, sel, amp))
     return worst <= rtol, worst
+
+
+def _forbidden(got, sel, amp):
+    """Power where none is expected (the k = 0 mode aside), relative to the expected modes'
+    rms amplitude: a forbidden mode cannot pass unchecked (Dots, b31a858 item 7)."""
+    off = ~sel
+    off.flat[0] = False
+    if not off.any():
+        return 0.0
+    ref = float(np.sqrt(np.mean(amp[sel] ** 2))) if sel.any() else 1e-300
+    return float(np.max(np.abs(got[off]))) / max(ref, 1e-300)
 
 
 def realize(noise, box, transfer, window):
@@ -75,6 +87,7 @@ def compare_velocity_modes(vel, noise, box, transfer_v, window, faH, offset=(0.0
         sel = amp > 1e-12 * max(amp.max(), 1e-300)
         if sel.any():
             worst = max(worst, float(np.max(np.abs(got[sel] - exp[c][sel]) / amp[sel])))
+        worst = max(worst, _forbidden(got, sel, amp))
     return worst <= rtol, worst
 
 

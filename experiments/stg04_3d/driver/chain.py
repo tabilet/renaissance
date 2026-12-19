@@ -35,6 +35,13 @@ from experiments.stg04_3d.driver.store import Divergence, Interrupted, ReadBackM
 MAX_DAYS = 7.0
 PROCESS_TIMEOUT_H = 24.0          # a pass that has not finished by then counts as failed
 STATE = "driver_state.json"
+TERMINAL = ("second failure", "7 days elapsed", "a processed record was lost after its dump was deleted")
+
+
+def grid_products(path):
+    """The default per-dump products: one record per grid the native hierarchy lists."""
+    with open(os.path.join(path, dumps.HIERARCHY)) as f:
+        return {f"grid{g}" for g in json.load(f)["grids"]}
 
 
 class CheckFailed(RuntimeError):
@@ -65,6 +72,7 @@ class Config:
     max_days: float = MAX_DAYS
     tolerances: dict = None
     check_times: tuple = ()           # T2: transient dumps kept native for the reference check
+    products: object = None           # dump path -> the record keys each pass must produce
 
 
 @dataclass
@@ -107,6 +115,7 @@ class Driver:
         self.res = Result("running")
         self.paused_for_peter = None
         self.out_of_time = False
+        self.recovered = set()            # processed dumps whose records recovery set aside
         self._load_state(downtime_h)
 
     # ------------------------------------------------------------ durable state
@@ -131,17 +140,24 @@ class Driver:
             self.res.drain_complete = st["drain_complete"]
             self.names = {int(k): v for k, v in st["names"].items()}
             self.pending_del = st["pending_del"]
+            self.stopped = st.get("stopped")
             self.resumed = True
-            if st.get("in_progress"):
-                # the last process died mid-step: Enzo with it, so this is a failure
+            if st.get("in_progress") and not self.stopped:
+                # the last process died mid-step: Enzo with it, so this is a failure, and a
+                # second one stops the run before any work (Dots, b31a858 item 2)
                 self.log("resumed after the driver process died", downtime_h)
                 self.res.failures += 1
+                if self.res.failures >= 2:
+                    self.stopped = "second failure"
+            if not self.stopped and self.res.elapsed_h > self._limit_h():
+                self.stopped = "7 days elapsed"
             self.attempt += 1
             self.log("resumed from the last verified dump", self.chain[-1] if self.chain else None)
         else:
             self.chain, self.processed, self.deleted_idx, self.held_idx = [], set(), [], []
             self.attempt, self.names, self.resumed = 0, {}, False
             self.pending_del = {}
+            self.stopped = None
             self.res.elapsed_h = self.cfg.segment1_hours
         self._save_state(in_progress=True)
 
@@ -152,7 +168,7 @@ class Driver:
               "events": [list(map(_plain, e)) for e in self.res.events],
               "endpoint_reached": self.res.endpoint_reached, "drain_complete": self.res.drain_complete,
               "names": {str(k): v for k, v in self.names.items()}, "pending_del": self.pending_del,
-              "in_progress": in_progress}
+              "stopped": self.stopped, "in_progress": in_progress}
         tmp = self._state_path() + ".tmp"
         with open(tmp, "w") as f:
             json.dump(st, f)
@@ -172,7 +188,13 @@ class Driver:
         self._save_state()
         if self.res.elapsed_h > self._limit_h():          # exactly 168 h is still inside
             self.out_of_time = True
-            raise StopRun("7 days elapsed")
+            self._stop("7 days elapsed")
+
+    def _stop(self, reason):
+        """A terminal stop, persisted so a fresh process enforces it before any work."""
+        self.stopped = reason
+        self._save_state()
+        raise StopRun(reason)
 
     def _budget_h(self):
         return max(0.0, self._limit_h() - self.res.elapsed_h)
@@ -250,10 +272,14 @@ class Driver:
         self._save_state()
 
     def _process(self, i):
-        """Reducer and reference on one dump, committed durably, then compared both ways.
-        Returns the hours the processing took (the slower pass)."""
+        """Reducer and reference on one dump, committed durably, compared both ways, and each
+        checked for every product the native dump calls for before the dump counts as
+        processed (Dots, b31a858 item 1). Returns the hours the processing took over every
+        attempt, failed ones included (the slower pass each time); a failure carries them."""
         path, name = self.path(i), self.names[i]
         hours = [0.0, 0.0]
+        spent = [0.0]
+        want = (self.cfg.products or grid_products)(path)
 
         def one(k, p, store):
             try:
@@ -261,7 +287,9 @@ class Driver:
             except ProcessKilled as e:
                 raise CheckFailed(str(e))
             if rec is None or h > PROCESS_TIMEOUT_H:
+                hours[k] = PROCESS_TIMEOUT_H
                 raise CheckFailed(f"{p.name} did not finish")
+            hours[k] = h
             try:
                 store.commit(name, rec)
             except Interrupted as e:
@@ -277,29 +305,33 @@ class Driver:
                 raise CheckFailed(f"{p.name} record differs from the stored one; both kept")
             except OSError as e:
                 raise CheckFailed(f"{p.name} commit I/O error: {e}")
-            hours[k] = h
 
         def run():
-            one(0, self.reducer, self.store_red)
-            one(1, self.reference, self.store_ref)
-            c = compare(self.store_red.read(name), self.store_ref.read(name),
-                        tolerances=self.cfg.tolerances)
+            hours[0] = hours[1] = 0.0
+            try:
+                one(0, self.reducer, self.store_red)
+                one(1, self.reference, self.store_ref)
+            finally:
+                spent[0] += timeline.processing_hours(*hours)
+            a, b = self.store_red.read(name), self.store_ref.read(name)
+            for side, rec in (("reducer", a), ("reference", b)):
+                missing = sorted(want - set(rec))
+                if missing:
+                    raise CheckFailed(f"{side} record for {name} lacks {missing[:3]}")
+            c = compare(a, b, tolerances=self.cfg.tolerances)
             if not c.agree:
                 raise CheckFailed(f"reducer and reference disagree on {name}")
 
         def retry():
             # a disagreement is retried once by recomputing both records from the dump; the
             # first pair goes to evidence
-            if self.store_red.exists(name) and self.store_ref.exists(name):
-                c = compare(self.store_red.read(name), self.store_ref.read(name),
-                            tolerances=self.cfg.tolerances)
-                if not c.agree:
-                    for store in (self.store_red, self.store_ref):
-                        for ext in (".json", ".sha256"):
-                            src = os.path.join(store.root, name + ext)
-                            if os.path.exists(src):
-                                shutil.move(src, os.path.join(store.root, "evidence",
-                                                              f"{name}.attempt{self.attempt}{ext}"))
+            for store in (self.store_red, self.store_ref):
+                if store.exists(name):
+                    for ext in (".json", ".sha256"):
+                        src = os.path.join(store.root, name + ext)
+                        if os.path.exists(src):
+                            shutil.move(src, os.path.join(store.root, "evidence",
+                                                          f"{name}.attempt{self.attempt}{ext}"))
             run()
 
         first = [True]
@@ -310,10 +342,23 @@ class Driver:
                 run()
             else:
                 retry()
-        self.check(f"process {name}", attempt)
+        try:
+            self.check(f"process {name}", attempt)
+        except Failure as e:
+            # a disagreeing pair goes to evidence, so the retry recomputes from the dump; a
+            # lone stored record stays, so a different recomputation is caught as divergence
+            if self.store_red.exists(name) and self.store_ref.exists(name) and not compare(
+                    self.store_red.read(name), self.store_ref.read(name), tolerances=self.cfg.tolerances).agree:
+                for store in (self.store_red, self.store_ref):
+                    for ext in (".json", ".sha256"):
+                        src = os.path.join(store.root, name + ext)
+                        if os.path.exists(src):
+                            shutil.move(src, os.path.join(store.root, "evidence",
+                                                          f"{name}.failed{self.attempt}{ext}"))
+            raise Failure(str(e), spent[0])
         self.processed.add(i)
         self._save_state()
-        return timeline.processing_hours(*hours)
+        return spent[0]
 
     def _delete(self, i):
         """Condition 3: deleted, and the deletion confirmed by a fresh measurement on the same
@@ -353,8 +398,13 @@ class Driver:
         self._save_state()
 
     def _reserved_unwritten(self, j):
-        return gates.reserved(self.saves, j + 1, self.cfg.sizes, self._deletion_permitted(),
-                              self.cfg.check_times)
+        """Every later product, and dump j-1's records and digests while they are still
+        unwritten: they are written during chunk j (Dots, b31a858 item 2)."""
+        out = gates.reserved(self.saves, j + 1, self.cfg.sizes, self._deletion_permitted(),
+                             self.cfg.check_times)
+        if j >= 1 and j - 1 not in self.processed:
+            out += self.cfg.sizes.records + self.cfg.sizes.digests
+        return out
 
     def _next_write_gb(self, j):
         sz = self.cfg.sizes
@@ -408,7 +458,7 @@ class Driver:
             self._keep_as_evidence(j, "partial")
             self._elapse(h)
             self.out_of_time = True
-            raise StopRun("7 days elapsed")
+            self._stop("7 days elapsed")
         self.res.max_transient_on_disk = max(self.res.max_transient_on_disk, self._on_disk_transients())
         return h
 
@@ -426,8 +476,7 @@ class Driver:
             self._save_state()
             if self.res.failures >= 2:
                 self.res.elapsed_h += e.hours        # still counted, but the order holds
-                self._save_state()
-                raise StopRun("second failure")
+                self._stop("second failure")
             self._elapse(e.hours)
             self.attempt += 1
             retry()
@@ -438,14 +487,16 @@ class Driver:
             return False
 
     def _recover_stores(self):
-        """Interrupted commits: their dumps are marked unprocessed, so condition 2 replays
-        them from the one verified chain before anything downstream goes on."""
+        """Interrupted commits: their dumps are marked unprocessed and replayed (condition 2
+        for the newest; the resume audit for any older one) before anything downstream."""
         by_name = {v: k for k, v in self.names.items()}
         for store in (self.store_red, self.store_ref):
             for name in sorted(store.recover()):
                 i = by_name.get(name)
                 self.log("recovered", os.path.basename(store.root), name)
                 if i is not None:
+                    if i in self.processed:
+                        self.recovered.add(i)
                     self.processed.discard(i)
                     self.log("replay", self.saves[i].t_myr)
 
@@ -472,12 +523,18 @@ class Driver:
                     self._delete(j - 2)              # condition 3
             self._space(j)                           # condition 4
             h_chunk = self._write(j)
-            h_proc = self._process(j - 1) if j - 1 not in self.processed else 0.0
+            self._elapse(h_chunk)                    # charged at once: a later failure keeps it
+            try:
+                h_proc = self._process(j - 1) if j - 1 not in self.processed else 0.0
+            except Failure as e:
+                raise Failure(str(e), timeline.stall_hours(h_chunk, e.hours))
             stall = timeline.stall_hours(h_chunk, h_proc)
             if stall:
+                # Enzo waits on processing beyond the chunk: the watcher still samples
+                self._watch_span(stall)
                 self.log("enzo waited", stall)
                 self.res.stall_h += stall
-            self._elapse(timeline.step_hours(h_chunk, h_proc))
+                self._elapse(stall)
             self._verify(j)                          # condition 1
 
         def retry():
@@ -509,16 +566,59 @@ class Driver:
         self._finish()
         return self.res
 
+    def _audit(self):
+        """On resume, every processed dump's two records are checked against the state's own
+        list: present, hashed and agreeing. A lost or corrupt one is replayed from its native
+        dump before anything else, or, if that dump is gone, the run stops (Dots, b31a858
+        item 2). The list comes from the state, so records whose files both vanished are
+        found too."""
+        older = {i for i in self.recovered if not self.chain or i < self.chain[-1] - 1}
+        for i in sorted(self.processed | older):
+            name = self.names.get(i)
+            ok = i in self.processed and name is not None and self.store_red.verify(name) \
+                and self.store_ref.verify(name)
+            if ok:
+                ok = compare(self.store_red.read(name), self.store_ref.read(name),
+                             tolerances=self.cfg.tolerances).agree
+            if ok:
+                continue
+            self.processed.discard(i)
+            self.log("audit: record lost or corrupt", name)
+            if not os.path.exists(self.path(i)):
+                self._stop(TERMINAL[2])
+            for store in (self.store_red, self.store_ref):
+                for ext in (".json", ".sha256"):
+                    src = os.path.join(store.root, name + ext)
+                    if os.path.exists(src):
+                        shutil.move(src, os.path.join(store.root, "evidence", f"{name}.audit{self.attempt}{ext}"))
+            self._save_state()
+
+            def replay(i=i):
+                h = self._process(i)
+                self._watch_span(h)
+                self._elapse(h)
+            while i not in self.processed and not self._guarded(replay, lambda: None):
+                pass
+
     def _run(self):
         if self.saves[0].kind != "transition":
             raise ValueError("segment 2 starts from the transition dump")
+        if self.stopped:
+            # a terminal stop recorded by an earlier process holds: no new work
+            if self.stopped == "7 days elapsed":
+                self.out_of_time = True
+            self.log("resumed into a stop", self.stopped)
+            self._save_state()
+            raise StopRun(self.stopped)
         if self.resumed:
             # a dump written after the last verified one is unverified: kept aside, not reused
             for i in range(len(self.saves)):
                 if i not in self.chain:
                     self._keep_as_evidence(i, "unverified")
             self._recover_stores()
-        else:
+            self._audit()
+        if not self.chain:
+            # the launch gate is checked whenever nothing is verified yet, resumed or not
             ok, need = gates.launch_gate(self.saves, self.cfg.sizes, self._free_gb(),
                                          self._deletion_permitted(), self.cfg.check_times)
             self.log("launch gate", ok, need)
@@ -542,6 +642,8 @@ class Driver:
             r.status = "endpoint reached"
         elif r.failures >= 2:
             r.status = "second failure"
+        elif self.stopped == TERMINAL[2]:
+            r.status = TERMINAL[2]
         elif self.out_of_time or r.elapsed_h > self._limit_h():
             r.status = "7 days elapsed"
         elif self.paused_for_peter:

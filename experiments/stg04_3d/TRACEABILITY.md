@@ -129,6 +129,10 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Recovered commits are replayed before anything downstream; read-back mismatches and commit I/O errors are failed checks | `Driver._recover_stores`, `_process` | `test_recovered_keys_are_replayed`, `test_read_back_mismatch_is_a_failed_check`, `InterruptedCommit.*` | integrated |
 | Record names carry kind, exact time and cycle | `Driver._verify` | `test_names_carry_exact_time_and_cycle` | integrated |
 | Durable state: a fresh process resumes one verified chain, the clock and the failure count | `Driver._load_state`, `_save_state` | `Resume.test_fresh_process_resumes_one_verified_chain` | integrated |
+| A terminal stop (second failure, 7 days, a lost record whose dump is gone) is persisted and enforced before any work; one failure plus a driver death starts no chunk; the launch gate is checked whenever nothing is verified, resumed or not (Dots b31a858 item 2) | `Driver._stop`, `_load_state`, `_run` | `driver.test_round2.Stops.*` | integrated |
+| On resume every processed dump's two records are audited from the state's own list (present, hashed, agreeing); a lost or corrupt one is replayed from its native dump, or the run stops if that dump is gone | `Driver._audit`, `RecordStore.verify` | `driver.test_round2.Audit.*` | integrated |
+| A dump counts as processed only when both records hold every product the native dump calls for | `Driver._process`, `grid_products` (the real run plugs in the per-dump schema) | `driver.test_round2.Products.*` | integrated (fakes) |
+| Dump j-1's unwritten records and digests reserved while j is written; a deletion confirmed only by its full allocation, no absolute allowance | `Driver._reserved_unwritten`, `gates.deletion_confirmed` | `driver.test_round2.Space.*` | isolated and integrated |
 | Lossless record store (tuple keys, NumPy types, non-finite floats) | `driver/store.py: encode`, `decode` | `Resume.test_store_round_trip_is_lossless_for_real_records` | integrated (real reducer records) |
 | Verification: four steps; full shapes, particle types, flag values, unique IDs; unknown digest modes refused | `driver/dumps.py: verify` | `Corruption.*`, `test_wrong_shape_with_a_matching_digest_fails_step_2`, `test_unknown_digest_mode_is_refused` | isolated |
 | Deletion gate: affirmative T2 evidence (both passes and the record's SHA-256) or a valid waiver; held otherwise | `driver/gates.py: T2Evidence`, `deletion_allowed` | `Gates.test_no_t2_evidence_and_no_waiver_holds_transients`, `test_evidence_must_be_affirmative`, `test_waiver_must_name_deletion_and_v1_and_never_enables_p1` | isolated and integrated |
@@ -136,84 +140,108 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Deletion confirmed by a fresh same-volume measurement covering the allocation; one baseline per deletion, no double credit | `Driver._delete`, `deletion_confirmed` | `DeletionConfirmed.*` (held open, delayed release, competing use, I/O error) | integrated (`FakeDisk`) |
 | Launch gate wired; reservations for retained, check, record and digest products; all transients when the gate holds | `gates.launch_gate`, `reserved`, `launch_requirement` | `test_launch_gate_is_wired`, `test_launch_gate_covers_every_transient_when_the_gate_holds`, `test_reservations_include_check_dumps_records_and_digests`, `test_competing_disk_use_pauses_for_peter` | integrated |
 | Clock: segment 1, failed work, pauses and down time; remaining budget per chunk; exactly 168 h inside; stop rules in plan order; endpoint and drain reported apart | `Driver._elapse`, `_budget_h`, `_finish` | `Clock.*` | integrated |
-| Watcher sampled every 30 s during chunks and drains | `Driver._monitor`, `_watch_span` | `test_watcher_samples_every_30_s_during_chunks`, `test_watcher_stop_mid_chunk_is_a_failure` | integrated |
+| A chunk's hours charged as soon as it ends, so a processing failure after it keeps them; failed passes and retries charged once, beyond the chunk's overlap (Dots b31a858 item 6) | `Driver._step`, `_process` | `driver.test_round2.Clock.test_a_3_h_chunk_then_a_persistent_disagreement_charges_the_chunk`, `test_failed_processing_beyond_the_chunk_is_charged_once` | integrated |
+| Watcher sampled every 30 s during chunks, drains, replays and processing stalls beyond a chunk | `Driver._monitor`, `_watch_span` | `test_watcher_samples_every_30_s_during_chunks`, `test_watcher_stop_mid_chunk_is_a_failure`, `driver.test_round2.Clock.test_the_watcher_samples_through_a_processing_stall` | integrated |
 
 ## Reducer and reference pass (A4; plan §2 items 1 to 8, §5.1, §6; Dots 0054989 items 1, 2, 8)
 
 | Rule | Reducer | Reference | Test (`reducer.test_reducer` unless noted) |
 |---|---|---|---|
 | Frozen inclusive cuts: E1 n_H ≥ 10², T ≤ 500 K, x_H₂ ≥ 10⁻⁴; label T ≤ 400 K | `cores.e1_mask`, `label_mask` | `record.build` with `const.T_E1`, `T_LABEL` | `Masks.test_frozen_cuts_inclusive_in_both_paths`, `test_density_and_abundance_limits_inclusive_in_both_paths`, `test_hot_bridge_splits_e1_in_both_paths`, `test_planted_strict_inequality_is_caught` |
-| Every field of §2's list, or declared unavailable with a reason, never dropped | `pipeline.reduce`, `_host` | `record.build`, `_host`, `extra.*` | `rebuild.test_rebuild.Gate.*` on 30 dumps |
+| The fields of the record schema in `rebuild/validate.py: SCHEMA` (§2's list as implemented here), each present or declared unavailable with a reason the validator checks against the record's own condition; an explicit inventory record per dump | `pipeline.reduce`, `_host`, `_inventory` | `record.build`, `_host`, `extra.*`, `surf.*` | `rebuild.test_rebuild.Gate.*`, `rebuild.test_round2.Completeness.*` on 30 dumps |
 | DM membership; R4 inputs (densities, shape, tide); gas–DM offset; R5 declared unavailable (S4) | `_host`, `_r4_inputs` | `_host`, `_r4` | as above |
-| Fixed-radius gas and DM fluxes, support, η, residual, tangential speed; incoming T, species, momenta, energies; Φ and work | `flows.*`, `_fluxes_at`, `_incoming` | `extra.both_fluxes`, `incoming_full`, `phi_of` | `Flows.*`, `Gate.*` |
-| Moving R_200 surface from the main progenitor by DM share; shell contents stored for rebuilds | `_main_progenitor`, `_shell_arrays` | `_progenitor`, `extra.shell` | `Gate.*`, `test_rebuild.Outcomes.test_links_and_backward_differences_rebuilt_after_subsampling` |
-| Full aperture record, flux relative to the centre's velocity (S-F3), M13 energy check in the proper bulk frame with flags | `aperture.record`, `energy_check` | `extra.aperture_full`, `m13_check` | `Aperture.*`, `EnergyModel.*` |
+| One surface record at every surface (the fixed radii, R_200, the aperture and its DM-centred sensitivity): gas and DM fluxes, support, η, residual, tangential speed; incoming T, all nine species, radial and tangential momentum, kinetic, enthalpy and potential energy; enclosed gas and DM mass; raw shell contents with the shell width (Dots b31a858 item 5) | `surfaces.surface`, `shell_contents`, `enclosed` | `surf.record`, `contents`, `mass_within` | `test_surfaces.Schemas.*`, `Gate.*` |
+| Work within each fixed radius: the interior gas in both potentials, from binned profiles whose edges include the fixed radii | `surfaces.profile`, `work` | `surf.binned`, `interior_work` | `test_surfaces.InteriorWork.*` (2 units, ΔΦ = −3, work −6 in both paths and the rebuild) |
+| Moving R_200 surface from the main progenitor by DM share; work and the moving aperture's supply rebuilt from stored profiles and shell contents after subsampling | `_main_progenitor` | `_progenitor` | `test_surfaces.Rebuilt.*`, `test_rebuild.Outcomes.test_links_and_backward_differences_rebuilt_after_subsampling` |
+| Full aperture record with its DM flux and external energy, flux relative to the centre's velocity (S-F3); aperture quantities within each fixed radius; a common 20 pc aperture around each core's peak; a failed centre is unknown coverage, not a pass | `aperture.record`, `_aperture_fields`, `_aperture_external` | `extra.aperture_full`, `record._ap` | `test_surfaces.Schemas.*`, `Aperture.*` |
+| M13's closure (e0f3414 §2.3): primary kinetic residual K − (bulk + spin + K_res), thermal at the mass-weighted T, peak T and the closing σ² as sensitivities, flags | `aperture.energy_check` | `extra.m13_check` | `test_surfaces.Closure.*`, `EnergyModel.*` |
 | Whole centred shell surface term in the frame of the R_200 mass | `binding.surface_term` | `extra.whole_shell_surface` | `SurfaceTerm.*` |
 | Periodic geometry: centres, radii, shells, tracer assignment, mask connectivity | `pipeline.minimum_image`, `around`, `cores.label_components` | `extra.nearest`, `image_around`, `regions.flood` | `Periodic.test_halo_through_the_corner` |
-| Core energies, external term, E2 flag, tracer mask states and masses | `cores.core_state`, `_external` | `extra.core_full`, `external_term` | `Gate.*` |
+| Core energies, external term, E2 flag; tracer mask states, masses, positions and cell state; masks from the uniform grid only, every other quantity over all cells, fine AMR cells included | `cores.core_state`, `_external` | `extra.core_full`, `external_term` | `Gate.*`, `test_surfaces.Schemas.*` |
 | Earlier rows (FoF, R_200, self-energies, trees, links, clumps) | unchanged | unchanged | `Halos.*`, `SelfEnergy.*`, `Links.*`, `Clumps.*`, `BothPaths.*`, `Independence.*` |
 
 ## Rebuild and the full-cadence gate (A5; plan §2, §4, §5.1, §6; Dots 0054989 items 2, 4, 6)
 
 | Rule | Function | Test | Kind |
 |---|---|---|---|
-| Each side validated alone: schedule against the expected grid, keys, required fields, reasons; units for every tracer at decisions | `rebuild/validate.py: validate` | `test_rebuild.Gate.test_empty_runs_and_a_wrong_grid_fail`, `test_a_common_omission_is_caught_by_validation`, `test_a_missed_dump_is_a_gap_for_every_claim` | integrated (30 dumps) |
+| Each side validated alone against expectations read from the native dumps: schedule with decision and horizon dumps, each dump's inventory (tracers, species, cell and particle counts, zero populations explicit), a tracer record for every expected tracer, units at decisions, the P2 row; each declared reason justified per field by the record's condition (Dots b31a858 item 1) | `rebuild/validate.py: expectations`, `validate`, `_justified` | `test_rebuild.Gate.*`, `test_round2.Completeness.*` | integrated (30 dumps) |
 | IDs, memberships, counts and flags exact; frozen tolerances in both comparisons | `common/compare.py: _close`, `full_cadence_check` | `test_ids_compare_exactly`, `test_frozen_tolerances_reach_both_comparisons` | integrated |
-| Separate P1, P1b, replay and P2 results; a P2 or P1b gap leaves P1 standing | `validate.Gate`, `charge` | `test_both_complete_paths_pass_p1_and_replay_and_defer_p1b_and_p2`, `test_a_replay_only_drift_leaves_p1_standing`, `test_one_sided_errors_in_each_direction` | integrated |
-| Links, lineages and descendants by DM share, not by key | `rebuild/tracks.py` | `test_rebuild.Outcomes.test_a_changed_smallest_id_keeps_the_lineage` | integrated |
+| Separate P1, P1b, replay and P2 results; a P2 or P1b gap leaves P1 standing; a key on one side only is charged to its kind's claim (a P2 row to P2); "replay" is the completeness of V1's inputs, the V1 pass itself later | `validate.Gate`, `charge` | `test_both_complete_paths_pass_p1_and_replay_and_defer_p1b_and_p2`, `test_a_replay_only_drift_leaves_p1_standing`, `test_one_sided_errors_in_each_direction`, `test_round2.Completeness.test_a_p2_row_missing_on_one_side_is_charged_to_p2_only` | integrated |
+| The gate needs the mass floor and compares the complete rebuild: outcomes, features, eligibility, decision-lineage and every host track's brackets with E2 loss brackets, core tracks, backward differences and the ledger for each endpoint | `rebuild.rebuild`, `core_tracks`, `full_cadence_check` | `test_round2.Completeness.test_the_gate_needs_the_complete_rebuild_and_ledger`, `test_a_ledger_difference_fails_p1` | integrated |
+| Links, lineages and descendants by DM share, not by key; complete follow-up needs a strict majority and stops at a missed dump, a failed centre or the floor; ancestry keeps every progenitor's share (Dots b31a858 item 3) | `rebuild/tracks.py: Tracks.forward`, `ancestors` | `test_rebuild.Outcomes.test_a_changed_smallest_id_keeps_the_lineage`, `test_round2.Links.*` | isolated and integrated |
 | Outcomes with explicit decision and horizon; zero-tracer units; measured recovery; first-crossing floor; empty cores in descendants; lost units | `rebuild.outcomes` | `Outcomes.test_explicit_horizons`, `test_units_with_no_assigned_tracers_are_included`, `test_measured_recovery_0_4_makes_the_majority_core_unknown`, `test_first_crossing_floor_history`, `test_an_empty_core_in_the_descendant_makes_the_unit_unknown`, `test_a_lost_unit_is_unknown` | integrated |
-| H, DM growth, pre-crossing net and gross flux windows and P1b from the permitted prefix; differences rebuilt after subsampling | `rebuild.features`, `backward_differences` | `test_features_use_the_permitted_prefix_only`, `test_pre_crossing_flux_window`, `test_links_and_backward_differences_rebuilt_after_subsampling` | integrated |
+| H, DM growth from the reducer history's DM mass (never an earlier kept dump), valid pre-crossing samples counted apart with exclusions reported, finite inputs required, P1b from the permitted prefix; S-O2 over every ancestor; differences rebuilt after subsampling | `rebuild.features`, `eligibility`, `_ancestry_cooled`, `backward_differences` | `test_features_use_the_permitted_prefix_only`, `test_pre_crossing_flux_window`, `test_links_and_backward_differences_rebuilt_after_subsampling`, `test_round2.Links.*` | integrated |
 | Brackets with E2 onset and loss, floor and centre censoring, gaps and reasons | `rebuild.brackets`, `endpoint_state` | `test_rebuild.*`, `test_history.Losses.*` | integrated |
-| Cohort ledger from records: independent merger-order assignments, one event per shared descendant on its main, used-up and unknown descendants, uncertain success times, loss reasons | `rebuild.ledger`, `statuses`; `history.ledger`, `merger_fates`, `after_uncertain_success` | `rebuild.test_history.Merging.*`, `Losses.*`; `test_reducer.Ledger.*` | isolated and integrated |
+| Cohort ledger from records on synthetic histories: A is at risk and at or above the floor (below-floor history counts); an interval across a missed dump loses A; independent merger-order assignments; one event per shared descendant on its main; uncertain success times carried through their assignments; confirmed events exclude unresolved ones; floored entrants add no event; each observed site counted once (Dots b31a858 item 4) | `rebuild.ledger`, `statuses`; `history.ledger`, `merger_fates`, `after_uncertain_success` | `rebuild.test_history.*`, `test_round2.Hazard.*`; `test_reducer.Ledger.*` | isolated and integrated (synthetic histories; the 30-dump fixture's hosts are first seen above the floor, so its A is empty) |
 | V1: unknown coverage is not a spurious prediction; the decision must be a sampled boundary | `analysis/replay.py` | `test_history.V1.*`, `test_p2_replay.Replay.*` | isolated |
 | P2: S4's detectors (SciPy; skipped), Jeans control, union by candidate identity whatever the scores | `analysis/p2.py` | `test_p2_replay.Jeans.*` | isolated |
-| P1's universe from the prefix only; each arm's top K sealed before outcomes; outcomes open only on a verified seal | `rebuild/prefix.py` | `rebuild.test_prefix.Sealed.*` | integrated (30 dumps) |
+| P1's universe from the prefix only; each arm's top K sealed before outcomes; HFB disabled without R5; outcomes open only on a verified seal whose recomputed features and roster match | `rebuild/prefix.py` | `rebuild.test_prefix.Sealed.*`, `test_round2.Links.test_a_missing_r5_disables_hfb`, `test_opening_outcomes_rechecks_the_sealed_features_and_roster` | integrated (30 dumps) |
 
 ## Forecast, choice, parameter files, inputs, T1 judges (A6; Dots 0054989 items 7, 9, 10)
 
 | Rule | Function | Test | Kind |
 |---|---|---|---|
 | One timeline: concurrent passes (the slower one), each chunk against the dump before it, one drain | `common/timeline.py` | `test_forecast.Timeline.*` (Dots' worked case; driver and forecast agree on the same run) | integrated |
-| Forecast terms: segment 1, hydro and sync from z = 30 under every combination, per-kind I/O and verification, chunk overheads, per-chunk stall, direct and tree self-energies, T1's patch ratio reported; non-finite or missing inputs refused | `forecast/forecast.py` | `Terms.*` | isolated |
+| Forecast terms: segment 1, hydro and sync from z = 30 under every combination with each option's own zone updates to its endpoint, per-kind I/O and verification, chunk overheads, per-chunk stall, direct and tree self-energies at the paths' shared tree limit, T1's patch ratio reported; selection needs the measured host cost and memory inputs; non-finite, missing or negative inputs and budgets refused (Dots b31a858 item 6) | `forecast/forecast.py`, `ready_for_selection`; `params.generator.chunks` | `Terms.*`, `test_the_zone_updates_are_the_options_own`, `test_selection_needs_measured_host_inputs_and_the_shared_tree_limit` | isolated |
 | Memory with both passes' peaks | `forecast.memory` | `test_memory_counts_both_passes_peaks` | isolated |
 | Choice: the chosen candidate's own z = 16 support; candidates with missing or non-finite budgets dropped; inclusive limits | `forecast/choice.py: choose` | `Choice.*` | isolated |
 | Parameter files: refinement exponent, periodic boundaries, T3's 2 h cap, decreasing budgets or the driver's placeholder, T2b's conditional restart and nested 0.275 Myr window or skip, T1 problems, IC settings; names to confirm in phase B | `params/generator.py` | `params.test_params.*` | isolated |
-| IC density modes, and gas and DM velocity modes each against its own transfer, with the boost | `inputs/icmodes.py` | `test_inputs.ICModes.*`, `VelocityModes.*` | isolated |
-| Floor-patch test 9 counts only the floored material; acceptance needs eight explicit booleans | `t1/judge.py` | `t1.test_judge.Floor.*` | isolated |
+| IC density modes, and gas and DM velocity modes each against its own transfer, with the boost; power in a mode expected to be zero fails (Dots b31a858 item 7) | `inputs/icmodes.py` | `test_inputs.ICModes.*`, `VelocityModes.*`, `test_power_in_a_forbidden_mode_fails` | isolated |
+| Floor-patch test 9 counts only the floored material, and only once the pulse colour's total is recovered; acceptance needs eight explicit booleans | `t1/judge.py: colour_recovered`, `missed_affected_mass` | `t1.test_judge.Floor.*` | isolated |
 
-## Definitions chosen where the plan is silent (for review)
+## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
-1. The binding proxy's crossing is proxy ≤ threshold (provisionally 1.0, frozen from T2); a unit
-   already crossed at first detection is left-censored.
-2. A host first detected at or above the mass floor has unknown ancestry and is never in A.
-3. R4 inputs: mean DM and gas density within R_200; DM shape b/a and c/a from the mass tensor;
-   the tide is the largest eigenvalue of the tidal tensor from the mass between R_200 and 3 R_200.
+1. The binding proxy's crossing is downward, proxy ≤ threshold (provisionally 1.0, frozen from
+   T2); a unit already crossed at its first sample is left-censored, so an eligible unit's first
+   value is above the threshold. §5.1's line 591 ("below threshold at its first detection") reads
+   against line 599's upward reversal; this convention is the clarification, to be recorded in
+   the plan's record before scoring. *Accepted, provisional.*
+2. A host first detected at or above the mass floor has unknown ancestry and is never in A; a host
+   first seen below the floor is tracked, at risk, and enters A only at or above the floor
+   (equality included); a later drop below the floor is a loss. *Revised.*
+3. R4 inputs, labelled as the specified halo summaries: mean DM and gas density within R_200; DM
+   shape b/a and c/a from the mass tensor; the tide as the largest eigenvalue of the tidal tensor
+   from the mass between R_200 and 3 R_200. *Accepted.*
 4. The gas–DM offset is the distance from the DM centre to the gas centre of mass within R_200.
-5. The work term at a fixed radius is the gas mass in that shell times the change of Φ there since
-   the main progenitor's previous sample, per Myr.
+   *Accepted.*
+5. The work within a fixed radius R is the sum over the gas inside R of m [Φ_now(r) − Φ_prev(r)]
+   per Myr, both potentials the isolated spherical ones of the stored profiles (plan §6.6 item 2).
+   The rebuild evaluates the same sum on the binned profile, whose edges include the fixed radii.
+   *Revised.*
 6. The aperture flux uses a shell of 5 pc about r_a, relative to the centre's backward-difference
-   velocity (S-F3).
-7. M13's thermal model uses the aperture's central temperature, since a mass-weighted mean
-   matches the measured thermal energy by construction.
-8. The pre-crossing mean is a trapezoid over the samples present, strictly before the crossing.
-9. The launch gate reserves every retained product for the whole run plus two transient dumps at
-   once, or every transient dump when the deletion gate cannot release them.
-10. A deletion is confirmed with 1 MB allowed for the driver's own logs; one baseline per deletion.
-11. A driver process that dies mid-step counts as a failure on resume, since Enzo dies with it.
+   velocity (S-F3); the shell width and contents are stored. T2 checks the 5 pc shell's resolution
+   and motion frame. *Accepted with that check.*
+7. M13's primary closure (e0f3414 lines 184–188) uses the mass-weighted temperature and subtracts
+   K_res with the bulk and spin terms; the peak temperature and the closing σ² are sensitivities.
+   *Revised.*
+8. The pre-crossing mean is a trapezoid over the valid samples present, strictly before the first
+   crossing; gaps stay explicit and a later reversal never reopens the window. *Accepted.*
+9. The launch gate reserves every retained product for the whole run plus the two-transient peak
+   when the deletion gate releases transients, or every transient otherwise. *Accepted.*
+10. A deletion is confirmed only when free space rises by the files' full allocation, measured
+    afresh against one stored baseline per deletion; no absolute allowance. *Revised.*
+11. A driver process that dies mid-step counts once as a failure on resume; the stop it causes, or
+    any terminal stop, is recorded and enforced before any work. *Accepted with that fix.*
 12. Periodic ties at exactly half a box go to −box/2 in both paths; mask connectivity wraps when
-    the grid is the whole box.
-13. Records keep each R_200 shell's v_r and mass per element so the R_200 flux can be recomputed
-    after subsampling; T2 measures the size this adds.
-14. Fields that do not apply (a first detection, no R_200, an empty aperture, no backward centre
-    velocity) are declared with those reasons and not charged to any claim; every other declared
-    reason is a gap.
+    the grid is the whole box. *Accepted.*
+13. Records keep each surface's raw shell contents and width, and each host's binned profile, so
+    fluxes, work and the moving aperture's supply can be rebuilt after subsampling; T2 measures
+    the size this adds. *Accepted.*
+14. A declared reason is accepted only for the fields it can apply to and only where the record
+    shows its condition: no R_200 (R_200 not finite), a first detection (backward differences with
+    no previous host holding more than half the particles), an empty aperture (its cell count is
+    zero), no backward centre velocity (no previous converged centre); a failed aperture centre is
+    unknown coverage, recorded apart. Every other reason, and SciPy's deferrals, are gaps charged
+    to their claims. *Revised.*
 
 ## Kinds of test
 
 **Isolated** tests check one function against a hand answer. **Integrated** tests run the code
 paths together on fakes or synthetic fixtures: the driver on fake Enzo, passes and disk; both
-record paths on the 30-dump fixture into the gate and the rebuild. Nothing here is tested on a
-real Enzo dump: that is **deferred** to the phases below.
+record paths on the 30-dump fixture into the gate and the rebuild. Coverage is what the tests
+show, not more: the record schema is the one implemented here, recovery and the ledger are
+exercised on synthetic records and histories, and nothing is tested on a real Enzo dump: that is
+**deferred** to the phases below.
 
 ## Later phases and stand-ins
 

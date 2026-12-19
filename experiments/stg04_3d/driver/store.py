@@ -110,6 +110,14 @@ class RecordStore:
         tmp, fin, sha = self._paths(name)
         return os.path.exists(fin) and os.path.exists(sha)
 
+    def verify(self, name):
+        """The record and its hash are both present and agree."""
+        _, fin, sha = self._paths(name)
+        if not (os.path.exists(fin) and os.path.exists(sha)):
+            return False
+        with open(fin) as f, open(sha) as g:
+            return hashlib.sha256(f.read().encode()).hexdigest() == g.read().strip()
+
     def read(self, name):
         _, fin, _ = self._paths(name)
         with open(fin) as f:

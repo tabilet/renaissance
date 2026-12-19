@@ -130,7 +130,9 @@ def p1_scorable(evidence):
     return isinstance(evidence, T2Evidence) and evidence.complete
 
 
-def deletion_confirmed(path_exists, free_before_gb, free_after_gb, allocated_gb, tol_gb=1e-3):
-    """Plan section 2: the files are gone and free space on the same volume has risen by at
-    least their allocation, measured afresh."""
-    return (not path_exists) and (free_after_gb - free_before_gb >= allocated_gb - tol_gb)
+def deletion_confirmed(path_exists, free_before_gb, free_after_gb, allocated_gb, rel=1e-9):
+    """Plan section 2: the files are gone and free space on the same volume has risen by their
+    full allocation, measured afresh (Dots, b31a858 item 2: no absolute allowance, so a small
+    allocation cannot be confirmed with nothing released). rel absorbs float rounding only."""
+    freed = free_after_gb - free_before_gb
+    return (not path_exists) and allocated_gb > 0 and freed >= allocated_gb * (1 - rel)

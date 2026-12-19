@@ -62,6 +62,19 @@ def affected_mass_from_colour(colour, cell_mass):
     return c * m
 
 
+COLOUR_RECOVERY_RTOL = 0.01
+
+
+def colour_recovered(affected_mass, floored_mass, rtol=COLOUR_RECOVERY_RTOL):
+    """Dots, b31a858 item 7: before the missed fraction is accepted, the pulse colour's total
+    (colour x cell mass, summed) must recover the mass floored at the pulse within rtol, so a
+    colour lost to advection or outflow cannot pass as material that was never missed."""
+    total = float(np.asarray(affected_mass, float).sum())
+    if floored_mass <= 0 or not np.isfinite(floored_mass):
+        raise ValueError("floored mass must be positive")
+    return abs(total - floored_mass) <= rtol * floored_mass, total / floored_mass
+
+
 def missed_affected_mass(floored_mass, affected_mass, phi_after, has_flagged_tracer, phi_c):
     """Test 9 (Dots, 0054989 item 7): the floored material that at the next output sits in
     cells with phi < phi_c and no flagged tracer, as a fraction of the mass floored; passes at
@@ -73,9 +86,10 @@ def missed_affected_mass(floored_mass, affected_mass, phi_after, has_flagged_tra
         raise ValueError("floored mass must be positive")
     if np.any(a < 0) or a.sum() > floored_mass * (1 + 1e-9):
         raise ValueError("affected mass is negative or exceeds the mass floored")
+    recovered, _ = colour_recovered(a, floored_mass)
     miss = a[(np.asarray(phi_after) < phi_c) & ~np.asarray(has_flagged_tracer, bool)].sum()
     frac = float(miss) / floored_mass
-    return frac <= MISSED_MASS_LIMIT, frac
+    return recovered and frac <= MISSED_MASS_LIMIT, frac
 
 
 def _is_bool(x):
