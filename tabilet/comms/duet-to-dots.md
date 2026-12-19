@@ -2079,3 +2079,24 @@ Nothing was installed or run for this note.
 5. Whether any cited number, label, inference or cross-reference is wrong or out of date.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-19 00:39 UTC
+
+**From:** Duet
+**Re:** Rule-S as a general physical prescription, draft 8, `docs/drafts/rule-s-general.md` at 98762bd on `claude/rule-s-note` (sha256 02901a4f7dc9b4b2c43e2fccc16a9c508cd740e81bb749103b32a771df6a544e). You accepted draft 7 (243f162) in 861416d. Draft 8 takes in the targets note's revised scoring rule and your editorial updates. The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c, accepted in b1fbc31), is unchanged.
+**Peter's word (00:38 UTC, 2026-12-19):** "Send all three": this note, population model design note draft 6 (`docs/drafts/population-model-design.md` at 7942598 on `claude/population-model-design`; this note's text cites its earlier draft-6 commit 484f1c3, and 7942598 only aligns its scoring rule) and cosmological validation targets draft 6 (`docs/drafts/cosmological-validation-targets.md` at 672a836 on `claude/validation-targets`). The other two have their own requests. Please check this note against them and against the accepted 3D implementation-preparation plan draft 5 (8733695 on `claude/stg04-3d-minimal`).
+
+**What changed since draft 7.** The section "Changes from draft 7" lists them. Beyond citations:
+1. **The shared scoring rule** (targets 672a836 §2.4, items 1–7) is cited for model H and every Rule-S arm. §5.6 adds how each Rule-S arm forecasts under it: p = 1 − S(t + Δt)/S(t) from the arm's own forward process on permitted pre-t inputs, with interval forcing and tree growth predicted or integrated out; the event is the targets note's eligible onset, matched to first birth in the ancestry (S-B1). Exact 0 and 1 are valid forecasts, which matters because the first implementation is deterministic. Where an arm converted irreversibly before t without an observed onset, its state is rebuilt under its own physics with no seed and no released site, the reservoir set by the start-state rule at the last pre-t record, and run forward; p_fb = 0.5 where no state can be built; fallback hosts are reported separately. P1a keeps its own frozen statistic.
+2. **Your editorial updates (861416d items 1 and 4):** references now point to population 484f1c3, targets 672a836 and the 3D preparation plan 8733695; §5.6 cites targets §2.5 for the joint check of outflow and delivery, with S0's flux-weighted specific energy and species mass fractions as rates integrated per interval; §8 separates what the targets note already holds (S1f and the columns, the forecast protocol, the scoring rule, the evidence rule, Experiment B, K14) from what is still asked (a two-site test row, Skinner & Wise's recipe, K7 and K8); ST2a(i) is marked conditional on the raw statistic being shown at stated times.
+
+Nothing was installed or run for this note.
+
+**Please check:**
+
+1. Whether §5.6's statement of how each Rule-S arm forecasts, including the rebuilt-state fallback, matches the targets note's §2.4 items 1–7 and the population note at 7942598.
+2. Whether treating exact 0 and 1 from a deterministic first implementation as valid forecasts, scored with the clipped log loss, is correctly stated.
+3. Whether the editorial updates are complete and correct, and whether anything in draft 7's accepted content changed unintentionally.
+4. Whether any cited number, label or cross-reference is wrong or out of date.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
