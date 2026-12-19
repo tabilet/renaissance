@@ -15,6 +15,15 @@ step 4). Each problem type, and every key's name, is from the pinned source (enz
   AdiabaticExpansionInitialVelocity along x, km/s): the streaming decay test.
 - Cosmology simulation, ProblemType 30, with MUSIC's 64^3 ICs: IC check (c).
 
+Dots 739e160 items 4 and 5: the conservation problems (tests 4 to 6) use deliberately unequal
+grid dimensions, 32 x 24 x 16 cubic cells on a 1 x 0.75 x 0.5 domain, so a permuted sweep index
+cannot pass; the inner stream then meets the periodic seam at y = 0.75 = 0, a second sharp
+interface, which the conservation tests only need to be well defined. Floor test 1 and the
+traced pulse run on the diagnostic build with its floor event log (T1FloorEventLog), counted
+only after the equivalence checks pass: on the collapse test and on the evolved Kelvin-Helmholtz
+setup of tests 4 to 7 (`diag_equivalence_kh`). `two_rank_clamp` plants a clamping case at a
+static coarse-fine boundary that the two-rank root tiling splits, on 1 and 2 ranks.
+
 Builds: "patched" and "unpatched" are the run builds; "diag" is the patched build with
 stg04-t1-diagnostics.diff on top (the phi and colour start boxes, the floor pulse window and the
 clipping counters), used for tests 4 to 9 only after `diag_equivalence` shows it matches the
@@ -72,6 +81,10 @@ def _collapse(floor, tracer_box=((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)), stop_cycle=6
          "StopTime": "1000", "StopCycle": str(stop_cycle), "StopCPUTime": str(cpu_s),
          "CycleSkipDataDump": str(dump_cycles)}
     return p
+
+
+UNEQUAL = {"TopGridDimensions": "32 24 16", "DomainLeftEdge": "0 0 0",
+           "DomainRightEdge": "1 0.75 0.5", "TracerParticleCreationRightEdge": "1 0.75 0.5"}
 
 
 def _kh(shear=True, max_level=2, stop_time="3.0", dump_dt="0.25", refine="9"):
@@ -169,10 +182,12 @@ def _cosmology_64(gas_state):
 # name -> (plan test, build(s), ranks, stage). Stage A runs first and freezes phi_c (test 4);
 # stage B (the pulse tests) needs that phi_c and the pulse window measured in stage A.
 REGISTRY = {
-    "floor_acts":        ("floor test 1", ("patched",), 8, "A"),
+    "floor_acts":        ("floor test 1", ("diag",), 8, "A"),
     "no_floor_control":  ("floor test 2", ("patched",), 8, "A"),
     "unchanged_hydro":   ("floor test 3", ("patched", "unpatched"), 8, "A"),
     "diag_equivalence":  ("diagnostic build check", ("patched", "diag"), 8, "A"),
+    "diag_equivalence_kh": ("diagnostic build check", ("patched", "diag"), 8, "A"),
+    "two_rank_clamp":    ("clipping counters, two ranks", ("diag",), (1, 2), "A"),
     "mixing_leakage":    ("floor test 4", ("diag",), 8, "A"),
     "refine_derefine":   ("floor test 5", ("diag",), 8, "A"),
     "mpi_1_and_8":       ("floor test 6", ("diag",), (1, 8), "A"),
@@ -186,7 +201,20 @@ REGISTRY = {
     "streaming_decay":   ("streaming decay", ("patched",), 1, "A"),
 }
 
-assert set(REGISTRY) == set(g.T1_PROBLEMS) | {"diag_equivalence"}
+assert set(REGISTRY) == set(g.T1_PROBLEMS) | {"diag_equivalence", "diag_equivalence_kh",
+                                              "two_rank_clamp"}
+EVENT_LOG = {"T1FloorEventLog": "1"}
+TWO_RANK_CLAMP = {"StaticHierarchy": "1", "MaximumRefinementLevel": "1",
+                  "StaticRefineRegionLevel[0]": "0",
+                  "StaticRefineRegionLeftEdge[0]": "0.25 0.25 0.125",
+                  "StaticRefineRegionRightEdge[0]": "0.75 0.5 0.375",
+                  "LoadBalancing": "1",
+                  # a one-coarse-cell slab of phi = 1 just upstream of the subgrid, moved across
+                  # its faces by the bulk flow, so flux correction meets a sharp step
+                  "T1FloorColourRegionOn": "1",
+                  "T1FloorColourRegionLeft": "0.1875 0 0",
+                  "T1FloorColourRegionRight": "0.21875 0.75 0.5",
+                  "T1FloorColourRegionFlagTracers": "1"}
 
 
 def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=None):
@@ -203,19 +231,31 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
     p = dict(COMMON)
     if problem in ("floor_acts", "unchanged_hydro", "diag_equivalence"):
         p.update(_collapse(floor=True))
+        if problem == "floor_acts":
+            p.update(EVENT_LOG)
+    elif problem == "diag_equivalence_kh":
+        p.update(_kh(shear=True, refine="9"))
+        p.update(UNEQUAL)
+    elif problem == "two_rank_clamp":
+        p.update(_kh(shear=False, max_level=0, stop_time="0.5", dump_dt="0.125"))
+        p.update(UNEQUAL)
+        p.update(TWO_RANK_CLAMP)
     elif problem == "no_floor_control":
         p.update(_collapse(floor=False))
     elif problem in ("mixing_leakage",):
         p.update(_kh(shear=True, refine="9"))
+        p.update(UNEQUAL)
         p.update(INNER_STREAM if build == "diag" else {})
     elif problem in ("refine_derefine", "mpi_1_and_8", "restart"):
         p.update(_kh(shear=True, refine="1", stop_time="2.0"))
         p["KHBulkVelocity"] = "0.5"
+        p.update(UNEQUAL)
         p.update(INNER_STREAM if build == "diag" else {})
     elif problem in ("pulse_traced", "pulse_untraced"):
         box = ((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)) if problem == "pulse_traced" else \
             ((0.0, 0.0, 0.0), (0.25, 1.0, 1.0))
         p.update(_collapse(floor=True, tracer_box=box))
+        p.update(EVENT_LOG)
         t0, t1 = pulse
         if not (float(t1) > float(t0)):
             raise ValueError("the pulse window must have positive length")
@@ -230,7 +270,7 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
     elif problem == "tracer_restart":
         p.update(_pancake(final_z="3"))
     elif problem == "periodic_flow":
-        p.update(_kh(shear=False, max_level=0, stop_time="1.5", dump_dt="0.5"))
+        p.update(_kh(shear=False, max_level=0, stop_time="1.5", dump_dt="0.25"))
     elif problem == "streaming_decay":
         p.update(_streaming())
     elif problem == "ic_64":

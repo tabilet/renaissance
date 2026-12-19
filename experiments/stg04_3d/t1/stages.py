@@ -144,25 +144,42 @@ def write_check_test(param_path, scratch, schema_kw=None):
             "flipped_problems": problems[:5]}
 
 
-def judge_stage_a():
+def finest_dx(max_level, root_cells=16, refine_by=2):
+    return 1.0 / root_cells / refine_by ** max_level
+
+
+def judge_stage_a(runs=()):
+    """Every judge of stage A. `runs` are the run records, so a comparison counts only runs
+    that finished (exit 0)."""
+    done = {(r["problem"], r["build"], r["ranks"], r["tag"]): r.get("run", {}).get("returncode") == 0
+            for r in runs}
+    ok = lambda *k: done.get(k, not runs)
     R = {}
-    d = dumps_of("floor_acts", "patched", 8)
-    R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE)
-    if R["floor_acts"]["dumps"]:
-        t_first = R["floor_acts"]["first_time"]
-        before = [x for x in d if x["time"] < t_first]
-        R["floor_acts_dump_before"] = ({"cycle": before[-1]["cycle"], "time": before[-1]["time"]}
-                                       if before else None)
-    paths = collect.dump_paths(runmod.run_dir("floor_acts", "patched", 8))
+    d = dumps_of("floor_acts", "diag", 8, diag=True)
+    events = evaluate.read_floor_events(runmod.run_dir("floor_acts", "diag", 8))
+    R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE, events=events,
+                                          finest_dx=finest_dx(COLLAPSE["max_level"]))
+    names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
+    R["diag_equivalence"] = evaluate.compare_fields(
+        dumps_of("diag_equivalence", "patched", 8), dumps_of("diag_equivalence", "diag", 8, diag=True),
+        names + ("Floor_Colour",), tracers=True,
+        ok_a=ok("diag_equivalence", "patched", 8, ""), ok_b=ok("diag_equivalence", "diag", 8, ""))
+    R["diag_equivalence_kh"] = evaluate.compare_fields(
+        dumps_of("diag_equivalence_kh", "patched", 8),
+        dumps_of("diag_equivalence_kh", "diag", 8, diag=True), names, tracers=True,
+        ok_a=ok("diag_equivalence_kh", "patched", 8, ""), ok_b=ok("diag_equivalence_kh", "diag", 8, ""))
+    R["diag_counts"] = bool(R["diag_equivalence"]["verdict"] and R["diag_equivalence_kh"]["verdict"])
+    paths = collect.dump_paths(runmod.run_dir("unchanged_hydro", "patched", 8))
     R["write_check"] = (write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check"))
                         if paths else {"verdict": False, "why": "no dump"})
     R["no_floor_control"] = evaluate.no_floor_control(dumps_of("no_floor_control", "patched", 8))
-    names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
-    R["unchanged_hydro"] = evaluate.compare_fields(dumps_of("unchanged_hydro", "patched", 8),
-                                                   dumps_of("unchanged_hydro", "unpatched", 8), names)
-    R["diag_equivalence"] = evaluate.compare_fields(
-        dumps_of("diag_equivalence", "patched", 8), dumps_of("diag_equivalence", "diag", 8, diag=True),
-        names + ("Floor_Colour",), tracers=True)
+    R["unchanged_hydro"] = evaluate.compare_fields(
+        dumps_of("unchanged_hydro", "patched", 8), dumps_of("unchanged_hydro", "unpatched", 8), names,
+        ok_a=ok("unchanged_hydro", "patched", 8, ""), ok_b=ok("unchanged_hydro", "unpatched", 8, ""))
+    c1 = dumps_of("two_rank_clamp", "diag", 1, diag=True)
+    c2 = dumps_of("two_rank_clamp", "diag", 2, diag=True)
+    R["two_rank_clamp"] = evaluate.clamp_counters(c1, c2, ok("two_rank_clamp", "diag", 1, ""),
+                                                  ok("two_rank_clamp", "diag", 2, ""))
     m = dumps_of("mixing_leakage", "diag", 8, diag=True)
     R["mixing_leakage"] = {"conservation": evaluate.conservation(m), "leakage": evaluate.leakage(m),
                            "sticky": evaluate.sticky(m)}
@@ -170,7 +187,9 @@ def judge_stage_a():
     R["refine_derefine"] = {"conservation": evaluate.conservation(rd), "sticky": evaluate.sticky(rd),
                             "derefined": evaluate.derefined(rd)}
     m1, m8 = dumps_of("mpi_1_and_8", "diag", 1, diag=True), dumps_of("mpi_1_and_8", "diag", 8, diag=True)
-    R["mpi_1_and_8"] = {"identical": evaluate.mpi_ranks(m1, m8), "conservation_8": evaluate.conservation(m8)}
+    R["mpi_1_and_8"] = {"identical": evaluate.mpi_ranks(m1, m8, ok("mpi_1_and_8", "diag", 1, ""),
+                                                        ok("mpi_1_and_8", "diag", 8, "")),
+                        "conservation_8": evaluate.conservation(m8)}
     R["restart"] = evaluate.restarted(dumps_of("restart", "diag", 8, diag=True)[-1],
                                       dumps_of("restart", "diag", 8, "-resumed", diag=True)[-1])
     pc = dumps_of("pancake", "patched", 8)
@@ -186,11 +205,16 @@ def judge_stage_a():
 
 
 def tests_1_to_8(a, b):
-    v = [a["floor_acts"]["verdict"], a["no_floor_control"]["verdict"], a["unchanged_hydro"]["verdict"],
+    """Tests 1 and 4 to 8 rest on the diagnostic build, so each counts only when both
+    equivalence checks passed (`diag_counts`)."""
+    diag = bool(a.get("diag_counts"))
+    v = [a["floor_acts"]["verdict"] and diag, a["no_floor_control"]["verdict"],
+         a["unchanged_hydro"]["verdict"],
          a["mixing_leakage"]["conservation"]["verdict"],
          a["refine_derefine"]["conservation"]["verdict"] and a["refine_derefine"]["sticky"]["verdict"]
          and a["refine_derefine"]["derefined"]["verdict"],
          a["mpi_1_and_8"]["identical"]["verdict"], a["restart"]["verdict"], b["pulse_traced"]["verdict"]]
+    v = v[:3] + [x and diag for x in v[3:]]
     return [bool(x) if x is not None else False for x in v]
 
 
@@ -199,8 +223,9 @@ def run_stage(stage, args, execute, out):
     if stage == "B":
         with open(f"{out}/record-stageA.json") as f:
             a = json.load(f)
-        if not a["judged"]["diag_equivalence"]["verdict"]:
-            raise SystemExit("the diagnostic build did not match the patched build; stage B stops")
+        if not a["judged"].get("diag_counts"):
+            raise SystemExit("the diagnostic build did not match the patched build on both "
+                             "equivalence checks; stage B stops")
         args.pulse = runmod.pulse_window(a["judged"])
         rec["pulse"] = args.pulse
         rec["phi_c"] = args.phi_c
@@ -209,12 +234,13 @@ def run_stage(stage, args, execute, out):
             pulse=getattr(args, "pulse", None)):
         rec["runs"].append(run_one(name, build, ranks, tag, params, restart, args, out))
     if stage == "A":
-        rec["judged"] = judge_stage_a()
+        rec["judged"] = judge_stage_a(rec["runs"])
     else:
         tr = dumps_of("pulse_traced", "diag", 8, diag=True)
         un = dumps_of("pulse_untraced", "diag", 8, diag=True)
         t_end = args.pulse[1]
-        b = {"pulse_traced": evaluate.pulse_traced(tr, t_end),
+        ev = evaluate.read_floor_events(runmod.run_dir("pulse_traced", "diag", 8))
+        b = {"pulse_traced": evaluate.pulse_traced(tr, t_end, events=ev, t_start=args.pulse[0]),
              "pulse_untraced": evaluate.pulse_untraced(un, t_end, args.phi_c),
              "leakage_beside": evaluate.leakage(un)}
         rec["judged"] = b

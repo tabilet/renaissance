@@ -5,10 +5,18 @@ compared, and why. `t1/judge.py` decides; this module only gathers its inputs, s
 never computed twice in two ways.
 
 Choices made here, for Dots' review with the T1 run sheet:
-- Floor test 1 counts a cell as raised only where the floor pressure exceeds twice the gas's own
-  pressure in the dump, because the dump is written after the step whose floor set phi; a cell
-  that just crossed the floor would otherwise be judged before the floor could act. The own
-  pressure leaves out the H2 gamma correction (source notes §3 item 1).
+- Floor test 1 and the traced pulse (test 8) are judged from the diagnostic build's floor event
+  log (Dots 739e160 item 4): FloorHistoryMark appends, each time the floor acts, the grid's time
+  and cell width, the cells it acted on, phi / rho after marking, and every tracer in a cell it
+  acted on (t1floor_events.<rank>.txt). An event at grid time t is part of the step that starts
+  at t, so it is judged against the dumps with time > t: every exposed tracer must be flagged in
+  each of them. The pressure ratio in the dump (floor above twice the gas's own pressure) is kept
+  only as a reported candidate count, not as the verdict.
+- Two runs compared field by field must both have succeeded and written the same scheduled
+  samples, at least two, through their last dump; a common first cycle alone is not enough.
+- The periodic flow is judged from each tracer's own displacement, unwrapped interval by
+  interval (each under half the box), against the bulk velocity times the time, and every
+  tracer must have crossed the seam.
 - Conservation (tests 4 to 6) uses the diagnostic build's clipping record from the first judged
   dump, so the record starts at 0 there.
 - Leakage is reported for a grid of phi_c values; freezing phi_c from it is a decision the
@@ -52,7 +60,81 @@ def floor_pressure(rho, dx, gamma, G, K, a=1.0):
     return C * (gamma - 1) * np.asarray(rho) ** 2
 
 
-def floor_acts(dumps, gamma, G, K, max_level):
+def read_floor_events(run_dir):
+    """The diagnostic build's floor event log over all ranks: a list of events, each {"time",
+    "dx", "n_all", "n_active", "mass_active", "phi_min", "tracers": set of IDs}, in time order.
+    Lines from one call share a time and follow their EVENT line on the same rank."""
+    import glob
+    import os
+    events = []
+    for path in sorted(glob.glob(os.path.join(run_dir, "t1floor_events.*.txt"))):
+        cur = None
+        with open(path) as f:
+            for line in f:
+                parts = line.split()
+                if not parts:
+                    continue
+                if parts[0] == "EVENT" and len(parts) == 7:
+                    cur = {"time": float(parts[1]), "dx": float(parts[2]), "n_all": int(parts[3]),
+                           "n_active": int(parts[4]), "mass_active": float(parts[5]),
+                           "phi_min": float(parts[6]), "tracers": set(),
+                           "rank": os.path.basename(path)}
+                    events.append(cur)
+                elif parts[0] == "TRACER" and len(parts) == 3 and cur is not None \
+                        and float(parts[1]) == cur["time"]:
+                    cur["tracers"].add(int(parts[2]))
+                else:
+                    raise ValueError(f"{path}: malformed event line {line!r}")
+    return sorted(events, key=lambda e: e["time"])
+
+
+def _flagged_ids(d):
+    tr = d["tracers"]
+    return set(np.asarray(tr["id"])[np.asarray(tr["flag"], bool)].tolist())
+
+
+def exposed_flagged_after(events, dumps):
+    """Every tracer an event reached is flagged in every dump after the event's step began.
+    Returns (ok, details)."""
+    misses, checked = [], 0
+    for e in events:
+        for d in dumps:
+            if d["time"] > e["time"] and e["tracers"]:
+                checked += 1
+                lost = e["tracers"] - _flagged_ids(d)
+                if lost:
+                    misses.append({"event_time": e["time"], "dump_cycle": d["cycle"],
+                                   "unflagged": sorted(lost)[:20]})
+    return not misses, {"checks": checked, "misses": misses[:10]}
+
+
+def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None):
+    """Floor test 1 from the event log: the floor acted on the finest level, set phi = rho in
+    every cell it acted on, reached tracers, and every tracer it reached is flagged in every
+    later dump. Without the log the test is unverified."""
+    candidates = floor_candidates(dumps, gamma, G, K, max_level)
+    if events is None:
+        return _rec(None, "unverified: no floor event log", candidates=candidates)
+    fine = [e for e in events if finest_dx is None or math.isclose(e["dx"], finest_dx, rel_tol=1e-6)]
+    if not fine:
+        return _rec(False, "the floor never acted on the finest level", events=len(events),
+                    candidates=candidates)
+    phi_ok = all(e["phi_min"] >= 1 - 1e-12 for e in fine)
+    exposed = set().union(*(e["tracers"] for e in fine))
+    flag_ok, detail = exposed_flagged_after(fine, dumps)
+    ok = phi_ok and bool(exposed) and flag_ok and detail["checks"] > 0
+    why = ("phi = rho wherever the floor acted, and every tracer it reached flagged afterwards"
+           if ok else "no tracer was reached" if not exposed else
+           "phi was not set where the floor acted" if not phi_ok else
+           "no dump after an event" if not detail["checks"] else "a reached tracer was not flagged")
+    times = sorted({e["time"] for e in fine})[:20]
+    return _rec(ok, why, events=len(fine), exposed_tracers=len(exposed), first_time=times[0],
+                event_times=times, **detail, candidates=candidates)
+
+
+def floor_candidates(dumps, gamma, G, K, max_level):
+    """Reported only: finest-level cells where the floor pressure in the dump is above twice the
+    gas's own (a candidate selector, not where the earlier update acted)."""
     per, any_traced = [], False
     for d in dumps:
         leaf = d["leaf"]
@@ -71,12 +153,7 @@ def floor_acts(dumps, gamma, G, K, max_level):
         if n:
             per.append({"cycle": d["cycle"], "time": d["time"], "raised": n,
                         "raised_with_tracers": traced, "passed": bool(ok)})
-    if not per:
-        return _rec(False, "the floor never raised a finest-level cell", dumps=per)
-    ok = all(p["passed"] for p in per) and any_traced
-    why = "phi = 1 and tracers flagged in every raised cell" if ok else (
-        "no raised cell held a tracer" if not any_traced else "a raised cell lacks phi or a flag")
-    return _rec(ok, why, dumps=per, first_time=min(p["time"] for p in per))
+    return per
 
 
 def no_floor_control(dumps):
@@ -97,17 +174,34 @@ def _same_hierarchy(a, b):
     return ka == kb
 
 
+MIN_SAMPLES = 2
+
+
 def _pair(da, db):
     by = {d["cycle"]: d for d in db}
     return [(a, by[a["cycle"]]) for a in da if a["cycle"] in by]
 
 
-def compare_fields(dumps_a, dumps_b, names, rtol=1e-12, tracers=False):
-    """Same hierarchy and the named fields identical to rtol at every common cycle; with
-    tracers, the same flagged IDs and positions too."""
-    pairs = _pair(dumps_a, dumps_b)
-    if not pairs:
-        return _rec(False, "no common cycle")
+def matched_samples(dumps_a, dumps_b, ok_a=True, ok_b=True, min_samples=MIN_SAMPLES):
+    """(pairs, None) when both runs succeeded and wrote the same scheduled samples, at least
+    `min_samples`, through their last dump; otherwise (None, why)."""
+    if not (ok_a and ok_b):
+        return None, "a run did not finish successfully"
+    ca, cb = [d["cycle"] for d in dumps_a], [d["cycle"] for d in dumps_b]
+    if ca != cb:
+        return None, f"the runs wrote different samples ({ca[:8]} against {cb[:8]})"
+    if len(ca) < min_samples:
+        return None, f"only {len(ca)} common samples, {min_samples} needed"
+    return _pair(dumps_a, dumps_b), None
+
+
+def compare_fields(dumps_a, dumps_b, names, rtol=1e-12, tracers=False, ok_a=True, ok_b=True):
+    """Both runs succeeded and wrote the same scheduled samples (at least two) through their
+    last dump; at each, the same hierarchy and the named fields identical to rtol; with tracers,
+    the same flagged IDs and positions too."""
+    pairs, why = matched_samples(dumps_a, dumps_b, ok_a, ok_b)
+    if pairs is None:
+        return _rec(False, why)
     worst = 0.0
     for a, b in pairs:
         if not _same_hierarchy(a, b):
@@ -142,9 +236,16 @@ def conservation(dumps):
         clip = c - c[0]
     ok, detail = judge.shared_face_conservation(series, clip, [d["leaf"]["phi"] for d in dumps])
     raw_ok, raw = judge.phi_mass_conserved(series)
+    s0 = series[0]
+    raw_series = [float(s / s0 - 1) for s in series]
+    adjusted = None if clip is None else [float((s - c) / s0 - 1) for s, c in zip(series, clip)]
     return _rec(ok, "leaf rho phi dV kept once clipping is taken out" if ok else
                 ("unverified: no clipping record" if ok is None else "phi mass drifted or clipped"),
-                detail=detail, raw_conserved=bool(raw_ok), raw_drift=raw,
+                detail=detail,
+                raw={"conserved": bool(raw_ok), "worst": raw, "series": raw_series},
+                clip_adjusted={"residual_series": adjusted,
+                               "worst": None if adjusted is None else float(np.max(np.abs(adjusted))),
+                               "clip_added": None if clip is None else [float(c / s0) for c in clip]},
                 face_state_clip=[d.get("t1diag", {}).get("T1ClipFaceStates") for d in dumps])
 
 
@@ -210,10 +311,10 @@ def same_phi_and_flags(a, b):
                 flagged=len(fa), max_phi_diff=float(np.max(np.abs(pa - pb))) if len(pa) else 0.0)
 
 
-def mpi_ranks(dumps_1, dumps_8):
-    pairs = _pair(dumps_1, dumps_8)
-    if not pairs:
-        return _rec(False, "no common cycle between the 1- and 8-rank runs")
+def mpi_ranks(dumps_1, dumps_8, ok_1=True, ok_8=True):
+    pairs, why = matched_samples(dumps_1, dumps_8, ok_1, ok_8)
+    if pairs is None:
+        return _rec(False, why)
     for a, b in pairs:
         r = same_phi_and_flags(a, b)
         if not r["verdict"]:
@@ -241,18 +342,27 @@ def next_output(dumps, t_end):
     return min(later, key=lambda d: d["time"])
 
 
-def pulse_traced(dumps, t_end, colour_min=0.5):
+def pulse_traced(dumps, t_end, events=None, t_start=None):
+    """Test 8: the tracers the floor reached during the pulse window, taken from the event log
+    (tracked by ID, however their gas has since mixed), are all flagged at the next output
+    after the pulse. Without the log the test is unverified."""
     d = next_output(dumps, t_end)
-    leaf, tr = d["leaf"], d["tracers"]
-    key = {(int(g), int(i)): n for n, (g, i) in enumerate(zip(leaf["grid"], leaf["index"]))}
-    in_pulsed = np.array([leaf["colour"][key[(int(g), int(c))]] >= colour_min
-                          if (int(g), int(c)) in key else False
-                          for g, c in zip(tr["grid"], tr["cell"])], bool)
-    if not in_pulsed.any():
-        return _rec(False, "no tracer sits in pulsed gas at the next output", cycle=d["cycle"])
-    ok, missing = judge.pulse_traced(tr["flag"][in_pulsed])
-    return _rec(ok, "tracers in pulsed gas still flagged" if ok else "a tracer in pulsed gas lost its flag",
-                cycle=d["cycle"], tracers=int(in_pulsed.sum()), unflagged=missing)
+    if events is None:
+        return _rec(None, "unverified: no floor event log", cycle=d["cycle"])
+    inside = [e for e in events if (t_start is None or e["time"] >= t_start) and e["time"] < t_end]
+    exposed = set().union(*(e["tracers"] for e in inside)) if inside else set()
+    if not exposed:
+        return _rec(False, "the pulse reached no tracer", cycle=d["cycle"], events=len(inside))
+    tr = d["tracers"]
+    present = set(np.asarray(tr["id"]).tolist())
+    missing = sorted(exposed - present)
+    unflagged = sorted((exposed & present) - _flagged_ids(d))
+    ok, n_unflagged = judge.pulse_traced(np.array([i not in unflagged for i in sorted(exposed & present)]))
+    ok = ok and not missing
+    return _rec(ok, "every tracer the pulse reached is flagged at the next output" if ok else
+                "a tracer the pulse reached is missing or unflagged", cycle=d["cycle"],
+                tracers=len(exposed), unflagged=unflagged[:20], missing=missing[:20],
+                events=len(inside))
 
 
 def pulse_untraced(dumps, t_end, phi_c):
@@ -307,14 +417,71 @@ def pancake_positions(dumps, n_zones, z_collapse, offset=0.0, direction=0):
                 outputs=per, worst_cells=worst)
 
 
-def periodic_flow(dumps, min_shift=1.0):
-    a, b = dumps[0]["tracers"], dumps[-1]["tracers"]
-    ok, dup = judge.periodic_crossing(a["id"], b["id"])
-    moved = float(np.max(np.abs(b["pos"][:, 0] - a["pos"][:, 0]))) if len(a["id"]) else 0.0
-    crossed = dumps[-1]["time"] * 1.0 >= min_shift
-    return _rec(ok and crossed, "no tracer lost or duplicated across the seam" if ok else
-                "tracers lost or duplicated", duplicates=dup, max_x_change=moved,
-                time=dumps[-1]["time"])
+def periodic_flow(dumps, velocity=1.0, axis=0, box=1.0, rtol=1e-3):
+    """Each tracer's own displacement across the seam: its position along the flow, unwrapped
+    between consecutive dumps (each step under half the box), summed and compared with the
+    bulk velocity times the elapsed time; every tracer must keep its ID once and cross the seam
+    at least once. A stationary tracer fails, whatever its ID."""
+    if len(dumps) < 2:
+        return _rec(False, "fewer than two dumps")
+    first = dumps[0]["tracers"]
+    ids = np.asarray(first["id"])
+    ok_ids, dup = judge.periodic_crossing(ids, dumps[-1]["tracers"]["id"])
+    if not ok_ids or len(ids) == 0:
+        return _rec(False, "tracers lost or duplicated" if len(ids) else "no tracers",
+                    duplicates=dup)
+    total = np.zeros(len(ids))
+    crossings = np.zeros(len(ids), int)
+    prev = np.asarray(first["pos"])[:, axis]
+    for a, b in zip(dumps, dumps[1:]):
+        tb = b["tracers"]
+        order = np.argsort(np.asarray(tb["id"]))
+        idx = np.searchsorted(np.asarray(tb["id"])[order], ids)
+        if not np.array_equal(np.asarray(tb["id"])[order][idx], ids):
+            return _rec(False, "tracer IDs changed", cycle=b["cycle"])
+        now = np.asarray(tb["pos"])[order][idx][:, axis]
+        expected_step = velocity * (b["time"] - a["time"])
+        if abs(expected_step) >= 0.5 * box:
+            raise ValueError("dumps too far apart to unwrap: steps must be under half the box")
+        raw = now - prev
+        step = (raw + 0.5 * box) % box - 0.5 * box
+        crossings += (np.abs(raw - step) > 0.5 * box).astype(int)
+        total += step
+        prev = now
+    expected = velocity * (dumps[-1]["time"] - dumps[0]["time"])
+    err = float(np.max(np.abs(total - expected)) / max(abs(expected), 1e-300))
+    all_crossed = bool(np.all(crossings >= 1))
+    ok = err <= rtol and all_crossed
+    return _rec(ok, "every tracer moved with the flow and crossed the seam" if ok else
+                ("a tracer did not move with the flow" if err > rtol else
+                 "a tracer did not cross the seam"), worst_rel_error=err,
+                expected_shift=expected, min_crossings=int(crossings.min()), duplicates=dup)
+
+
+def clamp_counters(dumps_1, dumps_2, ok_1=True, ok_2=True, rtol=1e-12):
+    """The planted two-rank clamping case (Dots 739e160 item 5): on 1 and 2 ranks, the same
+    samples, the clip counters identical to round-off at each, and the clip-adjusted residual
+    reported apart from the raw drift. No clamp at all leaves the test unverified."""
+    pairs, why = matched_samples(dumps_1, dumps_2, ok_1, ok_2)
+    if pairs is None:
+        return _rec(False, why)
+    keys = ("T1ClipEuler", "T1ClipFluxCorrection")
+    worst = 0.0
+    for a, b in pairs:
+        if "t1diag" not in a or "t1diag" not in b:
+            return _rec(None, "unverified: no clipping record", cycle=a["cycle"])
+        for k in keys:
+            x, y = a["t1diag"][k], b["t1diag"][k]
+            scale = max(abs(x), abs(y), 1e-300)
+            worst = max(worst, abs(x - y) / scale)
+    last = pairs[-1][0]["t1diag"]
+    if last["T1ClipFluxCorrection"] <= 0 and last["T1ClipEuler"] <= 0:
+        return _rec(None, "unverified: the planted case clamped nothing", worst=worst)
+    cons = {"1": conservation(dumps_1), "2": conservation(dumps_2)}
+    ok = worst <= rtol
+    return _rec(ok, "the counters agree on 1 and 2 ranks" if ok else "the counters differ by rank",
+                worst=worst, flux_correction=last["T1ClipFluxCorrection"],
+                euler=last["T1ClipEuler"], conservation=cons)
 
 
 def streaming_decay(dumps):

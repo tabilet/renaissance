@@ -157,7 +157,7 @@ index f809e56..d27b79a 100644
  
  		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 26ddfe0..96bd133 100644
+index 26ddfe0..992bb3b 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
 @@ -98,11 +98,28 @@ int grid::FloorHistoryMark(float *FlooredPressure)
@@ -190,6 +190,56 @@ index 26ddfe0..96bd133 100644
    }
    delete [] Unfloored;
  
+@@ -118,6 +135,49 @@ int grid::FloorHistoryMark(float *FlooredPressure)
+     }
+   }
+ 
++  /* STG-04 T1 diagnostic build: with T1FloorEventLog, every call that
++     acted appends one EVENT line, and one TRACER line per tracer in a cell
++     it acted on, to t1floor_events.<rank>.txt in the run directory: the
++     grid's time and cell width, the cells it acted on (all, and active
++     cells no subgrid covers), their mass on those active cells, and the
++     least phi / rho over the acted cells after marking. The judges of
++     floor tests 1 and 8 read these as the time-aligned record of where the
++     floor acted and which tracers it reached (Dots 739e160 item 4). */
++  if (T1FloorEventLog) {
++    int nall = 0, nact = 0;
++    double mact = 0, phimin = 1e300;
++    for (i = 0; i < size; i++)
++      if (Acted[i]) {
++	nall++;
++	double r = double(BaryonField[FloorNum][i]) / double(BaryonField[DensNum][i]);
++	if (r < phimin)
++	  phimin = r;
++	if (this->T1DiagCountsIndex(i)) {
++	  nact++;
++	  mact += double(BaryonField[DensNum][i]) * t1vol;
++	}
++      }
++    if (nall > 0) {
++      char name[64];
++      snprintf(name, 64, "t1floor_events.%04"ISYM".txt", MyProcessorNumber);
++      FILE *fp = fopen(name, "a");
++      if (fp == NULL)
++	ENZO_FAIL("T1FloorEventLog: cannot open the event file.\n");
++      fprintf(fp, "EVENT %"GOUTSYM" %"GOUTSYM" %"ISYM" %"ISYM" %.17g %.17g\n",
++	      Time, CellWidth[0][0], nall, nact, mact, phimin);
++      for (n = 0; n < NumberOfParticles; n++) {
++	if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	  continue;
++	i = FloorHistoryCellIndex(ParticlePosition, n, GridRank, GridLeftEdge,
++				  CellWidth[0][0], GridStartIndex, GridEndIndex,
++				  GridDimension, FALSE);
++	if (i >= 0 && Acted[i])
++	  fprintf(fp, "TRACER %"GOUTSYM" %"PISYM"\n", Time, ParticleNumber[n]);
++      }
++      fclose(fp);
++    }
++  }
++
+   delete [] Acted;
+   return SUCCESS;
+ }
 diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C
 index b334d98..7268279 100644
 --- a/src/enzo/Grid_SolveHydroEquations.C
@@ -630,10 +680,10 @@ index 83c547e..50ae481 100644
   
    if (MyProcessorNumber == ROOT_PROCESSOR) {
 diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
-index a55b642..2ed45ae 100644
+index a55b642..fdbb08b 100644
 --- a/src/enzo/ReadParameterFile.C
 +++ b/src/enzo/ReadParameterFile.C
-@@ -700,6 +700,29 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+@@ -700,6 +700,30 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
  		  &FloorHistoryTracerAttribute);
      ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
      ret += sscanf(line, "WriteDatasetDigests = %"ISYM, &WriteDatasetDigests);
@@ -654,6 +704,7 @@ index a55b642..2ed45ae 100644
 +    ret += sscanf(line, "T1ColourRegionRight = %"PSYM" %"PSYM" %"PSYM,
 +		  T1ColourRegionRight, T1ColourRegionRight+1, T1ColourRegionRight+2);
 +    ret += sscanf(line, "T1ColourMarkFloored = %"ISYM, &T1ColourMarkFloored);
++    ret += sscanf(line, "T1FloorEventLog = %"ISYM, &T1FloorEventLog);
 +    ret += sscanf(line, "T1FloorPulseStart = %"PSYM, &T1FloorPulseStart);
 +    ret += sscanf(line, "T1FloorPulseEnd = %"PSYM, &T1FloorPulseEnd);
 +    ret += sscanf(line, "T1ClipEuler = %lf", &T1ClipEuler);
@@ -663,7 +714,7 @@ index a55b642..2ed45ae 100644
      ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
  		  &RefineByJeansLengthSafetyFactor);
      ret += sscanf(line, "JeansRefinementColdTemperature = %"FSYM,
-@@ -2179,6 +2202,13 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+@@ -2179,6 +2203,13 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
      }
    } // if(StarFeedbackThermalEfficiencyRamp > 0)
  
@@ -678,10 +729,10 @@ index a55b642..2ed45ae 100644
  
  }
 diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
-index 675bd7a..ace7c09 100644
+index 675bd7a..b8509ee 100644
 --- a/src/enzo/SetDefaultGlobalValues.C
 +++ b/src/enzo/SetDefaultGlobalValues.C
-@@ -565,6 +565,24 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+@@ -565,6 +565,25 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
    FloorHistoryTracerAttribute      = -1;
    WriteFletcher32                  = FALSE;
    WriteDatasetDigests              = FALSE;
@@ -691,6 +742,7 @@ index 675bd7a..ace7c09 100644
 +  T1ColourOn                       = FALSE;
 +  T1ColourRegionOn                 = FALSE;
 +  T1ColourMarkFloored              = FALSE;
++  T1FloorEventLog                  = FALSE;
 +  for (int t1d = 0; t1d < MAX_DIMENSION; t1d++) {
 +    T1FloorColourRegionLeft[t1d]  = T1FloorColourRegionRight[t1d] = 0;
 +    T1ColourRegionLeft[t1d]       = T1ColourRegionRight[t1d]      = 0;
@@ -707,10 +759,10 @@ index 675bd7a..ace7c09 100644
    //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
    MinimumShearForRefinement        = 1.0;          //AK
 diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
-index b7b28fe..0acbb30 100644
+index b7b28fe..d7dfd6c 100644
 --- a/src/enzo/WriteParameterFile.C
 +++ b/src/enzo/WriteParameterFile.C
-@@ -662,6 +662,30 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+@@ -662,6 +662,31 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
  	  WriteFletcher32);
    fprintf(fptr, "WriteDatasetDigests              = %"ISYM"\n",
  	  WriteDatasetDigests);
@@ -732,6 +784,7 @@ index b7b28fe..0acbb30 100644
 +  fprintf(fptr, "T1ColourRegionRight              = %"GOUTSYM" %"GOUTSYM" %"GOUTSYM"\n",
 +	  T1ColourRegionRight[0], T1ColourRegionRight[1], T1ColourRegionRight[2]);
 +  fprintf(fptr, "T1ColourMarkFloored              = %"ISYM"\n", T1ColourMarkFloored);
++  fprintf(fptr, "T1FloorEventLog                  = %"ISYM"\n", T1FloorEventLog);
 +  fprintf(fptr, "T1FloorPulseStart                = %"GOUTSYM"\n", T1FloorPulseStart);
 +  fprintf(fptr, "T1FloorPulseEnd                  = %"GOUTSYM"\n", T1FloorPulseEnd);
 +  fprintf(fptr, "T1ClipEuler                      = %.17g\n", T1DiagTotals[0]);
@@ -797,10 +850,10 @@ index aa2b288..9addbcc 100644
 -		int *nfloorcol);
 +		int *nfloorcol, float *colclip);
 diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
-index 6a7142b..c35fe06 100644
+index 6a7142b..cb1ee90 100644
 --- a/src/enzo/global_data.h
 +++ b/src/enzo/global_data.h
-@@ -541,6 +541,39 @@ EXTERN int FloorHistoryTracerAttribute;
+@@ -541,6 +541,42 @@ EXTERN int FloorHistoryTracerAttribute;
  EXTERN int WriteFletcher32;
  EXTERN int WriteDatasetDigests;
  
@@ -826,6 +879,9 @@ index 6a7142b..c35fe06 100644
 +EXTERN FLOAT T1ColourRegionLeft[MAX_DIMENSION];
 +EXTERN FLOAT T1ColourRegionRight[MAX_DIMENSION];
 +EXTERN int   T1ColourMarkFloored;
++/* T1FloorEventLog: FloorHistoryMark appends where the floor acted and the
++   tracers it reached to t1floor_events.<rank>.txt (Grid_FloorHistory.C). */
++EXTERN int   T1FloorEventLog;
 +EXTERN FLOAT T1FloorPulseStart;
 +EXTERN FLOAT T1FloorPulseEnd;
 +EXTERN double T1ClipEuler;

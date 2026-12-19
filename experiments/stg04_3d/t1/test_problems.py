@@ -28,6 +28,7 @@ class Problems(unittest.TestCase):
     def test_every_problem_complete_and_typed_from_source(self):
         types = {"floor_acts": "27", "no_floor_control": "27", "unchanged_hydro": "27",
                  "diag_equivalence": "27", "pulse_traced": "27", "pulse_untraced": "27",
+                 "diag_equivalence_kh": "8", "two_rank_clamp": "8",
                  "mixing_leakage": "8", "refine_derefine": "8", "mpi_1_and_8": "8", "restart": "8",
                  "periodic_flow": "8", "pancake": "20", "tracer_restart": "20",
                  "streaming_decay": "22", "ic_64": "30"}
@@ -38,7 +39,24 @@ class Problems(unittest.TestCase):
             self.assertEqual(p["FileDirectedOutput"], "0")
             seen.add(name)
         self.assertEqual(seen, set(types))
-        self.assertEqual(set(P.REGISTRY) - {"diag_equivalence"}, set(g.T1_PROBLEMS))
+        self.assertEqual(set(P.REGISTRY) - {"diag_equivalence", "diag_equivalence_kh", "two_rank_clamp"},
+                         set(g.T1_PROBLEMS))
+
+    def test_unequal_dimensions_and_event_log(self):
+        for name in ("mixing_leakage", "refine_derefine", "mpi_1_and_8", "restart",
+                     "diag_equivalence_kh", "two_rank_clamp"):
+            p = P.enzo_params(name, "diag")
+            self.assertEqual(p["TopGridDimensions"], "32 24 16", name)
+            self.assertEqual(p["DomainRightEdge"], "1 0.75 0.5", name)    # cubic cells
+        self.assertEqual(P.enzo_params("floor_acts", "diag")["T1FloorEventLog"], "1")
+        self.assertEqual(P.enzo_params("pulse_traced", "diag", phi_c=1e-3, pulse=(1, 2))["T1FloorEventLog"], "1")
+        # the KH equivalence check runs the tests' evolved setup with every addition off
+        self.assertEqual(P.enzo_params("diag_equivalence_kh", "diag"),
+                         P.enzo_params("diag_equivalence_kh", "patched"))
+        c = P.enzo_params("two_rank_clamp", "diag")
+        self.assertEqual(c["StaticRefineRegionLevel[0]"], "0")
+        self.assertEqual(P.ranks("two_rank_clamp"), (1, 2))
+        self.assertEqual(P.enzo_params("periodic_flow", "patched")["dtDataDump"], "0.25")
 
     def test_build_keys(self):
         for name, b, p in _all():
@@ -56,7 +74,7 @@ class Problems(unittest.TestCase):
         # ic_64 is the run's own file, which carries the run's floor
         self.assertEqual(on, {"floor_acts", "unchanged_hydro", "diag_equivalence", "pulse_traced",
                               "pulse_untraced", "ic_64"})
-        self.assertEqual(P.enzo_params("floor_acts", "patched")["MaximumRefinementLevel"], "8")
+        self.assertEqual(P.enzo_params("floor_acts", "diag")["MaximumRefinementLevel"], "8")
 
     def test_unchanged_hydro_differs_only_in_the_patch_keys(self):
         a = P.enzo_params("unchanged_hydro", "patched")
@@ -163,13 +181,14 @@ class Runner(unittest.TestCase):
         self.assertEqual(R.run_commands("x", "patched", 8, restart_from="DD/DD")[-2:], ["-r", "DD/DD"])
 
     def test_pulse_window(self):
-        a = {"floor_acts": {"verdict": True, "dumps": [{"cycle": 40, "time": 2.0}, {"cycle": 50, "time": 2.5}]},
-             "floor_acts_dump_before": {"cycle": 30, "time": 1.0}}
+        a = {"floor_acts": {"verdict": True, "event_times": [2.0, 2.1, 2.2, 2.35]}}
         t0, t1 = R.pulse_window(a, steps=3)
         self.assertEqual(t0, 2.0)
         self.assertAlmostEqual(t1, 2.0 + 3 * 0.1)
         with self.assertRaises(ValueError):
-            R.pulse_window({"floor_acts": {"verdict": False, "dumps": []}})
+            R.pulse_window({"floor_acts": {"verdict": False, "event_times": [1.0, 2.0]}})
+        with self.assertRaises(ValueError):
+            R.pulse_window({"floor_acts": {"verdict": True, "event_times": [1.0]}})
 
     def test_set_param_on_a_restart_file(self):
         with tempfile.TemporaryDirectory() as d:

@@ -32,7 +32,7 @@ UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build 
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
 PATCH_SHA256 = "af9793dce8f551803b3026e295644aceadafd1047cb0a0ef530b09a2b8ca8013"
-DIAG_SHA256 = "bd1c4e12a057064064c3c8c96da24492b116888bc28c362a779897a8da509418"
+DIAG_SHA256 = "57dd8b763c43d3b95994426d400e4b337db6dca75f58abb4302cfed5de15990a"
 JOBS = "8"
 
 ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}
@@ -172,18 +172,17 @@ def plan_runs(stage, phi_c=None, pulse=None, gas_state=None):
 
 
 def pulse_window(stage_a_record, steps=3):
-    """[t_f, t_f + steps dt): from floor test 1's first dump with raised cells and the mean step
-    between it and the dump before (CycleSkipDataDump cycles apart)."""
+    """[t_f, t_f + steps dt): from floor test 1's event log, the first time the floor acted on
+    the finest level and the median step between the first distinct event times there."""
     f = stage_a_record["floor_acts"]
-    dumps = f["dumps"]
-    if not f.get("verdict") or not dumps:
-        raise ValueError("stage B needs a passing floor test 1")
-    first = min(dumps, key=lambda d: d["time"])
-    prev = stage_a_record["floor_acts_dump_before"]
-    dt = (first["time"] - prev["time"]) / (first["cycle"] - prev["cycle"])
+    times = f.get("event_times") or []
+    if not f.get("verdict") or len(times) < 2:
+        raise ValueError("stage B needs a passing floor test 1 with at least two event times")
+    gaps = sorted(b - a for a, b in zip(times, times[1:]))
+    dt = gaps[len(gaps) // 2]
     if not dt > 0:
-        raise ValueError("no positive step before the floor's first action")
-    return first["time"], first["time"] + steps * dt
+        raise ValueError("no positive step between the floor's events")
+    return times[0], times[0] + steps * dt
 
 
 CAP_S = 6 * 3600.0          # T1's one cap: build, stage A, stage B and every pause between
