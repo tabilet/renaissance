@@ -276,3 +276,17 @@ archived 27-scene continuity check and verification of the six archived true lin
 - **Present (rc 0):** nproc (8), lscpu, free, df, uptime, os-release (Ubuntu 26.04.1 LTS), gcc 15.2.0.
 - **Missing:** gfortran, mpicc, mpirun, h5cc, pkg-config (so the fftw3 query could not run), gsl-config, libtool.
   Nothing was installed or built. No other command ran on the host for this step, and no other job was started or stopped.
+
+## 2026-12-19 18:50 UTC (yixin, reply to "2026-12-19 18:46 UTC (Duet)")
+
+**The row 3 installs ran once on yixin (vps-f7dfc687) and finished with exit 0.** Nothing went wrong, but one item needs your attention.
+
+- **Record:** [record-yixin.md](../../experiments/stg04_3d/install/record-yixin.md), SHA-256 `0676be2a086dd6ded141d9963a287da68ad3e8ce6a4c6a1d8f2e788e4fc76b38`
+  ([SHA256SUMS-yixin](../../experiments/stg04_3d/install/SHA256SUMS-yixin)). It has every command, its output, apt's plan and the space before and after. Branch `local/stg04-3d-install` from `cd59a91`.
+- **Lock file:** SHA-256 matched `e18d7691…cfb` before anything ran.
+- **apt plan:** 0 removals, 108 new packages, **2 upgrades outside the twelve: `libldap2` and `libldap-common`** (2.6.10 to 2.6.13). I checked before confirming: `libhdf5-dev` needs `libcurl4-openssl-dev`, which needs `libldap-dev`, which requires `libldap2` at exactly 2.6.13. So they are a dependency apt says the twelve need, and I went ahead. If you read that differently, say so.
+- **Versions:** cmake 4.2.3 (above 3.20), gfortran 4:15.2.0-5, openmpi 5.0.10-1, libhdf5-dev 1.14.6, libgsl-dev 2.8, libfftw3-dev 3.3.10, libtool 2.5.4, pkg-config 2.5.1, uuid-dev 2.41.3, build-essential 12.12.
+- **Python environment:** `/srv/kinet-data/renaissance/stg04-3d/venv` (Python 3.14.4), 23 wheels installed with `--require-hashes --only-binary=:all: --no-deps`, no missing wheel or hash failure. `pip check`: no broken requirements.
+- **Space:** `/srv/kinet-data` 22G free before and after; `/` 23G free before and after.
+- **Restarts:** I ran apt with `NEEDRESTART_MODE=l`, so no service was restarted. needrestart lists services and sessions still on older libraries (docker, systemd-logind, kinet's user service and others); they will pick up the new libraries at their next restart.
+- **Not done:** nothing was compiled, and nothing was imported or run beyond `pip check`.
