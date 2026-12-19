@@ -138,12 +138,15 @@ def deletion_confirmed(path_exists, free_before_gb, free_after_gb, allocated_gb,
     return (not path_exists) and allocated_gb > 0 and freed >= allocated_gb * (1 - rel)
 
 
-def stop_dumps_reserve(sizes, n_stops, cpu_dumps_per_stop, redshift_dumps_per_stop=1):
-    """Space for the extra dumps that StopCPUTime stops can write (driver/enzo_output.py; Dots
-    0e0ce31 item 2): per stop, up to cpu_dumps_per_stop CPU-time dumps and the coincident
-    redshift dumps, each the size of a transient dump. Added to the launch requirement by the
-    run sheet until T1 has counted them on the real build."""
-    for x in (n_stops, cpu_dumps_per_stop, redshift_dumps_per_stop):
+def stop_space_needed(dump_bytes, cpu_dumps, redshift_dumps, previous_generation_bytes):
+    """Space a StopCPUTime stop needs at launch (Dots' fifth review, item 2): the generation
+    retained at the stop, which is every dump this stop can write (cpu_dumps from
+    enzo_output.max_cpu_dumps, redshift_dumps from enzo_output.max_targets_in_window on the
+    chunk's own targets), each at the measured size of the latest dump, plus the previous
+    verified generation, kept until the new one is verified."""
+    for x in (cpu_dumps, redshift_dumps):
         if not (isinstance(x, int) and x >= 0):
             raise ValueError("counts must be non-negative integers")
-    return sizes.transient * n_stops * (cpu_dumps_per_stop + redshift_dumps_per_stop)
+    if not (dump_bytes > 0 and previous_generation_bytes >= 0):
+        raise ValueError("sizes must come from measured dumps")
+    return dump_bytes * (cpu_dumps + redshift_dumps) + previous_generation_bytes

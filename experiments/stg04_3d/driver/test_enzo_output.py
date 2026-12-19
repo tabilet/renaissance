@@ -55,25 +55,63 @@ class StopDumps(unittest.TestCase):
         with self.assertRaises(ValueError):
             eo.resume_from(dumps, set())
 
-    def test_segment1_stop_leaves_margin_for_the_24_hour_interval(self):
-        s = eo.segment1_stop(longest_cycle_s=300.0, write_s=200.0)
-        self.assertEqual(s, 86400 - 1000)
-        cs = trace([300.0] * 400)
-        dumps, stop = eo.dumps_written(cs, s)
-        self.assertLess(cs[stop].cpu_after + 200.0, 86400.0)              # stop and write in time
+    PH = eo.Phases(startup_s=900.0, compute_s=300.0, post_sample_s=60.0, write_s=200.0,
+                   verify_s=400.0, basis="bound")
+
+    def test_budget_covers_the_full_stop_path(self):
+        # worst case within the bounds: steady cycles, near-limit CPU dumps on the cycles before
+        # the stop, and a redshift dump on the cycle before and on the stopping cycle itself
+        b = eo.stop_budget(self.PH, redshift_per_cycle_max=1)
+        self.assertEqual(b.basis, "hard bound")
+        worst = 0.0
+        for offset in range(0, 300, 7):
+            times = [float(offset + 1)] + [300.0] * 400
+            _, k, _ = eo.simulate_chunk(self.PH, b.stop_s, times, ())
+            for rc in ((), (k,), (k - 1, k)):
+                wall, k2, n = eo.simulate_chunk(self.PH, b.stop_s, times, rc)
+                self.assertEqual(k2, k)
+                self.assertEqual(n, 1 + (k in rc))        # the stop's CPU dump, and its redshift
+                worst = max(worst, wall)
+                self.assertTrue(eo.checkpoint_in_time(wall), (offset, rc, wall))
+        self.assertLessEqual(worst, b.worst_wall_s)
+        self.assertGreater(worst, 86400.0 - 2000.0)        # the budget is not idle
+        # a stop that ignores the phases after the sample misses the interval
+        naive = int(86400 - self.PH.startup_s - self.PH.compute_s - self.PH.write_s)
+        wall, _, _ = eo.simulate_chunk(self.PH, naive, [300.0] * 400, ())
+        self.assertFalse(eo.checkpoint_in_time(wall))
+
+    def test_measured_phases_give_an_allowance_with_headroom(self):
+        m = eo.Phases(900.0, 300.0, 60.0, 200.0, 400.0, basis="measured")
+        a = eo.stop_budget(m, 1)
+        self.assertEqual(a.basis, "measured allowance")
+        self.assertLess(a.stop_s, eo.stop_budget(self.PH, 1).stop_s)
         with self.assertRaises(ValueError):
-            eo.segment1_stop(50000.0, 0.0)
+            eo.stop_budget(m, 1, headroom=0.9)
+        with self.assertRaises(ValueError):
+            eo.stop_budget(eo.Phases(85000.0, 3000.0, 0.0, 0.0, 0.0, "bound"), 1)
+        with self.assertRaises(ValueError):
+            eo.stop_budget(eo.Phases(0.0, 1.0, 0.0, 0.0, 0.0, "guess"), 1)
 
     def test_fill_segment1_stop(self):
         from experiments.stg04_3d.params import generator as g
         text = g.enzo_file(g.segment1(g.MAIN), g.MAIN)
-        filled = eo.fill_segment1_stop(text, 600.0, 300.0)
-        self.assertIn("StopCPUTime                                  = 84600\n", filled)
+        filled, b = eo.fill_segment1_stop(text, self.PH)
+        self.assertIn(f"StopCPUTime                                  = {b.stop_s}\n", filled)
         with self.assertRaises(ValueError):
-            eo.fill_segment1_stop(filled, 600.0, 300.0)
+            eo.fill_segment1_stop(filled, self.PH)
 
-    def test_reserve(self):
-        sz = gates.Sizes(transient=10.0, retained=12.0)
-        self.assertEqual(gates.stop_dumps_reserve(sz, 7, 3), 10.0 * 7 * 4)
+    def test_space_for_the_generation_retained_at_a_stop(self):
+        # redshift dumps counted from the chunk's own targets over the near-limit window
+        targets = [10.0, 10.4, 10.9, 20.0, 30.0]
+        n_cpu = eo.max_cpu_dumps(250.0, 300.0)
+        self.assertEqual(eo.max_targets_in_window(targets, window=1.0), 3)
+        self.assertEqual(eo.max_targets_in_window(targets, window=0.3), 1)
+        self.assertEqual(eo.max_targets_in_window([], window=5.0), 0)
+        need = gates.stop_space_needed(dump_bytes=4e10, cpu_dumps=n_cpu,
+                                       redshift_dumps=eo.max_targets_in_window(targets, 1.0),
+                                       previous_generation_bytes=8e10)
+        self.assertEqual(need, 4e10 * (n_cpu + 3) + 8e10)
         with self.assertRaises(ValueError):
-            gates.stop_dumps_reserve(sz, -1, 3)
+            gates.stop_space_needed(0.0, 3, 1, 0.0)
+        with self.assertRaises(ValueError):
+            gates.stop_space_needed(1.0, -1, 1, 0.0)

@@ -368,9 +368,9 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
             # Enzo's wall-time restart dumps skip the level-0 rebuild, and the patch refuses
             # them (Dots 5521021, 2acd7d6): segment 1 stops on StopCPUTime instead, which
             # always writes a CPU-time dump on its stopping cycle, and the driver restarts it.
-            # The stop is set below 24 hours by twice a root cycle and a write
-            # (driver/enzo_output.segment1_stop), so the driver fills it from the measured
-            # cycle time; a smaller fixed cap (T3's two hours) is kept as it is.
+            # The driver fills the stop from a phase-by-phase budget to a verified checkpoint
+            # within 24 hours of launch (driver/enzo_output.stop_budget, Dots' fifth review);
+            # a smaller fixed cap (T3's two hours) is kept as it is.
             cap = params.get("StopCPUTime")
             out["InitialCPUTime"] = "0"
             out["StopCPUTime"] = cap if cap is not None else "@SEGMENT1_STOP_S@"

@@ -244,9 +244,11 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Dots 2acd7d6 2: shared-face evidence required, clipping cumulative, unverified without it | `t1/judge.shared_face_conservation` | `ReviewCases.test_shared_face_refuses_missing_evidence` (isolated) |
 | Dots 2acd7d6 3: gas-state conversion with the serialized cosmology | `params/generator.gas_settings` | `SourceNames.test_gas_state_cannot_bypass_the_check` (isolated) |
 | Dots 0e0ce31 1: moved tracers decided on the synchronized leaf across ranks, never from covered or ghost cells | `enzo-patch/stg04-floor-history.diff`, model `t1/tracer_leaf.py` | `t1/test_tracer_leaf` (isolated); C code in T1 |
-| Dots 0e0ce31 2: dumps a StopCPUTime stop writes, reserved, resumed from, with segment 1's stop margin | `driver/enzo_output.py`, `driver/gates.stop_dumps_reserve`, `params/generator.enzo_file` | `driver/test_enzo_output`, `SourceNames.test_plan_values` (isolated); real build in T1 |
+| Dots 0e0ce31 2: dumps a StopCPUTime stop writes, reserved, resumed from, with segment 1's stop margin | `driver/enzo_output.py`, `params/generator.enzo_file` (reserve and margin superseded in the next rows) | `driver/test_enzo_output`, `SourceNames.test_plan_values` (isolated); real build in T1 |
 | Dots 0e0ce31 3: clipping counted as stored ρφ increases at cell updates and clamps; face bounds apart | `docs/drafts/stg04-3d-source-notes.md` §11 | T1 diagnostic |
 | Dots 0e0ce31 4: x_H₂ round trip | `params/test_params.SourceNames` | `test_gas_state_cannot_bypass_the_check` (isolated) |
+| Dots fifth review 1: periodic wrap before the leaf lookup; unresolved root lookup is an error | `enzo-patch/stg04-floor-history.diff`, `t1/tracer_leaf.wrap` | `t1/test_tracer_leaf` seam cases (isolated); C code in T1 |
+| Dots fifth review 2: phased 24-hour budget to a verified checkpoint, bound or allowance; space for the generation retained at a stop | `driver/enzo_output.stop_budget`, `simulate_chunk`, `checkpoint_in_time`, `max_targets_in_window`, `driver/gates.stop_space_needed` | `driver/test_enzo_output` (isolated); real phases in T0 and T1 |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 

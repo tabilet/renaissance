@@ -17,7 +17,9 @@ Every dump is written with CPUTime set to 0, so each records InitialCPUTime = 0.
 So a stop can bring several dumps: CPU-time dumps on each cycle in the last 2 * last before the
 limit, the stopping cycle's own, and any redshift dump on those cycles. This module models that
 rule for a trace of root cycles, bounds the count for space reservation, picks the dump the
-driver resumes from, and sets segment 1's stop so that it lands before 24 wall hours. T1 checks
+driver resumes from, and budgets segment 1's stop phase by phase (startup, cycles, the rebuild
+and leaf decision after the stopping sample, the coincident writes, verification) so that a
+verified checkpoint exists within 24 wall hours of launch. T1 checks
 the model against the real build: a near-limit cycle, the stopping cycle and a coincident
 target redshift."""
 import math
@@ -77,25 +79,115 @@ def resume_from(dumps, verified):
     return max(ok, key=lambda d: (d[0], -rank[d[1]]))
 
 
-def segment1_stop(longest_cycle_s, write_s, limit_s=DAY_S):
-    """StopCPUTime for a segment-1 chunk: Enzo checks the limit once per root cycle and then
-    writes, so the stop can overrun by one cycle and a write; leave twice that as margin so a
-    restart point exists before the 24-hour interval ends."""
-    if not (longest_cycle_s > 0 and write_s >= 0):
-        raise ValueError("cycle and write times must be positive")
-    stop = limit_s - 2 * (longest_cycle_s + write_s)
+@dataclass(frozen=True)
+class Phases:
+    """Wall-time phases of one segment-1 chunk, from launch to a verified checkpoint (Dots'
+    fifth review, item 2). Enzo's clock starts inside EvolveHierarchy (EvolveHierarchy.C:178),
+    and each root cycle's sample (562-564) is the wall time since the previous sample, so
+    CPUTime is exactly the wall time since that start; the stop is sampled before the root
+    rebuild, the leaf decision and output.
+    - startup_s: launch to that clock start (MPI start, reading the restart, initialization);
+    - compute_s: a root cycle's own work, up to its sample;
+    - post_sample_s: after the sample, the root rebuild and the floor-history leaf decision;
+    - write_s: writing one dump;
+    - verify_s: the driver's verification of the checkpoint it resumes from.
+    basis is "bound" when each value is a true upper bound and "measured" when it is the
+    largest value seen so far (T0's, then the run's)."""
+    startup_s: float
+    compute_s: float
+    post_sample_s: float
+    write_s: float
+    verify_s: float
+    basis: str = "measured"
+
+
+@dataclass(frozen=True)
+class Budget:
+    stop_s: int
+    basis: str               # "hard bound" or "measured allowance"
+    worst_wall_s: float      # launch to verified checkpoint at this stop, on the inputs used
+
+
+def stop_budget(ph, redshift_per_cycle_max=1, limit_s=DAY_S, headroom=1.5):
+    """StopCPUTime so that a verified checkpoint exists within limit_s of launch. Worst case: the
+    cycle before the stop already wrote a CPU-time dump and redshift_per_cycle_max redshift dumps,
+    all counted in the stopping cycle's sample, so that sample is at most
+    compute + post + (1 + r) writes; the stop sample lands before StopCPUTime + that sample; then
+    come the stopping cycle's rebuild and leaf decision, its CPU-time dump and coincident redshift
+    dumps (the full write path), and verification. With basis "measured" each phase is scaled by
+    headroom and the result is an allowance, not a guarantee: the driver still records each
+    chunk's launch-to-verified time against the limit (checkpoint_in_time)."""
+    vals = (ph.startup_s, ph.compute_s, ph.post_sample_s, ph.write_s, ph.verify_s)
+    if not all(v >= 0 for v in vals) or ph.compute_s <= 0:
+        raise ValueError("phase times must be non-negative and a cycle positive")
+    if not (isinstance(redshift_per_cycle_max, int) and redshift_per_cycle_max >= 0):
+        raise ValueError("redshift dumps per cycle must be a non-negative integer")
+    if ph.basis == "bound":
+        k, label = 1.0, "hard bound"
+    elif ph.basis == "measured":
+        if headroom < 1.0:
+            raise ValueError("headroom must be at least 1")
+        k, label = headroom, "measured allowance"
+    else:
+        raise ValueError("basis is 'bound' or 'measured'")
+    st, c, post, w, v = (k * x for x in vals)
+    writes = 1 + redshift_per_cycle_max
+    sample_max = c + post + writes * w
+    tail = sample_max + post + writes * w + v
+    stop = limit_s - st - tail
     if stop <= 0:
-        raise ValueError("a root cycle and a write do not fit in the interval")
-    return int(stop)
+        raise ValueError("the phases do not fit in the interval")
+    stop = int(stop)
+    return Budget(stop, label, st + stop + tail)
+
+
+def simulate_chunk(ph, stop_cpu, compute_times, redshift_cycles=()):
+    """Wall time from launch to the verified checkpoint, stepping Enzo's loop as in the pinned
+    source: per cycle the work, the sample, the stop test, the rebuild and leaf decision, then
+    every dump CheckForOutput writes on that cycle (CPU-time and redshift), and after the stop
+    the verification. Returns (wall seconds, stopping cycle, dumps written on it)."""
+    t = ph.startup_s
+    mark, cpu = t, 0.0
+    for k, c in enumerate(compute_times):
+        t += c
+        last = t - mark
+        cpu += last
+        mark = t
+        stop = cpu >= stop_cpu
+        t += ph.post_sample_s
+        n = (1 if cpu + 2 * last > stop_cpu else 0) + (redshift_cycles.count(k))
+        t += n * ph.write_s
+        if stop:
+            return t + ph.verify_s, k, n
+    raise ValueError("the trace does not reach the stop")
+
+
+def checkpoint_in_time(launch_to_verified_s, limit_s=DAY_S):
+    """The gate on each chunk: a verified checkpoint existed within the limit of launch."""
+    return launch_to_verified_s <= limit_s
 
 
 STOP_PLACEHOLDER = "@SEGMENT1_STOP_S@"
 
 
-def fill_segment1_stop(enzo_text, longest_cycle_s, write_s, limit_s=DAY_S):
-    """Fill the generator's segment-1 stop placeholder from measured times (the longest root
-    cycle and the longest write seen so far, or T0's for the first chunk). Refuses a file with
-    no placeholder or more than one, so a fixed cap is never overwritten."""
+def fill_segment1_stop(enzo_text, phases, redshift_per_cycle_max=1, limit_s=DAY_S):
+    """Fill the generator's segment-1 stop placeholder from stop_budget (T0's phase times for the
+    first chunk, then the run's largest). Refuses a file with no placeholder or more than one, so
+    a fixed cap is never overwritten. Returns (text, Budget) so the run record keeps the basis."""
     if enzo_text.count(STOP_PLACEHOLDER) != 1:
         raise ValueError("expected exactly one segment-1 stop placeholder")
-    return enzo_text.replace(STOP_PLACEHOLDER, str(segment1_stop(longest_cycle_s, write_s, limit_s)))
+    b = stop_budget(phases, redshift_per_cycle_max, limit_s)
+    return enzo_text.replace(STOP_PLACEHOLDER, str(b.stop_s)), b
+
+
+def max_targets_in_window(target_times, window):
+    """The most output redshifts (as code times) that fall in any window of the given length:
+    the redshift dumps that can land on one stop's near-limit cycles when the window is their
+    count times the largest root step. From the chunk's actual targets, not a default."""
+    ts = sorted(target_times)
+    best, j = 0, 0
+    for i in range(len(ts)):
+        while ts[i] - ts[j] > window:
+            j += 1
+        best = max(best, i - j + 1)
+    return best

@@ -526,6 +526,13 @@ the dumps a StopCPUTime stop writes are modelled, reserved and resumed from, and
 stop leaves a margin filled from measured cycle times. Both have synthetic tests. Nothing was
 built, installed or run. This note changes nothing above.
 
+**After Dots' fifth review of phase B (98dd68a, revise; 2026-12-19).** The leaf lookup now
+wraps tracer positions across the periodic boundary as Enzo's particle transfer does, and a
+tracer with no root grid is an error. Segment 1's stop is budgeted phase by phase to a verified
+checkpoint within 24 hours, labelled a hard bound or a measured allowance, and the space check
+counts the dumps retained at a stop. Nothing was built, installed or run. This note changes
+nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

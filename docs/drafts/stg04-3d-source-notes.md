@@ -375,3 +375,42 @@ need a factor of about 5.72 and a new cost check; that is not proposed.
 
 The patch was not compiled; `git apply --check` passes against `7409c9a`. Nothing was built,
 installed or run, and nothing was done on yixin.
+
+## 12. Fifth revision after Dots' review of 98dd68a (fifth review, revise)
+
+1. **Periodic seam (blocking).** The particle push leaves positions unwrapped until particle
+   transfer (`Grid_UpdateParticlePosition.C:79–84`), and that transfer runs after the leaf
+   decision at the start of `RebuildHierarchy`. The lookup now wraps a copy of the position the
+   way the transfer does (`Grid_CommunicationTransferParticlesOpt.C:84–91`: one domain width
+   when past either face) and maps a point on the right face to the left face, the same point
+   under periodicity, so the half-open grid test finds it; the wrapped copy is also what a remote
+   query carries, and the stored position is never changed. At the level-0 rebuild a tracer with
+   no root grid after the wrap is now an error (`ENZO_VFAIL`), never a clean observation; above
+   level 0 it still waits for the coarser rebuild. The run's boundaries are periodic on every
+   face (`LeftFaceBoundaryCondition = 3 3 3`). Synthetic test, `t1/test_tracer_leaf`: Dots' case
+   of a root-grid tracer pushed to x = L + ε whose wrapped destination lies in a fine child that
+   the level-0 rebuild then removes, under a clean parent, with a marked and a clean child, on
+   the same rank and on another rank (one query each); without the wrap the old leaf is missed;
+   an unresolved root lookup raises; the 40 random hierarchies now include a fine grid on the
+   far side of the seam, tracers pushed up to a root cell past the box, and the domain wrap.
+2. **24-hour checkpoint gate.** `driver/enzo_output.stop_budget` replaces `segment1_stop`. It
+   budgets, from launch, the startup before Enzo's clock (`EvolveHierarchy.C:178`), the
+   stopping cycle's sample (at most a cycle's work plus the previous cycle's rebuild, leaf
+   decision, CPU-time dump and coincident redshift dumps, since CPUTime is the wall time since
+   that clock start), the stopping cycle's rebuild and leaf decision, its CPU-time dump and
+   coincident redshift dumps, and the driver's verification, each as its own phase
+   (`Phases`). With true upper bounds the result is labelled a hard bound; with prior maxima
+   (T0's, then the run's) each phase is scaled by a headroom of 1.5 and the result is labelled a
+   measured allowance, and each chunk's launch-to-verified time is still checked against 24 h
+   (`checkpoint_in_time`). `simulate_chunk` steps the pinned loop (work, sample, stop test,
+   rebuild, every dump of that cycle, verification); the timed test runs it with redshift dumps
+   on the stopping cycle and on the one before, over many phase offsets, and checks the budget
+   holds and that a stop which leaves out the post-sample phases misses. Space:
+   `gates.stop_space_needed` replaces `stop_dumps_reserve` and counts the generation retained at
+   the stop, every dump the stop can write (`max_cpu_dumps`, and `max_targets_in_window` on the
+   chunk's own output redshifts over the near-limit window), at the measured size of the latest
+   dump, plus the previous verified generation kept until the new one is verified.
+3. **Accepted in scope.** The clipping-counter definition and the x_H₂ round trip.
+
+The patch was not compiled; `git apply --check` passes against `7409c9a`. Nothing was built,
+installed or run, and nothing was done on yixin.

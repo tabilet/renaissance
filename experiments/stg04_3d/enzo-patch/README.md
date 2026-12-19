@@ -40,6 +40,10 @@ Revised after Dots' reviews b3ca2cb, 5521021 and 2acd7d6; source notes §7, §9 
 | `Grid_FloorHistory.C`, `Grid.h` | Cover-aware `FloorHistoryFlagTracers` and the small accessors the leaf decision uses. |
 | `sources.cmake` | Adds `FloorHistoryLeaves.C`. |
 
+| File (fifth revision) | Change |
+|---|---|
+| `FloorHistoryLeaves.C` | The leaf lookup wraps a copy of the position as particle transfer does, with the right face mapped to the left; a tracer with no root grid at the level-0 rebuild is an error. |
+
 Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
 φ_c, `NumberOfParticleAttributes = 1` (in the unpatched build too), `FloorHistoryTracerAttribute = 0`,
 one write check, `WriteFletcher32 = 1` unless T1 chooses the digest, and

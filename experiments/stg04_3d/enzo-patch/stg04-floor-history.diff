@@ -163,10 +163,10 @@ index 0000000..c2a891a
 +}
 diff --git a/src/enzo/FloorHistoryLeaves.C b/src/enzo/FloorHistoryLeaves.C
 new file mode 100644
-index 0000000..fba4263
+index 0000000..845abaa
 --- /dev/null
 +++ b/src/enzo/FloorHistoryLeaves.C
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,233 @@
 +/***********************************************************************
 +/
 +/  STG-04 FLOOR-HISTORY PATCH: TRACER DECISIONS ON THE SYNCHRONIZED LEAF
@@ -178,13 +178,14 @@ index 0000000..fba4263
 +/    done) and nothing has yet been collected, moved or regridded; and once
 +/    more after the level-0 rebuild, before output. For every tracer on a
 +/    grid at a level >= level, it finds the finest grid at a level >= level
-+/    whose active region holds the tracer, which is the leaf there, and
++/    whose active region holds the tracer (at its position wrapped as
++    particle transfer wraps it), which is the leaf there, and
 +/    sets the sticky flag if that leaf cell has phi >= FloorHistoryThreshold.
 +/    The leaf may be on another rank: such tracers are sent to the leaf's
 +/    owner as (leaf grid, position) queries and the answers come back.
 +/    A tracer that no grid at these levels holds is left alone: its leaf is
 +/    a coarser grid, which this rebuild does not touch, and it is decided
-+/    when that coarser level rebuilds. No decision is taken from a covered
++/    when that coarser level rebuilds. At level 0 such a tracer is an error. No decision is taken from a covered
 +/    parent cell or an interpolated ghost zone.
 +/
 +/    FloorHistoryFlagTracersOnGrid(Grid): the local check that EvolveLevel
@@ -227,6 +228,28 @@ index 0000000..fba4263
 +    covers.push_back(c->GridData);
 +  return Grid->GridData->FloorHistoryFlagTracers(int(covers.size()),
 +						 covers.empty() ? NULL : &covers[0]);
++}
++
++/* The lookup position. The particle push leaves positions unwrapped until
++   particle transfer, which runs after this decision; the lookup applies the
++   same wrap as that transfer (Grid_CommunicationTransferParticlesOpt.C:84-91,
++   one domain width) to a copy, and maps a point on the domain's right face to
++   the left face, the same point under periodicity, so that the half-open
++   grid test finds it. The stored position is never changed. */
++
++static void FloorHistoryWrap(FLOAT pos[])
++{
++  for (int dim = 0; dim < MAX_DIMENSION; dim++) {
++    FLOAT w = DomainRightEdge[dim] - DomainLeftEdge[dim];
++    if (w <= 0)
++      continue;
++    if (pos[dim] > DomainRightEdge[dim])
++      pos[dim] -= w;
++    else if (pos[dim] < DomainLeftEdge[dim])
++      pos[dim] += w;
++    if (pos[dim] == DomainRightEdge[dim])
++      pos[dim] = DomainLeftEdge[dim];
++  }
 +}
 +
 +/* The finest grid at a level >= RootLevel holding pos, or NULL. Start
@@ -293,9 +316,18 @@ index 0000000..fba4263
 +      if (!G->FloorHistoryIsTracer(n))
 +	continue;
 +      G->FloorHistoryGetPosition(n, pos);
++      FloorHistoryWrap(pos);
 +      HierarchyEntry *leaf = FloorHistoryLeaf(grids[g], levels[g], level, pos, LevelArray);
-+      if (leaf == NULL)
++      if (leaf == NULL) {
++	/* At level 0 every wrapped position lies on a root grid; a miss is an
++	   error, never a clean observation. Above level 0 the leaf is coarser
++	   and that level's rebuild decides it. */
++	if (level == 0)
++	  ENZO_VFAIL("FloorHistory: tracer %"ISYM" on a level-%"ISYM" grid has no "
++		     "root grid at (%"GOUTSYM", %"GOUTSYM", %"GOUTSYM").\n", n,
++		     levels[g], pos[0], pos[1], pos[2])
 +	continue;
++      }
 +      int owner = leaf->GridData->ReturnProcessorNumber();
 +      if (owner == MyProcessorNumber) {
 +	if (leaf->GridData->FloorHistoryAffectedAt(pos) == 1)
