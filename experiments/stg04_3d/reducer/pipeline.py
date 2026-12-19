@@ -13,8 +13,6 @@ from experiments.stg04_3d.reducer import aperture, binding, constants as c, core
 class Config:
     fixed_radii: tuple = (0.05, 0.1, 0.2)      # proper kpc, frozen from T2
     shell_dr: float = 0.02
-    n_min_e1: float = 1e2                      # E1 cuts, frozen from T2 (provisional)
-    x_min_e1: float = 1e-4
     phi_c: float = 0.5
     min_members: int = 32
     decision_z: tuple = (22.0, 18.0)
@@ -85,7 +83,7 @@ def reduce(snap: Snapshot, cfg=None, prev_hosts=None):
         g = snap.gas
         shape = snap.grid_shape
         nH, T, xh2 = (np.asarray(g[k]).reshape(shape) for k in ("nH", "T", "xH2"))
-        core_lab, n_core, lab_lab, n_lab = cores.cores_and_labels(nH, T, xh2, cfg.n_min_e1, cfg.x_min_e1)
+        core_lab, n_core, lab_lab, n_lab = cores.cores_and_labels(nH, T, xh2)   # plan 5.1's frozen cuts
         tr = snap.tracers
         for kind, lab, n in (("core", core_lab, n_core), ("labelled", lab_lab, n_lab)):
             mem = cores.members(lab, tr.get("cell", []), tr.get("id", []))

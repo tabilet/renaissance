@@ -39,18 +39,50 @@ class Floor(unittest.TestCase):
         self.assertTrue(j.pulse_traced([True, True])[0])
         self.assertFalse(j.pulse_traced([True, False])[0])
 
-    def test_9_missed_mass_and_acceptance(self):
-        m = np.array([50.0, 30.0, 0.5, 19.5])
-        ok, frac = j.missed_affected_mass(100.0, np.array([0.9, 0.8, 0.1, 0.9]),
-                                          np.array([False, False, False, True]), m, 0.5)
+    def test_9_counts_only_the_floored_material(self):
+        # Dots, 0054989 item 7: 100 units floored; a 10-unit cell holding 0.5 affected units,
+        # with phi < phi_c and no flagged tracer, misses 0.5%, not 10%
+        cell_mass = np.array([10.0, 40.0, 60.0])
+        colour = np.array([0.05, 1.0, 59.5 / 60])
+        aff = j.affected_mass_from_colour(colour, cell_mass)
+        ok, frac = j.missed_affected_mass(100.0, aff, np.array([0.1, 0.9, 0.9]),
+                                          np.array([False, True, True]), 0.5)
         self.assertTrue(ok)
         self.assertAlmostEqual(frac, 0.005)
-        ok, frac = j.missed_affected_mass(100.0, np.array([0.9, 0.1, 0.1, 0.9]),
-                                          np.zeros(4, bool), m, 0.5)
-        self.assertFalse(ok)
+
+    def test_9_adding_pristine_gas_changes_nothing(self):
+        aff = np.array([0.5, 40.0, 59.5])
+        phi, flag = np.array([0.1, 0.9, 0.9]), np.array([False, True, True])
+        base = j.missed_affected_mass(100.0, aff, phi, flag, 0.5)[1]
+        # pristine gas mixes into the first cell: its mass grows, its colour falls, the
+        # floored material it holds does not change
+        cell = np.array([10.0, 40.0, 60.0])
+        aff2 = j.affected_mass_from_colour(aff / (cell + [990.0, 0, 0]), cell + [990.0, 0, 0])
+        self.assertAlmostEqual(j.missed_affected_mass(100.0, aff2, phi, flag, 0.5)[1], base)
+        # and a wholly pristine extra cell adds nothing
+        out = j.missed_affected_mass(100.0, np.append(aff, 0.0), np.append(phi, 0.0),
+                                     np.append(flag, False), 0.5)[1]
+        self.assertAlmostEqual(out, base)
+
+    def test_9_limit_is_inclusive(self):
+        phi, flag = np.array([0.1, 0.9]), np.array([False, False])
+        self.assertTrue(j.missed_affected_mass(100.0, np.array([1.0, 99.0]), phi, flag, 0.5)[0])
+        self.assertFalse(j.missed_affected_mass(100.0, np.array([1.0001, 98.9999]), phi, flag, 0.5)[0])
+
+    def test_9_refuses_inconsistent_inputs(self):
+        with self.assertRaises(ValueError):
+            j.missed_affected_mass(100.0, np.array([60.0, 50.0]), np.zeros(2), np.zeros(2, bool), 0.5)
+        with self.assertRaises(ValueError):
+            j.affected_mass_from_colour(np.array([1.2]), np.array([1.0]))
+
+    def test_acceptance_needs_eight_explicit_booleans(self):
         self.assertTrue(j.patch_accepted([True] * 8, 0.01))
         self.assertFalse(j.patch_accepted([True] * 7 + [False], 0.0))
         self.assertFalse(j.patch_accepted([True] * 8, 0.0101))
+        for bad in ([], [True] * 7, [True] * 9, [(False, 0.3)] * 8, [1] * 8, [True] * 7 + [(True, 1)]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                j.patch_accepted(bad, 0.0)
+        self.assertTrue(j.patch_accepted(list(np.ones(8, bool)), 0.0))
 
 
 class Tracers(unittest.TestCase):

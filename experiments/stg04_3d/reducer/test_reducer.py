@@ -283,6 +283,74 @@ class Masks(unittest.TestCase):
             self.assertFalse(m0 & m1, name)                 # each its own members
             self.assertTrue(m0 and m1, name)
 
+    # Dots, 0054989 item 1: plan 5.1's cuts are inclusive; at the density and H2 limits a
+    # cell at 400 K passes both masks, 500 K only E1, 501 K neither. Answers by hand.
+    BOUNDARY = [(400.0, True, True), (500.0, True, False), (501.0, False, False),
+                (450.0, True, False), (399.9, True, True)]
+
+    def boundary_snapshot(self, temps, nH=100.0, xh2=1e-4):
+        n = 2 * len(temps) + 1
+        shape = (n, 1, 1)
+        idx = np.indices(shape).reshape(3, -1).T
+        ng = n
+        T = np.full(ng, 2000.0)
+        nh = np.full(ng, 1.0)
+        x = np.full(ng, 1e-6)
+        for i, t in enumerate(temps):            # isolated cells at x = 1, 3, 5, ...
+            T[2 * i + 1], nh[2 * i + 1], x[2 * i + 1] = t, nH, xh2
+        gas = {"pos": (idx + 0.5) * 0.1, "vel": np.zeros((ng, 3)), "mass": np.ones(ng),
+               "width": np.full(ng, 0.1), "T": T, "nH": nh, "xH2": x, "xe": np.full(ng, 1e-4),
+               "level": np.full(ng, 8), "phi": np.zeros(ng), "potential": np.zeros(ng)}
+        dm = {"pos": np.array([[0.05, 0.05, 0.05]]), "vel": np.zeros((1, 3)), "mass": np.ones(1),
+              "id": np.array([1]), "width": np.full(1, 0.1)}
+        return A.Snapshot(30.0, 100.0, 0.1 * n, dm, gas, {"id": [], "pos": [], "flag": [], "cell": []},
+                          shape)
+
+    def masks_of(self, rec):
+        cells = lambda kind: {k[1] for k in rec if k[0] == kind}
+        return cells("core"), cells("labelled")
+
+    def test_frozen_cuts_inclusive_in_both_paths(self):
+        temps = [t for t, _, _ in self.BOUNDARY]
+        s = self.boundary_snapshot(temps)
+        for name, rec in (("reducer", pipeline.reduce(s)), ("reference", record.build(s))):
+            e1, lab = self.masks_of(rec)
+            for i, (t, in_e1, in_lab) in enumerate(self.BOUNDARY):
+                cell = 2 * i + 1
+                self.assertEqual(cell in e1, in_e1, (name, t, "E1"))
+                self.assertEqual(cell in lab, in_lab, (name, t, "label"))
+
+    def test_density_and_abundance_limits_inclusive_in_both_paths(self):
+        for nH, xh2, ok in ((100.0, 1e-4, True), (99.99, 1e-4, False), (100.0, 0.99e-4, False)):
+            s = self.boundary_snapshot([400.0], nH, xh2)
+            for name, rec in (("reducer", pipeline.reduce(s)), ("reference", record.build(s))):
+                e1, lab = self.masks_of(rec)
+                self.assertEqual(1 in e1, ok, (name, nH, xh2))
+                self.assertEqual(1 in lab, ok, (name, nH, xh2))
+
+    def test_reducer_mask_functions_at_the_limits(self):
+        T = np.array([400.0, 500.0, 501.0])
+        one = np.full(3, 100.0), np.full(3, 1e-4)
+        self.assertEqual(cores.e1_mask(one[0], T, one[1]).tolist(), [True, True, False])
+        self.assertEqual(cores.label_mask(one[0], T, one[1]).tolist(), [True, False, False])
+
+    def test_hot_bridge_splits_e1_in_both_paths(self):
+        # the fixture's bridge at 1,000 K fails E1, so the block is two cores, each labelled
+        s = A.snapshot(17, bridge_T=1000.0)
+        for name, r in (("reducer", pipeline.reduce(s)), ("reference", record.build(s))):
+            self.assertEqual(len([k for k in r if k[0] == "core"]), 2, name)
+            self.assertEqual(len([k for k in r if k[0] == "labelled"]), 2, name)
+            self.assertTrue(all(r[k]["labelled"] for k in r if k[0] == "core"), name)
+
+    def test_planted_strict_inequality_is_caught(self):
+        # a one-sided T < 400 in the reducer's label is a disagreement on the boundary snapshot
+        s = self.boundary_snapshot([400.0, 300.0])
+        real = cores.label_mask
+        with mock.patch("experiments.stg04_3d.reducer.cores.label_mask",
+                        lambda nH, T, x, *a, **k: real(nH, T, x, *a, **k) & (np.asarray(T) < 400.0)):
+            red = pipeline.reduce(s)
+        self.assertNotEqual(self.masks_of(red)[1], self.masks_of(record.build(s))[1])
+
     def test_label_components_against_flood_fill(self):
         rng = np.random.default_rng(18)
         mask = rng.random((9, 9, 9)) < 0.35

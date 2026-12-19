@@ -25,3 +25,10 @@ def mean_matter_density(z):
 def u_thermal(T):
     """3/2 k T / (mu m_p) in (km/s)^2 (1 erg/g = 1e-10 (km/s)^2)."""
     return 1.5 * BOLTZMANN_CGS * T / (MU * PROTON_G) * 1e-10
+
+
+# Plan 5.1 temperature cuts, inclusive (Dots, 0054989 item 1)
+T_E1 = 500.0
+T_LABEL = 400.0
+N_MIN = 1e2                       # cm^-3
+X_MIN = 1e-4                      # n_H2 / n_H

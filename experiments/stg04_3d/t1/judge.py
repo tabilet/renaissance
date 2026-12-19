@@ -52,17 +52,46 @@ def pulse_traced(flags_after):
     return bool(np.all(flags_after)), int(np.sum(~np.asarray(flags_after, bool)))
 
 
-def missed_affected_mass(floored_mass, phi_after, has_flagged_tracer, cell_mass, phi_c):
-    """Test 9: floored mass that at the next output has phi < phi_c and no flagged tracer, as a
-    fraction of the floored mass; passes at most 1%."""
-    miss = np.asarray(cell_mass)[(np.asarray(phi_after) < phi_c) & ~np.asarray(has_flagged_tracer, bool)].sum()
+def affected_mass_from_colour(colour, cell_mass):
+    """The floored material in each cell from an independently advected pulse colour: a passive
+    scalar set to 1 on the floored gas at the pulse and 0 everywhere else, so colour x cell mass
+    is the floored material a cell holds after mixing, whatever pristine gas has joined it."""
+    c, m = np.asarray(colour, float), np.asarray(cell_mass, float)
+    if np.any((c < 0) | (c > 1 + 1e-12)):
+        raise ValueError("pulse colour outside [0, 1]")
+    return c * m
+
+
+def missed_affected_mass(floored_mass, affected_mass, phi_after, has_flagged_tracer, phi_c):
+    """Test 9 (Dots, 0054989 item 7): the floored material that at the next output sits in
+    cells with phi < phi_c and no flagged tracer, as a fraction of the mass floored; passes at
+    most 1%, inclusive. affected_mass is the floored material per cell (from
+    affected_mass_from_colour or another tracked contribution), never the whole cell mass,
+    so gas that never met the floor cannot count."""
+    a = np.asarray(affected_mass, float)
+    if floored_mass <= 0 or not np.isfinite(floored_mass):
+        raise ValueError("floored mass must be positive")
+    if np.any(a < 0) or a.sum() > floored_mass * (1 + 1e-9):
+        raise ValueError("affected mass is negative or exceeds the mass floored")
+    miss = a[(np.asarray(phi_after) < phi_c) & ~np.asarray(has_flagged_tracer, bool)].sum()
     frac = float(miss) / floored_mass
     return frac <= MISSED_MASS_LIMIT, frac
 
 
+def _is_bool(x):
+    return isinstance(x, (bool, np.bool_))
+
+
 def patch_accepted(results_1_to_8, missed_fraction):
-    """The patch is used only if tests 1 to 8 pass and test 9's missed mass is at most 1%."""
-    return all(results_1_to_8) and missed_fraction <= MISSED_MASS_LIMIT
+    """The patch is used only if tests 1 to 8 each pass and test 9's missed mass is at most 1%.
+    results_1_to_8 must be exactly eight booleans: an empty list, a (passed, value) pair or any
+    other value is refused rather than read as truthy."""
+    r = list(results_1_to_8)
+    if len(r) != 8 or not all(_is_bool(x) for x in r):
+        raise ValueError("tests 1 to 8 need eight explicit pass/fail booleans")
+    if not np.isfinite(missed_fraction):
+        raise ValueError("missed fraction is not finite")
+    return all(bool(x) for x in r) and missed_fraction <= MISSED_MASS_LIMIT
 
 
 def zeldovich_positions(q, a, a_cross, k):

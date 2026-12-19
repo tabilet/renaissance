@@ -1,14 +1,21 @@
 """Masks, cores and members (plan sections 6.1 item 5, 6.3, 6.4, 6.6 items 5 and 7).
 
 Works on a uniform grid of cells (the finest level resampled, or a test grid). Cores are the
-6-connected regions of the E1 mask; labelled cores are the 6-connected regions of E1 gas
-below 400 K, so a component that only partly passes 400 K gives one labelled core per
-separate 400 K region (T1's linking case (a)). The cuts are parameters, frozen from T2.
+6-connected regions of the E1 mask; labelled cores are the 6-connected regions of the label
+mask, so a component that only partly passes 400 K gives one labelled core per separate
+400 K region (T1's linking case (a)).
+
+The cuts are frozen by plan section 5.1 and are all inclusive:
+E1 is n_H >= 1e2, T <= 500 K, x_H2 >= 1e-4; the label is n_H >= 1e2, T <= 400 K,
+x_H2 >= 1e-4, so every labelled cell is in E1 (Dots, 0054989 item 1).
 """
 import numpy as np
 
 from experiments.stg04_3d.reducer import binding, constants as c
 
+N_MIN = 1e2
+X_MIN = 1e-4
+T_E1 = 500.0
 T_LABEL = 400.0
 
 
@@ -17,8 +24,14 @@ def x_h2(rho_h2, rho):
     return np.asarray(rho_h2, float) / (2 * c.X_HYDROGEN * np.asarray(rho, float))
 
 
-def e1_mask(nH, xh2, n_min, x_min):
-    return (np.asarray(nH) >= n_min) & (np.asarray(xh2) >= x_min)
+def e1_mask(nH, T, xh2, n_min=N_MIN, x_min=X_MIN, t_max=T_E1):
+    """M13's cold cuts, inclusive (plan 5.1)."""
+    return (np.asarray(nH) >= n_min) & (np.asarray(T) <= t_max) & (np.asarray(xh2) >= x_min)
+
+
+def label_mask(nH, T, xh2, n_min=N_MIN, x_min=X_MIN, t_max=T_LABEL):
+    """The cooled label: E1's density and abundance cuts with T <= 400 K, inclusive."""
+    return (np.asarray(nH) >= n_min) & (np.asarray(T) <= t_max) & (np.asarray(xh2) >= x_min)
 
 
 def label_components(mask):
@@ -49,10 +62,10 @@ def label_components(mask):
     return remap[lab], len(uniq)
 
 
-def cores_and_labels(nH, T, xh2, n_min, x_min, t_label=T_LABEL):
-    e1 = e1_mask(nH, xh2, n_min, x_min)
+def cores_and_labels(nH, T, xh2, n_min=N_MIN, x_min=X_MIN, t_e1=T_E1, t_label=T_LABEL):
+    e1 = e1_mask(nH, T, xh2, n_min, x_min, t_e1)
     cores, n_cores = label_components(e1)
-    labelled, n_lab = label_components(e1 & (np.asarray(T) < t_label))
+    labelled, n_lab = label_components(label_mask(nH, T, xh2, n_min, x_min, t_label))
     return cores, n_cores, labelled, n_lab
 
 

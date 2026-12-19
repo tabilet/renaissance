@@ -17,8 +17,8 @@ def sequence(n=8, seed=0):
             g["nH"][:] = 1.0
             g["xH2"][:] = 1e-6
             g["T"][:] = 1000.0
-        elif i < 5:                        # E1, not yet below 400 K
-            g["T"][g["T"] < 400] = 1000.0
+        elif i < 5:                        # E1 (T <= 500 K), not yet at the label's 400 K
+            g["T"][g["T"] <= 400] = 450.0
         snaps.append(s)
     return snaps
 

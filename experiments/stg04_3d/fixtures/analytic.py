@@ -53,10 +53,10 @@ def hubble(z):
     return 0.0674 * math.sqrt(0.3153 * (1 + z) ** 3 + 0.6847)
 
 
-def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, v_shift=(0, 0, 0)):
+def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, v_shift=(0, 0, 0), bridge_T=450.0):
     """One halo (a uniform DM sphere of radius 0.2 kpc at 400 rho_mean, so R_200 = 2^(1/3)
     times 0.2 kpc for the DM alone) in a sparse background, a gas grid with one E1 component
-    holding two separate cold (< 400 K) regions, and tracers."""
+    holding two separate cold (<= 400 K) regions, and tracers."""
     rng = np.random.default_rng(seed)
     c = np.full(3, box / 2)
     Rs = 0.2
@@ -78,8 +78,11 @@ def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, 
           (idx[:, 2] >= 9) & (idx[:, 2] < 11)
     nH[blk], xh2[blk] = 300.0, 1e-3
     nH[(idx[:, 0] == 10) & (idx[:, 1] == 10) & (idx[:, 2] == 10)] = 400.0     # the peak
-    # two cold regions inside it, separated by a warm slab at x = 9..10
+    # two cold regions inside it, joined by a 450 K bridge at x = 9..10: the bridge passes
+    # E1 (T <= 500 K) but not the label (T <= 400 K), so the block is one core holding two
+    # labelled cores (plan 5.1; Dots, 0054989 item 1). bridge_T > 500 splits E1 instead.
     cold = blk & ((idx[:, 0] == 8) | (idx[:, 0] == 11))
+    T[blk] = bridge_T
     T[cold] = 300.0
     rho = nH * 1.67262192e-24 / 0.76
     mass = np.full(ng, 1e-3 * m_p) * nH

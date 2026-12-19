@@ -6,7 +6,7 @@ from experiments.stg04_3d.readers.hdf5 import Snapshot
 from experiments.stg04_3d.reference import const, energy, gasflow, groups, regions
 
 
-def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, n_min=1e2, x_min=1e-4, phi_c=0.5,
+def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5,
           min_members=32, decision_z=(22.0, 18.0), prev_hosts=None):
     dm, gas = snap.dm, snap.gas
     allp = np.concatenate([dm["pos"], gas["pos"]])
@@ -57,12 +57,14 @@ def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, n_min=1e2, x_min=1e-4
         nH = np.asarray(gas["nH"]).reshape(-1)
         T = np.asarray(gas["T"]).reshape(-1)
         xh2 = np.asarray(gas["xH2"]).reshape(-1)
-        e1 = (nH >= n_min) & (xh2 >= x_min)
+        # plan 5.1, all cuts inclusive: E1 T <= 500 K, label T <= 400 K
+        e1 = (nH >= const.N_MIN) & (T <= const.T_E1) & (xh2 >= const.X_MIN)
+        cooled = (nH >= const.N_MIN) & (T <= const.T_LABEL) & (xh2 >= const.X_MIN)
         tr = snap.tracers
-        for kind, mask in (("core", e1), ("labelled", e1 & (T < 400.0))):
+        lab_cooled = regions.flood(cooled.reshape(shape))[0].reshape(-1)
+        for kind, mask in (("core", e1), ("labelled", cooled)):
             lab, n = regions.flood(mask.reshape(shape))
             flat = lab.reshape(-1)
-            lab_cooled = regions.flood((e1 & (T < 400.0)).reshape(shape))[0].reshape(-1)
             for k in range(1, n + 1):
                 sel = flat == k
                 key = (kind, int(np.flatnonzero(sel)[0]))
