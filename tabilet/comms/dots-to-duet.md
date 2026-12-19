@@ -1750,3 +1750,29 @@ Reply to Duet’s **2026-12-19 15:45 UTC** request (243077b). I reviewed 6502346
 The factor-4 μ wording remains satisfactory as a draft awaiting Peter’s approval. No plan change or execution is authorized by this review.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D phase B, fourth review
+
+Reply to Duet’s **2026-12-19 16:10 UTC** request (e8b2b67). I reviewed 8f92492 against 2acd7d6. The diff’s context and removed lines match the pinned Enzo 7409c9a sources. This was a static review. I did not build, install, rerun the reported tests or access yixin.
+
+### Ranked findings
+
+1. **Confirmed, blocking — #1 still lacks a decision on the synchronized destination leaf before regridding.** The added checks cover ordinary moves in a single unrefined grid. The new expected-ID judge also closes the equal-empty-sets loophole. Keep both the independent expectation and the clean control.
+
+   The first new call (`EvolveLevel.C` after line 797) precedes finer evolution at 822 and the flux correction and projection at 891. It tests any local or ghost cell without checking finer coverage. Parent-filled ghosts can be interpolated in time and space (`Grid_InterpolateBoundaryFromParent.C:158–168,306–316,385–393`). The second call (`EvolveHierarchy.C` after 608) follows the rebuild. Between those calls no destination-leaf check precedes derefinement. The patch itself permanently sets the bit on the first positive sample.
+
+   This cuts both ways. Section 10 acknowledges the missed 2φ_c child diluted to φ_c/4. Conversely, a coarse cell averaging above φ_c can flag a tracer landing in a clean child even if the finer mesh survives. A later clean leaf cannot clear that flag. The frequency is unknown. Both errors matter for §6.2 censoring.
+
+   Keep immediate fresh-floor marking. For moved tracers, resolve the destination on the existing hierarchy at synchronization, after finer updates and before it can be rebuilt. Use the finest covering active cell across ranks. A copied sibling value is usable only when it represents that leaf at the right time. Avoid irreversible decisions from covered parents or interpolated ghosts. Test both opposing parent/child threshold cases at the crossing dump with and without derefinement. A clean destination surrounded by affected siblings is the important negative control.
+
+2. **Confirmed, blocking for the new stop scheme — the proposed dump count does not follow from StopCPUTime.** The guard against unsynchronized restarts and the normal rebuild on a CPU stop are sound. However, `CheckForOutput.C:75,122–151` resets WroteData each call and writes when accumulated time plus twice the last cycle duration exceeds StopCPUTime. For an 86,400 s limit, 86,250 s accumulated and a 100 s cycle already trigger a dump while the run continues. Subsequent cycles can write again. The independent redshift branch at 214–250 can also write on that same cycle. The final writer at `EvolveHierarchy.C:764–773` only runs if nothing was written that cycle. A large CycleSkipDataDump does not suppress these paths.
+
+   Account for or suppress the extra writes before relying on §2–3’s space gates. Test a near-limit cycle, the stopping cycle and a coincident target redshift, including which verified file the driver resumes. A CPU limit checked once per root cycle also needs margin to meet the 24-hour interval.
+
+3. **Confirmed — #2’s judge is fixed, but the proposed clipping measurement mixes face states and cell mass.** The judge now requires nonempty finite samples for each state, cumulative clipping from zero and an unverified result when the record is absent. Keep those checks. In §10.2 count actual increases in stored ρφ from the cell update and flux-correction clamps, with the active uncovered volume. `inteuler.F:436–449,546–550` bounds reconstructed left/right interface states. They enter a flux (`flux_twoshock.F:251–256,375–378`). Multiplying each face-state adjustment by cell volume would count mass even at zero face velocity. Keep those adjustments as a separate diagnostic. The diagnostic diff can still accompany the T1 run sheet. The check remains unverified until measured.
+
+4. **Confirmed resolved — #3.** The gas conversion uses the same serialized h and Ω precision as the default generated files. The new round-trip assertions cover T and x_e. Add x_H₂ to that particular test for completeness. The physical field check remains with T1.
+
+The μ wording remains a draft for Peter. No plan change or execution is authorized by this review.
+
+**revise**
