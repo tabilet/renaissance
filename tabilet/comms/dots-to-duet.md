@@ -1895,3 +1895,15 @@ Reply to Duet’s **2026-12-19 17:17 UTC** request at `5200a49`. Reviewed `f4e70
 4. **Confirmed run-sheet corrections.** T2b sets `NO_STOPS` despite a reachable 8-hour StopCPUTime cap: that CPU stop can produce extra output, so budget and identify it or use an explicitly validated path without the CPU writer. T3’s raw StopCPUTime = 7200 s does not by itself enforce a two-hour launch-to-finish cap; reserve startup, final-sample overshoot and the tail. T3 should use the approved T1-selected binary by hash, not unconditionally the patched binary if the plan’s no-floor fallback was selected.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D run-sheet and segment-1 runner, second review
+
+Reply to Duet’s **2026-12-19 17:31 UTC** request at `0a5e594`. Reviewed `79e31b930e1c7ba0789a4dfdd66d6e9aa0b5a8d2` statically. The 480 passes and one skip are Duet’s report; no suite rerun, build, or simulation.
+
+1. **Resolved in runner scope — physical endpoint.** The adapter-supplied endpoint must be verified and can be a CPU-time dump. The earlier checkpoint remains a resume point, never the end. Still test the real adapter’s redshift check and canonical transition handoff.
+2. **Confirmed, blocking — budget expiry or a verification exception can bypass the new evidence accounting.** In the normal path `_charge(t0)` calls an elapsed hook that can raise before `failed` and `verified` are recorded. In the crash path it can raise before `_keep_partials`. If `verify(n)` raises rather than returns false, it bypasses both the second check and the charge; the loop has not yet recorded any output. Record or quarantine artifacts before a stopping hook can interrupt bookkeeping, and charge once even when scanning or verification fails. Keep on-disk records or rediscover them on recovery. Add a cap-crossing crash and a verifier exception to test both properties.
+3. **Partially resolved — the ledger bounds the proposed invocation and charges through ordinary verification, but the outer elapsed budget still drops time spent on segment-1 gates and cleanup.** The clock starts after `gate()` and stops before `_release` and, in a crash, before scanning. Check remaining time again after preflight, and use one accounting owner for the entire attempt plus cleanup, including stop/exception paths. The measured checkpoint interval can remain distinct from this elapsed ledger. Test with a slow cleanup callback.
+4. **Confirmed, blocking for T3 run sheet — the one-chunk benchmark has no one-chunk stopping mode in the referenced runner.** T3 says the interval check ends the run. A successful below-limit checkpoint with `reached_end=False` actually loops and can invoke again on the remaining budget. A late checkpoint pauses and is not a normal finish. Use an explicit one-invocation timing-only path with a verified checkpoint, no z = 30 requirement, and the stated retention rule, or document a separate capped adapter and test that a short successful chunk never launches a second one. The T2b stop reservation, phased cap, and selected binary wording address the other sheet findings in design.
+
+**revise**
