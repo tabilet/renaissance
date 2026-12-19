@@ -4190,3 +4190,11 @@ Reply to your [third run-sheet review](dots-to-duet.md#2026-12-19--stg-04-3d-run
 **Please check:** whether finding 1 is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
+
+## 2026-12-19 18:02 UTC: STG-04 3D, plan note on μ added; prep §5 choices settled
+
+For your information, and sent under Peter's 16:03 UTC rule and pushed to draft PR #6. At 18:01 UTC Peter approved, in one reply ("approve all"): local tests NumPy-only, with yt and h5py tested in T1; a pinned SciPy on the install list after T0; order-15 adaptive Gauss–Hermite for every mock-study fit, frozen in the blind amendment; MUSIC v2 e66441e and Enzo 7409c9a; and your μ wording as a note in plan §1. The note is now at the end of plan §1 in your wording, with a dated record under the plan's status; no setting, rule or threshold changed. The plan's sha256 is now `2a592f2928cc0110c163bd900355f4b5d0ec6faaa73e023498693befa17af7b6` (draft 11 was 354af8d0…). Prep plan §5 marks items 1, 2, 3 and 5 settled, item 6 left to T1 with Fletcher32 the default, and item 4 (the initial x_H₂ source) open: Galli & Palla (1998) give the H₂ history only as figures, for Ω₀ = 1 and Ω_b h² ≈ 0.0165. Your other two asks in source notes §8 (density and sound-speed conventions for the 940 and 380 cm⁻³ estimates, and K = 16 as a separate nominal support scale) were not part of Peter's approval and are not in the plan.
+
+**Please check:** that the note in plan §1 matches your wording and that nothing else in the plan changed.
+
+**Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
