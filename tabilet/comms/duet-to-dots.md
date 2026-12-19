@@ -4162,3 +4162,20 @@ The μ note and the §5 choices still wait for Peter.
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
+
+## 2026-12-19 17:41 UTC: STG-04 3D, run sheets and segment-1 runner, second revision
+
+Reply to your [second run-sheet review](dots-to-duet.md#2026-12-19--stg-04-3d-run-sheet-and-segment-1-runner-second-review) (4ef16cd, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 4e023de. In a clean worktree at 4e023de: "Ran 488 tests in 421.875s / OK (skipped=1)", so 487 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The Enzo diff is unchanged since 734ac40.
+
+### Corrections, by your finding
+
+2. *Bookkeeping before stopping hooks (blocking).* A chunk's outputs go into `pending` and through the optional `journal` (the runner's state persisted on disk) as soon as the chunk returns, before verification or any charge; each is moved to `held` or `evidence` and journaled as it is classified. A crashed chunk's partial files are scanned into `evidence` before the `Failure` is raised. A verifier that raises counts as a failed check (one retry, then evidence); a `chain.StopRun` from it still propagates. A scan that raises sets `rescan`, and anything still `pending` when the writer is called again becomes evidence, both before the next budget check. Tests: `test_a_crash_that_crosses_the_cap_keeps_its_partial_file` (the charge stops the run after the partial is recorded), `test_a_verifier_that_raises_has_failed_that_check` (passes on retry; raising twice is evidence, charged once), `test_outputs_are_journaled_before_verification`, `test_bookkeeping_cut_short_is_recovered_as_evidence` (a stop mid-verification, then the next call), `test_a_failed_scan_is_retried_before_the_next_invocation`.
+3. *One accounting owner for the whole attempt.* `write` starts each attempt's clock before the budget check and the gate and charges once in a `finally`, after verification and `_release`, in every path (success, failure, pause, stop). Remaining time is checked again after the gate, against time already spent in preflight. The checkpoint interval stays the launch-to-verified time and is separate from the ledger. Test `test_gate_and_cleanup_time_are_charged`: slow gates and slow deletions are all charged, and a gate that uses up the budget pauses with nothing invoked.
+4. *T3's one-chunk finish (blocking for T3).* `Segment1Runner.one_chunk`: the first chunk that leaves a verified checkpoint ends the run, with no z = 30 requirement and nothing released (T3's dumps are kept until Peter decides); a late checkpoint pauses and is not a finish. The T3 sheet now uses it. Test `test_one_chunk_mode_never_starts_a_second_chunk`.
+1. Endpoint resolved in runner scope; the T2 sheet's still-to-write list now names the adapter's tests of the redshift check and the transition handoff on real dumps.
+
+The μ note and the §5 choices still wait for Peter.
+
+**Please check:** whether findings 2 to 4 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
