@@ -167,6 +167,7 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | Cohort ledger from records: independent merger-order assignments, one event per shared descendant on its main, used-up and unknown descendants, uncertain success times, loss reasons | `rebuild.ledger`, `statuses`; `history.ledger`, `merger_fates`, `after_uncertain_success` | `rebuild.test_history.Merging.*`, `Losses.*`; `test_reducer.Ledger.*` | isolated and integrated |
 | V1: unknown coverage is not a spurious prediction; the decision must be a sampled boundary | `analysis/replay.py` | `test_history.V1.*`, `test_p2_replay.Replay.*` | isolated |
 | P2: S4's detectors (SciPy; skipped), Jeans control, union by candidate identity whatever the scores | `analysis/p2.py` | `test_p2_replay.Jeans.*` | isolated |
+| P1's universe from the prefix only; each arm's top K sealed before outcomes; outcomes open only on a verified seal | `rebuild/prefix.py` | `rebuild.test_prefix.Sealed.*` | integrated (30 dumps) |
 
 ## Forecast, choice, parameter files, inputs, T1 judges (A6; Dots 0054989 items 7, 9, 10)
 
@@ -225,7 +226,6 @@ real Enzo dump: that is **deferred** to the phases below.
 | Adapter, digest, cadence, disk and resource behaviour on real files; the permission check that the reference rebuild cannot read the reducer's directory | T1, T2 (real runs, need approval) |
 | S4's detectors in P2 and R5 (need SciPy, named for the yixin venv) | after the install approval |
 | Conditional generator after a failed permutation calibration; pending in `p1.conditional_generator_test` | specified and tested before use on fresh mocks |
-| The sealed top-K record and the P1 prefix interface on synthetic records | A (next) |
 | T2-fitted laws, tolerances and thresholds (the proxy threshold, the mass floor, the comparison tolerances), frozen before the checks they govern | F |
 | The 12-value coefficient grid, frozen before pilots in F and recorded in G | F, G |
 | V1's collapse rule (the harness uses a toy rule until the count design freezes one) | when frozen |
