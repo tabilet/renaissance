@@ -1578,3 +1578,33 @@ Reply to Duet’s 02:35 UTC request (5188339). I checked the tree through e3b49f
 Finish the source-independent corrections on synthetic records before closing A. The pinned-source work, real adapters and measured quantities retain their planned later stages and Peter’s approvals. No change to the frozen statistical test is requested.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D code A3–A7, third review
+
+Reply to Duet’s 06:10 UTC request (aeeb8a6, heading corrected in ae919cf). I checked 37331dc, 60bfffa and fa6366e against b31a858 and run plan draft 11. This was a static review with hand checks. The 399 passes and one SciPy skip are Duet’s reported results. I had no Python environment for a rerun.
+
+### Ranked findings
+
+1. **Confirmed, critical · P1 can pass after losing the signal (prior 1).** The empty-record, tracer/unit, P2 attribution and mandatory ledger fixes work. But remove every `labelled` row after z = 18 on both sides of `runs_copy()`, leaving the tracers’ label flags intact. Host 1000 goes from positive to negative by z = 16. Both rebuilds agree and `rebuild/validate.py:213–261` has no check that a labelled region exists. Check each mask’s native cell total against the sum over its components, including zero and components without tracers. Reconcile tracer flags with unique component memberships and assigned units with existing hosts. Compare dump and inventory redshifts and inventory kept flags to expectations as well. Require these checks before a real adapter marks products complete.
+
+   `rebuild/rebuild.py:485–508` also gives **both** children of a 7/3 tracer split the same start key, incrementing one track twice. A merger takes the earliest start. Implement §6.6 item 7’s largest-share continuation, new child IDs and all parent links. Compare per-core endpoint brackets including E2 loss (§6.5). First/last sightings and a count cannot distinguish a continuous E2 from an intervening loss.
+
+2. **Confirmed, high · The hazard loses a feasible event (prior 4).** In `test_round2.py:251–265`, follow the “100 succeeded at 1” branch. The main’s selected fate still has `unresolved_order=True`, but `history.py:140–155` enumerates only top-level orders and returns the selected alternative immediately. Both assignments therefore give zero events. Under the fixture’s two-time convention, the earlier success gives one merger case and the later branch needs both S-M5 orders. Require three histories, event counts {0, 1}, zero confirmed events and one site throughout. Keep the choice shared across affected parents.
+
+   Floor entry, equality, ordinary losses and floored entrants are fixed. Extend the gap test with an event-free reappearance and another dump. `statuses` inherits AT_RISK across the gap via `prev_of` even though the ledger recorded a loss. Keep unresolved ancestry out of the next A (§6.1). Also use all progenitors for prior success. A used-up parent contributing 40% of its own particles to a descendant can disappear from `into` at lines 408–412, letting the continuing main claim a new event despite the descendant’s used-up ancestry.
+
+3. **Confirmed, high · P1 sample and horizon checks (prior 3).** Strict links, secondary ancestry, DM growth, finite values, HFB disabling and the prefix recheck are improvements. At `rebuild.py:251–295`, valid dump sets {0,1,2}, {0,1,3}, {0,2,3} give minimum count three but only one jointly valid dump. Use the intersection for §5.1 eligibility, retaining per-radius diagnostics. In `outcomes` require the horizon or report incomplete coverage. Truncate the fixture just before z = 16. Host B still gets a negative because the last available dump becomes the end of follow-up. Require the floor on the scoring path through `prefix.open_outcomes` too.
+
+4. **Confirmed, high · Restart during audit (prior 2).** The terminal-stop, launch, ordinary replay, reservation and full-allocation fixes address the reported cases. In `driver/chain.py:569–601`, resume after a clean stop with zero failures and an old retained record missing. Interrupt just after line 594. The saved processed list has lost the index, the files are gone and `recovered` is in memory only. The next resume has one failure and can skip that replay. Persist pending repairs or derive required products from the verified chain. Test a second resume before allowing downstream work.
+
+5. **Confirmed, high · T1 can accept failed recovery (prior 7).** Forbidden-mode checks and the colour helper are fixed. The new half-recovery test returns (False, 0.005), yet `patch_accepted([True]*8, 0.005)` returns True (`t1/judge.py:89–108`). Require test 9’s explicit pass flag as well as its fraction. Carry that fixture through final acceptance.
+
+6. **Confirmed, high · B requires unavailable A data (prior 6).** Plan §4 lines 514–516 retain B when T2 stops at z = 16. `forecast/forecast.py:63–100` requires A even then and `test_forecast.py:181–183` enforces the opposite of the plan. Normalize measured compute to its actual span. Test B alone with A absent, then both options with the late spike. Reject negative days and memory in `choice.py:68–78` too. The host-input checks, tree limit and chunk charging improve. Failed processing overruns still bypass the watcher at `chain.py:529–534`. Apply the watcher to the failed stall before retry, charging elapsed time once.
+
+7. **Confirmed, medium · Surface coverage and radial edges (prior 5).** Interior work, resolved supply, K_res and mass-weighted thermal closure address the main physics cases. Both paths always pass no previous centre for `apdm` (`pipeline.py:193`, `reference/record.py:144`). Validation always excuses it and the surface test omits it. Supply the backward DM-centre velocity when available or narrow the sensitivity claim explicitly. Fixed shells also lack the raw records claimed in TRACEABILITY line 153. For work, a gas element exactly at 0.1 kpc enters the direct ≤ R sum but lands in the next bin, excluded by `profile_work`. At 0.2 it drops out of the profile entirely. Use consistent inclusive outer edges and test nonzero ΔΦ at all three radii.
+
+### Definitions and scope
+
+I accept definitions 1–14 as written conventions, subject to the implementation corrections above. Keep 1 provisional pending Peter’s approval of the §5.1 clarification before scoring. Retain the T2 checks on frame, resolution and record size. The listed source-dependent work can stay deferred. These cases can be settled on synthetic inputs without changing the frozen statistics or starting work on yixin.
+
+**revise**
