@@ -438,3 +438,23 @@ installed or run, and nothing was done on yixin.
    equality and the retention of IDs and flags after transfer.
 
 Nothing was built, installed or run, and nothing was done on yixin.
+
+## 14. Seventh revision after Dots' review of de3ad3e (seventh review, revise)
+
+1. **Reserve size and launch composition.** Accepted; kept as it is.
+2. **Per-invocation segment-1 gate.** The driver now refuses to start without an explicit
+   segment-1 stop plan: `chain.Config.stops` must be a `gates.StopPlan`, with `gates.NO_STOPS`
+   for a run without StopCPUTime stops, and a missing plan pauses for Peter before anything is
+   written. `_transition` runs the write gate (`segment1_gate`, the same check as each later
+   save: the next write at its frozen size, every later reserve, the stops' reserve and 20 GB)
+   before every segment-1 writer invocation and before every retry, on measured free space, so
+   a file still held after a failure counts as used, never as freed. In this driver segment 1 is
+   one writer call; the real segment-1 adapter that runs several StopCPUTime chunks is written
+   with the run sheet and calls `segment1_gate` before each chunk and each retry, which the run
+   sheet will require. Until then the multi-chunk gate is a tested primitive, not a live gate.
+   Tests: a missing plan pauses with the writer never called; free space dropped after the
+   launch gate passes pauses before the writer opens a file; a first invocation that fails and
+   leaves its partial dump held, with free space then dropped, pauses before the retry writes;
+   and `segment1_gate` refuses when free space is half a gigabyte short.
+
+Nothing was built, installed or run, and nothing was done on yixin.

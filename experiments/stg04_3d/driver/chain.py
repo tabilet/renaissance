@@ -65,7 +65,8 @@ class Config:
     evidence: gates.T2Evidence = None  # main run: affirmative T2 evidence, else transients held
     waiver: gates.Waiver = None
     sizes: gates.Sizes = gates.Sizes(1.0, 1.0)
-    stops: gates.StopPlan = None      # segment 1's StopCPUTime stops (gates.stop_reserve)
+    stops: gates.StopPlan = None      # segment 1's StopCPUTime stops (gates.stop_reserve);
+                                      # required: gates.NO_STOPS for a run without them
     ram_gb: float = 64.0
     verify_hours: float = 0.1
     pause_hours: float = 0.05         # each pause before its retry
@@ -510,12 +511,22 @@ class Driver:
                     self.processed.discard(i)
                     self.log("replay", self.saves[i].t_myr)
 
+    def segment1_gate(self):
+        """The write gate for one segment-1 invocation. Here segment 1 is one writer call,
+        gated in _transition; the real segment-1 adapter, which runs several StopCPUTime
+        chunks, calls this before each chunk and each retry (a run-sheet requirement)."""
+        self._space(0)
+
     def _transition(self):
         if self.chain:
             return
 
         def step():
             if not os.path.exists(self.path(0)):
+                # the write gate before every segment-1 invocation and retry, on measured free
+                # space (files still held count as used, never as freed), with the stops'
+                # reserve at the frozen size (Dots' seventh review)
+                self.segment1_gate()
                 self.enzo.write(self.saves[0])         # segment 1's output
             self._verify(0)
 
@@ -641,6 +652,9 @@ class Driver:
                     self._keep_as_evidence(i, "unverified")
             self._recover_stores()
             self._audit()
+        if not isinstance(self.cfg.stops, gates.StopPlan):
+            self.paused_for_peter = "no segment-1 stop plan (gates.NO_STOPS for none)"
+            raise StopRun(f"paused for Peter: {self.paused_for_peter}")
         if not self.chain:
             # the launch gate is checked whenever nothing is verified yet, resumed or not
             ok, need = gates.launch_gate(self.saves, self.cfg.sizes, self._free_gb(),

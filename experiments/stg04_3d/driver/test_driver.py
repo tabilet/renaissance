@@ -29,6 +29,7 @@ EVIDENCE = gates.T2Evidence(True, True, "ab" * 32)
 def cfg(**kw):
     kw.setdefault("evidence", EVIDENCE)
     kw.setdefault("sizes", gates.Sizes(1.0, 1.0))
+    kw.setdefault("stops", gates.NO_STOPS)
     return chain.Config(**kw)
 
 
@@ -249,7 +250,7 @@ class InterruptedCommit(Base):
 class Gates(Base):
     def test_no_t2_evidence_and_no_waiver_holds_transients(self):
         # Dots, 0054989 item 3: no evidence by default; the gate holds every unique file
-        r = self.run_driver(cfg=chain.Config())
+        r = self.run_driver(cfg=chain.Config(stops=gates.NO_STOPS))
         self.assertEqual(r.deleted, [])
         self.assertEqual(len(r.held), 6)
         self.assertEqual(r.status, "endpoint reached")
@@ -280,13 +281,13 @@ class Gates(Base):
         # T2 deletes ordinary transients on (a) alone and keeps its check dumps; a waiver is
         # a main-run instrument only
         check = saves()[2].t_myr
-        r = self.run_driver(cfg=chain.Config(role="T2", check_times=(check,)))
+        r = self.run_driver(cfg=chain.Config(role="T2", check_times=(check,), stops=gates.NO_STOPS))
         self.assertEqual(len(r.deleted), 5)
         self.assertNotIn(check, [s.t_myr for s in r.deleted])
         self.assertIsNone(r.p1_scorable)
         with self.assertRaises(ValueError):
             chain.Driver(saves(), os.path.join(self.tmp, "w2"), self.enzo, self.red, self.ref,
-                         chain.Config(role="T2", waiver=gates.Waiver(True, True)))
+                         chain.Config(role="T2", waiver=gates.Waiver(True, True), stops=gates.NO_STOPS))
 
     def test_retained_and_check_dumps_never_deleted(self):
         check = saves()[2].t_myr
@@ -328,11 +329,79 @@ class Gates(Base):
         self.assertEqual(self.run_driver(cfg=cfg(stops=stops), capacity=29.0).status,
                          "endpoint reached")
 
+    def counting_writer(self, enzo, after=None):
+        calls = []
+        real = enzo.write
+
+        def write(save, finish=True):
+            calls.append(save.t_myr)
+            out = after(len(calls), real, save) if after else real(save, finish)
+            return out
+        enzo.write = write
+        return calls
+
+    def test_segment1_needs_an_explicit_stop_plan(self):
+        enzo = fakes.FakeEnzo(os.path.join(self.tmp, "run"))
+        calls = self.counting_writer(enzo)
+        r = self.run_driver(enzo=enzo, cfg=cfg(stops=None))
+        self.assertTrue(r.status.startswith("paused for Peter: no segment-1 stop plan"), r.status)
+        self.assertEqual(calls, [])
+
+    def test_segment1_writer_is_gated_after_launch(self):
+        # launch passes, then another process takes space before segment 1's write: the
+        # driver pauses and the writer never opens a file
+        from unittest import mock
+        stops = gates.StopPlan(n_stops=2, cpu_dumps=2)
+        enzo = fakes.FakeEnzo(os.path.join(self.tmp, "run"))
+        calls = self.counting_writer(enzo)
+        real_gate = gates.launch_gate
+
+        def gate_then_compete(*a, **k):
+            out = real_gate(*a, **k)
+            self.disk.others_gb += 5.0
+            return out
+        with mock.patch.object(chain.gates, "launch_gate", gate_then_compete):
+            r = self.run_driver(enzo=enzo, cfg=cfg(stops=stops), capacity=29.0)
+        self.assertTrue(r.status.startswith("paused for Peter: space for save 0"), r.status)
+        self.assertEqual(calls, [])
+        self.assertFalse(os.path.exists(enzo.path(saves()[0])))
+
+    def test_segment1_retry_is_gated_again(self):
+        # the first invocation leaves a partial dump (a failure, kept as evidence and still
+        # on the volume); before the retry, space is checked again on measured free space
+        stops = gates.StopPlan(n_stops=2, cpu_dumps=2)
+        enzo = fakes.FakeEnzo(os.path.join(self.tmp, "run"))
+
+        def after(n, real, save):
+            if n == 1:
+                real(save, False)
+                self.disk.others_gb += 5.0
+                return None
+            return real(save, True)
+        calls = self.counting_writer(enzo, after)
+        r = self.run_driver(enzo=enzo, cfg=cfg(stops=stops), capacity=31.0)
+        self.assertTrue(r.status.startswith("paused for Peter: space for save 0"), r.status)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(r.failures, 1)
+
+    def test_segment1_gate_for_each_adapter_chunk(self):
+        # the hook the multi-chunk adapter calls before each StopCPUTime chunk
+        stops = gates.StopPlan(n_stops=2, cpu_dumps=2)
+        self.run_driver(cfg=cfg(stops=stops), capacity=29.0)
+        d = self.d
+        self.disk.others_gb = 0.0
+        d.paused_for_peter = None
+        free = d._free_gb()
+        self.disk.others_gb = free - (d._next_write_gb(0) + d._reserved_unwritten(0)
+                                      + gates.MARGIN_GB) + 0.5
+        with self.assertRaises(chain.StopRun):
+            d.segment1_gate()
+
     def test_launch_gate_covers_every_transient_when_the_gate_holds(self):
         sz = gates.Sizes(1.0, 1.0)
         self.assertEqual(gates.launch_requirement(saves(), sz, False), 3 + 6 + 20)
         self.assertEqual(gates.launch_requirement(saves(), sz, True), 3 + 2 + 20)
-        r = self.run_driver(cfg=chain.Config(), capacity=28.0)
+        r = self.run_driver(cfg=chain.Config(stops=gates.NO_STOPS), capacity=28.0)
         self.assertTrue(r.status.startswith("paused for Peter: launch gate"), r.status)
 
     def test_reservations_include_check_dumps_records_and_digests(self):

@@ -151,6 +151,9 @@ class StopPlan:
     first_held_on_disk: bool = True
 
 
+NO_STOPS = StopPlan(0, 0)     # the explicit plan for a run with no StopCPUTime stops
+
+
 def stop_reserve(sizes, stops, deletion_permitted):
     """Space for the dumps that StopCPUTime stops add, composed on top of the scheduled saves'
     reservation. Every such dump is reserved at the frozen transient size (T2's measured sizes

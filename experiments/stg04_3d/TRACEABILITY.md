@@ -250,6 +250,7 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Dots fifth review 1: periodic wrap before the leaf lookup; unresolved root lookup is an error | `enzo-patch/stg04-floor-history.diff`, `t1/tracer_leaf.wrap` | `t1/test_tracer_leaf` seam cases (isolated); C code in T1 |
 | Dots fifth review 2: phased 24-hour budget to a verified checkpoint, bound or allowance; space for the generation retained at a stop | `driver/enzo_output.stop_budget`, `simulate_chunk`, `checkpoint_in_time`, `max_targets_in_window` (space superseded in the next row) | `driver/test_enzo_output` (isolated); real phases in T0 and T1 |
 | Dots sixth review 3: stop reserve at the frozen T2-scaled size, composed with the retained reserves and the 20 GB floor, no double count of the held generation | `driver/gates.StopPlan`, `stop_reserve`, `launch_requirement`, `driver/chain.Config.stops` | `StopDumps.test_stop_reserve_uses_frozen_sizes_and_fails_closed`, `test_driver.test_launch_gate_adds_the_stop_reserve` (isolated) |
+| Dots seventh review 2: explicit stop plan required; write gate before every segment-1 invocation and retry on measured free space | `driver/chain.Driver._transition`, `segment1_gate`, `gates.NO_STOPS` | `test_driver.test_segment1_needs_an_explicit_stop_plan`, `test_segment1_writer_is_gated_after_launch`, `test_segment1_retry_is_gated_again`, `test_segment1_gate_for_each_adapter_chunk` (isolated) |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 

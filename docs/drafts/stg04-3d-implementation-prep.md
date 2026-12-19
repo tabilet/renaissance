@@ -538,6 +538,11 @@ phased budget are accepted in scope. The stops' extra dumps are now reserved at 
 T2-scaled dump size and added to the launch and write gates with the retained reserves and the
 20 GB floor. Nothing was built, installed or run. This note changes nothing above.
 
+**After Dots' seventh review of phase B (de3ad3e, revise; 2026-12-19).** The driver now needs
+an explicit segment-1 stop plan and checks space before every segment-1 write and retry, so a
+drop in free space after launch pauses the run before any file is opened. Nothing was built,
+installed or run. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
