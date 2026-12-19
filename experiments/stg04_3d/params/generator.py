@@ -9,9 +9,11 @@ sheet uses.
 """
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from experiments.stg04_3d.common import clock, grid
+from experiments.stg04_3d.inputs import gas_state as gas
 
 S_MAIN = 20261217
 PLACEHOLDERS = ("TRACER_PARAMETERS", "FLOOR_PARAMETER_MEANING", "JEANS_CONVENTION",
@@ -284,8 +286,10 @@ def source_values(cfg, build="patched"):
         "JEANS_CONVENTION": {"JeansRefinementColdTemperature": "-1"},
         # Load and stop: StopCycle at the dump's cycle; the run sheets set it per use
         "RESTART_AND_STOP": {},
-        # A file named stopNow writes a dump and exits at the next bottom of the hierarchy
-        "PAUSE_MECHANISM": {"FileDirectedOutput": "1"},
+        # stopNow and outputNow can write from EvolveLevel before flux correction and through the
+        # interpolating writer (Dots 5521021 item 1); until T1 shows such dumps safe as restart
+        # points, file-directed output is off and chunks stop only on StopCPUTime and redshift
+        "PAUSE_MECHANISM": {"FileDirectedOutput": "0"},
         "IC_FILES": {"CosmologySimulationDensityName": "GridDensity",
                      "CosmologySimulationVelocity1Name": "GridVelocities_x",
                      "CosmologySimulationVelocity2Name": "GridVelocities_y",
@@ -303,6 +307,19 @@ def source_values(cfg, build="patched"):
     }
 
 
+GAS_KEYS = ("T", "x_e", "x_h2")
+
+
+def gas_settings(gas_state, cosmo=clock.PLAN):
+    """Enzo's three initial-gas inputs from sourced T, x_e and x_H2, with the run's cosmology."""
+    if not isinstance(gas_state, Mapping) or set(gas_state) != set(GAS_KEYS):
+        raise ValueError(f"the initial gas state needs exactly {GAS_KEYS}")
+    h = cosmo.H0 / 100.0
+    om = (cosmo.ombh2 + cosmo.omch2) / h ** 2
+    ob = cosmo.ombh2 / h ** 2
+    return gas.enzo_settings(gas_state["T"], gas_state["x_e"], gas_state["x_h2"], om, ob, h)
+
+
 def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletcher32",
               cosmo=clock.PLAN):
     """The parameter file Enzo reads: each key that holds a placeholder alone is replaced by the
@@ -311,9 +328,10 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
     are dtRestartDump, and driver-only keys become comments. Anything still unknown stays a
     placeholder, so render(..., require_complete=True) still refuses it.
 
-    The initial gas state (T, x_e, x_H2) is converted by `inputs.gas_state.enzo_settings`; until
-    sourced values are given it stays the placeholder @INITIAL_GAS_STATE@, so a file without it
-    is incomplete (Dots b3ca2cb item 6).
+    The initial gas state is given as {"T": K, "x_e": n_e/n_H, "x_h2": n_H2/n_H}, exactly those
+    three keys with finite values, and converted here by `inputs.gas_state.enzo_settings`; any
+    other mapping is refused. Until it is given the file carries @INITIAL_GAS_STATE@ and stays
+    incomplete (Dots b3ca2cb item 6, 5521021 item 2).
 
     A chunk's file lists the values the driver sets in the restart dump's own parameter file
     before `enzo -r`; Enzo ignores the initialization keys on a restart. Its stop redshift is
@@ -357,7 +375,7 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
     if gas_state is None:
         out["InitialGasState"] = "@INITIAL_GAS_STATE@"
     else:
-        out.update(gas_state)
+        out.update(gas_settings(gas_state, cosmo))
     if build == "patched":
         out.update(WRITE_CHECKS[write_check])
     text = "".join(f"# {k} = {v}\n" for k, v in notes.items())

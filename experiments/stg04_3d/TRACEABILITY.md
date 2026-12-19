@@ -237,6 +237,9 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Dots b3ca2cb 4: mass exponents per method, no TracerParticleCreation line, one attribute in both builds, flags read as type 3 and creation_time ≥ 0.5 | `params/generator.enzo_file`, `readers/hdf5.enzo_tracer_flags`, `flagged_ids` | `SourceNames.test_review_corrections`, `readers/test_hdf5_enzo` (isolated) |
 | Dots b3ca2cb 6: T, x_e and x_H₂ in Enzo's input conventions; files incomplete until sourced | `inputs/gas_state.py`, `@INITIAL_GAS_STATE@` | `inputs/test_inputs.GasState`, `SourceNames.test_driver_keys_are_comments_and_placeholders_left_are_only_the_open_ones` (isolated) |
 | Dots b3ca2cb 7: one time origin per chunk; a write check required | `params/generator.enzo_file` | `SourceNames.test_two_chunks_share_no_time_origin`, `test_review_corrections` (isolated) |
+| Dots 5521021 1: writing never changes a flag; decisions at owned cells before transport; no file-directed dumps | `enzo-patch/stg04-floor-history.diff`, `params/generator.source_values` | T1, judged by `t1/judge.flags_independent_of_output`; `SourceNames.test_file_directed_output_is_off`, `t1/test_judge.ReviewCases` (isolated) |
+| Dots 5521021 2: only {T, x_e, x_h2}, finite, converted in the generator; hydrogen budget | `params/generator.gas_settings`, `inputs/gas_state.enzo_settings` | `SourceNames.test_gas_state_cannot_bypass_the_check`, `GasState.test_refuses_unphysical_inputs` (isolated) |
+| Dots 5521021 3: exposed parent faces, three-level shared face | T1 | `t1/judge.shared_face_conservation`, `t1/test_judge.ReviewCases` (isolated) |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 

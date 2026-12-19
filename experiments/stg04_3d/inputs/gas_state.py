@@ -14,6 +14,8 @@ x_H2 = n_H2 / n_H (plan section 1). `enzo_settings` turns sourced values into En
 on the real fields in T1 before evolution. H-, H2+ and the helium ions keep Enzo's defaults,
 which are negligible at z = 200; T1 reads them back too."""
 
+import math
+
 DEFAULT_MU = 0.6          # Enzo's DEFAULT_MU (phys_constants.h)
 X_PLAN = 0.755            # Y_He = 0.245
 
@@ -31,13 +33,19 @@ def _cosmo(om, ob, h):
 
 
 def enzo_settings(T, x_e, x_h2, om, ob, h, X=X_PLAN):
-    """Enzo inputs that reproduce T, x_e and x_H2. Refuses values outside their physical
-    ranges, so a missing or unsourced input cannot pass silently."""
+    """Enzo inputs that reproduce T, x_e and x_H2. Refuses values that are not finite numbers
+    or lie outside their physical ranges, including the joint hydrogen budget: with helium
+    neutral, x_e + 2 x_H2 cannot exceed 1 hydrogen nucleus per nucleus (Dots 5521021 item 2)."""
     _cosmo(om, ob, h)
+    for v in (T, x_e, x_h2):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise ValueError("T, x_e and x_H2 must be finite numbers")
     if not (T > 0):
         raise ValueError("T must be positive")
-    if not (0 <= x_e <= 1.2) or not (0 <= x_h2 <= 0.5):
-        raise ValueError("x_e or x_H2 out of range")
+    if x_e < 0 or x_h2 < 0:
+        raise ValueError("x_e and x_H2 must be non-negative")
+    if x_e + 2 * x_h2 > 1:
+        raise ValueError("x_e + 2 x_H2 exceeds the hydrogen available")
     f_hii = x_e * ob * h / om ** 0.5
     f_h2i = x_h2 * ob * h / (301.0 ** 5.1 * om ** 1.5)
     t_in = T * DEFAULT_MU / mu(x_e, x_h2, X)
@@ -47,8 +55,10 @@ def enzo_settings(T, x_e, x_h2, om, ob, h, X=X_PLAN):
 
 
 def recovered(settings, om, ob, h, X=X_PLAN):
-    """Enzo's formulas applied forward: the T, x_e and x_H2 that a run started from these
-    inputs would hold, the H2 correction to the particle count included."""
+    """Enzo's formulas applied forward, as an algebraic round trip: the T, x_e and x_H2 that
+    these inputs give, with H2's effect on the particle count. It leaves out the minor ions
+    (H-, H2+, the helium ions) and the H2 gamma correction of Grid_ComputePressure.C:270-302,
+    so the pre-evolution check of the real fields stays a T1 requirement."""
     _cosmo(om, ob, h)
     t_in = float(settings["CosmologySimulationInitialTemperature"])
     x_e = float(settings["CosmologySimulationInitialFractionHII"]) * om ** 0.5 / (ob * h)

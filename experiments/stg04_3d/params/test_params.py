@@ -148,8 +148,7 @@ class SourceNames(unittest.TestCase):
     PATCH = ("FloorHistory", "FloorHistoryThreshold", "FloorHistoryTracerAttribute",
              "WriteFletcher32", "WriteDatasetDigests")
     PLACEHOLDER_KEYS = ("InitialGasState",)
-    GAS = {"CosmologySimulationInitialTemperature": "180", "CosmologySimulationInitialFractionHII": "1e-5",
-           "CosmologySimulationInitialFractionH2I": "1e-23"}
+    GAS = {"T": 350.0, "x_e": 2.5e-4, "x_h2": 3e-7}       # illustrative only, not sourced
 
     @staticmethod
     def keys(text):
@@ -219,6 +218,27 @@ class SourceNames(unittest.TestCase):
                       g.enzo_file(g.segment1(g.MAIN), g.MAIN, write_check="digest"))
         with self.assertRaises(ValueError):
             g.enzo_file(g.segment1(g.MAIN), g.MAIN, write_check=None)
+
+    def test_gas_state_cannot_bypass_the_check(self):
+        """Dots 5521021 item 2: empty, partial, extra, already-converted and nonfinite inputs
+        are refused, as is a state that needs more hydrogen than there is."""
+        f = lambda gs: g.enzo_file(g.segment1(g.MAIN), g.MAIN, gas_state=gs)
+        for bad in ({}, {"T": 350.0}, {"T": 350.0, "x_e": 1e-4},
+                    dict(self.GAS, FloorHistory="0"), dict(self.GAS, InitialCPUTime="5"),
+                    {"CosmologySimulationInitialTemperature": "180"},
+                    dict(self.GAS, T=float("nan")), dict(self.GAS, x_e=float("inf")),
+                    dict(self.GAS, T="350"), dict(self.GAS, x_h2=True),
+                    {"T": 350.0, "x_e": 0.9, "x_h2": 0.1}, [("T", 1), ("x_e", 0), ("x_h2", 0)]):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                f(bad)
+        good = f(self.GAS)
+        self.assertEqual(g._PH.findall(good), [])
+        self.assertIn("CosmologySimulationInitialTemperature", good)
+        self.assertIn("FloorHistory                                 = 1", good)
+
+    def test_file_directed_output_is_off(self):
+        self.assertIn("FileDirectedOutput                           = 0",
+                      g.enzo_file(g.segment1(g.MAIN), g.MAIN))
 
     def test_two_chunks_share_no_time_origin(self):
         """Enzo keeps the dump's CPU time and adds to it (InitialCPUTime); each chunk resets it,

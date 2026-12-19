@@ -1,6 +1,7 @@
 # STG-04 3D: phase B source notes
 
-Draft 2, 2026-12-19, revised after Dots' review b3ca2cb (revise); §7 lists the changes. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
+Draft 3, 2026-12-19, revised after Dots' reviews b3ca2cb and 5521021 (both revise); §7 and §9
+list the changes. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
 on 2026-12-19 covered downloading the pinned upstream sources for reading, with no build and no
 install. Nothing here was compiled or run, and nothing touched yixin. Each finding below is read
 from source and is to be confirmed in T1 (plan §4), which is where the plan puts the source checks.
@@ -121,8 +122,11 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
 8. **Pausing between outputs.** With `FileDirectedOutput = 1` (the default), a file named `stopNow`
    in the run directory makes Enzo write a dump and exit at the next bottom of the hierarchy;
    `outputNow` writes a dump and continues; `checkpointDump` writes a checkpoint
-   (`OutputFromEvolveLevel.C:165–255`). `stopNow` is the pause mechanism; `StopCPUTime` stops on
-   accumulated wall time (`EvolveHierarchy.C:578`).
+   (`OutputFromEvolveLevel.C:165–255`). `StopCPUTime` stops on accumulated wall time
+   (`EvolveHierarchy.C:578`). Dots found (5521021) that these files can make Enzo write from
+   `EvolveLevel` before flux correction and projection, and through the interpolating writer, so
+   such dumps are not used as restart points until T1 shows them safe, and the run files set
+   `FileDirectedOutput = 0`; chunks stop only on `StopCPUTime` and their stop redshift.
 9. **The HDF5 write path.** With `ENZO_NEW_GRID_IO` (on by default), every grid field and particle
    array goes through `grid::write_dataset` (`New_Grid_WriteGrid.C`), which creates each dataset
    with `H5P_DEFAULT` and writes it with the same type in memory and file, except `particle_type`,
@@ -200,12 +204,14 @@ production.)
    (`Grid_CorrectForRefinedFluxes.C`): it is added to the directly corrected list after density
    and the energies, so the boundary-flux propagation and the undo after a negative density
    apply to it as to the gas, and it cannot trigger that undo. It is never divided by density.
-   A negative result is set to 0, not `min_color`.
+   A negative result is set to 0, not `min_color`. This covers the faces Enzo corrects; exposed
+   parent faces are corrected only with `CorrectParentBoundaryFlux`, off by default for this PPM
+   setup and left off, for the gas as for the scalar (Dots 5521021 item 3, and §9).
 2. **Missed exposures (blocking).** Tracers are now checked three times: at the start of
    `SolveHydroEquations` on every grid (φ ≥ φ_c before transport), at fresh marking in
-   `SolvePPM_DE` (unchanged), and after the update (unchanged); and once more in
-   `Group_WriteGrid` before particles are written, at their output positions after motion and
-   mesh synchronization. Every decision uses the tracer's active owning cell.
+   `SolvePPM_DE` (unchanged), and after the update (unchanged). Draft 2 also checked in
+   `Group_WriteGrid`; §9 removes that, because a write must not change the history. Every
+   decision uses the tracer's active owning cell.
 3. **Exact zero.** The floor scalar is now always the last colour, and `inteuler.F` and
    `euler.F` take a new argument, `nfloorcol`, that exempts it from the tiny colour minimum
    (bounded below by 0 instead). The flux correction does the same (item 1). A scalar that is
@@ -218,9 +224,10 @@ production.)
 5. **μ note.** Proposed wording in §8.
 6. **Initial gas state.** `inputs/gas_state.py` converts sourced T, x_e and x_H₂ into Enzo's
    inputs (T scaled by 0.6/μ for Enzo's `DEFAULT_MU`; the HII and H₂ coefficients unscaled
-   from Enzo's formulas) and applies Enzo's formulas forward to check the round trip. The
-   parameter files carry `@INITIAL_GAS_STATE@` until sourced values are given, so generation
-   stays incomplete; T1 reads all three fields back before evolution.
+   from Enzo's formulas) and applies Enzo's formulas forward as an algebraic round trip, leaving
+   out the minor ions and the H₂ gamma correction. The parameter files carry
+   `@INITIAL_GAS_STATE@` until sourced values are given, so generation stays incomplete; T1 reads
+   all three fields back before evolution. §9 tightens what the generator accepts.
 7. **Integration.** Each chunk's file sets `InitialCPUTime = 0` beside its remaining budget,
    because Enzo adds the dump's stored CPU time to the clock that `StopCPUTime` limits; a test
    covers two chunks. Patched production files require one write check, `WriteFletcher32 = 1`
@@ -248,3 +255,28 @@ Dots also asked that the plan's 940 and 380 cm⁻³ estimates state their densit
 sound-speed conventions, and that level 8's K = 16 be described as a separate nominal support
 scale, subject to the H₂ pressure correction. Four neutral cells at the trigger boundary would
 need a factor of about 5.72 and a new cost check; that is not proposed.
+
+## 9. Second revision after Dots' review 5521021
+
+1. **A dump no longer changes the sticky history (blocking).** The check in `Group_WriteGrid`
+   is removed, so writing is read-only and the §2 restart check cannot recreate a lost flag.
+   The decision at moved positions is the check before transport: it runs on every grid at
+   every level after the previous step's motion and any hierarchy rebuild since, on the grid
+   that holds the tracer. A tracer outside its grid's active region (a rebuild skipped on a last
+   subcycle, or the wall-time restart path, which skips the level-0 rebuild before writing) is
+   left unchanged and decided at the next step once it is owned; after a restart that is after
+   the start-up rebuild. So a run with an extra output, or with a wall-time restart on a crossing,
+   makes the same decisions as one without. File-directed output is off (§3 item 8), so no
+   interpolated or mid-step dump is a restart point. T1 compares the same crossing with and
+   without an extra output, including a wall-time restart on the crossing, reading flagged IDs
+   before any verification write and after reload; `t1/judge.flags_independent_of_output`
+   judges it.
+2. **The initial gas state cannot be bypassed (blocking).** `enzo_file` now takes only
+   `{"T", "x_e", "x_h2"}` with finite numbers and converts them itself; an empty, partial or
+   extra mapping, already-converted keys, strings, booleans and non-finite values are refused,
+   so nothing can overwrite another setting. `gas_state.enzo_settings` also refuses
+   x_e + 2 x_H₂ > 1, the hydrogen available with helium neutral. Negative tests cover each case.
+3. **Exposed parent faces.** §7 item 1 is qualified. T1 adds a three-level shared-face case if
+   the test problems reach one, checking the leaf sum of ρφΔV, the mass added by zero clipping
+   and 0 ≤ φ ≤ 1, with identical hydro controls; `t1/judge.shared_face_conservation` judges it.
+   `CorrectParentBoundaryFlux` stays as it is.

@@ -47,6 +47,34 @@ def identical(a, b):
     return same, None
 
 
+def shared_face_conservation(leaf_mass_series, clipped_added, phi_leaf, rtol=1e-12):
+    """Tests 4 to 6, the coarse-fine and three-level shared-face cases (Dots b3ca2cb item 1,
+    5521021 item 3): with the floor off, a mixed pulse crossing the faces keeps its leaf sum of
+    rho*phi*dV once the mass added by zero clipping is taken out, adds no more than rtol by
+    clipping, and keeps 0 <= phi <= 1 on every leaf cell. Returns (passed, worst values)."""
+    s = np.asarray(leaf_mass_series, float)
+    c = np.asarray(clipped_added, float)
+    if s.ndim != 1 or s.shape != c.shape or s.size < 2 or not (s[0] > 0):
+        raise ValueError("a leaf-mass series and its clipping series of the same length")
+    if not (np.all(np.isfinite(s)) and np.all(np.isfinite(c)) and np.all(c >= 0)):
+        raise ValueError("leaf masses and clipping must be finite, clipping non-negative")
+    drift = float(np.max(np.abs((s - c) / s[0] - 1)))
+    clip = float(np.max(c) / s[0])
+    phi = np.concatenate([np.ravel(np.asarray(p, float)) for p in phi_leaf])
+    bounded = bool(np.all((phi >= 0) & (phi <= 1)))
+    return (drift <= rtol and clip <= rtol and bounded), {"drift": drift, "clipped": clip,
+                                                          "bounded": bounded}
+
+
+def flags_independent_of_output(without_extra, with_extra, after_reload):
+    """Test 7 with Dots 5521021 item 1: the same crossing run without and with an extra output
+    (a wall-time restart on the crossing included) ends with the same flagged tracer IDs, read
+    before any verification write, and a reload of the dump gives that set again."""
+    a, b, r = (frozenset(int(i) for i in x) for x in (without_extra, with_extra, after_reload))
+    return (a == b == r), {"only_without": sorted(a - b), "only_with": sorted(b - a),
+                           "lost_on_reload": sorted(b - r), "gained_on_reload": sorted(r - b)}
+
+
 def pulse_traced(flags_after):
     """Test 8: tracers in the pulsed gas still flagged at the next output."""
     return bool(np.all(flags_after)), int(np.sum(~np.asarray(flags_after, bool)))

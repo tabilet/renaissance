@@ -137,10 +137,10 @@ index bf916a5..f809e56 100644
  			  BaryonField[field][FieldIndex] <= 0)
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
 new file mode 100644
-index 0000000..19cc676
+index 0000000..e445794
 --- /dev/null
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,147 @@
 +/***********************************************************************
 +/
 +/  GRID CLASS (STG-04 FLOOR-HISTORY PATCH)
@@ -156,9 +156,14 @@ index 0000000..19cc676
 +/    (b) FloorHistoryFlagTracers: set the sticky flag on the tracers in
 +/        cells with phi >= FloorHistoryThreshold. Called on every grid at
 +/        every level before transport and after the hydro update
-+/        (SolveHydroEquations), and before particles are written
-+/        (Group_WriteGrid), so each tracer's owning cell is sampled at the
-+/        start and end of each step and at its output position.
++/        (SolveHydroEquations). The check before transport is the one at
++/        moved positions: it runs after the previous step's motion and any
++/        hierarchy rebuild since (after a restart, the rebuild at start-up
++/        unless CheckpointRestart), on the grid that holds the tracer.
++/        Writing a dump never changes a flag: serialization stays read-only,
++/        so the history does not depend on when outputs are written. A
++/        tracer that is outside its grid's active region (a rebuild skipped
++/        on a last subcycle) is checked at the next step, once it is owned.
 +/
 +/    The flag is a particle attribute, FloorHistoryTracerAttribute; it is
 +/    set to 1.0 and never cleared. Unflagged tracers keep the value they
@@ -487,7 +492,7 @@ index 9b4e2c4..83c547e 100644
    if (MyProcessorNumber == ROOT_PROCESSOR) {
      if (DrivenFlowProfile) {
 diff --git a/src/enzo/New_Grid_WriteGrid.C b/src/enzo/New_Grid_WriteGrid.C
-index 06adaad..58ac762 100644
+index 06adaad..df3549e 100644
 --- a/src/enzo/New_Grid_WriteGrid.C
 +++ b/src/enzo/New_Grid_WriteGrid.C
 @@ -50,6 +50,62 @@ void WriteListOfInts(FILE *fptr, int N, int nums[]);
@@ -553,23 +558,7 @@ index 06adaad..58ac762 100644
  int GetUnits(float *DensityUnits, float *LengthUnits,
  	     float *TemperatureUnits, float *TimeUnits,
  	     float *VelocityUnits, FLOAT Time);
-@@ -749,6 +805,15 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
-   /* 3) Save particle quantities. */
- 
-   hid_t ParticleGroupID = h5_error;
-+
-+  /* STG-04 floor-history patch: sample each tracer's owning cell once more
-+     at its output position, after motion and mesh synchronization, so that
-+     a tracer that entered affected gas since its last check is flagged in
-+     the dump. */
-+
-+  if (FloorHistory)
-+    if (this->FloorHistoryFlagTracers() == FAIL)
-+      ENZO_FAIL("Error in grid->FloorHistoryFlagTracers.");
-   
-   if (NumberOfParticles > 0) {
- 
-@@ -803,8 +868,11 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
+@@ -803,8 +859,11 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
        file_dsp_id = H5Screate_simple((Eint32) 1, TempIntArray, NULL);
        if( file_dsp_id == h5_error ){ENZO_FAIL("Can't create particle_type dataspace");}
  
@@ -582,7 +571,7 @@ index 06adaad..58ac762 100644
  
        h5_status = H5Dwrite(dset_id, HDF5_INT, H5S_ALL, H5S_ALL, H5P_DEFAULT,
            (VOIDP) ParticleType);
-@@ -928,10 +996,17 @@ int grid::write_dataset(int ndims, hsize_t *dims, const char *name,
+@@ -928,10 +987,17 @@ int grid::write_dataset(int ndims, hsize_t *dims, const char *name,
      if( file_dsp_id == h5_error )
          ENZO_VFAIL("Error creating dataspace for %s", name)
  

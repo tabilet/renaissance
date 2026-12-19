@@ -100,6 +100,31 @@ class Floor(unittest.TestCase):
         self.assertTrue(j.patch_accepted(list(np.ones(8, bool)), (True, 0.0)))
 
 
+class ReviewCases(unittest.TestCase):
+    """Dots b3ca2cb and 5521021: shared faces and output independence."""
+
+    def test_shared_face_conservation(self):
+        ok, v = j.shared_face_conservation([1.0, 1.0, 1.0], [0, 0, 0], [[0, 0.5], [1.0]])
+        self.assertTrue(ok)
+        self.assertFalse(j.shared_face_conservation([1.0, 1.01], [0, 0], [[0.5]])[0])     # lost mass
+        # mass added by zero clipping is accounted for, but itself limited
+        self.assertTrue(j.shared_face_conservation([1.0, 1.0 + 1e-14], [0, 1e-14], [[0.5]])[0])
+        self.assertFalse(j.shared_face_conservation([1.0, 1.001], [0, 0.001], [[0.5]])[0])
+        self.assertFalse(j.shared_face_conservation([1.0, 1.0], [0, 0], [[1.2]])[0])      # out of bounds
+        for bad in (([1.0], [0], [[0.5]]), ([1.0, 1.0], [0, -1e-3], [[0.5]]), ([0.0, 0.0], [0, 0], [[0]])):
+            with self.assertRaises(ValueError):
+                j.shared_face_conservation(*bad)
+
+    def test_flags_independent_of_output(self):
+        self.assertTrue(j.flags_independent_of_output([3, 1], [1, 3], [3, 1])[0])
+        ok, v = j.flags_independent_of_output([1, 3], [1, 3, 7], [1, 3, 7])
+        self.assertFalse(ok)                           # an extra output created a flag
+        self.assertEqual(v["only_with"], [7])
+        ok, v = j.flags_independent_of_output([1, 3], [1, 3], [1])
+        self.assertFalse(ok)                           # lost on reload
+        self.assertEqual(v["lost_on_reload"], [3])
+
+
 class Tracers(unittest.TestCase):
     def test_pancake(self):
         q = np.linspace(0, 1, 64, endpoint=False)

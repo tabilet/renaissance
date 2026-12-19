@@ -21,13 +21,14 @@ What each file change does (source notes §3 and §5 give the reasons):
 | `Grid_CorrectForRefinedFluxes.C` | Floor_Colour gets its own fine-minus-coarse flux correction in both modes, with the gas's boundary propagation and undo; bounded below by 0. |
 | `Grid_SolveHydroEquations.C` (again) | Tracers checked against φ ≥ φ_c before transport too; Floor_Colour is always the last colour. |
 | `inteuler.F`, `euler.F`, `euler_sweep.h`, `Grid_?EulerSweep.C` | New argument `nfloorcol`: the last colour, Floor_Colour, is bounded below by 0 instead of the tiny colour minimum, so exact zeros stay zero. |
-| `New_Grid_WriteGrid.C` (again) | Tracers checked once more at their output positions before particles are written; digest writes checked. |
+| `New_Grid_WriteGrid.C` (again) | Digest writes checked. Writing never changes a tracer flag. |
 | `Group_WriteAllData.C` | A fresh digest sidecar each time a file is created. |
 | `sources.cmake` | Adds the two new source files. |
 
-Revised after Dots' review b3ca2cb; source notes §7.
+Revised after Dots' reviews b3ca2cb and 5521021; source notes §7 and §9.
 
 Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
 φ_c, `NumberOfParticleAttributes = 1` (in the unpatched build too), `FloorHistoryTracerAttribute = 0`,
-and one write check, `WriteFletcher32 = 1` unless T1 chooses the digest. A flagged tracer has
+one write check, `WriteFletcher32 = 1` unless T1 chooses the digest, and
+`FileDirectedOutput = 0`. A flagged tracer has
 attribute 0, written as `creation_time`, equal to 1; an unflagged one keeps −99999.

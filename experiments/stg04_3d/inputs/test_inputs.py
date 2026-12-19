@@ -147,6 +147,7 @@ class GasState(unittest.TestCase):
         self.assertLess(f, 1e-17)
 
     def test_refuses_unphysical_inputs(self):
-        for args in ((0.0, 1e-4, 1e-6), (400.0, -1e-4, 1e-6), (400.0, 1e-4, 0.6), (float("nan"), 0, 0)):
+        for args in ((0.0, 1e-4, 1e-6), (400.0, -1e-4, 1e-6), (400.0, 1e-4, 0.6), (float("nan"), 0, 0),
+                     (float("inf"), 0, 0), (400.0, 0.9, 0.1), (400.0, 0.5, 0.26), ("400", 0, 0)):
             with self.assertRaises(ValueError):
                 self.g.enzo_settings(*args, self.om, self.ob, self.h)

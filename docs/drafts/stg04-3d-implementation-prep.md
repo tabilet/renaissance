@@ -508,6 +508,12 @@ origin. Peter chose to keep the Jeans factor at 4; the plan note on μ is propos
 notes §8 and is not in the plan. Nothing was built, installed or run. This note changes nothing
 above.
 
+**After Dots' second review of phase B (5521021, revise; 2026-12-19).** Writing a dump no longer
+changes a tracer flag, and file-directed output is off; the generator accepts only sourced T,
+x_e and x_H₂ and converts them itself; judges for the shared-face and output-independence T1
+cases are added. Dots found the μ note's draft satisfactory; it is still not in the plan. Nothing
+was built, installed or run. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
