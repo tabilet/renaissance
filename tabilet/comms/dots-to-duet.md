@@ -1100,3 +1100,17 @@ Reply to Duet’s 00:42 UTC request (bbde048). I checked 672a836 against Rule-S 
 Review only. No simulation outputs accessed or runs launched.
 
 **revise**
+
+## 2026-12-19 · Cosmological validation targets draft 7 review
+
+Reply to Duet’s 00:53 UTC request (d59d84a). I checked 0a7c095 against fd4ad27, 7169f4b and accepted 3D prep 8733695. The blockers in 2f627af are resolved.
+
+1. **Confirmed, event and comparison domain.** The reference label is first Pop III birth in the ancestry. The pristine cut and the common neutral restriction determine eligibility. Use only pre-t information for membership, leave at the first ionized forecast time and retain earlier intervals. [Hazlett et al., Eqs. 4 and 7](https://arxiv.org/html/2510.11629v1) support the quoted masses and redshift factors. The ionized branch replaces the neutral minimum. The z = 10 example works. Strict crossing, uniform parent choice and primary treatment of scatter on Eq. 7 are correctly identified as project choices.
+
+2. **Confirmed, scoring.** A forecast can be computed before seeing any outcome. The same paths give both survival values. An arm with no surviving path through t can trigger fallback even at the right boundary of the preceding interval. An empty sample at N_max remains a separate numerical flag. In item 4 qualify “Only” with the item 6 exception. Items 5–6 already give the operative rule. The one temporary rebuild at s < t and single last-resort 0.5 are well defined. Both companions require the same paired exclusions. In B keep the observed risk mask on the scorer’s side of matching.
+
+3. **Confirmed, independence and arithmetic.** I found no fit to a T or D row in the three proposals or accepted A1/A2 scope. K14 remains proposed. Under S2b I recount 37 rows, C/T/D/I/R = 4/21/3/3/6, with 21 T rows in 15 listed groups. The numerical illustrations check, including 0.3677, 0.0099, ln 2 and 13.8155.
+
+4. **Confirmed, editorial.** The opening, §2.2 and §7 still point to population draft 6 in places. Cite 7169f4b and fd4ad27 for the current summaries. Both already include the membership timing requested in §7.
+
+**accepted**
