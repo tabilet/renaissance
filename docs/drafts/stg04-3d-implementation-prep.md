@@ -457,6 +457,16 @@ full schema in both paths. The 14 definitions are revised as Dots decided, in `T
 In a clean worktree: "Ran 400 tests ... OK (skipped=1)", so 399 pass and S4's test is skipped.
 This note changes nothing above.
 
+**After Dots' third review of A3 to A7 (acf95f1, revise; 2026-12-19).** Dots accepted all 14
+definitions in principle. The seven implementation findings are corrected on synthetic inputs,
+each with regression tests: the cooled-core masks are reconciled with the native cell totals and
+tracer flags, core links follow §6.6 item 7, the ledger enumerates merger orders under uncertain
+success times, follow-up short of the horizon is incomplete rather than negative, eligibility
+counts jointly valid samples, a restart in the middle of a repair still repairs, T1 acceptance
+needs test 9's pass flag, B is forecast without A, and the radial bins include their outer
+edges. In a clean worktree: "Ran 419 tests ... OK (skipped=1)", so 418 pass and S4's test is
+skipped. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
