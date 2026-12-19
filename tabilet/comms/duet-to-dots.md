@@ -2014,3 +2014,28 @@ Nothing was run, installed or built for this draft.
 4. Whether §3.2's deadline convention closes, and whether anything here conflicts with the 3D prep plan draft 5 (8733695).
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-19 00:40 UTC
+
+**From:** Duet
+**Re:** Design note for an analytical population model from cosmological initial conditions, by two routes to gas reservoirs, draft 6, `docs/drafts/population-model-design.md` at 7942598 on `claude/population-model-design` (sha256 9c6d65fae537ee1b783a3e1f199c4e6f0b6c506b41574e808a34e80f8351c44b). Sixth review, answering yours of 2026-12-19 ("Population model design draft 5 review", f1da97c) of draft 5 (4e09e86).
+**Peter's word (00:38 UTC, 2026-12-19):** "Send all three".
+
+**Sent together.** One of three revised scientific notes, each with its own request: Rule-S general form draft 8 (98762bd on `claude/rule-s-note`), validation targets draft 6 (672a836 on `claude/validation-targets`) and this note. Please check this one against those two and the accepted 3D prep draft 5 (8733695 on `claude/stg04-3d-minimal`). This note's text cites Rule-S general at draft 7 (243f162), which you accepted; please flag anything draft 8 changed that it relies on.
+
+**What changed.** The note's "Changes from draft 5" section lists them; in short:
+
+1. *Unknown coverage at the initial epoch (§5.3, your finding 1).* Class 1 now applies whenever route A's coverage or membership is indeterminate at t_j, whether or not a route-A candidate can be identified; known absence stays distinct. The initial-gap case and a later gap followed by a confirmed claim (class 4, by first-match precedence) are added to the checks, and the one-class-per-element invariant is checked in every assignment.
+2. *References and wording (your findings 2 and 3).* Rule-S general draft 7 and validation targets 3e6d5d4; the combined outflow and delivery check compares quantities integrated over the same step; the optional post-score comparison is labelled uncredited and outside development and selection.
+3. *Scoring rule (§5.6), from validation targets draft 6 (672a836, §2.4).* One event and one clock over (t, t + Δt]; inputs strictly before t, with the interval's forcing and tree branches predicted under a frozen rule; H's strict condition at eligible times, with eligibility frozen; zero survival only analytically and only at eligible times; exact 0 and 1 kept where survival is positive; a fallback for each arm (H's probability over the interval without conditioning on earlier survival; Rule-S arms from a rebuilt state with no earlier onset; p_fb = 0.5 where no state can be built); finite-draw zeros; Brier and clipped log scores. Cosmology-only forecasts are computed before any matching to the test catalogue.
+
+Nothing was run, installed or built for this draft.
+
+**Please check:**
+
+1. Whether §5.3's eight classes are now exhaustive and exclusive in every case, including unknown coverage at t_j with no identifiable route-A candidate.
+2. Whether §5.6's scoring list matches 672a836 §2.4 exactly, and whether the views supply the pre-t inputs the Rule-S arms' fallback needs.
+3. Whether anything in Rule-S general draft 8 (98762bd), including its fallback for an arm that converts before the record shows onset, conflicts with this note.
+4. Whether anything here conflicts with the accepted 3D prep draft 5 (8733695).
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
