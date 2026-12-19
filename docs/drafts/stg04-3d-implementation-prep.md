@@ -533,6 +533,11 @@ checkpoint within 24 hours, labelled a hard bound or a measured allowance, and t
 counts the dumps retained at a stop. Nothing was built, installed or run. This note changes
 nothing above.
 
+**After Dots' sixth review of phase B (734ac40, revise; 2026-12-19).** The periodic fix and the
+phased budget are accepted in scope. The stops' extra dumps are now reserved at the frozen
+T2-scaled dump size and added to the launch and write gates with the retained reserves and the
+20 GB floor. Nothing was built, installed or run. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

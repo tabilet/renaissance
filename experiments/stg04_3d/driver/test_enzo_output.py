@@ -100,18 +100,29 @@ class StopDumps(unittest.TestCase):
         with self.assertRaises(ValueError):
             eo.fill_segment1_stop(filled, self.PH)
 
-    def test_space_for_the_generation_retained_at_a_stop(self):
+    def test_stop_reserve_uses_frozen_sizes_and_fails_closed(self):
         # redshift dumps counted from the chunk's own targets over the near-limit window
         targets = [10.0, 10.4, 10.9, 20.0, 30.0]
         n_cpu = eo.max_cpu_dumps(250.0, 300.0)
         self.assertEqual(eo.max_targets_in_window(targets, window=1.0), 3)
         self.assertEqual(eo.max_targets_in_window(targets, window=0.3), 1)
         self.assertEqual(eo.max_targets_in_window([], window=5.0), 0)
-        need = gates.stop_space_needed(dump_bytes=4e10, cpu_dumps=n_cpu,
-                                       redshift_dumps=eo.max_targets_in_window(targets, 1.0),
-                                       previous_generation_bytes=8e10)
-        self.assertEqual(need, 4e10 * (n_cpu + 3) + 8e10)
+        # Dots' sixth review: the latest dump (8) is smaller than the frozen next-dump size (12)
+        # and the previous generation is still held; the gate composes the stop reserve with the
+        # frozen sizes, the retained reserves and the 20 GB floor, and fails closed
+        from experiments.stg04_3d.driver.test_driver import saves
+        sz = gates.Sizes(transient=12.0, retained=12.0)
+        stops = gates.StopPlan(n_stops=3, cpu_dumps=2)
+        self.assertEqual(gates.stop_reserve(sz, stops, True), 12.0 * (2 + 1))
+        self.assertEqual(gates.stop_reserve(sz, gates.StopPlan(1, 2), True), 24.0)
+        self.assertEqual(gates.stop_reserve(sz, gates.StopPlan(1, 2, False), True), 36.0)
+        self.assertEqual(gates.stop_reserve(sz, stops, False), 12.0 * 3 * 2)
+        base = gates.launch_requirement(saves(), sz, True)
+        need = gates.launch_requirement(saves(), sz, True, stops=stops)
+        self.assertEqual(need - base, 36.0)
+        latest_dump_estimate = 8.0 * (2 + 1)                    # what the old helper would add
+        free = base + latest_dump_estimate + 1.0
+        self.assertFalse(gates.launch_gate(saves(), sz, free, True, stops=stops)[0])
+        self.assertTrue(gates.launch_gate(saves(), sz, need, True, stops=stops)[0])
         with self.assertRaises(ValueError):
-            gates.stop_space_needed(0.0, 3, 1, 0.0)
-        with self.assertRaises(ValueError):
-            gates.stop_space_needed(1.0, -1, 1, 0.0)
+            gates.stop_reserve(sz, gates.StopPlan(-1, 2), True)

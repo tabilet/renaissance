@@ -90,7 +90,10 @@ class Phases:
     - compute_s: a root cycle's own work, up to its sample;
     - post_sample_s: after the sample, the root rebuild and the floor-history leaf decision;
     - write_s: writing one dump;
-    - verify_s: the driver's verification of the checkpoint it resumes from.
+    - verify_s: the driver's verification of the checkpoint it resumes from, including the
+      required restart read-back.
+    T0 and T1 time the whole interval between consecutive root samples and the whole stopping
+    tail, so that no loop overhead falls outside these inputs (Dots' sixth review, item 2).
     basis is "bound" when each value is a true upper bound and "measured" when it is the
     largest value seen so far (T0's, then the run's)."""
     startup_s: float

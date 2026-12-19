@@ -318,6 +318,16 @@ class Gates(Base):
         self.fresh()
         self.assertEqual(self.run_driver(capacity=26.0).status, "endpoint reached")
 
+    def test_launch_gate_adds_the_stop_reserve(self):
+        # 25 GB was enough without stops; two stops of two CPU-time dumps add 2 + 1 held
+        stops = gates.StopPlan(n_stops=2, cpu_dumps=2)
+        r = self.run_driver(cfg=cfg(stops=stops), capacity=26.0)
+        self.assertTrue(r.status.startswith("paused for Peter: launch gate"), r.status)
+        self.assertEqual(self.enzo.started, 0)
+        self.fresh()
+        self.assertEqual(self.run_driver(cfg=cfg(stops=stops), capacity=29.0).status,
+                         "endpoint reached")
+
     def test_launch_gate_covers_every_transient_when_the_gate_holds(self):
         sz = gates.Sizes(1.0, 1.0)
         self.assertEqual(gates.launch_requirement(saves(), sz, False), 3 + 6 + 20)

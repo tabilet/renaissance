@@ -65,6 +65,7 @@ class Config:
     evidence: gates.T2Evidence = None  # main run: affirmative T2 evidence, else transients held
     waiver: gates.Waiver = None
     sizes: gates.Sizes = gates.Sizes(1.0, 1.0)
+    stops: gates.StopPlan = None      # segment 1's StopCPUTime stops (gates.stop_reserve)
     ram_gb: float = 64.0
     verify_hours: float = 0.1
     pause_hours: float = 0.05         # each pause before its retry
@@ -410,6 +411,7 @@ class Driver:
         unwritten: they are written during chunk j (Dots, b31a858 item 2)."""
         out = gates.reserved(self.saves, j + 1, self.cfg.sizes, self._deletion_permitted(),
                              self.cfg.check_times)
+        out += gates.stop_reserve(self.cfg.sizes, self.cfg.stops, self._deletion_permitted())
         if j >= 1 and j - 1 not in self.processed:
             out += self.cfg.sizes.records + self.cfg.sizes.digests
         return out
@@ -642,7 +644,8 @@ class Driver:
         if not self.chain:
             # the launch gate is checked whenever nothing is verified yet, resumed or not
             ok, need = gates.launch_gate(self.saves, self.cfg.sizes, self._free_gb(),
-                                         self._deletion_permitted(), self.cfg.check_times)
+                                         self._deletion_permitted(), self.cfg.check_times,
+                                         self.cfg.stops)
             self.log("launch gate", ok, need)
             if not ok:
                 self.paused_for_peter = f"launch gate: need {need:.1f} GB"

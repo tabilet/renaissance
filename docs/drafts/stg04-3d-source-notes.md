@@ -414,3 +414,27 @@ installed or run, and nothing was done on yixin.
 
 The patch was not compiled; `git apply --check` passes against `7409c9a`. Nothing was built,
 installed or run, and nothing was done on yixin.
+
+## 13. Sixth revision after Dots' review of 734ac40 (sixth review, revise)
+
+1. **Disk reserve for stops (launch-gate gap).** `gates.stop_space_needed`, which used the
+   latest dump's measured size, is replaced by `gates.stop_reserve`, composed into
+   `launch_requirement` and the driver's write-gate reservation (`chain.Config.stops`, a
+   `gates.StopPlan`). Every CPU-time dump a stop can write is reserved at the frozen transient
+   size, T2's measured sizes × 8 × 1.25 for the main run (plan §§2–3, `main_run_gb`), on top of
+   the retained-file reserves, the at-most-two rule and the 20 GB floor, which stay as they
+   were. Coincident redshift dumps are scheduled saves already reserved there and are not
+   counted again. With deletion permitted the peak is one stop at a time, its CPU-time dumps
+   plus the previous generation held until the new one verifies; that held generation is not
+   counted at the first stop when it is already on the volume, since measured free space holds
+   it. Without deletion every stop's dumps are kept and reserved. Synthetic tests: a latest
+   dump of 8 GB below a frozen 12 GB next-dump size with the previous generation held, where
+   the gate denies free space that a latest-dump estimate would have passed and accepts the
+   composed requirement; and the driver pausing at launch for the stop reserve.
+2. **Timing (resolved in design).** T0 and T1 time the whole interval between consecutive root
+   samples and the whole stopping tail, restart read-back included in verification, so that no
+   loop overhead falls outside the phase inputs; the budget stays an allowance until measured.
+3. **Periodic seam and the rest.** Accepted in scope; the built T1 tests keep right-face
+   equality and the retention of IDs and flags after transfer.
+
+Nothing was built, installed or run, and nothing was done on yixin.

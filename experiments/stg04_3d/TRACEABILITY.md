@@ -248,7 +248,8 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Dots 0e0ce31 3: clipping counted as stored ρφ increases at cell updates and clamps; face bounds apart | `docs/drafts/stg04-3d-source-notes.md` §11 | T1 diagnostic |
 | Dots 0e0ce31 4: x_H₂ round trip | `params/test_params.SourceNames` | `test_gas_state_cannot_bypass_the_check` (isolated) |
 | Dots fifth review 1: periodic wrap before the leaf lookup; unresolved root lookup is an error | `enzo-patch/stg04-floor-history.diff`, `t1/tracer_leaf.wrap` | `t1/test_tracer_leaf` seam cases (isolated); C code in T1 |
-| Dots fifth review 2: phased 24-hour budget to a verified checkpoint, bound or allowance; space for the generation retained at a stop | `driver/enzo_output.stop_budget`, `simulate_chunk`, `checkpoint_in_time`, `max_targets_in_window`, `driver/gates.stop_space_needed` | `driver/test_enzo_output` (isolated); real phases in T0 and T1 |
+| Dots fifth review 2: phased 24-hour budget to a verified checkpoint, bound or allowance; space for the generation retained at a stop | `driver/enzo_output.stop_budget`, `simulate_chunk`, `checkpoint_in_time`, `max_targets_in_window` (space superseded in the next row) | `driver/test_enzo_output` (isolated); real phases in T0 and T1 |
+| Dots sixth review 3: stop reserve at the frozen T2-scaled size, composed with the retained reserves and the 20 GB floor, no double count of the held generation | `driver/gates.StopPlan`, `stop_reserve`, `launch_requirement`, `driver/chain.Config.stops` | `StopDumps.test_stop_reserve_uses_frozen_sizes_and_fails_closed`, `test_driver.test_launch_gate_adds_the_stop_reserve` (isolated) |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 

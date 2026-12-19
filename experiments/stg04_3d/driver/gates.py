@@ -41,19 +41,21 @@ def reserved(saves, start, sizes, deletion_permitted, check_times=()):
     return out
 
 
-def launch_requirement(saves, sizes, deletion_permitted, check_times=()):
+def launch_requirement(saves, sizes, deletion_permitted, check_times=(), stops=None):
     """The whole run's peak: everything reserved, plus two transient dumps at once when the
-    gate can release them (the at-most-two rule), plus 20 GB."""
+    gate can release them (the at-most-two rule), plus the StopCPUTime stops' dumps
+    (stop_reserve), plus 20 GB."""
     n_tr = sum(1 for s in saves if s.kind == "transient" and s.t_myr not in check_times)
     extra = sizes.transient * min(2, n_tr) if deletion_permitted else 0.0
-    return reserved(saves, 0, sizes, deletion_permitted, check_times) + extra + MARGIN_GB
+    return (reserved(saves, 0, sizes, deletion_permitted, check_times) + extra
+            + stop_reserve(sizes, stops, deletion_permitted) + MARGIN_GB)
 
 
-def launch_gate(saves, sizes, free_gb, deletion_permitted, check_times=()):
+def launch_gate(saves, sizes, free_gb, deletion_permitted, check_times=(), stops=None):
     """Before launch: every scheduled write still to come, with space reserved for every
     retained product for the whole run, plus 20 GB, against measured free space (which already
     holds any held or partial file, such as T2's check dumps). Returns (ok, needed_gb)."""
-    need = launch_requirement(saves, sizes, deletion_permitted, check_times)
+    need = launch_requirement(saves, sizes, deletion_permitted, check_times, stops)
     return free_gb >= need, need
 
 
@@ -138,15 +140,35 @@ def deletion_confirmed(path_exists, free_before_gb, free_after_gb, allocated_gb,
     return (not path_exists) and allocated_gb > 0 and freed >= allocated_gb * (1 - rel)
 
 
-def stop_space_needed(dump_bytes, cpu_dumps, redshift_dumps, previous_generation_bytes):
-    """Space a StopCPUTime stop needs at launch (Dots' fifth review, item 2): the generation
-    retained at the stop, which is every dump this stop can write (cpu_dumps from
-    enzo_output.max_cpu_dumps, redshift_dumps from enzo_output.max_targets_in_window on the
-    chunk's own targets), each at the measured size of the latest dump, plus the previous
-    verified generation, kept until the new one is verified."""
-    for x in (cpu_dumps, redshift_dumps):
+@dataclass(frozen=True)
+class StopPlan:
+    """StopCPUTime stops the run takes (Dots' fourth to sixth reviews, item 2/3): n_stops, the
+    CPU-time dumps one stop can write (enzo_output.max_cpu_dumps on the cycle-time bounds), and
+    whether the generation held at the first stop is already on the volume at launch (then
+    measured free space already holds it)."""
+    n_stops: int
+    cpu_dumps: int
+    first_held_on_disk: bool = True
+
+
+def stop_reserve(sizes, stops, deletion_permitted):
+    """Space for the dumps that StopCPUTime stops add, composed on top of the scheduled saves'
+    reservation. Every such dump is reserved at the frozen transient size (T2's measured sizes
+    x 8 x 1.25 for the main run, main_run_gb), never at the latest dump's measured size, which
+    can underestimate the next dump as refinement grows. Coincident redshift dumps are scheduled
+    saves and are already reserved by reserved() and the at-most-two rule, so they are not
+    counted again. With deletion permitted the peak is one stop at a time: its CPU-time dumps
+    plus the previous generation, held until the new one verifies (not counted at the first stop
+    when that generation is already on the volume). Without deletion every stop's dumps are
+    kept."""
+    if stops is None:
+        return 0.0
+    for x in (stops.n_stops, stops.cpu_dumps):
         if not (isinstance(x, int) and x >= 0):
             raise ValueError("counts must be non-negative integers")
-    if not (dump_bytes > 0 and previous_generation_bytes >= 0):
-        raise ValueError("sizes must come from measured dumps")
-    return dump_bytes * (cpu_dumps + redshift_dumps) + previous_generation_bytes
+    if stops.n_stops == 0:
+        return 0.0
+    if not deletion_permitted:
+        return sizes.transient * stops.n_stops * stops.cpu_dumps
+    held = 1 if (stops.n_stops >= 2 or not stops.first_held_on_disk) else 0
+    return sizes.transient * (stops.cpu_dumps + held)
