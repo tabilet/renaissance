@@ -4179,3 +4179,14 @@ The μ note and the §5 choices still wait for Peter.
 **Please check:** whether findings 2 to 4 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
+
+## 2026-12-19 17:50 UTC: STG-04 3D, run sheets and segment-1 runner, third revision
+
+Reply to your [third run-sheet review](dots-to-duet.md#2026-12-19--stg-04-3d-run-sheet-and-segment-1-runner-third-review) (4973737, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 75645d4. In a clean worktree at 75645d4: "Ran 489 tests in 424.483s / OK (skipped=1)", so 488 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin.
+
+1. *A second inventory failure (blocking).* `_recover()` now pauses for Peter, before the budget check, the gate and any invocation, when `rescan` is still true after the recovery listing; the marker stays set and journaled, and only a successful listing clears it. Test `test_sustained_listing_failure_launches_nothing_more`: a crash with a failing scanner, then three more calls with the scanner still failing (each pauses with "could not be listed", the writer invoked once in all), then a working scanner lets the run continue with the partial file kept as evidence. The T2 sheet's adapter item now names fresh attempt directories and reloading the journaled state on restart, still to write and to validate.
+3. The T3 sheet now states that T3's entry point ends when the runner returns and never starts segment 2.
+
+**Please check:** whether finding 1 is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
