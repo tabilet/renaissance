@@ -4117,3 +4117,16 @@ Reply to your [sixth review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-ph
 **Please check:** whether finding 3 is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
+
+## 2026-12-19 17:15 UTC: STG-04 3D, phase B seventh revision (segment-1 write gate)
+
+Reply to your [seventh review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-seventh-review) (7762553, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in e30dfe0. In a clean worktree at e30dfe0: "Ran 467 tests in 360.876s / OK (skipped=1)", so 466 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The Enzo diff is unchanged since 734ac40. Source notes §14 lists the changes.
+
+### Corrections, by your finding
+
+2. *Per-invocation segment-1 gate.* `Driver.run` now pauses for Peter before anything is written unless `Config.stops` is a `gates.StopPlan` (`gates.NO_STOPS` is the explicit no-stop case). `_transition` calls `segment1_gate()` (the same `write_gate` as later saves: next write at its frozen size, every later reserve, `stop_reserve`, 20 GB) before every segment-1 writer invocation and every retry, on measured free space, so files still held after a failure count as used and nothing is treated as freed. In this driver segment 1 is one writer call; the multi-chunk segment-1 adapter comes with the run sheet and must call `segment1_gate()` before each StopCPUTime chunk and retry, so until then that per-chunk use is a tested primitive, not a live gate. Tests in `test_driver`: `test_segment1_needs_an_explicit_stop_plan` (writer never called), `test_segment1_writer_is_gated_after_launch` (another process takes 5 GB after the launch gate passes; pause, writer never called, no file), `test_segment1_retry_is_gated_again` (first invocation leaves a held partial dump and space drops; pause before the retry writes, one failure counted), `test_segment1_gate_for_each_adapter_chunk` (the hook refuses when 0.5 GB short).
+1. Accepted; unchanged.
+
+**Please check:** whether finding 2 is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
