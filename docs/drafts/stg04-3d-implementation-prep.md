@@ -600,7 +600,7 @@ tested here on stand-ins, nothing built, installed or run:
   endpoint by its own redshift, the journal and its reload); `driver/enzo_verify.py`, the
   real-dump verifier; `driver/run.py`, which runs T3 and refuses T2, T2b and the main run until
   the snapshot reader and the segment-2 adapter exist.
-Still open before the T1 request: the x_H₂ source (§5 item 4), the φ_c freeze rule, IC check
+Still open before the T1 request: the φ_c freeze rule, IC check
 (b), Grackle's cooling test data, and T1 steps 6 and 7 (run sheet t1.md). This note changes
 nothing above.
 
@@ -653,6 +653,15 @@ nothing above.
    gives figures only. The choice goes to Peter: a value read from a published figure, or the
    history recomputed with a published network on CAMB's x_e and T, checked against those
    freeze-out values, which would change §1's wording.
+   **Read from the figure (Peter, 2026-12-19 19:36 UTC: "proceed by reading the graph, but
+   meanwhile, also plan a re-computation").** Galli & Palla 2013, Figure 2 (arXiv:1211.3319v1
+   p. 15), H₂ at 1 + z = 201: log₁₀(n_H₂/n_b) = −9.36 and −9.51 in two readings, ±0.2 dex;
+   per H nucleus (×1.081 for Y = 0.245, their eq. 18 counting nuclei) **x_H₂ = 4 × 10⁻¹⁰,
+   range 2.5–6.3 × 10⁻¹⁰**, at WMAP7, not corrected to the plan's cosmology. The same axis
+   reading gives 6.2 × 10⁻⁷ at 1 + z = 10 against the text's 6.3 × 10⁻⁷. Recorded in
+   `inputs/x_h2_source.py` and passed as `--x-h2`. This is a value from a published history, so
+   §1's wording stands. The recomputation is planned separately
+   (`stg04-3d-xh2-recompute-plan.md`) and changes nothing until Peter approves it.
 5. **IC generator and Enzo commit.** **Settled (Peter, 2026-12-19 18:01 UTC): MUSIC v2 e66441e and Enzo 7409c9a, from phase B.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one
    commit, (c) Enzo's `inits`) and the Enzo commit to the install request. Both are chosen in phase B
    from reading the sources, with the reasons.

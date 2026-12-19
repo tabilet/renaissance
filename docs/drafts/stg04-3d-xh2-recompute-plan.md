@@ -1,0 +1,76 @@
+# STG-04 3D (M22): plan to recompute the initial x_H₂ (draft, not approved)
+
+Peter, 2026-12-19 19:36 UTC: "I want you proceed by reading the graph, but meanwhile, also plan a
+re-computation". The run takes x_H₂ = 4 × 10⁻¹⁰ at z = 200 from Galli & Palla (2013) Figure 2 for
+now (prep plan §5 item 4; source notes §16). This document is a plan only. Nothing in it is built
+or run, and the minimal-run plan does not change, until Peter approves it.
+
+## 1. Why recompute
+
+- **Cosmology.** The figure is for WMAP7 (Ω_b h² = 0.0226, h = 0.704). The plan uses Planck 2018
+  (Ω_b h² = 0.0224, Ω_c h² = 0.120, h = 0.674, Y = 0.245, T_CMB = 2.7255 K).
+- **Reading.** ±0.2 dex. At z = 200 the H₂ curve rises about 1.7 decades between 1 + z = 300 and
+  150, so the reading is sensitive to where 1 + z = 201 falls.
+- **H₂⁺ levels.** The figure assumes the H₂⁺ levels in equilibrium with the CMB. Galli & Palla
+  name departures from that, and CMB photodissociation of H₂⁺, as the main limit on early H₂
+  (Hirata & Padmanabhan 2006; Coppola et al. 2011). Both change x_H₂ at z = 200.
+- **Grackle's own network (found while planning).** In Grackle 3.4.0 the H⁻ photodetachment
+  rate (k27) and the H₂⁺ photodissociation rate (k28) are single photo-rates: from the UV
+  background table when `UVbackground = 1`, otherwise whatever the caller stored, zero by
+  default (`solve_chemistry.c:105-128`, `initialize_chemistry_data.c:101`,
+  `solve_rate_cool_g.F:2287-2294`). I found no CMB term in Grackle, and Enzo 7409c9a's Grackle
+  path does not set them. If that holds, the run's chemistry from z = 200 to z ≈ 100
+  forms H₂ without the CMB destruction that the published histories include, whatever the
+  starting value. This matters more than the start value and is tested in step 0.
+
+## 2. Steps
+
+0. **Sensitivity, with the run's own Grackle (T1, on yixin).** One-zone Grackle at the mean
+   baryon density from z = 200 to 30, with the run's settings and T and x_e from CAMB. Runs:
+   - x_H₂(200) × 0.1, × 1 and × 10 of the figure value;
+   - the same with k27 and k28 set each step to the CMB rates of step 2 (with `UVbackground`
+     off, Grackle reads them from its rate storage, which a one-zone driver can set), to
+     measure what the missing CMB terms change.
+   Recorded: x_H₂ at z = 100, 60 and 30, against Galli & Palla's Figure 2 at the same z.
+   *Decides:* if the × 0.1 and × 10 runs agree at z = 30 to 1%, the start value does not matter
+   for the run and the recomputation only improves the record. If the CMB terms change x_H₂ at
+   z = 30 by more than the reading range, that goes to Dots and Peter as a physics question for
+   the plan, separate from this recomputation.
+1. **Recombination history.** CAMB 2.0.5 (the M07 build) with its default recombination code
+   gives x_e(z) and T_m(z) from z = 3000 to 10, at three cosmologies: the plan's, WMAP7
+   (Galli & Palla 2013) and WMAP5 (Coppola et al. 2011). Tabulated at Δln(1 + z) ≤ 0.005.
+2. **Network.** H, H⁺, e, H⁻, H₂⁺, H₂, He, HeH⁺, with rates from one published compilation,
+   Galli & Palla 1998 (A&A 335, 403) Table 1 as updated in Galli & Palla 2013, so the result is
+   "a published network". CMB photodetachment of H⁻ and photodissociation of H₂⁺ at T_r =
+   T_CMB(1 + z). Two variants for H₂⁺ photodissociation: the equilibrium-level rate (as in the
+   figure) and the ground-state rate, which brackets the level-population question.
+3. **Integration.** x_e and T_m taken from CAMB, not evolved, since H₂ does not feed back on them
+   at this level. H⁻ and H₂⁺ in steady state, with one run integrating them in full to show the
+   two agree to 1%. NumPy only: an implicit (backward Euler with Newton) step in ln(1 + z),
+   halved until x_H₂(z = 10) changes by less than 0.1%. Start at z = 2000, where molecules are
+   negligible (start value 0, and 10⁻²⁰ as a check).
+4. **Validation (at their cosmologies, before any use).**
+   - WMAP7: x_H₂(z = 10) within 10% of Galli & Palla's 6.3 × 10⁻⁷, and x_H₂ at 1 + z = 201 inside
+     the figure reading's range, with the equilibrium-level variant.
+   - WMAP5: x_H₂(z = 10) within 10% of Coppola et al.'s 5.76 × 10⁻⁷.
+   - Tests here on fixed tables: rates against hand values at three temperatures, the steady
+     state against full integration, conservation of hydrogen nuclei to 10⁻¹².
+   *If validation fails,* the figure value stays and the failure is reported, with no tuning of
+   rates to match.
+5. **Result.** x_H₂(z = 200) at the plan's cosmology, given as the equilibrium-level value with
+   the ground-state value as its range, recorded with the CAMB tables' hashes and the rate
+   table's source.
+
+## 3. What changes, and approvals
+
+- **Plan wording.** §1's "a published primordial chemistry history for x_H₂" would become "x_H₂
+  recomputed with a published network (Galli & Palla 1998/2013 rates) on CAMB's x_e and T_m,
+  validated against Galli & Palla 2013 and Coppola et al. 2011". That needs Peter's approval
+  and Dots' review.
+- **Code and tests here** (steps 2 to 4's local tests): repository work, for Peter's yes.
+- **CAMB runs** (step 1): CAMB is not installed here. Either on yixin through T1 (CAMB is
+  already built there for the transfer table), or a local build of the M07 CAMB here. Either
+  needs Peter's yes.
+- **Step 0** runs with T1 on yixin and needs T1's approval; it adds about one Grackle one-zone
+  integration per variant, minutes on one core.
+- Until then, `--x-h2 4e-10` from the figure is the run's input.

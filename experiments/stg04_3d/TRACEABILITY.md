@@ -271,6 +271,7 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Segment-1 Enzo adapter: fresh attempts, linked restarts with the original untouched, endpoint by its own redshift, scan, journal and reload | `driver/enzo_chunk.py` | `driver/test_enzo_chunk` (integrated with `Segment1Runner`, stand-in Enzo); real dumps in T1 or at T2's start |
 | Real-dump verification: OutputLog, full read with Fletcher32, digest sidecar, Enzo's own load | `driver/enzo_verify.py` | `driver/test_run_and_verify.Verify` (stand-in h5py); write check test on a real dump in T1 |
 | T3 end to end; T2, T2b and the main run refused until segment 2 is wired | `driver/run.py` | `driver/test_run_and_verify.T3`, `Ledger` (integrated, stand-ins) |
+| Initial x_H₂ at z = 200 from a published history (§1): Galli & Palla 2013 Fig. 2, per H nucleus, with its reading range (Peter, 19:36 UTC) | `inputs/x_h2_source.py` → `--x-h2` | `inputs/test_x_h2_source` (isolated) |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 

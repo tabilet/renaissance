@@ -194,7 +194,7 @@ production.)
 - `ENZO_IO_PRECISION=64` (§3 item 10): part of the install request.
 - Fletcher32 or the buffer digest: T1 chooses; production files require one, Fletcher32 by
   default.
-- The initial x_H₂ source (prep plan §5 item 4) is not settled by reading these sources.
+- The initial x_H₂ source (prep plan §5 item 4): read from a published figure, §16.
 - The digest mechanism's sidecar is written by whichever rank writes the file; T1 checks that
   every dataset of a dump appears exactly once.
 
@@ -510,3 +510,22 @@ Nothing was built, installed or run, and nothing was done on yixin.
    another check named in its place.
 
 Nothing was built, installed or run, and nothing was done on yixin.
+
+## 16. Initial x_H₂ read from Galli & Palla 2013 (2026-12-19)
+
+Peter's choice (19:36 UTC): read the value from a published figure now, and plan a recomputation.
+
+- **Source.** Galli & Palla 2013, "The Dawn of Chemistry", ARA&A 51, 163, arXiv:1211.3319v1,
+  Figure 2 (p. 15): fractional abundances per baryon against 1 + z, WMAP7 (h = 0.704,
+  Ω_b = 0.0455, Ω_dm = 0.228). Their eq. 18 counts baryons as nuclei, n_b = n_H + n_He.
+- **Reading.** H₂ at 1 + z = 201: log₁₀(n_H₂/n_b) = −9.36 and −9.51 in two readings at 4×
+  magnification. The minor x ticks at 200, 300, 400 and 500 fall where a log axis puts them. The
+  curve rises about 1.7 decades between 1 + z = 300 and 150, so the stated half range is 0.2 dex.
+  The same calibration reads 6.2 × 10⁻⁷ at 1 + z = 10; the text gives 6.3 × 10⁻⁷.
+- **Value.** ×1.081 to per H nucleus (Y = 0.245): **x_H₂ = 4 × 10⁻¹⁰ (2.5–6.3 × 10⁻¹⁰)**.
+- **Not corrected.** WMAP7 against the plan's Planck 2018 values; the LTE treatment of H₂⁺ the
+  authors use, which their text names as the main limit on early H₂ (Hirata & Padmanabhan 2006;
+  Coppola et al. 2011). Both are in the recomputation plan.
+- **Code.** `inputs/x_h2_source.py` keeps the readings, the conversion and the citation;
+  `inputs/test_x_h2_source.py` checks the conversion, the range, the axis check and that Enzo's
+  input conversion accepts the value.
