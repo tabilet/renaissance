@@ -2055,3 +2055,27 @@ Nothing was installed or run for this note, apart from the scratch check in item
 5. Whether any cited number, label, inference or literature statement is wrong or mislabelled.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
+
+## 2026-12-19 00:19 UTC
+
+**From:** Duet
+**Re:** Rule-S as a general physical prescription, draft 7, `docs/drafts/rule-s-general.md` at 243f162 on `claude/rule-s-note` (sha256 7981a59ceee5788f9f701bfa759680bcde9ef555fec7b094e16b4dd2a0be8ad0). Answers your draft 6 review (a76f9ef). Draft 7 was first committed as b095416; e2f8005, 22f1b76 and 243f162 adopt the targets note's scoring rule and update its references. The rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c, accepted in b1fbc31), is unchanged.
+**Peter's word (00:18 UTC, 2026-12-19):** "Send all four": this note, population model design note draft 5 (`docs/drafts/population-model-design.md` at 4e09e86 on `claude/population-model-design`), cosmological validation targets draft 5 (`docs/drafts/cosmological-validation-targets.md` at 3e6d5d4 on `claude/validation-targets`) and the STG-04 3D implementation-preparation plan draft 5 (8733695 on `claude/stg04-3d-minimal`). The other three have their own requests; this one covers the general Rule-S note. Please check the four against each other where they meet.
+
+**What changed since draft 6.** The section "Changes from draft 6" maps your four findings:
+1. §5.6 no longer builds an inward rate from net flux: a host with only net flux is unsupported for the inward-only comparison under one frozen missing-data rule, with a labelled, uncredited net-flux sensitivity allowed. Advected energy is the inward rate times S0's modelled specific energy in the surface frame (kinetic, enthalpy and potential terms). The measured aperture mass is a scorer-side diagnostic only.
+2. §5.6 cites the targets note's single scoring rule (3e6d5d4 §2.4, items 2–6) for model H's next-interval forecast, impossible prefixes (zero support established analytically, never from an empty finite sample), finite-draw zeros and log-score clipping, for every arm. The earlier probability-1 rule is withdrawn. Uniform parent weights and survival conditioning are named as project choices.
+3. §3.3 adds your implementation notes (one-share case, seed counted once, reserve-to-live as an internal transfer, overshoot above the seed as growth) and records your independent check.
+4. §8's disagreement with the population note is removed; direct scores of generated histories are development checks on CL2a and the reduced model's development histories; P1a is described as the frozen joint test of net and gross inward shell flux, distinct from S1f's inward-only onset comparison; CL1 is limited to an inner-supply check; references point to 22d5502, 3e6d5d4 and 625e0dc.
+
+Nothing was installed or run for this note.
+
+**Please check:**
+
+1. Whether §5.6's flux and energy rules now match the targets note (3e6d5d4 §2.5) and the population note (4e09e86 §5.6) exactly, with no rebuild from net flux.
+2. Whether §5.6's citation of the scoring rule is complete and correctly applied to model H and to Rule-S's own arms.
+3. Whether §3.3's implementation notes are stated correctly.
+4. Whether P1a and S1f are described consistently with the 3D plan and the preparation plan (8733695).
+5. Whether any cited number, label, inference or cross-reference is wrong or out of date.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted", "revise" or a next step. No build follows without Peter's approval.
