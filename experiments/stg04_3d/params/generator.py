@@ -221,3 +221,97 @@ def fill(params, values):
     for k, v in params.items():
         out[k] = _PH.sub(lambda m: values.get(m.group(1), m.group(0)), v)
     return out
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase B (docs/drafts/stg04-3d-source-notes.md): the Enzo names that the pinned source
+# (enzo-dev 7409c9a, Grackle 3.4.0, MUSIC v2 e66441e) gives for each placeholder and each
+# template key. Read from source, not compiled or run; every value is confirmed in T1. The
+# templates above stay as they are; `enzo_file` turns a template into the file Enzo reads.
+
+ENZO_COMMIT = "7409c9a3ee0a8f53e3ada7a053098e2c559df71e"
+BUILD_CMAKE = {"ENZO_PRECISION": "64", "ENZO_PARTICLES": "64", "ENZO_INTEGERS": "64",
+               "ENZO_IO_PRECISION": "64", "ENZO_USE_GRACKLE": "ON", "ENZO_USE_MPI": "ON",
+               "CMAKE_BUILD_TYPE": "Release"}
+# Template keys whose Enzo name differs (source notes section 3): Grackle's names that Enzo maps
+# from its own (GrackleReadParameters.C), and the cosmology initializer's baryon density.
+ENZO_NAMES = {"primordial_chemistry": "MultiSpecies", "cmb_temperature_floor": "CMBTemperatureFloor",
+              "CosmologyOmegaBaryonNow": "CosmologySimulationOmegaBaryonNow"}
+# Keys that only the driver reads: written as comments, so Enzo sees none of them.
+DRIVER_KEYS = ("Segment", "ChunkStopAgeMyr", "RandomSeed")
+# Settings the plan fixes that the templates did not yet carry.
+ADDED = {"RadiativeCooling": "1",           # Enzo calls the chemistry and cooling only with it
+         "HydrogenFractionByMass": "0.755",  # Y_He = 0.245 (plan section 1); Enzo's default is 0.76
+         "SelfGravity": "1", "GravitationalConstant": "1"}
+
+
+def source_values(cfg, patched=True):
+    """What each placeholder expands to, from the pinned source. IC_FILES are MUSIC v2's Enzo
+    writer's names (output_enzo.cc); REMAINING_CPU_S stays for the driver; IC_SIGMA8_FROM_CAMB
+    and T1_PROBLEM wait for CAMB's value and the T1 run sheet."""
+    floor = ({"FloorHistory": "1", "FloorHistoryThreshold": "1e-3", "NumberOfParticleAttributes": "1",
+              "FloorHistoryTracerAttribute": "0"} if patched else {"FloorHistory": "0"})
+    return {
+        "TRACER_PARAMETERS": {"TracerParticleOn": "1", "TracerParticleCreation": "1",
+                              "TracerParticleCreationSpacing": f"{1.0 / cfg.root_grid:.12g}",
+                              "TracerParticleCreationLeftEdge": "0 0 0",
+                              "TracerParticleCreationRightEdge": "1 1 1"},
+        # K = MinimumPressureSupportParameter keeps lambda_J at sqrt(K) cells on the finest level
+        "FLOOR_PARAMETER_MEANING": floor,
+        # lambda_J from the gas's own T (no cold floor); Enzo forces Mu = 0.6 in cosmology runs
+        "JEANS_CONVENTION": {"JeansRefinementColdTemperature": "-1"},
+        # Load and stop: StopCycle at the dump's cycle; the run sheets set it per use
+        "RESTART_AND_STOP": {},
+        # A file named stopNow writes a dump and exits at the next bottom of the hierarchy
+        "PAUSE_MECHANISM": {"FileDirectedOutput": "1"},
+        "IC_FILES": {"CosmologySimulationDensityName": "GridDensity",
+                     "CosmologySimulationVelocity1Name": "GridVelocities_x",
+                     "CosmologySimulationVelocity2Name": "GridVelocities_y",
+                     "CosmologySimulationVelocity3Name": "GridVelocities_z",
+                     "CosmologySimulationCalculatePositions": "1",
+                     "CosmologySimulationParticleVelocity1Name": "ParticleVelocities_x",
+                     "CosmologySimulationParticleVelocity2Name": "ParticleVelocities_y",
+                     "CosmologySimulationParticleVelocity3Name": "ParticleVelocities_z",
+                     "CosmologySimulationParticleDisplacement1Name": "ParticleDisplacements_x",
+                     "CosmologySimulationParticleDisplacement2Name": "ParticleDisplacements_y",
+                     "CosmologySimulationParticleDisplacement3Name": "ParticleDisplacements_z",
+                     "CosmologySimulationNumberOfInitialGrids": "1",
+                     "ParallelRootGridIO": "1", "ParallelParticleIO": "1"},
+        "IC_GENERATOR": "MUSIC v2 at e66441e6266df62af7dc29eecb848463fddf0e46",
+    }
+
+
+def enzo_file(params, cfg, patched=True, cosmo=clock.PLAN):
+    """The parameter file Enzo reads: each key that holds a placeholder alone is replaced by the
+    settings it stands for, renamed keys take their Enzo names, the plan's added settings are
+    present, segment 1's 24-hour restart dumps are dtRestartDump, a chunk's stop redshift is
+    both its final and its output redshift, and driver-only keys become comments. Anything
+    still unknown stays a placeholder, so render(..., require_complete=True) still refuses it.
+    A chunk's file lists the values the driver sets in the restart dump's own parameter file
+    before `enzo -r`; Enzo ignores the initialization keys on a restart."""
+    vals = source_values(cfg, patched)
+    h = cosmo.H0 / 100.0
+    out, notes = {}, {}
+    for k, v in params.items():
+        m = _PH.fullmatch(v)
+        if m and isinstance(vals.get(m.group(1)), dict):
+            out.update(vals[m.group(1)])
+            continue
+        if k in DRIVER_KEYS:
+            notes[k] = v
+            continue
+        if k == "RestartDumpEveryWallHours":
+            out["dtRestartDump"] = str(int(float(v) * 3600))
+            continue
+        if k == "ChunkStopRedshift":
+            out["CosmologyFinalRedshift"] = v
+            out["CosmologyOutputRedshift[0]"] = v
+            continue
+        if k == "CosmologyFinalRedshift" and "ChunkStopRedshift" in params:
+            continue
+        out[ENZO_NAMES.get(k, k)] = v
+    out["CosmologySimulationOmegaCDMNow"] = f"{cosmo.omch2 / h ** 2:.5f}"
+    out.update(ADDED)
+    text = "".join(f"# {k} = {v}\n" for k, v in notes.items())
+    text += "".join(f"{k:<44} = {v}\n" for k, v in out.items())
+    return text

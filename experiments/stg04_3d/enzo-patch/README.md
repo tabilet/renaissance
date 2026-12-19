@@ -1,0 +1,25 @@
+# STG-04 floor-history patch for Enzo
+
+`stg04-floor-history.diff` is against **enzo-project/enzo-dev at
+`7409c9a3ee0a8f53e3ada7a053098e2c559df71e`** (`main`, 2026-10-29). It applies with
+`git apply` on a clean checkout of that commit. It has not been compiled: phase B allows reading
+only. Dots reviews it, and Peter approves it with the install list (prep plan §6 items 3 and 5).
+It is built only in T1 and used in the runs only if T1's floor-patch tests pass (plan §4).
+
+sha256 of the diff: see `docs/drafts/stg04-3d-source-notes.md` §5 and the commit that adds it.
+
+What each file change does (source notes §3 and §5 give the reasons):
+
+| File | Change |
+|---|---|
+| `typedefs.h` | New field type `FloorColour = 104`; `FieldUndefined` becomes 105. |
+| `global_data.h`, `SetDefaultGlobalValues.C`, `ReadParameterFile.C`, `WriteParameterFile.C` | Parameters `FloorHistory` (0), `FloorHistoryThreshold` (φ_c, 10⁻³), `FloorHistoryTracerAttribute` (−1, none), `WriteFletcher32` (0), `WriteDatasetDigests` (0); read, defaulted and written back for restarts. |
+| `FloorHistoryInitialize.C` (new), `enzo.C` | With `FloorHistory = 1`, adds a zero `Floor_Colour` field to every grid and to the external boundary if it is not already present, after initialization or restart and before the first step. |
+| `Grid_SolvePPM_DE.C`, `Grid_FloorHistory.C` (new), `Grid.h` | Part (a): after the floored pressure is computed, `FloorHistoryMark` recomputes the pressure without the floor and sets φ = 1 (Floor_Colour = density) wherever the floored pressure is larger; tracers in those cells get the flag. Runs only where the floor applies. |
+| `Grid_SolveHydroEquations.C` | Floor_Colour is advected as a colour; part (b): after each hydro update, `FloorHistoryFlagTracers` flags tracers in cells with φ ≥ φ_c, on every grid. |
+| `New_Grid_WriteGrid.C` | Part (c): optional Fletcher32 (one chunk per dataset) or an FNV-1a digest of each written buffer in `<file>.digests`. |
+| `sources.cmake` | Adds the two new source files. |
+
+Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
+φ_c, `NumberOfParticleAttributes = 1`, `FloorHistoryTracerAttribute = 0`. A flagged tracer has
+attribute 0 equal to 1; an unflagged one keeps −99999.

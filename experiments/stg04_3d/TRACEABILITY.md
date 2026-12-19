@@ -226,6 +226,14 @@ Both findings left by the fifth review are confirmed resolved, and no blocker re
 synthetic A3 to A7 work. Open limits: the hazard tests use constructed histories only, and
 Definition 1 below is provisional until Peter approves the §5.1 wording before scoring.
 
+## Phase B: source reading (not yet reviewed)
+
+| Item | Where | Test |
+|---|---|---|
+| Pinned sources and hashes; answers to T1's source questions | `docs/drafts/stg04-3d-source-notes.md` | read only; confirmed in T1 |
+| Floor patch, parts (a) to (c), against Enzo `7409c9a` | `enzo-patch/stg04-floor-history.diff` | applies cleanly; built and tested only in T1 |
+| Enzo parameter names from the pinned source | `params/generator.enzo_file`, `source_values` | `params/test_params.SourceNames` (isolated) |
+
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
 1. The binding proxy's crossing is downward, proxy ≤ threshold (provisionally 1.0, frozen from

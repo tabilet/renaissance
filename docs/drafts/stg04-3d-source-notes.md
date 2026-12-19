@@ -1,0 +1,184 @@
+# STG-04 3D: phase B source notes
+
+Draft 1, 2026-12-19. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
+on 2026-12-19 covered downloading the pinned upstream sources for reading, with no build and no
+install. Nothing here was compiled or run, and nothing touched yixin. Each finding below is read
+from source and is to be confirmed in T1 (plan §4), which is where the plan puts the source checks.
+This note changes neither the accepted plan (draft 11) nor the prep plan.
+
+## 1. Sources read
+
+| Source | Ref | Commit | Commit date | `git archive` sha256 | Files |
+|---|---|---|---|---|---|
+| Enzo, `github.com/enzo-project/enzo-dev` | `main` | `7409c9a3ee0a8f53e3ada7a053098e2c559df71e` | 2026-10-29 | `26219fff…c3c6016516c7bc35326a62b8fd4` | 2703 |
+| Grackle, `github.com/grackle-project/grackle` | tag `grackle-3.4.0` | `d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d` | 2025-05-14 | `c9331683…f42ec55d9182` | 172 |
+| MUSIC v2, `github.com/cosmo-sims/MUSIC` | `master` | `e66441e6266df62af7dc29eecb848463fddf0e46` | 2026-12-07 | `795e553f…2014ffc3b785f8eebd` | 101 |
+
+Full sha256 values: Enzo `26219ffff1d85b5409839aaf607555b99b7bfc3c6016516c7bc35326a62b8fd4`,
+Grackle `c93316831f1ab48977c24993df3d4f850a9586e2869a0afa8d36f42ec55d9182`, MUSIC
+`795e553f9d09035322f624b69733bef9cf4fc4f9a7c8df2014ffc3b785f8eebd` (the tar stream of
+`git archive --format=tar HEAD`). Each was fetched at depth 1 by commit or tag. The commit hash is
+itself a hash of the tree, so a fetch at the same commit on yixin can be checked against both.
+
+Also seen, not downloaded: Enzo tags `enzo-2.6` and `enzo-2.6.1` (2019); Grackle `grackle-3.4.1`,
+a later patch release; MUSIC tag `v2.0-beta`. `cosmo-sims/MUSIC2` points at the same commit as
+`cosmo-sims/MUSIC`. No trustworthy archive of MUSIC 1 was found: `github.com/ohahn/music` does not
+exist, and the original Bitbucket repository is gone. Grackle's submodule `grackle_data_files`
+(the Cloudy tables) was not fetched; with `primordial_chemistry = 2`, no metal cooling and no UV
+background, no table is read (to confirm in T1).
+
+## 2. Choices made from the reading
+
+1. **Enzo commit: `main` at `7409c9a`**, not `enzo-2.6.1`. The 2.6 releases are from 2019; `main`
+   has seven years of fixes, keeps the Grackle 3.x interface (Grackle 2 support ended in 2.6), and
+   is the tree the patch is written against. The cost: `main` builds with **CMake 3.20 or newer**
+   only; the old `make` configuration (`grackle-yes`, `opt-high`) the plan names is gone. The
+   install request should carry the CMake equivalents (§4 below).
+2. **Grackle: 3.4.0, as the plan pins.** 3.4.1 exists; I did not read it. Moving to it would be a
+   change to the plan's pin and is not proposed here.
+3. **IC generator: MUSIC v2 at `e66441e` (the plan's option (b)), with Enzo's `inits` at the same
+   Enzo commit (option (c)) as the fallback.** Option (a) has no trustworthy source. MUSIC v2 has
+   second-order LPT, separate CDM and baryon transfer from CAMB including velocity transfer, and an
+   Enzo writer (`src/plugins/output_enzo.cc`) that writes separate gas and DM velocities. `inits`
+   needs nothing beyond the Enzo tree and reads a CAMB table in CMBFast format with separate CDM and
+   baryon columns (`EvaluatePowerSpectrum.C`, PowerSpectrumType 20), but it is first order only
+   (no 2LPT anywhere in `src/inits`) and derives velocities from the density transfer. MUSIC v2
+   calls itself version 2 beta and the pinned commit is twelve days old, so the plan's condition
+   holds: it is accepted only after T1's IC checks. MUSIC v2 needs FFTW3, GSL, HDF5, OpenMP,
+   pkg-config and CMake 3.11 or newer; PANPHASIA is on by default and not needed.
+
+## 3. Answers to T1's source questions, as far as reading goes
+
+File paths are under `src/enzo/` of the Enzo commit unless noted.
+
+1. **The floor and where it acts.** `UseMinimumPressureSupport` applies only on grids at
+   `level > MaximumRefinementLevel - 1`, that is at level 8 here (`Grid_SolveHydroEquations.C:309`).
+   `Grid_SetMinimumSupport.C` sets the coefficient C = G_code / (4π) / (π γ (γ − 1)) × (1/a) × K × Δx²,
+   with K = `MinimumPressureSupportParameter`, and `Grid_ComputePressure.C:150–158, 230–238` raises
+   the pressure to C (γ − 1) ρ² wherever it is lower. Since Enzo's code-unit `GravitationalConstant`
+   is 4πG, this keeps the Jeans length λ_J = (π γ P / (G ρ²))^½ at **√K cells**, so K = 16 holds it at
+   **4 finest cells** (the comoving factor 1/a is to check in T1). The floor changes only the
+   pressure array that the PPM sweeps use; it never writes the energy fields. That array is
+   computed once per grid step at the start of `grid::SolvePPM_DE` (`Grid_SolvePPM_DE.C:61`) and
+   used for all three directional sweeps. **Finding:** with `MultiSpecies > 1` (Grackle sets
+   `MultiSpecies = primordial_chemistry`, `GrackleReadParameters.C:68`), `ComputePressure` then
+   scales every pressure, floored ones included, by the H₂ gamma correction (`Grid_ComputePressure.C:246–302`),
+   so in H₂-rich gas the pressure used can fall below C (γ − 1) ρ². The patch therefore detects
+   "the floor acted" by comparing the floored and unfloored pressures after all corrections, not
+   against the formula.
+2. **Jeans refinement.** `Grid_FlagCellsToBeRefinedByJeansLength.C`: a cell is flagged when
+   Δx > λ_J / `RefineByJeansLengthSafetyFactor`, with λ_J² = γ π k T / (G ρ_gas μ m_H) using the
+   global `Mu`, gas density only, and T from `ComputeTemperatureField` (or
+   `JeansRefinementColdTemperature` if set). `RefineByJeansLengthSafetyFactor = 4` is "4 cells".
+   **Finding:** `CosmologySimulationInitialize.C:401–405` forces `Mu = 0.6` for cosmology runs, so the
+   Jeans criterion uses μ = 0.6, not the ≈1.22 of neutral primordial gas; λ_J is then about 1.43
+   times longer than with the gas's own μ, and refinement is correspondingly later. This is
+   Enzo's standard behaviour; whether the plan's "Jeans length (4 cells)" needs a remark is a
+   question for Dots, not a change made here.
+3. **Grackle's hydrogen mass fraction.** Grackle 3.4.0 defaults to X = 0.76 when
+   `primordial_chemistry ≥ 1` (`src/clib/initialize_chemistry_data.c:246–298`), and Enzo passes its
+   own `HydrogenFractionByMass`, default 0.76 (`SetDefaultGlobalValues.C:516`), to Grackle
+   (`GrackleReadParameters.C:193`). That is Y = 0.24, **not the plan's Y_He = 0.245**. Setting
+   `HydrogenFractionByMass = 0.755` in the parameter files matches the plan; Grackle accepts any
+   value at most 1 in this mode. This fills a value the plan already fixes (§1's x_H₂ conversion is
+   "checked in T1 against Y_He = 0.245"), so I put it in the templates.
+4. **Tracers.** `TracerParticleOn = 1` turns them on; `TracerParticleCreation = 1` with
+   `TracerParticleCreationSpacing` (code units) and `TracerParticleCreationLeftEdge` /
+   `RightEdge` creates a lattice at cell centres, LeftEdge + Spacing (i + ½)
+   (`Grid_TracerParticleCreateParticles.C:158–181`), once, at initialization; with
+   `ParallelRootGridIO` on, creation happens in `CosmologySimulationInitialize.C` after the DM
+   particles are read. Tracers are particles of type 3 whose velocity is set to the interpolated
+   gas velocity before each position update (`UpdateParticlePositions.C:42`,
+   `Grid_TracerParticleSetVelocity.C`), and they carry the usual particle IDs and attributes. A
+   256³ lattice in a unit box is Spacing = 1/256; T2's 128³ is 1/128.
+5. **Passive scalars.** Colour fields are stored as densities (ρφ) and passed to the PPM solver
+   as colours (`Grid_SolveHydroEquations.C:86–250`); a new field type outside the non-density ranges
+   of `FieldTypeIsDensity` (`typedefs.h:196`) is interpolated and projected like the species. Field
+   types are restored on restart from the integer list in the hierarchy file
+   (`Grid_Group_ReadGrid.C:179`), so a new type's number must stay fixed.
+6. **Particle attributes.** With no star formation, `NumberOfParticleAttributes` is 0 unless set
+   (`InitializeNew.C:315`, `Group_ReadAllData.C:177`); a value set in the parameter file is kept.
+   New tracers get `FLOAT_UNDEFINED` (−99999) in every attribute
+   (`Grid_TracerParticleCreateParticles.C:210`); DM particles from the cosmology initializer get
+   the same (`Grid_CosmologySimulationInitializeGrid.C:2697`). Attributes are written as
+   `particle_attribute_N` (`New_Grid_WriteGrid.C`) and travel with particles between grids and ranks.
+7. **Restart, and loading in full then stopping before the first step.** `EvolveHierarchy.C:176–177`
+   sets Stop before the loop when `CycleNumber >= StopCycle` or `Time >= StopTime`; the loop is then
+   skipped and a final dump is written (`EvolveHierarchy.C:764–773`) when `dtDataDump` or
+   `CycleSkipDataDump` is set. Between loading and the loop, Enzo sets boundaries, may compute the
+   level-0 potential, and calls `RebuildHierarchy` unless `CheckpointRestart` is set
+   (`EvolveHierarchy.C:190–330`), so such a dump can differ from the one loaded; T1's round trip has
+   to state which mode it uses. `dtRestartDump` (wall seconds) stops the run with a restart dump
+   after that much wall time (`EvolveHierarchy.C:583–590`): the plan's "restart dumps at least every
+   24 wall hours" is `dtRestartDump = 86400`. A value of exactly 18000 is silently turned off
+   (`ReadParameterFile.C:1998`).
+8. **Pausing between outputs.** With `FileDirectedOutput = 1` (the default), a file named `stopNow`
+   in the run directory makes Enzo write a dump and exit at the next bottom of the hierarchy;
+   `outputNow` writes a dump and continues; `checkpointDump` writes a checkpoint
+   (`OutputFromEvolveLevel.C:165–255`). `stopNow` is the pause mechanism; `StopCPUTime` stops on
+   accumulated wall time (`EvolveHierarchy.C:578`).
+9. **The HDF5 write path.** With `ENZO_NEW_GRID_IO` (on by default), every grid field and particle
+   array goes through `grid::write_dataset` (`New_Grid_WriteGrid.C`), which creates each dataset
+   with `H5P_DEFAULT` and writes it with the same type in memory and file, except `particle_type`,
+   created directly (file type `HDF5_FILE_INT`, memory type `HDF5_INT`). Neither a checksum filter
+   nor chunking is set anywhere, so **Fletcher32 needs a code change** too: HDF5 requires chunked
+   layout for it. Both are in part (c) of the patch, off by default.
+10. **Build options under CMake** (`cmake/EnzoOptions.cmake`): `ENZO_PRECISION=64` (default),
+    `ENZO_PARTICLES=64`, `ENZO_INTEGERS=64`, `ENZO_USE_GRACKLE=ON` (default OFF), `ENZO_USE_MPI=ON`,
+    `CMAKE_BUILD_TYPE=Release`. **Finding:** `ENZO_IO_PRECISION` defaults to 32; I suggest setting
+    it to 64 so that nothing in the dumps is rounded, and checking in T1 which datasets it affects
+    on the new-grid-IO path. `ENZO_USE_UUID` (default ON) needs libuuid, and `ENZO_TRANSFER`
+    (default ON) builds radiative transfer, which these runs leave off.
+
+## 4. What this adds to the install request (plan §5.2), for Peter's approval after T0
+
+- System packages beyond §5.2's list, if T0 finds them missing: `cmake` (3.20 or newer),
+  `pkg-config`, `uuid-dev` (or Enzo built with `ENZO_USE_UUID=OFF`), and for MUSIC v2
+  `libfftw3-dev` with its OpenMP and threads libraries (already listed) and `libgsl-dev` (listed).
+- Enzo at `7409c9a` built twice with the CMake options in §3 item 10: with the patch, and
+  unpatched.
+- Grackle 3.4.0 built with CMake (it needs C, C++ and Fortran compilers and HDF5).
+- MUSIC v2 at `e66441e`, built with CMake; `inits` comes with Enzo if the fallback is needed.
+
+## 5. The patch
+
+`experiments/stg04_3d/enzo-patch/stg04-floor-history.diff`, against `7409c9a`, applies cleanly
+(`git apply --check` on a clean export of the commit). It was not compiled. The README beside it
+lists each change. In short:
+
+- **(a) Floor scalar.** A new field type `FloorColour = 104` (`FieldUndefined` moves to 105),
+  label `Floor_Colour`, added to every grid by `FloorHistoryInitialize` for a new run of any
+  problem type (so T1's test problems get it too) and found by type on restart. It is advected as
+  a colour. In `SolvePPM_DE`, right after the floored pressure is computed and before the sweeps,
+  `FloorHistoryMark` recomputes the unfloored pressure and sets φ = 1 (FloorColour = ρ) wherever
+  the floored pressure is larger. Only grids where the floor applies are touched.
+- **(b) Sticky tracer flag.** In the same call, tracers in cells where the floor acted get
+  attribute `FloorHistoryTracerAttribute` set to 1. After each hydro update, on every grid at every
+  level, `FloorHistoryFlagTracers` sets it for tracers in cells with φ ≥ `FloorHistoryThreshold`
+  (φ_c, default 10⁻³). The flag is never cleared. It needs `NumberOfParticleAttributes ≥ 1`.
+- **(c) Write-time checks.** `WriteFletcher32 = 1` writes each dataset as one chunk with HDF5's
+  Fletcher32 filter. `WriteDatasetDigests = 1` appends a 64-bit FNV-1a digest of each buffer
+  handed to HDF5 to `<file>.digests`. Both default off; T1 chooses one (prep plan §5 item 6).
+
+New parameters, all written back to restart parameter files: `FloorHistory`,
+`FloorHistoryThreshold`, `FloorHistoryTracerAttribute`, `WriteFletcher32`, `WriteDatasetDigests`.
+
+Points for review:
+- Marking covers ghost zones too, so that neighbouring grids mark the same cells before the
+  sweeps exchange fluxes; the tracer tests use active cells only.
+- The tracer flag is a particle attribute with no star formation in the run; DM particles carry
+  the same attribute at −99999. T1's unchanged-hydro test (floor-patch test 3) should include
+  `NumberOfParticleAttributes = 1`, since Enzo has code paths that read attribute 0 as a star's
+  creation time (for example `Grid_OutputStarParticleInformation.C:77`).
+- `Grid_CreateFieldArray.C:128` loops to `FieldUndefined` over a shorter table; this is an
+  existing out-of-range read used by the Python and libyt interfaces, which these runs do not
+  build. Raising `FieldUndefined` by one does not change that.
+
+## 6. Still open, for T1 or for a decision
+
+- Whether μ = 0.6 in the Jeans criterion needs a remark in the plan (§3 item 2): Dots.
+- `ENZO_IO_PRECISION=64` (§3 item 10): part of the install request.
+- Fletcher32 or the buffer digest: T1.
+- The initial x_H₂ source (prep plan §5 item 4) is not settled by reading these sources.
+- The digest mechanism's sidecar is written by whichever rank writes the file; T1 checks that
+  every dataset of a dump appears exactly once.

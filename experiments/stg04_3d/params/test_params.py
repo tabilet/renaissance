@@ -116,3 +116,76 @@ class Variants(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SourceNames(unittest.TestCase):
+    """Phase B: the Enzo file from the pinned source's names (source notes section 3)."""
+
+    SOURCE_READ = ("ProblemType", "ComovingCoordinates", "TopGridRank", "TopGridDimensions",
+                   "CosmologyComovingBoxSize", "CosmologyHubbleConstantNow", "CosmologyOmegaMatterNow",
+                   "CosmologyOmegaLambdaNow", "CosmologySimulationOmegaBaryonNow",
+                   "CosmologySimulationOmegaCDMNow", "CosmologyInitialRedshift", "CosmologyFinalRedshift",
+                   "HydroMethod", "DualEnergyFormalism", "use_grackle", "MultiSpecies",
+                   "with_radiative_cooling", "CMBTemperatureFloor", "Compton_xray_heating",
+                   "MaximumRefinementLevel", "CellFlaggingMethod", "MinimumMassForRefinementLevelExponent",
+                   "LeftFaceBoundaryCondition", "RightFaceBoundaryCondition", "TopGridGravityBoundary",
+                   "RefineByJeansLengthSafetyFactor", "JeansRefinementColdTemperature",
+                   "UseMinimumPressureSupport", "MinimumPressureSupportParameter", "WritePotential",
+                   "TracerParticleOn", "TracerParticleCreation", "TracerParticleCreationSpacing",
+                   "TracerParticleCreationLeftEdge", "TracerParticleCreationRightEdge", "TimingCycleSkip",
+                   "FileDirectedOutput", "CosmologySimulationDensityName",
+                   "CosmologySimulationVelocity1Name", "CosmologySimulationVelocity2Name",
+                   "CosmologySimulationVelocity3Name", "CosmologySimulationCalculatePositions",
+                   "CosmologySimulationParticleVelocity1Name", "CosmologySimulationParticleVelocity2Name",
+                   "CosmologySimulationParticleVelocity3Name", "CosmologySimulationParticleDisplacement1Name",
+                   "CosmologySimulationParticleDisplacement2Name", "CosmologySimulationParticleDisplacement3Name",
+                   "CosmologySimulationNumberOfInitialGrids", "ParallelRootGridIO", "ParallelParticleIO",
+                   "dtRestartDump", "RadiativeCooling", "HydrogenFractionByMass", "SelfGravity",
+                   "GravitationalConstant", "NumberOfParticleAttributes", "StopCPUTime",
+                   "CosmologyOutputRedshift[0]")
+    PATCH = ("FloorHistory", "FloorHistoryThreshold", "FloorHistoryTracerAttribute")
+
+    @staticmethod
+    def keys(text):
+        return [ln.split("=")[0].strip() for ln in text.splitlines() if ln and not ln.startswith("#")]
+
+    def test_golden_enzo_files(self):
+        for name in ("main", "T2"):
+            cfg = g.VARIANTS[name]
+            with open(os.path.join(GOLDEN, f"{name}.segment1.enzo-file")) as f:
+                self.assertEqual(g.enzo_file(g.segment1(cfg), cfg), f.read(), name)
+
+    def test_every_key_is_one_read_from_the_source_or_the_patch(self):
+        for text in (g.enzo_file(g.segment1(g.MAIN), g.MAIN), g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN),
+                     g.enzo_file(g.segment1(g.MAIN), g.MAIN, patched=False)):
+            ks = self.keys(text)
+            self.assertEqual(len(ks), len(set(ks)))
+            for k in ks:
+                self.assertIn(k, self.SOURCE_READ + self.PATCH, k)
+
+    def test_driver_keys_are_comments_and_placeholders_left_are_only_the_open_ones(self):
+        text = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN)
+        for k in g.DRIVER_KEYS:
+            self.assertNotIn(k, self.keys(text))
+        self.assertIn("# Segment = 2", text)
+        self.assertEqual(sorted(set(g._PH.findall(text))), ["REMAINING_CPU_S"])
+        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN)), [])
+
+    def test_plan_values(self):
+        main = dict(ln.split(" = ", 1) for ln in g.enzo_file(g.segment1(g.MAIN), g.MAIN).splitlines()
+                    if ln and not ln.startswith("#"))
+        main = {k.strip(): v for k, v in main.items()}
+        self.assertEqual(main["HydrogenFractionByMass"], "0.755")          # Y_He = 0.245
+        self.assertEqual(main["MultiSpecies"], "2")
+        self.assertEqual(main["dtRestartDump"], "86400")
+        self.assertEqual(float(main["TracerParticleCreationSpacing"]), 1 / 256)
+        t2 = g.enzo_file(g.segment1(g.VARIANTS["T2"]), g.VARIANTS["T2"])
+        self.assertIn("TracerParticleCreationSpacing                = 0.0078125", t2)
+        unpatched = g.enzo_file(g.segment1(g.MAIN), g.MAIN, patched=False)
+        self.assertIn("FloorHistory                                 = 0", unpatched)
+        self.assertNotIn("FloorHistoryTracerAttribute", unpatched)
+        chunk = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN)
+        self.assertEqual(chunk.count("CosmologyFinalRedshift"), 1)
+        z = g.chunks(g.MAIN)[0]["ChunkStopRedshift"]
+        self.assertIn(f"CosmologyOutputRedshift[0]                   = {z}", chunk)
+        self.assertEqual(g.BUILD_CMAKE["ENZO_IO_PRECISION"], "64")

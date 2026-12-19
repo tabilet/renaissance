@@ -491,6 +491,15 @@ rerun the suite; the last clean-worktree run (2f9f5f9) was "Ran 427 tests ... OK
 The review authorizes no install, download or run. Phase A is complete; phase B waits for Peter's
 yes (§6 item 2). This note changes nothing above.
 
+**Phase B, source reading (Peter's yes, 2026-12-19).** The pinned sources were downloaded for
+reading only, hash-recorded, and not built: Enzo `main` at `7409c9a`, Grackle 3.4.0 and MUSIC v2
+at `e66441e`. `docs/drafts/stg04-3d-source-notes.md` answers T1's source questions as far as
+reading goes, gives the choices (Enzo `main`, MUSIC v2 with `inits` as fallback) and lists what
+they add to the install request. The patch diff is in `experiments/stg04_3d/enzo-patch/`, not yet
+reviewed. `params/generator.enzo_file` writes the parameter files with the source's names; the
+templates and their golden files are unchanged. Nothing went to yixin. This note changes nothing
+above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

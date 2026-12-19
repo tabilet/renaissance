@@ -1,0 +1,528 @@
+diff --git a/src/enzo/FloorHistoryInitialize.C b/src/enzo/FloorHistoryInitialize.C
+new file mode 100644
+index 0000000..25f1c1a
+--- /dev/null
++++ b/src/enzo/FloorHistoryInitialize.C
+@@ -0,0 +1,73 @@
++/***********************************************************************
++/
++/  ADD THE STG-04 FLOOR SCALAR (FloorColour) IF IT IS MISSING
++/
++/  PURPOSE:
++/    With FloorHistory on, give every grid a FloorColour field, zero
++/    everywhere, labelled "Floor_Colour", and add it to the external
++/    boundary, for a new run of any problem type. A restart from a dump
++/    that already holds the field (by its FieldType, which the hierarchy
++/    file stores) adds nothing. Modelled on RadiativeTransferInitialize.
++/
++/  RETURNS: SUCCESS or FAIL
++/
++************************************************************************/
++
++#include <stdio.h>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++#include "Hierarchy.h"
++#include "LevelHierarchy.h"
++
++int FloorHistoryInitialize(HierarchyEntry &TopGrid, ExternalBoundary &Exterior,
++			   LevelHierarchyEntry *LevelArray[])
++{
++
++  if (!FloorHistory)
++    return SUCCESS;
++
++  if (FloorHistoryThreshold <= 0 || FloorHistoryThreshold > 1)
++    ENZO_VFAIL("FloorHistoryThreshold = %"GSYM" must be in (0, 1].\n",
++	       FloorHistoryThreshold)
++
++  int i, level, OldNumberOfBaryonFields, ExistingTypes[MAX_NUMBER_OF_BARYON_FIELDS];
++  for (i = 0; i < MAX_NUMBER_OF_BARYON_FIELDS; i++)
++    ExistingTypes[i] = FieldUndefined;
++
++  OldNumberOfBaryonFields = LevelArray[0]->GridData->ReturnNumberOfBaryonFields();
++  LevelArray[0]->GridData->ReturnFieldType(ExistingTypes);
++  for (i = 0; i < OldNumberOfBaryonFields; i++)
++    if (ExistingTypes[i] == FloorColour)
++      return SUCCESS;
++
++  if (OldNumberOfBaryonFields + 1 + 1 > MAX_NUMBER_OF_BARYON_FIELDS)
++    ENZO_FAIL("FloorHistory exceeds MAX_NUMBER_OF_BARYON_FIELDS.  "
++	      "Please increase and re-compile.");
++
++  int TypesToAdd[1] = {FloorColour};
++  LevelHierarchyEntry *Temp;
++  for (level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++)
++    for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
++      if (Temp->GridData->AddFields(TypesToAdd, 1) == FAIL)
++	ENZO_FAIL("Error in grid->AddFields.");
++
++  if (Exterior.AddField(FloorColour) == FAIL)
++    ENZO_FAIL("Error in ExternalBoundary->AddField.");
++
++  DataLabel[OldNumberOfBaryonFields] = (char*) "Floor_Colour";
++  DataUnits[OldNumberOfBaryonFields] = NULL;
++
++  if (MyProcessorNumber == ROOT_PROCESSOR)
++    fprintf(stdout, "FloorHistoryInitialize: added Floor_Colour as field %"ISYM
++	    " (threshold %"GSYM", tracer attribute %"ISYM")\n",
++	    OldNumberOfBaryonFields, FloorHistoryThreshold,
++	    FloorHistoryTracerAttribute);
++
++  return SUCCESS;
++}
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..b377950 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -654,6 +654,11 @@ gradient force to gravitational force for one-zone collapse test. */
+    
+    int SetMinimumSupport(float &MinimumSupportEnergyCoefficient);
+ 
++/* STG-04 floor-history patch (Grid_FloorHistory.C). */
++
++   int FloorHistoryMark(float *FlooredPressure);
++   int FloorHistoryFlagTracers(void);
++
+ /* Debugging support. */
+ 
+    int DebugCheck(const char *message = "Debug");
+diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
+new file mode 100644
+index 0000000..ae52626
+--- /dev/null
++++ b/src/enzo/Grid_FloorHistory.C
+@@ -0,0 +1,139 @@
++/***********************************************************************
++/
++/  GRID CLASS (STG-04 FLOOR-HISTORY PATCH)
++/
++/  PURPOSE:
++/    (a) FloorHistoryMark: where the minimum-pressure floor raised the
++/        pressure that this hydro step's sweeps use, set the floor scalar
++/        phi to 1 (FloorColour = rho, since colour fields are stored as
++/        densities) and set the sticky flag on the tracers in those cells.
++/        Called from SolvePPM_DE right after ComputePressure, before the
++/        sweeps, only on the grids where the floor is applied
++/        (UseMinimumPressureSupport, level >= MaximumRefinementLevel).
++/    (b) FloorHistoryFlagTracers: after the hydro update, set the sticky
++/        flag on the tracers in cells with phi >= FloorHistoryThreshold.
++/        Called on every grid at every level.
++/
++/    The flag is a particle attribute, FloorHistoryTracerAttribute; it is
++/    set to 1.0 and never cleared. Unflagged tracers keep the value they
++/    were created with (FLOAT_UNDEFINED), so flagged means >= 0.5.
++/
++/  RETURNS: SUCCESS or FAIL
++/
++************************************************************************/
++
++#include <stdio.h>
++#include <math.h>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++
++int FindField(int field, int farray[], int numfields);
++
++/* Index of the cell holding a particle, or -1 if it is outside the active
++   region of this grid. */
++
++static int FloorHistoryCellIndex(FLOAT *Position[], int n, int GridRank,
++				 FLOAT GridLeftEdge[], FLOAT CellWidth,
++				 int GridStartIndex[], int GridEndIndex[],
++				 int GridDimension[])
++{
++  int dim, ind[MAX_DIMENSION] = {0, 0, 0};
++  for (dim = 0; dim < GridRank; dim++) {
++    ind[dim] = int(floor((Position[dim][n] - GridLeftEdge[dim]) / CellWidth))
++      + GridStartIndex[dim];
++    if (ind[dim] < GridStartIndex[dim] || ind[dim] > GridEndIndex[dim])
++      return -1;
++  }
++  return (ind[2]*GridDimension[1] + ind[1])*GridDimension[0] + ind[0];
++}
++
++static int FloorHistoryAttributeOK(void)
++{
++  if (FloorHistoryTracerAttribute < 0)
++    return FALSE;
++  if (FloorHistoryTracerAttribute >= NumberOfParticleAttributes)
++    ENZO_VFAIL("FloorHistoryTracerAttribute = %"ISYM" but only %"ISYM
++	       " particle attributes exist.\n", FloorHistoryTracerAttribute,
++	       NumberOfParticleAttributes)
++  return TRUE;
++}
++
++int grid::FloorHistoryMark(float *FlooredPressure)
++{
++
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    ENZO_FAIL("FloorHistory is on but the FloorColour field is missing.\n");
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++
++  int i, n, dim, size = 1;
++  for (dim = 0; dim < GridRank; dim++)
++    size *= GridDimension[dim];
++
++  /* The same pressure without the floor: everything else in ComputePressure
++     (dual energy, the H2 gamma correction) is applied to both alike, so the
++     floor acted exactly where the floored pressure is the larger. */
++
++  float *Unfloored = new float[size];
++  if (this->ComputePressure(Time, Unfloored, 0) == FAIL)
++    ENZO_FAIL("Error in grid->ComputePressure.\n");
++
++  char *Acted = new char[size];
++  for (i = 0; i < size; i++) {
++    Acted[i] = (FlooredPressure[i] > Unfloored[i]) ? 1 : 0;
++    if (Acted[i])
++      BaryonField[FloorNum][i] = BaryonField[DensNum][i];  /* phi = 1 */
++  }
++  delete [] Unfloored;
++
++  if (FloorHistoryAttributeOK()) {
++    for (n = 0; n < NumberOfParticles; n++) {
++      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	continue;
++      i = FloorHistoryCellIndex(ParticlePosition, n, GridRank, GridLeftEdge,
++				CellWidth[0][0], GridStartIndex, GridEndIndex,
++				GridDimension);
++      if (i >= 0 && Acted[i])
++	ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++    }
++  }
++
++  delete [] Acted;
++  return SUCCESS;
++}
++
++int grid::FloorHistoryFlagTracers(void)
++{
++
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0 ||
++      NumberOfParticles == 0 || !FloorHistoryAttributeOK())
++    return SUCCESS;
++
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    ENZO_FAIL("FloorHistory is on but the FloorColour field is missing.\n");
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++
++  int i, n;
++  for (n = 0; n < NumberOfParticles; n++) {
++    if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++      continue;
++    i = FloorHistoryCellIndex(ParticlePosition, n, GridRank, GridLeftEdge,
++			      CellWidth[0][0], GridStartIndex, GridEndIndex,
++			      GridDimension);
++    if (i >= 0 && BaryonField[FloorNum][i] >=
++	FloorHistoryThreshold * BaryonField[DensNum][i])
++      ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++  }
++
++  return SUCCESS;
++}
+diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C
+index 825e685..91fe44e 100644
+--- a/src/enzo/Grid_SolveHydroEquations.C
++++ b/src/enzo/Grid_SolveHydroEquations.C
+@@ -193,6 +193,11 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+     if (Galaxy1ColourNum != -1) colnum[NumberOfColours++] = Galaxy1ColourNum;
+     if (Galaxy2ColourNum != -1) colnum[NumberOfColours++] = Galaxy2ColourNum;
+ 
++    /* STG-04 floor-history patch: the floor scalar is advected as a colour. */
++
++    int FloorColourNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++    if (FloorColourNum != -1) colnum[NumberOfColours++] = FloorColourNum;
++
+ 
+     /* Add Simon Glover's chemistry species as color fields */
+ 
+@@ -560,6 +565,13 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+ 
+     delete [] GammaField;   
+ 
++    /* STG-04 floor-history patch: after this step's update, flag the tracers
++       in cells with phi >= FloorHistoryThreshold (every level). */
++
++    if (FloorHistory)
++      if (this->FloorHistoryFlagTracers() == FAIL)
++	ENZO_FAIL("Error in grid->FloorHistoryFlagTracers.");
++
+     for (dim = 0; dim < MAX_DIMENSION; dim++)
+       delete [] CellWidthTemp[dim];
+ 
+diff --git a/src/enzo/Grid_SolvePPM_DE.C b/src/enzo/Grid_SolvePPM_DE.C
+index ff97b24..cdfcc27 100644
+--- a/src/enzo/Grid_SolvePPM_DE.C
++++ b/src/enzo/Grid_SolvePPM_DE.C
+@@ -60,6 +60,14 @@ int grid::SolvePPM_DE(int CycleNumber, int NumberOfSubgrids,
+   float *Pressure = new float[size]();
+   this->ComputePressure(Time, Pressure, MinimumSupportEnergyCoefficient);
+ 
++  /* STG-04 floor-history patch: where the floor raised the pressure used
++     by this step's sweeps, set phi = 1 and flag the tracers there, before
++     the sweeps advect phi. */
++
++  if (FloorHistory && MinimumSupportEnergyCoefficient > 0)
++    if (this->FloorHistoryMark(Pressure) == FAIL)
++      ENZO_FAIL("Error in grid->FloorHistoryMark.");
++
+ #ifdef ECUDA
+   cuPPMParameter PPMPara;
+   cuPPMData PPMData;
+diff --git a/src/enzo/New_Grid_WriteGrid.C b/src/enzo/New_Grid_WriteGrid.C
+index 06adaad..04dec23 100644
+--- a/src/enzo/New_Grid_WriteGrid.C
++++ b/src/enzo/New_Grid_WriteGrid.C
+@@ -50,6 +50,61 @@ void WriteListOfInts(FILE *fptr, int N, int nums[]);
+ int WriteStringAttr(hid_t dset_id, char *Alabel, char *String, FILE *log_fptr);
+ int FindField(int field, int farray[], int numfields);
+ 
++/* STG-04 floor-history patch, part (c): write-time checks, both prepared and
++   off by default; T1 chooses one (plan section 2, verification step 3).
++   WriteFletcher32 = 1: each dataset is written chunked (one chunk) with
++   HDF5's Fletcher32 checksum filter, which HDF5 verifies on every read.
++   WriteDatasetDigests = 1: before each H5Dwrite, a 64-bit FNV-1a digest of
++   the buffer handed to HDF5 is appended to "<file>.digests", one line per
++   dataset: file, dataset path, memory type size in bytes, element count,
++   digest. The reader hashes the values read back as that memory type. */
++
++hid_t FloorPatchCreationList(int ndims, hsize_t *dims)
++{
++  if (!WriteFletcher32)
++    return H5P_DEFAULT;
++  for (int d = 0; d < ndims; d++)
++    if (dims[d] == 0)
++      return H5P_DEFAULT;      /* an empty dataset cannot be chunked */
++  hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
++  if (dcpl < 0 || H5Pset_chunk(dcpl, ndims, dims) < 0 ||
++      H5Pset_fletcher32(dcpl) < 0)
++    ENZO_FAIL("Error setting up the Fletcher32 filter.");
++  return dcpl;
++}
++
++void FloorPatchCloseList(hid_t dcpl)
++{
++  if (dcpl != H5P_DEFAULT)
++    H5Pclose(dcpl);
++}
++
++int FloorPatchDigest(hid_t dset_id, hid_t mem_type, hsize_t count,
++		     const void *buffer)
++{
++  if (!WriteDatasetDigests)
++    return SUCCESS;
++  size_t tsize = H5Tget_size(mem_type);
++  const unsigned char *b = (const unsigned char *) buffer;
++  unsigned long long h = 14695981039346656037ULL;
++  for (hsize_t n = 0; n < count*tsize; n++) {
++    h ^= (unsigned long long) b[n];
++    h *= 1099511628211ULL;
++  }
++  char fname[MAX_LINE_LENGTH], dname[MAX_LINE_LENGTH], side[MAX_LINE_LENGTH+16];
++  if (H5Fget_name(dset_id, fname, MAX_LINE_LENGTH) < 0 ||
++      H5Iget_name(dset_id, dname, MAX_LINE_LENGTH) < 0)
++    ENZO_FAIL("Error naming a dataset for its digest.");
++  snprintf(side, MAX_LINE_LENGTH+16, "%s.digests", fname);
++  FILE *fp = fopen(side, "a");
++  if (fp == NULL)
++    ENZO_VFAIL("Error opening digest file %s.\n", side)
++  fprintf(fp, "%s %s %llu %llu %016llx\n", fname, dname,
++	  (unsigned long long) tsize, (unsigned long long) count, h);
++  fclose(fp);
++  return SUCCESS;
++}
++
+ int GetUnits(float *DensityUnits, float *LengthUnits,
+ 	     float *TemperatureUnits, float *TimeUnits,
+ 	     float *VelocityUnits, FLOAT Time);
+@@ -803,8 +858,11 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
+       file_dsp_id = H5Screate_simple((Eint32) 1, TempIntArray, NULL);
+       if( file_dsp_id == h5_error ){ENZO_FAIL("Can't create particle_type dataspace");}
+ 
+-      dset_id =  H5Dcreate(group_id, "particle_type", HDF5_FILE_INT, file_dsp_id, H5P_DEFAULT);
++      hid_t dcpl = FloorPatchCreationList(1, TempIntArray);
++      dset_id =  H5Dcreate(group_id, "particle_type", HDF5_FILE_INT, file_dsp_id, dcpl);
++      FloorPatchCloseList(dcpl);
+       if( dset_id == h5_error ){ENZO_FAIL("Can't create particle_type dataset");}
++      FloorPatchDigest(dset_id, HDF5_INT, TempIntArray[0], ParticleType);
+ 
+       h5_status = H5Dwrite(dset_id, HDF5_INT, H5S_ALL, H5S_ALL, H5P_DEFAULT,
+           (VOIDP) ParticleType);
+@@ -928,10 +986,17 @@ int grid::write_dataset(int ndims, hsize_t *dims, const char *name,
+     if( file_dsp_id == h5_error )
+         ENZO_VFAIL("Error creating dataspace for %s", name)
+ 
+-    dset_id =  H5Dcreate(group, name, data_type, file_dsp_id, H5P_DEFAULT);
++    hsize_t count = 1;
++    for (dim = 0; dim < ndims; dim++)
++      count *= dims[dim];
++    hid_t dcpl = FloorPatchCreationList(ndims, dims);
++    dset_id =  H5Dcreate(group, name, data_type, file_dsp_id, dcpl);
++    FloorPatchCloseList(dcpl);
+     if( dset_id == h5_error )
+         ENZO_VFAIL("Error creating dataset %s", name)
+ 
++    FloorPatchDigest(dset_id, data_type, count, temp);
++
+     h5_status = H5Dwrite(dset_id, data_type, H5S_ALL, H5S_ALL, H5P_DEFAULT,
+                         (VOIDP) temp);
+     if( h5_status == h5_error )
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index 7d0a0eb..a55b642 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -694,6 +694,12 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 		  &UseMinimumPressureSupport);
+     ret += sscanf(line, "MinimumPressureSupportParameter = %"FSYM,
+ 		  &MinimumPressureSupportParameter);
++    ret += sscanf(line, "FloorHistory = %"ISYM, &FloorHistory);
++    ret += sscanf(line, "FloorHistoryThreshold = %"FSYM, &FloorHistoryThreshold);
++    ret += sscanf(line, "FloorHistoryTracerAttribute = %"ISYM,
++		  &FloorHistoryTracerAttribute);
++    ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
++    ret += sscanf(line, "WriteDatasetDigests = %"ISYM, &WriteDatasetDigests);
+     ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
+ 		  &RefineByJeansLengthSafetyFactor);
+     ret += sscanf(line, "JeansRefinementColdTemperature = %"FSYM,
+diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
+index 2b2d30d..675bd7a 100644
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -560,6 +560,11 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+   ZEUSQuadraticArtificialViscosity = 2.0;
+   UseMinimumPressureSupport        = FALSE;
+   MinimumPressureSupportParameter  = 100.0;
++  FloorHistory                     = FALSE;
++  FloorHistoryThreshold            = 1.0e-3;
++  FloorHistoryTracerAttribute      = -1;
++  WriteFletcher32                  = FALSE;
++  WriteDatasetDigests              = FALSE;
+  
+   //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
+   MinimumShearForRefinement        = 1.0;          //AK
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index fab74cf..b7b28fe 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -652,6 +652,16 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+ 	  UseMinimumPressureSupport);
+   fprintf(fptr, "MinimumPressureSupportParameter  = %"FSYM"\n",
+ 	  MinimumPressureSupportParameter);
++  fprintf(fptr, "FloorHistory                     = %"ISYM"\n",
++	  FloorHistory);
++  fprintf(fptr, "FloorHistoryThreshold            = %"GSYM"\n",
++	  FloorHistoryThreshold);
++  fprintf(fptr, "FloorHistoryTracerAttribute      = %"ISYM"\n",
++	  FloorHistoryTracerAttribute);
++  fprintf(fptr, "WriteFletcher32                  = %"ISYM"\n",
++	  WriteFletcher32);
++  fprintf(fptr, "WriteDatasetDigests              = %"ISYM"\n",
++	  WriteDatasetDigests);
+   fprintf(fptr, "RefineByJeansLengthSafetyFactor  = %"FSYM"\n",
+ 	  RefineByJeansLengthSafetyFactor);
+   fprintf(fptr, "JeansRefinementColdTemperature  = %"FSYM"\n",
+diff --git a/src/enzo/enzo.C b/src/enzo/enzo.C
+index bfb466c..ba3d7fc 100644
+--- a/src/enzo/enzo.C
++++ b/src/enzo/enzo.C
+@@ -244,6 +244,9 @@ int FOF(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+ int GetNodeFreeMemory(void);
+ #endif
+ 
++int FloorHistoryInitialize(HierarchyEntry &TopGrid, ExternalBoundary &Exterior,
++			   LevelHierarchyEntry *LevelArray[]);
++
+ #ifdef TRANSFER
+ int RadiativeTransferInitialize(char *ParameterFile, 
+ 				HierarchyEntry &TopGrid, 
+@@ -785,6 +788,14 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
+   }
+ #endif
+ 
++  /* STG-04 floor-history patch: add the floor scalar if it is missing
++     (a new run of any problem type; a restart already carries it). */
++
++  if (FloorHistoryInitialize(TopGrid, Exterior, LevelArray) == FAIL) {
++    fprintf(stderr, "Error in FloorHistoryInitialize.\n");
++    my_exit(EXIT_FAILURE);
++  }
++
+   PrintMemoryUsage("Call evolve hierarchy");
+ 
+ #ifdef USE_PYTHON
+diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
+index a6d1199..6a7142b 100644
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -531,6 +531,16 @@ EXTERN float ZEUSQuadraticArtificialViscosity;
+ EXTERN int UseMinimumPressureSupport;
+ EXTERN float MinimumPressureSupportParameter;
+ 
++/* STG-04 floor-history patch: FloorHistory turns on the floor scalar
++   (FloorColour); FloorHistoryThreshold is phi_c; FloorHistoryTracerAttribute
++   is the particle attribute that holds the sticky tracer flag (-1: none). */
++
++EXTERN int FloorHistory;
++EXTERN float FloorHistoryThreshold;
++EXTERN int FloorHistoryTracerAttribute;
++EXTERN int WriteFletcher32;
++EXTERN int WriteDatasetDigests;
++
+ /* Parameters for statically refined regions. */
+ EXTERN FLOAT StaticRefineRegionLeftEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+ EXTERN FLOAT StaticRefineRegionRightEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+diff --git a/src/enzo/sources.cmake b/src/enzo/sources.cmake
+index 8e0ce1e..e65661e 100644
+--- a/src/enzo/sources.cmake
++++ b/src/enzo/sources.cmake
+@@ -196,6 +196,7 @@ set(ENZO_CORE_SOURCES
+     ExtraOutput.C
+     ExtractSection.C
+     FastFourierTransform.C
++    FloorHistoryInitialize.C
+     FastFourierTransformPrepareComplex.C
+     FastFourierTransformSGIMATH.C
+     EvolveLevel.C
+@@ -475,6 +476,7 @@ set(ENZO_CORE_SOURCES
+     Grid_FindAverageTemperature.C
+     Grid_FindMassiveParticles.C
+     Grid_FindMinimumParticleMass.C
++    Grid_FloorHistory.C
+     Grid_FindNewStarParticles.C
+     Grid_FindShocks.C
+     Grid_FinishFFT.C
+diff --git a/src/enzo/typedefs.h b/src/enzo/typedefs.h
+index 0ce0347..377d5c2 100644
+--- a/src/enzo/typedefs.h
++++ b/src/enzo/typedefs.h
+@@ -180,7 +180,11 @@ const field_type
+   ImPsi = 102,
+   FDMDensity = 103,
+ 
+-  FieldUndefined  = 104;
++  /* STG-04 floor-history patch: conserved floor scalar (a colour field,
++     stored as a density, rho*phi) */
++  FloorColour = 104,
++
++  FieldUndefined  = 105;
+ 
+ /*
+ enum field_type {Density, TotalEnergy, InternalEnergy, Pressure,
