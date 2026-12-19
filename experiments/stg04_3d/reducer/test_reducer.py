@@ -2,6 +2,7 @@
 §3.7; Dots a0f8f7a item 2), then against each other on a synthetic snapshot, with one-sided
 planted errors that the comparison must catch, and the dependency-independence check."""
 import ast
+import copy
 import math
 import os
 import unittest
@@ -17,6 +18,8 @@ from experiments.stg04_3d.rebuild import history as ledger
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import energy, gasflow, groups, record, regions
 from experiments.stg04_3d.reference import const as rconst
+from experiments.stg04_3d.reference import extra as rextra
+from experiments.stg04_3d.readers.hdf5 import cell_index
 
 BOTH_DIRECT = {"reducer": binding.self_energy_direct, "reference": energy.direct}
 
@@ -262,6 +265,153 @@ class Aperture(unittest.TestCase):
         f = aperture.flags(True, {"E1": True}, False, None)
         self.assertEqual((f["present_at_first_save"], f["left_censored_E1"], f["left_censored_E2"],
                           f["no_backward_centre_velocity"]), (True, True, False, True))
+
+
+class EnergyModel(unittest.TestCase):
+    """Dots, 0054989 item 8: M13's uniform-sphere energies against the measured ones in the
+    frame of the fitted proper slope, in both paths."""
+    Z, RA = 22.0, 0.02
+
+    def gas(self, d, vel, T=100.0):
+        n = len(d)
+        return {"pos": d + 0.5, "vel": vel, "mass": np.full(n, 1.0), "width": np.full(n, 1e-4),
+                "T": np.full(n, T), "nH": np.full(n, 1e3), "xH2": np.full(n, 1e-3),
+                "xe": np.full(n, 1e-4), "level": np.full(n, 8), "phi": np.zeros(n)}
+
+    def both(self, g):
+        c = np.full(3, 0.5)
+        rec = aperture.record(g, c, self.Z)
+        ref = rextra.aperture_full(g, c, self.Z, self.RA)
+        return aperture.energy_check(rec), rextra.m13_check(ref, self.RA), rec
+
+    def test_uniform_rotating_homologous_sphere_closes_on_the_injected_dispersion(self):
+        rng = np.random.default_rng(31)
+        n, sig = 20000, 30.0
+        d = A.uniform_sphere(rng, n, self.RA)
+        om = np.array([0, 0, 1500.0])
+        vel = [5.0, 0, 0] + (-400.0) * d + np.cross(om, d) + rng.normal(0, sig, (n, 3))
+        a, b, rec = self.both(self.gas(d, vel))
+        for name, ck in (("reducer", a), ("reference", b)):
+            self.assertAlmostEqual(ck["sigma2_closing"] / sig ** 2, 1.0, delta=0.05, msg=name)
+            self.assertFalse(ck["flag_overcost"] or ck["flag_zero_span"] or ck["flag_singular_inertia"], name)
+            self.assertLess(abs(ck["resid_W"]), 0.02, name)   # a uniform sphere's self-energy
+        for k in a:
+            self.assertAlmostEqual(a[k], b[k], delta=1e-9 * max(1.0, abs(a[k])), msg=k)
+
+    def test_closing_dispersion_sensitivity(self):
+        # with the bulk and spin terms held, sigma^2 moves by dK / (1.5 M) in both paths
+        rng = np.random.default_rng(32)
+        n = 8000
+        d = A.uniform_sphere(rng, n, self.RA)
+        g = self.gas(d, (-400.0) * d + rng.normal(0, 20.0, (n, 3)))
+        c = np.full(3, 0.5)
+        rec, ref = aperture.record(g, c, self.Z), rextra.aperture_full(g, c, self.Z, self.RA)
+        for q, check in ((rec, aperture.energy_check), (ref, lambda x: rextra.m13_check(x, self.RA))):
+            s0 = check(q)["sigma2_closing"]
+            for dK in (-50.0, 120.0):
+                s1 = check(dict(q, K_proper_frame=q["K_proper_frame"] + dK))["sigma2_closing"]
+                self.assertAlmostEqual(s1 - s0, dK / (1.5 * n), places=9)
+
+    def test_concentrated_homologous_cloud_overcosts_the_uniform_model(self):
+        # the projection closes exactly (no residual motion), yet the uniform-sphere bulk term
+        # 0.3 M (a r_a)^2 is more than the measured kinetic energy: sigma^2 < 0, flagged
+        rng = np.random.default_rng(33)
+        n = 5000
+        u = rng.random(n) ** 3                       # mass concentrated toward the centre
+        dirs = rng.normal(size=(n, 3))
+        dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+        d = dirs * (u * self.RA)[:, None]
+        a, b, rec = self.both(self.gas(d, (-400.0) * d))
+        self.assertLess(rec["K_res"], 0.05 * rec["K_proper_frame"])   # only the sample's offset
+        for ck in (a, b):
+            self.assertTrue(ck["flag_overcost"])
+            self.assertLess(ck["sigma2_closing"], 0)
+
+    def test_zero_span_and_singular_inertia_are_flagged(self):
+        rng = np.random.default_rng(34)
+        dirs = rng.normal(size=(200, 3))
+        dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+        a, b, _ = self.both(self.gas(dirs * self.RA / 2, rng.normal(0, 1, (200, 3))))
+        self.assertTrue(a["flag_zero_span"] and b["flag_zero_span"])
+        line = np.zeros((50, 3))
+        line[:, 0] = np.linspace(-self.RA / 2, self.RA / 2, 50)
+        a, b, _ = self.both(self.gas(line, rng.normal(0, 1, (50, 3))))
+        self.assertTrue(a["flag_singular_inertia"] and b["flag_singular_inertia"])
+        self.assertTrue(np.isnan(a["K_model_spin"]) and np.isnan(b["K_model_spin"]))
+
+
+class SurfaceTerm(unittest.TestCase):
+    """Dots, 0054989 item 8: the whole centred shell, in the frame of the mass within R_200."""
+
+    def test_hand_value_from_the_whole_centred_shell(self):
+        rng = np.random.default_rng(35)
+        R, v, n = 1.0, 30.0, 4000
+        r = rng.uniform(0.95 * R, 1.05 * R, n)
+        dirs = rng.normal(size=(n, 3))
+        dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+        pos, vel = dirs * r[:, None], dirs * v
+        m = np.full(n, 2.0)
+        expect = 4 * math.pi * R ** 3 * (m.sum() * v * v) / (4 * math.pi * R * R * 0.1 * R)
+        zero = np.zeros(n)
+        cell = np.zeros(n, bool)
+        self.assertAlmostEqual(binding.surface_term(pos, vel, m, zero, cell, np.zeros(3), R) / expect, 1, places=9)
+        self.assertAlmostEqual(rextra.whole_shell_surface(pos, vel, m, zero, cell, np.zeros(3), R, np.zeros(3)) / expect,
+                               1, places=9)
+        inside = r <= R                               # the old one-sided input gave about half
+        self.assertLess(binding.surface_term(pos[inside], vel[inside], m[inside], zero[inside], cell[inside],
+                                             np.zeros(3), R) / expect, 0.6)
+
+    def test_a_common_boost_changes_nothing_in_either_path(self):
+        s = A.snapshot(23)
+        b = A.snapshot(23, v_shift=(40.0, -25.0, 10.0))
+        for build in (pipeline.reduce, record.build):
+            h0 = {k: v for k, v in build(s).items() if k[0] == "host"}
+            h1 = {k: v for k, v in build(b).items() if k[0] == "host"}
+            for k in h0:
+                for f in ("surface", "K", "proxy", "r0.1_gas_in", "r0.1_gas_out", "r0.1_inc_e_kinetic"):
+                    self.assertAlmostEqual(h1[k][f], h0[k][f], delta=1e-6 * abs(h0[k][f]) + 1e-9, msg=(build, f))
+
+
+class Periodic(unittest.TestCase):
+    """Dots, 0054989 item 8: a halo translated through the box faces gives the same records."""
+
+    def shifted(self, s, cells):
+        g = s.gas
+        shape = s.grid_shape
+        w = s.box / shape[0]
+        sh = cells * w
+        out = copy.deepcopy(s)
+        out.dm["pos"] = (s.dm["pos"] + sh) % s.box
+        for k in ("vel", "mass", "width", "T", "nH", "xH2", "xe", "level", "phi", "potential"):
+            a = np.asarray(g[k])
+            grid = a.reshape(shape + a.shape[1:])
+            out.gas[k] = np.roll(grid, cells, axis=(0, 1, 2)).reshape(a.shape)
+        out.tracers["pos"] = (np.asarray(s.tracers["pos"]) + sh) % s.box
+        out.tracers["cell"] = cell_index(out.tracers["pos"], s.box, shape)
+        return out, sh
+
+    def test_halo_through_the_corner(self):
+        s = A.snapshot(24)
+        t, sh = self.shifted(s, 10)                   # the halo centre moves to the box corner
+        for build in (pipeline.reduce, record.build):
+            a, b = build(s), build(t)
+            ha = {k: v for k, v in a.items() if k[0] == "host"}
+            hb = {k: v for k, v in b.items() if k[0] == "host"}
+            self.assertEqual(set(ha), set(hb))
+            for k in ha:
+                self.assertEqual(ha[k]["dm_ids"], hb[k]["dm_ids"])
+                np.testing.assert_allclose(np.mod(np.asarray(ha[k]["centre"]) + sh, s.box), hb[k]["centre"],
+                                           atol=1e-9)
+                for f in ("R200", "M200", "W", "K", "proxy", "surface", "offset", "r0.1_gas_in", "r0.2_dm_net",
+                          "rho_dm_local", "shape_ba", "tide"):
+                    self.assertAlmostEqual(ha[k][f], hb[k][f], delta=1e-7 * abs(ha[k][f]) + 1e-12, msg=(build, f))
+            for kind in ("core", "labelled"):
+                ca = sorted(round(v["mass"], 9) for k, v in a.items() if k[0] == kind)
+                cb = sorted(round(v["mass"], 9) for k, v in b.items() if k[0] == kind)
+                self.assertEqual(ca, cb, (build, kind))
+            ua = {k: v["unit"] for k, v in a.items() if k[0] == "unit"}
+            ub = {k: v["unit"] for k, v in b.items() if k[0] == "unit"}
+            self.assertEqual(ua, ub, build)
 
 
 class Masks(unittest.TestCase):

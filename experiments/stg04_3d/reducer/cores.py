@@ -34,10 +34,12 @@ def label_mask(nH, T, xh2, n_min=N_MIN, x_min=X_MIN, t_max=T_LABEL):
     return (np.asarray(nH) >= n_min) & (np.asarray(T) <= t_max) & (np.asarray(xh2) >= x_min)
 
 
-def label_components(mask):
+def label_components(mask, periodic=True):
     """6-connected components by label propagation: every masked cell starts with its own
     label and takes the smallest label among its masked neighbours until nothing changes.
-    Returns labels (0 outside, 1..n inside, numbered by first cell in C order) and n."""
+    periodic: the grid is the whole periodic box, so cells across a face are neighbours
+    (Dots, 0054989 item 8). Returns labels (0 outside, 1..n inside, numbered by first cell
+    in C order) and n."""
     mask = np.asarray(mask, bool)
     lab = np.where(mask, np.arange(1, mask.size + 1).reshape(mask.shape), 0)
     big = mask.size + 1
@@ -47,10 +49,11 @@ def label_components(mask):
         for ax in range(mask.ndim):
             for sh in (1, -1):
                 nb = np.roll(cur, sh, axis=ax)
-                # no wrap: cells rolled across the edge are not neighbours
-                edge = [slice(None)] * mask.ndim
-                edge[ax] = 0 if sh == 1 else -1
-                nb[tuple(edge)] = big
+                if not periodic:
+                    # cells rolled across the edge are not neighbours
+                    edge = [slice(None)] * mask.ndim
+                    edge[ax] = 0 if sh == 1 else -1
+                    nb[tuple(edge)] = big
                 new = np.minimum(new, nb)
         new = np.where(mask, new, big)
         if np.array_equal(new, cur):

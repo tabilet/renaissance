@@ -7,7 +7,8 @@ import numpy as np
 from experiments.stg04_3d.reference import const, energy
 
 
-def flood(mask):
+def flood(mask, periodic=True):
+    """Breadth-first 6-connected regions; periodic: neighbours wrap across the box faces."""
     mask = np.asarray(mask, bool)
     lab = np.zeros(mask.shape, int)
     nxt = 0
@@ -23,6 +24,8 @@ def flood(mask):
                 for step in (-1, 1):
                     nb = list(cell)
                     nb[ax] += step
+                    if periodic:
+                        nb[ax] %= mask.shape[ax]
                     if 0 <= nb[ax] < mask.shape[ax]:
                         nb = tuple(nb)
                         if mask[nb] and not lab[nb]:
