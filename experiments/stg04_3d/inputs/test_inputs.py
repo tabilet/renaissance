@@ -1,0 +1,72 @@
+"""Input checks: the streaming boost and energy, the transfer-table checks, and the IC mode
+comparison on a synthetic field built from known phases."""
+import unittest
+
+import numpy as np
+
+from experiments.stg04_3d.inputs import icmodes, streaming, transfer
+
+
+class Streaming(unittest.TestCase):
+    def test_v_bc_at_200(self):
+        self.assertAlmostEqual(streaming.v_bc(200.0), 30 * 201 / 1021)
+        self.assertAlmostEqual(streaming.v_bc(200.0), 5.906, places=3)
+
+    def test_total_energy_after_boost(self):
+        rng = np.random.default_rng(0)
+        v = rng.normal(0, 3, (3, 8, 8, 8))
+        e_int = rng.random((8, 8, 8)) * 10
+        vx, vy, vz, e_tot = streaming.boost(*v, e_int, 200.0)
+        self.assertTrue(np.allclose(vx - v[0], streaming.v_bc(200.0)))
+        self.assertTrue(streaming.energy_consistent(vx, vy, vz, e_int, e_tot))
+        self.assertFalse(streaming.energy_consistent(vx, vy, vz, e_int, e_tot + 1e-3))
+
+
+class Transfer(unittest.TestCase):
+    def spectrum(self, k):
+        return 2e4 * k / (1 + (k / 0.02) ** 2) ** 2
+
+    def test_sigma8_against_an_independent_quadrature(self):
+        k = np.logspace(-4, np.log10(2000), 4000)
+        got = transfer.sigma_r(k, self.spectrum(k))
+        kk = np.linspace(1e-5, 50, 400_001)            # linear grid, simple sum
+        x = kk * 8.0
+        W = 3 * (np.sin(x) - x * np.cos(x)) / x ** 3
+        ref = np.sqrt(np.sum(self.spectrum(kk) * W ** 2 * kk ** 2) * (kk[1] - kk[0]) / (2 * np.pi ** 2))
+        self.assertAlmostEqual(got / ref, 1, delta=1e-3)
+        self.assertAlmostEqual(transfer.sigma_r(k, 4 * self.spectrum(k)) / got, 2, places=9)
+
+    def test_table_checks(self):
+        k = np.logspace(-4, np.log10(2000), 500)
+        pk = self.spectrum(k)
+        s8 = transfer.sigma_r(k, pk)
+        self.assertTrue(transfer.check_table(k, pk, pk, s8)[0])
+        ok, why = transfer.check_table(k, pk * 1.02, pk, s8)
+        self.assertFalse(ok)
+        self.assertEqual(len(why), 2)
+        self.assertFalse(transfer.check_table(k[k < 1000], pk[k < 1000], pk[k < 1000])[0])
+
+
+class ICModes(unittest.TestCase):
+    def setUp(self):
+        rng = np.random.default_rng(3)
+        self.noise = rng.normal(size=(16, 16, 16))
+        self.T = lambda k: 1 / (1 + (k / 3.0) ** 2)
+        self.W = lambda k: np.sinc(k / (2 * np.pi * 16 / 2.0))
+
+    def test_realized_field_matches_mode_by_mode(self):
+        f = icmodes.realize(self.noise, 2.0, self.T, self.W)
+        ok, worst = icmodes.compare_modes(f, self.noise, 2.0, self.T, self.W)
+        self.assertTrue(ok, worst)
+
+    def test_wrong_phases_or_transfer_detected(self):
+        f = icmodes.realize(self.noise, 2.0, self.T, self.W)
+        self.assertFalse(icmodes.compare_modes(f * 1.001, self.noise, 2.0, self.T, self.W)[0])
+        g = icmodes.realize(np.roll(self.noise, 1, axis=0), 2.0, self.T, self.W)
+        self.assertFalse(icmodes.compare_modes(g, self.noise, 2.0, self.T, self.W)[0])
+        h = icmodes.realize(self.noise, 2.0, lambda k: self.T(k) ** 1.01, self.W)
+        self.assertFalse(icmodes.compare_modes(h, self.noise, 2.0, self.T, self.W)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
