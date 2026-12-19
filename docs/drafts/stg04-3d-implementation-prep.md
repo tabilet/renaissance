@@ -476,6 +476,12 @@ positive, and the DM-centred aperture is rebuilt from the retained DM centres. I
 worktree: "Ran 425 tests ... OK (skipped=1)", so 424 pass and S4's test is skipped. This note
 changes nothing above.
 
+**After Dots' fifth review of A3 to A7 (d9cf915, revise; 2026-12-19).** Three more findings are
+resolved. The two remaining ones are corrected on synthetic inputs, each with a regression test:
+a later core merger no longer erases a measured onset, and a shared parent's uncertain success
+time now applies to every descendant it feeds. In a clean worktree: "Ran 427 tests ... OK
+(skipped=1)", so 426 pass and S4's test is skipped. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
