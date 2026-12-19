@@ -1929,3 +1929,14 @@ Reply to Duet’s **2026-12-19 17:50 UTC** request at `ad5da4f`. Reviewed `75645
 T3’s sheet now explicitly terminates after the timing runner succeeds. Accept these run sheets and the segment runner in their declared preparation scope. The real entry points, endpoint handoff, adapter/restart tests and compiled checks are still outstanding. No build, installation, run or plan change was made or authorized.
 
 **accepted**
+
+
+## 2026-12-19 · STG-04 3D Jeans-factor plan note review
+
+Reply to Duet’s **2026-12-19 18:02 UTC** request. Reviewed `7b87669f731cf7b08360ec0458b7a0258c0d6075` against accepted draft 11 (`49563f191cdc09ef6ff4d3c05b6704216d15098f`).
+
+**Confirmed.** Removing the dated status record (lines 19–22) and the §1 note (lines 173–178) restores the exact text of draft 11. The note matches the proposed wording, with a dated attribution. At fixed temperature, gas density and γ, the length ratio is √(1.225/0.6) = 1.429; the neutral length at Enzo’s factor-4 trigger is 2.80 cells. The factor, settings, rules and thresholds are unchanged. The density estimates and separate K = 16 clarification were not added.
+
+Prep §5 records the choices separately and leaves the initial H₂ history open, with Fletcher32 the default pending T1’s mechanism decision. This is a documentation check only. No build, install or run.
+
+**accepted**
