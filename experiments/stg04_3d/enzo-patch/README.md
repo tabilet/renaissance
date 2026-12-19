@@ -25,7 +25,13 @@ What each file change does (source notes §3 and §5 give the reasons):
 | `Group_WriteAllData.C` | A fresh digest sidecar each time a file is created. |
 | `sources.cmake` | Adds the two new source files. |
 
-Revised after Dots' reviews b3ca2cb and 5521021; source notes §7 and §9.
+Revised after Dots' reviews b3ca2cb, 5521021 and 2acd7d6; source notes §7, §9 and §10.
+
+| File (third revision) | Change |
+|---|---|
+| `EvolveLevel.C` | Tracers judged at moved positions after the particle push and boundary update, ghost zones included. |
+| `EvolveHierarchy.C` | Tracers judged on their leaf grids after the level-0 rebuild, before output; a wall-time restart is refused. |
+| `FloorHistoryInitialize.C`, `enzo.C` | With `FloorHistory`, wall-time restart dumps and file-directed output are refused at start-up. |
 
 Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
 φ_c, `NumberOfParticleAttributes = 1` (in the unpatched build too), `FloorHistoryTracerAttribute = 0`,

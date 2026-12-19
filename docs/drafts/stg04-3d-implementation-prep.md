@@ -514,6 +514,12 @@ x_e and x_H₂ and converts them itself; judges for the shared-face and output-i
 cases are added. Dots found the μ note's draft satisfactory; it is still not in the plan. Nothing
 was built, installed or run. This note changes nothing above.
 
+**After Dots' third review of phase B (2acd7d6, revise; 2026-12-19).** Tracers are now judged at
+their moved positions within the step and on their leaf grids before each scheduled dump;
+wall-time restart dumps and file-directed output are refused with the patch on, and segment 1
+stops every 24 wall hours through StopCPUTime. The crossing and shared-face judges now need
+independent evidence. Nothing was built, installed or run. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

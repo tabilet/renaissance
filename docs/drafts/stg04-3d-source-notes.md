@@ -1,7 +1,7 @@
 # STG-04 3D: phase B source notes
 
-Draft 3, 2026-12-19, revised after Dots' reviews b3ca2cb and 5521021 (both revise); §7 and §9
-list the changes. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
+Draft 4, 2026-12-19, revised after Dots' reviews b3ca2cb, 5521021 and 2acd7d6 (all revise);
+§7, §9 and §10 list the changes. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
 on 2026-12-19 covered downloading the pinned upstream sources for reading, with no build and no
 install. Nothing here was compiled or run, and nothing touched yixin. Each finding below is read
 from source and is to be confirmed in T1 (plan §4), which is where the plan puts the source checks.
@@ -116,8 +116,9 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
    level-0 potential, and calls `RebuildHierarchy` unless `CheckpointRestart` is set
    (`EvolveHierarchy.C:190–330`), so such a dump can differ from the one loaded; T1's round trip has
    to state which mode it uses. `dtRestartDump` (wall seconds) stops the run with a restart dump
-   after that much wall time (`EvolveHierarchy.C:583–590`): the plan's "restart dumps at least every
-   24 wall hours" is `dtRestartDump = 86400`. A value of exactly 18000 is silently turned off
+   after that much wall time (`EvolveHierarchy.C:583–590`), skipping the level-0 rebuild, so the
+   patch refuses it (§10); the plan's "restart dumps at least every 24 wall hours" is a
+   `StopCPUTime = 86400` stop with a final dump, which the driver restarts. A value of exactly 18000 is silently turned off
    (`ReadParameterFile.C:1998`).
 8. **Pausing between outputs.** With `FileDirectedOutput = 1` (the default), a file named `stopNow`
    in the run directory makes Enzo write a dump and exit at the next bottom of the hierarchy;
@@ -269,8 +270,7 @@ need a factor of about 5.72 and a new cost check; that is not proposed.
    makes the same decisions as one without. File-directed output is off (§3 item 8), so no
    interpolated or mid-step dump is a restart point. T1 compares the same crossing with and
    without an extra output, including a wall-time restart on the crossing, reading flagged IDs
-   before any verification write and after reload; `t1/judge.flags_independent_of_output`
-   judges it.
+   before any verification write and after reload. §10 supersedes this item's sampling points.
 2. **The initial gas state cannot be bypassed (blocking).** `enzo_file` now takes only
    `{"T", "x_e", "x_h2"}` with finite numbers and converts them itself; an empty, partial or
    extra mapping, already-converted keys, strings, booleans and non-finite values are refused,
@@ -280,3 +280,44 @@ need a factor of about 5.72 and a new cost check; that is not proposed.
    the test problems reach one, checking the leaf sum of ρφΔV, the mass added by zero clipping
    and 0 ≤ φ ≤ 1, with identical hydro controls; `t1/judge.shared_face_conservation` judges it.
    `CorrectParentBoundaryFlux` stays as it is.
+
+## 10. Third revision after Dots' review 2acd7d6
+
+1. **A tracer that moves into affected gas is flagged in the same step (blocking).** Two calls
+   now decide at moved positions, before any regridding and before any dump:
+   - in `EvolveLevel`, after the particle push and `SetBoundaryConditions`, on every grid of the
+     level, with ghost zones included: a tracer that has left its grid's active region is judged
+     on the ghost cells just filled from the sibling (on any rank) or parent that now holds that
+     gas. This comes before the finer levels' steps, `OutputFromEvolveLevel`, flux correction,
+     projection and the level's rebuild, so a cell later derefined (Dots' 2φ_c child among seven
+     clean ones) has already been sampled;
+   - in `EvolveHierarchy`, after the level-0 rebuild and before `CheckForOutput`, on every grid
+     of every level: each tracer is then on the leaf grid that holds it, so the scheduled dump at
+     that boundary carries the decision. The final dump after a stop comes after this too.
+   The output paths that write from an unsynchronized state are refused at start-up with
+   `FloorHistory` on: wall-time restart dumps (`dtRestartDump`, `CycleSkipRestartDump`), which
+   skip the level-0 rebuild, and file-directed output. The generator replaces segment 1's
+   24-hour restart dumps by `StopCPUTime = 86400` stops (`InitialCPUTime = 0`), and sets
+   `CycleSkipDataDump = 1000000000` so that a `StopCPUTime` stop writes Enzo's final dump
+   (`EvolveHierarchy.C:764–773`); a new run then also writes its initial dump at cycle 0.
+   Writing and verification stay read-only. One case remains for T1: a tracer that moves within
+   one step from a coarse cell into a region covered by a finer grid is judged on the coarse
+   grid's own cell at the in-step check, and on the leaf after the level-0 rebuild; if the
+   finer region is derefined by a level rebuild in between, the leaf value is not seen.
+   `t1/judge.crossing_flags` replaces the agreement-only judge: the flagged IDs at the crossing
+   dump must equal an independently expected, nonempty set without and with an extra output, a
+   terminal step, a rank crossing and a restart before another hydro call, and after reload,
+   and a clean control must flag nothing.
+2. **Shared-face evidence.** `t1/judge.shared_face_conservation` now refuses an empty or missing
+   leaf sample for any judged state and requires one sample set per state; clipping must be a
+   cumulative record from 0 that never decreases; without it the result is `None`, unverified,
+   which no acceptance rule counts as a pass. How T1 measures it: a T1-only diagnostic build adds
+   a counter at each of the three zero bounds (`inteuler.F`, `euler.F`,
+   `Grid_CorrectForRefinedFluxes.C`) that sums the removed negative ρφ times cell volume over
+   active cells, excludes cells covered by a finer grid with the same coverage mask Enzo uses
+   when it zeroes the solution under subgrids, and writes the running total with each dump. That
+   diagnostic diff is not written yet; it goes to Dots with the T1 run sheet, and until it exists
+   the shared-face check is unverified. The run build does not carry it.
+3. **Gas-state precision.** `generator.gas_settings` now converts with the cosmology values as
+   the parameter files write them (H₀/100 to four decimals, Ω to five), so the algebraic check
+   matches what Enzo reads; the minor ions and the H₂ γ correction stay separate T1 terms.

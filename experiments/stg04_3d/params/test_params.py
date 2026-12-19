@@ -140,7 +140,7 @@ class SourceNames(unittest.TestCase):
                    "CosmologySimulationParticleVelocity3Name", "CosmologySimulationParticleDisplacement1Name",
                    "CosmologySimulationParticleDisplacement2Name", "CosmologySimulationParticleDisplacement3Name",
                    "CosmologySimulationNumberOfInitialGrids", "ParallelRootGridIO", "ParallelParticleIO",
-                   "dtRestartDump", "RadiativeCooling", "HydrogenFractionByMass", "SelfGravity",
+                   "CycleSkipDataDump", "RadiativeCooling", "HydrogenFractionByMass", "SelfGravity",
                    "GravitationalConstant", "NumberOfParticleAttributes", "StopCPUTime",
                    "CosmologyOutputRedshift[0]", "InitialCPUTime",
                    "CosmologySimulationInitialTemperature", "CosmologySimulationInitialFractionHII",
@@ -189,7 +189,12 @@ class SourceNames(unittest.TestCase):
         main = {k.strip(): v for k, v in main.items()}
         self.assertEqual(main["HydrogenFractionByMass"], "0.755")          # Y_He = 0.245
         self.assertEqual(main["MultiSpecies"], "2")
-        self.assertEqual(main["dtRestartDump"], "86400")
+        self.assertNotIn("dtRestartDump", main)                         # refused by the patch
+        self.assertEqual((main["StopCPUTime"], main["InitialCPUTime"]), ("86400", "0"))
+        self.assertEqual(main["CycleSkipDataDump"], "1000000000")
+        t3 = g.enzo_file(g.segment1(g.VARIANTS["T3"]), g.VARIANTS["T3"])
+        self.assertEqual(t3.count("StopCPUTime"), 1)
+        self.assertIn("StopCPUTime                                  = 7200", t3)
         self.assertEqual(float(main["TracerParticleCreationSpacing"]), 1 / 256)
         t2 = g.enzo_file(g.segment1(g.VARIANTS["T2"]), g.VARIANTS["T2"])
         self.assertIn("TracerParticleCreationSpacing                = 0.0078125", t2)
@@ -231,6 +236,12 @@ class SourceNames(unittest.TestCase):
                     {"T": 350.0, "x_e": 0.9, "x_h2": 0.1}, [("T", 1), ("x_e", 0), ("x_h2", 0)]):
             with self.assertRaises(ValueError, msg=str(bad)):
                 f(bad)
+        # Enzo's own (serialized) cosmology values make the algebraic round trip exact
+        from experiments.stg04_3d.inputs import gas_state
+        conv = g.gas_settings(self.GAS)
+        r = gas_state.recovered(conv, 0.31347, 0.04931, 0.674)
+        self.assertAlmostEqual(r["x_e"] / self.GAS["x_e"], 1.0, places=9)
+        self.assertAlmostEqual(r["T"] / self.GAS["T"], 1.0, places=9)
         good = f(self.GAS)
         self.assertEqual(g._PH.findall(good), [])
         self.assertIn("CosmologySimulationInitialTemperature", good)
@@ -251,4 +262,4 @@ class SourceNames(unittest.TestCase):
                       if ln and not ln.startswith("#"))
             self.assertEqual(kv["InitialCPUTime"], "0")
             self.assertEqual(int(kv["StopCPUTime"]), budget)
-        self.assertNotIn("InitialCPUTime", g.enzo_file(g.segment1(g.MAIN), g.MAIN))
+        self.assertEqual(g.enzo_file(g.segment1(g.MAIN), g.MAIN).count("InitialCPUTime"), 1)

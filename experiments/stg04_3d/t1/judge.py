@@ -49,30 +49,54 @@ def identical(a, b):
 
 def shared_face_conservation(leaf_mass_series, clipped_added, phi_leaf, rtol=1e-12):
     """Tests 4 to 6, the coarse-fine and three-level shared-face cases (Dots b3ca2cb item 1,
-    5521021 item 3): with the floor off, a mixed pulse crossing the faces keeps its leaf sum of
-    rho*phi*dV once the mass added by zero clipping is taken out, adds no more than rtol by
-    clipping, and keeps 0 <= phi <= 1 on every leaf cell. Returns (passed, worst values)."""
+    5521021 item 3, 2acd7d6 item 2): with the floor off, a mixed pulse crossing the faces keeps
+    its leaf sum of rho*phi*dV once the mass added by zero clipping is taken out, adds no more
+    than rtol by clipping, and keeps 0 <= phi <= 1 on every leaf cell of every judged state.
+
+    `leaf_mass_series` and `phi_leaf` have one entry per judged state, each phi entry the
+    nonempty leaf (active, uncovered) cells of that state. `clipped_added` is the cumulative
+    mass added by the zero bounds since the baseline, measured independently on active,
+    uncovered cells: it starts at 0 and never decreases. Without that record (None) the check
+    is unverified and returns (None, ...), which no acceptance rule counts as a pass."""
     s = np.asarray(leaf_mass_series, float)
+    if s.ndim != 1 or s.size < 2 or not np.all(np.isfinite(s)) or not (s[0] > 0):
+        raise ValueError("a finite leaf-mass series of at least two states, the first positive")
+    states = list(phi_leaf)
+    if len(states) != s.size:
+        raise ValueError("one set of leaf phi samples per judged state")
+    phis = [np.ravel(np.asarray(p, float)) for p in states]
+    if any(p.size == 0 for p in phis):
+        raise ValueError("a judged state has no leaf samples")
+    if any(not np.all(np.isfinite(p)) for p in phis):
+        raise ValueError("leaf phi samples must be finite")
+    bounded = all(bool(np.all((p >= 0) & (p <= 1))) for p in phis)
+    if clipped_added is None:
+        return None, {"verified": False, "bounded": bounded}
     c = np.asarray(clipped_added, float)
-    if s.ndim != 1 or s.shape != c.shape or s.size < 2 or not (s[0] > 0):
-        raise ValueError("a leaf-mass series and its clipping series of the same length")
-    if not (np.all(np.isfinite(s)) and np.all(np.isfinite(c)) and np.all(c >= 0)):
-        raise ValueError("leaf masses and clipping must be finite, clipping non-negative")
+    if c.shape != s.shape or not np.all(np.isfinite(c)) or c[0] != 0 or np.any(np.diff(c) < 0):
+        raise ValueError("clipping must be a cumulative record from 0, never decreasing")
     drift = float(np.max(np.abs((s - c) / s[0] - 1)))
-    clip = float(np.max(c) / s[0])
-    phi = np.concatenate([np.ravel(np.asarray(p, float)) for p in phi_leaf])
-    bounded = bool(np.all((phi >= 0) & (phi <= 1)))
-    return (drift <= rtol and clip <= rtol and bounded), {"drift": drift, "clipped": clip,
-                                                          "bounded": bounded}
+    clip = float(c[-1] / s[0])
+    return (drift <= rtol and clip <= rtol and bounded), {"verified": True, "drift": drift,
+                                                          "clipped": clip, "bounded": bounded}
 
 
-def flags_independent_of_output(without_extra, with_extra, after_reload):
-    """Test 7 with Dots 5521021 item 1: the same crossing run without and with an extra output
-    (a wall-time restart on the crossing included) ends with the same flagged tracer IDs, read
-    before any verification write, and a reload of the dump gives that set again."""
-    a, b, r = (frozenset(int(i) for i in x) for x in (without_extra, with_extra, after_reload))
-    return (a == b == r), {"only_without": sorted(a - b), "only_with": sorted(b - a),
-                           "lost_on_reload": sorted(b - r), "gained_on_reload": sorted(r - b)}
+def crossing_flags(expected, without_extra, with_extra, after_reload, clean_control):
+    """Test 7 with Dots 5521021 item 1 and 2acd7d6 item 1: at the crossing dump itself, the
+    flagged tracer IDs equal the independently expected set, which must not be empty, in the
+    run without an extra output, in the run with one (a wall-time restart or terminal step on
+    the crossing included), and after reloading the dump, read before any verification write;
+    and the clean control flags nothing. Agreement alone is not enough: three equal wrong
+    sets fail."""
+    e = frozenset(int(i) for i in expected)
+    if not e:
+        raise ValueError("the expected flagged set must name the crossing tracers")
+    runs = {"without_extra": without_extra, "with_extra": with_extra, "after_reload": after_reload}
+    got = {k: frozenset(int(i) for i in v) for k, v in runs.items()}
+    clean = frozenset(int(i) for i in clean_control)
+    detail = {k: {"missing": sorted(e - v), "extra": sorted(v - e)} for k, v in got.items()}
+    detail["clean_control"] = sorted(clean)
+    return all(v == e for v in got.values()) and not clean, detail
 
 
 def pulse_traced(flags_after):

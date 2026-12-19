@@ -247,7 +247,10 @@ DRIVER_KEYS = ("Segment", "ChunkStopAgeMyr", "RandomSeed")
 # Settings the plan fixes that the templates did not yet carry.
 ADDED = {"RadiativeCooling": "1",           # Enzo calls the chemistry and cooling only with it
          "HydrogenFractionByMass": "0.755",  # Y_He = 0.245 (plan section 1); Enzo's default is 0.76
-         "SelfGravity": "1", "GravitationalConstant": "1"}
+         "SelfGravity": "1", "GravitationalConstant": "1",
+         # A StopCPUTime stop writes Enzo's final dump only if periodic dumps are enabled
+         # (EvolveHierarchy.C:764-773); one every 10^9 cycles enables it without any more dumps
+         "CycleSkipDataDump": "1000000000"}
 # CellFlaggingMethod 2 4 6 takes one exponent per method, in order (ReadParameterFile.C:863-871):
 # baryon mass and DM mass super-Lagrangian at -0.2; the Jeans method does not use one. A single
 # value would leave DM at the default 0 (Dots b3ca2cb item 4).
@@ -314,9 +317,11 @@ def gas_settings(gas_state, cosmo=clock.PLAN):
     """Enzo's three initial-gas inputs from sourced T, x_e and x_H2, with the run's cosmology."""
     if not isinstance(gas_state, Mapping) or set(gas_state) != set(GAS_KEYS):
         raise ValueError(f"the initial gas state needs exactly {GAS_KEYS}")
-    h = cosmo.H0 / 100.0
-    om = (cosmo.ombh2 + cosmo.omch2) / h ** 2
-    ob = cosmo.ombh2 / h ** 2
+    # the values Enzo reads, as base() writes them (Dots 2acd7d6 item 3)
+    h0 = cosmo.H0 / 100.0
+    h = float(f"{h0:.4f}")
+    om = float(f"{(cosmo.ombh2 + cosmo.omch2) / h0 ** 2:.5f}")
+    ob = float(f"{cosmo.ombh2 / h0 ** 2:.5f}")
     return gas.enzo_settings(gas_state["T"], gas_state["x_e"], gas_state["x_h2"], om, ob, h)
 
 
@@ -325,7 +330,7 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
     """The parameter file Enzo reads: each key that holds a placeholder alone is replaced by the
     settings it stands for, renamed keys take their Enzo names, the plan's added settings are
     present, the mass exponents follow CellFlaggingMethod, segment 1's 24-hour restart dumps
-    are dtRestartDump, and driver-only keys become comments. Anything still unknown stays a
+    are StopCPUTime stops, and driver-only keys become comments. Anything still unknown stays a
     placeholder, so render(..., require_complete=True) still refuses it.
 
     The initial gas state is given as {"T": K, "x_e": n_e/n_H, "x_h2": n_H2/n_H}, exactly those
@@ -357,7 +362,15 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
             notes[k] = v
             continue
         if k == "RestartDumpEveryWallHours":
-            out["dtRestartDump"] = str(int(float(v) * 3600))
+            # Enzo's wall-time restart dumps skip the level-0 rebuild, and the patch refuses
+            # them (Dots 5521021, 2acd7d6): segment 1 stops on StopCPUTime at most every
+            # 24 wall hours instead, with a final dump, and the driver restarts it
+            wall = int(float(v) * 3600)
+            cap = params.get("StopCPUTime")
+            out["InitialCPUTime"] = "0"
+            out["StopCPUTime"] = str(min(wall, int(cap)) if cap is not None else wall)
+            continue
+        if k == "StopCPUTime" and "RestartDumpEveryWallHours" in params:
             continue
         if k == "ChunkStopRedshift":
             out["CosmologyFinalRedshift"] = v

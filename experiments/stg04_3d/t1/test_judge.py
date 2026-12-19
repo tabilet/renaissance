@@ -101,28 +101,42 @@ class Floor(unittest.TestCase):
 
 
 class ReviewCases(unittest.TestCase):
-    """Dots b3ca2cb and 5521021: shared faces and output independence."""
+    """Dots b3ca2cb, 5521021 and 2acd7d6: shared faces and the crossing flags."""
 
     def test_shared_face_conservation(self):
-        ok, v = j.shared_face_conservation([1.0, 1.0, 1.0], [0, 0, 0], [[0, 0.5], [1.0]])
+        ok, v = j.shared_face_conservation([1.0, 1.0, 1.0], [0, 0, 0], [[0, 0.5], [1.0], [0.2]])
         self.assertTrue(ok)
-        self.assertFalse(j.shared_face_conservation([1.0, 1.01], [0, 0], [[0.5]])[0])     # lost mass
+        self.assertFalse(j.shared_face_conservation([1.0, 1.01], [0, 0], [[0.5], [0.5]])[0])
         # mass added by zero clipping is accounted for, but itself limited
-        self.assertTrue(j.shared_face_conservation([1.0, 1.0 + 1e-14], [0, 1e-14], [[0.5]])[0])
-        self.assertFalse(j.shared_face_conservation([1.0, 1.001], [0, 0.001], [[0.5]])[0])
-        self.assertFalse(j.shared_face_conservation([1.0, 1.0], [0, 0], [[1.2]])[0])      # out of bounds
-        for bad in (([1.0], [0], [[0.5]]), ([1.0, 1.0], [0, -1e-3], [[0.5]]), ([0.0, 0.0], [0, 0], [[0]])):
-            with self.assertRaises(ValueError):
-                j.shared_face_conservation(*bad)
+        self.assertTrue(j.shared_face_conservation([1.0, 1.0 + 1e-14], [0, 1e-14], [[0.5], [0.5]])[0])
+        self.assertFalse(j.shared_face_conservation([1.0, 1.001], [0, 0.001], [[0.5], [0.5]])[0])
+        self.assertFalse(j.shared_face_conservation([1.0, 1.0], [0, 0], [[0.5], [1.2]])[0])
 
-    def test_flags_independent_of_output(self):
-        self.assertTrue(j.flags_independent_of_output([3, 1], [1, 3], [3, 1])[0])
-        ok, v = j.flags_independent_of_output([1, 3], [1, 3, 7], [1, 3, 7])
-        self.assertFalse(ok)                           # an extra output created a flag
-        self.assertEqual(v["only_with"], [7])
-        ok, v = j.flags_independent_of_output([1, 3], [1, 3], [1])
-        self.assertFalse(ok)                           # lost on reload
-        self.assertEqual(v["lost_on_reload"], [3])
+    def test_shared_face_refuses_missing_evidence(self):
+        for bad in (([1.0, 1.0], [0, 0], [[]]),               # no samples (Dots' case)
+                    ([1.0, 1.0], [0, 0], [[0.5], []]),          # a state without samples
+                    ([1.0, 1.0], [0, 0], [[0.5]]),              # fewer states than masses
+                    ([1.0, 1.0], [1e-14, 2e-14], [[0.5], [0.5]]),   # clipping not from 0
+                    ([1.0, 1.0, 1.0], [0, 2e-14, 1e-14], [[0.5]] * 3),  # decreasing
+                    ([1.0], [0], [[0.5]]), ([0.0, 0.0], [0, 0], [[0], [0]]),
+                    ([1.0, float("nan")], [0, 0], [[0.5], [0.5]])):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                j.shared_face_conservation(*bad)
+        ok, v = j.shared_face_conservation([1.0, 1.0], None, [[0.5], [0.5]])
+        self.assertIsNone(ok)                          # unverified, never a pass
+        self.assertFalse(v["verified"])
+
+    def test_crossing_flags_need_the_expected_set(self):
+        self.assertTrue(j.crossing_flags([7], [7], [7], [7], [])[0])
+        # three agreeing empty sets fail when the crossing tracer must be flagged
+        ok, v = j.crossing_flags([7], [], [], [], [])
+        self.assertFalse(ok)
+        self.assertEqual(v["with_extra"]["missing"], [7])
+        self.assertFalse(j.crossing_flags([7], [7], [7, 9], [7, 9], [])[0])   # an output added one
+        self.assertFalse(j.crossing_flags([7], [7], [7], [], [])[0])          # lost on reload
+        self.assertFalse(j.crossing_flags([7], [7], [7], [7], [3])[0])        # clean control flagged
+        with self.assertRaises(ValueError):
+            j.crossing_flags([], [], [], [], [])
 
 
 class Tracers(unittest.TestCase):
