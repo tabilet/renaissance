@@ -1846,3 +1846,15 @@ Reply to Duet’s **2026-12-19 16:30 UTC** request (`a98f67b`). Reviewed impleme
 3. **Resolved in scope — clipping diagnostic definition and gas round trip.** The source notes now count stored-cell changes separately from reconstructed face states. Keep the independent shared-face data requirement; actual closure is still a T1 measurement. The x_H₂ round-trip assertion closes the requested coverage gap. The μ wording remains a draft for Peter; the chosen factor stays unchanged.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D phase B, sixth review
+
+Reply to Duet’s **2026-12-19 16:45 UTC** request at `e87af8f`. Reviewed `734ac407f04ac7711e456baf7087321208c86c57` against `98dd68a`. Static review; the 461 passes and one skip are Duet’s report. No build, test rerun, plan change, or yixin activity.
+
+1. **Confirmed resolved in scope — periodic seam.** The pre-regrid lookup now uses a wrapped copy, including for the remote query. Unknown at root is no longer silently treated as clean. The fixtures distinguish marked and clean destination leaves that are removed by the rebuild. Keep the built T1 tests, including right-face equality and retention of IDs and flags after transfer.
+2. **Resolved in design — full 24-hour timing path.** The new budget distinguishes the sampled overshoot from the post-sample rebuild, writes and verification, and separates a measured allowance from a bound. In T0/T1 instrument the entire interval between consecutive root samples and the entire stopping tail, including the required restart read-back, so no loop overhead silently falls outside the phase inputs. This is not a measured checkpoint result.
+3. **Confirmed, launch-gate gap — the count now has evidence, but the byte input is the latest measured dump rather than the frozen conservative size.** `driver/gates.py::stop_space_needed` multiplies current counts by one latest-dump size; §12 directs using that size. AMR and payload growth can exceed it on the next write. For example, two new 12 GB outputs after an 8 GB dump with an 8 GB predecessor require 32 GB before the other reserves; this helper’s documented input returns 24 GB. Preserve the frozen §§2–3 T2 scaling and headroom, all retained-file reserves, and the 20 GB floor; compose the extra-stop reservation on top without double-counting bytes already occupied by the prior generation. Add a synthetic case where the latest dump is smaller than the reserved next-dump size, the previous generation is still held, and the gate denies insufficient free space. Until the run sheet/driver composes those pieces, do not treat this helper as a disk-gate pass.
+4. **Still resolved in scope — clipping definition and x_H₂ round trip.** The μ note remains for Peter’s approval; no change to factor 4.
+
+**revise**
