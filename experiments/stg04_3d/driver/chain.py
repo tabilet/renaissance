@@ -2,26 +2,39 @@
 fakes.py so that every T2 driver and failure case can be run here. On yixin the same logic
 drives Enzo, the reducer and the reference pass through thin adapters (phase E).
 
-Order of a step, with dump j-1 just written and verified:
-  conditions 2 and 3 for the transient dump before it (processed, agreeing, deleted and
-  confirmed unless the deletion gate holds it), condition 4 (space for the next write), then
-  the chunk to save j runs while dump j-1 is processed, then dump j is verified (condition 1).
-Any failed check pauses the driver, keeps every file involved and retries that check once;
-a second failure of the check, an Enzo crash or a watcher stop is a failure. One failure
-retry from the last verified dump is allowed; a second failure ends the run. Stop rules, in
-order: endpoint reached, second failure, 7 days elapsed.
+A step, with dump j-1 the last verified dump of the one chain:
+  condition 2: dump j-2 processed by both passes, committed and agreeing (replayed now if a
+  recovery or a retry left it unprocessed); condition 3: dump j-2 deleted and the deletion
+  confirmed by a fresh measurement, unless it is retained or the deletion gate holds it;
+  condition 4: measured space for the next write and every reservation; then the chunk to
+  save j runs while dump j-1 is processed, then dump j is verified (condition 1).
+
+One rule for checks (plan section 3): a failed check pauses the driver, keeps every file
+involved and retries the check once; a second miss, an Enzo crash or a watcher stop is a
+failure. Every phase is under that rule: the transition dump's verification, every step and
+the final drain. One failure retry from the last verified dump is allowed; a second failure
+ends the run. A failed or partial dump is moved to its attempt's own evidence directory
+before the retry, never overwritten.
+
+Stop rules, in order: endpoint reached; second failure; 7 days elapsed. The clock counts
+segment 1, every chunk including failed work, verification, pauses, replays, down time and
+the final drain, and is kept on disk so a fresh driver process resumes it. The endpoint and
+the final drain's completion are reported separately.
 """
+import json
 import os
 import shutil
 from dataclasses import dataclass, field
 
+from experiments.stg04_3d.common import timeline
 from experiments.stg04_3d.common.compare import compare
 from experiments.stg04_3d.driver import dumps, gates, watcher
-from experiments.stg04_3d.driver.fakes import EnzoCrash, ProcessKilled
-from experiments.stg04_3d.driver.store import Divergence, Interrupted, RecordStore
+from experiments.stg04_3d.driver.fakes import EnzoCrash, ProcessKilled, WatcherStop
+from experiments.stg04_3d.driver.store import Divergence, Interrupted, ReadBackMismatch, RecordStore
 
 MAX_DAYS = 7.0
 PROCESS_TIMEOUT_H = 24.0          # a pass that has not finished by then counts as failed
+STATE = "driver_state.json"
 
 
 class CheckFailed(RuntimeError):
@@ -29,7 +42,9 @@ class CheckFailed(RuntimeError):
 
 
 class Failure(RuntimeError):
-    pass
+    def __init__(self, msg, hours=0.0):
+        super().__init__(msg)
+        self.hours = hours            # work lost in the failure, elapsed after it is counted
 
 
 class StopRun(RuntimeError):
@@ -38,15 +53,15 @@ class StopRun(RuntimeError):
 
 @dataclass
 class Config:
+    role: str = "main"                # "main", "T2" or "T2b": whose retention policy applies
     mode: str = dumps.MODE_WRITE_TIME
-    t2_full_cadence_passed: bool = True
-    replay_passed: bool = True
+    evidence: gates.T2Evidence = None  # main run: affirmative T2 evidence, else transients held
     waiver: gates.Waiver = None
-    dump_gb: float = 1.0
-    retained_gb: float = 1.0
-    free_gb: float = 1000.0
+    sizes: gates.Sizes = gates.Sizes(1.0, 1.0)
     ram_gb: float = 64.0
     verify_hours: float = 0.1
+    pause_hours: float = 0.05         # each pause before its retry
+    segment1_hours: float = 0.0       # elapsed in segment 1 before the transition dump
     max_days: float = MAX_DAYS
     tolerances: dict = None
     check_times: tuple = ()           # T2: transient dumps kept native for the reference check
@@ -54,7 +69,7 @@ class Config:
 
 @dataclass
 class Result:
-    status: str                       # "endpoint reached", "second failure", "7 days elapsed", ...
+    status: str                       # the first stop rule that applies, in plan order
     events: list = field(default_factory=list)
     failures: int = 0
     elapsed_h: float = 0.0
@@ -64,34 +79,103 @@ class Result:
     not_reached: list = field(default_factory=list)
     max_transient_on_disk: int = 0
     stall_h: float = 0.0
+    endpoint_reached: bool = False
+    drain_complete: bool = False
+    p1_scorable: bool = None          # main run: only on T2's full-cadence pass, never a waiver
+    v1_deferred: bool = False
 
 
 class Driver:
     def __init__(self, saves, workdir, enzo, reducer, reference, cfg=None, delete=None,
-                 loader=dumps.restart_load, memory_probe=None):
+                 loader=dumps.restart_load, memory_probe=None, disk=None, downtime_h=0.0):
         self.saves, self.workdir = list(saves), workdir
         self.enzo, self.reducer, self.reference = enzo, reducer, reference
         self.cfg = cfg or Config()
-        self.delete = delete or (lambda p: shutil.rmtree(p))
+        if self.cfg.role not in gates.ROLES:
+            raise ValueError(f"unknown role {self.cfg.role!r}")
+        if self.cfg.role != "main" and self.cfg.waiver is not None:
+            raise ValueError("a waiver applies only to the main run")
+        self.disk = disk
+        self._delete_fn = delete or (disk.delete if disk is not None else shutil.rmtree)
         self.loader = loader
         self.memory_probe = memory_probe
+        os.makedirs(workdir, exist_ok=True)
         self.store_red = RecordStore(os.path.join(workdir, "reducer"))
         self.store_ref = RecordStore(os.path.join(workdir, "reference"))
         self.evidence = os.path.join(workdir, "evidence")
         os.makedirs(self.evidence, exist_ok=True)
         self.res = Result("running")
-        self.free_gb = self.cfg.free_gb
-        self.on_disk = {}                 # path -> (save, gb)
-        self.state = {}                   # path -> {"verified", "processed", "agree"}
+        self.paused_for_peter = None
+        self.out_of_time = False
+        self._load_state(downtime_h)
+
+    # ------------------------------------------------------------ durable state
+    def _state_path(self):
+        return os.path.join(self.workdir, STATE)
+
+    def _load_state(self, downtime_h):
+        p = self._state_path()
+        if os.path.exists(p):
+            with open(p) as f:
+                st = json.load(f)
+            self.chain = st["chain"]                 # indices of verified saves, one chain
+            self.processed = set(st["processed"])    # indices processed by both and agreeing
+            self.deleted_idx = st["deleted"]
+            self.held_idx = st["held"]
+            self.attempt = st["attempt"]
+            self.res.failures = st["failures"]
+            self.res.elapsed_h = st["elapsed_h"] + downtime_h
+            self.res.stall_h = st["stall_h"]
+            self.res.events = [tuple(e) for e in st["events"]]
+            self.res.endpoint_reached = st["endpoint_reached"]
+            self.res.drain_complete = st["drain_complete"]
+            self.names = {int(k): v for k, v in st["names"].items()}
+            self.pending_del = st["pending_del"]
+            self.resumed = True
+            if st.get("in_progress"):
+                # the last process died mid-step: Enzo with it, so this is a failure
+                self.log("resumed after the driver process died", downtime_h)
+                self.res.failures += 1
+            self.attempt += 1
+            self.log("resumed from the last verified dump", self.chain[-1] if self.chain else None)
+        else:
+            self.chain, self.processed, self.deleted_idx, self.held_idx = [], set(), [], []
+            self.attempt, self.names, self.resumed = 0, {}, False
+            self.pending_del = {}
+            self.res.elapsed_h = self.cfg.segment1_hours
+        self._save_state(in_progress=True)
+
+    def _save_state(self, in_progress=True):
+        st = {"chain": self.chain, "processed": sorted(self.processed), "deleted": self.deleted_idx,
+              "held": self.held_idx, "attempt": self.attempt, "failures": self.res.failures,
+              "elapsed_h": self.res.elapsed_h, "stall_h": self.res.stall_h,
+              "events": [list(map(_plain, e)) for e in self.res.events],
+              "endpoint_reached": self.res.endpoint_reached, "drain_complete": self.res.drain_complete,
+              "names": {str(k): v for k, v in self.names.items()}, "pending_del": self.pending_del,
+              "in_progress": in_progress}
+        tmp = self._state_path() + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self._state_path())
 
     # ----------------------------------------------------------------- utilities
     def log(self, *e):
         self.res.events.append(e)
 
+    def _limit_h(self):
+        return 24 * self.cfg.max_days
+
     def _elapse(self, h):
         self.res.elapsed_h += h
-        if self.res.elapsed_h > 24 * self.cfg.max_days:
+        self._save_state()
+        if self.res.elapsed_h > self._limit_h():          # exactly 168 h is still inside
+            self.out_of_time = True
             raise StopRun("7 days elapsed")
+
+    def _budget_h(self):
+        return max(0.0, self._limit_h() - self.res.elapsed_h)
 
     def check(self, name, fn):
         """One rule: pause, keep files, retry the check once; a second miss is a failure."""
@@ -100,38 +184,78 @@ class Driver:
             return
         except CheckFailed as e:
             self.log("pause", name, str(e))
+        self._elapse(self.cfg.pause_hours)
         try:
             fn()
             self.log("resume", name)
         except CheckFailed as e:
             raise Failure(f"{name}: {e}")
 
-    def _transients(self):
-        return sum(1 for s, _ in self.on_disk.values() if s.kind == "transient")
+    def path(self, i):
+        return self.enzo.path(self.saves[i])
 
-    def _reserved_unwritten(self, j):
-        return sum(self.cfg.retained_gb for s in self.saves[j:] if s.kind in gates.RETAINED_KINDS)
+    def _kind(self, i):
+        s = self.saves[i]
+        return "check" if s.kind == "transient" and s.t_myr in self.cfg.check_times else s.kind
+
+    def _on_disk_transients(self):
+        return sum(1 for i, s in enumerate(self.saves) if s.kind == "transient" and os.path.exists(self.path(i)))
+
+    def _free_gb(self):
+        if self.disk is None:
+            return shutil.disk_usage(self.workdir).free / 1e9
+        return self.disk.free_gb()
+
+    def _allocated_gb(self, path):
+        if self.disk is not None:
+            return self.disk.allocated_gb(path)
+        total = 0
+        for d, _, fs in os.walk(path):
+            for f in fs:
+                st = os.stat(os.path.join(d, f))
+                total += getattr(st, "st_blocks", 0) * 512 or st.st_size
+        return total / 1e9
+
+    def _deletion_permitted(self):
+        return gates.deletion_permitted(self.cfg.role, self.cfg.evidence, self.cfg.waiver)
+
+    def _attempt_dir(self):
+        d = os.path.join(self.evidence, f"attempt-{self.attempt}")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def _keep_as_evidence(self, i, why):
+        """Move an unverified or failed dump aside so the retry cannot overwrite it."""
+        p = self.path(i)
+        if os.path.exists(p):
+            dst = os.path.join(self._attempt_dir(), os.path.basename(p) + "." + why)
+            shutil.move(p, dst)
+            self.log("kept as evidence", self.saves[i].t_myr, why, dst)
 
     # --------------------------------------------------------------- the checks
-    def _verify(self, save):
-        path = self.enzo.path(save)
+    def _verify(self, i):
+        path = self.path(i)
 
         def run():
             v = dumps.verify(path, self.cfg.mode, self.loader)
             if not v.ok:
                 raise CheckFailed(f"verification step {v.step}: {v.reason}")
-            self.state[path]["verified"] = True
         self._elapse(self.cfg.verify_hours)
-        self.check(f"verify {save.kind} {save.t_myr:.3f}", run)
+        self.check(f"verify {self.saves[i].kind} {self.saves[i].t_myr:.3f}", run)
+        with open(os.path.join(path, dumps.HIERARCHY)) as f:
+            h = json.load(f)
+        # record names carry the kind, the exact time and the cycle (Dots, 0054989 item 5)
+        self.names[i] = f"{self.saves[i].kind}_t{float(h['time'])!r}_c{int(h['cycle'])}"
+        self.chain.append(i)
+        self._save_state()
 
-    def _process(self, save):
+    def _process(self, i):
         """Reducer and reference on one dump, committed durably, then compared both ways.
-        Returns the hours the slower pass took."""
-        path = self.enzo.path(save)
-        name = f"{save.kind}_{save.t_myr:.4f}"
-        hours = [0.0]
+        Returns the hours the processing took (the slower pass)."""
+        path, name = self.path(i), self.names[i]
+        hours = [0.0, 0.0]
 
-        def one(p, store):
+        def one(k, p, store):
             try:
                 rec, h = p.process(path)
             except ProcessKilled as e:
@@ -144,26 +268,28 @@ class Driver:
                 redo = store.recover()
                 self.log("commit interrupted", p.name, str(e), sorted(redo))
                 raise CheckFailed(f"{p.name} commit interrupted at {e}")
+            except ReadBackMismatch:
+                redo = store.recover()
+                self.log("read-back mismatch", p.name, name, sorted(redo))
+                raise CheckFailed(f"{p.name} record did not read back to its hash")
             except Divergence:
                 self.log("divergence", p.name, name)
                 raise CheckFailed(f"{p.name} record differs from the stored one; both kept")
-            hours[0] = max(hours[0], h)
+            except OSError as e:
+                raise CheckFailed(f"{p.name} commit I/O error: {e}")
+            hours[k] = h
 
         def run():
-            # always rerun both passes: a repeat with identical records changes nothing,
-            # a repeat with different records is a divergence (both kept)
-            one(self.reducer, self.store_red)
-            one(self.reference, self.store_ref)
+            one(0, self.reducer, self.store_red)
+            one(1, self.reference, self.store_ref)
             c = compare(self.store_red.read(name), self.store_ref.read(name),
                         tolerances=self.cfg.tolerances)
             if not c.agree:
                 raise CheckFailed(f"reducer and reference disagree on {name}")
-            self.state[path]["processed"] = True
-            self.state[path]["agree"] = True
 
-        def retry_disagreement():
-            # a disagreement is retried once by recomputing both records from the dump;
-            # the first pair is kept as evidence
+        def retry():
+            # a disagreement is retried once by recomputing both records from the dump; the
+            # first pair goes to evidence
             if self.store_red.exists(name) and self.store_ref.exists(name):
                 c = compare(self.store_red.read(name), self.store_ref.read(name),
                             tolerances=self.cfg.tolerances)
@@ -172,7 +298,8 @@ class Driver:
                         for ext in (".json", ".sha256"):
                             src = os.path.join(store.root, name + ext)
                             if os.path.exists(src):
-                                shutil.move(src, os.path.join(store.root, "evidence", name + ext))
+                                shutil.move(src, os.path.join(store.root, "evidence",
+                                                              f"{name}.attempt{self.attempt}{ext}"))
             run()
 
         first = [True]
@@ -182,136 +309,254 @@ class Driver:
                 first[0] = False
                 run()
             else:
-                retry_disagreement()
+                retry()
         self.check(f"process {name}", attempt)
-        return hours[0]
+        self.processed.add(i)
+        self._save_state()
+        return timeline.processing_hours(*hours)
 
-    def _kind(self, save):
-        return "check" if save.kind == "transient" and save.t_myr in self.cfg.check_times else save.kind
-
-    def _delete(self, save):
-        path = self.enzo.path(save)
-        st = self.state[path]
-        ok, why = gates.deletion_allowed(self._kind(save), st.get("verified", False), st.get("agree", False),
-                                         self.cfg.t2_full_cadence_passed, self.cfg.replay_passed,
-                                         self.cfg.waiver)
+    def _delete(self, i):
+        """Condition 3: deleted, and the deletion confirmed by a fresh measurement on the same
+        volume covering the files' allocation; otherwise held."""
+        ok, why = gates.deletion_allowed(self._kind(i), i in self.chain, i in self.processed,
+                                         self.cfg.role, self.cfg.evidence, self.cfg.waiver)
         if not ok:
-            if save.kind == "transient":
-                self.res.held.append(save)
-                self.log("held", save.t_myr, why)
+            if self._kind(i) == "transient" and i not in self.held_idx:
+                self.held_idx.append(i)
+                self.log("held", self.saves[i].t_myr, why)
+                self._save_state()
             return
-        gb = self.on_disk[path][1]
+        path = self.path(i)
+        # the baseline and allocation are taken once, before the first deletion attempt, and
+        # kept on disk: a retry, even from a fresh process, observes against the same
+        # baseline and never credits the space twice
+        pend = self.pending_del.get(str(i))
+        if pend is None:
+            pend = {"alloc": self._allocated_gb(path), "before": self._free_gb()}
+            self.pending_del[str(i)] = pend
+            self._save_state()
 
         def run():
             if os.path.exists(path):
-                self.delete(path)
-            if os.path.exists(path):
-                raise CheckFailed(f"deletion of {path} not confirmed")
-        self.check(f"delete {save.t_myr:.3f}", run)
-        del self.on_disk[path]
-        self.free_gb += gb
-        self.res.deleted.append(save)
-        self.log("deleted", save.t_myr)
+                try:
+                    self._delete_fn(path)
+                except OSError as e:
+                    raise CheckFailed(f"deletion I/O error: {e}")
+            after = self._free_gb()              # a fresh observation, same baseline, no credit
+            if not gates.deletion_confirmed(os.path.exists(path), pend["before"], after, pend["alloc"]):
+                raise CheckFailed(f"deletion of {os.path.basename(path)} not confirmed: free "
+                                  f"{after - pend['before']:.3f} GB up, {pend['alloc']:.3f} GB allocated")
+        self.check(f"delete {self.saves[i].t_myr:.3f}", run)
+        del self.pending_del[str(i)]
+        self.deleted_idx.append(i)
+        self.log("deleted", self.saves[i].t_myr)
+        self._save_state()
+
+    def _reserved_unwritten(self, j):
+        return gates.reserved(self.saves, j + 1, self.cfg.sizes, self._deletion_permitted(),
+                              self.cfg.check_times)
+
+    def _next_write_gb(self, j):
+        sz = self.cfg.sizes
+        dump = sz.retained if self._kind(j) in gates.RETAINED_KINDS else sz.transient
+        return dump + sz.records + sz.digests
 
     def _space(self, j):
         def run():
-            ok, need = gates.write_gate(self.cfg.dump_gb, self._reserved_unwritten(j), self.free_gb)
+            free = self._free_gb()
+            ok, need = gates.write_gate(self._next_write_gb(j), self._reserved_unwritten(j), free)
             if not ok:
-                raise CheckFailed(f"need {need:.1f} GB, free {self.free_gb:.1f} GB")
+                raise CheckFailed(f"need {need:.1f} GB, free {free:.1f} GB")
         try:
             self.check(f"space for save {j}", run)
         except Failure as e:
+            self.paused_for_peter = str(e)
             raise StopRun(f"paused for Peter: {e}")
 
-    def _watch(self):
+    def _monitor(self, t_s):
+        """Called every 30 s during work: the watcher's three rules."""
         if self.memory_probe is None:
-            return
-        s = self.memory_probe(self)
-        why = watcher.stop_reason(s, self.cfg.ram_gb)
-        if why:
-            self.log("watcher", why)
-            raise Failure(f"watcher: {why}")
+            return None
+        s = self.memory_probe(self, t_s)
+        return watcher.stop_reason(s, self.cfg.ram_gb)
+
+    def _watch_span(self, hours):
+        """Sample the watcher through work that has no Enzo chunk (the drain, replays)."""
+        t = 0.0
+        while self.memory_probe is not None and t + watcher.INTERVAL_S <= hours * 3600:
+            t += watcher.INTERVAL_S
+            why = self._monitor(t)
+            if why:
+                self.log("watcher", why)
+                raise Failure(f"watcher: {why}", t / 3600)
 
     # ------------------------------------------------------------------- the run
     def _write(self, j):
-        """Run the chunk to save j from save j-1; on a crash, keep the partial output as
-        evidence and raise Failure."""
-        save = self.saves[j]
-        path = self.enzo.path(save)
+        """Run the chunk to save j from save j-1 with the remaining budget as StopCPUTime and
+        the watcher sampling. A crash or watcher stop keeps the partial output as evidence."""
         try:
-            h = self.enzo.run_chunk(self.saves[j - 1], save)
+            h, wrote = self.enzo.run_chunk(self.saves[j - 1], self.saves[j], monitor=self._monitor,
+                                           budget_h=self._budget_h())
         except EnzoCrash as e:
-            if os.path.exists(path):
-                shutil.move(path, os.path.join(self.evidence, os.path.basename(path) + ".partial"))
-            raise Failure(f"Enzo: {e}")
-        if path not in self.on_disk:
-            gb = self.cfg.retained_gb if save.kind in gates.RETAINED_KINDS else self.cfg.dump_gb
-            self.on_disk[path] = (save, gb)
-            self.free_gb -= gb
-        self.state[path] = {}
-        self.res.max_transient_on_disk = max(self.res.max_transient_on_disk, self._transients())
+            self._keep_as_evidence(j, "partial")
+            raise Failure(f"Enzo: {e}", e.hours)
+        except WatcherStop as e:
+            self._keep_as_evidence(j, "partial")
+            self.log("watcher", e.reason)
+            raise Failure(f"watcher: {e.reason}", e.hours)
+        if not wrote:                                 # StopCPUTime: the budget ran out
+            self._keep_as_evidence(j, "partial")
+            self._elapse(h)
+            self.out_of_time = True
+            raise StopRun("7 days elapsed")
+        self.res.max_transient_on_disk = max(self.res.max_transient_on_disk, self._on_disk_transients())
         return h
+
+    def _guarded(self, step, retry):
+        """Run one phase under the failure rule: on a failure, count it, stop at the second,
+        otherwise prepare the retry from the last verified dump and report False."""
+        try:
+            step()
+            return True
+        except Failure as e:
+            # counted before its lost work is added to the clock, so a second failure that
+            # also crosses 7 days reports by the plan's order: second failure first
+            self.res.failures += 1
+            self.log("failure", str(e))
+            self._save_state()
+            if self.res.failures >= 2:
+                self.res.elapsed_h += e.hours        # still counted, but the order holds
+                self._save_state()
+                raise StopRun("second failure")
+            self._elapse(e.hours)
+            self.attempt += 1
+            retry()
+            self._recover_stores()
+            self.log("retry from last verified dump",
+                     self.saves[self.chain[-1]].t_myr if self.chain else "segment 1")
+            self._save_state()
+            return False
+
+    def _recover_stores(self):
+        """Interrupted commits: their dumps are marked unprocessed, so condition 2 replays
+        them from the one verified chain before anything downstream goes on."""
+        by_name = {v: k for k, v in self.names.items()}
+        for store in (self.store_red, self.store_ref):
+            for name in sorted(store.recover()):
+                i = by_name.get(name)
+                self.log("recovered", os.path.basename(store.root), name)
+                if i is not None:
+                    self.processed.discard(i)
+                    self.log("replay", self.saves[i].t_myr)
+
+    def _transition(self):
+        if self.chain:
+            return
+
+        def step():
+            if not os.path.exists(self.path(0)):
+                self.enzo.write(self.saves[0])         # segment 1's output
+            self._verify(0)
+
+        while not self._guarded(step, lambda: self._keep_as_evidence(0, "failed")):
+            pass
+
+    def _step(self, j):
+        def step():
+            if j >= 2:
+                if j - 2 not in self.processed:      # condition 2, replayed if needed
+                    h = self._process(j - 2)
+                    self._watch_span(h)
+                    self._elapse(h)
+                if self.saves[j - 2].kind == "transient" and j - 2 not in self.deleted_idx:
+                    self._delete(j - 2)              # condition 3
+            self._space(j)                           # condition 4
+            h_chunk = self._write(j)
+            h_proc = self._process(j - 1) if j - 1 not in self.processed else 0.0
+            stall = timeline.stall_hours(h_chunk, h_proc)
+            if stall:
+                self.log("enzo waited", stall)
+                self.res.stall_h += stall
+            self._elapse(timeline.step_hours(h_chunk, h_proc))
+            self._verify(j)                          # condition 1
+
+        def retry():
+            if j not in self.chain:
+                self._keep_as_evidence(j, "failed")
+        return self._guarded(step, retry)
+
+    def _drain(self):
+        last = len(self.saves) - 1
+
+        def step():
+            for i in (last - 1, last):
+                if i >= 0 and i not in self.processed:
+                    h = self._process(i)
+                    self._watch_span(h)
+                    self._elapse(h)
+            if last >= 1 and self.saves[last - 1].kind == "transient" and last - 1 not in self.deleted_idx:
+                self._delete(last - 1)
+            self.res.drain_complete = True
+            self._save_state()
+        while not self._guarded(step, lambda: None):
+            pass
 
     def run(self):
         try:
             self._run()
         except StopRun as e:
-            self.res.status = str(e)
-        reached = {s.t_myr for s in self.saves if self.enzo.path(s) in self.state
-                   and self.state[self.enzo.path(s)].get("verified")}
-        self.res.not_reached = [s.z for s in self.saves if s.kind == "kept" and s.t_myr not in reached]
-        self.res.retained = [s for s, _ in self.on_disk.values() if self._kind(s) in gates.RETAINED_KINDS]
+            self.log("stop", str(e))
+        self._finish()
         return self.res
 
     def _run(self):
-        t0 = self.saves[0]
-        if t0.kind != "transition":
+        if self.saves[0].kind != "transition":
             raise ValueError("segment 2 starts from the transition dump")
-        p0 = self.enzo.path(t0)
-        self.enzo.write(t0)                        # written by segment 1
-        self.on_disk[p0] = (t0, self.cfg.retained_gb)
-        self.state[p0] = {}
-        self._verify(t0)
-        j = 1
-        pending = t0                               # dump processed during the next chunk
-        prev_transient = None
-        while j < len(self.saves):
-            try:
-                # conditions 2 and 3 for the transient before the last written dump
-                if prev_transient is not None:
-                    pt = self.enzo.path(prev_transient)
-                    if not self.state[pt].get("agree"):
-                        raise Failure("previous transient not processed")
-                    self._delete(prev_transient)
-                    prev_transient = None
-                self._space(j)                     # condition 4
-                self._watch()
-                h_chunk = self._write(j)
-                h_proc = self._process(pending)
-                stall = max(0.0, h_proc - h_chunk)
-                if stall:
-                    self.log("enzo waited", stall)
-                    self.res.stall_h += stall
-                self._elapse(h_chunk + stall)
-                self._verify(self.saves[j])        # condition 1 for the new dump
-            except Failure as e:
-                self.res.failures += 1
-                self.log("failure", str(e))
-                if self.res.failures >= 2:
-                    raise StopRun("second failure")
-                for store in (self.store_red, self.store_ref):
-                    for name in store.recover():
-                        self.log("recovered", store.root, name)
-                # resume from the last verified dump: redo save j
-                self.log("retry from last verified dump", self.saves[j - 1].t_myr)
-                continue
-            if pending.kind == "transient":
-                prev_transient = pending
-            pending = self.saves[j]
-            j += 1
-        # final drain: the endpoint dump and the last transients
-        h = self._process(pending)
-        self._elapse(h)
-        if prev_transient is not None:
-            self._delete(prev_transient)
-        self.res.status = "endpoint reached"
+        if self.resumed:
+            # a dump written after the last verified one is unverified: kept aside, not reused
+            for i in range(len(self.saves)):
+                if i not in self.chain:
+                    self._keep_as_evidence(i, "unverified")
+            self._recover_stores()
+        else:
+            ok, need = gates.launch_gate(self.saves, self.cfg.sizes, self._free_gb(),
+                                         self._deletion_permitted(), self.cfg.check_times)
+            self.log("launch gate", ok, need)
+            if not ok:
+                self.paused_for_peter = f"launch gate: need {need:.1f} GB"
+                raise StopRun(self.paused_for_peter)
+        self._transition()
+        while self.chain[-1] < len(self.saves) - 1:
+            self._step(self.chain[-1] + 1)
+        self.res.endpoint_reached = True
+        self._save_state()
+        try:
+            self._drain()
+        except StopRun as e:
+            self.log("final drain stopped", str(e))
+            raise
+
+    def _finish(self):
+        r = self.res
+        if r.endpoint_reached:
+            r.status = "endpoint reached"
+        elif r.failures >= 2:
+            r.status = "second failure"
+        elif self.out_of_time or r.elapsed_h > self._limit_h():
+            r.status = "7 days elapsed"
+        elif self.paused_for_peter:
+            r.status = f"paused for Peter: {self.paused_for_peter}"
+        r.deleted = [self.saves[i] for i in self.deleted_idx]
+        r.held = [self.saves[i] for i in self.held_idx if i not in self.deleted_idx]
+        r.retained = [self.saves[i] for i in self.chain if self._kind(i) in gates.RETAINED_KINDS]
+        verified = {self.saves[i].t_myr for i in self.chain}
+        r.not_reached = [s.z for s in self.saves if s.kind == "kept" and s.t_myr not in verified]
+        if self.cfg.role == "main":
+            r.p1_scorable = gates.p1_scorable(self.cfg.evidence)
+            r.v1_deferred = not (isinstance(self.cfg.evidence, gates.T2Evidence) and self.cfg.evidence.both) \
+                and self.cfg.waiver is not None and self.cfg.waiver.valid
+        self._save_state(in_progress=False)
+
+
+def _plain(x):
+    return x if isinstance(x, (str, int, float, bool)) or x is None else str(x)

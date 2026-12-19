@@ -29,6 +29,11 @@ FINISHED = "output finished"
 
 MODE_WRITE_TIME = "write-time digest"
 MODE_READ_BACK = "read-back"          # the weaker mode: only on Peter's recorded decision
+MODES = (MODE_WRITE_TIME, MODE_READ_BACK)
+DM_TYPE, TRACER_TYPE = 1, 3           # particle types as the stand-in writes them; Enzo's in phase B
+# per-particle datasets: (trailing shape, dtype kind)
+PARTICLE_LAYOUT = {"pos": ((3,), "f"), "vel": ((3,), "f"), "mass": ((), "f"), "type": ((), "i"),
+                   "id": ((), "i"), "flag": ((), "i")}
 
 
 def buffer_digest(arr):
@@ -118,7 +123,9 @@ def restart_load(path):
 
 def verify(path, mode=MODE_WRITE_TIME, loader=restart_load):
     """The plan's four steps, in order. The mode is fixed by the caller; a digest failure
-    never switches it."""
+    never switches it, and an unknown mode is refused rather than read as read-back."""
+    if mode not in MODES:
+        raise ValueError(f"unknown digest mode {mode!r}")
     hp = os.path.join(path, HIERARCHY)
     try:
         with open(hp) as f:
@@ -149,9 +156,22 @@ def verify(path, mode=MODE_WRITE_TIME, loader=restart_load):
             if g[name].shape != shp or g[name].dtype.kind != "f":
                 return Verification(False, 2, f"grid {gid} {name} shape or type", mode=mode)
         n_dm, n_tr = len(g["dm_id"]), len(g["tr_id"])
-        for name, n in [(d, n_dm) for d in DM] + [(t, n_tr) for t in TRACER]:
-            if len(g[name]) != n:
-                return Verification(False, 2, f"grid {gid} {name} length", mode=mode)
+        # full shapes and types, not only lengths (Dots, 0054989 item 5): an N x 2 velocity
+        # array fails here even when its write-time digest matches what was written
+        for prefix, names, n in (("dm_", DM, n_dm), ("tr_", TRACER, n_tr)):
+            for name in names:
+                trail, kind = PARTICLE_LAYOUT[name[len(prefix):]]
+                a = g[name]
+                if a.shape != (n,) + trail or a.dtype.kind not in (kind, "u" if kind == "i" else kind):
+                    return Verification(False, 2, f"grid {gid} {name} shape {a.shape} or type {a.dtype}",
+                                        mode=mode)
+        if np.any(g["dm_type"] != DM_TYPE) or np.any(g["tr_type"] != TRACER_TYPE):
+            return Verification(False, 2, f"grid {gid} particle types", mode=mode)
+        if not np.all(np.isin(g["tr_flag"], (0, 1))):
+            return Verification(False, 2, f"grid {gid} tracer flag values", mode=mode)
+    ids = [np.concatenate([g[k] for g in data.values()]) for k in ("dm_id", "tr_id")]
+    if any(len(np.unique(i)) != len(i) for i in ids) or np.intersect1d(*ids).size:
+        return Verification(False, 2, "particle IDs not unique", mode=mode)
     # 3. every payload read in full and checked against its write-time digest, then SHA-256
     try:
         with open(os.path.join(path, DIGESTS)) as f:
