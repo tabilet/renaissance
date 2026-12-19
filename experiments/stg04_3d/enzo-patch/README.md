@@ -18,8 +18,16 @@ What each file change does (source notes §3 and §5 give the reasons):
 | `Grid_SolvePPM_DE.C`, `Grid_FloorHistory.C` (new), `Grid.h` | Part (a): after the floored pressure is computed, `FloorHistoryMark` recomputes the pressure without the floor and sets φ = 1 (Floor_Colour = density) wherever the floored pressure is larger; tracers in those cells get the flag. Runs only where the floor applies. |
 | `Grid_SolveHydroEquations.C` | Floor_Colour is advected as a colour; part (b): after each hydro update, `FloorHistoryFlagTracers` flags tracers in cells with φ ≥ φ_c, on every grid. |
 | `New_Grid_WriteGrid.C` | Part (c): optional Fletcher32 (one chunk per dataset) or an FNV-1a digest of each written buffer in `<file>.digests`. |
+| `Grid_CorrectForRefinedFluxes.C` | Floor_Colour gets its own fine-minus-coarse flux correction in both modes, with the gas's boundary propagation and undo; bounded below by 0. |
+| `Grid_SolveHydroEquations.C` (again) | Tracers checked against φ ≥ φ_c before transport too; Floor_Colour is always the last colour. |
+| `inteuler.F`, `euler.F`, `euler_sweep.h`, `Grid_?EulerSweep.C` | New argument `nfloorcol`: the last colour, Floor_Colour, is bounded below by 0 instead of the tiny colour minimum, so exact zeros stay zero. |
+| `New_Grid_WriteGrid.C` (again) | Tracers checked once more at their output positions before particles are written; digest writes checked. |
+| `Group_WriteAllData.C` | A fresh digest sidecar each time a file is created. |
 | `sources.cmake` | Adds the two new source files. |
 
+Revised after Dots' review b3ca2cb; source notes §7.
+
 Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
-φ_c, `NumberOfParticleAttributes = 1`, `FloorHistoryTracerAttribute = 0`. A flagged tracer has
-attribute 0 equal to 1; an unflagged one keeps −99999.
+φ_c, `NumberOfParticleAttributes = 1` (in the unpatched build too), `FloorHistoryTracerAttribute = 0`,
+and one write check, `WriteFletcher32 = 1` unless T1 chooses the digest. A flagged tracer has
+attribute 0, written as `creation_time`, equal to 1; an unflagged one keeps −99999.

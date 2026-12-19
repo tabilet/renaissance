@@ -233,6 +233,10 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Pinned sources and hashes; answers to T1's source questions | `docs/drafts/stg04-3d-source-notes.md` | read only; confirmed in T1 |
 | Floor patch, parts (a) to (c), against Enzo `7409c9a` | `enzo-patch/stg04-floor-history.diff` | applies cleanly; built and tested only in T1 |
 | Enzo parameter names from the pinned source | `params/generator.enzo_file`, `source_values` | `params/test_params.SourceNames` (isolated) |
+| Dots b3ca2cb 1–3: floor mass across coarse–fine faces, exposures checked before transport and before output, exact zero kept | `enzo-patch/stg04-floor-history.diff` | built and tested only in T1 (source notes §7 lists the T1 tests) |
+| Dots b3ca2cb 4: mass exponents per method, no TracerParticleCreation line, one attribute in both builds, flags read as type 3 and creation_time ≥ 0.5 | `params/generator.enzo_file`, `readers/hdf5.enzo_tracer_flags`, `flagged_ids` | `SourceNames.test_review_corrections`, `readers/test_hdf5_enzo` (isolated) |
+| Dots b3ca2cb 6: T, x_e and x_H₂ in Enzo's input conventions; files incomplete until sourced | `inputs/gas_state.py`, `@INITIAL_GAS_STATE@` | `inputs/test_inputs.GasState`, `SourceNames.test_driver_keys_are_comments_and_placeholders_left_are_only_the_open_ones` (isolated) |
+| Dots b3ca2cb 7: one time origin per chunk; a write check required | `params/generator.enzo_file` | `SourceNames.test_two_chunks_share_no_time_origin`, `test_review_corrections` (isolated) |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 

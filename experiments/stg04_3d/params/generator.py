@@ -223,18 +223,21 @@ def fill(params, values):
     return out
 
 
+
 # ---------------------------------------------------------------------------------------------
 # Phase B (docs/drafts/stg04-3d-source-notes.md): the Enzo names that the pinned source
 # (enzo-dev 7409c9a, Grackle 3.4.0, MUSIC v2 e66441e) gives for each placeholder and each
 # template key. Read from source, not compiled or run; every value is confirmed in T1. The
 # templates above stay as they are; `enzo_file` turns a template into the file Enzo reads.
+# Revised after Dots' review b3ca2cb (items 4, 6 and 7).
 
 ENZO_COMMIT = "7409c9a3ee0a8f53e3ada7a053098e2c559df71e"
 BUILD_CMAKE = {"ENZO_PRECISION": "64", "ENZO_PARTICLES": "64", "ENZO_INTEGERS": "64",
                "ENZO_IO_PRECISION": "64", "ENZO_USE_GRACKLE": "ON", "ENZO_USE_MPI": "ON",
                "CMAKE_BUILD_TYPE": "Release"}
-# Template keys whose Enzo name differs (source notes section 3): Grackle's names that Enzo maps
-# from its own (GrackleReadParameters.C), and the cosmology initializer's baryon density.
+MUSIC_CMAKE = {"ENABLE_PANPHASIA": "OFF", "ENABLE_CLASS": "OFF"}   # both default on, unused here
+# Template keys whose Enzo name differs: Grackle's names that Enzo maps from its own after its
+# defaults (GrackleReadParameters.C:165-193), and the cosmology initializer's baryon density.
 ENZO_NAMES = {"primordial_chemistry": "MultiSpecies", "cmb_temperature_floor": "CMBTemperatureFloor",
               "CosmologyOmegaBaryonNow": "CosmologySimulationOmegaBaryonNow"}
 # Keys that only the driver reads: written as comments, so Enzo sees none of them.
@@ -243,16 +246,35 @@ DRIVER_KEYS = ("Segment", "ChunkStopAgeMyr", "RandomSeed")
 ADDED = {"RadiativeCooling": "1",           # Enzo calls the chemistry and cooling only with it
          "HydrogenFractionByMass": "0.755",  # Y_He = 0.245 (plan section 1); Enzo's default is 0.76
          "SelfGravity": "1", "GravitationalConstant": "1"}
+# CellFlaggingMethod 2 4 6 takes one exponent per method, in order (ReadParameterFile.C:863-871):
+# baryon mass and DM mass super-Lagrangian at -0.2; the Jeans method does not use one. A single
+# value would leave DM at the default 0 (Dots b3ca2cb item 4).
+MASS_EXPONENTS = {"2": "-0.2", "4": "-0.2", "6": "0"}
+BUILDS = ("patched", "unpatched")
+WRITE_CHECKS = {"fletcher32": {"WriteFletcher32": "1"}, "digest": {"WriteDatasetDigests": "1"}}
 
 
-def source_values(cfg, patched=True):
+def mass_exponents(methods):
+    return " ".join(MASS_EXPONENTS[m] for m in methods.split())
+
+
+def source_values(cfg, build="patched"):
     """What each placeholder expands to, from the pinned source. IC_FILES are MUSIC v2's Enzo
     writer's names (output_enzo.cc); REMAINING_CPU_S stays for the driver; IC_SIGMA8_FROM_CAMB
-    and T1_PROBLEM wait for CAMB's value and the T1 run sheet."""
-    floor = ({"FloorHistory": "1", "FloorHistoryThreshold": "1e-3", "NumberOfParticleAttributes": "1",
-              "FloorHistoryTracerAttribute": "0"} if patched else {"FloorHistory": "0"})
+    and T1_PROBLEM wait for CAMB's value and the T1 run sheet.
+
+    Both builds carry one particle attribute, so that the hydro controls compare like with
+    like; only the patched build carries the patch's keys, which vanilla Enzo does not read.
+    The tracer lattice is made by its spacing and edges alone: `TracerParticleCreation = N`
+    would set the initial cycle number to N (TracerParticleCreation.C:72)."""
+    if build not in BUILDS:
+        raise ValueError(build)
+    floor = {"NumberOfParticleAttributes": "1"}
+    if build == "patched":
+        floor.update({"FloorHistory": "1", "FloorHistoryThreshold": "1e-3",
+                      "FloorHistoryTracerAttribute": "0"})
     return {
-        "TRACER_PARAMETERS": {"TracerParticleOn": "1", "TracerParticleCreation": "1",
+        "TRACER_PARAMETERS": {"TracerParticleOn": "1",
                               "TracerParticleCreationSpacing": f"{1.0 / cfg.root_grid:.12g}",
                               "TracerParticleCreationLeftEdge": "0 0 0",
                               "TracerParticleCreationRightEdge": "1 1 1"},
@@ -281,17 +303,33 @@ def source_values(cfg, patched=True):
     }
 
 
-def enzo_file(params, cfg, patched=True, cosmo=clock.PLAN):
+def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletcher32",
+              cosmo=clock.PLAN):
     """The parameter file Enzo reads: each key that holds a placeholder alone is replaced by the
     settings it stands for, renamed keys take their Enzo names, the plan's added settings are
-    present, segment 1's 24-hour restart dumps are dtRestartDump, a chunk's stop redshift is
-    both its final and its output redshift, and driver-only keys become comments. Anything
-    still unknown stays a placeholder, so render(..., require_complete=True) still refuses it.
+    present, the mass exponents follow CellFlaggingMethod, segment 1's 24-hour restart dumps
+    are dtRestartDump, and driver-only keys become comments. Anything still unknown stays a
+    placeholder, so render(..., require_complete=True) still refuses it.
+
+    The initial gas state (T, x_e, x_H2) is converted by `inputs.gas_state.enzo_settings`; until
+    sourced values are given it stays the placeholder @INITIAL_GAS_STATE@, so a file without it
+    is incomplete (Dots b3ca2cb item 6).
+
     A chunk's file lists the values the driver sets in the restart dump's own parameter file
-    before `enzo -r`; Enzo ignores the initialization keys on a restart."""
-    vals = source_values(cfg, patched)
+    before `enzo -r`; Enzo ignores the initialization keys on a restart. Its stop redshift is
+    both its final and its output redshift, and it carries InitialCPUTime = 0: Enzo adds the
+    dump's stored CPU time to StopCPUTime's clock (ReadParameterFile.C:103, EvolveHierarchy.C:563,
+    578), so with the driver's decreasing remaining budgets one time origin per chunk is what
+    stops each chunk at its own budget (Dots b3ca2cb item 7).
+
+    The patched build's files require one write check, Fletcher32 by default (Dots' preference)
+    or the buffer digest; T1 chooses."""
+    if build == "patched" and write_check not in WRITE_CHECKS:
+        raise ValueError("a patched run file needs a write check: fletcher32 or digest")
+    vals = source_values(cfg, build)
     h = cosmo.H0 / 100.0
     out, notes = {}, {}
+    is_chunk = "ChunkStopRedshift" in params
     for k, v in params.items():
         m = _PH.fullmatch(v)
         if m and isinstance(vals.get(m.group(1)), dict):
@@ -307,11 +345,21 @@ def enzo_file(params, cfg, patched=True, cosmo=clock.PLAN):
             out["CosmologyFinalRedshift"] = v
             out["CosmologyOutputRedshift[0]"] = v
             continue
-        if k == "CosmologyFinalRedshift" and "ChunkStopRedshift" in params:
+        if k == "CosmologyFinalRedshift" and is_chunk:
             continue
+        if k == "MinimumMassForRefinementLevelExponent":
+            v = mass_exponents(params["CellFlaggingMethod"])
+        if k == "StopCPUTime" and is_chunk:
+            out["InitialCPUTime"] = "0"
         out[ENZO_NAMES.get(k, k)] = v
     out["CosmologySimulationOmegaCDMNow"] = f"{cosmo.omch2 / h ** 2:.5f}"
     out.update(ADDED)
+    if gas_state is None:
+        out["InitialGasState"] = "@INITIAL_GAS_STATE@"
+    else:
+        out.update(gas_state)
+    if build == "patched":
+        out.update(WRITE_CHECKS[write_check])
     text = "".join(f"# {k} = {v}\n" for k, v in notes.items())
     text += "".join(f"{k:<44} = {v}\n" for k, v in out.items())
     return text

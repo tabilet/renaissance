@@ -500,6 +500,14 @@ reviewed. `params/generator.enzo_file` writes the parameter files with the sourc
 templates and their golden files are unchanged. Nothing went to yixin. This note changes nothing
 above.
 
+**After Dots' review of phase B (b3ca2cb, revise; 2026-12-19).** The patch now corrects the floor
+scalar's own fluxes at coarse–fine faces, checks tracers before transport and at output too, and
+keeps exact zeros. The generated parameters are corrected, the initial gas state has Enzo's
+input conventions and keeps the files incomplete until sourced, and chunk budgets have one time
+origin. Peter chose to keep the Jeans factor at 4; the plan note on μ is proposed in the source
+notes §8 and is not in the plan. Nothing was built, installed or run. This note changes nothing
+above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

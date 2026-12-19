@@ -93,12 +93,54 @@ index 0356aa9..b377950 100644
  /* Debugging support. */
  
     int DebugCheck(const char *message = "Debug");
+diff --git a/src/enzo/Grid_CorrectForRefinedFluxes.C b/src/enzo/Grid_CorrectForRefinedFluxes.C
+index bf916a5..f809e56 100644
+--- a/src/enzo/Grid_CorrectForRefinedFluxes.C
++++ b/src/enzo/Grid_CorrectForRefinedFluxes.C
+@@ -431,7 +431,14 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+           && FieldType[field] != Density
+           && FieldType[field] != TotalEnergy
+           && FieldType[field] != InternalEnergy
+-          && FieldType[field] < ElectronDensity 
++          /* STG-04 floor-history patch: the floor scalar (rho*phi) gets its
++             own fine-minus-coarse correction, like density, in either
++             FluxCorrection mode, so the transported floor mass is conserved
++             across coarse-fine faces. It is never divided by density, and
++             as the last field corrected it cannot trigger the undo of the
++             gas fields. */
++          && (FieldType[field] < ElectronDensity ||
++              FieldType[field] == FloorColour)
+           && FieldType[field] != DrivingField1
+           && FieldType[field] != DrivingField2
+           && FieldType[field] != DrivingField3
+@@ -548,7 +555,20 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+ 		       its own. Undoing every field of the cell instead would also drop its gas, 
+ 			   metal and momentum corrections. */
+ 
+-		    if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
++		    /* STG-04 floor-history patch: the floor scalar is bounded
++		       below by zero, not min_color, so exact zeros stay zero;
++		       its correction never touches another field. */
++
++		    if (FieldType[field] == FloorColour) {
++		      if (CorrectLeftBaryonField &&
++			  BaryonField[field][FieldIndex] < 0)
++			BaryonField[field][FieldIndex] = 0;
++		      if (CorrectRightBaryonField &&
++			  BaryonField[field][FieldIndex+Offset] < 0)
++			BaryonField[field][FieldIndex+Offset] = 0;
++		    }
++
++		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
+ 			FieldType[field] != Density) {
+ 		      if (CorrectLeftBaryonField &&
+ 			  BaryonField[field][FieldIndex] <= 0)
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
 new file mode 100644
-index 0000000..ae52626
+index 0000000..19cc676
 --- /dev/null
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,142 @@
 +/***********************************************************************
 +/
 +/  GRID CLASS (STG-04 FLOOR-HISTORY PATCH)
@@ -111,9 +153,12 @@ index 0000000..ae52626
 +/        Called from SolvePPM_DE right after ComputePressure, before the
 +/        sweeps, only on the grids where the floor is applied
 +/        (UseMinimumPressureSupport, level >= MaximumRefinementLevel).
-+/    (b) FloorHistoryFlagTracers: after the hydro update, set the sticky
-+/        flag on the tracers in cells with phi >= FloorHistoryThreshold.
-+/        Called on every grid at every level.
++/    (b) FloorHistoryFlagTracers: set the sticky flag on the tracers in
++/        cells with phi >= FloorHistoryThreshold. Called on every grid at
++/        every level before transport and after the hydro update
++/        (SolveHydroEquations), and before particles are written
++/        (Group_WriteGrid), so each tracer's owning cell is sampled at the
++/        start and end of each step and at its output position.
 +/
 +/    The flag is a particle attribute, FloorHistoryTracerAttribute; it is
 +/    set to 1.0 and never cleared. Unflagged tracers keep the value they
@@ -239,22 +284,43 @@ index 0000000..ae52626
 +  return SUCCESS;
 +}
 diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C
-index 825e685..91fe44e 100644
+index 825e685..f13bf8d 100644
 --- a/src/enzo/Grid_SolveHydroEquations.C
 +++ b/src/enzo/Grid_SolveHydroEquations.C
-@@ -193,6 +193,11 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
-     if (Galaxy1ColourNum != -1) colnum[NumberOfColours++] = Galaxy1ColourNum;
-     if (Galaxy2ColourNum != -1) colnum[NumberOfColours++] = Galaxy2ColourNum;
+@@ -69,6 +69,14 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
  
-+    /* STG-04 floor-history patch: the floor scalar is advected as a colour. */
+   this->DebugCheck("SolveHydroEquations");
+ 
++  /* STG-04 floor-history patch: before transport, flag the tracers already
++     in cells with phi >= FloorHistoryThreshold (every level), so that gas
++     that dilutes during this step is not missed. */
++
++  if (FloorHistory)
++    if (this->FloorHistoryFlagTracers() == FAIL)
++      ENZO_FAIL("Error in grid->FloorHistoryFlagTracers.");
++
+   if (NumberOfBaryonFields > 0) {
+ 
+     /* initialize */
+@@ -510,6 +518,17 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+        the right thing for < 3 dimensions. */
+     /* note: Start/EndIndex are zero based */
+         
++    /* STG-04 floor-history patch: the floor scalar is advected as a colour,
++       always the last one, so that the Euler sweeps can exempt it from the
++       tiny colour minimum (Grid_xEulerSweep.C). */
 +
 +    int FloorColourNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
-+    if (FloorColourNum != -1) colnum[NumberOfColours++] = FloorColourNum;
++    if (FloorColourNum != -1) {
++      if (NumberOfColours >= MAX_COLOR)
++	ENZO_FAIL("No room for the floor scalar in the colour list.");
++      colnum[NumberOfColours++] = FloorColourNum;
++    }
 +
- 
-     /* Add Simon Glover's chemistry species as color fields */
- 
-@@ -560,6 +565,13 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+     if (HydroMethod == PPM_DirectEuler)
+       this->SolvePPM_DE(CycleNumber, NumberOfSubgrids, SubgridFluxes,
+                         CellWidthTemp, GridGlobalStart, GravityOn,
+@@ -560,6 +579,13 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
  
      delete [] GammaField;   
  
@@ -287,11 +353,144 @@ index ff97b24..cdfcc27 100644
  #ifdef ECUDA
    cuPPMParameter PPMPara;
    cuPPMData PPMData;
+diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
+index ac8611b..6021bf6 100644
+--- a/src/enzo/Grid_xEulerSweep.C
++++ b/src/enzo/Grid_xEulerSweep.C
+@@ -35,6 +35,13 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+ {
+ 
++  /* STG-04 floor-history patch: the floor scalar, if present, is the last
++     colour (Grid_SolveHydroEquations.C); it is exempt from the tiny colour
++     minimum so that exact zeros stay zero. */
++
++  int nfloorcol = (NumberOfColours > 0 &&
++                   FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
++
+   int dim = 0, idim = 1, jdim = 2;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+   int ierr = 0;
+@@ -216,7 +223,8 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &ConservativeReconstruction, &PositiveReconstruction,
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+-			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
++			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
++			   &nfloorcol);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -293,7 +301,7 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Grid_yEulerSweep.C b/src/enzo/Grid_yEulerSweep.C
+index 24305c4..284449b 100644
+--- a/src/enzo/Grid_yEulerSweep.C
++++ b/src/enzo/Grid_yEulerSweep.C
+@@ -35,6 +35,13 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+ {
+ 
++  /* STG-04 floor-history patch: the floor scalar, if present, is the last
++     colour (Grid_SolveHydroEquations.C); it is exempt from the tiny colour
++     minimum so that exact zeros stay zero. */
++
++  int nfloorcol = (NumberOfColours > 0 &&
++                   FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
++
+   int dim = 1, idim = 0, jdim = 2;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+ 
+@@ -216,7 +223,8 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &ConservativeReconstruction, &PositiveReconstruction,
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+-			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
++			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
++			   &nfloorcol);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -294,7 +302,7 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Grid_zEulerSweep.C b/src/enzo/Grid_zEulerSweep.C
+index 2a51a3e..9104bda 100644
+--- a/src/enzo/Grid_zEulerSweep.C
++++ b/src/enzo/Grid_zEulerSweep.C
+@@ -35,6 +35,13 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+ {
+ 
++  /* STG-04 floor-history patch: the floor scalar, if present, is the last
++     colour (Grid_SolveHydroEquations.C); it is exempt from the tiny colour
++     minimum so that exact zeros stay zero. */
++
++  int nfloorcol = (NumberOfColours > 0 &&
++                   FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
++
+   int dim = 2, idim = 0, jdim = 1;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+ 
+@@ -213,7 +220,8 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &ConservativeReconstruction, &PositiveReconstruction,
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+-			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
++			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
++			   &nfloorcol);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -290,7 +298,7 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Group_WriteAllData.C b/src/enzo/Group_WriteAllData.C
+index 9b4e2c4..83c547e 100644
+--- a/src/enzo/Group_WriteAllData.C
++++ b/src/enzo/Group_WriteAllData.C
+@@ -649,6 +649,17 @@ int Group_WriteAllData(char *basename, int filenumber,
+ 
+ #endif
+ 
++  /* STG-04 floor-history patch, part (c): each write attempt of this file
++     starts a fresh digest sidecar, so a retried write leaves no stale lines. */
++
++  if (WriteDatasetDigests) {
++    char sidecar[MAX_LINE_LENGTH+16];
++    snprintf(sidecar, MAX_LINE_LENGTH+16, "%s.digests", groupfilename);
++    FILE *dfp = fopen(sidecar, "w");
++    if (dfp == NULL || fclose(dfp) != 0)
++      ENZO_VFAIL("Error starting digest file %s.\n", sidecar)
++  }
++
+   // WS: Output forcing spectrum
+   if (MyProcessorNumber == ROOT_PROCESSOR) {
+     if (DrivenFlowProfile) {
 diff --git a/src/enzo/New_Grid_WriteGrid.C b/src/enzo/New_Grid_WriteGrid.C
-index 06adaad..04dec23 100644
+index 06adaad..58ac762 100644
 --- a/src/enzo/New_Grid_WriteGrid.C
 +++ b/src/enzo/New_Grid_WriteGrid.C
-@@ -50,6 +50,61 @@ void WriteListOfInts(FILE *fptr, int N, int nums[]);
+@@ -50,6 +50,62 @@ void WriteListOfInts(FILE *fptr, int N, int nums[]);
  int WriteStringAttr(hid_t dset_id, char *Alabel, char *String, FILE *log_fptr);
  int FindField(int field, int farray[], int numfields);
  
@@ -344,16 +543,33 @@ index 06adaad..04dec23 100644
 +  FILE *fp = fopen(side, "a");
 +  if (fp == NULL)
 +    ENZO_VFAIL("Error opening digest file %s.\n", side)
-+  fprintf(fp, "%s %s %llu %llu %016llx\n", fname, dname,
-+	  (unsigned long long) tsize, (unsigned long long) count, h);
-+  fclose(fp);
++  if (fprintf(fp, "%s %s %llu %llu %016llx\n", fname, dname,
++	      (unsigned long long) tsize, (unsigned long long) count, h) < 0 ||
++      fclose(fp) != 0)
++    ENZO_VFAIL("Error writing digest file %s.\n", side)
 +  return SUCCESS;
 +}
 +
  int GetUnits(float *DensityUnits, float *LengthUnits,
  	     float *TemperatureUnits, float *TimeUnits,
  	     float *VelocityUnits, FLOAT Time);
-@@ -803,8 +858,11 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
+@@ -749,6 +805,15 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
+   /* 3) Save particle quantities. */
+ 
+   hid_t ParticleGroupID = h5_error;
++
++  /* STG-04 floor-history patch: sample each tracer's owning cell once more
++     at its output position, after motion and mesh synchronization, so that
++     a tracer that entered affected gas since its last check is flagged in
++     the dump. */
++
++  if (FloorHistory)
++    if (this->FloorHistoryFlagTracers() == FAIL)
++      ENZO_FAIL("Error in grid->FloorHistoryFlagTracers.");
+   
+   if (NumberOfParticles > 0) {
+ 
+@@ -803,8 +868,11 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
        file_dsp_id = H5Screate_simple((Eint32) 1, TempIntArray, NULL);
        if( file_dsp_id == h5_error ){ENZO_FAIL("Can't create particle_type dataspace");}
  
@@ -366,7 +582,7 @@ index 06adaad..04dec23 100644
  
        h5_status = H5Dwrite(dset_id, HDF5_INT, H5S_ALL, H5S_ALL, H5P_DEFAULT,
            (VOIDP) ParticleType);
-@@ -928,10 +986,17 @@ int grid::write_dataset(int ndims, hsize_t *dims, const char *name,
+@@ -928,10 +996,17 @@ int grid::write_dataset(int ndims, hsize_t *dims, const char *name,
      if( file_dsp_id == h5_error )
          ENZO_VFAIL("Error creating dataspace for %s", name)
  
@@ -468,6 +684,64 @@ index bfb466c..ba3d7fc 100644
    PrintMemoryUsage("Call evolve hierarchy");
  
  #ifdef USE_PYTHON
+diff --git a/src/enzo/euler.F b/src/enzo/euler.F
+index 5a67082..45727a7 100644
+--- a/src/enzo/euler.F
++++ b/src/enzo/euler.F
+@@ -10,7 +10,7 @@ c
+      &            idim, jdim, i1, i2, j1, j2, dt, 
+      &            gamma, idiff, gravity, idual, eta1, eta2,
+      &            df, ef, uf, vf, wf, gef, ges,
+-     &            ncolor, colslice, colf, dfloor
++     &            ncolor, colslice, colf, dfloor, nfloorcol
+      &                 )
+ c
+ c  SOLVES THE EULERIAN CONSERVATION LAWS USING FLUXES FROM THE RIEMANN SOLVER
+@@ -85,7 +85,7 @@ c
+ c  argument declarations
+ c
+       INTG_PREC gravity, i1, i2, idiff, idim, idual, j1, j2, 
+-     &       jdim, ncolor
++     &       jdim, ncolor, nfloorcol
+       R_PREC    dt, eta1, eta2, gamma, dfloor
+       R_PREC diffcoef(idim,jdim),  dslice(idim,jdim),      dx(idim   ),
+      &       eslice(idim,jdim), grslice(idim,jdim), geslice(idim,jdim),
+@@ -181,7 +181,13 @@ c             colslice(i,j,n) = (colslice(i,j,n)*dslice(i,j) +
+ c     &         (colf(i,j,n)-colf(i+1,j,n))/dx(i)      )/dnu(i) ! c*d conserved
+              colslice(i,j,n) =  colslice(i,j,n)              +
+      &            (colf(i,j,n)-colf(i+1,j,n)) ! c conserved
+-             colslice(i,j,n) = max(colslice(i,j,n), min_color)
++c            STG-04 floor-history patch: the last nfloorcol colours (the
++c            floor scalar) keep exact zeros; they are bounded below by 0.
++             if (n .le. ncolor-nfloorcol) then
++                colslice(i,j,n) = max(colslice(i,j,n), min_color)
++             else
++                colslice(i,j,n) = max(colslice(i,j,n), 0._RKIND)
++             endif
+           enddo
+        enddo
+ c
+diff --git a/src/enzo/euler_sweep.h b/src/enzo/euler_sweep.h
+index 8ba46be..aa2b288 100644
+--- a/src/enzo/euler_sweep.h
++++ b/src/enzo/euler_sweep.h
+@@ -28,7 +28,8 @@ extern "C" void FORTRAN_NAME(inteuler)(
+ 		float *dt, float *gamma, int *ipresfree, float *dls, float *drs, 
+ 		float *pls, float *prs, float *gels, float *gers, float *uls, 
+ 		float *urs, float *vls, float *vrs, float *wls, float *wrs, 
+-		int *ncolor, float *colslice, float *colls, float *colrs);
++		int *ncolor, float *colslice, float *colls, float *colrs,
++		int *nfloorcol);
+ 
+ extern "C" void FORTRAN_NAME(twoshock)(
+ 		float *dls, float *drs, float *pls, float *prs, 
+@@ -85,4 +86,5 @@ extern "C" void FORTRAN_NAME(euler)(
+ 		int *gravity, int *idual, float *eta1, float *eta2, float *df, 
+ 		float *ef, float *uf, float *vf, float *wf, float *gef,
+ 		float *ges,
+-		int *ncolor, float *colslice, float *colf, float *dfloor);
++		int *ncolor, float *colslice, float *colf, float *dfloor,
++		int *nfloorcol);
 diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
 index a6d1199..6a7142b 100644
 --- a/src/enzo/global_data.h
@@ -489,6 +763,52 @@ index a6d1199..6a7142b 100644
  /* Parameters for statically refined regions. */
  EXTERN FLOAT StaticRefineRegionLeftEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
  EXTERN FLOAT StaticRefineRegionRightEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+diff --git a/src/enzo/inteuler.F b/src/enzo/inteuler.F
+index f7e06e7..3a42b4b 100644
+--- a/src/enzo/inteuler.F
++++ b/src/enzo/inteuler.F
+@@ -10,7 +10,7 @@ c
+      &            dt, gamma, ipresfree,
+      &            dls, drs, pls, prs, gels, gers,
+      &            uls, urs, vls, vrs, wls, wrs,
+-     &            ncolor, colslice, colls, colrs
++     &            ncolor, colslice, colls, colrs, nfloorcol
+      &                    )
+ c
+ c  COMPUTES LEFT AND RIGHT EULERIAN INTERFACE VALUES FOR RIEMANN SOLVER
+@@ -78,7 +78,8 @@ c
+ c  argument declarations
+ c
+       INTG_PREC gravity, i1, i2, idim, idual, iflatten, ipresfree, 
+-     &        isteep, j1, j2, jdim, ncolor, iconsrec, iposrec
++     &        isteep, j1, j2, jdim, ncolor, iconsrec, iposrec,
++     &        nfloorcol
+       R_PREC  dt, eta1, eta2, gamma
+       R_PREC  dslice(idim,jdim),     dxi(idim     ),  pslice(idim,jdim),
+      &        uslice(idim,jdim),  vslice(idim,jdim),  wslice(idim,jdim),
+@@ -543,12 +544,21 @@ c
+          dls(i,j) = max(dls(i,j), tiny)
+          drs(i,j) = max(drs(i,j), tiny)
+       enddo
+-      do ic = 1,ncolor
++c     STG-04 floor-history patch: the last nfloorcol colours (the floor
++c     scalar, 0 or 1 of them) are bounded below by zero, not color_floor,
++c     so that a scalar that is exactly zero stays exactly zero.
++      do ic = 1,ncolor-nfloorcol
+          do i = i1,i2+1
+             colls(i,j,ic) = max(colls(i,j,ic), color_floor)
+             colrs(i,j,ic) = max(colrs(i,j,ic), color_floor)
+          enddo
+       enddo
++      do ic = ncolor-nfloorcol+1,ncolor
++         do i = i1,i2+1
++            colls(i,j,ic) = max(colls(i,j,ic), 0._RKIND)
++            colrs(i,j,ic) = max(colrs(i,j,ic), 0._RKIND)
++         enddo
++      enddo
+ c
+ c     If approximating pressure free conditions, then the density should be
+ c       reset to the pre-corrected state.
 diff --git a/src/enzo/sources.cmake b/src/enzo/sources.cmake
 index 8e0ce1e..e65661e 100644
 --- a/src/enzo/sources.cmake

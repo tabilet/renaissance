@@ -115,3 +115,38 @@ class VelocityModes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GasState(unittest.TestCase):
+    """Dots b3ca2cb item 6: Enzo's input conventions for T, x_e and x_H2."""
+
+    def setUp(self):
+        from experiments.stg04_3d.inputs import gas_state
+        self.g = gas_state
+        self.om, self.ob, self.h = 0.31347, 0.04931, 0.674
+
+    def test_round_trip(self):
+        for T, xe, xh2 in ((350.0, 2.5e-4, 3e-7), (550.0, 1e-3, 1e-6), (100.0, 0.0, 0.0)):
+            s = self.g.enzo_settings(T, xe, xh2, self.om, self.ob, self.h)
+            r = self.g.recovered(s, self.om, self.ob, self.h)
+            self.assertAlmostEqual(r["T"] / T, 1.0, places=8)
+            self.assertAlmostEqual(r["x_e"], xe, delta=1e-12 + 1e-8 * xe)
+            self.assertAlmostEqual(r["x_h2"], xh2, delta=1e-15 + 1e-8 * xh2)
+
+    def test_default_mu_would_double_the_temperature(self):
+        # neutral atomic gas with X = 0.755: mu = 1.2252, so Enzo's 0.6 recovers 2.04 x T_in
+        self.assertAlmostEqual(self.g.mu(0.0, 0.0), 1.0 / (0.755 + 0.245 / 4), places=10)
+        self.assertAlmostEqual(self.g.mu(0.0, 0.0) / 0.6, 2.042, places=3)
+        s = self.g.enzo_settings(400.0, 0.0, 0.0, self.om, self.ob, self.h)
+        self.assertAlmostEqual(float(s["CosmologySimulationInitialTemperature"]), 400 * 0.6 / self.g.mu(0, 0), places=5)
+
+    def test_h2_coefficient_is_scaled(self):
+        s = self.g.enzo_settings(400.0, 1e-4, 1e-6, self.om, self.ob, self.h)
+        f = float(s["CosmologySimulationInitialFractionH2I"])
+        self.assertAlmostEqual(f * 301 ** 5.1 * self.om ** 1.5 / (self.ob * self.h) / 1e-6, 1.0, places=8)
+        self.assertLess(f, 1e-17)
+
+    def test_refuses_unphysical_inputs(self):
+        for args in ((0.0, 1e-4, 1e-6), (400.0, -1e-4, 1e-6), (400.0, 1e-4, 0.6), (float("nan"), 0, 0)):
+            with self.assertRaises(ValueError):
+                self.g.enzo_settings(*args, self.om, self.ob, self.h)

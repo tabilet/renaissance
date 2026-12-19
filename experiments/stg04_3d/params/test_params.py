@@ -131,7 +131,7 @@ class SourceNames(unittest.TestCase):
                    "LeftFaceBoundaryCondition", "RightFaceBoundaryCondition", "TopGridGravityBoundary",
                    "RefineByJeansLengthSafetyFactor", "JeansRefinementColdTemperature",
                    "UseMinimumPressureSupport", "MinimumPressureSupportParameter", "WritePotential",
-                   "TracerParticleOn", "TracerParticleCreation", "TracerParticleCreationSpacing",
+                   "TracerParticleOn", "TracerParticleCreationSpacing",
                    "TracerParticleCreationLeftEdge", "TracerParticleCreationRightEdge", "TimingCycleSkip",
                    "FileDirectedOutput", "CosmologySimulationDensityName",
                    "CosmologySimulationVelocity1Name", "CosmologySimulationVelocity2Name",
@@ -142,8 +142,14 @@ class SourceNames(unittest.TestCase):
                    "CosmologySimulationNumberOfInitialGrids", "ParallelRootGridIO", "ParallelParticleIO",
                    "dtRestartDump", "RadiativeCooling", "HydrogenFractionByMass", "SelfGravity",
                    "GravitationalConstant", "NumberOfParticleAttributes", "StopCPUTime",
-                   "CosmologyOutputRedshift[0]")
-    PATCH = ("FloorHistory", "FloorHistoryThreshold", "FloorHistoryTracerAttribute")
+                   "CosmologyOutputRedshift[0]", "InitialCPUTime",
+                   "CosmologySimulationInitialTemperature", "CosmologySimulationInitialFractionHII",
+                   "CosmologySimulationInitialFractionH2I")
+    PATCH = ("FloorHistory", "FloorHistoryThreshold", "FloorHistoryTracerAttribute",
+             "WriteFletcher32", "WriteDatasetDigests")
+    PLACEHOLDER_KEYS = ("InitialGasState",)
+    GAS = {"CosmologySimulationInitialTemperature": "180", "CosmologySimulationInitialFractionHII": "1e-5",
+           "CosmologySimulationInitialFractionH2I": "1e-23"}
 
     @staticmethod
     def keys(text):
@@ -156,20 +162,27 @@ class SourceNames(unittest.TestCase):
                 self.assertEqual(g.enzo_file(g.segment1(cfg), cfg), f.read(), name)
 
     def test_every_key_is_one_read_from_the_source_or_the_patch(self):
-        for text in (g.enzo_file(g.segment1(g.MAIN), g.MAIN), g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN),
-                     g.enzo_file(g.segment1(g.MAIN), g.MAIN, patched=False)):
+        for text, patch_ok in ((g.enzo_file(g.segment1(g.MAIN), g.MAIN), True),
+                               (g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN), True),
+                               (g.enzo_file(g.segment1(g.MAIN), g.MAIN, build="unpatched"), False),
+                               (g.enzo_file(g.segment1(g.MAIN), g.MAIN, gas_state=self.GAS), True)):
             ks = self.keys(text)
             self.assertEqual(len(ks), len(set(ks)))
             for k in ks:
-                self.assertIn(k, self.SOURCE_READ + self.PATCH, k)
+                allowed = self.SOURCE_READ + self.PLACEHOLDER_KEYS + (self.PATCH if patch_ok else ())
+                self.assertIn(k, allowed, k)
 
     def test_driver_keys_are_comments_and_placeholders_left_are_only_the_open_ones(self):
         text = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN)
         for k in g.DRIVER_KEYS:
             self.assertNotIn(k, self.keys(text))
         self.assertIn("# Segment = 2", text)
-        self.assertEqual(sorted(set(g._PH.findall(text))), ["REMAINING_CPU_S"])
-        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN)), [])
+        self.assertEqual(sorted(set(g._PH.findall(text))), ["INITIAL_GAS_STATE", "REMAINING_CPU_S"])
+        # the initial gas state keeps the file incomplete until sourced values are converted
+        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN)), ["INITIAL_GAS_STATE"])
+        with self.assertRaises(ValueError):
+            g.render({"f": g.enzo_file(g.segment1(g.MAIN), g.MAIN)}, require_complete=True)
+        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN, gas_state=self.GAS)), [])
 
     def test_plan_values(self):
         main = dict(ln.split(" = ", 1) for ln in g.enzo_file(g.segment1(g.MAIN), g.MAIN).splitlines()
@@ -181,11 +194,41 @@ class SourceNames(unittest.TestCase):
         self.assertEqual(float(main["TracerParticleCreationSpacing"]), 1 / 256)
         t2 = g.enzo_file(g.segment1(g.VARIANTS["T2"]), g.VARIANTS["T2"])
         self.assertIn("TracerParticleCreationSpacing                = 0.0078125", t2)
-        unpatched = g.enzo_file(g.segment1(g.MAIN), g.MAIN, patched=False)
-        self.assertIn("FloorHistory                                 = 0", unpatched)
-        self.assertNotIn("FloorHistoryTracerAttribute", unpatched)
+        unpatched = g.enzo_file(g.segment1(g.MAIN), g.MAIN, build="unpatched")
+        self.assertNotIn("FloorHistory", unpatched)              # vanilla Enzo reads none
+        self.assertNotIn("Write", unpatched.replace("WritePotential", ""))
+        self.assertIn("NumberOfParticleAttributes                   = 1", unpatched)
         chunk = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN)
         self.assertEqual(chunk.count("CosmologyFinalRedshift"), 1)
         z = g.chunks(g.MAIN)[0]["ChunkStopRedshift"]
         self.assertIn(f"CosmologyOutputRedshift[0]                   = {z}", chunk)
         self.assertEqual(g.BUILD_CMAKE["ENZO_IO_PRECISION"], "64")
+
+    def test_review_corrections(self):
+        """Dots b3ca2cb items 4 and 7."""
+        main = g.enzo_file(g.segment1(g.MAIN), g.MAIN)
+        # one exponent per flagging method: DM super-Lagrangian too, none for Jeans
+        self.assertIn("MinimumMassForRefinementLevelExponent        = -0.2 -0.2 0", main)
+        self.assertEqual(g.mass_exponents("2 4 6"), "-0.2 -0.2 0")
+        # TracerParticleCreation = N would set the cycle number; the lattice comes from spacing
+        self.assertNotIn("TracerParticleCreation ", main)
+        self.assertIn("TracerParticleCreationSpacing", main)
+        # production needs a write check, Fletcher32 by default
+        self.assertIn("WriteFletcher32                              = 1", main)
+        self.assertIn("WriteDatasetDigests                          = 1",
+                      g.enzo_file(g.segment1(g.MAIN), g.MAIN, write_check="digest"))
+        with self.assertRaises(ValueError):
+            g.enzo_file(g.segment1(g.MAIN), g.MAIN, write_check=None)
+
+    def test_two_chunks_share_no_time_origin(self):
+        """Enzo keeps the dump's CPU time and adds to it (InitialCPUTime); each chunk resets it,
+        so a chunk stops at its own remaining budget and earlier chunks are not charged twice."""
+        n = len(g.chunks(g.MAIN))
+        cs = g.chunks(g.MAIN, [1800.0] * n, segment1_s=86400.0)
+        f1, f2 = (g.enzo_file(c, g.MAIN) for c in cs[:2])
+        for f, budget in ((f1, 6 * 86400), (f2, 6 * 86400 - 1800)):
+            kv = dict((ln.split(" = ")[0].strip(), ln.split(" = ")[1]) for ln in f.splitlines()
+                      if ln and not ln.startswith("#"))
+            self.assertEqual(kv["InitialCPUTime"], "0")
+            self.assertEqual(int(kv["StopCPUTime"]), budget)
+        self.assertNotIn("InitialCPUTime", g.enzo_file(g.segment1(g.MAIN), g.MAIN))

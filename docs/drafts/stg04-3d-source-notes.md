@@ -1,6 +1,6 @@
 # STG-04 3D: phase B source notes
 
-Draft 1, 2026-12-19. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
+Draft 2, 2026-12-19, revised after Dots' review b3ca2cb (revise); §7 lists the changes. Phase B of `docs/drafts/stg04-3d-implementation-prep.md` (§4): Peter's yes
 on 2026-12-19 covered downloading the pinned upstream sources for reading, with no build and no
 install. Nothing here was compiled or run, and nothing touched yixin. Each finding below is read
 from source and is to be confirmed in T1 (plan §4), which is where the plan puts the source checks.
@@ -45,7 +45,10 @@ background, no table is read (to confirm in T1).
    (no 2LPT anywhere in `src/inits`) and derives velocities from the density transfer. MUSIC v2
    calls itself version 2 beta and the pinned commit is twelve days old, so the plan's condition
    holds: it is accepted only after T1's IC checks. MUSIC v2 needs FFTW3, GSL, HDF5, OpenMP,
-   pkg-config and CMake 3.11 or newer; PANPHASIA is on by default and not needed.
+   pkg-config and CMake 3.11 or newer; PANPHASIA and CLASS are on by default and not needed, so
+   both are switched off (`ENABLE_PANPHASIA=OFF`, `ENABLE_CLASS=OFF`). It is given the full CAMB
+   table, velocity columns included. If `inits` is used instead, its velocities come from the
+   density transfer and growth rate, not from CAMB's velocity transfer, and that limit is stated.
 
 ## 3. Answers to T1's source questions, as far as reading goes
 
@@ -60,8 +63,9 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
    **4 finest cells** (the comoving factor 1/a is to check in T1). The floor changes only the
    pressure array that the PPM sweeps use; it never writes the energy fields. That array is
    computed once per grid step at the start of `grid::SolvePPM_DE` (`Grid_SolvePPM_DE.C:61`) and
-   used for all three directional sweeps. **Finding:** with `MultiSpecies > 1` (Grackle sets
-   `MultiSpecies = primordial_chemistry`, `GrackleReadParameters.C:68`), `ComputePressure` then
+   used for all three directional sweeps. **Finding:** with `MultiSpecies > 1` (after its
+   defaults, Enzo maps its own `MultiSpecies` to Grackle's `primordial_chemistry`,
+   `GrackleReadParameters.C:165–193`), `ComputePressure` then
    scales every pressure, floored ones included, by the H₂ gamma correction (`Grid_ComputePressure.C:246–302`),
    so in H₂-rich gas the pressure used can fall below C (γ − 1) ρ². The patch therefore detects
    "the floor acted" by comparing the floored and unfloored pressures after all corrections, not
@@ -73,8 +77,8 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
    **Finding:** `CosmologySimulationInitialize.C:401–405` forces `Mu = 0.6` for cosmology runs, so the
    Jeans criterion uses μ = 0.6, not the ≈1.22 of neutral primordial gas; λ_J is then about 1.43
    times longer than with the gas's own μ, and refinement is correspondingly later. This is
-   Enzo's standard behaviour; whether the plan's "Jeans length (4 cells)" needs a remark is a
-   question for Dots, not a change made here.
+   Enzo's standard behaviour. Dots confirmed it and asked for a plan note; Peter chose on
+   2026-12-19 to keep factor 4. The note's proposed wording is in §8, for Peter's approval.
 3. **Grackle's hydrogen mass fraction.** Grackle 3.4.0 defaults to X = 0.76 when
    `primordial_chemistry ≥ 1` (`src/clib/initialize_chemistry_data.c:246–298`), and Enzo passes its
    own `HydrogenFractionByMass`, default 0.76 (`SetDefaultGlobalValues.C:516`), to Grackle
@@ -82,12 +86,12 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
    `HydrogenFractionByMass = 0.755` in the parameter files matches the plan; Grackle accepts any
    value at most 1 in this mode. This fills a value the plan already fixes (§1's x_H₂ conversion is
    "checked in T1 against Y_He = 0.245"), so I put it in the templates.
-4. **Tracers.** `TracerParticleOn = 1` turns them on; `TracerParticleCreation = 1` with
-   `TracerParticleCreationSpacing` (code units) and `TracerParticleCreationLeftEdge` /
-   `RightEdge` creates a lattice at cell centres, LeftEdge + Spacing (i + ½)
+4. **Tracers.** `TracerParticleOn = 1` turns them on; `TracerParticleCreationSpacing` (code
+   units) with `TracerParticleCreationLeftEdge` / `RightEdge` creates a lattice at cell centres, LeftEdge + Spacing (i + ½)
    (`Grid_TracerParticleCreateParticles.C:158–181`), once, at initialization; with
    `ParallelRootGridIO` on, creation happens in `CosmologySimulationInitialize.C` after the DM
-   particles are read. Tracers are particles of type 3 whose velocity is set to the interpolated
+   particles are read. A line `TracerParticleCreation = N` must not be written: it sets the
+   initial cycle number to N (`TracerParticleCreation.C:72`). Tracers are particles of type 3 whose velocity is set to the interpolated
    gas velocity before each position update (`UpdateParticlePositions.C:42`,
    `Grid_TracerParticleSetVelocity.C`), and they carry the usual particle IDs and attributes. A
    256³ lattice in a unit box is Spacing = 1/256; T2's 128³ is 1/128.
@@ -100,8 +104,10 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
    (`InitializeNew.C:315`, `Group_ReadAllData.C:177`); a value set in the parameter file is kept.
    New tracers get `FLOAT_UNDEFINED` (−99999) in every attribute
    (`Grid_TracerParticleCreateParticles.C:210`); DM particles from the cosmology initializer get
-   the same (`Grid_CosmologySimulationInitializeGrid.C:2697`). Attributes are written as
-   `particle_attribute_N` (`New_Grid_WriteGrid.C`) and travel with particles between grids and ranks.
+   the same (`Grid_CosmologySimulationInitializeGrid.C:2697`). Attribute 0 is written as
+   `creation_time` (`New_Grid_WriteGrid.C:100–107, 827–830`) and read back by that name
+   (`Grid_Group_ReadGrid.C:89–96, 857–890`); attributes travel with particles between grids and
+   ranks. The reader takes a tracer as flagged when its type is 3 and `creation_time` ≥ 0.5.
 7. **Restart, and loading in full then stopping before the first step.** `EvolveHierarchy.C:176–177`
    sets Stop before the loop when `CycleNumber >= StopCycle` or `Time >= StopTime`; the loop is then
    skipped and a final dump is written (`EvolveHierarchy.C:764–773`) when `dtDataDump` or
@@ -144,7 +150,7 @@ File paths are under `src/enzo/` of the Enzo commit unless noted.
 
 `experiments/stg04_3d/enzo-patch/stg04-floor-history.diff`, against `7409c9a`, applies cleanly
 (`git apply --check` on a clean export of the commit). It was not compiled. The README beside it
-lists each change. In short:
+lists each change. In short (draft 1's patch; §7 gives the revisions after Dots' review):
 
 - **(a) Floor scalar.** A new field type `FloorColour = 104` (`FieldUndefined` moves to 105),
   label `Floor_Colour`, added to every grid by `FloorHistoryInitialize` for a new run of any
@@ -176,9 +182,69 @@ Points for review:
 
 ## 6. Still open, for T1 or for a decision
 
-- Whether μ = 0.6 in the Jeans criterion needs a remark in the plan (§3 item 2): Dots.
+(Draft 1's list, updated: the μ question is answered, and §7 settles the write check for
+production.)
+
+- The plan note on μ = 0.6 (§8): its wording waits for Peter's approval.
 - `ENZO_IO_PRECISION=64` (§3 item 10): part of the install request.
-- Fletcher32 or the buffer digest: T1.
+- Fletcher32 or the buffer digest: T1 chooses; production files require one, Fletcher32 by
+  default.
 - The initial x_H₂ source (prep plan §5 item 4) is not settled by reading these sources.
 - The digest mechanism's sidecar is written by whichever rank writes the file; T1 checks that
   every dataset of a dump appears exactly once.
+
+## 7. Revision after Dots' review b3ca2cb
+
+1. **Floor mass across coarse–fine faces (blocking).** The floor scalar now gets its own
+   fine-minus-coarse flux correction, like density, in both `FluxCorrection` modes
+   (`Grid_CorrectForRefinedFluxes.C`): it is added to the directly corrected list after density
+   and the energies, so the boundary-flux propagation and the undo after a negative density
+   apply to it as to the gas, and it cannot trigger that undo. It is never divided by density.
+   A negative result is set to 0, not `min_color`.
+2. **Missed exposures (blocking).** Tracers are now checked three times: at the start of
+   `SolveHydroEquations` on every grid (φ ≥ φ_c before transport), at fresh marking in
+   `SolvePPM_DE` (unchanged), and after the update (unchanged); and once more in
+   `Group_WriteGrid` before particles are written, at their output positions after motion and
+   mesh synchronization. Every decision uses the tracer's active owning cell.
+3. **Exact zero.** The floor scalar is now always the last colour, and `inteuler.F` and
+   `euler.F` take a new argument, `nfloorcol`, that exempts it from the tiny colour minimum
+   (bounded below by 0 instead). The flux correction does the same (item 1). A scalar that is
+   exactly zero stays exactly zero; no tolerance is introduced.
+4. **Generated parameters.** `MinimumMassForRefinementLevelExponent = -0.2 -0.2 0` for methods
+   2 4 6; no `TracerParticleCreation` line; both builds carry `NumberOfParticleAttributes = 1`,
+   and only the patched build carries the patch's keys. The reader
+   (`readers/hdf5.enzo_tracer_flags`, `flagged_ids`) takes type 3 and `creation_time` ≥ 0.5 and
+   compares exact flagged ID sets, with a test across a regridding restart.
+5. **μ note.** Proposed wording in §8.
+6. **Initial gas state.** `inputs/gas_state.py` converts sourced T, x_e and x_H₂ into Enzo's
+   inputs (T scaled by 0.6/μ for Enzo's `DEFAULT_MU`; the HII and H₂ coefficients unscaled
+   from Enzo's formulas) and applies Enzo's formulas forward to check the round trip. The
+   parameter files carry `@INITIAL_GAS_STATE@` until sourced values are given, so generation
+   stays incomplete; T1 reads all three fields back before evolution.
+7. **Integration.** Each chunk's file sets `InitialCPUTime = 0` beside its remaining budget,
+   because Enzo adds the dump's stored CPU time to the clock that `StopCPUTime` limits; a test
+   covers two chunks. Patched production files require one write check, `WriteFletcher32 = 1`
+   by default. The digest option now starts a fresh sidecar each time a file is created and
+   fails on a failed write or close.
+
+T1 tests that Dots asked for, to go on the T1 run sheet: a mixed pulse across a coarse–fine face
+with the floor off (leaf sum of ρφΔV, 0 ≤ φ ≤ 1, flagged IDs) through refinement,
+derefinement and 1 and 8 ranks; ghost marking against the active owner, including fine ghosts
+filled from a coarser level; a tracer starting in mixed gas above φ_c that dilutes, and one that
+enters affected gas after the step's check, both with a rank crossing and a restart; the
+unchanged-hydro control with one attribute in both builds; and the two-chunk budget.
+
+## 8. Proposed plan note on μ, for Peter's approval
+
+Peter chose to keep `RefineByJeansLengthSafetyFactor = 4` (2026-12-19). Dots' suggested
+wording for a note in plan §1, not yet in the plan:
+
+> Factor 4 refers to Enzo's Jeans length. For neutral atomic gas with X = 0.755, μ ≈ 1.225. At
+> equal T, gas density and γ, Enzo's length is 1.43 times the neutral value. At the trigger
+> boundary the neutral length spans about 2.80 cells. Mass criteria can refine sooner. T1 will
+> check the actual resolution against local composition.
+
+Dots also asked that the plan's 940 and 380 cm⁻³ estimates state their density and
+sound-speed conventions, and that level 8's K = 16 be described as a separate nominal support
+scale, subject to the H₂ pressure correction. Four neutral cells at the trigger boundary would
+need a factor of about 5.72 and a new cost check; that is not proposed.
