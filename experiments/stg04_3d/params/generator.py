@@ -159,7 +159,8 @@ def t2b_plan(t2_saves, first_e1_t, t2_e1_by_z16):
     """T2b (plan section 4): None when T2 has no E1 event by z = 16 (T2b not run, miss rate
     "not measured"). Otherwise the conditional restart from T2's last kept or transition dump
     before its first sampled E1 event, and dumps every 0.275 Myr on a grid that contains T2's
-    1.1 Myr points, to about 10 Myr past the event, under an 8-hour wall cap."""
+    1.1 Myr points, to about 10 Myr past the event, under an 8-hour wall cap from launch to a
+    verified finish."""
     if not t2_e1_by_z16:
         return None
     starts = [s for s in t2_saves if s.kind in ("transition", "kept") and s.t_myr < first_e1_t]
@@ -177,7 +178,10 @@ def t2b_plan(t2_saves, first_e1_t, t2_e1_by_z16):
             times.append(t)
         k += 1
     # the 0.275 Myr grid is t0 + k x 0.275, so it holds every 1.1 Myr point (k divisible by 4)
-    return {"restart_from": start, "times": times, "StopCPUTime": T2B_WALL_S}
+    # the 8-hour cap is the wall limit from launch to a verified finish, so StopCPUTime is set
+    # below it by driver/enzo_output.stop_budget(..., limit_s=WallCapS), and the CPU-time dumps
+    # its stop can write are reserved as a one-stop gates.StopPlan (run-sheet review item 4)
+    return {"restart_from": start, "times": times, "WallCapS": T2B_WALL_S}
 
 
 def ic_settings(cfg):
@@ -369,11 +373,14 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
             # them (Dots 5521021, 2acd7d6): segment 1 stops on StopCPUTime instead, which
             # always writes a CPU-time dump on its stopping cycle, and the driver restarts it.
             # The driver fills the stop from a phase-by-phase budget to a verified checkpoint
-            # within 24 hours of launch (driver/enzo_output.stop_budget, Dots' fifth review);
-            # a smaller fixed cap (T3's two hours) is kept as it is.
+            # within the wall cap of launch (driver/enzo_output.stop_budget, Dots' fifth review):
+            # 24 hours, or a smaller fixed cap such as T3's two hours, which is then the budget's
+            # limit and not StopCPUTime itself (run-sheet review item 4). The cap is written as
+            # a comment for the driver.
             cap = params.get("StopCPUTime")
+            notes["WallCapS"] = cap if cap is not None else str(int(float(v) * 3600))
             out["InitialCPUTime"] = "0"
-            out["StopCPUTime"] = cap if cap is not None else "@SEGMENT1_STOP_S@"
+            out["StopCPUTime"] = "@SEGMENT1_STOP_S@"
             continue
         if k == "StopCPUTime" and "RestartDumpEveryWallHours" in params:
             continue

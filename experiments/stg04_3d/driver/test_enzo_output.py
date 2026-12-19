@@ -99,6 +99,16 @@ class StopDumps(unittest.TestCase):
         self.assertIn(f"StopCPUTime                                  = {b.stop_s}\n", filled)
         with self.assertRaises(ValueError):
             eo.fill_segment1_stop(filled, self.PH)
+        # T3: the two-hour cap is the budget's limit, so StopCPUTime is well under 7200
+        t3 = g.enzo_file(g.segment1(g.VARIANTS["T3"]), g.VARIANTS["T3"])
+        quick = eo.Phases(120.0, 30.0, 10.0, 60.0, 90.0, "bound")
+        _, b3 = eo.fill_segment1_stop(t3, quick)
+        self.assertEqual(b3.stop_s, eo.stop_budget(quick, 1, 7200.0).stop_s)
+        self.assertLess(b3.stop_s, 7200 - 120)
+        self.assertLessEqual(b3.worst_wall_s, 7200.0)
+        # an outer budget shorter than the cap shortens the interval
+        _, bo = eo.fill_segment1_stop(text, self.PH, limit_s=50000.0)
+        self.assertEqual(bo.stop_s, eo.stop_budget(self.PH, 1, 50000.0).stop_s)
 
     def test_stop_reserve_uses_frozen_sizes_and_fails_closed(self):
         # redshift dumps counted from the chunk's own targets over the near-limit window

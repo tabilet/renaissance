@@ -1,5 +1,6 @@
 # RandomSeed = 20261218
 # Segment = 1
+# WallCapS = 86400
 ProblemType                                  = 30
 ComovingCoordinates                          = 1
 TopGridRank                                  = 3

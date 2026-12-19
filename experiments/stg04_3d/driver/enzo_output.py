@@ -173,13 +173,25 @@ def checkpoint_in_time(launch_to_verified_s, limit_s=DAY_S):
 STOP_PLACEHOLDER = "@SEGMENT1_STOP_S@"
 
 
-def fill_segment1_stop(enzo_text, phases, redshift_per_cycle_max=1, limit_s=DAY_S):
+def wall_cap_s(enzo_text):
+    """The wall cap the generator wrote as a comment (24 h, or T3's two hours)."""
+    caps = [line.split("=", 1)[1].strip() for line in enzo_text.splitlines()
+            if line.startswith("# WallCapS =")]
+    if len(caps) != 1:
+        raise ValueError("expected exactly one wall cap")
+    return float(caps[0])
+
+
+def fill_segment1_stop(enzo_text, phases, redshift_per_cycle_max=1, limit_s=None):
     """Fill the generator's segment-1 stop placeholder from stop_budget (T0's phase times for the
-    first chunk, then the run's largest). Refuses a file with no placeholder or more than one, so
-    a fixed cap is never overwritten. Returns (text, Budget) so the run record keeps the basis."""
+    first chunk, then the run's largest), with the file's wall cap as the limit, or the chunk's
+    interval when the run's outer budget leaves less. Refuses a file with no placeholder or more
+    than one. Returns (text, Budget) so the run record keeps the basis."""
     if enzo_text.count(STOP_PLACEHOLDER) != 1:
         raise ValueError("expected exactly one segment-1 stop placeholder")
-    b = stop_budget(phases, redshift_per_cycle_max, limit_s)
+    cap = wall_cap_s(enzo_text)
+    limit = cap if limit_s is None else min(cap, limit_s)     # the outer budget can only shorten
+    b = stop_budget(phases, redshift_per_cycle_max, limit)
     return enzo_text.replace(STOP_PLACEHOLDER, str(b.stop_s)), b
 
 

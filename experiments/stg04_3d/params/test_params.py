@@ -96,7 +96,8 @@ class Variants(unittest.TestCase):
         t2 = [s.t_myr for s in sv if s.kind == "transient" and plan["times"][0] <= s.t_myr <= plan["times"][-1]]
         self.assertTrue(all(any(abs(t - x) < 1e-9 for x in plan["times"]) for t in t2))   # nested
         self.assertGreaterEqual(plan["times"][-1], e1 + 10.0 - g.T2B_DT_MYR)
-        self.assertEqual(plan["StopCPUTime"], 8 * 3600)
+        self.assertEqual(plan["WallCapS"], 8 * 3600)
+        self.assertNotIn("StopCPUTime", plan)            # set below the cap by stop_budget
 
     def test_t1_variants_and_ic_settings(self):
         for prob in g.T1_PROBLEMS:
@@ -197,7 +198,9 @@ class SourceNames(unittest.TestCase):
         self.assertEqual(main["CycleSkipDataDump"], "1000000000")
         t3 = g.enzo_file(g.segment1(g.VARIANTS["T3"]), g.VARIANTS["T3"])
         self.assertEqual(t3.count("StopCPUTime"), 1)
-        self.assertIn("StopCPUTime                                  = 7200", t3)
+        self.assertIn("StopCPUTime                                  = @SEGMENT1_STOP_S@", t3)
+        self.assertIn("# WallCapS = 7200\n", t3)              # the stop budget's limit
+        self.assertIn("# WallCapS = 86400\n", g.enzo_file(g.segment1(g.MAIN), g.MAIN))
         self.assertEqual(float(main["TracerParticleCreationSpacing"]), 1 / 256)
         t2 = g.enzo_file(g.segment1(g.VARIANTS["T2"]), g.VARIANTS["T2"])
         self.assertIn("TracerParticleCreationSpacing                = 0.0078125", t2)

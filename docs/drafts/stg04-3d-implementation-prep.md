@@ -561,6 +561,14 @@ write. `driver/segment1.Segment1Runner` runs segment 1 as StopCPUTime chunks, ca
 driver's `segment1_gate` before every invocation and retry. Repository work only; nothing was
 built, installed or run. This note changes nothing above.
 
+**After Dots' review of the run sheets (c1bbee2, revise; 2026-12-19).** The segment-1 runner now
+takes the verified dump at z = 30 as the transition dump whatever Enzo calls it, keeps dumps that
+fail their check twice and a crashed chunk's partial files as evidence, and charges every attempt
+once to the run's elapsed-time ledger, shortening each chunk's interval to the time left. T3's
+two hours and T2b's eight hours are limits for the stop budget rather than StopCPUTime itself,
+T2b's stop dumps are reserved, and the sheets name T1's selected binary. Repository work only.
+This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

@@ -70,7 +70,8 @@ class Config:
     ram_gb: float = 64.0
     verify_hours: float = 0.1
     pause_hours: float = 0.05         # each pause before its retry
-    segment1_hours: float = 0.0       # elapsed in segment 1 before the transition dump
+    segment1_hours: float = 0.0       # elapsed in segment 1 before the transition dump; 0 when
+                                      # the segment-1 runner charges each attempt itself
     max_days: float = MAX_DAYS
     tolerances: dict = None
     check_times: tuple = ()           # T2: transient dumps kept native for the reference check

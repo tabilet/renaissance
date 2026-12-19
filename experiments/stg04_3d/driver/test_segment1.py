@@ -16,15 +16,28 @@ class Volume:
 
 class Fake:
     def __init__(self, vol, chunks=3, need=25.0, cpu_per_chunk=2, crash_at=(), bad=(),
-                 undeletable=(), hours=(20.0,)):
+                 undeletable=(), hours=(20.0,), cap_h=1000.0, end_as="final", end_bad=False):
         self.vol, self.chunks, self.need = vol, chunks, need
         self.cpu, self.crash_at, self.bad, self.undeletable = cpu_per_chunk, set(crash_at), set(bad), set(undeletable)
         self.calls, self.gates, self.t, self.hours = [], 0, 0.0, hours
-        self.done = 0
+        self.done, self.cap_s, self.spent, self.intervals = 0, cap_h * 3600, 0.0, []
+        self.end_as, self.end_bad = end_as, end_bad
 
-    def invoke(self, resume):
+    def charge(self, s):
+        self.spent += s
+        if self.spent > self.cap_s:
+            raise chain.StopRun("7 days elapsed")
+
+    def remaining(self):
+        return self.cap_s - self.spent
+
+    def scan(self):
+        return set(self.vol.files)
+
+    def invoke(self, resume, interval):
         k = len(self.calls)
         self.calls.append(resume)
+        self.intervals.append(interval)
         self.t += 3600 * self.hours[min(k, len(self.hours) - 1)]
         if k in self.crash_at:
             self.vol.files.add(f"partial{k}")
@@ -36,9 +49,16 @@ class Fake:
             self.vol.files.add(n)
             out.append((10 * k + c, "cpu", n))
         end = self.done == self.chunks
-        if end:
+        if end and self.end_as == "final":
             self.vol.files.add("transition")
             out.append((10 * k + self.cpu, "final", "transition"))
+            return s1.ChunkOutput(out, end, "transition")
+        if end:
+            # the CPU-time rule wrote on the StopTime cycle, so the final writer skipped: the
+            # last CPU-time dump is the one at z = 30
+            if self.end_bad:
+                self.bad.add(out[-1][2])
+            return s1.ChunkOutput(out, end, out[-1][2])
         return s1.ChunkOutput(out, end)
 
     def verify(self, n):
@@ -60,7 +80,7 @@ class Fake:
 
     def runner(self):
         return s1.Segment1Runner(self.invoke, self.verify, self.delete, self.gate, self.pause,
-                                 lambda: self.t)
+                                 lambda: self.t, self.charge, self.remaining, self.scan)
 
 
 class Segment1(unittest.TestCase):
@@ -78,8 +98,8 @@ class Segment1(unittest.TestCase):
         r = f.runner()
         real = f.invoke
 
-        def invoke(resume):
-            out = real(resume)
+        def invoke(resume, interval):
+            out = real(resume, interval)
             f.vol.others += 70.0          # another process after the first chunk
             return out
         r.invoke = invoke
@@ -104,6 +124,7 @@ class Segment1(unittest.TestCase):
         with self.assertRaises(chain.Failure):
             r.write()
         self.assertEqual(r.resume, "DD0_1")
+        self.assertEqual(r.evidence, ["partial1"])     # the crashed chunk's partial file kept
         f.vol.others += 70.0               # the partial file and others now hold the space
         with self.assertRaises(chain.StopRun):
             r.write()                      # the driver's retry: gated, nothing invoked
@@ -111,22 +132,78 @@ class Segment1(unittest.TestCase):
         f.vol.others -= 70.0
         self.assertEqual(r.write(), "transition")
         self.assertEqual(f.calls[2], "DD0_1")
+        self.assertIn("partial1", f.vol.files)          # never released by the later success
 
-    def test_unverified_newest_is_not_resumed_from(self):
+    def test_failed_newest_is_evidence_and_the_continuation_resumes_before_it(self):
         f = Fake(Volume(100.0), bad={"DD1_1"})
         r = f.runner()
-        r.write()
-        self.assertEqual(f.calls[2], "DD1_0")
-        f2 = Fake(Volume(100.0), bad={"DD0_0", "DD0_1"})
         with self.assertRaises(chain.Failure):
-            f2.runner().write()
+            r.write()                                   # failed twice: a failure, kept
+        self.assertEqual((r.resume, r.evidence), ("DD1_0", ["DD1_1"]))
+        self.assertEqual(r.write(), "transition")       # the driver's retry continues
+        self.assertEqual(f.calls[2], "DD1_0")
+        self.assertIn("DD1_1", f.vol.files)             # the failed dump is still on the volume
+        self.assertEqual(f.vol.files, {"DD1_1", "transition"})
+        f2 = Fake(Volume(100.0), bad={"DD0_0", "DD0_1"})
+        r2 = f2.runner()
+        with self.assertRaises(chain.Failure):
+            r2.write()
+        self.assertEqual(sorted(r2.evidence), ["DD0_0", "DD0_1"])
+
+    def test_a_dump_that_verifies_on_its_retry_counts(self):
+        f = Fake(Volume(100.0))
+        seen = {}
+
+        def verify(n):
+            seen[n] = seen.get(n, 0) + 1
+            return n != "DD0_1" or seen[n] > 1
+        f.verify = verify
+        self.assertEqual(f.runner().write(), "transition")
+        self.assertEqual(seen["DD0_1"], 2)
+
+    def test_cpu_dump_at_the_physical_endpoint_is_the_transition(self):
+        f = Fake(Volume(100.0), end_as="cpu")
+        r = f.runner()
+        self.assertEqual(r.write(), "DD2_1")
+        self.assertEqual(r.lineage, ["DD0_1", "DD1_1", "DD2_1"])
+        self.assertEqual(f.vol.files, {"DD2_1"})
+
+    def test_an_earlier_checkpoint_is_never_the_end(self):
+        # segment 1 reports its end, but the dump at z = 30 fails: the earlier verified
+        # DD2_0 is the resume point, not the transition
+        f = Fake(Volume(100.0), end_as="cpu", end_bad=True)
+        r = f.runner()
+        with self.assertRaises(chain.Failure):
+            r.write()
+        self.assertIsNone(r.final)
+        self.assertEqual((r.resume, r.evidence), ("DD2_0", ["DD2_1"]))
+
+    def test_every_attempt_is_charged_to_the_outer_budget(self):
+        # three chunks of 20 h each fit the 24 h interval but not a 50 h cap: the third is
+        # given the 10 h left, overruns it, and the ledger stops the run
+        f = Fake(Volume(100.0), chunks=4, cap_h=50.0)
+        r = f.runner()
+        with self.assertRaises(chain.StopRun) as e:
+            r.write()
+        self.assertEqual(str(e.exception), "7 days elapsed")
+        self.assertEqual(f.intervals, [86400.0, 86400.0, 36000.0])
+        self.assertEqual(r.charged_s, 60 * 3600.0)
+        # a failed attempt is charged once too, and no time left means no invocation
+        g = Fake(Volume(100.0), crash_at={0}, cap_h=20.0)
+        rg = g.runner()
+        with self.assertRaises(chain.Failure):
+            rg.write()
+        self.assertEqual(g.spent, 20 * 3600.0)
+        with self.assertRaises(chain.StopRun):
+            rg.write()
+        self.assertEqual(len(g.calls), 1)
 
     def test_late_checkpoint_pauses(self):
         f = Fake(Volume(100.0), hours=(20.0, 25.0))
         r = f.runner()
         with self.assertRaises(chain.StopRun) as e:
             r.write()
-        self.assertIn("over the 24 h limit", str(e.exception))
+        self.assertIn("over the 24.00 h interval", str(e.exception))
         self.assertEqual(len(f.calls), 2)
 
     def test_driven_by_the_driver_with_its_own_gate(self):
@@ -148,15 +225,17 @@ class Segment1(unittest.TestCase):
             holder = {}
             real_write = enzo.write
 
-            def invoke(resume):
-                return s1.ChunkOutput([(0, "final", "t0")], True)
+            def invoke(resume, interval):
+                return s1.ChunkOutput([(0, "final", "t0")], True, "t0")
 
             def gate():
                 seen["gates"] += 1
                 holder["d"].segment1_gate()
 
             runner = s1.Segment1Runner(invoke, lambda n: True, lambda n: True, gate,
-                                       lambda why: holder["d"].pause_for_peter(why), lambda: 0.0)
+                                       lambda why: holder["d"].pause_for_peter(why), lambda: 0.0,
+                                       lambda s: holder["d"]._elapse(s / 3600),
+                                       lambda: holder["d"]._budget_h() * 3600)
 
             def write(save, finish=True):
                 runner.write(save)
