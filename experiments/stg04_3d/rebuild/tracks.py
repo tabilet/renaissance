@@ -77,18 +77,44 @@ class Tracks:
             out[j] = key
         return out
 
-    def forward(self, j, key):
+    def forward(self, j, key, mass_floor=None):
         """({dump index: descendant key}, end): end is None if followed to the last dump, or
-        (index, reason) where the record ends ("lost link")."""
+        (index, reason) where complete follow-up stops (plan 6.5, S-R5; Dots, b31a858 item 3):
+        "missed dump" at a dump without records, "lost link" when no descendant receives a
+        strict majority (more than half) of the host's particles, "failed centre" when the
+        descendant has no R_200, "below mass floor" when it falls under the floor."""
         out = {j: key}
         while j in self.next_of:
-            d, _ = self.desc[j].get(key, (None, 0.0))
-            if d is None:
-                return out, (self.next_of[j], "lost link")
-            j = self.next_of[j]
+            nj = self.next_of[j]
+            if nj != j + 1:
+                return out, (j + 1, "missed dump")
+            d, share = self.desc[j].get(key, (None, 0.0))
+            if d is None or share <= 0.5:
+                return out, (nj, "lost link")
+            h = hosts(self.run[nj])[d]
+            if not np.isfinite(h.get("R200", np.nan)):
+                return out, (nj, "failed centre")
+            if mass_floor is not None and (h.get("M200") or 0.0) < mass_floor:
+                return out, (nj, "below mass floor")
+            j = nj
             key = d
             out[j] = key
         return out, None
+
+    def ancestors(self, j, key):
+        """Every (dump index, host key) in the host's ancestry, all progenitors with any share,
+        back to first detection: shares are kept for ancestry even where follow-up stops."""
+        seen, todo = set(), [(j, key)]
+        while todo:
+            jj, kk = todo.pop()
+            if (jj, kk) in seen:
+                continue
+            seen.add((jj, kk))
+            if jj in self.prev_of:
+                a = self.prev_of[jj]
+                for p in self.prog[jj].get(kk, {}):
+                    todo.append((a, p))
+        return seen
 
     def mergers(self, j):
         """At dump j: {now_key: [prev keys whose descendant it is]} with two or more."""

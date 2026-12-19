@@ -58,18 +58,32 @@ def _canon(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=True)
 
 
+R5_MISSING = "disabled: R5 unavailable for some unit, so HFB cannot be ranked"
+
+
+def _features_sha(u):
+    return hashlib.sha256(np.ascontiguousarray(np.hstack([u.H, u.F, u.B])).tobytes()).hexdigest()
+
+
 def seal(universe_, models, K, decision_z, arms=("H", "HF", "HFB")):
-    """Lock each arm's top K before any outcome is read. Refuses a universe with outcomes."""
+    """Lock each arm's top K before any outcome is read. Refuses a universe with outcomes.
+    HFB is disabled, not ranked, when any unit lacks R5 or the offset: NaNs would otherwise be
+    ranked by row order (Dots, b31a858 item 3)."""
     if np.any(universe_.outcome != p1.UNKNOWN):
         raise ValueError("a universe with outcomes cannot be sealed")
-    tops = {}
+    tops, disabled = {}, {}
     for arm in arms:
+        if arm == "HFB" and not np.all(np.isfinite(universe_.B)):
+            disabled[arm] = R5_MISSING
+            continue
+        if not np.all(np.isfinite(universe_.features(arm))):
+            disabled[arm] = "disabled: a nonfinite feature"
+            continue
         idx = p1.top_k(universe_, models[arm], arm, K)
         tops[arm] = [universe_.ids[i].item() if hasattr(universe_.ids[i], "item") else universe_.ids[i] for i in idx]
     body = {"decision_z": decision_z, "K": K, "units": [int(x) for x in universe_.ids],
-            "features_sha256": hashlib.sha256(np.ascontiguousarray(
-                np.hstack([universe_.H, universe_.F, universe_.B])).tobytes()).hexdigest(),
-            "top_k": {a: [int(x) for x in v] for a, v in tops.items()}}
+            "features_sha256": _features_sha(universe_),
+            "top_k": {a: [int(x) for x in v] for a, v in tops.items()}, "disabled": disabled}
     return {"body": body, "sha256": hashlib.sha256(_canon(body).encode()).hexdigest()}
 
 
@@ -77,11 +91,17 @@ def verify(record):
     return hashlib.sha256(_canon(record["body"]).encode()).hexdigest() == record["sha256"]
 
 
-def open_outcomes(record, run, horizon_z):
-    """The outcomes of the sealed units, read only after the seal verifies."""
+def open_outcomes(record, run, horizon_z, family_of=None, mass_floor=None):
+    """The outcomes of the sealed units, read only after the seal verifies and the prefix
+    features and roster, recomputed from the run, match the sealed ones."""
     if not verify(record):
         raise ValueError("the sealed record does not verify")
-    out, lost, _ = rb.outcomes(run, T.Tracks(run), record["body"]["decision_z"], horizon_z)
+    u, _ = universe(run, record["body"]["decision_z"], family_of)
+    if [int(x) for x in u.ids] != record["body"]["units"]:
+        raise ValueError("the recomputed roster differs from the sealed one")
+    if _features_sha(u) != record["body"]["features_sha256"]:
+        raise ValueError("the recomputed prefix features differ from the sealed ones")
+    out, lost, _ = rb.outcomes(run, T.Tracks(run), record["body"]["decision_z"], horizon_z, mass_floor)
     units = record["body"]["units"]
     missing = [u for u in units if u not in out]
     if missing:

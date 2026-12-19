@@ -148,19 +148,26 @@ def aperture_full(g, c, z, ra, prev_c=None, dt=None, phi_c=0.5, finest=8):
 
 
 def m13_check(q, ra):
-    """M13's uniform-sphere energies against the measured ones (count design 2.3), in the bulk
-    frame with the Hubble flow, the frame of the fitted proper slope."""
+    """M13's uniform-sphere energies against the measured ones (count design e0f3414 2.3), in the
+    bulk frame with the Hubble flow. Primary kinetic residual: K - (bulk + spin + K_res), with
+    (3/2) M sigma^2 = K_res; thermal at the mass-weighted T (peak T a sensitivity); the closing
+    sigma^2 kept apart as a sensitivity."""
     M = q["mass"]
     K = q["K_proper_frame"]
     Jv = np.asarray(q["J"], float)
     bulk = 0.3 * M * (q["a"] * ra) ** 2
     spin = float(np.dot(Jv, Jv)) / (0.8 * M * ra * ra) if not q["inertia_singular"] else float("nan")
-    s2 = (K - bulk - spin) / (1.5 * M)
-    return {"K_model_bulk": bulk, "K_model_spin": spin, "sigma2_closing": s2,
-            "resid_K_bulk_spin": (K - bulk - spin) / K if K > 0 else float("nan"),
-            "resid_thermal": (q["E_thermal"] - M * const.u_thermal(q["T_peak"])) / q["E_thermal"],
+    s2 = 2.0 * q["K_res"] / (3.0 * M)
+    model = bulk + spin + q["K_res"]
+    close = (K - bulk - spin) / (1.5 * M)
+    Et = q["E_thermal"]
+    return {"K_model_bulk": bulk, "K_model_spin": spin, "sigma2": s2, "K_model": model,
+            "resid_K": (K - model) / K if K > 0 else float("nan"), "sigma2_closing": close,
+            "resid_thermal": (Et - M * const.u_thermal(q["T_mw"])) / Et,
+            "resid_thermal_peak": (Et - M * const.u_thermal(q["T_peak"])) / Et,
             "resid_W": (q["W_gas"] + 0.6 * const.GRAV * M * M / ra) / abs(q["W_gas"]),
-            "flag_overcost": bool(s2 < 0), "flag_zero_span": bool(q["radial_span"] <= 1e-9 * ra),
+            "edge_speed": q["a"] * ra, "edge_check": 4.0 * q["vr_mean"] / 3.0,
+            "flag_overcost": bool(close < 0), "flag_zero_span": bool(q["radial_span"] <= 1e-9 * ra),
             "flag_singular_inertia": bool(q["inertia_singular"])}
 
 

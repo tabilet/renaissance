@@ -106,7 +106,7 @@ def unit_outcomes(unit_ids, cores, lost_before_outcome=()):
 @dataclass(frozen=True)
 class Eligibility:
     already_cooled: bool      # cumulative ancestry (S-O2) up to the decision date
-    left_censored: bool       # proxy at or above threshold at first detection
+    left_censored: bool       # proxy already at or below threshold (crossed) at first detection
     n_samples: int            # valid flux samples before min(first crossing, decision date)
     valid_features: bool
 

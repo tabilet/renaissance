@@ -16,16 +16,30 @@ import numpy as np
 
 from experiments.stg04_3d.readers.hdf5 import Snapshot
 from experiments.stg04_3d.reducer import aperture, binding, constants as c, cores, flows, halos, links
+from experiments.stg04_3d.reducer import surfaces
+from experiments.stg04_3d.reducer.surfaces import surface_fields
 
 R5_REASON = "R5 needs S4's detectors, which need SciPy (approved environment)"
 P2_REASON = "P2's candidates and scores need S4's detectors, which need SciPy (approved environment)"
 FIRST = "first detection or no main progenitor holding more than half"
-AP_FIELDS = ("bulk_v", "vr_mean", "a", "J", "inertia", "inertia_singular", "a_peculiar", "mr2", "K_res",
-             "K_bulk_frame", "K_proper_frame", "radial_span", "E_thermal", "W_gas", "nH_mw", "nH_peak",
-             "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak", "finest", "floor", "centre_v",
-             "check_K_model_bulk", "check_K_model_spin", "check_sigma2_closing", "check_resid_K_bulk_spin",
-             "check_resid_thermal", "check_resid_W", "check_flag_overcost", "check_flag_zero_span",
-             "check_flag_singular_inertia", "gas_in", "gas_out", "gas_net")
+NO_CENTRE = "aperture centre failed: unknown coverage"
+NO_SPECIES = "the snapshot carries no species fields"
+HOST_NEEDS_R200 = ("W", "K", "E", "proxy", "surface", "offset", "rho_dm_local", "rho_gas_local",
+                   "shape_ba", "shape_ca", "tide")
+AP_RECORD = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "inertia", "inertia_singular", "a_peculiar",
+             "mr2", "K_res", "K_bulk_frame", "K_proper_frame", "radial_span", "E_thermal", "W_gas",
+             "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak", "finest",
+             "floor", "centre_v")
+CHECKS = ("K_model_bulk", "K_model_spin", "sigma2", "K_model", "resid_K", "sigma2_closing",
+          "resid_thermal", "resid_thermal_peak", "resid_W", "edge_speed", "edge_check", "flag_overcost",
+          "flag_zero_span", "flag_singular_inertia")
+AP_FIELDS = AP_RECORD + ("E_external",) + tuple("check_" + k for k in CHECKS)
+# the aperture quantities recorded within each fixed radius and in each core's common aperture
+IN_FIELDS = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_frame", "K_proper_frame",
+             "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw",
+             "xe_peak", "finest", "floor")
+CORE_AP_KPC = 0.020           # the common core aperture, 20 pc around each core's density peak
+TRACER_STATE = ("nH", "T", "xH2", "xe")
 
 
 @dataclass
@@ -68,29 +82,28 @@ def _main_progenitor(ids, prev):
     return best, share
 
 
-def _fluxes_at(rec, tag, gas, dmd, cen, vc, radius, cfg, z, v_s=0.0):
-    f = flows.surface_fluxes(gas, dmd, cen, vc, radius, cfg.shell_dr, z, v_s)
-    rec[tag + "_gas_in"], rec[tag + "_gas_out"], rec[tag + "_gas_net"] = f["gas"]["in"], f["gas"]["out"], f["gas"]["net"]
-    rec[tag + "_dm_in"], rec[tag + "_dm_out"], rec[tag + "_dm_net"] = f["dm"]["in"], f["dm"]["out"], f["dm"]["net"]
-    rec[tag + "_dm_n"] = f["dm"]["n"]
-    rec[tag + "_support"] = f["dm"]["n"] >= flows.MIN_DM_SUPPORT
-    rec[tag + "_eta"] = f["eta"]
-    rec[tag + "_residual"] = f["residual"]
-    rec[tag + "_vt_gas"] = f["gas"]["vt"]
+def _prefixed(rec, tag, d):
+    for k, v in d.items():
+        rec[f"{tag}_{k}"] = v
 
 
-def _incoming(rec, tag, gas, cen, vc, radius, cfg, z, phif):
-    inc = flows.incoming_state(gas, cen, vc, radius, cfg.shell_dr, z, phi=phif)
-    for f, k in (("T", "inc_T"), ("xH2", "inc_xH2"), ("xe", "inc_xe"), ("p_radial", "inc_p_radial"),
-                 ("p_tangential", "inc_p_tangential"), ("e_kinetic", "inc_e_kinetic"),
-                 ("e_enthalpy", "inc_e_enthalpy"), ("e_potential", "inc_epot")):
-        rec[tag + "_" + k] = inc.get(f, float("nan"))
+def _phi_other(pos_sel, m_sel, w_sel, pos_o, m_o, w_o):
+    """The softened potential energy of selected gas in the field of all other mass."""
+    tot = 0.0
+    for x, m, w in zip(pos_sel, m_sel, w_sel):
+        r2 = ((pos_o - x) ** 2).sum(1) + np.maximum(w_o, w) ** 2
+        tot += -c.G * m * float((m_o / np.sqrt(r2)).sum())
+    return tot
 
 
-def _shell_arrays(pos, vel, mass, cen, vc, R, dr, z):
-    r, vr, _ = flows.radial(pos, vel, cen, vc, z)
-    sel = np.abs(r - R) < dr / 2
-    return [vr[sel].tolist(), np.asarray(mass, float)[sel].tolist()]
+def _aperture_external(gl, dm, centre, r_a):
+    """The aperture gas's potential energy in the field of all other mass (gas and DM)."""
+    r = np.sqrt(((gl["pos"] - centre) ** 2).sum(1))
+    sel = r <= r_a
+    others_p = np.vstack([dm["pos"], gl["pos"][~sel]])
+    others_m = np.concatenate([dm["mass"], gl["mass"][~sel]])
+    others_w = np.concatenate([dm["width"], gl["width"][~sel]])
+    return _phi_other(gl["pos"][sel], gl["mass"][sel], gl["width"][sel], others_p, others_m, others_w)
 
 
 def _host(snap, members, cfg, prev):
@@ -102,13 +115,11 @@ def _host(snap, members, cfg, prev):
     allm = np.concatenate([dm["mass"], g["mass"]])
     dmp, gp = around(dm["pos"], cen, box), around(g["pos"], cen, box)
     R, M = halos.r200(cen, allp, allm, c.rho_mean_matter(snap.z))
-    rec = {"n_dm": len(ids), "dm_ids": ids, "centre": cen.tolist(), "R200": R, "M200": M,
-           "unavailable": {"R5": R5_REASON}}
+    rec = {"n_dm": len(ids), "dm_ids": ids, "M_dm_fof": float(dm["mass"][members].sum()),
+           "centre": cen.tolist(), "R200": R, "M200": M, "unavailable": {"R5": R5_REASON}}
     un = rec["unavailable"]
     if not np.isfinite(R):
-        for f in ("W", "K", "E", "proxy", "surface", "offset", "rho_dm_local", "rho_gas_local",
-                  "shape_ba", "shape_ca", "tide"):
-            un[f] = "no R_200"
+        un.update({f: "no R_200" for f in HOST_NEEDS_R200})
         return rec
     ind = ((dmp - cen) ** 2).sum(1) <= R * R
     ing = ((gp - cen) ** 2).sum(1) <= R * R
@@ -123,7 +134,7 @@ def _host(snap, members, cfg, prev):
     rec.update(_r4_inputs(dmp[ind] - cen, dm["mass"][ind], g["mass"][ing], R,
                           allp - cen, allm, ~np.concatenate([ind, ing])))
     # the surface term from the whole shell about R_200 (inside and outside), in the frame of
-    # the mass within R_200, normalized for the shell's full width (item 8)
+    # the mass within R_200, normalized for the shell's full width
     v_cm = np.average(vel, axis=0, weights=mass)
     allv = np.vstack([dm["vel"], g["vel"]]) - v_cm
     allT = np.concatenate([np.zeros(len(dm["mass"])), g["T"]])
@@ -135,66 +146,95 @@ def _host(snap, members, cfg, prev):
     rmax = max(cfg.fixed_radii)
     phi = flows.potential_profile(cen, allp, allm, cfg.fixed_radii, rmax)
     phif = flows.potential_function(cen, allp, allm, rmax)
-    gas = {"pos": gp, "vel": g["vel"], "mass": g["mass"], "T": g["T"],
-           "species": {"xH2": g["xH2"], "xe": g["xe"]}}
-    dmd = {"pos": dmp, "vel": dm["vel"], "mass": dm["mass"]}
+    species = g.get("species", {})
+    G = {"d": gp - cen, "v": g["vel"], "m": g["mass"], "T": g["T"], "species": species}
+    D = {"d": dmp - cen, "v": dm["vel"], "m": dm["mass"]}
+    prof = surfaces.profile(G["d"], G["m"], D["d"], D["m"])
+    phig = phif(np.sqrt((G["d"] ** 2).sum(1)))
+    rec["profile"] = prof
+    gas_r = np.sqrt((G["d"] ** 2).sum(1))
     pk, share = _main_progenitor(ids, prev)
     pr = prev[pk] if pk is not None and share > 0.5 else None
     dt = snap.t_myr - prev["_t"] if pr is not None else None
     for r, ph in zip(cfg.fixed_radii, phi):
         tag = f"r{r:g}"
-        _fluxes_at(rec, tag, gas, dmd, cen, vc, r, cfg, snap.z)
+        _prefixed(rec, tag, surfaces.surface(G, D, vc, r, cfg.shell_dr, snap.z, 0.0, phig))
         rec[tag + "_phi"] = float(ph)
-        _incoming(rec, tag, gas, cen, vc, r, cfg, snap.z, phif)
-        if pr is not None and tag + "_phi" in pr:
-            shell = np.abs(np.sqrt(((gp - cen) ** 2).sum(1)) - r) < cfg.shell_dr / 2
-            rec[tag + "_work"] = float(g["mass"][shell].sum()) * (float(ph) - pr[tag + "_phi"]) / dt
+        rec[tag + "_M_gas_enc"] = surfaces.enclosed(G["d"], G["m"], r)
+        rec[tag + "_M_dm_enc"] = surfaces.enclosed(D["d"], D["m"], r)
+        if pr is not None and "profile" in pr:
+            rec[tag + "_work"] = surfaces.work(gas_r, G["m"], prof, pr["profile"], r, dt)
         else:
             un[tag + "_work"] = FIRST
-    # R_200: the moving surface, v_s by a backward difference over the main progenitor
-    rec["R200_shell_gas"] = _shell_arrays(gp, g["vel"], g["mass"], cen, vc, R, cfg.shell_dr, snap.z)
-    rec["R200_shell_dm"] = _shell_arrays(dmp, dm["vel"], dm["mass"], cen, vc, R, cfg.shell_dr, snap.z)
+    rec["R200_M_gas_enc"] = surfaces.enclosed(G["d"], G["m"], R)
+    rec["R200_M_dm_enc"] = surfaces.enclosed(D["d"], D["m"], R)
+    rec["R200_shell"] = {"dr": cfg.shell_dr, "v_frame": vc.tolist(),
+                         "gas": surfaces.shell_contents(G["d"], G["v"], G["m"], G["T"], species, R, cfg.shell_dr),
+                         "dm": surfaces.shell_contents(D["d"], D["v"], D["m"], None, None, R, cfg.shell_dr)}
     if pr is not None and np.isfinite(pr.get("R200", np.nan)):
         rec["v_s"] = flows.surface_speed(R, pr["R200"], dt)
-        _fluxes_at(rec, "R200", gas, dmd, cen, vc, R, cfg, snap.z, rec["v_s"])
+        _prefixed(rec, "R200", surfaces.surface(G, D, vc, R, cfg.shell_dr, snap.z, rec["v_s"], phig))
     else:
         un["v_s"] = FIRST
-        for f in ("gas_in", "gas_out", "gas_net", "dm_in", "dm_out", "dm_net", "dm_n", "support",
-                  "eta", "residual", "vt_gas"):
-            un["R200_" + f] = FIRST
+        un.update({"R200_" + f: FIRST for f in surface_fields(species)})
+    gl = dict(g, pos=gp)
+    # the aperture quantities within each fixed radius, about the host's DM centre
+    for r in cfg.fixed_radii:
+        q = aperture.record(gl, cen, snap.z, r_a=r, phi_c=cfg.phi_c)
+        if q.get("empty"):
+            rec[f"r{r:g}_in_mass"], rec[f"r{r:g}_in_n_cells"] = 0.0, 0
+            un.update({f"r{r:g}_in_{f}": "aperture empty" for f in IN_FIELDS if f not in ("mass", "n_cells")})
+            continue
+        q.pop("empty", None)
+        q.pop("centre_v", None)
+        for f in IN_FIELDS:
+            rec[f"r{r:g}_in_{f}"] = q[f]
+    # the aperture around the DM density peak, as the sensitivity case, always recorded
+    _aperture_fields(rec, "apdm", gl, dm | {"pos": dmp}, cen, snap.z, cfg, None, None, species, phig, un)
     # the aperture (S-F1 to S-F5), centred by iteration from the DM peak
     ac, ok, it = aperture.iterate_centre(gp, g["mass"], cen)
     rec["ap_converged"], rec["ap_iterations"] = bool(ok), int(it)
-    pac = None
-    if pr is not None and "ap_centre" in pr:
-        pac = np.asarray(pr["ap_centre"], float)
-        pac = ac + minimum_image(pac - ac, box)
-    gl = dict(g, pos=gp)
-    ar = aperture.record(gl, ac, snap.z, prev_centre=pac, dt_myr=dt, phi_c=cfg.phi_c)
-    for k, v in ar.items():
-        rec["ap_" + k] = v
-    rec["ap_empty"] = bool(ar.get("empty", False))
     rec["ap_centre"] = np.mod(ac, box).tolist()
-    if rec["ap_empty"]:
-        for f in AP_FIELDS:
-            un["ap_" + f] = "aperture empty"
+    if not ok:
+        un.update({"ap_" + f: NO_CENTRE for f in AP_FIELDS + tuple(surface_fields(species)) + ("shell", "empty")})
         return rec
-    if not ar.get("empty"):
-        for k, v in aperture.energy_check(ar).items():
-            rec["ap_check_" + k] = v
-    if ar.get("centre_v") is not None:
-        # S-F3: the surface moves with the aperture's centre, so velocities are taken relative
-        # to that centre's backward-difference velocity and v_s = 0 in that frame
-        vcen = np.asarray(ar["centre_v"], float)
-        f = flows.shell_flux(gp, g["vel"], g["mass"], ac, vcen, aperture.R_A_KPC, cfg.shell_dr / 4, snap.z, 0.0)
-        rec["ap_gas_in"], rec["ap_gas_out"], rec["ap_gas_net"] = f["in"], f["out"], f["net"]
-    else:
-        for f in ("gas_in", "gas_out", "gas_net"):
-            un["ap_" + f] = "no backward centre velocity (S-F3)"
-    if "ap_centre_v" in rec and rec["ap_centre_v"] is None:
-        del rec["ap_centre_v"]
-        un["ap_centre_v"] = "no backward centre velocity (S-F3)"
+    pac = None
+    if pr is not None and pr.get("ap_converged") and "ap_centre" in pr:
+        pac = ac + minimum_image(np.asarray(pr["ap_centre"], float) - ac, box)
+    _aperture_fields(rec, "ap", gl, dm | {"pos": dmp}, ac, snap.z, cfg, pac, dt, species, phig, un)
     return rec
+
+
+def _aperture_fields(rec, tag, gl, dm, centre, z, cfg, prev_centre, dt, species, phig, un):
+    """The aperture record, its energy check and its moving flux surface, under one prefix."""
+    ar = aperture.record(gl, centre, z, prev_centre=prev_centre, dt_myr=dt, phi_c=cfg.phi_c)
+    rec[tag + "_mass"], rec[tag + "_n_cells"] = ar["mass"], ar["n_cells"]
+    rec[tag + "_empty"] = bool(ar.get("empty", False))
+    if rec[tag + "_empty"]:
+        un.update({f"{tag}_{f}": "aperture empty" for f in AP_FIELDS + tuple(surface_fields(species)) + ("shell",)
+                   if f not in ("mass", "n_cells")})
+        return
+    ar.pop("empty", None)
+    ar["E_external"] = _aperture_external(gl, dm, centre, aperture.R_A_KPC)
+    for k, v in ar.items():
+        rec[f"{tag}_{k}"] = v
+    for k, v in aperture.energy_check(ar).items():
+        rec[f"{tag}_check_{k}"] = v
+    G = {"d": gl["pos"] - centre, "v": gl["vel"], "m": gl["mass"], "T": gl["T"], "species": species}
+    Dc = {"d": dm["pos"] - centre, "v": dm["vel"], "m": dm["mass"]}
+    dr = cfg.shell_dr / 4
+    rec[tag + "_shell"] = {"dr": dr, "centre": list(map(float, centre)),
+                           "gas": surfaces.shell_contents(G["d"], G["v"], G["m"], G["T"], species, aperture.R_A_KPC, dr),
+                           "dm": surfaces.shell_contents(Dc["d"], Dc["v"], Dc["m"], None, None, aperture.R_A_KPC, dr)}
+    if ar.get("centre_v") is not None:
+        # S-F3: the surface moves with the aperture's centre: velocities relative to the
+        # centre's backward-difference velocity, v_s = 0 in that frame
+        _prefixed(rec, tag, surfaces.surface(G, Dc, np.asarray(ar["centre_v"], float), aperture.R_A_KPC, dr,
+                                             z, 0.0, phig))
+    else:
+        del rec[tag + "_centre_v"]
+        un[tag + "_centre_v"] = "no backward centre velocity (S-F3)"
+        un.update({f"{tag}_{f}": "no backward centre velocity (S-F3)" for f in surface_fields(species)})
 
 
 def _r4_inputs(d_dm, m_dm, m_gas, R, d_all, m_all, outside):
@@ -232,6 +272,14 @@ def _external(region, g, dm, box):
     return tot
 
 
+def _inventory(snap, out):
+    """The dump's explicit populations, zeros included, so an empty record set cannot pass for
+    a complete one (Dots, b31a858 item 1)."""
+    inv = snap.inventory()
+    inv.update({"n_hosts": sum(1 for k in out if k[0] == "host"), "z": float(snap.z), "kept": bool(snap.kept)})
+    return inv
+
+
 def reduce(snap: Snapshot, cfg=None, prev=None):
     """prev: the previous sampled dump's reducer records (with "_t", its time), or None."""
     cfg = cfg or Config()
@@ -242,9 +290,12 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
         key = ("host", int(snap.dm["id"][mem].min()))
         out[key] = _host(snap, mem, cfg, prev)
     g, tr = snap.gas, snap.tracers
+    out[("inventory", 0)] = _inventory(snap, out)
     if snap.grid_shape is not None:
         shape = snap.grid_shape
-        nH, T, xh2 = (np.asarray(g[k]).reshape(shape) for k in ("nH", "T", "xH2"))
+        ng = snap.n_grid
+        gg = {k: (np.asarray(v)[:ng] if k != "species" else v) for k, v in g.items()}
+        nH, T, xh2 = (np.asarray(gg[k]).reshape(shape) for k in ("nH", "T", "xH2"))
         core_lab, n_core, lab_lab, n_lab = cores.cores_and_labels(nH, T, xh2)   # plan 5.1's frozen cuts
         e1 = core_lab.reshape(-1) > 0
         lab = lab_lab.reshape(-1) > 0
@@ -257,24 +308,38 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
                 flagged = any(f for t, f in zip(tr.get("id", []), tr.get("flag", [])) if t in ms)
                 flat = region.reshape(-1)
                 peak = np.flatnonzero(flat)[int(np.argmax(nH.reshape(-1)[flat]))]
-                cpos = around(g["pos"], g["pos"][peak], snap.box)
-                st = cores.core_state(region, cpos, g["vel"], g["mass"], g["width"], nH, T, xh2,
-                                      g["xe"], g["level"], g["phi"], snap.z,
+                cpos = around(gg["pos"], gg["pos"][peak], snap.box)
+                st = cores.core_state(region, cpos, gg["vel"], gg["mass"], gg["width"], nH, T, xh2,
+                                      gg["xe"], gg["level"], gg["phi"], snap.z,
                                       labelled=lab_lab if kind == "core" else None,
                                       flagged_members=flagged, phi_c=cfg.phi_c)
                 st.pop("bulk_v", None)
                 st["centre"] = np.mod(st["centre"], snap.box).tolist()
                 st["members"] = mem.get(k, [])
-                st["E_external"] = _external(region, g, snap.dm, snap.box)
+                full = np.concatenate([flat, np.zeros(len(g["mass"]) - ng, bool)])
+                st["E_external"] = _external(full, g, snap.dm, snap.box)
                 st["e2"] = bool(st["E_thermal"] + st["E_kinetic"] + st["W_gas"] < 0 and st["contraction"] < 0)
+                # the common core aperture around the peak, over every gas element (fine cells too)
+                pk = gg["pos"][peak]
+                q = aperture.record(dict(g, pos=around(g["pos"], pk, snap.box)), pk, snap.z,
+                                    r_a=CORE_AP_KPC, phi_c=cfg.phi_c)
+                st["unavailable"] = {}
+                if q.get("empty"):
+                    st["unavailable"].update({"cap_" + f: "aperture empty" for f in IN_FIELDS if f not in ("mass", "n_cells")})
+                    st["cap_mass"], st["cap_n_cells"] = q["mass"], q["n_cells"]
+                else:
+                    st.update({"cap_" + f: q[f] for f in IN_FIELDS})
                 out[key] = st
-        for tid, cell, fl, tm in zip(tr.get("id", []), tr.get("cell", []), tr.get("flag", []),
-                                     tr.get("mass", [None] * len(tr.get("id", [])))):
-            rec = {"cell": int(cell), "e1": bool(e1[cell]), "label": bool(lab[cell]), "flag": int(fl)}
-            if tm is None:
-                rec["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
+        for i, tid in enumerate(tr.get("id", [])):
+            cell = int(tr["cell"][i])
+            rec = {"cell": cell, "e1": bool(e1[cell]), "label": bool(lab[cell]), "flag": int(tr["flag"][i]),
+                   "pos": np.mod(np.asarray(tr["pos"][i], float), snap.box).tolist()}
+            for f in TRACER_STATE:
+                rec[f] = float(np.asarray(gg[f])[cell])
+            if "mass" in tr:
+                rec["mass"] = float(tr["mass"][i])
             else:
-                rec["mass"] = float(tm)
+                rec["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
             out[("tracer", int(tid))] = rec
     if snap.z in cfg.decision_z and tr:
         hosts = [(k, v) for k, v in out.items() if k[0] == "host" and np.isfinite(v["R200"])]

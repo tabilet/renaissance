@@ -116,13 +116,14 @@ def flags(first_save, left_censored, centre_failed, prev_centre):
 
 
 def energy_check(rec, r_a=R_A_KPC):
-    """Count design section 2.3 (Dots, 0054989 item 8): M13's uniform-sphere energies against
-    the measured ones in one frame, the bulk frame with the Hubble flow included, the frame of
-    the fitted proper slope a. Kinetic model 0.3 M (a r_a)^2 + |J|^2 / (0.8 M r_a^2) +
-    1.5 M sigma^2, with sigma^2 the closing dispersion; thermal model 1.5 M (k T / mu m_p) at
-    the mass-weighted temperature; self-energy model -(3/5) G M^2 / r_a. Returns the
-    fractional residuals, the closing sigma^2 (negative when the bulk and spin terms alone
-    already cost more than the measured kinetic energy) and the flags."""
+    """Count design section 2.3 (e0f3414; Dots, b31a858 item 5): S-F4's energy closure. In the
+    gas bulk frame (bulk removed once, proper velocities with the Hubble term), the measured
+    kinetic energy is compared with M13's (3/10) M v^2 + J^2 / (0.8 M r_a^2) + (3/2) M sigma^2,
+    with v = a r_a and sigma^2 = 2 K_res / (3 M), so the primary residual subtracts K_res too;
+    the thermal energy with the uniform sphere at the mass-weighted T (the peak T as a
+    sensitivity); the self-energy with -(3/5) G M^2 / r_a. The closing sigma^2, which makes the
+    kinetic energy close, is a separate sensitivity, infeasible (flagged) when the radial and
+    rotational terms alone exceed the measured kinetic energy."""
     if rec.get("empty"):
         return {"flag_empty": True}
     M, a = rec["mass"], rec["a"]
@@ -130,13 +131,17 @@ def energy_check(rec, r_a=R_A_KPC):
     K = rec["K_proper_frame"]
     bulk = 0.3 * M * (a * r_a) ** 2
     spin = float(J @ J) / (0.8 * M * r_a ** 2) if not rec.get("inertia_singular") else float("nan")
-    sigma2 = (K - bulk - spin) / (1.5 * M)
-    th_model = M * c.thermal_specific_energy(rec["T_peak"])      # uniform at the central T
+    sigma2 = 2 * rec["K_res"] / (3 * M)
+    model = bulk + spin + 1.5 * M * sigma2
+    closing = (K - bulk - spin) / (1.5 * M)
     W_model = -0.6 * c.G * M * M / r_a
-    return {"K_model_bulk": bulk, "K_model_spin": spin, "sigma2_closing": sigma2,
-            "resid_K_bulk_spin": (K - bulk - spin) / K if K > 0 else float("nan"),
-            "resid_thermal": (rec["E_thermal"] - th_model) / rec["E_thermal"],
+    return {"K_model_bulk": bulk, "K_model_spin": spin, "sigma2": sigma2, "K_model": model,
+            "resid_K": (K - model) / K if K > 0 else float("nan"),
+            "sigma2_closing": closing,
+            "resid_thermal": (rec["E_thermal"] - M * c.thermal_specific_energy(rec["T_mw"])) / rec["E_thermal"],
+            "resid_thermal_peak": (rec["E_thermal"] - M * c.thermal_specific_energy(rec["T_peak"])) / rec["E_thermal"],
             "resid_W": (rec["W_gas"] - W_model) / abs(rec["W_gas"]),
-            "flag_overcost": bool(sigma2 < 0),
+            "edge_speed": a * r_a, "edge_check": 4 / 3 * rec["vr_mean"],
+            "flag_overcost": bool(closing < 0),
             "flag_zero_span": bool(rec["radial_span"] <= 1e-9 * r_a),
             "flag_singular_inertia": bool(rec["inertia_singular"])}

@@ -73,6 +73,8 @@ class Fate:
     kind: str               # "event", "merger", "linked" (still at risk, observed), "loss"
     reason: str = ""        # loss reason, or the descendant's status after a merger
     unresolved_order: bool = False   # S-M5: event and merger in the same interval
+    alternatives: dict = None        # an uncertain success time (S-M2): {assignment: Fate}
+    source: str = ""                 # what the assignment is about: hosts with one source move together
 
 
 LOSS_REASONS = ("lost link", "missed dump", "failed centre", "left region", "below mass floor",
@@ -87,6 +89,7 @@ class Interval:
     dt_myr: float = 1.1
     volume: float = 1.0              # comoving volume for S-R3
     entrant_events: int = 0
+    observed_sites: int = None       # first sites observed in the interval, each counted once
 
 
 def merger_fates(parents, main, event_observed):
@@ -128,17 +131,31 @@ def after_uncertain_success(feasible_times, t):
 
 def ledger(iv):
     """S-R1, S-R2, S-R5, S-R8 and S-R3 for one interval. Each unresolved order (S-M5) is carried
-    both ways, independently: k unresolved hosts give 2^k assignments, and under each one a
-    host counted as an event reads as an event in the reported fates, never as a merger."""
+    both ways, independently, and each uncertain success time (S-M2, after_uncertain_success)
+    through each of its assignments: the product of all of them is reported. Under each one a
+    host counted as an event reads as an event in the reported fates, never as a merger.
+    confirmed_events leaves out every event whose order or time is unresolved. The volumetric
+    site rate counts each observed first site once, whatever the assignment (Dots, b31a858
+    item 4)."""
     unresolved = sorted((h for h, f in iv.roster.items() if f.unresolved_order), key=repr)
-    if len(unresolved) > MAX_UNRESOLVED:
-        raise ValueError(f"{len(unresolved)} unresolved orders in one interval")
+    uncertain = sorted((h for h, f in iv.roster.items() if f.alternatives), key=repr)
+    sources = {}
+    for h in uncertain:
+        sources.setdefault(iv.roster[h].source or repr(h), sorted(iv.roster[h].alternatives))
+    n_assign = 2 ** len(unresolved) * math.prod(len(v) for v in sources.values())
+    if n_assign > 2 ** MAX_UNRESOLVED:
+        raise ValueError(f"{n_assign} assignments in one interval")
 
     def fate(h, assign):
         f = iv.roster[h]
+        if f.alternatives:
+            return f.alternatives[assign[f.source or repr(h)]]
         if f.unresolved_order and assign.get(h):
             return Fate("event", "", True)
         return f
+
+    confirmed = sum(1 for h, f in iv.roster.items()
+                    if f.kind == "event" and not f.unresolved_order and not f.alternatives)
 
     def one(assign):
         A = list(iv.roster)
@@ -153,18 +170,20 @@ def ledger(iv):
             if F[h].kind == "loss":
                 losses[F[h].reason] = losses.get(F[h].reason, 0) + 1
         out = {"A": len(A), "C": len(C), "entrants": iv.entrants, "events": events,
-               "mergers": mergers, "losses": losses, "dt_myr": iv.dt_myr}
+               "confirmed_events": confirmed, "mergers": mergers, "losses": losses, "dt_myr": iv.dt_myr}
         out["h"] = events / len(C) if C else UNAVAILABLE                     # S-R2, S-R8
         out["censoring"] = sum(losses.values()) / len(A) if A else UNAVAILABLE  # S-R5, S-R8
         h = out["h"]
         out["rate_per_myr"] = (-math.log(1 - h) / iv.dt_myr
                                if h != UNAVAILABLE and h < 1 else None)
-        out["site_rate"] = (events + iv.entrant_events) / (iv.volume * iv.dt_myr)  # S-R3
+        sites = iv.observed_sites if iv.observed_sites is not None else events + iv.entrant_events
+        out["site_rate"] = sites / (iv.volume * iv.dt_myr)                   # S-R3
         out["fates"] = {h: (F[h].kind, F[h].reason) for h in A}
         out["assignment"] = dict(assign)
         return out
-    if not unresolved:
+    if not unresolved and not uncertain:
         return one({})
-    return {"assignments": [one(dict(zip(unresolved, bits)))
-                            for bits in itertools.product((False, True), repeat=len(unresolved))],
-            "unresolved": unresolved}
+    choices = [[(h, b) for b in (False, True)] for h in unresolved] + \
+              [[(src, k) for k in opts] for src, opts in sorted(sources.items())]
+    return {"assignments": [one(dict(c)) for c in itertools.product(*choices)],
+            "unresolved": unresolved, "uncertain": uncertain}

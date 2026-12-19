@@ -7,7 +7,9 @@ proxy threshold near dump 11; its E1 component appears at dump 9 and its two lab
 dump 22 (after the z = 18 decision, before z = 16). Host B is a noncooler until one labelled
 block forms at its centre at the last dump, z = 15: past the primary horizon.
 Decision dumps at z = 22 and z = 18, the primary horizon at z = 16 and A's at z = 15.
-Tracers carry masses, so core mass recovery is measured, not assumed."""
+Tracers carry masses, so core mass recovery is measured, not assumed. Gas carries the nine
+species; host A's centre is resolved by 512 fine AMR cells after the grid's entries, falling
+inward, so the 20 pc aperture is populated and its supply nonzero (Dots, b31a858 item 5)."""
 import math
 
 import numpy as np
@@ -16,6 +18,7 @@ from experiments.stg04_3d.fixtures import analytic as A
 from experiments.stg04_3d.readers.hdf5 import Snapshot, cell_index
 
 Z_MARKS = (22.0, 18.0, 16.0, 15.0)
+KEPT_Z = Z_MARKS              # the fixture's kept dumps (the plan keeps z = 22, 20, 18, 17, 16, 15)
 
 
 def redshifts(n=30, z0=24.0, z1=15.0):
@@ -33,7 +36,7 @@ def _sphere_unit(rng, n):
 
 
 def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=True,
-             b_drift=0.02, b_late_core=29):
+             b_drift=0.02, b_late_core=29, fine=True):
     rng = np.random.default_rng(seed)            # the same draws at every dump: fixed particles
     nA, nB, n_bg = 1500, 1000, 500
     RsA = 0.15 * (1 + 0.003 * i)                 # host A grows: R_200 moves, v_s != 0
@@ -47,10 +50,16 @@ def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=T
     bg = rng.random((n_bg, 3)) * box
     vA, vB = rng.normal(0, 1.0, (nA, 3)) * sA, rng.normal(0, 1.0, (nB, 3)) * sB
     vbg = rng.normal(0, 5.0, (n_bg, 3))
-    pos = np.vstack([cA + uA * RsA, cB + uB * RsB, bg]) % box
-    vel = np.vstack([vA, vB + [3.0, 0, 0], vbg])
+    # host A's central cusp (last in the arrays, so the host keys stay 1000 and 2500): it pins
+    # the DM peak to the fine cells at A's centre
+    n_cusp = 200 if fine else 0
+    uc = _sphere_unit(np.random.default_rng([seed, 3]), n_cusp)
+    vc = np.random.default_rng([seed, 4]).normal(0, 1.0, (n_cusp, 3)) * 0.3 * sA
+    pos = np.vstack([cA + uA * RsA, cB + uB * RsB, bg, cA + uc * 0.008]) % box
+    vel = np.vstack([vA, vB + [3.0, 0, 0], vbg, vc])
     n = len(pos)
-    mass = np.concatenate([np.full(nA, m_p), np.full(nB, m_p * 0.5), np.full(n_bg, m_p * 1e-3)])
+    mass = np.concatenate([np.full(nA, m_p), np.full(nB, m_p * 0.5), np.full(n_bg, m_p * 1e-3),
+                           np.full(n_cusp, m_p * 0.1)])
     dm = {"pos": pos, "vel": vel, "mass": mass, "id": np.arange(n) + 1000, "width": np.full(n, box / grid)}
     w = box / grid
     idx = np.indices((grid,) * 3).reshape(3, -1).T
@@ -74,7 +83,10 @@ def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=T
     grng = np.random.default_rng([seed, 1])
     gas = {"pos": gpos, "vel": grng.normal(0, 1.0, (ng, 3)), "mass": gmass, "width": np.full(ng, w),
            "T": T, "nH": nH, "xH2": xh2, "xe": np.full(ng, 1e-4), "level": np.where(blk | bblk, 8, 5),
-           "phi": np.zeros(ng), "potential": np.zeros(ng)}
+           "phi": np.zeros(ng), "potential": np.zeros(ng), "species": A.species(xh2, np.full(ng, 1e-4))}
+    if fine:
+        # host A's centre resolved by fine AMR cells: a populated 20 pc aperture with inflow
+        gas = A.append_cells(gas, A.fine_block(cA, m_per_nH=1e-3 * m_p * (0.005 / w) ** 3))
     trng = np.random.default_rng([seed, 2])
     n_tr, n_blk, n_b = 300, 120, 40
     tp = trng.random((n_tr, 3)) * box
@@ -90,7 +102,7 @@ def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=T
     tm[:n_blk] = 1e-3 * m_p * 300.0 * cold.sum() / max(in_cold.sum(), 1)
     tm[n_blk:n_blk + n_b] = 1e-3 * m_p * 300.0 * bblk.sum() / n_b
     trc = {"id": np.arange(n_tr) + 10**6, "pos": tp, "flag": np.zeros(n_tr, int), "cell": cells, "mass": tm}
-    return Snapshot(z, t, box, dm, gas, trc, (grid,) * 3, cycle=1000 + i)
+    return Snapshot(z, t, box, dm, gas, trc, (grid,) * 3, cycle=1000 + i, kept=z in KEPT_Z)
 
 
 def sequence(n=30, seed=0, **kw):

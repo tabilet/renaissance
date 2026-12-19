@@ -6,21 +6,29 @@ differences; a host's previous state is its main progenitor by DM share."""
 import numpy as np
 
 from experiments.stg04_3d.readers.hdf5 import Snapshot
-from experiments.stg04_3d.reference import const, energy, extra as X, groups, regions
+from experiments.stg04_3d.reference import const, energy, extra as X, groups, regions, surf
 
 R_A = 0.020
 NO_R5 = "R5 needs S4's detectors, which need SciPy (approved environment)"
 NO_P2 = "P2's candidates and scores need S4's detectors, which need SciPy (approved environment)"
 NO_PREV = "first detection or no main progenitor holding more than half"
 NO_CV = "no backward centre velocity (S-F3)"
-FLUX = ("gas_in", "gas_out", "gas_net", "dm_in", "dm_out", "dm_net", "dm_n", "support", "eta",
-        "residual", "vt_gas")
-AP = ("bulk_v", "vr_mean", "a", "J", "inertia", "inertia_singular", "a_peculiar", "mr2", "K_res",
-      "K_bulk_frame", "K_proper_frame", "radial_span", "E_thermal", "W_gas", "nH_mw", "nH_peak",
-      "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak", "finest", "floor", "centre_v",
-      "check_K_model_bulk", "check_K_model_spin", "check_sigma2_closing", "check_resid_K_bulk_spin",
-      "check_resid_thermal", "check_resid_W", "check_flag_overcost", "check_flag_zero_span",
-      "check_flag_singular_inertia", "gas_in", "gas_out", "gas_net")
+NO_AC = "aperture centre failed: unknown coverage"
+EMPTY = "aperture empty"
+APQ = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "inertia", "inertia_singular", "a_peculiar", "mr2",
+       "K_res", "K_bulk_frame", "K_proper_frame", "radial_span", "E_thermal", "W_gas", "nH_mw", "nH_peak",
+       "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak", "finest", "floor", "centre_v", "E_external")
+CHK = ("K_model_bulk", "K_model_spin", "sigma2", "K_model", "resid_K", "sigma2_closing", "resid_thermal",
+       "resid_thermal_peak", "resid_W", "edge_speed", "edge_check", "flag_overcost", "flag_zero_span",
+       "flag_singular_inertia")
+INQ = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_frame", "K_proper_frame",
+       "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak",
+       "finest", "floor")
+CORE_RA = 0.020
+
+
+def _all_ap(sp):
+    return list(APQ) + ["check_" + k for k in CHK] + surf.names(sp) + ["shell", "empty"]
 
 
 def _progenitor(ids, prev):
@@ -61,7 +69,8 @@ def _host(snap, members, radii, dr, phi_c, prev):
     allp = np.concatenate([dpos, gpos])
     allm = np.concatenate([dm["mass"], gas["mass"]])
     R, M = groups.r200_bisect(c, allp, allm, const.mean_matter_density(snap.z))
-    h = {"n_dm": len(ids), "dm_ids": ids, "centre": c.tolist(), "R200": R, "M200": M,
+    h = {"n_dm": len(ids), "dm_ids": ids, "M_dm_fof": float(np.sum(dm["mass"][members])), "centre": c.tolist(),
+         "R200": R, "M200": M,
          "unavailable": {"R5": NO_R5}}
     un = h["unavailable"]
     if not np.isfinite(R):
@@ -91,50 +100,93 @@ def _host(snap, members, radii, dr, phi_c, prev):
     vc = (dm["vel"][members] * dm["mass"][members, None]).sum(0) / dm["mass"][members].sum()
     rmax = max(radii)
     phi = X.phi_of(c, allp, allm, rmax)
-    g = dict(gas, pos=gpos)
-    d = {"pos": dpos, "vel": dm["vel"], "mass": dm["mass"]}
+    sp = gas.get("species", {})
+    gd, dd = gpos - c, dpos - c
+    gr = np.linalg.norm(gd, axis=1)
+    phig = phi(gr)
+    prof = surf.binned(gd, gas["mass"], dd, dm["mass"])
+    h["profile"] = prof
     pr = _progenitor(ids, prev)
     dt = snap.t_myr - prev["_t"] if pr is not None else None
     for r in radii:
         t = f"r{r:g}"
-        X.both_fluxes(h, t, g, d, c, vc, r, dr, snap.z)
+        q = surf.record(gd, gas["vel"], gas["mass"], gas["T"], sp, dd, dm["vel"], dm["mass"], vc, r, dr,
+                        snap.z, 0.0, phig)
+        h.update({t + "_" + k: v for k, v in q.items()})
         h[t + "_phi"] = float(phi(r)[0])
-        h.update({t + "_" + k: v for k, v in X.incoming_full(g, c, vc, r, dr, snap.z, phi).items()})
-        if pr is not None and t + "_phi" in pr:
-            ring = np.abs(np.linalg.norm(gpos - c, axis=1) - r) < dr / 2
-            h[t + "_work"] = float(gas["mass"][ring].sum()) * (h[t + "_phi"] - pr[t + "_phi"]) / dt
+        h[t + "_M_gas_enc"] = surf.mass_within(gd, gas["mass"], r)
+        h[t + "_M_dm_enc"] = surf.mass_within(dd, dm["mass"], r)
+        if pr is not None and "profile" in pr:
+            h[t + "_work"] = surf.interior_work(gr, gas["mass"], prof, pr["profile"], r, dt)
         else:
             un[t + "_work"] = NO_PREV
-    sh_g = X.shell(gpos, gas["vel"], gas["mass"], c, vc, R, dr, snap.z)
-    sh_d = X.shell(dpos, dm["vel"], dm["mass"], c, vc, R, dr, snap.z)
-    h["R200_shell_gas"] = [sh_g["vr"], sh_g["m"]]
-    h["R200_shell_dm"] = [sh_d["vr"], sh_d["m"]]
+    h["R200_M_gas_enc"] = surf.mass_within(gd, gas["mass"], R)
+    h["R200_M_dm_enc"] = surf.mass_within(dd, dm["mass"], R)
+    h["R200_shell"] = {"dr": dr, "v_frame": vc.tolist(),
+                       "gas": surf.contents(gd, gas["vel"], gas["mass"], gas["T"], sp, R, dr),
+                       "dm": surf.contents(dd, dm["vel"], dm["mass"], None, None, R, dr)}
     if pr is not None and np.isfinite(pr.get("R200", np.nan)):
         h["v_s"] = (R - pr["R200"]) / dt / const.KMS_IN_KPC_PER_MYR
-        X.both_fluxes(h, "R200", g, d, c, vc, R, dr, snap.z, h["v_s"])
+        q = surf.record(gd, gas["vel"], gas["mass"], gas["T"], sp, dd, dm["vel"], dm["mass"], vc, R, dr,
+                        snap.z, h["v_s"], phig)
+        h.update({"R200_" + k: v for k, v in q.items()})
     else:
         un["v_s"] = NO_PREV
-        un.update({"R200_" + f: NO_PREV for f in FLUX})
+        un.update({"R200_" + f: NO_PREV for f in surf.names(sp)})
+    g = dict(gas, pos=gpos)
+    for r in radii:
+        q = X.aperture_full(g, c, snap.z, r, None, None, phi_c)
+        if q.get("empty"):
+            h[f"r{r:g}_in_mass"], h[f"r{r:g}_in_n_cells"] = 0.0, 0
+            un.update({f"r{r:g}_in_{f}": EMPTY for f in INQ if f not in ("mass", "n_cells")})
+        else:
+            h.update({f"r{r:g}_in_{f}": q[f] for f in INQ})
+    _ap(h, "apdm", g, dpos, dm, c, snap.z, None, None, phi_c, sp, phig, dr, un)
     ac, ok, it = gasflow_centre(gpos, gas["mass"], c)
     h["ap_converged"], h["ap_iterations"] = bool(ok), int(it)
-    pac = None
-    if pr is not None and "ap_centre" in pr:
-        pac = X.image_around(np.asarray(pr["ap_centre"], float)[None], ac, box)[0]
-    q = X.aperture_full(g, ac, snap.z, R_A, pac, dt, phi_c)
-    h.update({"ap_" + k: v for k, v in q.items()})
-    h["ap_empty"] = bool(q.get("empty", False))
     h["ap_centre"] = np.mod(ac, box).tolist()
-    if h["ap_empty"]:
-        un.update({"ap_" + f: "aperture empty" for f in AP})
+    if not ok:
+        un.update({"ap_" + f: NO_AC for f in _all_ap(sp)})
         return h
-    h.update({"ap_check_" + k: v for k, v in X.m13_check(q, R_A).items()})
-    if q["centre_v"] is not None:
-        f = X.shell(gpos, gas["vel"], gas["mass"], ac, np.asarray(q["centre_v"]), R_A, dr / 4, snap.z, 0.0)
-        h["ap_gas_in"], h["ap_gas_out"], h["ap_gas_net"] = f["in"], f["out"], f["net"]
-    else:
-        del h["ap_centre_v"]
-        un.update({"ap_centre_v": NO_CV, "ap_gas_in": NO_CV, "ap_gas_out": NO_CV, "ap_gas_net": NO_CV})
+    pac = None
+    if pr is not None and pr.get("ap_converged") and "ap_centre" in pr:
+        pac = X.image_around(np.asarray(pr["ap_centre"], float)[None], ac, box)[0]
+    _ap(h, "ap", g, dpos, dm, ac, snap.z, pac, dt, phi_c, sp, phig, dr, un)
     return h
+
+
+def _ap(h, tag, g, dpos, dm, ac, z, pac, dt, phi_c, sp, phig, dr, un):
+    q = X.aperture_full(g, ac, z, R_A, pac, dt, phi_c)
+    h[tag + "_mass"], h[tag + "_n_cells"] = q["mass"], q["n_cells"]
+    h[tag + "_empty"] = bool(q.get("empty", False))
+    if h[tag + "_empty"]:
+        un.update({tag + "_" + f: EMPTY for f in _all_ap(sp) if f not in ("mass", "n_cells", "empty")})
+        return
+    # the aperture gas in the softened field of every other element, gas and DM
+    gp = np.asarray(g["pos"], float)
+    sel = np.linalg.norm(gp - ac, axis=1) <= R_A
+    op = np.concatenate([dpos, gp[~sel]])
+    om = np.concatenate([dm["mass"], np.asarray(g["mass"], float)[~sel]])
+    ow = np.concatenate([dm["width"], np.asarray(g["width"], float)[~sel]])
+    ext = 0.0
+    for x, mi, wi in zip(gp[sel], np.asarray(g["mass"], float)[sel], np.asarray(g["width"], float)[sel]):
+        soft = np.maximum(ow, wi)
+        ext -= const.GRAV * mi * float(np.sum(om / np.sqrt(np.sum((op - x) ** 2, axis=1) + soft * soft)))
+    q["E_external"] = ext
+    h.update({tag + "_" + k: v for k, v in q.items() if k != "empty"})
+    h.update({tag + "_check_" + k: v for k, v in X.m13_check(q, R_A).items()})
+    gd, dd = gp - ac, dpos - ac
+    h[tag + "_shell"] = {"dr": dr / 4, "centre": [float(x) for x in ac],
+                         "gas": surf.contents(gd, g["vel"], g["mass"], g["T"], sp, R_A, dr / 4),
+                         "dm": surf.contents(dd, dm["vel"], dm["mass"], None, None, R_A, dr / 4)}
+    if q["centre_v"] is not None:
+        f = surf.record(gd, g["vel"], g["mass"], g["T"], sp, dd, dm["vel"], dm["mass"], np.asarray(q["centre_v"]),
+                        R_A, dr / 4, z, 0.0, phig)
+        h.update({tag + "_" + k: v for k, v in f.items()})
+    else:
+        del h[tag + "_centre_v"]
+        un[tag + "_centre_v"] = NO_CV
+        un.update({tag + "_" + f: NO_CV for f in surf.names(sp)})
 
 
 def gasflow_centre(gpos, gm, start):
@@ -150,12 +202,18 @@ def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5, min_member
         members = np.array(members)
         rec[("host", int(np.min(dm["id"][members])))] = _host(snap, members, radii, dr, phi_c, prev)
     tr = snap.tracers
+    inv = {"tracer_ids": sorted(int(t) for t in tr.get("id", [])), "species": sorted(gas.get("species", {})),
+           "n_dm": int(len(dm["mass"])), "n_grid": snap.n_grid, "n_fine": int(len(gas["mass"]) - snap.n_grid),
+           "n_hosts": len(rec), "z": float(snap.z), "kept": bool(snap.kept)}
+    rec[("inventory", 0)] = inv
     if snap.grid_shape is not None:
         shape = snap.grid_shape
-        nH = np.asarray(gas["nH"]).reshape(-1)
-        T = np.asarray(gas["T"]).reshape(-1)
-        xh2 = np.asarray(gas["xH2"]).reshape(-1)
-        xe = np.asarray(gas["xe"]).reshape(-1)
+        N = snap.n_grid
+        nH = np.asarray(gas["nH"])[:N]
+        T = np.asarray(gas["T"])[:N]
+        xh2 = np.asarray(gas["xH2"])[:N]
+        xe = np.asarray(gas["xe"])[:N]
+        grid = {k: (np.asarray(v)[:N] if k != "species" else v) for k, v in gas.items()}
         # plan 5.1, all cuts inclusive: E1 T <= 500 K, label T <= 400 K
         e1 = (nH >= const.N_MIN) & (T <= const.T_E1) & (xh2 >= const.X_MIN)
         cooled = (nH >= const.N_MIN) & (T <= const.T_LABEL) & (xh2 >= const.X_MIN)
@@ -169,15 +227,29 @@ def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5, min_member
             for k in range(1, n + 1):
                 sel = flat == k
                 mem = sorted(t for t, cidx in zip(tid, tcell) if flat[cidx] == k)
-                q, _ = X.core_full(sel, gas, nH, T, xh2, xe, snap.z, any(tflag[t] for t in mem), snap.box, phi_c)
+                q, _ = X.core_full(sel, grid, nH, T, xh2, xe, snap.z, any(tflag[t] for t in mem), snap.box, phi_c)
                 q["labelled"] = bool(kind == "core" and (lab_cooled[sel] > 0).any())
                 q["members"] = mem
-                q["E_external"] = X.external_term(sel, gas, dm, snap.box)
+                whole = np.zeros(len(gas["mass"]), bool)
+                whole[:N] = sel
+                q["E_external"] = X.external_term(whole, gas, dm, snap.box)
                 q["e2"] = bool(q["E_thermal"] + q["E_kinetic"] + q["W_gas"] < 0 and q["contraction"] < 0)
-                rec[(kind, int(np.flatnonzero(sel)[0]))] = q
+                idx = np.flatnonzero(sel)
+                pk = np.asarray(gas["pos"], float)[idx[int(np.argmax(nH[idx]))]]
+                cq = X.aperture_full(dict(gas, pos=X.image_around(gas["pos"], pk, snap.box)), pk, snap.z, CORE_RA,
+                                     None, None, phi_c)
+                q["unavailable"] = {}
+                if cq.get("empty"):
+                    q["cap_mass"], q["cap_n_cells"] = cq["mass"], cq["n_cells"]
+                    q["unavailable"].update({"cap_" + f: EMPTY for f in INQ if f not in ("mass", "n_cells")})
+                else:
+                    q.update({"cap_" + f: cq[f] for f in INQ})
+                rec[(kind, int(idx[0]))] = q
         masses = tr.get("mass")
         for i, (t, cidx) in enumerate(zip(tid, tcell)):
-            r = {"cell": cidx, "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t]}
+            r = {"cell": cidx, "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
+                 "pos": [float(x) for x in np.mod(np.asarray(tr["pos"][i], float), snap.box)],
+                 "nH": float(nH[cidx]), "T": float(T[cidx]), "xH2": float(xh2[cidx]), "xe": float(xe[cidx])}
             if masses is None:
                 r["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
             else:

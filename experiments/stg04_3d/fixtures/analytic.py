@@ -53,6 +53,49 @@ def hubble(z):
     return 0.0674 * math.sqrt(0.3153 * (1 + z) ** 3 + 0.6847)
 
 
+SPECIES = ("HI", "HII", "HeI", "HeII", "HeIII", "HM", "H2I", "H2II", "De")
+
+
+def species(xH2, xe):
+    """The nine-species network's mass fractions (Enzo MultiSpecies 2, without deuterium), from
+    the fixture's H2 and electron fractions: hydrogen 0.76, helium 0.24 by mass."""
+    xH2, xe = np.asarray(xH2, float), np.asarray(xe, float)
+    n = len(xH2)
+    out = {"H2I": xH2, "H2II": 1e-3 * xH2, "HM": np.full(n, 1e-9), "HII": xe * 0.76,
+           "HeI": np.full(n, 0.24), "HeII": np.zeros(n), "HeIII": np.zeros(n), "De": xe}
+    out["HI"] = 0.76 - out["HII"] - out["H2I"] - out["H2II"] - out["HM"]
+    return {k: out[k] for k in SPECIES}
+
+
+def fine_block(centre, side=0.04, n=8, nH=300.0, T=600.0, infall=5.0, m_per_nH=1.0):
+    """A block of n^3 fine AMR cells of side `side` (proper kpc) around `centre`, resolving a
+    20 pc aperture, with gas falling radially inward at `infall` km/s so the aperture's
+    supply is nonzero. They sit after the uniform grid's entries (Snapshot.n_grid); masks use
+    the grid only. m_per_nH: cell mass per unit nH."""
+    w = side / n
+    idx = np.indices((n,) * 3).reshape(3, -1).T
+    pos = np.asarray(centre, float) - side / 2 + (idx + 0.5) * w
+    d = pos - centre
+    r = np.linalg.norm(d, axis=1)
+    vel = -infall * d / r[:, None]
+    k = len(pos)
+    xh2, xe = np.full(k, 1e-4), np.full(k, 1e-4)
+    return {"pos": pos, "vel": vel, "mass": np.full(k, m_per_nH * nH), "width": np.full(k, w),
+            "T": np.full(k, T), "nH": np.full(k, nH), "xH2": xh2, "xe": xe, "level": np.full(k, 9),
+            "phi": np.zeros(k), "potential": np.zeros(k), "species": species(xh2, xe)}
+
+
+def append_cells(gas, extra):
+    """The grid gas followed by extra (fine) cells, species included."""
+    out = {}
+    for k, v in gas.items():
+        if k == "species":
+            out[k] = {n: np.concatenate([v[n], extra["species"][n]]) for n in v}
+        else:
+            out[k] = np.concatenate([np.asarray(v), np.asarray(extra[k])])
+    return out
+
+
 def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, v_shift=(0, 0, 0), bridge_T=450.0):
     """One halo (a uniform DM sphere of radius 0.2 kpc at 400 rho_mean, so R_200 = 2^(1/3)
     times 0.2 kpc for the DM alone) in a sparse background, a gas grid with one E1 component
@@ -88,7 +131,8 @@ def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, 
     mass = np.full(ng, 1e-3 * m_p) * nH
     gas = {"pos": gpos, "vel": rng.normal(0, 1.0, (ng, 3)) + v_shift, "mass": mass,
            "width": np.full(ng, w), "T": T, "nH": nH, "xH2": xh2, "xe": np.full(ng, 1e-4),
-           "level": np.where(blk, 8, 5), "phi": np.zeros(ng), "potential": np.zeros(ng)}
+           "level": np.where(blk, 8, 5), "phi": np.zeros(ng), "potential": np.zeros(ng),
+           "species": species(xh2, np.full(ng, 1e-4))}
     tp = rng.random((n_tr, 3)) * box
     tp[:40] = gpos[blk][rng.integers(0, blk.sum(), 40)] + rng.uniform(-w / 3, w / 3, (40, 3))
     trc = {"id": np.arange(n_tr) + 10**6, "pos": tp, "flag": np.zeros(n_tr, int),

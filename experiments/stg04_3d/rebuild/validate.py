@@ -1,69 +1,137 @@
-"""Each side's records validated on their own before any comparison (Dots, 0054989 item 2):
-the dump schedule against the expected grid, keys, every required field of plan section 2's
-list present or declared unavailable with a reason, and unit records for every tracer at the
-decision dates. Gaps and disagreements are charged to the claims that use them, so a P2-only
-gap defers P2 and leaves P1 standing (plan section 4).
+"""Each side's records validated on their own before any comparison (Dots, 0054989 item 2;
+b31a858 item 1).
 
-Claims: P1 (H, the fixed-radius gas fluxes, cores, tracers and units: P1a's inputs), P1b
-(the gas-DM offset and R5), replay (V1's inputs: DM fluxes, incoming state, potential and
-work, the moving surfaces, apertures, E2's inputs and tracer mask states) and P2."""
+Completeness is checked against what the native dumps hold, read independently of both paths
+(expectations()): the dump schedule with its decision and horizon dumps, and each dump's
+inventory, which names every tracer, the species fields and the cell and particle counts, zero
+populations included. Every dump must carry its inventory record, a record for every expected
+tracer, a unit for every tracer at the decision dates, and the P2 row. Emptying a dump on both
+sides, or deleting the same tracer on both, therefore fails.
+
+Each field of plan section 2's list is present or declared unavailable, and a declared reason
+must be one that applies to that field and whose physical condition the record shows: "no R_200"
+only where R_200 is not finite; a first detection only for backward differences, and only where
+no previous retained host holds more than half the particles; an empty aperture only where its
+cell count is zero; a failed aperture centre only where the iteration did not converge, recorded
+as unknown coverage, not as a pass; no backward centre velocity only where no previous converged
+centre exists. Any other reason is a gap charged to the field's claim.
+
+Claims: P1 (H, the fixed-radius gas fluxes, cores, tracers and units: P1a's inputs), P1b (the
+gas-DM offset and R5), replay (the completeness of V1's inputs: DM fluxes, incoming state,
+potential and work, profiles, moving surfaces, apertures, E2's inputs and tracer states; the
+two-mode V1 pass itself is later and separate) and P2."""
 from dataclasses import dataclass, field
 
+import numpy as np
+
 RADII = ("r0.05", "r0.1", "r0.2")
-FLUX = ("gas_in", "gas_out", "gas_net", "dm_in", "dm_out", "dm_net", "dm_n", "support", "eta",
-        "residual", "vt_gas")
-INC = ("inc_T", "inc_xH2", "inc_xe", "inc_p_radial", "inc_p_tangential", "inc_e_kinetic",
-       "inc_e_enthalpy", "inc_epot")
-AP = ("bulk_v", "vr_mean", "a", "J", "inertia", "inertia_singular", "a_peculiar", "mr2", "K_res",
-      "K_bulk_frame", "K_proper_frame", "radial_span", "E_thermal", "W_gas", "nH_mw", "nH_peak",
-      "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak", "finest", "floor", "centre_v",
-      "check_K_model_bulk", "check_K_model_spin", "check_sigma2_closing", "check_resid_K_bulk_spin",
-      "check_resid_thermal", "check_resid_W", "check_flag_overcost", "check_flag_zero_span",
-      "check_flag_singular_inertia", "gas_in", "gas_out", "gas_net")
+SPECIES = ("De", "H2I", "H2II", "HI", "HII", "HM", "HeI", "HeII", "HeIII")
+
+
+def surface_fields(species=SPECIES):
+    return (["gas_in", "gas_out", "gas_net", "dm_in", "dm_out", "dm_net", "dm_n", "support", "eta",
+             "residual", "vt_gas", "inc_T"] + ["inc_sp_" + n for n in sorted(species)] +
+            ["inc_p_radial", "inc_p_tangential", "inc_e_kinetic", "inc_e_enthalpy", "inc_epot"])
+
+
+AP_RECORD = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "inertia", "inertia_singular", "a_peculiar",
+             "mr2", "K_res", "K_bulk_frame", "K_proper_frame", "radial_span", "E_thermal", "W_gas",
+             "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak", "finest",
+             "floor", "centre_v", "E_external")
+CHECKS = ("K_model_bulk", "K_model_spin", "sigma2", "K_model", "resid_K", "sigma2_closing",
+          "resid_thermal", "resid_thermal_peak", "resid_W", "edge_speed", "edge_check", "flag_overcost",
+          "flag_zero_span", "flag_singular_inertia")
+IN_FIELDS = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_frame", "K_proper_frame",
+             "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw",
+             "xe_peak", "finest", "floor")
 CORE = ("mass", "n_cells", "centre", "r_mw", "r_half", "contraction", "E_thermal", "E_kinetic",
         "W_gas", "E_external", "e2", "finest", "floor", "labelled", "members", "nH_mw", "nH_peak",
         "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak")
 R4 = ("rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide")
+NEEDS_R200 = ("W", "K", "E", "proxy", "surface", "offset") + R4
+BACKWARD = ("v_s",) + tuple("R200_" + f for f in surface_fields()) + tuple(r + "_work" for r in RADII)
+INVENTORY = ("tracer_ids", "species", "n_dm", "n_grid", "n_fine", "n_hosts", "z", "kept")
+
+
+def _ap_fields(tag):
+    return ([f"{tag}_{f}" for f in AP_RECORD] + [f"{tag}_check_{k}" for k in CHECKS] +
+            [f"{tag}_{f}" for f in surface_fields()] + [f"{tag}_shell", f"{tag}_empty"])
 
 
 def _host_schema():
-    s = {f: "P1" for f in ("n_dm", "dm_ids", "centre", "R200", "M200", "W", "K", "E", "proxy") + R4}
-    s.update({"offset": "P1b", "R5": "P1b", "surface": "replay"})
+    s = {f: "P1" for f in ("n_dm", "dm_ids", "M_dm_fof", "centre", "R200", "M200", "W", "K", "E", "proxy") + R4}
+    s.update({"offset": "P1b", "R5": "P1b", "surface": "replay", "profile": "replay"})
     for r in RADII:
-        for f in ("gas_in", "gas_out", "gas_net"):
-            s[f"{r}_{f}"] = "P1"
-        for f in FLUX[3:] + ("phi", "work") + INC:
+        for f in surface_fields():
+            s[f"{r}_{f}"] = "P1" if f in ("gas_in", "gas_out", "gas_net") else "replay"
+        for f in ("phi", "work", "M_gas_enc", "M_dm_enc"):
             s[f"{r}_{f}"] = "replay"
-    for f in FLUX:
+        for f in IN_FIELDS:
+            s[f"{r}_in_{f}"] = "replay"
+    for f in surface_fields():
         s["R200_" + f] = "replay"
-    s.update({"R200_shell_gas": "replay", "R200_shell_dm": "replay", "v_s": "replay",
-              "ap_converged": "replay", "ap_iterations": "replay", "ap_mass": "replay",
-              "ap_n_cells": "replay", "ap_empty": "replay", "ap_centre": "replay"})
-    s.update({"ap_" + f: "replay" for f in AP})
+    s.update({"R200_shell": "replay", "R200_M_gas_enc": "replay", "R200_M_dm_enc": "replay", "v_s": "replay",
+              "ap_converged": "replay", "ap_iterations": "replay", "ap_centre": "replay"})
+    for tag in ("ap", "apdm"):
+        s.update({f: "replay" for f in _ap_fields(tag)})
+    return s
+
+
+def _core_schema():
+    s = {f: ("P1" if f in ("members", "mass", "floor", "centre") else "replay") for f in CORE}
+    s.update({"cap_" + f: "replay" for f in IN_FIELDS})
     return s
 
 
 SCHEMA = {
     "host": _host_schema(),
-    "core": {f: ("P1" if f in ("members", "mass", "floor", "centre") else "replay") for f in CORE},
-    "labelled": {f: ("P1" if f in ("members", "mass", "floor", "centre") else "replay") for f in CORE},
-    "tracer": {"cell": "P1", "flag": "P1", "mass": "P1", "e1": "replay", "label": "replay"},
+    "core": _core_schema(),
+    "labelled": _core_schema(),
+    "tracer": {"cell": "P1", "flag": "P1", "mass": "P1", "e1": "replay", "label": "replay", "pos": "replay",
+               "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay"},
     "unit": {"unit": "P1"},
     "p2": {"inputs": "P2"},
+    "inventory": {f: "P1" for f in INVENTORY},
 }
+# a key present on one side only, or missing, is charged to its kind's claim
+KIND_CLAIM = {"host": "P1", "core": "P1", "labelled": "P1", "tracer": "P1", "unit": "P1", "p2": "P2",
+              "inventory": "P1"}
 CLAIMS = ("P1", "P1b", "replay", "P2")
 REBUILD_CLAIM = {"outcome": "P1", "feature": "P1", "eligibility": "P1", "bracket": "P1",
-                 "coverage": "P1", "R200_flux": "replay", "ledger": "P1"}
+                 "track_bracket": "P1", "core_track": "P1", "coverage": "P1", "backward": "replay",
+                 "ledger": "P1"}
 P1B_FEATURES = ("offset", "R5")
-# reasons that say a field does not apply to this record (a definitional absence, not a gap):
-# they are not charged to any claim; every other declared reason is a gap
-NOT_APPLICABLE = ("no R_200", "first detection", "aperture empty", "no backward centre velocity")
+
+# the reasons that may excuse a field; each is checked against the record's condition
+FIRST = "first detection or no main progenitor holding more than half"
+NO_R200 = "no R_200"
+EMPTY = "aperture empty"
+NO_CENTRE = "aperture centre failed: unknown coverage"
+NO_CV = "no backward centre velocity (S-F3)"
+DEFERRED = ("R5 needs S4", "P2's candidates and scores need S4")   # SciPy: gaps, charged
+
+
+def expectations(snapshots, decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
+    """What the native dumps hold, read with the shared reader alone and independently of both
+    paths: per dump its time, cycle, redshift and inventory (zero populations explicit)."""
+    out = []
+    for s in snapshots:
+        out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept),
+                    "inventory": s.inventory(), "decision": float(s.z) in decisions,
+                    "horizon": float(s.z) in horizons})
+    zs = {e["z"] for e in out}
+    missing = [z for z in tuple(decisions) + tuple(horizons) if z not in zs]
+    if missing:
+        raise ValueError(f"the schedule has no dump at z = {missing}")
+    return out
 
 
 @dataclass
 class Gate:
     schedule_ok: bool = True
     problems: dict = field(default_factory=lambda: {c: [] for c in CLAIMS})
+    unknown_coverage: list = field(default_factory=list)
+    v1_pass: str = "not run: the two-mode V1 pass is later and separate"
 
     def fail(self, claim, what):
         self.problems[claim].append(what)
@@ -73,12 +141,58 @@ class Gate:
         return {c: not v for c, v in self.problems.items()}
 
 
+def _share(a_ids, b_ids):
+    s = set(a_ids)
+    return len(s & set(b_ids)) / max(len(s), 1)
+
+
+def _justified(kind, f, reason, v, prev_hosts):
+    """Whether a declared reason applies to this field and the record shows its condition.
+    Returns (ok, unknown_coverage)."""
+    if reason.startswith(DEFERRED):
+        return False, False
+    if kind == "host":
+        ids = v.get("dm_ids", [])
+        if reason == NO_R200:
+            return f in NEEDS_R200 and not np.isfinite(v.get("R200", np.nan)), False
+        if reason == FIRST:
+            return f in BACKWARD and not any(_share(ids, p.get("dm_ids", [])) > 0.5
+                                             for p in prev_hosts.values()), False
+        if reason == EMPTY:
+            for tag in ("ap", "apdm"):
+                if f in _ap_fields(tag):
+                    return v.get(f"{tag}_n_cells") == 0 and v.get(f"{tag}_empty") is True, False
+            for r in RADII:
+                if f.startswith(f"{r}_in_"):
+                    return v.get(f"{r}_in_n_cells") == 0, False
+            return False, False
+        if reason == NO_CENTRE:
+            return f in _ap_fields("ap") and v.get("ap_converged") is False, True
+        if reason == NO_CV:
+            for tag in ("ap", "apdm"):
+                if f == f"{tag}_centre_v" or f in [f"{tag}_{x}" for x in surface_fields()]:
+                    if tag == "apdm":
+                        return True, False          # the DM-centred sensitivity has no motion
+                    return not any(_share(ids, p.get("dm_ids", [])) > 0.5 and p.get("ap_converged")
+                                   for p in prev_hosts.values()), False
+            return False, False
+        return False, False
+    if kind in ("core", "labelled") and reason == EMPTY:
+        return f.startswith("cap_") and v.get("cap_n_cells") == 0, False
+    return False, False
+
+
 def validate(run, expected, gate, side):
-    """expected: the scheduled (time, cycle) of every dump, in order."""
+    """expected: expectations() from the native dumps. A bare schedule of (time, cycle) pairs
+    fails every claim: completeness needs the native inventories."""
     if not expected:
-        raise ValueError("an expected schedule is required")
+        raise ValueError("expectations from the native dumps are required")
+    if not isinstance(expected[0], dict):
+        for c in CLAIMS:
+            gate.fail(c, f"{side}: no native inventories to check completeness against")
+        expected = [{"t": t, "cycle": c, "inventory": None, "decision": False} for t, c in expected]
     got = [(d.get("t"), d.get("cycle")) for d in run]
-    if got != list(expected):
+    if got != [(e["t"], e["cycle"]) for e in expected]:
         gate.schedule_ok = False
         for c in CLAIMS:
             gate.fail(c, f"{side}: schedule {got[:3]}... differs from the expected grid")
@@ -88,21 +202,45 @@ def validate(run, expected, gate, side):
         for c in CLAIMS:
             gate.fail(c, f"{side}: a dump key repeats")
         return
-    for i, d in enumerate(run):
+    prev_hosts = {}
+    for i, (d, e) in enumerate(zip(run, expected)):
         rec = d.get("records")
         if rec is None:
             for c in CLAIMS:
                 gate.fail(c, f"{side} dump {i}: no records ({d.get('reason', 'no reason given')})")
+            prev_hosts = {}
             continue
-        seen_tracers = set()
+        inv = e.get("inventory")
+        if inv is not None:
+            got_inv = rec.get(("inventory", 0))
+            if got_inv is None:
+                for c in CLAIMS:
+                    gate.fail(c, f"{side} dump {i}: no inventory record")
+            else:
+                for fld in ("tracer_ids", "species", "n_dm", "n_grid", "n_fine"):
+                    if got_inv.get(fld) != inv[fld]:
+                        gate.fail("P1", f"{side} dump {i}: inventory {fld} differs from the native dump")
+                if got_inv.get("n_hosts") != sum(1 for k in rec if isinstance(k, tuple) and k[0] == "host"):
+                    gate.fail("P1", f"{side} dump {i}: n_hosts does not match the host records")
+            want = set(inv["tracer_ids"])
+            have = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "tracer"}
+            if have != want:
+                gate.fail("P1", f"{side} dump {i}: tracer records {len(have)} of {len(want)} expected")
+            if e.get("decision"):
+                units = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "unit"}
+                if units != want:
+                    gate.fail("P1", f"{side} dump {i}: unit records do not cover every expected tracer")
+        if ("p2", 0) not in rec:
+            gate.fail("P2", f"{side} dump {i}: no P2 row")
+        hosts_now = {}
         for k, v in rec.items():
             if not (isinstance(k, tuple) and len(k) == 2 and k[0] in SCHEMA and isinstance(k[1], int)
                     and not isinstance(k[1], bool)):
                 for c in CLAIMS:
                     gate.fail(c, f"{side} dump {i}: malformed key {k!r}")
                 continue
-            if k[0] == "tracer":
-                seen_tracers.add(k[1])
+            if k[0] == "host":
+                hosts_now[k] = v
             un = v.get("unavailable", {})
             for f, claim in SCHEMA[k[0]].items():
                 present, declared = f in v, f in un
@@ -110,14 +248,17 @@ def validate(run, expected, gate, side):
                     gate.fail(claim, f"{side} dump {i} {k}: {f} both present and declared unavailable")
                 elif not present and not declared:
                     gate.fail(claim, f"{side} dump {i} {k}: {f} missing with no reason")
-                elif declared and not (isinstance(un[f], str) and un[f].strip()):
-                    gate.fail(claim, f"{side} dump {i} {k}: {f} unavailable without a reason")
-                elif declared and not un[f].startswith(NOT_APPLICABLE):
-                    gate.fail(claim, f"{side} dump {i} {k}: {f} unavailable ({un[f]})")
-        if d.get("decision") or d["z"] in (22.0, 18.0):
-            units = {k[1] for k in rec if k[0] == "unit"}
-            if units != seen_tracers:
-                gate.fail("P1", f"{side} dump {i}: unit records do not cover every tracer")
+                elif declared:
+                    reason = un[f]
+                    if not (isinstance(reason, str) and reason.strip()):
+                        gate.fail(claim, f"{side} dump {i} {k}: {f} unavailable without a reason")
+                        continue
+                    ok, unknown = _justified(k[0], f, reason, v, prev_hosts)
+                    if not ok:
+                        gate.fail(claim, f"{side} dump {i} {k}: {f} unavailable ({reason})")
+                    elif unknown:
+                        gate.unknown_coverage.append((side, i, k, f))
+        prev_hosts = hosts_now
 
 
 def charge(gate, comparison, where):
@@ -125,7 +266,7 @@ def charge(gate, comparison, where):
     def claim_of(k, f=None):
         kind = k[0]
         if kind in SCHEMA:
-            return SCHEMA[kind].get(f, "P1") if f is not None else "P1"
+            return SCHEMA[kind].get(f, KIND_CLAIM[kind]) if f is not None else KIND_CLAIM[kind]
         if kind == "feature" and f in P1B_FEATURES:
             return "P1b"
         return REBUILD_CLAIM.get(kind, "P1")

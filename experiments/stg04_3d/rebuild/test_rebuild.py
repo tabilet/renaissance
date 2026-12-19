@@ -12,11 +12,12 @@ import warnings
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.common.compare import compare
 from experiments.stg04_3d.fixtures import runs
-from experiments.stg04_3d.rebuild import rebuild as rb, tracks as T
+from experiments.stg04_3d.rebuild import rebuild as rb, tracks as T, validate as V
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import record
 
 DEC = ((18.0, 16.0), (22.0, 16.0))
+FLOOR = 1e3                       # Msun: below both fixture hosts
 A_KEY, B_KEY = 1000, 2500
 
 
@@ -35,8 +36,14 @@ def runs_copy():
     return copy.deepcopy(red), copy.deepcopy(ref)
 
 
-def expected(run):
-    return [(d["t"], d["cycle"]) for d in run]
+@functools.lru_cache(maxsize=1)
+def native():
+    """The expectations read from the native dumps, independently of both paths."""
+    return V.expectations(runs.sequence(30))
+
+
+def expected(run=None):
+    return native()
 
 
 def host(run, j, key):
@@ -46,13 +53,14 @@ def host(run, j, key):
 def check(red, ref, **kw):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return rb.full_cadence_check(red, ref, expected(fixture()[0]), decisions=DEC, **kw)
+        kw.setdefault("mass_floor", FLOOR)
+        return rb.full_cadence_check(red, ref, expected(), decisions=DEC, **kw)
 
 
 class Gate(unittest.TestCase):
     def test_both_complete_paths_pass_p1_and_replay_and_defer_p1b_and_p2(self):
         g = check(*fixture())
-        self.assertEqual(g.passed, {"P1": True, "P1b": False, "replay": True, "P2": False}, g.problems["P1"][:3])
+        self.assertEqual(g.passed, {"P1": True, "P1b": False, "replay": True, "P2": False}, (g.problems["P1"][:3], g.problems["replay"][:3]))
         self.assertTrue(all("SciPy" in p for p in g.problems["P2"]))
         self.assertTrue(all("R5" in p for p in g.problems["P1b"]))
 
@@ -66,8 +74,8 @@ class Gate(unittest.TestCase):
 
     def test_empty_runs_and_a_wrong_grid_fail(self):
         with self.assertRaises(ValueError):
-            rb.full_cadence_check([], [], [])
-        g = rb.full_cadence_check([], [], expected(fixture()[0]))
+            rb.full_cadence_check([], [], [], mass_floor=FLOOR)
+        g = rb.full_cadence_check([], [], expected(), mass_floor=FLOOR)
         self.assertFalse(any(g.passed.values()))
         red, ref = runs_copy()
         for d in (red, ref):            # equal length on both sides, the same wrong time
@@ -107,7 +115,7 @@ class Gate(unittest.TestCase):
 
     def test_a_replay_only_drift_leaves_p1_standing(self):
         red, ref = runs_copy()
-        host(ref, 12, A_KEY)["r0.1_inc_T"] *= 1.01
+        host(ref, 12, A_KEY)["r0.1_dm_in"] *= 1.01
         g = check(red, ref)
         self.assertTrue(g.passed["P1"])
         self.assertFalse(g.passed["replay"])
@@ -135,7 +143,7 @@ class Outcomes(unittest.TestCase):
     def out(self, run, dz=18.0, hz=16.0):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            res = rb.rebuild(run, dz, hz)
+            res = rb.rebuild(run, dz, hz, FLOOR)
         return {k[3]: v["outcome"] for k, v in res.items() if k[0] == "outcome"}, res
 
     def test_explicit_horizons(self):
@@ -146,7 +154,7 @@ class Outcomes(unittest.TestCase):
         # B's first qualifying core is at z = 15: it changes only the z = 15 horizon
         self.assertEqual(o15[B_KEY], p1.POSITIVE)
         with self.assertRaises(TypeError):
-            rb.rebuild(red, 18.0)                   # no default horizon
+            rb.rebuild(red, 18.0)                   # no default horizon or floor
 
     def test_units_with_no_assigned_tracers_are_included(self):
         red, _ = runs_copy()
@@ -218,11 +226,11 @@ class Outcomes(unittest.TestCase):
         sub = rb.subsample(red, keep)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            res = rb.rebuild(sub, 18.0, 16.0)
+            res = rb.rebuild(sub, 18.0, 16.0, FLOOR)
         j = keep.index(19)
         R, Rp = host(red, 19, A_KEY)["R200"], host(red, keep[j - 1], A_KEY)["R200"]
         v_s = (R - Rp) / (red[19]["t"] - red[keep[j - 1]]["t"]) / rb.KMS_KPC_MYR
-        got = res[("R200_flux", red[19]["t"], A_KEY)]
+        got = res[("backward", red[19]["t"], A_KEY)]
         self.assertAlmostEqual(got["v_s"], v_s)
         self.assertNotAlmostEqual(got["v_s"], host(red, 19, A_KEY)["v_s"])   # not copied
         f = res[("feature", 18.0, A_KEY)]

@@ -12,9 +12,12 @@ Decisions and horizons are explicit: P1's primary is z = 18 to z = 16, its secon
 to z = 16, A's secondary horizon z = 15. Features use only the permitted prefix (dumps at or
 before the decision date).
 """
+import itertools
 import math
 
 import numpy as np
+
+from experiments.stg04_3d.reducer import constants as C
 
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.common.compare import compare
@@ -97,21 +100,39 @@ def brackets(run, lineage, end=None):
                "right_censored": b["right_censored"],
                "floor_censored": bool(b["upper"] is not None and states[b["upper"]][1][ep]),
                "gaps": sorted((t, r) for t, r in reasons.items())}
+        if ep == "E2":
+            rec.update({"loss_lower_t": None, "loss_upper_t": None, "loss_widened": False})
         if ep == "E2" and b["upper"] is not None:
-            after = seq[b["upper"]:]
-            lost = next((k for k, x in enumerate(after) if x is False), None)
-            rec["loss_t"] = None if lost is None else times[b["upper"] + lost]
+            # E2's loss as a bracket: the last dump still showing E2 and the first seen without
+            # it, widened by any gap between them (Dots, b31a858 item 1)
+            after = list(range(b["upper"], len(seq)))
+            first_off = next((i for i in after if seq[i] is False), None)
+            if first_off is None:
+                rec["loss_lower_t"] = rec["loss_upper_t"] = None
+                rec["loss_widened"] = False
+            else:
+                last_on = max(i for i in after if i < first_off and seq[i])
+                rec["loss_lower_t"], rec["loss_upper_t"] = times[last_on], times[first_off]
+                rec["loss_widened"] = any(seq[i] is None for i in range(last_on + 1, first_off))
         out[ep] = rec
     return out
 
 
 # ----------------------------------------------------------------------------- features
 
-def _r200_flux(shell, v_s, dr=0.02):
-    """The R_200 inflow and outflow at surface speed v_s from the stored shell contents."""
-    if shell is None or v_s is None:
-        return None
-    vr, m = (np.asarray(x, float) for x in shell)
+G_KPC = C.G
+_hubble = C.hubble
+
+
+def shell_flux(contents, v_frame, v_s, dr, z):
+    """A surface's inflow and outflow rebuilt from the stored raw shell contents, in the given
+    frame and at surface speed v_s (Dots, b31a858 item 5)."""
+    if contents is None or v_s is None or not contents["m"]:
+        return {"in": 0.0, "out": 0.0, "net": 0.0} if contents is not None and v_s is not None else None
+    d, v, m = (np.asarray(contents[x], float) for x in ("d", "v", "m"))
+    r = np.linalg.norm(d, axis=1)
+    u = v - np.asarray(v_frame, float)
+    vr = np.einsum("ij,ij->i", u, d) / np.where(r > 0, r, 1) + _hubble(z) * r
     rel = vr - v_s
     k = KMS_KPC_MYR / dr
     fin = float((m[rel < 0] * -rel[rel < 0]).sum()) * k
@@ -119,23 +140,70 @@ def _r200_flux(shell, v_s, dr=0.02):
     return {"in": fin, "out": fout, "net": fin - fout}
 
 
+def profile_phi(prof, x):
+    m = np.asarray(prof["gas_m"] + prof["dm_m"], float)
+    r = np.asarray(prof["gas_r"] + prof["dm_r"], float)
+    m, r = m[m > 0], r[m > 0]
+    return np.array([-G_KPC * (m[r <= xi].sum() / max(xi, 1e-30) + np.sum(m[r > xi] / r[r > xi]))
+                     for xi in np.atleast_1d(np.asarray(x, float))])
+
+
+def profile_work(now, before, R, dt):
+    """The interior work within R rebuilt from two profiles: the gas bins inside R (the fixed
+    radii are bin edges), each at its mass-weighted radius, in both potentials, over dt. The
+    reducer's per-element sum evaluates each element at its own radius; the two agree to the
+    bins' width (tested)."""
+    edges = np.asarray(now["edges"], float)
+    gm, gr = np.asarray(now["gas_m"], float), np.asarray(now["gas_r"], float)
+    s = (edges[1:] <= R * (1 + 1e-12)) & (gm > 0)
+    if not s.any():
+        return 0.0
+    return float(np.dot(gm[s], profile_phi(now, gr[s]) - profile_phi(before, gr[s]))) / dt
+
+
+def _min_image(d, box):
+    return d - box * np.floor(d / box + 0.5)
+
+
 def backward_differences(run, tracks):
-    """Per dump and host: v_s from the retained previous dump of its main progenitor (holding
-    more than half its particles), and the R_200 gas and DM fluxes recomputed at that v_s."""
+    """Per dump and host, everything a backward difference feeds, rebuilt between retained
+    dumps after any subsampling: v_s from the main progenitor (holding more than half its
+    particles), the R_200 gas and DM fluxes at that v_s from the raw shell contents, the work
+    within each fixed radius from the two profiles, and the moving aperture's supply in the
+    frame of its centre's backward velocity."""
     out = {}
     for j in tracks.present:
         if j not in tracks.prev_of:
             continue
         a = tracks.prev_of[j]
+        dt = run[j]["t"] - run[a]["t"]
         for k, h in T.hosts(run[j]).items():
             p, share = T.main_progenitor(tracks.prog[j].get(k, {}))
             prev = T.hosts(run[a]).get(p) if p is not None and share > 0.5 else None
             if prev is None or not np.isfinite(prev.get("R200", np.nan)) or not np.isfinite(h.get("R200", np.nan)):
                 out[(j, k)] = None
                 continue
-            v_s = (h["R200"] - prev["R200"]) / (run[j]["t"] - run[a]["t"]) / KMS_KPC_MYR
-            out[(j, k)] = {"v_s": v_s, "gas": _r200_flux(h.get("R200_shell_gas"), v_s),
-                           "dm": _r200_flux(h.get("R200_shell_dm"), v_s)}
+            v_s = (h["R200"] - prev["R200"]) / dt / KMS_KPC_MYR
+            sh = h.get("R200_shell") or {}
+            rec = {"v_s": v_s}
+            for s in ("gas", "dm"):
+                f = shell_flux(sh.get(s), sh.get("v_frame"), v_s, sh.get("dr", 0.02), run[j]["z"])
+                rec.update({f"R200_{s}_{x}": (f[x] if f else None) for x in ("in", "out", "net")})
+            for r in RADII:
+                rec[r + "_work"] = (profile_work(h["profile"], prev["profile"], float(r[1:]), dt)
+                                    if "profile" in h and "profile" in prev else None)
+            ash = h.get("ap_shell")
+            if ash is not None and prev.get("ap_converged") and h.get("ap_converged"):
+                box = run[j].get("box", 1e30)
+                cv = _min_image(np.asarray(h["ap_centre"], float) - np.asarray(prev["ap_centre"], float), box) \
+                    / dt / KMS_KPC_MYR
+                rec["ap_centre_v"] = cv.tolist()
+                for s in ("gas", "dm"):
+                    f = shell_flux(ash.get(s), cv, 0.0, ash["dr"], run[j]["z"])
+                    rec.update({f"ap_{s}_{x}": f[x] for x in ("in", "out", "net")})
+            else:
+                rec["ap_centre_v"] = None          # S-F3: no backward centre velocity
+            out[(j, k)] = rec
     return out
 
 
@@ -153,45 +221,78 @@ def _window_mean(ts, vals):
     return float(np.sum(0.5 * (vals[1:] + vals[:-1]) * np.diff(ts)) / (ts[-1] - ts[0]))
 
 
+def _finite(x):
+    return x is not None and not isinstance(x, bool) and np.isfinite(x)
+
+
+H_INPUTS = ("M200", "proxy", "W", "K", "rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide")
+
+
 def features(run, tracks, di, key, back):
     """P1's inputs for one unit, from the permitted prefix only (dumps at or before di)."""
     h = T.hosts(run[di])[key]
     t_dec = run[di]["t"]
-    f = {"M200": _get(h, "M200"), "proxy": _get(h, "proxy"), "W": _get(h, "W"), "K": _get(h, "K")}
-    for r4 in ("rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide"):
-        f[r4] = _get(h, r4)
-    # DM growth of the main progenitor over the 22 Myr before the decision, or since first
-    # detection if shorter, with the span kept
+    f = {x: _get(h, x) for x in H_INPUTS}
+    # DM growth of the main progenitor from the reducer history over the 22 Myr before the
+    # decision, or since first detection if shorter, with the span kept (plan 5.1 baseline H):
+    # the DM mass in each record, and only sampled dumps inside the window, never an earlier
+    # kept dump, so z = 22 and z = 18 use the same definition (Dots, b31a858 item 3)
     js = sorted(j for j in back if j <= di)
-    j0 = next(j for j in js if t_dec - run[j]["t"] <= GROWTH_MYR + 1e-9)
-    m0 = _get(T.hosts(run[j0])[back[j0]], "M200")
+    inwin = [j for j in js if t_dec - run[j]["t"] <= GROWTH_MYR + 1e-9 and run[j].get("sampled", True)]
+    j0 = inwin[0]
+    m0 = _get(T.hosts(run[j0])[back[j0]], "M_dm_fof")
+    m1 = _get(h, "M_dm_fof")
     span = t_dec - run[j0]["t"]
     f["growth_span"] = span
-    f["growth"] = (f["M200"] - m0) / span if span > 0 and m0 is not None and f["M200"] is not None else None
-    # pre-crossing flux window: samples before the first sampled crossing, or to the decision
+    f["growth"] = (m1 - m0) / span if span > 0 and _finite(m0) and _finite(m1) else None
+    # pre-crossing flux window: samples before the first sampled crossing, or to the decision;
+    # valid samples (finite net and gross inflow at every radius) are counted on their own and
+    # the others reported with their reason
     crossing = next((j for j in js if _crossed(T.hosts(run[j])[back[j]])), None)
     win = [j for j in js if crossing is None or j < crossing]
     f["first_crossing_t"] = None if crossing is None else run[crossing]["t"]
+    excluded = []
     for r in RADII:
-        ok = [j for j in win if _get(T.hosts(run[j])[back[j]], r + "_gas_net") is not None]
+        ok = []
+        for j in win:
+            hh = T.hosts(run[j])[back[j]]
+            bad = [fl for fl in ("_gas_net", "_gas_in") if not _finite(_get(hh, r + fl))]
+            if bad:
+                excluded.append([run[j]["t"], r, "no finite " + " and ".join(b[1:] for b in bad)])
+            else:
+                ok.append(j)
         ts = [run[j]["t"] for j in ok]
         f[r + "_n_samples"] = len(ok)
         f[r + "_longest_gap"] = float(max(np.diff(ts))) if len(ts) > 1 else None
         for name, fld in (("net", "_gas_net"), ("gross_in", "_gas_in")):
             vals = [T.hosts(run[j])[back[j]][r + fld] for j in ok]
             f[r + "_" + name] = _window_mean(ts, vals) if vals else None
+    f["excluded_samples"] = excluded
     f["offset"] = _get(h, "offset")                 # P1b, at the decision date
     f["R5"] = _get(h, "R5")
     return f
 
 
+def _ancestry_cooled(run, tracks, di, key):
+    """S-O2 by cumulative ancestry: the cooled label in any progenitor's gas, main or not, at
+    any sampled dump up to the decision date (Dots, b31a858 item 3)."""
+    for j, k in tracks.ancestors(di, key):
+        if j > di:
+            continue
+        s, _ = endpoint_state(run, j, k)
+        if s is not None and s[0]["cooled"]:
+            return True
+    return False
+
+
 def eligibility(run, tracks, di, key, back, feats, b):
     first = min(back)
+    flux_ok = all(_finite(feats[f"{r}_{x}"]) for r in RADII for x in ("net", "gross_in"))
     return p1.Eligibility(
-        already_cooled=bool(b["cooled"]["upper_t"] is not None and b["cooled"]["upper_t"] <= run[di]["t"]),
+        already_cooled=_ancestry_cooled(run, tracks, di, key),
         left_censored=_crossed(T.hosts(run[first])[back[first]]),
         n_samples=min(feats[r + "_n_samples"] for r in RADII),
-        valid_features=all(feats[k] is not None for k in ("M200", "proxy", "W", "K")))
+        valid_features=all(_finite(feats[k]) for k in H_INPUTS + ("growth",)) and flux_ok)
 
 
 # ----------------------------------------------------------------------------- outcomes
@@ -214,26 +315,25 @@ def _core_lineage_first(run, window, kind="labelled"):
     return first_floor
 
 
-def outcomes(run, tracks, decision_z, horizon_z):
+def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
     """Section 5.1's outcome rule for every eligible FoF unit at the decision date, those
     with no assigned tracers included, over the dumps after the decision and up to the
-    horizon only."""
+    horizon only. A unit whose complete follow-up stops in the window (a missed dump, a lost
+    link, a failed centre, the mass floor) is lost before its outcome."""
     di = _index(run, decision_z)
     rec = run[di]["records"]
     box = run[di].get("box", float("inf"))
     units = sorted(k[1] for k, v in T.hosts(run[di]).items()
                    if v["n_dm"] >= T.MIN_MEMBERS and np.isfinite(v.get("R200", np.nan)))
     unit_of = {k[1]: v["unit"] for k, v in rec.items() if k[0] == "unit"}
-    window = [j for j in tracks.present if j > di and run[j]["z"] >= horizon_z]
-    fwd = {u: tracks.forward(di, ("host", u)) for u in units}
+    window = [j for j in range(di + 1, len(run)) if run[j]["z"] >= horizon_z]
+    fwd = {u: tracks.forward(di, ("host", u), mass_floor) for u in units}
     lost = set()
     for u, (chain, end) in fwd.items():
         last = window[-1] if window else di
         if end is not None and end[0] <= last:
             lost.add(u)
-        elif any(not np.isfinite(T.hosts(run[j]).get(chain.get(j), {}).get("R200", np.nan))
-                 for j in window if j in chain):
-            lost.add(u)
+    window = [j for j in window if j in tracks.present]
     first_floor = _core_lineage_first(run, window)
     cores = []
     for j in window:
@@ -255,10 +355,13 @@ def outcomes(run, tracks, decision_z, horizon_z):
 
 # ------------------------------------------------------------------------ cohort ledger
 
-def statuses(run, tracks, endpoint, mass_floor):
+def statuses(run, tracks, endpoint, mass_floor, unseen=None):
     """Each host's status for one endpoint at each present dump: AT_RISK, USED_UP (an event
-    seen in its lineage, its own or a parent's) or UNKNOWN (first detected already above the
-    mass floor, a parent of unknown ancestry, or a missing or floor-affected state)."""
+    seen in its lineage, its own or a parent's) or UNKNOWN (first detected already at or above
+    the mass floor, a parent of unknown ancestry, or a missing or floor-affected state). A host
+    first seen below the floor is at risk: its history counts, though it stays out of A until
+    it reaches the floor (Dots, b31a858 item 4). unseen: filled with the (dump, host) pairs
+    that are unknown only because their own state could not be seen at that dump."""
     st = {}
     for j in tracks.present:
         for k, h in T.hosts(run[j]).items():
@@ -273,6 +376,8 @@ def statuses(run, tracks, endpoint, mass_floor):
                 base = history.descendant_status([st[(a, p)] for p in prog])
             if now is None or floor:
                 st[(j, k)] = history.USED_UP if base == history.USED_UP else history.UNKNOWN
+                if unseen is not None and base == history.AT_RISK:
+                    unseen.add((j, k))
             elif now:
                 st[(j, k)] = history.USED_UP
             else:
@@ -280,31 +385,46 @@ def statuses(run, tracks, endpoint, mass_floor):
     return st
 
 
+def _at_or_above(h, floor):
+    return (h.get("M200") or 0.0) >= floor
+
+
 def ledger(run, endpoint, mass_floor, volume=1.0):
     """S-R1 to S-R8 and S-M1 to S-M6 over each interval between consecutive present dumps,
-    from the records' links alone (Dots, 0054989 item 6). A is fixed at the interval's start."""
+    from the records' links alone (Dots, 0054989 item 6; b31a858 item 4). A is fixed at the
+    interval's start: hosts at risk and at or above the mass floor. An interval across a missed
+    dump is not a longer complete link: every member of A is lost to it. A link needs a strict
+    majority of the host's particles. A parent unknown only because its state was unseen at
+    the start, merging into a descendant with an observed event, has an uncertain success time
+    (S-M2): each feasible time is an assignment."""
     tr = T.Tracks(run)
-    st = statuses(run, tr, endpoint, mass_floor)
+    unseen = set()
+    st = statuses(run, tr, endpoint, mass_floor, unseen)
     out = []
     for a, b in zip(tr.present[:-1], tr.present[1:]):
         ha, hb = T.hosts(run[a]), T.hosts(run[b])
-        A = [k for k in ha if st[(a, k)] == history.AT_RISK]
+        gap = b != a + 1
+        A = [k for k in ha if st[(a, k)] == history.AT_RISK and _at_or_above(ha[k], mass_floor)]
         into = {}
         for k in ha:
-            d, _ = tr.desc[a].get(k, (None, 0.0))
-            if d is not None:
+            d, share = tr.desc[a].get(k, (None, 0.0))
+            if d is not None and share > 0.5:
                 into.setdefault(d, []).append(k)
+        state_b = {d: endpoint_state(run, b, d)[0] for d in hb}
         roster = {}
         for k in A:
-            d, _ = tr.desc[a].get(k, (None, 0.0))
-            if d is None:
+            d, share = tr.desc[a].get(k, (None, 0.0))
+            if gap:
+                roster[k] = history.Fate("loss", "missed dump")
+                continue
+            if d is None or share <= 0.5:
                 roster[k] = history.Fate("loss", "lost link")
                 continue
             hd = hb[d]
             if not np.isfinite(hd.get("R200", np.nan)):
                 roster[k] = history.Fate("loss", "failed centre")
                 continue
-            if (hd.get("M200") or 0) < mass_floor:
+            if not _at_or_above(hd, mass_floor):
                 roster[k] = history.Fate("loss", "below mass floor")
                 continue
             s, why = endpoint_state(run, b, d)
@@ -318,33 +438,93 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
             parents = into[d]
             if len(parents) > 1:
                 main, _ = T.main_progenitor(tr.prog[b].get(d, {}))
-                fates = history.merger_fates({p: st[(a, p)] for p in parents}, main, event)
-                roster[k] = fates[k]
+                pst = {p: st[(a, p)] for p in parents}
+                unc = sorted(p for p in parents if (a, p) in unseen) if event else []
+                if not unc:
+                    roster[k] = history.merger_fates(pst, main, event)[k]
+                    continue
+                # each uncertain parent's success at the start (used up) or within the interval
+                # (at risk at the start), from after_uncertain_success over the two times
+                alts = {}
+                for combo in itertools.product(*[sorted(history.after_uncertain_success(
+                        [run[a]["t"], run[b]["t"]], run[a]["t"])["assignments"].items()) for _ in unc]):
+                    q = dict(pst)
+                    q.update({p: c[1] for p, c in zip(unc, combo)})
+                    label = ", ".join(f"{p[1]} succeeded at {c[0]:g}" for p, c in zip(unc, combo))
+                    alts[label] = history.merger_fates(q, main, event)[k]
+                if len({(f.kind, f.reason, f.unresolved_order) for f in alts.values()}) == 1:
+                    roster[k] = next(iter(alts.values()))
+                else:
+                    roster[k] = history.Fate("merger", "uncertain success time", alternatives=alts,
+                                             source=f"descendant {d[1]} at {run[b]['t']:g}")
             else:
                 roster[k] = history.Fate("event" if event else "linked")
         entrants = [k for k in hb if not tr.prog[b].get(k)]
-        ent_events = sum(1 for k in entrants if (endpoint_state(run, b, k)[0] or ({endpoint: False}, {}))[0][endpoint])
-        iv = history.Interval(roster, len(entrants), run[b]["t"] - run[a]["t"], volume, ent_events)
-        out.append({"t0": run[a]["t"], "t1": run[b]["t"], "gap": any(a < g < b for g in tr.gaps),
-                    "ledger": history.ledger(iv)})
+        # entrant events: observed, not floor-affected (Dots, b31a858 item 4)
+        ent_events = sum(1 for k in entrants if state_b[k] is not None and state_b[k][0][endpoint]
+                         and not state_b[k][1][endpoint])
+        # observed first sites: descendants with a newly observed, unfloored event whose
+        # parents were not used up, each counted once whatever its allocation
+        sites = ent_events
+        if not gap:
+            for d, parents in into.items():
+                sb = state_b[d]
+                if sb is None or not sb[0][endpoint] or sb[1][endpoint]:
+                    continue
+                if any(st[(a, p)] == history.USED_UP for p in parents):
+                    continue
+                if all(st[(a, p)] == history.AT_RISK or (a, p) in unseen for p in parents):
+                    sites += 1
+        iv = history.Interval(roster, len(entrants), run[b]["t"] - run[a]["t"], volume, ent_events, sites)
+        out.append({"t0": run[a]["t"], "t1": run[b]["t"], "gap": gap, "ledger": history.ledger(iv)})
     return out
 
 
 # ----------------------------------------------------------------------------- rebuild
 
-def rebuild(run, decision_z, horizon_z, mass_floor=None):
-    """Everything P1 and the histories need, rebuilt from one side's records alone."""
+def core_tracks(run, tracks):
+    """Every core lineage (E1 cores and labelled regions), followed by shared member tracers
+    through consecutive retained dumps: first and last seen, floor at first sight, and the
+    times of its first and last sightings, so a core's history is rebuilt whole."""
+    out = {}
+    for kind in ("core", "labelled"):
+        prev, start = {}, {}
+        for j in tracks.present:
+            cur, prev_start, start = {}, start, {}
+            for k, v in run[j]["records"].items():
+                if k[0] != kind:
+                    continue
+                ms = set(v["members"])
+                parents = sorted(pk for pk, pm in prev.items() if ms & pm) if j - 1 in tracks.present else []
+                s0 = min((prev_start[pk] for pk in parents), default=(run[j]["t"], k[1], bool(v.get("floor"))))
+                cur[k] = ms
+                start[k] = s0
+                tr = out.setdefault((kind, s0[0], s0[1]), {"first_t": s0[0], "floor_at_first": s0[2],
+                                                           "last_t": run[j]["t"], "n_seen": 0})
+                tr["last_t"] = run[j]["t"]
+                tr["n_seen"] += 1
+            prev = cur
+    return out
+
+
+def rebuild(run, decision_z, horizon_z, mass_floor):
+    """Everything P1 and the histories need, rebuilt from one side's records alone: outcomes,
+    features and eligibility for every unit, brackets with E2 loss for the decision lineages
+    and every host track, core tracks, backward differences and the ledger for each endpoint
+    (Dots, b31a858 item 1). mass_floor is required."""
+    if mass_floor is None:
+        raise ValueError("the ledger needs a mass floor")
     tr = T.Tracks(run)
     out = {}
     di = _index(run, decision_z)
-    res, lost, n_cores = outcomes(run, tr, decision_z, horizon_z)
+    res, lost, n_cores = outcomes(run, tr, decision_z, horizon_z, mass_floor)
     for u, o in res.items():
         out[("outcome", decision_z, horizon_z, u)] = {"outcome": o, "lost": u in lost}
     for k in T.hosts(run[di]):
         if k[1] not in res:
             continue
         back = tr.backward(di, k)
-        fwd, end = tr.forward(di, k)
+        fwd, end = tr.forward(di, k, mass_floor)
         lineage = dict(back)
         lineage.update(fwd)
         b = brackets(run, lineage, end)
@@ -355,17 +535,23 @@ def rebuild(run, decision_z, horizon_z, mass_floor=None):
                                                   "reasons": p1.exclusion_reasons(e)}
         for ep, v in b.items():
             out[("bracket", decision_z, k[1], ep)] = v
+    # every host track from its first detection (no progenitor), complete follow-up only
+    for j in tr.present:
+        for k in T.hosts(run[j]):
+            if tr.prog.get(j, {}).get(k):
+                continue
+            fwd, end = tr.forward(j, k, mass_floor)
+            for ep, v in brackets(run, fwd, end).items():
+                out[("track_bracket", run[j]["t"], k[1], ep)] = dict(v, end=None if end is None else
+                                                                    [run[min(end[0], len(run) - 1)]["t"], end[1]])
+    for key, v in core_tracks(run, tr).items():
+        out[("core_track",) + key] = v
     for (j, k), v in backward_differences(run, tr).items():
-        if v is None:
-            out[("R200_flux", run[j]["t"], k[1])] = {"available": False}
-        else:
-            out[("R200_flux", run[j]["t"], k[1])] = {"available": True, "v_s": v["v_s"],
-                                                      **{f"{s}_{x}": v[s][x] for s in ("gas", "dm") for x in ("in", "out", "net")}}
+        out[("backward", run[j]["t"], k[1])] = {"available": False} if v is None else {"available": True, **v}
     out[("coverage", decision_z)] = {"labelled_cores_in_window": n_cores, "gaps": [run[i]["t"] for i in tr.gaps]}
-    if mass_floor is not None:
-        for ep in ENDPOINTS:
-            for iv in ledger(run, ep, mass_floor):
-                out[("ledger", ep, iv["t0"])] = iv
+    for ep in ENDPOINTS:
+        for iv in ledger(run, ep, mass_floor):
+            out[("ledger", ep, iv["t0"])] = iv
     return out
 
 
@@ -373,10 +559,13 @@ def rebuild(run, decision_z, horizon_z, mass_floor=None):
 
 def full_cadence_check(run_reducer, run_reference, expected, tolerances=None, decisions=((18.0, 16.0),),
                        rtol=1e-6, atol=1e-9, mass_floor=None):
-    """Plan section 4's full-cadence check (Dots, 0054989 item 2): each side validated on its
-    own (schedule, keys, required fields, explicit availability), then the records compared
-    both ways at every dump, then the two rebuilds compared, all with the same frozen
+    """Plan section 4's full-cadence check (Dots, 0054989 item 2; b31a858 item 1): each side
+    validated on its own against the native dumps' expectations (schedule, inventories, keys,
+    required fields, justified availability), then the records compared both ways at every
+    dump, then the two complete rebuilds, ledgers included, all with the same frozen
     tolerances. Returns a validate.Gate with separate P1, P1b, P2 and replay results."""
+    if mass_floor is None:
+        raise ValueError("the full-cadence check needs the mass floor: the ledger is part of it")
     from experiments.stg04_3d.rebuild import validate as V
     gate = V.Gate()
     for side, run in (("reducer", run_reducer), ("reference", run_reference)):
