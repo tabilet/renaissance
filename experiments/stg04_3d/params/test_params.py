@@ -50,5 +50,66 @@ class Golden(unittest.TestCase):
         g.render(filled, require_complete=True)
 
 
+class Variants(unittest.TestCase):
+    """Dots, 0054989 item 10."""
+
+    def test_refinement_exponent_and_periodicity(self):
+        p = g.segment1(g.MAIN)
+        self.assertEqual(p["MinimumMassForRefinementLevelExponent"], "-0.2")
+        self.assertEqual((p["LeftFaceBoundaryCondition"], p["RightFaceBoundaryCondition"],
+                          p["TopGridGravityBoundary"]), ("3 3 3", "3 3 3", "0"))
+        self.assertEqual(g.BUILD["precision"], "64")
+        for name in ("MinimumMassForRefinementLevelExponent", "TopGridGravityBoundary"):
+            self.assertIn(name, g.SOURCE_CHECKS)
+
+    def test_t3_has_its_2_hour_cap(self):
+        self.assertEqual(g.segment1(g.VARIANTS["T3"])["StopCPUTime"], "7200")
+        self.assertNotIn("StopCPUTime", g.segment1(g.MAIN))
+
+    def test_decreasing_restart_budgets(self):
+        n = len(g.chunks(g.MAIN))
+        cs = g.chunks(g.MAIN, [1800.0] * n, segment1_s=86400.0)
+        budgets = [int(c["StopCPUTime"]) for c in cs]
+        self.assertEqual(budgets[0], 6 * 86400)
+        self.assertEqual(budgets[1], 6 * 86400 - 1800)
+        self.assertTrue(all(a > b for a, b in zip(budgets, budgets[1:])))
+        with self.assertRaises(ValueError):
+            g.chunks(g.MAIN, [86400.0] * n)              # the forecast runs out of budget
+        with self.assertRaises(ValueError):
+            g.remaining_budgets([float("nan")], 10.0)
+        self.assertEqual(g.chunks(g.MAIN)[0]["StopCPUTime"], "@REMAINING_CPU_S@")   # the driver fills it
+
+    def test_t2b_conditional_restart_nested_window_and_skip(self):
+        from experiments.stg04_3d.common import grid
+        sv = grid.schedule("B", "i")
+        self.assertIsNone(g.t2b_plan(sv, 200.0, False))      # no E1 by z = 16: not run
+        kept = [s for s in sv if s.kind == "kept"]
+        e1 = kept[1].t_myr + 3.0                              # first E1 between the 2nd and 3rd kept
+        plan = g.t2b_plan(sv, e1, True)
+        self.assertEqual(plan["restart_from"], kept[1])
+        t0 = sv[0].t_myr
+        ks = [(t - t0) / g.T2B_DT_MYR for t in plan["times"]]
+        self.assertTrue(all(abs(k - round(k)) < 1e-9 for k in ks))        # on the 0.275 Myr grid
+        t2 = [s.t_myr for s in sv if s.kind == "transient" and plan["times"][0] <= s.t_myr <= plan["times"][-1]]
+        self.assertTrue(all(any(abs(t - x) < 1e-9 for x in plan["times"]) for t in t2))   # nested
+        self.assertGreaterEqual(plan["times"][-1], e1 + 10.0 - g.T2B_DT_MYR)
+        self.assertEqual(plan["StopCPUTime"], 8 * 3600)
+
+    def test_t1_variants_and_ic_settings(self):
+        for prob in g.T1_PROBLEMS:
+            p = g.t1_variant(prob)
+            self.assertEqual(p["ProblemType"], "@T1_PROBLEM@")
+            with self.assertRaises(ValueError):
+                g.render(p, require_complete=True)
+        self.assertEqual(g.t1_variant("no_floor_control", floor=False)["FloorOn"], "0")
+        self.assertEqual(g.t1_variant("mpi_1_and_8", ranks=8)["MPIRanks"], "8")
+        self.assertEqual(g.t1_variant("streaming_decay")["CosmologyFinalRedshift"], "100")
+        with self.assertRaises(ValueError):
+            g.t1_variant("unknown")
+        ic = g.ic_settings(g.MAIN)
+        self.assertEqual((ic["levelmin"], ic["seed"], ic["vbc_kms_at_z_init"]), ("8", str(g.S_MAIN), "5.9"))
+        self.assertEqual(ic["generator"], "@IC_GENERATOR@")
+
+
 if __name__ == "__main__":
     unittest.main()

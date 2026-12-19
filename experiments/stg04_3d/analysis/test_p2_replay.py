@@ -25,8 +25,24 @@ class Jeans(unittest.TestCase):
 
     def test_union_charged_for_distinct_candidates(self):
         self.assertEqual(p2.union_cost(["x", "y", "z"], ["y", "w"]), 4)
-        a, b, cost = p2.equal_cost_lists(["1", "2", "3", "4"], ["3", "5", "6"], 3)
-        self.assertEqual((a, b, cost), (["1", "2", "3"], ["3", "5", "6"], 5))
+        r4 = [("1", 9.0), ("2", 8.0), ("3", 7.0), ("4", 1.0)]
+        r5 = [("3", 0.2), ("5", 0.9), ("6", 0.5)]
+        a, b, cost = p2.equal_cost_lists(r4, r5, 3)
+        self.assertEqual(([i for i, _ in a], [i for i, _ in b], cost), (["1", "2", "3"], ["5", "6", "3"], 5))
+
+    def test_deduplication_by_identity_when_scores_differ(self):
+        # Dots, 0054989 item 10: the same patch scored differently by two lists is one candidate
+        self.assertEqual(p2.union_cost([("p", 3.0), ("q", 1.0)], [("p", 0.4)], [{"id": "q", "score": 9.0}]), 2)
+        self.assertEqual(p2.ranked([("p", 1.0), ("p", 5.0), ("r", 2.0)]), [("p", 5.0), ("r", 2.0)])
+        with self.assertRaises(ValueError):
+            p2.ranked([("p", float("nan"))])
+
+    def test_jeans_control_output_through_the_union(self):
+        patches = [{"id": f"p{i}", "gas_mass": 10 ** (3 + i), "radius": 0.01, "T": 200.0} for i in range(4)]
+        cands, scores = p2.jeans_control(patches)
+        self.assertEqual([c for c, _ in cands], sorted([c for c, _ in cands], key=lambda c: -scores[c]))
+        r4 = [(c, scores[c] * 0.5) for c, _ in cands]        # another list, other scores
+        self.assertEqual(p2.union_cost(cands, r4), len(cands))
 
     @unittest.skipUnless(HAVE_SCIPY, "S4's detectors need SciPy, named for the yixin venv")
     def test_s4_detectors_import_unchanged(self):

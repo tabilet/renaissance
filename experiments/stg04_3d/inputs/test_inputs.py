@@ -68,5 +68,34 @@ class ICModes(unittest.TestCase):
         self.assertFalse(icmodes.compare_modes(h, self.noise, 2.0, self.T, self.W)[0])
 
 
+class VelocityModes(unittest.TestCase):
+    """Dots, 0054989 item 10: gas and DM velocities checked mode by mode, each against its own
+    velocity transfer, the gas after removing its v_bc boost."""
+
+    def setUp(self):
+        rng = np.random.default_rng(5)
+        self.noise = rng.normal(size=(16, 16, 16))
+        self.Tdm = lambda k: 1 / (1 + (k / 3.0) ** 2)
+        self.Tgas = lambda k: 1 / (1 + (k / 2.0) ** 2)          # baryons lag on small scales
+        self.W = lambda k: np.sinc(k / (2 * np.pi * 16 / 2.0))
+        self.faH = 0.5 * 0.3
+
+    def test_each_species_against_its_own_transfer(self):
+        vdm = icmodes.realize_velocity(self.noise, 2.0, self.Tdm, self.W, self.faH)
+        vgas = icmodes.realize_velocity(self.noise, 2.0, self.Tgas, self.W, self.faH, offset=(5.9, 0, 0))
+        self.assertTrue(icmodes.compare_velocity_modes(vdm, self.noise, 2.0, self.Tdm, self.W, self.faH)[0])
+        self.assertTrue(icmodes.compare_velocity_modes(vgas, self.noise, 2.0, self.Tgas, self.W, self.faH,
+                                                       offset=(5.9, 0, 0))[0])
+        # the gas checked against the DM transfer fails, and so does a missing boost
+        self.assertFalse(icmodes.compare_velocity_modes(vgas, self.noise, 2.0, self.Tdm, self.W, self.faH,
+                                                        offset=(5.9, 0, 0))[0])
+        self.assertFalse(icmodes.compare_velocity_modes(vgas, self.noise, 2.0, self.Tgas, self.W, self.faH)[0])
+
+    def test_a_swapped_component_or_sign_is_detected(self):
+        v = icmodes.realize_velocity(self.noise, 2.0, self.Tdm, self.W, self.faH)
+        self.assertFalse(icmodes.compare_velocity_modes(v[[1, 0, 2]], self.noise, 2.0, self.Tdm, self.W, self.faH)[0])
+        self.assertFalse(icmodes.compare_velocity_modes(-v, self.noise, 2.0, self.Tdm, self.W, self.faH)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

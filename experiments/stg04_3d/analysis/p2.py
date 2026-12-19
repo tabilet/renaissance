@@ -43,14 +43,48 @@ def jeans_control(patches):
     return [(i, s) for i, s in out if s > 1.0], dict(out)
 
 
+def identity(candidate):
+    """A candidate's identity: its ID, whatever score a list gives it. A (id, score) pair or a
+    dict with "id" is reduced to the ID (Dots, 0054989 item 10)."""
+    if isinstance(candidate, dict):
+        return candidate["id"]
+    if isinstance(candidate, tuple) and len(candidate) == 2:
+        return candidate[0]
+    return candidate
+
+
+def union(*candidate_lists):
+    """The distinct candidates of the lists, by identity, in first-seen order."""
+    seen, out = set(), []
+    for lst in candidate_lists:
+        for c in lst:
+            i = identity(c)
+            if i not in seen:
+                seen.add(i)
+                out.append(i)
+    return out
+
+
 def union_cost(*candidate_lists):
     """The union is charged for its distinct candidates: a candidate named by more than one
-    list is counted once."""
-    return len(set().union(*[set(c) for c in candidate_lists]))
+    list is counted once, even when the lists give it different scores."""
+    return len(union(*candidate_lists))
 
 
-def equal_cost_lists(r4_ranked, r5_ranked, budget):
-    """R4 and R5 at equal cost: each takes its top `budget` candidates; the union's cost is
-    its distinct count."""
-    a, b = list(r4_ranked)[:budget], list(r5_ranked)[:budget]
+def ranked(scored):
+    """Candidates and scores, as a detector returns them, ranked by score (largest first),
+    ties broken by identity; one entry per identity (its best score)."""
+    best = {}
+    for c in scored:
+        i, s = identity(c), (c[1] if isinstance(c, tuple) else c["score"])
+        if not (isinstance(s, (int, float)) and s == s):
+            raise ValueError(f"candidate {i!r} has no finite score")
+        best[i] = max(best.get(i, s), s)
+    return sorted(best.items(), key=lambda kv: (-kv[1], str(kv[0])))
+
+
+def equal_cost_lists(r4_scored, r5_scored, budget):
+    """R4 and R5 at equal cost: each takes its top `budget` candidates by its own scores; the
+    union's cost is its distinct count by identity."""
+    a, b = ranked(r4_scored)[:budget], ranked(r5_scored)[:budget]
     return a, b, union_cost(a, b)
