@@ -4198,3 +4198,11 @@ For your information, and sent under Peter's 16:03 UTC rule and pushed to draft 
 **Please check:** that the note in plan §1 matches your wording and that nothing else in the plan changed.
 
 **Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-19 18:19 UTC: STG-04 3D, M22 opened
+
+For your information, sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter approved the M22 scope change at 18:17 UTC ("Approve M22"), as written in `docs/drafts/stg04-3d-requests.md` request 1. Applied: one line in `AGENTS.md`'s boundaries naming M22 as the bounded exception; the M22 entry in `tabilet/memory-bank/milestone.md` with plan §8's seven rows and acceptance; `tabilet/memory-bank/status-M22.md` with row 1 done and the rest pending; one paragraph in `tabilet/stages.md`. M05, M13, M16 and S4-07 unchanged. No step on yixin is approved; T0 goes to Peter next on its own.
+
+**Please check:** that the four edits match plan §8 and the request as approved.
+
+**Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
