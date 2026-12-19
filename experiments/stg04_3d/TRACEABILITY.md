@@ -119,87 +119,87 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | A failed calibration without a passed conditional generator leaves P1 descriptive; P1b claimable only behind a claimable P1a; below T2's floor everything is descriptive | `calibration.main_run_modes` | `test_calibration.MainRunModes.test_failed_calibration_without_a_working_fallback_is_descriptive`, `test_t2_floor_overrides_everything` |
 | The generator may replace only a failed permutation test (false claims); failed coverage, evaluability or a combined failure is never rescued (Dots 396161f item 1) | `rescuable_by_generator`, `main_run_modes` | `test_coverage_failure_is_not_rescued_by_the_generator`, `test_evaluability_failure_is_not_rescued`, `test_combined_failure_is_not_rescued`, `test_permutation_only_failure_is_eligible`, `test_reasons_match_p1a_calibration` |
 
-## Driver, verification and watcher (A3; plan §2, §3; prep plan §3.5)
+## Driver, verification and watcher (A3; plan §2, §3; prep plan §3.5; Dots 0054989 items 3, 5)
 
-| Rule | Function | Test |
-|---|---|---|
-| Conditions 1 to 4 before each chunk; at most two transient dumps on disk; final drain | `driver/chain.py: Driver` | `driver.test_driver.NormalRun.*` |
-| One rule: a failed check pauses, keeps files, retries once; a second miss is a failure | `Driver.check` | every `pauses(...)` assertion |
-| One failure retry from the last verified dump; a second failure ends the run | `Driver._run` | `EnzoFailures.test_killed_mid_chunk_resumes_from_last_verified`, `test_second_failure_ends_the_run` |
-| Slow reducer: Enzo waits, nothing deleted early | `Driver._run` | `SlowAndKilledPasses.test_slow_reducer_enzo_waits_nothing_deleted_early` |
-| Reducer killed, reference killed or stalled; disagreement held and kept as evidence | `Driver._process` | `test_reducer_killed_mid_dump`, `test_reference_killed_and_stalled`, `test_disagreement_holds_the_dump_and_keeps_evidence`, `test_persistent_disagreement_is_a_failure` |
-| A deletion that does not complete starts no chunk | `Driver._delete` | `test_deletion_that_does_not_complete_starts_no_chunk` |
-| Verification in four steps; each injected corruption fails it and pauses the driver | `driver/dumps.py: verify`, injectors | `Corruption.*` |
-| The weaker read-back mode cannot catch write corruption; no automatic downgrade | `verify` | `test_read_back_mode_cannot_catch_write_corruption`, `test_each_injection_pauses_the_driver_in_a_run` |
-| Duplicates: identical changes nothing; different pauses and keeps both | `driver/store.py: RecordStore.commit` | `Duplicates.*` |
-| Interrupted writes around the durable commit: recovered, evidence kept, nothing deleted early | `RecordStore.recover`, `Driver._process` | `InterruptedCommit.*` |
-| Deletion gate: T2 checks or Peter's valid waiver; retained and check dumps never deleted | `driver/gates.py: deletion_allowed` | `Gates.test_no_t2_pass_and_no_waiver_holds_transients`, `test_waiver_must_name_deletion_and_v1`, `test_retained_and_check_dumps_never_deleted` |
-| Launch and per-write disk gates; no space pauses for Peter | `launch_gate`, `write_gate` | `test_launch_gate`, `test_write_gate`, `test_no_space_pauses_for_peter` |
-| Watcher: free disk, memory with the reference job, two hours without a root step; 7 days | `driver/watcher.py`, `Driver._elapse` | `Clock.*`, `test_reference_memory_counts_in_the_watcher` |
-
-## Reducer and reference pass (A4; plan §2, §6; prep plan §3.6, §3.7)
-
-| Rule | Reducer | Reference | Test (both paths unless noted) |
+| Rule | Function | Test (`driver.test_driver`) | Kind |
 |---|---|---|---|
-| FoF b = 0.2, at least 32 members, periodic | `halos.fof` (cell list, union-find) | `groups.fof_bfs` (sweep, BFS) | `test_reducer.Halos.test_fof_both_paths_and_periodic_wrap` |
-| Shrinking-sphere DM centre | `halos.shrinking_sphere` | `groups.peak` | `test_shrinking_sphere_finds_the_dense_centre` |
-| R_200 by spherical overdensity (2^(1/3) Rs for a 400 rho_mean sphere) | `halos.r200` | `groups.r200_bisect` | `test_r200_of_a_uniform_sphere_both_paths` |
-| Completeness: the mass below which counts fall 20% short | `halos.completeness_limit` | (reducer only) | `test_completeness` |
-| Isolated self-energy, pair softening by the larger width, cube term −0.941 G m²/Δx | `binding.self_energy_direct` | `energy.direct` | `SelfEnergy.test_uniform_sphere_both_paths`, `test_plummer_both_paths`, `test_single_cube_cell`, `test_pair_softened_by_the_larger_width` |
-| Trees match direct summation to 0.5% | `binding.self_energy_tree` | `energy.tree` | `test_trees_match_direct_to_half_a_percent` |
-| Binding unchanged by a constant added to the stored potential; bootstrap | `binding.binding` | (reducer only) | `test_binding_ignores_a_constant_added_to_the_stored_potential`, `test_bootstrap_error` |
-| Fluxes, sign convention, Hubble term, moving surface | `flows.shell_flux` | `gasflow.fluxes` | `Flows.test_uniform_radial_inflow_both_paths`, `test_moving_surface` |
-| V2: eta = 1 at cosmic proportion; residual | `flows.surface_fluxes` | (reducer only) | `test_cosmic_proportion_gives_eta_one` |
-| Translation changes no inflow measure | `pipeline.reduce` | | `test_translation_changes_no_inflow_measure` |
-| Incoming state weighted by inward mass flux | `flows.incoming_state` | `gasflow.incoming` | `test_two_stream_incoming_weights` |
-| Potential profile, zero at infinity; work of a deepening potential | `flows.potential_profile`, `work_term` | `gasflow.phi_at` | `test_potential_profiles`, `test_deepening_potential_work` |
-| Aperture S-F1 to S-F5 and the S-F4 mapping | `aperture.*` | `gasflow.ap_centre`, `ap_quantities` | `Aperture.*` |
-| E1 and labelled cores; linking case (a) | `cores.*` | `regions.*` | `Masks.test_linking_case_a_two_cold_regions_in_one_component`, `test_label_components_against_flood_fill`, `test_x_h2_conversion` |
-| Linking case (b): no strict majority, exactly those units unknown | `analysis/p1.py` | | `test_linking_case_b_three_units_no_majority` |
-| Host and core links; unit assignment | `links.*` | `record.build` (units) | `Links.*` |
-| Clumps and SIGO selection (stand-in for yt's finder) | `clumps.*` | — | `Clumps.test_sigo_outside_halos` |
-| The two paths agree on every key and field; planted one-sided errors caught | `pipeline.reduce` | `record.build` | `BothPaths.*` |
-| Transitive dependency check: only the HDF5 reader shared | | | `Independence.test_no_shared_project_code_but_the_reader` |
+| Conditions 1 to 4 before each chunk; at most two transient dumps; final drain | `driver/chain.py: Driver._step`, `_drain` | `NormalRun.*` | integrated (fakes) |
+| One rule: pause, keep files, retry once; a second miss is a failure; every phase under it (transition verification, steps, drain) | `Driver.check`, `_guarded`, `_transition`, `_drain` | `FailureRule.test_transition_verification_failure_is_retried_from_segment_1`, `test_persistent_transition_failure_ends_the_run`, `test_drain_failure_once_and_persistently` | integrated |
+| A retry never overwrites a failed dump; partial and unverified dumps kept per attempt | `Driver._keep_as_evidence` | `test_retry_never_overwrites_the_failed_dump`, `EnzoFailures.*` | integrated |
+| Recovered commits are replayed before anything downstream; read-back mismatches and commit I/O errors are failed checks | `Driver._recover_stores`, `_process` | `test_recovered_keys_are_replayed`, `test_read_back_mismatch_is_a_failed_check`, `InterruptedCommit.*` | integrated |
+| Record names carry kind, exact time and cycle | `Driver._verify` | `test_names_carry_exact_time_and_cycle` | integrated |
+| Durable state: a fresh process resumes one verified chain, the clock and the failure count | `Driver._load_state`, `_save_state` | `Resume.test_fresh_process_resumes_one_verified_chain` | integrated |
+| Lossless record store (tuple keys, NumPy types, non-finite floats) | `driver/store.py: encode`, `decode` | `Resume.test_store_round_trip_is_lossless_for_real_records` | integrated (real reducer records) |
+| Verification: four steps; full shapes, particle types, flag values, unique IDs; unknown digest modes refused | `driver/dumps.py: verify` | `Corruption.*`, `test_wrong_shape_with_a_matching_digest_fails_step_2`, `test_unknown_digest_mode_is_refused` | isolated |
+| Deletion gate: affirmative T2 evidence (both passes and the record's SHA-256) or a valid waiver; held otherwise | `driver/gates.py: T2Evidence`, `deletion_allowed` | `Gates.test_no_t2_evidence_and_no_waiver_holds_transients`, `test_evidence_must_be_affirmative`, `test_waiver_must_name_deletion_and_v1_and_never_enables_p1` | isolated and integrated |
+| T2's own retention policy (ordinary transients on (a); check dumps kept); a waiver is main-run only and never enables P1 | `deletion_allowed(role=...)`, `p1_scorable` | `test_t2_retention_policy_is_its_own`, `test_retained_and_check_dumps_never_deleted` | integrated |
+| Deletion confirmed by a fresh same-volume measurement covering the allocation; one baseline per deletion, no double credit | `Driver._delete`, `deletion_confirmed` | `DeletionConfirmed.*` (held open, delayed release, competing use, I/O error) | integrated (`FakeDisk`) |
+| Launch gate wired; reservations for retained, check, record and digest products; all transients when the gate holds | `gates.launch_gate`, `reserved`, `launch_requirement` | `test_launch_gate_is_wired`, `test_launch_gate_covers_every_transient_when_the_gate_holds`, `test_reservations_include_check_dumps_records_and_digests`, `test_competing_disk_use_pauses_for_peter` | integrated |
+| Clock: segment 1, failed work, pauses and down time; remaining budget per chunk; exactly 168 h inside; stop rules in plan order; endpoint and drain reported apart | `Driver._elapse`, `_budget_h`, `_finish` | `Clock.*` | integrated |
+| Watcher sampled every 30 s during chunks and drains | `Driver._monitor`, `_watch_span` | `test_watcher_samples_every_30_s_during_chunks`, `test_watcher_stop_mid_chunk_is_a_failure` | integrated |
 
-## Rebuild, P2 and V1 (A5; plan §2, §4, §5.1, §6.6; prep plan §3.8, §3.10)
+## Reducer and reference pass (A4; plan §2 items 1 to 8, §5.1, §6; Dots 0054989 items 1, 2, 8)
 
-| Rule | Function | Test |
-|---|---|---|
-| Brackets, occupation, ledger rebuilt from records (S-R1 to S-R8, S-M1 to S-M6, S-O1 to S-O3, S-R3) | `rebuild/history.py` | `test_reducer.Ledger.*` |
-| One rebuild from either record set; both ways at every dump; rebuilds compared | `rebuild/rebuild.py: full_cadence_check` | `test_rebuild.FullCadence.test_both_ways_agree`, `test_rebuild_content` |
-| Planted missing key, drifted value and one-sided transition detected | `full_cadence_check` | `test_planted_missing_key`, `test_planted_drifted_value`, `test_planted_transition_on_one_side_only` |
-| The reference rebuild needs nothing from the reducer's records | `rebuild` | `test_rebuild_from_reference_alone_needs_no_reducer_records` |
-| Subsampling to a combination's grid | `subsample` | `test_subsampled_combination_sees_a_wider_bracket` |
-| P2: S4's detectors unchanged (needs SciPy: skipped here), Jeans control, union cost | `analysis/p2.py` | `test_p2_replay.Jeans.*` |
-| V1: forecast and conditional replay, left-censored, noncoolers, comparison with brackets | `analysis/replay.py` | `test_p2_replay.Replay.*` |
+| Rule | Reducer | Reference | Test (`reducer.test_reducer` unless noted) |
+|---|---|---|---|
+| Frozen inclusive cuts: E1 n_H ≥ 10², T ≤ 500 K, x_H₂ ≥ 10⁻⁴; label T ≤ 400 K | `cores.e1_mask`, `label_mask` | `record.build` with `const.T_E1`, `T_LABEL` | `Masks.test_frozen_cuts_inclusive_in_both_paths`, `test_density_and_abundance_limits_inclusive_in_both_paths`, `test_hot_bridge_splits_e1_in_both_paths`, `test_planted_strict_inequality_is_caught` |
+| Every field of §2's list, or declared unavailable with a reason, never dropped | `pipeline.reduce`, `_host` | `record.build`, `_host`, `extra.*` | `rebuild.test_rebuild.Gate.*` on 30 dumps |
+| DM membership; R4 inputs (densities, shape, tide); gas–DM offset; R5 declared unavailable (S4) | `_host`, `_r4_inputs` | `_host`, `_r4` | as above |
+| Fixed-radius gas and DM fluxes, support, η, residual, tangential speed; incoming T, species, momenta, energies; Φ and work | `flows.*`, `_fluxes_at`, `_incoming` | `extra.both_fluxes`, `incoming_full`, `phi_of` | `Flows.*`, `Gate.*` |
+| Moving R_200 surface from the main progenitor by DM share; shell contents stored for rebuilds | `_main_progenitor`, `_shell_arrays` | `_progenitor`, `extra.shell` | `Gate.*`, `test_rebuild.Outcomes.test_links_and_backward_differences_rebuilt_after_subsampling` |
+| Full aperture record, flux relative to the centre's velocity (S-F3), M13 energy check in the proper bulk frame with flags | `aperture.record`, `energy_check` | `extra.aperture_full`, `m13_check` | `Aperture.*`, `EnergyModel.*` |
+| Whole centred shell surface term in the frame of the R_200 mass | `binding.surface_term` | `extra.whole_shell_surface` | `SurfaceTerm.*` |
+| Periodic geometry: centres, radii, shells, tracer assignment, mask connectivity | `pipeline.minimum_image`, `around`, `cores.label_components` | `extra.nearest`, `image_around`, `regions.flood` | `Periodic.test_halo_through_the_corner` |
+| Core energies, external term, E2 flag, tracer mask states and masses | `cores.core_state`, `_external` | `extra.core_full`, `external_term` | `Gate.*` |
+| Earlier rows (FoF, R_200, self-energies, trees, links, clumps) | unchanged | unchanged | `Halos.*`, `SelfEnergy.*`, `Links.*`, `Clumps.*`, `BothPaths.*`, `Independence.*` |
 
-## Forecast, choice, parameter files, inputs, T1 judges (A6; plan §1, §4; prep plan §3.2 to §3.4, §3.11)
+## Rebuild and the full-cadence gate (A5; plan §2, §4, §5.1, §6; Dots 0054989 items 2, 4, 6)
 
-| Rule | Function | Test |
-|---|---|---|
-| s per level, x0.5 to x2 on extrapolated levels only | `forecast/forecast.py: s_factors` | `test_forecast.Terms.test_s_per_level_and_extrapolation` |
-| Each forecast term against a hand calculation | `forecast` | `test_hand_calculation`, `test_counts_per_combination` |
-| Mass-to-element rule and the stress host; memory at V; mock-study time | `mass_to_element`, `memory`, `mock_study_seconds` | `test_mass_to_element_rule_and_stress_host`, `test_memory_and_mock_study` |
-| Choice rule, every branch and exit to Peter | `forecast/choice.py: choose` | `test_forecast.Choice.*` |
-| Parameter files: golden files, variants only where allowed, one chunk per save, placeholders refused | `params/generator.py` | `params.test_params.*` |
-| v_bc = 5.9 km/s at z = 200; total energy after the boost | `inputs/streaming.py` | `test_inputs.Streaming.*` |
-| sigma_8 and P(k) to 0.5%, k_max | `inputs/transfer.py` | `test_inputs.Transfer.*` |
-| IC fields mode by mode against known phases | `inputs/icmodes.py` | `test_inputs.ICModes.*` |
-| Floor-patch tests 1 to 9, acceptance at 1% missed mass; pancake, periodic crossing, streaming decay | `t1/judge.py` | `t1.test_judge.*` |
+| Rule | Function | Test | Kind |
+|---|---|---|---|
+| Each side validated alone: schedule against the expected grid, keys, required fields, reasons; units for every tracer at decisions | `rebuild/validate.py: validate` | `test_rebuild.Gate.test_empty_runs_and_a_wrong_grid_fail`, `test_a_common_omission_is_caught_by_validation`, `test_a_missed_dump_is_a_gap_for_every_claim` | integrated (30 dumps) |
+| IDs, memberships, counts and flags exact; frozen tolerances in both comparisons | `common/compare.py: _close`, `full_cadence_check` | `test_ids_compare_exactly`, `test_frozen_tolerances_reach_both_comparisons` | integrated |
+| Separate P1, P1b, replay and P2 results; a P2 or P1b gap leaves P1 standing | `validate.Gate`, `charge` | `test_both_complete_paths_pass_p1_and_replay_and_defer_p1b_and_p2`, `test_a_replay_only_drift_leaves_p1_standing`, `test_one_sided_errors_in_each_direction` | integrated |
+| Links, lineages and descendants by DM share, not by key | `rebuild/tracks.py` | `test_rebuild.Outcomes.test_a_changed_smallest_id_keeps_the_lineage` | integrated |
+| Outcomes with explicit decision and horizon; zero-tracer units; measured recovery; first-crossing floor; empty cores in descendants; lost units | `rebuild.outcomes` | `Outcomes.test_explicit_horizons`, `test_units_with_no_assigned_tracers_are_included`, `test_measured_recovery_0_4_makes_the_majority_core_unknown`, `test_first_crossing_floor_history`, `test_an_empty_core_in_the_descendant_makes_the_unit_unknown`, `test_a_lost_unit_is_unknown` | integrated |
+| H, DM growth, pre-crossing net and gross flux windows and P1b from the permitted prefix; differences rebuilt after subsampling | `rebuild.features`, `backward_differences` | `test_features_use_the_permitted_prefix_only`, `test_pre_crossing_flux_window`, `test_links_and_backward_differences_rebuilt_after_subsampling` | integrated |
+| Brackets with E2 onset and loss, floor and centre censoring, gaps and reasons | `rebuild.brackets`, `endpoint_state` | `test_rebuild.*`, `test_history.Losses.*` | integrated |
+| Cohort ledger from records: independent merger-order assignments, one event per shared descendant on its main, used-up and unknown descendants, uncertain success times, loss reasons | `rebuild.ledger`, `statuses`; `history.ledger`, `merger_fates`, `after_uncertain_success` | `rebuild.test_history.Merging.*`, `Losses.*`; `test_reducer.Ledger.*` | isolated and integrated |
+| V1: unknown coverage is not a spurious prediction; the decision must be a sampled boundary | `analysis/replay.py` | `test_history.V1.*`, `test_p2_replay.Replay.*` | isolated |
+| P2: S4's detectors (SciPy; skipped), Jeans control, union by candidate identity whatever the scores | `analysis/p2.py` | `test_p2_replay.Jeans.*` | isolated |
+
+## Forecast, choice, parameter files, inputs, T1 judges (A6; Dots 0054989 items 7, 9, 10)
+
+| Rule | Function | Test | Kind |
+|---|---|---|---|
+| One timeline: concurrent passes (the slower one), each chunk against the dump before it, one drain | `common/timeline.py` | `test_forecast.Timeline.*` (Dots' worked case; driver and forecast agree on the same run) | integrated |
+| Forecast terms: segment 1, hydro and sync from z = 30 under every combination, per-kind I/O and verification, chunk overheads, per-chunk stall, direct and tree self-energies, T1's patch ratio reported; non-finite or missing inputs refused | `forecast/forecast.py` | `Terms.*` | isolated |
+| Memory with both passes' peaks | `forecast.memory` | `test_memory_counts_both_passes_peaks` | isolated |
+| Choice: the chosen candidate's own z = 16 support; candidates with missing or non-finite budgets dropped; inclusive limits | `forecast/choice.py: choose` | `Choice.*` | isolated |
+| Parameter files: refinement exponent, periodic boundaries, T3's 2 h cap, decreasing budgets or the driver's placeholder, T2b's conditional restart and nested 0.275 Myr window or skip, T1 problems, IC settings; names to confirm in phase B | `params/generator.py` | `params.test_params.*` | isolated |
+| IC density modes, and gas and DM velocity modes each against its own transfer, with the boost | `inputs/icmodes.py` | `test_inputs.ICModes.*`, `VelocityModes.*` | isolated |
+| Floor-patch test 9 counts only the floored material; acceptance needs eight explicit booleans | `t1/judge.py` | `t1.test_judge.Floor.*` | isolated |
+
+## Kinds of test
+
+**Isolated** tests check one function against a hand answer. **Integrated** tests run the code
+paths together on fakes or synthetic fixtures: the driver on fake Enzo, passes and disk; both
+record paths on the 30-dump fixture into the gate and the rebuild. Nothing here is tested on a
+real Enzo dump: that is **deferred** to the phases below.
 
 ## Later phases and stand-ins
 
 | Item | When |
 |---|---|
 | The real HDF5 reader and the yt and h5py adapters (the stand-in dump format and in-memory snapshots are used here) | B (written), T1 (tested on real dumps) |
-| The Enzo patch diff and filling the parameter-file placeholders from the pinned source | B, then Dots and Peter |
+| The Enzo patch diff, the parameter names in `SOURCE_CHECKS` and filling the placeholders from the pinned source | B, then Dots and Peter |
 | yt's clump finder in place of the stand-in in `reducer/clumps.py` | T1 |
 | Restart-load verification against the patched Enzo (stubbed here) | T1, T2 |
-| Adapter, digest, cadence and resource behaviour | T1, T2 (real runs, need approval) |
-| S4's detectors in P2 (need SciPy, named for the yixin venv) | after the install approval |
-| Conditional generator after a failed permutation calibration; marked pending in `p1.conditional_generator_test` | F (after T2) |
-| Real input wiring: reducer records to P1's universe, pre-crossing flux summaries, the sealed top-K record; the caller treats `UnusableLaw` as P1 descriptive | before T2 |
-| T2-fitted laws, tolerances and thresholds; built only through `mockgen.t2_laws` | F |
-| The 12-value coefficient grid, frozen in the amendment | G |
+| Adapter, digest, cadence, disk and resource behaviour on real files; the permission check that the reference rebuild cannot read the reducer's directory | T1, T2 (real runs, need approval) |
+| S4's detectors in P2 and R5 (need SciPy, named for the yixin venv) | after the install approval |
+| Conditional generator after a failed permutation calibration; pending in `p1.conditional_generator_test` | specified and tested before use on fresh mocks |
+| The sealed top-K record and the P1 prefix interface on synthetic records | A (next) |
+| T2-fitted laws, tolerances and thresholds (the proxy threshold, the mass floor, the comparison tolerances), frozen before the checks they govern | F |
+| The 12-value coefficient grid, frozen before pilots in F and recorded in G | F, G |
 | V1's collapse rule (the harness uses a toy rule until the count design freezes one) | when frozen |
 | Run sheets for T1, T2, T2b, T3 and the main run | after B, before each approval |
