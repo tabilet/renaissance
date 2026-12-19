@@ -58,3 +58,11 @@ Not compiled. Source notes §15 item 2 gives what it adds: the clipping counters
 flux correction, and the face states apart), a second passive scalar `T1Colour` (field type 105),
 start boxes for φ and that colour, a floor pulse window, and `<dump>.t1diag` with the running
 totals. sha256: see `t1/run.DIAG_SHA256`.
+
+The diagnostic diff also carries a floor event log (Dots 739e160 item 4): with
+`T1FloorEventLog = 1`, each `FloorHistoryMark` call that acts appends to
+`t1floor_events.<rank>.txt` an EVENT line (grid time, cell width, cells acted on, active
+uncovered ones, their mass, least phi/rho after marking) and a TRACER line per tracer in an acted
+cell. `t1/evaluate.read_floor_events` reads it. SHA-256 of the diff:
+57dd8b763c43d3b95994426d400e4b337db6dca75f58abb4302cfed5de15990a.
+

@@ -39,11 +39,12 @@ or run, and the minimal-run plan does not change, until Peter approves it.
 1. **Recombination history.** CAMB 2.0.5 (the M07 build) with its default recombination code
    gives x_e(z) and T_m(z) from z = 3000 to 10, at three cosmologies: the plan's, WMAP7
    (Galli & Palla 2013) and WMAP5 (Coppola et al. 2011). Tabulated at Δln(1 + z) ≤ 0.005.
-2. **Network.** H, H⁺, e, H⁻, H₂⁺, H₂, He, HeH⁺, with rates from one published compilation,
-   Galli & Palla 1998 (A&A 335, 403) Table 1 as updated in Galli & Palla 2013, so the result is
-   "a published network". CMB photodetachment of H⁻ and photodissociation of H₂⁺ at T_r =
-   T_CMB(1 + z). Two variants for H₂⁺ photodissociation: the equilibrium-level rate (as in the
-   figure) and the ground-state rate, which brackets the level-population question.
+2. **Network.** H, H⁺, e, H⁻, H₂⁺, H₂ with the rates of Galli & Palla 1998 (A&A 335, 403)
+   Table 1, transcribed from the arXiv version: their minimal model's hydrogen reactions with H6
+   and H11. CMB photodetachment of H⁻ and photodissociation of H₂⁺ at T_r = T_CMB(1 + z). Two
+   variants for H₂⁺ photodissociation: the equilibrium-level (LTE) rate, their standard choice,
+   and the ground-state rate. Left out and named as limits: the HeH⁺ route, the 2013 updates,
+   and non-thermal photons.
 3. **Integration.** x_e and T_m taken from CAMB, not evolved, since H₂ does not feed back on them
    at this level. H⁻ and H₂⁺ in steady state, with one run integrating them in full to show the
    two agree to 1%. NumPy only: an implicit (backward Euler with Newton) step in ln(1 + z),
@@ -60,6 +61,25 @@ or run, and the minimal-run plan does not change, until Peter approves it.
 5. **Result.** x_H₂(z = 200) at the plan's cosmology, given as the equilibrium-level value with
    the ground-state value as its range, recorded with the CAMB tables' hashes and the rate
    table's source.
+
+## 2a. Written (Peter, 2026-12-19 19:59 UTC: "Write the code")
+
+`inputs/h2_history.py` with `inputs/test_h2_history.py`: the rates, the integrator (steady state
+and full), convergence by step doubling, the LTE and ground-state variants, a variant with no CMB
+photo-rates, the validation targets, and `camb_history`, which runs CAMB and is not called here.
+Tested on a stand-in recombination history (x_e and T_gas shaped by hand), which checks the code
+and gives orders of magnitude only:
+
+- With the LTE rate, the network gives x_H₂ ≈ 2 × 10⁻⁷ at z = 200 on the stand-in, about 500 times
+  the figure's 4 × 10⁻¹⁰, and about 2 × 10⁻⁶ at z = 10, three times the 2013 value. A hand
+  estimate agrees: at T_r ≈ 550 K the LTE H₂⁺ photodissociation rate is about 4 × 10⁻¹⁹ s⁻¹, far
+  below H₂⁺ + H, so H₂⁺ turns into H₂ freely. The 2013 histories suppress this with H₂⁺ out of
+  equilibrium (Hirata & Padmanabhan 2006; Coppola et al. 2011). So the step 4 validation at
+  z = 200 will probably fail with this network, and an honest recomputation needs a
+  level-resolved H₂⁺ treatment, which is more than "a published network on CAMB's x_e".
+- With no CMB photo-rates (Grackle's case), started at z = 200 from 4 × 10⁻¹⁰, x_H₂ at z = 30 comes
+  out about 1.4 × 10⁻⁵, against 1.6 × 10⁻⁶ with them: roughly ten times more. These are this
+  network's rates, not Grackle's, so step 0 with Grackle itself is still the measurement.
 
 ## 3. What changes, and approvals
 

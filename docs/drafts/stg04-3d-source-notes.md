@@ -529,3 +529,53 @@ Peter's choice (19:36 UTC): read the value from a published figure now, and plan
 - **Code.** `inputs/x_h2_source.py` keeps the readings, the conversion and the citation;
   `inputs/test_x_h2_source.py` checks the conversion, the range, the axis check and that Enzo's
   input conversion accepts the value.
+
+## 17. Revision after Dots' review 739e160 (T1 prerequisites, revise)
+
+1. **Dump verification** (`driver/enzo_verify.py`). A dump passes only with: its exact path in
+   OutputLog; every grid's expected datasets from the hierarchy and the parameter file (DataLabel
+   fields at the grid's active shape; positions, velocities, mass, index, type and the first
+   NumberOfParticleAttributes attributes at the grid's particle count), item sizes as frozen, no
+   dataset beyond the frozen extras; every dataset read in full; the selected write check on each
+   (Fletcher32 present, or a digest inventory exactly matching the datasets with item size, count
+   and digest); file SHA-256s recorded; and Enzo's reload taking no step (StopCycle at the dump's
+   cycle and CycleSkipDataDump = 1, so EvolveHierarchy writes its final dump at once,
+   EvolveHierarchy.C:176-177, 760-773), compared with the original for cycle, time, grids,
+   particle count, IDs by type and flagged tracers, with the original's hashes unchanged. The
+   check refuses to start with less than 1.05 times the dump's size free; T3's gate counts that
+   copy; a failed check keeps its text files and report. The write check is always passed
+   explicitly; read-back needs Peter's separate approval. T1's write check test runs this
+   verifier and records the observed schema to freeze.
+2. **Endpoints** (`driver/enzo_chunk.py`, `driver/segment1.py`). All dumps at the final redshift
+   are reported and verified; their states and dataset bytes are compared; the redshift dump is
+   taken when they agree, a data dump only when no redshift dump is there; disagreeing ends fail
+   the run and become evidence. The resume dump's files are made read-only and hashed before and
+   after a restart; a change raises.
+3. **Crash recovery and caps.** inflight.json records the attempt, its start and deadline before
+   Enzo starts, the pid once it runs, and is closed after the runner records and charges the
+   attempt. `reconcile` refuses a new start while that pid runs this build; otherwise it charges
+   the run time and the downtime since and forces a rescan. `scan` lists every dump stem from any
+   of its files. Enzo runs in its own process group with the chunk's interval as a wall timeout
+   (`execute_enzo`). T1 has one six-hour cap on disk (`t1/run.Cap`), every command within what is
+   left of it.
+4. **T1 judges** (`t1/evaluate.py`, `t1/stages.py`). The diagnostic build gains a floor event log
+   (T1FloorEventLog; diff sha256 57dd8b76…): each FloorHistoryMark that acts appends the grid's
+   time and cell width, the acted cells, their mass, phi/rho after marking, and every tracer in an
+   acted cell. Floor test 1 and the traced pulse are judged from it, events at time t against
+   dumps with time > t; the pressure ratio is kept as a reported candidate count. The pulse
+   window comes from the event times. Comparisons need both runs to finish and the same samples,
+   at least two. The periodic flow uses each tracer's unwrapped displacement (dumps every 0.25,
+   steps under half the box) against the bulk velocity and requires a seam crossing. A second
+   equivalence check runs the evolved Kelvin-Helmholtz setup; tests 1 and 4 to 8 count only when
+   both pass.
+5. **Compiled checks.** The conservation problems use 32 × 24 × 16 cubic cells on a 1 × 0.75 × 0.5
+   domain. `two_rank_clamp` plants a one-cell phi slab upstream of a static subgrid, on 1 and 2
+   ranks with load balancing; its counters must agree, and a run that clamps nothing leaves it
+   unverified. Conservation reports raw drift and the clip-adjusted residual separately.
+6. **Open list** (run sheet t1.md): IC check (a) as an independent gate, §4's yt round trip,
+   reducer and linking acceptance, and the revised integrity, time and space checks on real
+   dumps. T2, T2b and the main run stay refused.
+
+Not compiled here: the container has no MPI or HDF5 headers, so the event log is checked by
+reading and by `git apply --check`, and is first compiled in T1.
+

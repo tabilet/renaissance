@@ -272,6 +272,12 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Real-dump verification: OutputLog, full read with Fletcher32, digest sidecar, Enzo's own load | `driver/enzo_verify.py` | `driver/test_run_and_verify.Verify` (stand-in h5py); write check test on a real dump in T1 |
 | T3 end to end; T2, T2b and the main run refused until segment 2 is wired | `driver/run.py` | `driver/test_run_and_verify.T3`, `Ledger` (integrated, stand-ins) |
 | Initial x_H₂ at z = 200 from a published history (§1): Galli & Palla 2013 Fig. 2, per H nucleus, with its reading range (Peter, 19:36 UTC) | `inputs/x_h2_source.py` → `--x-h2` | `inputs/test_x_h2_source` (isolated) |
+| Dots 739e160 1: full schema, explicit write check, no-step reload compared, hashes, scratch space and kept evidence | `driver/enzo_verify.py`, `driver/run.py` | `driver/test_run_and_verify.Verify`, `T3` (stand-in h5py and Enzo); real dumps in T1's write check test |
+| Dots 739e160 2: coincident endpoints compared and chosen; exact OutputLog paths; restart inputs unchanged | `driver/enzo_chunk.py`, `driver/segment1.py`, `driver/enzo_verify.compare_dumps` | `driver/test_enzo_chunk.Adapter`, `Verify.test_coincident_dumps_compared`, `test_output_log_exact_path` |
+| Dots 739e160 3: attempt journaled before start, liveness, reconcile and downtime charged, every artifact scanned, wall timeouts, T1's single cap | `driver/enzo_chunk.py`, `driver/segment1.py`, `t1/run.Cap` | `driver/test_enzo_chunk` (`test_reconcile`, `test_interrupted_attempt_charged_and_rescanned`, `test_execute_enzo_wall_timeout`), `t1/test_problems.Runner` (cap tests) |
+| Dots 739e160 4: event-log judges for tests 1 and 8, matched samples, per-tracer seam, KH equivalence | `enzo-patch/stg04-t1-diagnostics.diff`, `t1/evaluate.py`, `t1/stages.py`, `t1/problems.py` | `t1/test_evaluate`, `t1/test_problems` |
+| Dots 739e160 5: unequal grids, planted two-rank clamp, raw and clip-adjusted conservation apart | `t1/problems.py`, `t1/evaluate.clamp_counters`, `t1/evaluate.conservation` | `t1/test_evaluate.Mixing`, `t1/test_problems` |
+| H₂ recomputation code (Peter, 19:59 UTC), not run with CAMB | `inputs/h2_history.py` | `inputs/test_h2_history` (stand-in history) |
 
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
