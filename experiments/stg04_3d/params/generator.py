@@ -238,10 +238,26 @@ def fill(params, values):
 # Revised after Dots' review b3ca2cb (items 4, 6 and 7).
 
 ENZO_COMMIT = "7409c9a3ee0a8f53e3ada7a053098e2c559df71e"
+OPT = "/srv/kinet-data/renaissance/stg04-3d/opt"
+# Enzo at 7409c9a, each build in its own clean tree (cmake/EnzoOptions.cmake): 64-bit fields,
+# particles, integers and output (ENZO_IO_PRECISION defaults to 32); Grackle and MPI on;
+# radiative transfer off (ENZO_TRANSFER defaults to ON, and the plan has no radiation); Grackle
+# found through its installed CMake package; HDF5 is REQUIRED by FindDependencies.cmake.
 BUILD_CMAKE = {"ENZO_PRECISION": "64", "ENZO_PARTICLES": "64", "ENZO_INTEGERS": "64",
                "ENZO_IO_PRECISION": "64", "ENZO_USE_GRACKLE": "ON", "ENZO_USE_MPI": "ON",
+               "ENZO_TRANSFER": "OFF", "CMAKE_BUILD_TYPE": "Release",
+               "Grackle_DIR": f"{OPT}/grackle/lib/cmake/Grackle"}
+# Grackle 3.4.0: double precision (its default), installed with its CMake package into OPT
+GRACKLE_CMAKE = {"GRACKLE_USE_DOUBLE": "ON", "GRACKLE_USE_OPENMP": "OFF",
+                 "CMAKE_BUILD_TYPE": "Release", "CMAKE_INSTALL_PREFIX": f"{OPT}/grackle"}
+# MUSIC v2 at e66441e: serial FFTW (no FFTW MPI libraries are installed), both generators off
+MUSIC_CMAKE = {"ENABLE_PANPHASIA": "OFF", "ENABLE_CLASS": "OFF", "ENABLE_MPI": "OFF",
                "CMAKE_BUILD_TYPE": "Release"}
-MUSIC_CMAKE = {"ENABLE_PANPHASIA": "OFF", "ENABLE_CLASS": "OFF"}   # both default on, unused here
+
+
+def cmake_args(options):
+    """The -D arguments for one of the option sets above, in a fixed order."""
+    return [f"-D{k}={v}" for k, v in options.items()]
 # Template keys whose Enzo name differs: Grackle's names that Enzo maps from its own after its
 # defaults (GrackleReadParameters.C:165-193), and the cosmology initializer's baryon density.
 ENZO_NAMES = {"primordial_chemistry": "MultiSpecies", "cmb_temperature_floor": "CMBTemperatureFloor",

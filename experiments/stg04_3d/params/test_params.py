@@ -213,6 +213,12 @@ class SourceNames(unittest.TestCase):
         z = g.chunks(g.MAIN)[0]["ChunkStopRedshift"]
         self.assertIn(f"CosmologyOutputRedshift[0]                   = {z}", chunk)
         self.assertEqual(g.BUILD_CMAKE["ENZO_IO_PRECISION"], "64")
+        # Dots' install-list review: radiative transfer off, Grackle's package path, serial MUSIC
+        self.assertEqual(g.BUILD_CMAKE["ENZO_TRANSFER"], "OFF")
+        self.assertEqual(g.BUILD_CMAKE["Grackle_DIR"],
+                         g.GRACKLE_CMAKE["CMAKE_INSTALL_PREFIX"] + "/lib/cmake/Grackle")
+        self.assertEqual(g.MUSIC_CMAKE["ENABLE_MPI"], "OFF")
+        self.assertIn("-DENZO_TRANSFER=OFF", g.cmake_args(g.BUILD_CMAKE))
 
     def test_review_corrections(self):
         """Dots b3ca2cb items 4 and 7."""

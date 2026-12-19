@@ -37,6 +37,9 @@ unchanged.
 
 ## Request 2: T0, host inventory on yixin
 
+**Approved by Peter 2026-12-19 18:22 UTC ("Approve T0") and run once at `b2f45f0`; the record is
+below.**
+
 **What it does.** Lists yixin's cores, memory, disk, load, operating system, compilers, MPI, HDF5,
 FFTW3, GSL and libtool, with versions, so that the install list can be written (plan §5.2). It
 installs nothing and changes nothing on the host.
@@ -68,55 +71,70 @@ runner, the yixin run script and the Enzo chunk adapter.
 T0 ran once on yixin at `b2f45f0`, Peter's local Claude Code reporting exit 0 at 18:28 UTC. The
 record is `experiments/stg04_3d/t0/record-yixin.json` on `local/stg04-3d-t0` (daddf95), SHA-256
 `9d84dcb706ccc4960e8ba5c71121c258f429726068c7776e03dc380b5441400d`, checked here against the
-file. It shows:
+file. Figures are as the tools print them (`df -h` and `free -g` use binary units):
 
-- **Host:** Ubuntu 26.04.1 LTS on KVM; 8 cores, one thread each (Haswell, AVX2); 22 GB RAM, no
-  swap; load 0.58 with two other users logged in.
-- **Disk:** `/srv/kinet-data` 99 GB, **22 GB free** (78% used); `/` 193 GB, 23 GB free.
+- **Host:** Ubuntu 26.04.1 LTS, a KVM guest; 8 visible vCPUs, one thread each (Haswell, AVX2),
+  a scheduling ceiling rather than proof of 8 dedicated physical cores; about 22 GiB RAM, about
+  18 GiB available at the snapshot, no swap; load 0.58 with two other users logged in.
+- **Disk:** `/srv/kinet-data` 99 GiB with about **22 GiB available** (about 23.6 decimal GB);
+  `/` 193 GiB with about 23 GiB available.
 - **Present:** gcc 15.2.0; Python 3.14.4 (from the local session's report).
 - **Missing:** gfortran, mpicc and mpirun, h5cc, gsl-config, libtool and pkg-config. Because
-  pkg-config is missing, FFTW3 could not be checked. T0 did not check g++, make, cmake, uuid or
-  python3-venv.
+  pkg-config is missing, FFTW3 could not be checked. T0 did not check g++, make, cmake, uuid,
+  python3-venv, git or the CAMB 2.0.5 build.
 
-**What this means for the plan.** The 22 GB free on the run volume is below T2's own budget
-(24 to 40 GB, all free before T2 starts, plan §3) and far below the main run's (73 to 140 GB);
-the plan's figure was 54 GB free on 2026-11-26. The installs and T1 fit (about 3 GB for builds
-and the venv, and small test outputs), but T2 cannot pass its launch gate unless space is freed
-or another volume is used. That is Peter's decision, needed before T2; the plan returns to him
-if the measured total does not fit (plan §3). RAM sets the plan's memory limit for the forecast
-(at most 70% of 22 GB, about 15 GB, at V = 16), and N_mpi + N_red is at most 8.
+**What this means for the plan.** About 22 GiB available on the run volume is below even the
+low end of T2's own estimate (24 to 40 GB, all free before T2 starts, plan §3), and below the
+main run's estimate (73 to 140 GB); the plan's figure was 54 GB on 2026-11-26. The 99 GiB volume
+may be too small for the main run's measured requirement even when empty. These are estimates:
+the gates use T2's measured bytes, retained files and the reserve, not these figures. The
+installs and T1 should fit, but the 3 GB setup figure is also an estimate, so peak build, wheel
+cache and scratch space and T1's outputs are checked on their own filesystems before each step.
+More space, or another volume, is Peter's decision, needed before T2 (plan §3 returns to him if
+the measured total does not fit). Memory: the plan's limit is 70% of total RAM, about 15.4 GiB,
+at the V = 16 stress scenario, separate from the watcher's 85% stop; N_mpi + N_red is at most 8.
 
-## Request 3: the install list, with the Enzo floor patch
+## Request 3: the install list (dependencies only; the builds are in T1)
 
-**Approval it needs:** Peter's yes (plan §5.2; prep plan §6 item 5). Dots reviewed the patch in
-phase B (eighth review, accepted). Nothing is installed or built before the yes.
+**Approval it needs:** Peter's yes (plan §5.2; prep plan §6 item 5). Dots reviewed the floor
+patch in phase B (eighth review, accepted). Nothing is installed before the yes. Compiling
+Grackle, both Enzo binaries and MUSIC is **not** part of this request: it is T1's first step,
+under T1's own approval and inside its six-hour cap, as plan §4 and the patch README say.
 
 **System packages (apt, with sudo), each missing in T0 or not checked by it:**
 - missing in T0: `gfortran`, `openmpi-bin`, `libopenmpi-dev`, `libhdf5-dev`, `libgsl-dev`,
   `libtool`, `pkg-config`;
 - not checked by T0 and needed for the builds: `build-essential` (g++ and make), `cmake` (3.20
-  or newer; Enzo at 7409c9a builds only with CMake), `uuid-dev`, `libfftw3-dev` (FFTW3 with its
-  OpenMP and threads libraries, for MUSIC), `python3-venv`.
-apt leaves a package that is already installed as it is.
+  or newer; Enzo at 7409c9a builds only with CMake), `uuid-dev`, `libfftw3-dev` (serial FFTW3
+  with its OpenMP and threads libraries, for MUSIC; no FFTW MPI libraries), `python3-venv`.
+apt leaves a package that is already installed as it is. No HYPRE, embedded Python, TIRPC or
+Tipsy dependency is needed for the options below.
 
-**Built from source, into `/srv/kinet-data/renaissance/stg04-3d/opt/` (no sudo), each fetched
-at its commit and checked against the `git archive` hashes in source notes §1:**
-- Grackle 3.4.0 (`d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d`), CMake build;
-- Enzo (`7409c9a3ee0a8f53e3ada7a053098e2c559df71e`), twice, with `BUILD_CMAKE` (64-bit
-  precision, particles, integers and I/O; Grackle and MPI on; Release): **with the floor patch**
-  `experiments/stg04_3d/enzo-patch/stg04-floor-history.diff` (sha256
-  `af9793dce8f551803b3026e295644aceadafd1047cb0a0ef530b09a2b8ca8013`), and unpatched for T1's
-  comparison;
-- MUSIC v2 (`e66441e6266df62af7dc29eecb848463fddf0e46`), CMake build with PANPHASIA and CLASS
-  off.
-
-**Python venv `/srv/kinet-data/renaissance/stg04-3d/venv/`, on the system Python 3.14.4:**
-`yt` 4.x, `h5py`, `yt_astro_analysis` and `SciPy` (Peter, 2026-12-19), each pinned to one exact
-version with a Python 3.14 wheel on the install day, the versions and hashes recorded in T1's
-record.
-
-**Space:** about 3 GB on `/srv/kinet-data` (plan §3), leaving about 19 GB.
+**Python venv `/srv/kinet-data/renaissance/stg04-3d/venv/`, on the system Python 3.14.4,
+locked:** `experiments/stg04_3d/venv/requirements-yixin.lock`, resolved here without installing
+for CPython 3.14 on Linux x86-64, wheels only: yt 4.4.4, yt_astro_analysis 1.1.4, h5py 3.16.0
+and SciPy 1.18.1 with their 19 dependencies (NumPy 2.5.5 among them), 23 packages each pinned
+with its wheel's SHA-256. Installed with `pip install --require-hashes --only-binary=:all:
+--no-deps -r requirements-yixin.lock`; a missing wheel or a hash mismatch stops the install, with
+no source build. A resolved stack is not a working import; T1 imports each package and reads a
+real HDF5 file.
 
 **Who does it, after the yes:** Peter's local Claude Code, from a note in `to-local.md`, with
-sudo only for the apt line; every step logged and returned on `local/stg04-3d-install`. Tech-stack
-gets these entries after T1 (M22 edit 5).
+sudo only for the apt line; it records each package's installed version, the venv's
+`pip freeze`, the space used on each filesystem, and returns on `local/stg04-3d-install`.
+
+**What T1 then builds (for its own approval, recorded in its sheet):** in separate clean build
+trees, from sources fetched by commit and checked against the `git archive` hashes in source notes
+§1, after checking that git and the CAMB 2.0.5 build (`experiments/m07/build_camb.sh`) are present:
+- Grackle 3.4.0 (`d70ea71`) with `params/generator.GRACKLE_CMAKE` (double precision, no OpenMP,
+  installed with its CMake package into `/srv/kinet-data/renaissance/stg04-3d/opt/grackle`);
+- Enzo (`7409c9a`) twice, with `params/generator.BUILD_CMAKE`: `-DENZO_PRECISION=64
+  -DENZO_PARTICLES=64 -DENZO_INTEGERS=64 -DENZO_IO_PRECISION=64 -DENZO_USE_GRACKLE=ON
+  -DENZO_USE_MPI=ON -DENZO_TRANSFER=OFF -DCMAKE_BUILD_TYPE=Release
+  -DGrackle_DIR=/srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle`, HDF5
+  required; once with the floor patch (sha256 `af9793dc…`) and once unpatched;
+- MUSIC v2 (`e66441e`) with `params/generator.MUSIC_CMAKE` (`-DENABLE_PANPHASIA=OFF
+  -DENABLE_CLASS=OFF -DENABLE_MPI=OFF -DCMAKE_BUILD_TYPE=Release`, serial FFTW).
+T1 records the resolved dependencies, the actual flags (`CMakeCache.txt`), the binaries' hashes
+and the build time against its cap. None of this yet shows that the compilers and libraries
+link on yixin; T1 does.
