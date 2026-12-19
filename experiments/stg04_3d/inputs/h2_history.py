@@ -23,8 +23,9 @@ Tg the gas and Tr the radiation temperature (K):
   H15 H2 + H+ -> H2+ + H           3.0e-10 exp(-21050/Tg) (Tg <= 1e4); 1.5e-10 exp(-14000/Tg)
 
 Galli & Palla 1998 adopt the LTE rate for H9 in their standard model and say the true H2 history
-lies between the v = 9 and LTE curves; the v = 0 rate here is the bracket the plan names. Left
-out, and to be named as limits of the result: the helium route through HeH+ (their Table 3),
+lies between their v = 9 and LTE curves; the v = 0 rate here is a sensitivity comparison, not a
+proven bound on a level-resolved solution (Dots, H2 review item 3). The CMB rates here are
+thermal only. Left out, and to be named as limits of the result: the helium route through HeH+ (their Table 3),
 the 2013 review's updates to these rates, and non-thermal photons from recombination (Hirata &
 Padmanabhan 2006), which suppress H- further.
 
@@ -239,14 +240,22 @@ def integrate(history, background=Background(), z_start=None, z_end=None, steps=
     return out
 
 
-def converged(history, background=Background(), steps=1000, rtol=1e-3, max_doublings=8, **kw):
-    """Doubles the step count until the last x_H2 changes by under rtol. Returns (result,
-    steps used, last relative change)."""
+CHECK_Z = (200.0, 150.0, 100.0, 30.0)
+
+
+def converged(history, background=Background(), steps=1000, rtol=1e-3, max_doublings=8,
+              check_z=CHECK_Z, **kw):
+    """Doubles the step count until x_H2 changes by under rtol at every check redshift inside
+    the run (z = 200, through the fast rise, and the plateau) and at its last point. Returns
+    (result, steps used, largest relative change)."""
     prev = integrate(history, background, steps=steps, **kw)
     for _ in range(max_doublings):
         steps *= 2
         cur = integrate(history, background, steps=steps, **kw)
-        change = abs(cur["x_h2"][-1] / prev["x_h2"][-1] - 1)
+        zs = [z for z in check_z if cur["z"][-1] <= z <= cur["z"][0]]
+        pairs = [(x_h2_at(cur, z), x_h2_at(prev, z)) for z in zs] + \
+                [(cur["x_h2"][-1], prev["x_h2"][-1])]
+        change = max(abs(a / b - 1) if b > 0 else (0.0 if a == 0 else math.inf) for a, b in pairs)
         if change < rtol:
             return cur, steps, change
         prev = cur
@@ -270,8 +279,8 @@ def validate(result, target):
 
 
 def recompute(history_for, background=Background()):
-    """Step 5: x_H2 at z = 200 for the plan's cosmology, LTE (central) with the v = 0 rate as
-    its range, each converged. `history_for(background)` supplies the recombination history
+    """Step 5: x_H2 at z = 200 for the plan's cosmology with the LTE rate, and with the v = 0 rate
+    as a sensitivity comparison (not a bound), each converged. `history_for(background)` supplies the recombination history
     (camb_history on yixin)."""
     h = history_for(background)
     lte, n_lte, c_lte = converged(h, background, variant="LTE")

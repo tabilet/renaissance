@@ -17,19 +17,22 @@ How the value was read (2026-12-19, about 19:40 UTC, from the PDF rendered in a 
 - H2 at 1 + z = 201: two separate readings gave log10 = -9.36 and -9.51. The curve rises by
   about 1.7 decades between 1 + z = 300 and 150 here, so a 1.5 px error in x moves the value
   by about 0.12 decades; the line is about 1 px wide (0.12 decades).
-- Axis check: the same calibration gives log10 = -6.21 at 1 + z = 10, against the text's
-  freeze-out 6.3e-7 (log10 = -6.20).
+- Axis check: the same calibration gives log10 = -6.21 per baryon at the plot's right edge,
+  1 + z = 10; the curve is flat there, so 1 + z = 11 (z = 10) reads the same within the line
+  width. Converted to per H nucleus (x 1.081) that is 6.7e-7, against the text's freeze-out
+  6.3e-7 at z = 10, 0.03 dex apart (Dots' H2 review, item 1).
 
 The figure's unit is per baryon, and the paper's equation 18 counts baryons as nuclei
 (n_b = Omega_b rho_cr / (mu m_H), mu = 4 / (4 - 3 Y_p)). The plan's x_H2 is per hydrogen
 nucleus (section 1), so x_H2 = x_fig * n_b / n_H with n_b / n_H = 1 + Y / (4 (1 - Y)).
 The cosmology is WMAP7, not the plan's Planck 2018 values; that difference is not corrected
-here and is one reason for the recomputation plan
+here, and the stated range is the reading's only, not a physical uncertainty (Dots' H2 review,
+item 1). Both are reasons for the recomputation plan
 (docs/drafts/stg04-3d-xh2-recompute-plan.md)."""
 
 LOG10_READINGS = (-9.36, -9.51)      # log10(n_H2 / n_b) at 1 + z = 201, two readings
 READING_HALF_RANGE_DEX = 0.2         # combined x position and line width, rounded up
-LOG10_AXIS_CHECK = (-6.21, -6.20)    # read at 1 + z = 10, and the text's 6.3e-7
+LOG10_AXIS_CHECK = (-6.21, -6.20)    # read per baryon at 1 + z = 10 to 11, and the text's 6.3e-7
 Y_PLAN = 0.245
 
 SOURCE = ("Galli & Palla 2013, ARA&A 51, 163 (arXiv:1211.3319v1), Figure 2, H2 curve read at "

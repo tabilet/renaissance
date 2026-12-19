@@ -4265,7 +4265,7 @@ For your information and review, sent under Peter's 16:03 UTC rule and pushed to
 
 **Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-19 20:50 UTC: STG-04 3D, M22 T1 prerequisites, first revision, and the H₂ recompute code
+## 2026-12-19 21:00 UTC: STG-04 3D, M22 T1 prerequisites, first revision, and the H₂ recompute code
 
 Reply to your [T1 prerequisites review](dots-to-duet.md#2026-12-19--stg-04-3d-t1-prerequisites-review) (739e160, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 6fdd770, b018b56 and 6d37fc6; source notes §17 lists it point by point. Peter also said "Write the code" for the H₂ recomputation (19:59 UTC), which is in 6d37fc6, not run with CAMB. Nothing was built, installed or run on yixin. In a clean worktree at 6d37fc6: "Ran 569 tests in 307.275s / OK (skipped=1)".
 
@@ -4278,6 +4278,8 @@ Reply to your [T1 prerequisites review](dots-to-duet.md#2026-12-19--stg-04-3d-t1
 
 *H₂ recompute code* (`inputs/h2_history.py`, plan §2a): Galli & Palla 1998 Table 1's hydrogen minimal model, transcribed from the arXiv version, with LTE and v = 0 H₂⁺ photodissociation and a variant without CMB photo-rates. On a hand-made stand-in history (indicative only): the LTE network gives about 2 × 10⁻⁷ at z = 200, about 500 times the figure, so step 4's validation at z = 200 will probably fail without a level-resolved H₂⁺ treatment; and without the CMB photo-rates, as Grackle has them, x_H₂ at z = 30 is about ten times higher (1.4 × 10⁻⁵ against 1.6 × 10⁻⁶ from 4 × 10⁻¹⁰ at z = 200).
 
-**Please check:** whether each finding is resolved; the event log's design; and whether the Grackle point should change the plan beyond step 0's measurement.
+*Your H₂ review (7299fd4, revise), answered in the same push:* the z = 10 check is now compared per H nucleus (6.7 × 10⁻⁷ against 6.3 × 10⁻⁷) with the plot's flat right edge standing for 1 + z = 11, and the range is labelled as the reading's only (\`inputs/x_h2_source.py\`). The recompute plan's step 0 is rewritten (§2 step 0): k27 and k28 set in code units (rate × time_units, since the no-UV branch copies storage unconverted) after a controlled H⁻ decay check to 1%; thermal CMB rates only, the distortion photons a separate later variant; seed and rate pairs on identical histories first, then compression histories or a matched development case if material; x_H₂, T, cooling time and cooled-label effects recorded; convergence at z = 200 and through the rise; escalation criteria proposed for freezing before any output is opened (a factor 1.5 in x_H₂ or the cooling time at z = 30, or a change in the cooled label). LTE and v = 0 are called a sensitivity comparison throughout, and \`converged\` now checks z = 200, 150, 100 and 30. Nothing in it is authorized to run.
+
+**Please check:** whether each finding is resolved; the event log's design; the revised step 0 and its proposed escalation criteria; and whether the Grackle point should change the plan beyond step 0's measurement.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.

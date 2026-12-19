@@ -25,30 +25,46 @@ or run, and the minimal-run plan does not change, until Peter approves it.
 
 ## 2. Steps
 
-0. **Sensitivity, with the run's own Grackle (T1, on yixin).** One-zone Grackle at the mean
-   baryon density from z = 200 to 30, with the run's settings and T and x_e from CAMB. Runs:
-   - x_H₂(200) × 0.1, × 1 and × 10 of the figure value;
-   - the same with k27 and k28 set each step to the CMB rates of step 2 (with `UVbackground`
-     off, Grackle reads them from its rate storage, which a one-zone driver can set), to
-     measure what the missing CMB terms change.
-   Recorded: x_H₂ at z = 100, 60 and 30, against Galli & Palla's Figure 2 at the same z.
-   *Decides:* if the × 0.1 and × 10 runs agree at z = 30 to 1%, the start value does not matter
-   for the run and the recomputation only improves the record. If the CMB terms change x_H₂ at
-   z = 30 by more than the reading range, that goes to Dots and Peter as a physics question for
-   the plan, separate from this recomputation.
+0. **Sensitivity, with the run's own Grackle (T1, on yixin), revised for Dots' H₂ review.**
+   One-zone Grackle with the run's settings, on one expansion history with density, T and x_e
+   from CAMB, from z = 200 to 30.
+   - *Rates.* With `UVbackground` off, Grackle copies k27 and k28 from its rate storage with no
+     unit conversion, while its UV-table path multiplies physical s⁻¹ by `time_units`
+     (`solve_chemistry.c:105-129`, `update_UVbackground_rates.c`). The driver sets each step's
+     thermal CMB rates (Galli & Palla 1998 H4 and H9) in code units, rate × time_units, written
+     out in the driver. Before any comparison, a controlled check: a single nonzero k27 with
+     formation off must deplete H⁻ as exp(−k t) over a known physical time, to 1%.
+   - *Thermal rates only.* The recombination-distortion photons (Hirata & Padmanabhan 2006) are a
+     separate, later variant, labelled as such.
+   - *Pairs, on identical histories.* Seed × 0.1, 1 and 10 with the rates off (as the run is
+     now); and seed × 1 with the rates on. Then, if the rate effect is material by the frozen
+     criteria below, the same pairs on representative compression histories (the one-zone
+     trajectories of M12) or on a matched development case.
+   - *Recorded:* x_H₂, T and the H₂ cooling time at z = 150, 100, 60 and 30, the convergence
+     at z = 200 and through the fast rise as well as on the plateau, and whether any change
+     would move a parcel across the cooled label's x_H₂ ≥ 10⁻⁴ or T ≤ 400 K cuts.
+   - *Escalation criteria, frozen before any output is opened (proposed, for Dots and Peter):*
+     the rate effect is material if, on any history, x_H₂ or the H₂ cooling time at z = 30
+     differs by more than a factor 1.5 between rates off and on, or the cooled label changes.
+     A material effect goes to Dots and Peter as a plan question; a mean-density agreement alone
+     is not taken to show that seeds or rates are irrelevant to every patch.
+   Equilibrium-level and ground-state H₂⁺ rates are a sensitivity comparison, not a proven
+   bound on a level-resolved solution. Dots' review authorizes no radiation setting,
+   recomputation or T1 work; all of it waits for Peter.
 1. **Recombination history.** CAMB 2.0.5 (the M07 build) with its default recombination code
    gives x_e(z) and T_m(z) from z = 3000 to 10, at three cosmologies: the plan's, WMAP7
    (Galli & Palla 2013) and WMAP5 (Coppola et al. 2011). Tabulated at Δln(1 + z) ≤ 0.005.
 2. **Network.** H, H⁺, e, H⁻, H₂⁺, H₂ with the rates of Galli & Palla 1998 (A&A 335, 403)
    Table 1, transcribed from the arXiv version: their minimal model's hydrogen reactions with H6
    and H11. CMB photodetachment of H⁻ and photodissociation of H₂⁺ at T_r = T_CMB(1 + z). Two
-   variants for H₂⁺ photodissociation: the equilibrium-level (LTE) rate, their standard choice,
-   and the ground-state rate. Left out and named as limits: the HeH⁺ route, the 2013 updates,
+   variants for H₂⁺ photodissociation, as a sensitivity comparison: the equilibrium-level (LTE)
+   rate, their standard choice, and the ground-state rate. Left out and named as limits: the HeH⁺ route, the 2013 updates,
    and non-thermal photons.
 3. **Integration.** x_e and T_m taken from CAMB, not evolved, since H₂ does not feed back on them
    at this level. H⁻ and H₂⁺ in steady state, with one run integrating them in full to show the
    two agree to 1%. NumPy only: an implicit (backward Euler with Newton) step in ln(1 + z),
-   halved until x_H₂(z = 10) changes by less than 0.1%. Start at z = 2000, where molecules are
+   halved until x_H₂ changes by less than 0.1% at z = 200, through the fast rise and on the
+   plateau. Start at z = 2000, where molecules are
    negligible (start value 0, and 10⁻²⁰ as a check).
 4. **Validation (at their cosmologies, before any use).**
    - WMAP7: x_H₂(z = 10) within 10% of Galli & Palla's 6.3 × 10⁻⁷, and x_H₂ at 1 + z = 201 inside
@@ -59,7 +75,7 @@ or run, and the minimal-run plan does not change, until Peter approves it.
    *If validation fails,* the figure value stays and the failure is reported, with no tuning of
    rates to match.
 5. **Result.** x_H₂(z = 200) at the plan's cosmology, given as the equilibrium-level value with
-   the ground-state value as its range, recorded with the CAMB tables' hashes and the rate
+   the ground-state value beside it as a sensitivity comparison, recorded with the CAMB tables' hashes and the rate
    table's source.
 
 ## 2a. Written (Peter, 2026-12-19 19:59 UTC: "Write the code")
