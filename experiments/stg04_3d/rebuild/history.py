@@ -129,6 +129,14 @@ def after_uncertain_success(feasible_times, t):
     return {"assignments": {tf: (USED_UP if tf <= t else AT_RISK) for tf in F}}
 
 
+def _pairs(key, fate, host):
+    """A fate's alternative key as (source, option) pairs: a tuple of pairs, or a plain option
+    under the fate's own source (or the host itself)."""
+    if isinstance(key, tuple) and all(isinstance(x, tuple) and len(x) == 2 for x in key):
+        return key
+    return ((fate.source or repr(host), key),)
+
+
 def ledger(iv):
     """S-R1, S-R2, S-R5, S-R8 and S-R3 for one interval. Each unresolved order (S-M5) is carried
     both ways, independently, and each uncertain success time (S-M2, after_uncertain_success)
@@ -139,16 +147,26 @@ def ledger(iv):
     item 4)."""
     unresolved = sorted((h for h, f in iv.roster.items() if f.unresolved_order), key=repr)
     uncertain = sorted((h for h, f in iv.roster.items() if f.alternatives), key=repr)
+    # each source (an uncertain parent) has its options; a host's alternatives are keyed by the
+    # (source, option) pairs it depends on, so hosts fed by one parent read one choice of it
     sources = {}
     for h in uncertain:
-        sources.setdefault(iv.roster[h].source or repr(h), sorted(iv.roster[h].alternatives))
+        for key in iv.roster[h].alternatives:
+            for src, opt in _pairs(key, iv.roster[h], h):
+                sources.setdefault(src, set()).add(opt)
+    sources = {k: sorted(v) for k, v in sources.items()}
     n_assign = 2 ** len(unresolved) * math.prod(len(v) for v in sources.values())
     if n_assign > 2 ** MAX_UNRESOLVED:
         raise ValueError(f"{n_assign} assignments in one interval")
 
     def chosen(h, src):
         f = iv.roster[h]
-        return f.alternatives[src[f.source or repr(h)]] if f.alternatives else f
+        if not f.alternatives:
+            return f
+        for key, alt in f.alternatives.items():
+            if all(src[s_] == o for s_, o in _pairs(key, f, h)):
+                return alt
+        raise ValueError(f"no alternative of {h!r} matches the chosen sources")
 
     def fate(h, assign):
         f = chosen(h, assign["_sources"])

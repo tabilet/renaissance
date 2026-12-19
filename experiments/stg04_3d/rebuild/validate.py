@@ -303,10 +303,17 @@ def check_dump(rec, e, dump=None):
             if got != cells[kind]:
                 out.append(("P1", f"{kind} components hold {got} cells, the native mask {cells[kind]}"))
     member = {"core": {}, "labelled": {}}
+    native = set(e["inventory"]["tracer_ids"]) if e.get("inventory") else None
+    rows = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "tracer"}
     for k, v in rec.items():
         if isinstance(k, tuple) and k[0] in member:
             for t in v.get("members", []):
                 member[k[0]][t] = member[k[0]].get(t, 0) + 1
+                # every member must be a native tracer with its own record (Dots, 22ffe5d item 2)
+                if native is not None and t not in native:
+                    out.append(("P1", f"{k[0]} {k[1]} lists tracer {t}, which the native dump does not hold"))
+                elif t not in rows:
+                    out.append(("P1", f"{k[0]} {k[1]} lists tracer {t}, which has no tracer record"))
     for k, v in rec.items():
         if not (isinstance(k, tuple) and k[0] == "tracer"):
             continue

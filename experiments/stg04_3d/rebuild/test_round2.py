@@ -122,6 +122,26 @@ class Completeness(unittest.TestCase):
         self.assertTrue(any("labelled components hold 0 cells" in p for p in g.problems["P1"]))
         self.assertTrue(any("label True but in 0 labelled components" in p for p in g.problems["P1"]))
 
+    def test_an_unknown_member_in_a_labelled_component_fails(self):
+        # Dots, 22ffe5d item 2: one nonexistent tracer appended to each of A's labelled
+        # components through z = 16, on both sides; mask totals and every flag still agree
+        red, ref = runs_copy()
+        z16 = next(j for j, d in enumerate(red) if d["z"] == 16.0)
+        for run in (red, ref):
+            for d in run[:z16 + 1]:
+                for k, v in d["records"].items():
+                    if k[0] == "labelled":
+                        v["members"] = list(v["members"]) + [9_999_999]
+        g = quiet(check, red, ref)
+        self.assertFalse(g.passed["P1"])
+        self.assertTrue(any("lists tracer 9999999, which the native dump does not hold" in p
+                            for p in g.problems["P1"]))
+        e = expected()[z16]
+        rec = dict(red[z16]["records"])
+        t = next(k for k in rec if k[0] == "tracer")
+        del rec[t]                                         # a native tracer with no record
+        self.assertTrue(any("has no tracer record" in p for _, p in V.check_dump(rec, e, red[z16])))
+
     def test_a_tracerless_component_still_counts_its_cells(self):
         red, ref = runs_copy()
         for run in (red, ref):
@@ -193,6 +213,60 @@ class CoreTracks(unittest.TestCase):
         b = rb.core_tracks(gap, T.Tracks(gap))[("core", 0.0, 100)]["E2"]
         self.assertEqual((a["loss_lower_t"], a["loss_upper_t"]), (None, None))
         self.assertEqual((b["loss_lower_t"], b["loss_upper_t"]), (0.0, 1.0))
+
+
+class CoreTrackEdges(unittest.TestCase):
+    """Dots, 22ffe5d item 3."""
+
+    def lab(self, members, e2=False):
+        c = core((1, 1, 1), e2=e2)
+        c["members"] = list(members)
+        return c
+
+    def test_a_missed_dump_is_censored_not_an_e2_loss(self):
+        gap = {"t": 1.0, "z": 29.0, "cycle": 1, "box": BOX, "records": None}
+        run = [dump(0.0, [mk(ids(0), (1, 1, 1))], cores=[self.lab(range(10), e2=True)]), gap,
+               dump(2.0, [mk(ids(0), (1, 1, 1))], cores=[self.lab(range(10), e2=True)])]
+        tr = rb.core_tracks(run, T.Tracks(run))
+        old = tr[("core", 0.0, 100)]
+        self.assertEqual((old["E2"]["loss_lower_t"], old["E2"]["loss_upper_t"]), (None, None))
+        self.assertEqual((old["present"]["loss_lower_t"], old["present"]["loss_upper_t"]), (None, None))
+        self.assertTrue(tr[("core", 2.0, 100)]["present"]["left_censored"])   # new ID after the gap
+
+    def test_an_observed_absence_brackets_the_onset(self):
+        run = [dump(0.0, [mk(ids(0), (1, 1, 1))]),
+               dump(1.0, [mk(ids(0), (1, 1, 1))], cores=[self.lab(range(10))]),
+               dump(2.0, [mk(ids(0), (1, 1, 1))], cores=[self.lab(range(10))])]
+        p = rb.core_tracks(run, T.Tracks(run))[("core", 1.0, 100)]["present"]
+        self.assertEqual((p["lower_t"], p["upper_t"], p["left_censored"]), (0.0, 1.0, False))
+        # an observed end is a loss: the next retained dump shows no such core
+        run.append(dump(3.0, [mk(ids(0), (1, 1, 1))]))
+        p = rb.core_tracks(run, T.Tracks(run))[("core", 1.0, 100)]["present"]
+        self.assertEqual((p["loss_lower_t"], p["loss_upper_t"]), (2.0, 3.0))
+
+
+class DMSensitivity(unittest.TestCase):
+    """Dots, 22ffe5d item 5: the DM-centred aperture rebuilt from the retained DM centres."""
+
+    def test_its_velocity_and_supply_come_from_the_retained_centres(self):
+        pc = 1e-3
+        hs = []
+        for t, x in ((0.0, 0.0), (1.0, 0.0), (2.0, 2 * pc)):
+            h = mk(ids(0), (1.0 + x, 1, 1))
+            h["ap_converged"] = False                     # independent of the gas centre
+            h["apdm_shell"] = {"dr": 0.005, "centre": h["centre"],
+                               "gas": {"d": [[0.02, 0, 0]], "v": [[0.0, 0, 0]], "m": [1.0]},
+                               "dm": {"d": [], "v": [], "m": []}}
+            hs.append(dump(t, [h]))
+        res = rb.backward_differences(rb.subsample(hs, [0, 2]), T.Tracks(rb.subsample(hs, [0, 2])))
+        v = res[(1, ("host", 0))]
+        per_step = 2 * pc / 2.0 / rb.KMS_KPC_MYR          # 2 pc over two 1 Myr steps
+        self.assertAlmostEqual(v["apdm_centre_v"][0], per_step)
+        full = rb.backward_differences(hs, T.Tracks(hs))[(2, ("host", 0))]
+        self.assertAlmostEqual(full["apdm_centre_v"][0], 2 * per_step)
+        # gas at rest at +x on the surface, the centre moving toward it: an inflow
+        self.assertGreater(v["apdm_gas_in"], 0.0)
+        self.assertLess(v["apdm_gas_in"], full["apdm_gas_in"])
 
 
 class Links(unittest.TestCase):
@@ -324,6 +398,10 @@ class Samples(unittest.TestCase):
         self.assertEqual(res[("outcome", 18.0, 16.0, B_KEY)]["outcome"], p1.UNKNOWN)
         self.assertTrue(res[("outcome", 18.0, 16.0, B_KEY)]["lost"])
         self.assertEqual(res[("outcome", 18.0, 16.0, A_KEY)]["outcome"], p1.POSITIVE)  # seen before
+        # the lost fraction counts B only: A had already succeeded (Dots, 22ffe5d item 4)
+        self.assertFalse(res[("outcome", 18.0, 16.0, A_KEY)]["lost"])
+        self.assertFalse(res[("coverage", 18.0)]["horizon_covered"])
+        self.assertTrue(quiet(rb.rebuild, red, 18.0, 16.0, FLOOR)[("coverage", 18.0)]["horizon_covered"])
         full = quiet(rb.rebuild, red, 18.0, 16.0, FLOOR)
         self.assertEqual(full[("outcome", 18.0, 16.0, B_KEY)]["outcome"], p1.NEGATIVE)
 
@@ -382,15 +460,45 @@ class Hazard(unittest.TestCase):
         self.assertEqual(iv["uncertain"], [("host", 0)])
         # Dots, acf95f1 item 2: success at 0 uses the descendant up (one merger history); success
         # at 1 leaves both parents at risk, so both S-M5 orders follow: three histories
-        src = "descendant 0 at 1"
-        early = [a for a in iv["assignments"] if a["assignment"][src] == "100 succeeded at 0"]
-        late = [a for a in iv["assignments"] if a["assignment"][src] == "100 succeeded at 1"]
+        src = "parent 100 at 0"
+        early = [a for a in iv["assignments"] if a["assignment"][src] == "succeeded at 0"]
+        late = [a for a in iv["assignments"] if a["assignment"][src] == "succeeded at 1"]
         self.assertEqual((len(early), len(late)), (1, 2))
         self.assertEqual(early[0]["fates"][("host", 0)], ("merger", "descendant used up"))
         self.assertEqual(sorted(a["events"] for a in late), [0, 1])
         self.assertEqual({a["events"] for a in iv["assignments"]}, {0, 1})
         self.assertEqual({a["confirmed_events"] for a in iv["assignments"]}, {0})
         self.assertEqual({a["site_rate"] for a in iv["assignments"]}, {1.0})   # one observed site
+
+    def test_one_uncertain_parent_feeding_two_descendants_has_one_success_time(self):
+        # Dots, 22ffe5d item 1: two at-risk mains of 60 particles and a tracked 40-particle
+        # parent whose centre failed at t = 0; at t = 1 each main keeps its 60 and takes 20 of
+        # that parent, and both descendants show E1. One choice of the parent's time for both:
+        # one early history and four late ones (two S-M5 orders each), five in all
+        b = dump(-1.0, [mk(ids(0, 60), (1, 1, 1), M=10.0), mk(ids(100, 60), (6, 6, 6), M=10.0),
+                        mk(ids(200, 40), (3, 3, 3), M=10.0)])
+        p = mk(ids(200, 40), (3, 3, 3))
+        p["R200"] = float("nan")
+        d0 = dump(0.0, [mk(ids(0, 60), (1, 1, 1)), mk(ids(100, 60), (6, 6, 6)), p])
+        d1 = dump(1.0, [mk(ids(0, 60) + ids(200, 20), (1, 1, 1)), mk(ids(100, 60) + ids(220, 20), (6, 6, 6))],
+                  cores=[core((1, 1, 1)), core((6, 6, 6))])
+        iv = rb.ledger([b, d0, d1], "E1", 100.0)[1]["ledger"]
+        self.assertEqual(len(iv["assignments"]), 5)
+        src = "parent 200 at 0"
+        early = [a for a in iv["assignments"] if a["assignment"][src] == "succeeded at 0"]
+        late = [a for a in iv["assignments"] if a["assignment"][src] == "succeeded at 1"]
+        self.assertEqual((len(early), len(late)), (1, 4))
+        self.assertEqual(early[0]["events"], 0)
+        self.assertEqual(sorted(a["events"] for a in late), [0, 1, 1, 2])
+        self.assertEqual({a["confirmed_events"] for a in iv["assignments"]}, {0})
+
+    def test_the_30_dump_fixture_has_an_empty_risk_roster(self):
+        # stated, not hidden (Dots, 22ffe5d): both fixture hosts are first seen above the floor,
+        # so their ancestry is unknown and A is empty in every interval; the hazard rules are
+        # exercised on the synthetic histories in this class
+        red, _ = fixture()
+        for ep in rb.ENDPOINTS:
+            self.assertEqual({iv["ledger"]["A"] for iv in rb.ledger(red, ep, FLOOR)}, {0}, ep)
 
     def test_unresolved_ancestry_after_a_gap_stays_out_of_the_next_a(self):
         gap = {"t": 1.0, "z": 29.0, "cycle": 1, "box": BOX, "records": None}

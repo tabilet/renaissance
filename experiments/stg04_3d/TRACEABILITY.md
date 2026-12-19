@@ -202,6 +202,17 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | 6 | B is forecast with A absent when T2 stopped at z = 16, its compute normalized to its own measured span; A only if T2 reached z = 15; negative days or memory drop a candidate; a failed pass that runs past its chunk is sampled by the watcher and charged once | `forecast.T2Record.reached`, `_validate`, `s_factors`; `choice.choose`; `Driver._step` | `test_forecast.Terms.test_b_alone_when_t2_stopped_at_z16`, `test_negative_days_or_memory_are_refused_in_the_choice`; `driver.test_round2.Overrun.*` |
 | 7 | The DM-centred aperture's surface moves with the DM centre's backward velocity from the main progenitor; fixed shells keep raw contents; radial bins are (lower, upper], so gas exactly at a fixed radius is inside it and gas at 0.2 kpc stays in the profile, alike in both paths and the rebuild | `pipeline._host`, `record._host`; `surfaces.profile`, `surf.binned` | `reducer.test_surfaces.Schemas.test_the_dm_centred_sensitivity_and_core_apertures_and_tracer_state`, `InteriorWork.test_gas_exactly_at_each_fixed_radius_is_inside_it` |
 
+## Fourth review (Dots 22ffe5d): corrections and their tests
+
+| Finding | Rule | Function | Test (`rebuild.test_round2` unless noted) |
+|---|---|---|---|
+| 1 | An uncertain parent's success time is one choice for every descendant it feeds in the interval (S-M3); the S-M5 orders it leaves open are expanded under it | `rebuild.ledger`; `history.ledger`, `_pairs` | `Hazard.test_one_uncertain_parent_feeding_two_descendants_has_one_success_time` (five histories), `test_an_uncertain_success_time_is_carried_through_its_assignments`; the independent-merger test in `test_history` |
+| 2 | Every core and labelled member must be a native tracer with its own tracer record, on each side and in the per-dump check; the real adapter's product check is mandatory when it is written | `validate.check_dump` | `Completeness.test_an_unknown_member_in_a_labelled_component_fails` |
+| 3 | A core track whose identity breaks at a missed dump is censored there, never a loss; a track with no parent first seen after a verified dump without it has a bracketed onset; an observed end is a loss | `rebuild.core_tracks` | `CoreTrackEdges.*` |
+| 4 | §5.1's lost-before-outcome fraction excludes units already positive; incomplete horizon coverage is reported apart | `rebuild.outcomes`, `rebuild` (`coverage.horizon_covered`) | `Samples.test_follow_up_that_stops_before_the_horizon_is_never_negative` |
+| 5 | The DM-centred aperture's velocity and supply are rebuilt from the retained DM centres and its own stored shell, whatever the gas centre did | `rebuild.backward_differences` | `DMSensitivity.*` |
+| — | The 30-dump fixture's risk roster is empty in every interval, by design (both hosts first seen above the floor); the hazard is exercised on synthetic histories | — | `Hazard.test_the_30_dump_fixture_has_an_empty_risk_roster` |
+
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
 1. The binding proxy's crossing is downward, proxy ≤ threshold (provisionally 1.0, frozen from

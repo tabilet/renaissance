@@ -203,6 +203,17 @@ def backward_differences(run, tracks):
                     rec.update({f"ap_{s}_{x}": f[x] for x in ("in", "out", "net")})
             else:
                 rec["ap_centre_v"] = None          # S-F3: no backward centre velocity
+            # the DM-centred sensitivity: its velocity from the retained DM centres, its supply
+            # from its own stored shell, whatever the gas centre did (Dots, 22ffe5d item 5)
+            dsh = h.get("apdm_shell")
+            box = run[j].get("box", 1e30)
+            cvd = _min_image(np.asarray(h["centre"], float) - np.asarray(prev["centre"], float), box) \
+                / dt / KMS_KPC_MYR
+            rec["apdm_centre_v"] = cvd.tolist()
+            if dsh is not None:
+                for s in ("gas", "dm"):
+                    f = shell_flux(dsh.get(s), cvd, 0.0, dsh["dr"], run[j]["z"])
+                    rec.update({f"apdm_{s}_{x}": f[x] for x in ("in", "out", "net")})
             out[(j, k)] = rec
     return out
 
@@ -341,8 +352,7 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
     # the horizon itself must be covered: follow-up that stops at the last available dump
     # before it is incomplete, never a negative (Dots, acf95f1 item 3)
     covered = any(run[j]["z"] == horizon_z for j in window)
-    if not covered:
-        lost.update(units)
+    incomplete = set() if covered else set(units)
     first_floor = _core_lineage_first(run, window)
     cores = []
     for j in window:
@@ -358,7 +368,11 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
                          T.inside(T.hosts(run[j])[fwd[u][0][j]], v["centre"], box))
             cores.append(p1.LabelledCore(tu, float("nan") if recovery is None else recovery,
                                          unresolved_crossing=first_floor[(j, k)], descendant_of=desc))
-    res = p1.unit_outcomes(units, cores, lost_before_outcome=sorted(lost))
+    res = p1.unit_outcomes(units, cores, lost_before_outcome=sorted(lost | incomplete))
+    # section 5.1's lost-before-outcome fraction counts only units whose outcome the loss hid: a
+    # unit already positive is not lost, and incomplete horizon coverage is reported apart
+    # (Dots, 22ffe5d item 4)
+    lost = {u for u in lost | incomplete if res[u] != p1.POSITIVE}
     return {u: int(o) for u, o in res.items()}, sorted(lost), len(cores)
 
 
@@ -459,19 +473,22 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
                     roster[k] = history.merger_fates(pst, main, event)[k]
                     continue
                 # each uncertain parent's success at the start (used up) or within the interval
-                # (at risk at the start), from after_uncertain_success over the two times
+                # (at risk at the start), from after_uncertain_success over the two times. The
+                # choice belongs to the parent, so every descendant it feeds in this interval
+                # reads the same one (S-M3; Dots, 22ffe5d item 1)
+                options = sorted(history.after_uncertain_success([run[a]["t"], run[b]["t"]],
+                                                                 run[a]["t"])["assignments"].items())
                 alts = {}
-                for combo in itertools.product(*[sorted(history.after_uncertain_success(
-                        [run[a]["t"], run[b]["t"]], run[a]["t"])["assignments"].items()) for _ in unc]):
+                for combo in itertools.product(*[options for _ in unc]):
                     q = dict(pst)
                     q.update({p: c[1] for p, c in zip(unc, combo)})
-                    label = ", ".join(f"{p[1]} succeeded at {c[0]:g}" for p, c in zip(unc, combo))
-                    alts[label] = history.merger_fates(q, main, event)[k]
+                    key = tuple((f"parent {p[1]} at {run[a]['t']:g}", f"succeeded at {c[0]:g}")
+                                for p, c in zip(unc, combo))
+                    alts[key] = history.merger_fates(q, main, event)[k]
                 if len({(f.kind, f.reason, f.unresolved_order) for f in alts.values()}) == 1:
                     roster[k] = next(iter(alts.values()))
                 else:
-                    roster[k] = history.Fate("merger", "uncertain success time", alternatives=alts,
-                                             source=f"descendant {d[1]} at {run[b]['t']:g}")
+                    roster[k] = history.Fate("merger", "uncertain success time", alternatives=alts)
             else:
                 roster[k] = history.Fate("event" if event else "linked")
         entrants = [k for k in hb if not tr.prog[b].get(k)]
@@ -566,12 +583,30 @@ def core_tracks(run, tracks):
             ids = new_ids
             prev = {k: set(v["members"]) for k, v in cur.items()}
         for tid, at in seen.items():
-            j0 = min(at)
-            idx = list(range(j0, len(run)))
+            j0, j1 = min(at), max(at)
+            # an onset is bracketed from a verified dump just before with no such core, when the
+            # track has no parent (its absence there is established); otherwise left-censored
+            start = j0 - 1 if (j0 >= 1 and run[j0 - 1].get("records") is not None
+                               and not parents_of.get(tid)) else j0
+            idx = list(range(start, len(run)))
+            # after the last sighting, an observed end (the next dump retained and linked) is
+            # absence; identity broken by a missed dump is censored, never a loss (Dots,
+            # 22ffe5d item 3)
+            ended = j1 + 1 < len(run) and run[j1 + 1].get("records") is not None
+
             def seq(flag):
-                return [None if run[i].get("records") is None else
-                        (bool(flag(at[i])) if i in at else False) for i in idx]
-            rec = {"first_t": times[j0], "last_t": times[max(at)], "n_seen": len(at),
+                out = []
+                for i in idx:
+                    if run[i].get("records") is None:
+                        out.append(None)
+                    elif i in at:
+                        out.append(bool(flag(at[i])))
+                    elif i < j0 or ended:
+                        out.append(False)
+                    else:
+                        out.append(None)
+                return out
+            rec = {"first_t": times[j0], "last_t": times[j1], "n_seen": len(at),
                    "floor_at_first": bool(at[j0].get("floor")), "parents": parents_of.get(tid, []),
                    "present": _onset_and_loss(seq(lambda v: True), [times[i] for i in idx]),
                    "E2": _onset_and_loss(seq(lambda v: v.get("e2")), [times[i] for i in idx])}
@@ -622,7 +657,9 @@ def rebuild(run, decision_z, horizon_z, mass_floor):
         out[("core_track",) + tuple(key)] = v
     for (j, k), v in backward_differences(run, tr).items():
         out[("backward", run[j]["t"], k[1])] = {"available": False} if v is None else {"available": True, **v}
-    out[("coverage", decision_z)] = {"labelled_cores_in_window": n_cores, "gaps": [run[i]["t"] for i in tr.gaps]}
+    out[("coverage", decision_z)] = {"labelled_cores_in_window": n_cores, "gaps": [run[i]["t"] for i in tr.gaps],
+                                     "horizon_covered": any(d["z"] == horizon_z and d.get("records") is not None
+                                                            for d in run[di + 1:])}
     for ep in ENDPOINTS:
         for iv in ledger(run, ep, mass_floor):
             out[("ledger", ep, iv["t0"])] = iv
