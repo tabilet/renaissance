@@ -1,0 +1,93 @@
+"""Synthetic fixtures with answers derived by hand, for both the reducer and the reference
+pass (Dots, a0f8f7a item 2). Neither path imports this module; only tests do. Every expected
+value below is written from the formula in its docstring, never from either code path."""
+import math
+
+import numpy as np
+
+from experiments.stg04_3d.readers.hdf5 import Snapshot, cell_index
+
+G = 4.300917270e-6          # kpc (km/s)^2 / Msun, written here independently
+KMS_KPC_MYR = 1.022712165e-3
+
+
+def uniform_sphere(rng, n, R, centre=(0, 0, 0)):
+    u = rng.random(n) ** (1 / 3) * R
+    d = rng.normal(size=(n, 3))
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    return np.asarray(centre) + d * u[:, None]
+
+
+def sphere_W_expected(M, R, n):
+    """Point masses m = M/n uniform in a sphere: E[W] = -G m^2 n(n-1)/2 <1/r>, <1/r> = 6/(5R),
+    so -(3/5) G M^2 (1 - 1/n) / R."""
+    return -0.6 * G * M * M * (1 - 1 / n) / R
+
+
+def plummer(rng, n, a):
+    """Plummer positions by inverse transform: r = a / sqrt(X^(-2/3) - 1)."""
+    X = rng.random(n) * 0.999
+    r = a / np.sqrt(X ** (-2 / 3) - 1)
+    d = rng.normal(size=(n, 3))
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    return d * r[:, None]
+
+
+def plummer_W(M, a):
+    """W = -3 pi G M^2 / (32 a) (the 0.999 cut removes a tiny outer mass; tolerance covers it)."""
+    return -3 * math.pi * G * M * M / (32 * a)
+
+
+def potential_uniform_sphere(M, R, r):
+    """Inside a uniform sphere: -G M (3 R^2 - r^2) / (2 R^3); outside -G M / r."""
+    return np.where(r <= R, -G * M * (3 * R * R - r * r) / (2 * R ** 3), -G * M / np.maximum(r, 1e-30))
+
+
+def rho_mean(z):
+    """Mean matter density, Msun per proper kpc^3: Omega_m 3 H0^2 / (8 pi G) (1 + z)^3 with
+    H0 = 0.0674 km/s/kpc and Omega_m = 0.3153."""
+    return 0.3153 * 3 * 0.0674 ** 2 / (8 * math.pi * G) * (1 + z) ** 3
+
+
+def hubble(z):
+    return 0.0674 * math.sqrt(0.3153 * (1 + z) ** 3 + 0.6847)
+
+
+def snapshot(seed=0, z=22.0, n_halo=400, n_bg=600, box=2.0, grid=20, n_tr=300, v_shift=(0, 0, 0)):
+    """One halo (a uniform DM sphere of radius 0.1 kpc at 400 rho_mean, so R_200 = 2^(1/3)
+    times 0.1 kpc for the DM alone) in a sparse background, a gas grid with one E1 component
+    holding two separate cold (< 400 K) regions, and tracers."""
+    rng = np.random.default_rng(seed)
+    c = np.full(3, box / 2)
+    Rs = 0.1
+    m_p = 400 * rho_mean(z) * 4 / 3 * math.pi * Rs ** 3 / n_halo
+    pos = np.vstack([uniform_sphere(rng, n_halo, Rs, c), rng.random((n_bg, 3)) * box])
+    vel = np.vstack([rng.normal(0, 2.0, (n_halo, 3)), rng.normal(0, 5.0, (n_bg, 3))]) + v_shift
+    n = len(pos)
+    dm = {"pos": pos, "vel": vel, "mass": np.concatenate([np.full(n_halo, m_p), np.full(n_bg, m_p * 1e-3)]),
+          "id": np.arange(n) + 1000, "width": np.full(n, box / grid)}
+    w = box / grid
+    idx = np.indices((grid,) * 3).reshape(3, -1).T
+    gpos = (idx + 0.5) * w
+    ng = len(gpos)
+    nH = np.full(ng, 1.0)
+    T = np.full(ng, 1000.0)
+    xh2 = np.full(ng, 1e-6)
+    # an E1 component: a 4 x 2 x 2 block at the centre
+    blk = (idx[:, 0] >= 8) & (idx[:, 0] < 12) & (idx[:, 1] >= 9) & (idx[:, 1] < 11) & \
+          (idx[:, 2] >= 9) & (idx[:, 2] < 11)
+    nH[blk], xh2[blk] = 300.0, 1e-3
+    # two cold regions inside it, separated by a warm slab at x = 9..10
+    cold = blk & ((idx[:, 0] == 8) | (idx[:, 0] == 11))
+    T[cold] = 300.0
+    rho = nH * 1.67262192e-24 / 0.76
+    mass = np.full(ng, 1e-3 * m_p) * nH
+    gas = {"pos": gpos, "vel": rng.normal(0, 1.0, (ng, 3)) + v_shift, "mass": mass,
+           "width": np.full(ng, w), "T": T, "nH": nH, "xH2": xh2, "xe": np.full(ng, 1e-4),
+           "level": np.where(blk, 8, 5), "phi": np.zeros(ng), "potential": np.zeros(ng)}
+    tp = rng.random((n_tr, 3)) * box
+    tp[:40] = gpos[blk][rng.integers(0, blk.sum(), 40)] + rng.uniform(-w / 3, w / 3, (40, 3))
+    trc = {"id": np.arange(n_tr) + 10**6, "pos": tp, "flag": np.zeros(n_tr, int),
+           "cell": cell_index(tp, box, (grid,) * 3)}
+    trc["flag"][0] = 1
+    return Snapshot(z, 135.0, box, dm, gas, trc, (grid,) * 3)
