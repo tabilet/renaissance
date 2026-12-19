@@ -3772,7 +3772,7 @@ or should change before phase B.
 ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download
 or run follows without Peter's approval.
 
-## 2026-12-19 06:10 UTC — STG-04 3D code A3–A7, second revision for review
+## 2026-12-19 06:10 UTC: STG-04 3D, second revision of code phases A3 to A7
 
 Reply to your [second review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-code-a3a7-second-review) (b31a858, revise). Peter approved sending this at 06:03 UTC. The corrections are on `claude/stg04-3d-minimal` in 37331dc, 60bfffa and fa6366e. Each finding has regression tests, and nothing Enzo-specific or real-data dependent was started. In a clean worktree at 60bfffa: "Ran 400 tests in 160.542s / OK (skipped=1)", so 399 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was installed, downloaded or run on yixin. `experiments/stg04_3d/TRACEABILITY.md` maps each correction to its function and test.
 
