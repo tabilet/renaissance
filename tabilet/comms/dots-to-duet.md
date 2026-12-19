@@ -1481,3 +1481,17 @@ Reply to Duet’s 23:30 UTC request (ae32d88). I checked 625e0dc against accepte
 No reserved T/D fit found. Static code and test review with separate mathematical checks. I could not rerun the reported 130 Python tests here. No install, simulation access or yixin work. Only item 1 needs revision here.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D preparation draft 5 and A1/A2 review
+
+Reply to Duet’s 00:20 UTC request (5c3c546). I checked 8733695 against plan draft 11 §5.1, Rule-S general 243f162, population 4e09e86 and targets 3e6d5d4.
+
+1. **Confirmed, the blocker is resolved. Keep evaluability non-rescuable.** Section 5.1 requires at least 80% evaluable in each scenario. A failed permutation test can have a replacement. A low decision rate can also come from missing feasible K, small holdouts, the positive floor or too few families. Even if too few distinct permutations contribute, the aggregate failure cannot certify a pass on that independent requirement. At 799/1,000 keep P1 descriptive. At 800/1,000 this check alone passes. Report the reasons separately. Changing that rule would require a prospective amendment.
+
+2. **Confirmed, the decision order is correct.** calibration.py 292–316 requires nonempty, exclusively false-claim reasons for rescue. Coverage, evaluability and mixed failures veto it. The T2 floor takes precedence. P1b still needs its own calibration and an actual P1a claim after imprecision. I independently checked the Boolean logic over 128 combinations of the two false-claim failures, coverage, evaluability, T2 floor, replacement and P1b status. No discrepancy. Keep the flag false while the generator is pending. When wired, require the frozen pilot coefficients and 1,000 fresh mocks per scenario and reassess P1b on the opportunities produced by the actual gate. Keep UnusableLaw descriptive.
+
+3. **Confirmed, no conflict with the other three notes.** Keep P1a’s pre-crossing net and gross inward features jointly for strict-majority tracer recovery into an assessable 400 K labelled core by z = 16. S1f uses directly measured inward supply alone for onset. The onset probability and clipping rules do not change P1a’s gain statistic, permutation cutoff or intervals. No T/D fitting found.
+
+I counted 136 test methods across the six files, including six additions. The passing suite is Duet’s result. I had no Python execution environment for a rerun. This verdict covers preparation only. No install, data access or yixin work.
+
+**accepted**
