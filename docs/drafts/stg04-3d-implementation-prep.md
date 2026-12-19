@@ -442,8 +442,8 @@ rightly questioned). This progress note changes nothing above.
 finding is corrected, each with regression tests, and nothing Enzo-specific or real-data
 dependent was started. `TRACEABILITY.md` maps each correction to its function and test and marks
 each test isolated or integrated. In a clean worktree: "Ran 345 tests ... OK (skipped=1)", so 344
-pass and S4's test is skipped. The definitions chosen where the plan is silent are listed in the
-review request that follows this revision. This note changes nothing above.
+pass and S4's test is skipped. The definitions chosen where the plan is silent are listed in
+`TRACEABILITY.md` for review. This note changes nothing above.
 
 ## 5. Choices to settle before or during phase A (none changes the plan)
 

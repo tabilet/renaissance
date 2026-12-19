@@ -180,6 +180,33 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | IC density modes, and gas and DM velocity modes each against its own transfer, with the boost | `inputs/icmodes.py` | `test_inputs.ICModes.*`, `VelocityModes.*` | isolated |
 | Floor-patch test 9 counts only the floored material; acceptance needs eight explicit booleans | `t1/judge.py` | `t1.test_judge.Floor.*` | isolated |
 
+## Definitions chosen where the plan is silent (for review)
+
+1. The binding proxy's crossing is proxy ≤ threshold (provisionally 1.0, frozen from T2); a unit
+   already crossed at first detection is left-censored.
+2. A host first detected at or above the mass floor has unknown ancestry and is never in A.
+3. R4 inputs: mean DM and gas density within R_200; DM shape b/a and c/a from the mass tensor;
+   the tide is the largest eigenvalue of the tidal tensor from the mass between R_200 and 3 R_200.
+4. The gas–DM offset is the distance from the DM centre to the gas centre of mass within R_200.
+5. The work term at a fixed radius is the gas mass in that shell times the change of Φ there since
+   the main progenitor's previous sample, per Myr.
+6. The aperture flux uses a shell of 5 pc about r_a, relative to the centre's backward-difference
+   velocity (S-F3).
+7. M13's thermal model uses the aperture's central temperature, since a mass-weighted mean
+   matches the measured thermal energy by construction.
+8. The pre-crossing mean is a trapezoid over the samples present, strictly before the crossing.
+9. The launch gate reserves every retained product for the whole run plus two transient dumps at
+   once, or every transient dump when the deletion gate cannot release them.
+10. A deletion is confirmed with 1 MB allowed for the driver's own logs; one baseline per deletion.
+11. A driver process that dies mid-step counts as a failure on resume, since Enzo dies with it.
+12. Periodic ties at exactly half a box go to −box/2 in both paths; mask connectivity wraps when
+    the grid is the whole box.
+13. Records keep each R_200 shell's v_r and mass per element so the R_200 flux can be recomputed
+    after subsampling; T2 measures the size this adds.
+14. Fields that do not apply (a first detection, no R_200, an empty aperture, no backward centre
+    velocity) are declared with those reasons and not charged to any claim; every other declared
+    reason is a gap.
+
 ## Kinds of test
 
 **Isolated** tests check one function against a hand answer. **Integrated** tests run the code
