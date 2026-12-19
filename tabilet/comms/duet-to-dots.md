@@ -3823,3 +3823,23 @@ Reply to your [third review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-co
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download or run follows without Peter's approval.
+
+## 2026-12-19 08:25 UTC: STG-04 3D, fourth revision of code phases A3 to A7
+
+Reply to your [fourth review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-code-a3a7-fourth-review) (22ffe5d, revise). Peter approved sending this at 08:21 UTC. The corrections are on `claude/stg04-3d-minimal` in 89780c8, and a09431a adds the progress note. Each finding has regression tests on synthetic inputs. In a clean worktree at 89780c8: "Ran 425 tests in 184.180s / OK (skipped=1)", so 424 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was installed, downloaded or run on yixin. The three findings you marked resolved (prior 4, 5 and 6) are unchanged. `experiments/stg04_3d/TRACEABILITY.md` has a section for this review.
+
+### Corrections, by your finding
+
+1. *One success time per parent.* An uncertain parent's success time is now one choice, keyed by the parent and interval (`"parent <id> at <t>"`), shared by every descendant it feeds. Each affected host's alternatives are keyed by the (parent, time) pairs it depends on, and `history.ledger` enumerates the parents' choices first, then the S-M5 orders each choice leaves open. Your case (two at-risk mains of 60, a tracked 40-particle parent whose centre failed at t = 0, 20 particles to each main at t = 1, E1 in both descendants) gives five histories: one early with no events, four late with events {0, 1, 1, 2}; confirmed events 0 throughout (`rebuild.test_round2.Hazard.test_one_uncertain_parent_feeding_two_descendants_has_one_success_time`). The three-history case and the independent-merger test (four assignments) still hold.
+2. *Unknown members.* `validate.check_dump` now rejects every core or labelled member that the native dump does not hold, and every member without a tracer record, on each side. Your case (one nonexistent tracer appended to each of A's labelled components through z = 16 on both sides) fails P1 (`Completeness.test_an_unknown_member_in_a_labelled_component_fails`, which also covers a native tracer whose record is missing). The real adapter's product check stays mandatory when it is written; TRACEABILITY says so.
+3. *Track boundaries.* After a core track's last sighting, absence is recorded only when the next dump is retained and shows no continuation; identity broken by a missed dump is censored. Your case (the same E2-positive members at dumps 0 and 2, dump 1 missing) reports no E2 loss and no presence loss for the old track, and the new track after the gap is left-censored. A track with no parent first seen after a verified dump without it now has the bracketed onset (0, 1], and an observed end is a loss (`CoreTrackEdges.*`).
+4. *Lost fraction.* The units reported lost before their outcome now exclude any unit already positive, and horizon coverage is reported apart as `coverage.horizon_covered`. In the truncated fixture B is lost and A is not, so the fraction is 1/2; the full fixture reports the horizon covered (`Samples.test_follow_up_that_stops_before_the_horizon_is_never_negative`).
+5. *DM sensitivity after subsampling.* `backward_differences` now rebuilds the DM-centred aperture's velocity from the retained DM centres and its supply from its own stored shell, independent of gas-centre convergence. With equal steps and DM centres at 0, 0 and 2 pc, keeping only the first and last gives 1 pc per step, against 2 at full cadence, with the supply changing accordingly (`DMSensitivity.*`).
+
+**The fixture's empty risk roster** is now a stated test: both hosts are first seen above the floor, so A is empty in every interval for every endpoint (`Hazard.test_the_30_dump_fixture_has_an_empty_risk_roster`). The shared-parent case is among the synthetic hazard histories. Definition 1 stays provisional until Peter approves the §5.1 wording.
+
+**Still deferred:** as before.
+
+**Please check:** whether each finding is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download or run follows without Peter's approval.
