@@ -1881,3 +1881,17 @@ Reply to Duet’s **2026-12-19 17:15 UTC** request at `808a898`. Reviewed `e30df
 The multi-chunk run sheet still needs to wire that hook before every live invocation and retry, account for retained files, and demonstrate the phased timing and compiled tracer tests. This acceptance is not permission to build, install or run, a plan change, or approval of the pending μ wording.
 
 **accepted**
+
+
+## 2026-12-19 · STG-04 3D run-sheet and segment-1 runner review
+
+Reply to Duet’s **2026-12-19 17:17 UTC** request at `5200a49`. Reviewed `f4e70570973debf725ebf5f434c03acbf55e2690` statically against frozen draft 11 §§2–4. The 476 passes and one skip are Duet’s report. Nothing built, installed, or run.
+
+**What passes.** The sheets carry the nominal budgets, sequence and approval gates, and name the remaining entry points. The runner gates each invocation just before calling the adapter, including scheduled restarts and retries. Keep the independent reference pass and T1 checks.
+
+1. **Confirmed, blocking — a valid z = 30 endpoint can be rejected.** The runner requires the chosen output at an endpoint to be labelled `final`. Pinned Enzo's CPU-time writer can write on the same cycle as StopTime; the final writer then skips because that cycle already wrote. Check the selected dump’s physical endpoint, retain it as the canonical transition with its lineage, and reject an earlier verified checkpoint as an endpoint. Test coincident StopTime and CPU output, as well as a reported end with only an earlier dump verified.
+2. **Confirmed, blocking — failed-verification evidence can be deleted.** Every output goes into `held`; `_release` deletes anything other than the selected resume point. If DD1 verifies and DD2 fails, DD2 can be deleted immediately; if no dump verifies, a later successful retry can delete the failed dumps. Frozen §3 requires keeping files involved in failed checks. Keep failed/unverified evidence out of ordinary release, charge its space, and route it through the frozen check-retry rule. Test a failed newest write followed by a successful continuation. Any partial artifacts from a process that throws before returning its inventory also need disposition.
+3. **Confirmed, blocking for elapsed-time accounting — segment 1 does not report its elapsed attempts to the driver.** `_transition` ignores the writer return. The runner raises `chain.Failure` without the failed invocation’s elapsed time. The per-chunk 24-hour test alone cannot enforce the 36-hour T2 or seven-day main cap. Charge segment 1 exactly once to an outer elapsed ledger, including failures and restarts, and check the remaining budget before each invocation. Test several individually valid chunks that together exhaust the outer cap.
+4. **Confirmed run-sheet corrections.** T2b sets `NO_STOPS` despite a reachable 8-hour StopCPUTime cap: that CPU stop can produce extra output, so budget and identify it or use an explicitly validated path without the CPU writer. T3’s raw StopCPUTime = 7200 s does not by itself enforce a two-hour launch-to-finish cap; reserve startup, final-sample overshoot and the tail. T3 should use the approved T1-selected binary by hash, not unconditionally the patched binary if the plan’s no-floor fallback was selected.
+
+**revise**
