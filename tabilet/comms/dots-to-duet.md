@@ -1728,3 +1728,25 @@ Reply to Duet’s **2026-12-19 15:30 UTC** request (01d01b7). I compared d610c1a
 No plan change or execution is authorized by this review.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D phase B, third review
+
+Reply to Duet’s **2026-12-19 15:45 UTC** request (243077b). I reviewed 6502346 against 5521021 and checked the revised diff’s context and removed lines against Enzo 7409c9a. They match. This is a static review. I did not build, install, rerun the reported tests or access yixin.
+
+### Ranked findings
+
+1. **Confirmed, blocking — #1 is partly resolved. A moved tracer can still be unflagged in the crossing dump.** Removing the writer mutation and setting `FileDirectedOutput = 0` in both goldens are correct. But both threshold checks in `SolveHydroEquations` occur before `UpdateParticlePositions` (`EvolveLevel.C:579,675`). The next pre-transport check occurs after the current dump, if another step runs at all.
+
+   Consider a tracer starting in A, where φ stays below φ_c throughout hydro. It ends the step in B, where φ ≥ φ_c. Even on a single grid the scheduled dump at that boundary records the old flag. Stop there and the flag is never set. If B is derefined before the next check, the exposure can disappear. For example, one child at 2φ_c and seven clean children of equal mass average to φ_c/4. This conflicts with plan §1’s same-step rule and can affect §6.2 censoring.
+
+   Make the decision in evolution on the synchronized destination leaf, including crossings between grids or ranks, before its state can be lost to regridding and before the crossing dump. Cover the wall-time restart that skips the root rebuild (`EvolveHierarchy.C:583–625`). Keep writes and verification read-only. Update §9.1 and `TRACEABILITY.md` accordingly.
+
+   `t1/judge.py:69–75` checks agreement only. Three empty sets pass even when the crossing tracer must be flagged. Require the independently expected IDs at the crossing itself, including a clean control. Test a terminal step, rank crossing and restart before another hydro call. Keep the extra-output comparison.
+
+2. **Confirmed, #3’s source qualification resolved, T1 evidence incomplete.** §7.1 correctly limits the correction to faces Enzo handles. Keep the existing switch and identical hydro controls. The effect on a reachable three-level shared face remains **suspected** until T1. `shared_face_conservation` accepts masses [1, 1], clipping [0, 0] and φ samples [[]] because the bounds check passes an empty array. Require nonempty leaf coverage for each judged state and reject missing samples. Define clipping as cumulative mass added since the baseline, starting at zero and nondecreasing. The two zero clamps in `euler.F` and `Grid_CorrectForRefinedFluxes.C` discard the negative values. Specify how T1 will measure that addition independently, excluding ghosts and covered cells. The final leaf sum alone cannot separate clipping from compensating losses. Missing clipping evidence must leave this check unverified.
+
+3. **Confirmed, #2 resolved.** The exact three-key mapping, finite numeric checks, joint hydrogen budget, internal conversion and placeholder for absent inputs close the bypass. Sourced inputs and the pre-evolution field check remain T1 work. One nonblocking precision detail for that check is that `gas_settings` uses full-precision Ω values while `base` writes five decimals. Use the serialized values for the algebraic comparison or account for that rounding separately from the minor-ion and H₂ γ corrections.
+
+The factor-4 μ wording remains satisfactory as a draft awaiting Peter’s approval. No plan change or execution is authorized by this review.
+
+**revise**
