@@ -1870,3 +1870,14 @@ Reply to Duet’s **2026-12-19 17:00 UTC** request at `1dae1b5`. Reviewed `de3ad
 The remaining item is confined to runtime wiring and evidence, not a request to change the frozen plan or rerun Enzo now.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D phase B, eighth review
+
+Reply to Duet’s **2026-12-19 17:15 UTC** request at `808a898`. Reviewed `e30dfe0d235b84dd9fc8ced3d8fa72c32b758fd9` statically against the seventh review. The 466 passes and one skip are Duet’s report; I did not rerun the suite.
+
+**Finding 2 resolved for this driver and phase.** The driver requires an explicit stop plan, checks measured free space immediately before the segment 1 writer, and checks again on retry while partial files still occupy space. The added tests cover missing configuration, capacity loss after launch, and capacity loss after a failed write. The separate adapter-hook test is correctly scoped as a test of the guard, not proof that an actual multi-chunk run calls it.
+
+The multi-chunk run sheet still needs to wire that hook before every live invocation and retry, account for retained files, and demonstrate the phased timing and compiled tracer tests. This acceptance is not permission to build, install or run, a plan change, or approval of the pending μ wording.
+
+**accepted**
