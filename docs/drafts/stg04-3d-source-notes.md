@@ -458,3 +458,55 @@ Nothing was built, installed or run, and nothing was done on yixin.
    and `segment1_gate` refuses when free space is half a gigabyte short.
 
 Nothing was built, installed or run, and nothing was done on yixin.
+
+## 15. T1 prerequisites from the pinned source (2026-12-19)
+
+1. **Test problems.** `t1/problems.py` writes each T1 problem from the pinned source's own
+   problem types and key names: CollapseTest (27; `CollapseTestInitialize.C`, with the units and
+   sphere of the shipped `run/Hydro/Hydro-3D/CollapseTestNonCosmological`), driven to
+   `MaximumRefinementLevel = 8` with Grackle's nine species, for floor tests 1 to 3, 8 and 9; the
+   ramped Kelvin-Helmholtz problem (8; `Grid_KHInitializeGridRamp.C`, inner stream 0.25 < y < 0.75
+   by cell centre) for tests 4 to 7 with the floor off and φ = 1 on the inner stream, and with no
+   shear for the periodic flow; the Zel'dovich pancake (20) in Enzo's own convention
+   (`Grid_ZeldovichPancakeInitializeGrid.C:132-160`: a cell at zone coordinate x has Lagrangian q
+   with x = q − A sin(kq)/k, A = (1 + z_c)/(1 + z)); adiabatic expansion (22) with
+   `AdiabaticExpansionInitialVelocity` at v_bc(200) for the streaming decay; and the run's own
+   cosmology file at 64³ (30), stopped at cycle 0. The floor is applied only on the finest level
+   (`Grid_SolveHydroEquations.C:309`), with C = G_code/(4π)/(πγ(γ − 1)) × (1/a) × K × Δx²
+   (`Grid_SetMinimumSupport.C:48-51`).
+2. **The T1 diagnostic build** (`enzo-patch/stg04-t1-diagnostics.diff`, on top of the floor patch;
+   `git apply --check` passes on a clean export of 7409c9a with the floor patch applied; not
+   compiled). It adds:
+   - the clipping counters of §11 item 3: `euler.F` returns, for the floor scalar, what its zero
+     bound adds in each updated cell, and the sweeps sum it times cell volume over active cells
+     that no subgrid covers (the cover mask is built in `EvolveLevel` before each grid's hydro
+     step from its children, the same cell-centre test `FloorHistoryFlagTracers` uses); the two
+     clamps in `Grid_CorrectForRefinedFluxes.C` are counted the same way; the face-state bound in
+     `inteuler.F` is summed apart, since it changes fluxes, not stored ρφ. Each rank keeps a
+     partial sum; every dump sums them and writes the totals to the parameter file (so a restart
+     continues them, on the root rank only) and to `<dump>.t1diag`;
+   - a second passive scalar, `T1Colour` (field type 105; `FieldUndefined` becomes 106 in this
+     build only), advected, refined and bounded at zero like the floor scalar and just before it
+     in the colour list, used as the pulse colour of test 9 (set to 1 where the floor acts, with
+     the mass that adds counted) and available as an origin colour;
+   - start boxes for a new run: φ = 1 in `T1FloorColourRegion` (its tracers flagged if asked) and
+     `T1Colour` = 1 in `T1ColourRegion`;
+   - a floor pulse window, `T1FloorPulseStart` ≤ Time < `T1FloorPulseEnd`, outside which the
+     floor is not applied.
+   Because it changes the binary, T1 first checks that it matches the patched build field for
+   field and tracer for tracer on the collapse problem with its additions off
+   (`diag_equivalence`); only then do floor tests 4 to 9 on it count.
+3. **The IC pipeline** (`inputs/ic_pipeline.py`). MUSIC v2's `camb_file` reader takes CAMB's
+   13-column transfer output (`plugins/transfer_camb.cc:73-85`); σ₈ is normalized at z = 0, the
+   default `ztarget` (`cosmology_calculator.hh:166`), so none is written. MUSIC has no streaming
+   option; the boost is added to its `GridVelocities_x` file in Enzo's velocity unit,
+   1.22475 × 10⁷ L √Ω_m √(1 + z_i) cm/s (`CosmologyGetUnits.C:79`), and Enzo then sets the total
+   energy from the gas energy and the velocity itself (`Grid_CosmologySimulationInitializeGrid.C:
+   561-583`). With `disk_cached` (the default) MUSIC stores the root noise as `wnoise_<level>.bin`
+   (`plugins/random_music.cc:378-396`), which the mode-by-mode check reads.
+4. **Grackle's cooling test.** Grackle's shipped examples read
+   `CloudyData_UVB=HM2012.h5` from the `grackle_data_files` submodule, which was not fetched (§1).
+   T1 needs either that download, at the commit Grackle 3.4.0 pins, for Peter's approval, or
+   another check named in its place.
+
+Nothing was built, installed or run, and nothing was done on yixin.

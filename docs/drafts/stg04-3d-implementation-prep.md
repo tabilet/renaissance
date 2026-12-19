@@ -585,6 +585,25 @@ the real entry points (`t1/run.py`, `driver/run.py`), the Enzo chunk adapter wit
 handoff, fresh attempt directories and journal reload, its restart tests, and the compiled checks
 in T1. No build, install, run or plan change is authorized by this acceptance.
 
+**T1 prerequisites (Peter, 2026-12-19 18:54 UTC, "Write them"; repository work only).** Written and
+tested here on stand-ins, nothing built, installed or run:
+- `enzo-patch/stg04-t1-diagnostics.diff`, the T1-only diagnostic build on top of the floor patch
+  (source notes §15): the clipping counters at the three zero bounds, a second passive scalar for
+  the origin and pulse colours, start boxes for φ and that colour, and a floor pulse window;
+- `t1/problems.py`, the problem types and every key from the pinned source; `t1/collect.py`, the
+  yt adapter; `t1/evaluate.py`, the judging glue; `t1/run.py` and `t1/stages.py`, the runner, with
+  the sources fetched by commit and checked against their archive hashes before any build, three
+  Enzo builds, MUSIC and Grackle, stage A and stage B;
+- `inputs/ic_pipeline.py`: CAMB's table, sigma_8, T_gas and x_e at z = 200, MUSIC's
+  configuration, the streaming boost in Enzo's velocity unit, and MUSIC's stored noise;
+- `driver/enzo_chunk.py`, the segment-1 Enzo adapter (fresh attempts, linked restarts, the
+  endpoint by its own redshift, the journal and its reload); `driver/enzo_verify.py`, the
+  real-dump verifier; `driver/run.py`, which runs T3 and refuses T2, T2b and the main run until
+  the snapshot reader and the segment-2 adapter exist.
+Still open before the T1 request: the x_H₂ source (§5 item 4), the φ_c freeze rule, IC check
+(b), Grackle's cooling test data, and T1 steps 6 and 7 (run sheet t1.md). This note changes
+nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** **Settled (Peter, 2026-12-19 18:01 UTC): NumPy only here; yt and h5py tested on yixin in T1.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
@@ -627,7 +646,13 @@ in T1. No build, install, run or plan change is authorized by this acceptance.
 4. **Source of the initial x_H₂ history.** §1 asks for "a published primordial chemistry history".
    One source is chosen and cited before T1. *Open (2026-12-19):* Galli & Palla (1998, A&A 335,
    403) give the H₂ history only as figures, for Ω₀ = 1 and Ω_b h² ≈ 0.0165, so a source at the
-   plan's cosmology is still to be found.
+   plan's cosmology is still to be found. *Searched (2026-12-19, 19:10 UTC):* none of these gives
+   x_H₂ at z = 200 as a number: Galli & Palla 2013 (ARA&A 51, 163; WMAP7) and Coppola et al. 2011
+   (ApJS 193, 7; WMAP5) give the history as figures and only the z ≈ 10 freeze-out in text
+   (6 × 10⁻⁷ and 5.76 × 10⁻⁷); Galli & Palla 1998 gives z = 1; a 2025 A&A paper at Planck 2018
+   gives figures only. The choice goes to Peter: a value read from a published figure, or the
+   history recomputed with a published network on CAMB's x_e and T, checked against those
+   freeze-out values, which would change §1's wording.
 5. **IC generator and Enzo commit.** **Settled (Peter, 2026-12-19 18:01 UTC): MUSIC v2 e66441e and Enzo 7409c9a, from phase B.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one
    commit, (c) Enzo's `inits`) and the Enzo commit to the install request. Both are chosen in phase B
    from reading the sources, with the reasons.

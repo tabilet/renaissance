@@ -1,0 +1,193 @@
+"""The yixin run script (run sheets t2.md, t2b.md, t3.md and main.md): it wires the Enzo
+chunk adapter, the segment-1 runner, the real-dump verifier, the gates and the elapsed-time
+ledger for one run.
+
+    python -m experiments.stg04_3d.driver.run T3 --binary <T1's selected build> \\
+        --phases <T2's measured phases, JSON> --sizes <GB per dump, JSON> --execute
+
+What it runs now:
+- T3 completely: segment 1 for exactly one StopCPUTime chunk (`one_chunk`), an outer budget of
+  2 hours on a ledger kept on disk, `Config.stops` = `gates.StopPlan(1, n)` with n from
+  `enzo_output.max_cpu_dumps`, the launch and write gates on measured free space, every dump
+  verified by `enzo_verify` (OutputLog, a full Fletcher32 read, Enzo's own load) with the plan's
+  one retry, and a record of what was written, charged and kept. It never starts segment 2.
+What it refuses: T2, T2b and the main run. Their segment 1 must be gated by
+`chain.Driver.segment1_gate`, which reserves every later save of the run as well, and their
+segment 2 runs through `chain.Driver` with `enzo.run_chunk`, the reducer and the reference pass.
+On real dumps those need the Enzo snapshot reader that turns a dump into
+`readers/hdf5.Snapshot` for `reducer/pipeline.py` and `reference/record.build`, and the
+segment-2 chunk adapter around it. Those are still to write, and the run sheets say so.
+
+Every external command is an argument list run without a shell; without --execute the script
+prints what it would run and changes nothing."""
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+
+from experiments.stg04_3d.driver import chain, enzo_chunk, enzo_output as eo, enzo_verify, gates
+from experiments.stg04_3d.driver.segment1 import Segment1Runner
+from experiments.stg04_3d.params import generator as g
+
+ROOT = "/srv/kinet-data/renaissance/stg04-3d"
+BUDGET_H = {"T3": 2.0, "T2": 36.0, "T2b": 8.0, "main": 7 * 24.0}
+LEDGER = "ledger.json"
+
+
+class Ledger:
+    """The run's elapsed wall time, kept on disk so a restarted process continues it."""
+
+    def __init__(self, path, budget_h):
+        self.path, self.budget_s = path, budget_h * 3600.0
+        self.used_s = 0.0
+        if os.path.exists(path):
+            with open(path) as f:
+                st = json.load(f)
+            if st["budget_s"] != self.budget_s:
+                raise ValueError("the ledger on disk has another budget")
+            self.used_s = float(st["used_s"])
+
+    def charge(self, s):
+        if s < 0:
+            raise ValueError("negative charge")
+        self.used_s += s
+        tmp = self.path + ".new"
+        with open(tmp, "w") as f:
+            json.dump({"budget_s": self.budget_s, "used_s": self.used_s}, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.path)
+
+    def remaining_s(self):
+        return self.budget_s - self.used_s
+
+
+def free_gb(path):
+    return shutil.disk_usage(path).free / 1e9
+
+
+def segment1_gate(sizes, stops, measure=free_gb, path=ROOT):
+    """T3's gate, before its chunk and any retry: measured free space covers the chunk's dumps
+    (every CPU-time dump the stop can write, all kept, gates.stop_reserve without deletion) and
+    the 20 GB floor. T3 has no later save. Files on the volume count as used."""
+    need = gates.stop_reserve(sizes, stops, deletion_permitted=False) + gates.MARGIN_GB
+
+    def gate():
+        have = measure(path)
+        if have < need:
+            raise chain.StopRun(f"segment-1 write gate: {have:.1f} GB free, {need:.1f} GB needed")
+    return gate, need
+
+
+def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
+                 measure=free_gb, clock=time.time, ic_dir=None, h5py=None):
+    if role != "T3":
+        raise ValueError(f"{role} needs the driver's full write gate and segment 2 (not written)")
+    seg = os.path.join(out, "segment1")
+    os.makedirs(seg, exist_ok=True)
+    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
+    stops = gates.StopPlan(1, cpu_dumps)
+    gate, need = segment1_gate(sizes, stops, measure, out)
+    adapter = enzo_chunk.Segment1Enzo(seg, binary, ranks, enzo_text, phases, final_z=30.0,
+                                      execute=execute, clock=clock, ic_dir=ic_dir)
+    verify = enzo_verify.make_verifier(h5py or _h5py(), lambda p: os.path.dirname(os.path.dirname(p)),
+                                       binary, ranks, os.path.join(out, "evidence"), execute)
+    pauses = []
+
+    def pause(why):
+        pauses.append(why)
+        raise chain.StopRun(why)
+
+    def delete(name):              # T3 releases nothing (one_chunk); kept for the interface
+        raise chain.StopRun(f"T3 does not delete dumps: {name}")
+
+    limit = eo.wall_cap_s(enzo_text)
+    runner = Segment1Runner(invoke=adapter.invoke, verify=verify, delete=delete, gate=gate,
+                            pause=pause, clock=clock, charge=ledger.charge,
+                            remaining_s=ledger.remaining_s, scan=adapter.scan,
+                            journal=enzo_chunk.journal_writer(seg), limit_s=limit,
+                            one_chunk=True)
+    enzo_chunk.load_state(seg, runner)
+    return runner, {"adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
+                    "pauses": pauses}
+
+
+def _h5py():
+    import h5py  # the approved venv on yixin
+    return h5py
+
+
+def _execute(argv, cwd):
+    with open(os.path.join(cwd, "enzo.log"), "a") as log:
+        import subprocess
+        return subprocess.run(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False).returncode
+
+
+def enzo_text_for(role, write_check="fletcher32", gas_state=None, build="patched"):
+    cfg = g.VARIANTS[role]
+    return g.enzo_file(g.segment1(cfg), cfg, build=build, gas_state=gas_state, write_check=write_check)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="driver.run")
+    ap.add_argument("role", choices=tuple(BUDGET_H))
+    ap.add_argument("--binary", required=True)
+    ap.add_argument("--binary-sha256", required=True, help="T1's recorded hash of that build")
+    ap.add_argument("--build", choices=("patched", "unpatched"), required=True)
+    ap.add_argument("--ranks", type=int, required=True)
+    ap.add_argument("--phases", required=True, help="JSON for enzo_output.Phases")
+    ap.add_argument("--sizes", required=True, help="JSON for gates.Sizes, GB")
+    ap.add_argument("--cycle-min-s", type=float, required=True)
+    ap.add_argument("--cycle-max-s", type=float, required=True)
+    ap.add_argument("--gas-state", required=True, help="JSON {T, x_e, x_h2}, with its sources")
+    ap.add_argument("--ics", required=True, help="MUSIC's boosted IC directory, hashed in the record")
+    ap.add_argument("--segment", choices=("1", "2"), default="1")
+    ap.add_argument("--execute", action="store_true")
+    a = ap.parse_args(argv)
+    if a.role != "T3":
+        sys.exit(f"{a.role} needs the driver's full write gate, the Enzo snapshot reader and the "
+                 "segment-2 chunk adapter, which are not written yet")
+    if a.segment == "2":
+        sys.exit("segment 2 needs the Enzo snapshot reader and the segment-2 chunk adapter, "
+                 "which are not written yet")
+    from experiments.stg04_3d.t1 import run as t1run
+    got = t1run.sha256(a.binary) if os.path.exists(a.binary) else None
+    if got != a.binary_sha256:
+        sys.exit(f"binary hash {got} is not T1's recorded {a.binary_sha256}")
+    phases = eo.Phases(**json.loads(a.phases))
+    sizes = gates.Sizes(**json.loads(a.sizes))
+    n = eo.max_cpu_dumps(a.cycle_min_s, a.cycle_max_s)
+    text = enzo_text_for(a.role, gas_state=json.loads(a.gas_state), build=a.build)
+    out = f"{ROOT}/{a.role.lower()}"
+    if not a.execute:
+        print(json.dumps({"role": a.role, "out": out, "cpu_dumps_per_stop": n,
+                          "budget_h": BUDGET_H[a.role], "wall_cap_s": eo.wall_cap_s(text)}, indent=1))
+        return 0
+    runner, ctx = build_runner(a.role, out, a.binary, a.ranks, phases, sizes, n, _execute, text,
+                               ic_dir=a.ics)
+    rec = {"role": a.role, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "binary_sha256": got, "build": a.build,
+           "ics": {f: t1run.sha256(os.path.join(a.ics, f)) for f in sorted(os.listdir(a.ics))
+                   if os.path.isfile(os.path.join(a.ics, f))}}
+    try:
+        rec["final"] = runner.write()
+        rec["status"] = "T3 checkpoint verified"
+    except chain.StopRun as e:
+        rec["status"] = f"paused: {e}"
+    except chain.Failure as e:
+        rec["status"] = f"failure: {e}"
+    rec.update(lineage=runner.lineage, held=runner.held, evidence=runner.evidence,
+               invocations=runner.invocations, charged_s=runner.charged_s,
+               ledger_used_s=ctx["ledger"].used_s, budgets=ctx["adapter"].budgets,
+               gate_need_gb=ctx["gate_need_gb"])
+    path = os.path.join(out, f"record-{a.role}.json")
+    with open(path, "w") as f:
+        json.dump(rec, f, indent=1)
+    print(path, t1run.sha256(path))
+    return 0 if rec["status"].startswith("T3") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

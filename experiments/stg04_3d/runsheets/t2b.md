@@ -29,5 +29,5 @@ with T2 (prep plan §6 item 6). Otherwise it is not run and the miss rate is "no
   the run's elapsed time against the 8 hours, every attempt charged.
 - **Approval it waits for:** Peter, with T2.
 - **Next:** the forecast and the choice rule.
-- **Still to write before this sheet goes to Peter:** `experiments/stg04_3d/driver/run.py` (shared
-  with T2).
+- **Still to write before this sheet goes to Peter:** the T2 pieces it shares (`driver/run.py`'s T2 wiring, the Enzo
+  snapshot reader and the segment-2 chunk adapter).

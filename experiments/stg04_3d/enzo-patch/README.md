@@ -49,3 +49,12 @@ Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3`
 one write check, `WriteFletcher32 = 1` unless T1 chooses the digest, and
 `FileDirectedOutput = 0`. A flagged tracer has
 attribute 0, written as `creation_time`, equal to 1; an unflagged one keeps −99999.
+
+## The T1 diagnostic diff
+
+`stg04-t1-diagnostics.diff` applies on top of `stg04-floor-history.diff` (both on a clean export
+of 7409c9a) and is built only as T1's third, test-only binary; the run builds never carry it.
+Not compiled. Source notes §15 item 2 gives what it adds: the clipping counters (Euler update,
+flux correction, and the face states apart), a second passive scalar `T1Colour` (field type 105),
+start boxes for φ and that colour, a floor pulse window, and `<dump>.t1diag` with the running
+totals. sha256: see `t1/run.DIAG_SHA256`.

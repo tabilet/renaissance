@@ -108,6 +108,31 @@ def dumps_of(name, build, ranks, tag="", diag=False):
             for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
 
 
+def write_check_test(param_path, scratch):
+    """The write-time check test (plan section 4, T1) with Fletcher32: every dataset of a clean
+    dump reads; in a copy, one bit flipped inside one payload, which still opens, is detected;
+    and Enzo loads the clean dump and stops before its first step."""
+    import h5py
+    from experiments.stg04_3d.driver import enzo_verify as ev
+    clean = [ev.read_all(h5py, f) for f in ev.grid_files(param_path)]
+    copy = os.path.join(scratch, os.path.basename(os.path.dirname(param_path)))
+    shutil.copytree(os.path.dirname(param_path), copy)
+    target = ev.grid_files(os.path.join(copy, os.path.basename(param_path)))[0]
+    with h5py.File(target, "r") as f:
+        grid0 = sorted(k for k in f.keys() if k.startswith("Grid"))[0]
+    at = ev.flip_one_bit(h5py, target, f"{grid0}/Density")
+    with h5py.File(target, "r") as f:
+        opens = f"{grid0}/Density" in f
+    n, problems = ev.read_all(h5py, target)
+    loads = ev.restart_check(runmod.enzo_binary("patched"), 8, param_path, scratch,
+                             lambda argv, cwd: runmod.execute(argv, cwd, f"{cwd}.log", 3600)["returncode"])
+    ok = all(not p for _, p in clean) and opens and bool(problems) and loads
+    return {"verdict": ok, "why": "clean dump reads and loads; the flipped bit is caught" if ok else
+            "the clean dump failed or the flipped bit was not caught",
+            "clean_datasets": sum(n for n, _ in clean), "flipped_at_byte": at,
+            "flipped_problems": problems[:5], "restart_loads": loads}
+
+
 def judge_stage_a():
     R = {}
     d = dumps_of("floor_acts", "patched", 8)
@@ -117,6 +142,9 @@ def judge_stage_a():
         before = [x for x in d if x["time"] < t_first]
         R["floor_acts_dump_before"] = ({"cycle": before[-1]["cycle"], "time": before[-1]["time"]}
                                        if before else None)
+    paths = collect.dump_paths(runmod.run_dir("floor_acts", "patched", 8))
+    R["write_check"] = (write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check"))
+                        if paths else {"verdict": False, "why": "no dump"})
     R["no_floor_control"] = evaluate.no_floor_control(dumps_of("no_floor_control", "patched", 8))
     names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
     R["unchanged_hydro"] = evaluate.compare_fields(dumps_of("unchanged_hydro", "patched", 8),

@@ -39,5 +39,6 @@ choice rule (plan §4).
   forecast; Peter's yes for any combination other than (i), and the support check (plan §4,
   choice rule items 4 to 6).
 - **Next:** scoring, the report and M22's closure.
-- **Still to write before this sheet goes to Peter:** `experiments/stg04_3d/driver/run.py`; the
-  forecast and choice record from T2 and T3.
+- **Still to write before this sheet goes to Peter:** the T2 pieces it shares (`driver/run.py`'s main-run wiring, the
+  Enzo snapshot reader and the segment-2 chunk adapter); the forecast and choice record from T2
+  and T3.

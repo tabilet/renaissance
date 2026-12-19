@@ -259,6 +259,19 @@ Definition 1 below is provisional until Peter approves the §5.1 wording before 
 | Dots run-sheet review 4: fixed wall caps are stop-budget limits, not StopCPUTime (T3 2 h, T2b 8 h); T2b's stop reserved; T1's selected binary | `params/generator.enzo_file` (`WallCapS`), `t2b_plan`, `driver/enzo_output.fill_segment1_stop`, `runsheets/t2b.md`, `t3.md` | `StopDumps.test_fill_segment1_stop`, `SourceNames.test_plan_values`, `test_runsheets` (isolated) |
 | Dots seventh review 2: explicit stop plan required; write gate before every segment-1 invocation and retry on measured free space | `driver/chain.Driver._transition`, `segment1_gate`, `gates.NO_STOPS` | `test_driver.test_segment1_needs_an_explicit_stop_plan`, `test_segment1_writer_is_gated_after_launch`, `test_segment1_retry_is_gated_again`, `test_segment1_gate_for_each_adapter_chunk` (isolated) |
 
+## T1 prerequisites (Peter, 2026-12-19 18:54 UTC; not yet reviewed)
+
+| Item | Where | Test |
+|---|---|---|
+| T1 diagnostic build: clipping counters, T1Colour, start boxes, pulse window, `.t1diag` | `enzo-patch/stg04-t1-diagnostics.diff` | applies on the floor patch; `t1/test_problems.Runner.test_patch_hashes_match`; built and tested only in T1 (`diag_equivalence` first) |
+| T1 problem types and keys from the pinned source; each build only its own keys; stage B needs φ_c and the window | `t1/problems.py`, `params/generator.T1_PROBLEMS` | `t1/test_problems.Problems` (isolated) |
+| Sources fetched by commit and checked against their archive hashes before any build; three Enzo builds, MUSIC, Grackle; nothing without --execute | `t1/run.py` | `t1/test_problems.Runner` (isolated) |
+| Dumps to judge inputs: leaf cells by child mask, tracers on their finest cell, the floor's raised cells, conservation with the clipping record, leakage table, flags kept, derefinement, ranks and restart identity, pulses, pancake, seam, streaming, IC energy | `t1/collect.py` (yt, on yixin), `t1/evaluate.py`, `t1/stages.py` | `t1/test_evaluate` (isolated, synthetic dumps) |
+| IC pipeline: CAMB table, σ₈, T and x_e at z = 200; MUSIC configuration; boost in Enzo's velocity unit, once; stored noise | `inputs/ic_pipeline.py` | `inputs/test_ic_pipeline` (isolated, stand-ins) |
+| Segment-1 Enzo adapter: fresh attempts, linked restarts with the original untouched, endpoint by its own redshift, scan, journal and reload | `driver/enzo_chunk.py` | `driver/test_enzo_chunk` (integrated with `Segment1Runner`, stand-in Enzo); real dumps in T1 or at T2's start |
+| Real-dump verification: OutputLog, full read with Fletcher32, digest sidecar, Enzo's own load | `driver/enzo_verify.py` | `driver/test_run_and_verify.Verify` (stand-in h5py); write check test on a real dump in T1 |
+| T3 end to end; T2, T2b and the main run refused until segment 2 is wired | `driver/run.py` | `driver/test_run_and_verify.T3`, `Ledger` (integrated, stand-ins) |
+
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
 1. The binding proxy's crossing is downward, proxy ≤ threshold (provisionally 1.0, frozen from
