@@ -83,15 +83,38 @@ class Verdict:
 
 @dataclass(frozen=True)
 class Schema:
-    """What every grid must hold. Item sizes and extras are frozen from T1's write check test
-    on the real build; `fields` and the attribute count come from the dump's parameter file."""
+    """What every grid must hold. Item sizes, kinds, required fields and extras are frozen per
+    build and role from T1's write check test on the real build (`freeze_schema`), and loaded
+    for each run (`load_schema`); `fields` and the attribute count come from the dump's
+    parameter file, with the required fields and attributes added even where the file omits
+    them. The pinned build has 64-bit integers (ENZO_INTEGERS=64, LARGE_INTS), so particle_type
+    is an eight-byte integer, stored big-endian (New_Grid_WriteGrid.C:795-811; Dots 739e160
+    second review, item 1)."""
     fields: tuple
     n_attributes: int = 0
     field_itemsize: int = 8
     particle_float_itemsize: int = 8
     index_itemsize: int = 8
-    type_itemsize: int = 4
+    type_itemsize: int = 8
     extra: tuple = ()             # dataset names allowed beyond these, e.g. ("Temperature",)
+    required_fields: tuple = ()   # e.g. ("Floor_Colour",) on the patched build
+    min_attributes: int = 0       # e.g. 1: attribute 0 carries the floor flag
+    memory_dtypes: tuple = ()     # ((dataset name, numpy dtype), ...): the writer's memory types
+
+    def kind_and_size(self, name):
+        if name in POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES:
+            return "f", self.particle_float_itemsize
+        if name == "particle_index":
+            return "i", self.index_itemsize
+        if name == "particle_type":
+            return "i", self.type_itemsize
+        return "f", self.field_itemsize
+
+    def memory_dtype(self, name, file_dtype):
+        """What the writer hashed (the digest patch hashes the buffer in memory, native byte
+        order): the frozen memory type if one is given, else the file type in native order."""
+        own = dict(self.memory_dtypes).get(name)
+        return np.dtype(own) if own else np.dtype(file_dtype).newbyteorder("=")
 
 
 def schema_from_params(param_path, **kw):
@@ -100,8 +123,60 @@ def schema_from_params(param_path, **kw):
                      if (m := re.fullmatch(r"DataLabel\[(\d+)\]", k))))
     if not labels:
         raise ValueError(f"{os.path.basename(param_path)} lists no DataLabel")
-    return Schema(fields=tuple(v for _, v in labels),
-                  n_attributes=int(prm.get("NumberOfParticleAttributes", "0")), **kw)
+    fields = tuple(v for _, v in labels)
+    required = tuple(kw.get("required_fields", ()))
+    fields += tuple(f for f in required if f not in fields)       # a missing flag field fails
+    n_attr = max(int(prm.get("NumberOfParticleAttributes", "0")), int(kw.get("min_attributes", 0)))
+    return Schema(fields=fields, n_attributes=n_attr, **kw)
+
+
+SCHEMA_KEYS = ("field_itemsize", "particle_float_itemsize", "index_itemsize", "type_itemsize",
+               "extra", "required_fields", "min_attributes", "memory_dtypes")
+
+
+# What the pinned build's configuration implies (ENZO_INTEGERS=64, ENZO_PRECISION=64,
+# ENZO_PARTICLES=64; Dots 739e160 second review, item 1): every item size is eight bytes.
+BUILD_SIZES = {"field_itemsize": 8, "particle_float_itemsize": 8, "index_itemsize": 8,
+               "type_itemsize": 8}
+
+
+def freeze_schema(h5py, param_path, build, role, declared=None, required_fields=(),
+                  min_attributes=0, memory_dtypes=()):
+    """The frozen schema for one build and role, written to JSON by T1 and loaded by the run.
+    Each item size starts from what the build's configuration declares and must agree with
+    every dataset of that category in a clean real dump from that build; a category the dump
+    does not hold (a hydro test has no particles) keeps the declared size and is marked so.
+    Extras are what the dump holds beyond the expected datasets."""
+    declared = dict(BUILD_SIZES if declared is None else declared)
+    o = observed_schema(h5py, param_path)
+    fields = schema_from_params(param_path).fields
+    groups = {"field_itemsize": fields,
+              "particle_float_itemsize": POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES,
+              "index_itemsize": ("particle_index",), "type_itemsize": ("particle_type",)}
+    out = {"build": build, "role": role, "observed_in": os.path.basename(param_path),
+           "source": {}}
+    for key, names in groups.items():
+        seen = {s for n in names if n in o["itemsizes"] for s in o["itemsizes"][n]}
+        if seen and seen != {declared[key]}:
+            raise ValueError(f"{key}: the build declares {declared[key]}, the dump holds {sorted(seen)}")
+        out[key] = declared[key]
+        out["source"][key] = "observed and declared" if seen else "declared only (not in this dump)"
+    out.update(extra=list(o["extra"]), required_fields=list(required_fields),
+               min_attributes=int(min_attributes), memory_dtypes=[list(x) for x in memory_dtypes],
+               kinds=o["kinds"])
+    return out
+
+
+def load_schema(frozen, build, role):
+    """Schema keywords from a frozen schema, refused for another build or role."""
+    if (frozen.get("build"), frozen.get("role")) != (build, role):
+        raise ValueError(f"the frozen schema is for {frozen.get('build')}/{frozen.get('role')}, "
+                         f"not {build}/{role}")
+    kw = {k: frozen[k] for k in SCHEMA_KEYS}
+    kw["extra"] = tuple(kw["extra"])
+    kw["required_fields"] = tuple(kw["required_fields"])
+    kw["memory_dtypes"] = tuple(tuple(x) for x in kw["memory_dtypes"])
+    return kw
 
 
 def parse_hierarchy(param_path):
@@ -127,6 +202,8 @@ def parse_hierarchy(param_path):
                 g["particle_file"] = os.path.join(d, os.path.basename(v))
             elif k == "NumberOfParticles":
                 g["n_particles"] = int(v)
+            elif k in ("GridLeftEdge", "GridRightEdge"):
+                g[k] = tuple(float(x) for x in v.split())
     for g in grids:
         if "GridStartIndex" not in g or "GridEndIndex" not in g or g["baryon_file"] is None:
             raise ValueError(f"grid {g['id']} lacks its indices or file in the hierarchy")
@@ -140,20 +217,19 @@ def parse_hierarchy(param_path):
 
 
 def expected(grids, schema):
-    """{file: {dataset path: (shape, item size)}} the hierarchy and schema require."""
+    """{file: {dataset path: (shape, kind, item size)}} the hierarchy and schema require."""
     out = {}
     for g in grids:
         grp = f"Grid{g['id']:08d}"
         files = out.setdefault(g["baryon_file"], {})
         for name in schema.fields:
-            files[f"{grp}/{name}"] = (g["shape"], schema.field_itemsize)
+            files[f"{grp}/{name}"] = (g["shape"],) + schema.kind_and_size(name)
         n = g["n_particles"]
         if n:
             pf = out.setdefault(g["particle_file"], {})
-            for name in POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES[:schema.n_attributes]:
-                pf[f"{grp}/{name}"] = ((n,), schema.particle_float_itemsize)
-            pf[f"{grp}/particle_index"] = ((n,), schema.index_itemsize)
-            pf[f"{grp}/particle_type"] = ((n,), schema.type_itemsize)
+            for name in (POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES[:schema.n_attributes]
+                         + ("particle_index", "particle_type")):
+                pf[f"{grp}/{name}"] = ((n,),) + schema.kind_and_size(name)
     return out
 
 
@@ -162,7 +238,7 @@ def observed_schema(h5py, param_path):
     parameter file's fields and the particle datasets, and every dataset name's item sizes."""
     schema = schema_from_params(param_path)
     want = expected(parse_hierarchy(param_path), schema)
-    extra, sizes = set(), {}
+    extra, sizes, kinds = set(), {}, {}
     for path in grid_files(param_path):
         with h5py.File(path, "r") as f:
             def visit(name, obj):
@@ -170,10 +246,12 @@ def observed_schema(h5py, param_path):
                     name = name.lstrip("/")
                     base = name.rsplit("/", 1)[-1]
                     sizes.setdefault(base, set()).add(_itemsize(obj))
+                    kinds.setdefault(base, set()).add(np.dtype(obj.dtype).str)
                     if name not in want.get(path, {}):
                         extra.add(base)
             f.visititems(visit)
-    return {"extra": sorted(extra), "itemsizes": {k: sorted(v) for k, v in sorted(sizes.items())}}
+    return {"extra": sorted(extra), "itemsizes": {k: sorted(v) for k, v in sorted(sizes.items())},
+            "kinds": {k: sorted(v) for k, v in sorted(kinds.items())}}
 
 
 def in_output_log(run_dir, param_path):
@@ -238,9 +316,11 @@ def check_file(h5py, path, want, schema, mode, digests=None, seen=None):
                     problems.append(f"{base}:{name}: not in the schema")
                     return
                 if spec is not None:
-                    shape, size = spec
+                    shape, kind, size = spec
                     if tuple(obj.shape) != tuple(shape):
                         problems.append(f"{base}:{name}: shape {tuple(obj.shape)}, expected {shape}")
+                    if np.dtype(obj.dtype).kind != kind:
+                        problems.append(f"{base}:{name}: kind {np.dtype(obj.dtype).kind}, expected {kind}")
                     if _itemsize(obj) != size:
                         problems.append(f"{base}:{name}: item size {_itemsize(obj)}, expected {size}")
                 if mode == "fletcher32" and not getattr(obj, "fletcher32", False):
@@ -253,7 +333,9 @@ def check_file(h5py, path, want, schema, mode, digests=None, seen=None):
                 if mode == "digest":
                     key = f"{base}:{name}"
                     rec = (digests or {}).get(key)
-                    got = (_itemsize(obj), int(data.size), fnv1a64(memoryview(np.ascontiguousarray(data)).cast("B")))
+                    mem = np.ascontiguousarray(data, dtype=schema.memory_dtype(name.rsplit("/", 1)[-1],
+                                                                               obj.dtype))
+                    got = (mem.dtype.itemsize, int(data.size), fnv1a64(memoryview(mem).cast("B")))
                     if rec is None:
                         problems.append(f"{key}: no digest line")
                     elif rec != got:
@@ -289,10 +371,18 @@ def particle_inventory(h5py, param_path):
             "flagged": sorted(flagged)}
 
 
+def _pointers(param_path):
+    """The hierarchy's tree (its Pointer lines), which fixes each grid's level and parent."""
+    with open(param_path + ".hierarchy") as f:
+        return tuple(line.strip() for line in f if line.startswith("Pointer:"))
+
+
 def _state(param_path):
     prm = ec.read_params(param_path)
     return {"cycle": int(prm["InitialCycleNumber"]), "time": float(prm["InitialTime"]),
-            "grids": [(g["id"], g["shape"], g["n_particles"]) for g in parse_hierarchy(param_path)]}
+            "grids": [(g["id"], g["shape"], g["n_particles"], g.get("GridLeftEdge"),
+                       g.get("GridRightEdge")) for g in parse_hierarchy(param_path)],
+            "tree": _pointers(param_path)}
 
 
 def compare_states(h5py, a, b):
@@ -305,7 +395,9 @@ def compare_states(h5py, a, b):
     if sa["time"] != sb["time"]:
         diffs.append(f"time {sa['time']!r} against {sb['time']!r}")
     if sa["grids"] != sb["grids"]:
-        diffs.append("grid structure differs")
+        diffs.append("grids, their bounds or particle counts differ")
+    if sa["tree"] != sb["tree"]:
+        diffs.append("the refinement tree differs")
     pa, pb = particle_inventory(h5py, a), particle_inventory(h5py, b)
     for k, what in (("n", "particle count"), ("ids", "particle IDs by type"),
                     ("flagged", "flagged tracer IDs")):
@@ -340,7 +432,10 @@ def compare_dumps(h5py, a, b):
 
 def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_bytes=None,
                   timeout_s=3600.0):
-    """Enzo loads the dump and takes no step, within `timeout_s`. Returns (ok, record)."""
+    """Enzo loads the dump and takes no step, within `timeout_s` (the smaller of the check's own
+    limit and what is left of the attempt's deadline). Returns (ok, record)."""
+    if timeout_s <= 0:
+        return False, {"problems": ["no time left before the attempt's deadline for the reload"]}
     free_bytes = free_bytes or (lambda p: shutil.disk_usage(p).free)
     prm = ec.read_params(param_path)
     cycle = int(prm["InitialCycleNumber"])
@@ -361,6 +456,7 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
         os.makedirs(here)
         name = os.path.basename(param_path)
         for f in ec.dump_files(param_path):
+            os.chmod(f, 0o444)                          # shared inode: the links are read-only
             if os.path.basename(f) != name:
                 dst = os.path.join(here, os.path.basename(f))
                 os.link(f, dst)
@@ -425,9 +521,13 @@ def _keep_text(d):
 
 def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mode,
                   readback_approval=None, schema_kw=None, free_bytes=None, record=None,
-                  restart_timeout_s=3600.0):
+                  restart_timeout_s=3600.0, deadline=None, clock=None):
     """verify(param path) -> Verdict for Segment1Runner and the driver. `mode` has no default;
-    "readback" needs `readback_approval`, the text of Peter's separate approval."""
+    "readback" needs `readback_approval`, the text of Peter's separate approval. `deadline`,
+    when given, returns the attempt's one absolute deadline (clock seconds), which bounds every
+    reload and its retry; past it the reload is not started."""
+    import time as _time
+    clock = clock or _time.time
     if mode not in MODES:
         raise ValueError(f"write check must be one of {MODES}")
     if mode == "readback" and not readback_approval:
@@ -465,8 +565,11 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
                 v.problems.append(f"{key}: digest line for a dataset not in the dump")
         if v.problems:
             return _done(v, record)
+        limit = restart_timeout_s
+        if deadline is not None and deadline() is not None:
+            limit = min(limit, deadline() - clock())
         ok, v.restart = restart_check(binary, ranks, param_path, scratch_root, execute, h5py,
-                                      free_bytes, restart_timeout_s)
+                                      free_bytes, limit)
         if not ok:
             v.problems += v.restart.get("problems") or ["restart check failed"]
         v.ok = not v.problems

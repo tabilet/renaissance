@@ -204,6 +204,8 @@ REGISTRY = {
 assert set(REGISTRY) == set(g.T1_PROBLEMS) | {"diag_equivalence", "diag_equivalence_kh",
                                               "two_rank_clamp"}
 EVENT_LOG = {"T1FloorEventLog": "1"}
+# the restart tests' first halves (run.plan_runs), and each half's intended end
+HALF = {"restart": {"StopTime": "1.0"}, "tracer_restart": {"CosmologyFinalRedshift": "5"}}
 TWO_RANK_CLAMP = {"StaticHierarchy": "1", "MaximumRefinementLevel": "1",
                   "StaticRefineRegionLevel[0]": "0",
                   "StaticRefineRegionLeftEdge[0]": "0.25 0.25 0.125",
@@ -237,7 +239,8 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
         p.update(_kh(shear=True, refine="9"))
         p.update(UNEQUAL)
     elif problem == "two_rank_clamp":
-        p.update(_kh(shear=False, max_level=0, stop_time="0.5", dump_dt="0.125"))
+        # long enough for the slab to enter and leave the subgrid: both reflux sites
+        p.update(_kh(shear=False, max_level=0, stop_time="0.75", dump_dt="0.125"))
         p.update(UNEQUAL)
         p.update(TWO_RANK_CLAMP)
     elif problem == "no_floor_control":

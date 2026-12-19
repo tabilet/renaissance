@@ -4,6 +4,7 @@ files): fresh attempt directories, the stop filled for each interval, a restart 
 with an edited parameter file and the original untouched, kinds and the endpoint read from each
 dump's own redshift, a crash's partial files found by the scan, the journal written atomically
 and reloaded into a fresh runner, and the whole run under Segment1Runner to the z = 30 dump."""
+import json
 import os
 import tempfile
 import unittest
@@ -169,7 +170,8 @@ class Adapter(unittest.TestCase):
             seen = fake.inflight[0]
             self.assertEqual(seen["state"], "starting")
             self.assertEqual(seen["deadline"] - seen["started"], 3600.0)
-            self.assertEqual(fake.timeouts, [3600.0])
+            self.assertEqual(len(fake.timeouts), 1)
+            self.assertTrue(3590.0 < fake.timeouts[0] <= 3600.0)   # less the setup time
 
     def test_restart_input_cannot_change(self):
         with tempfile.TemporaryDirectory() as root:
@@ -192,19 +194,83 @@ class Adapter(unittest.TestCase):
             t = [1000.0]
             a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
                                 execute=FakeEnzo([]), clock=lambda: t[0],
-                                alive=lambda pid, b: pid == 7, file_time=lambda d, s: s + 600.0)
+                                alive=lambda pid, b: pid == 7, file_time=lambda d, s: s + 600.0,
+                                group_alive=lambda pid: pid == 9, marked=lambda m: [])
             self.assertIsNone(a.reconcile())
-            os.makedirs(os.path.join(root, "attempt-001"))
-            a._inflight(attempt=os.path.join(root, "attempt-001"), state="running",
-                        started=1000.0, deadline=4600.0, pid=7)
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            a._inflight(attempt=att, state="running", started=1000.0, deadline=4600.0, pid=7)
             t[0] = 5000.0
             with self.assertRaises(chain.StopRun):            # still running: nothing starts
+                a.reconcile()
+            a._inflight(pid=9)
+            with self.assertRaises(chain.StopRun):            # leader gone, a rank still runs
                 a.reconcile()
             a._inflight(pid=8)
             out = a.reconcile()
             self.assertEqual((out["ran_s"], out["down_s"], out["charge_s"]), (600.0, 3400.0, 4000.0))
-            self.assertIsNone(a.reconcile())                  # closed once
-            self.assertTrue(os.path.exists(os.path.join(root, "attempt-001", "attempt.json")))
+            self.assertEqual(out["attempt"], att)
+            t[0] = 9000.0
+            self.assertEqual(a.reconcile(), out)              # the same until it is closed
+            a.close_attempt()
+            self.assertIsNone(a.reconcile())
+            with open(os.path.join(att, "attempt.json")) as f:
+                self.assertEqual(json.load(f)["state"], "interrupted")
+
+    def test_reconcile_refuses_uncertain_ownership(self):
+        with tempfile.TemporaryDirectory() as root:
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            for marked in (lambda m: None, lambda m: [4242]):
+                a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                    execute=FakeEnzo([]), clock=lambda: 50.0,
+                                    alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                    marked=marked)
+                a._inflight(attempt=att, state="starting", started=10.0, deadline=40.0, pid=None)
+                with self.assertRaises(chain.StopRun):       # crash before the pid was written
+                    a.reconcile()
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([]), clock=lambda: 50.0,
+                                alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                marked=lambda m: [])
+            self.assertEqual(a.reconcile()["state_found"], "starting")   # listed: none owns it
+
+    def test_marker_reaches_every_process(self):
+        with tempfile.TemporaryDirectory() as d:
+            ec.execute_enzo(["sh", "-c", f"echo ${ec.ATTEMPT_ENV}"], d, timeout=10)
+            with open(os.path.join(d, "enzo.log")) as f:
+                self.assertEqual(f.read().strip(), os.path.realpath(d))
+            pids = []
+            import threading
+            th = threading.Thread(target=ec.execute_enzo,
+                                  args=(["sh", "-c", "sleep 3 & wait"], d),
+                                  kwargs={"timeout": 10, "on_start": pids.append})
+            th.start()
+            import time as _t
+            _t.sleep(0.5)
+            found = ec._marked(os.path.realpath(d))
+            th.join()
+            if found is not None:                              # /proc readable here
+                self.assertGreaterEqual(len(found), 2)        # the shell and its child
+                self.assertIn(pids[0], found)
+
+    def test_one_deadline_bounds_enzo(self):
+        with tempfile.TemporaryDirectory() as root:
+            calls = []
+
+            def ex(argv, cwd, timeout=None, on_start=None):
+                calls.append(timeout)
+                return 0
+            t = [100.0]
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0, execute=ex,
+                                clock=lambda: t[0], deadline=lambda: 1300.0)
+            a.invoke(None, 3600.0)
+            self.assertEqual(calls, [1200.0])                 # what is left, not the interval
+            a.close_attempt()
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0, execute=ex,
+                                clock=lambda: t[0], deadline=lambda: 100.0)
+            with self.assertRaises(RuntimeError):
+                a.invoke(None, 3600.0)
 
     def test_execute_enzo_wall_timeout(self):
         with tempfile.TemporaryDirectory() as d:
@@ -270,7 +336,8 @@ class JournalAndRunner(unittest.TestCase):
             fake = FakeEnzo([[(2, 90, 30.0, "data")]])
             a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0, execute=fake,
                                 clock=clock, alive=lambda pid, b: False,
-                                file_time=lambda d, s: s + 1200.0)
+                                file_time=lambda d, s: s + 1200.0,
+                                group_alive=lambda pid: False, marked=lambda m: [])
             # a crash of the driver left attempt-001 open, with an HDF5-only partial
             d1 = os.path.join(root, "attempt-001", "DD0001")
             os.makedirs(d1)
@@ -293,6 +360,43 @@ class JournalAndRunner(unittest.TestCase):
             self.assertEqual(run.interrupted[0]["ran_s"], 1200.0)
             self.assertTrue(any(e.endswith("DD0001/data0001") for e in run.evidence))
             self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
+
+    def test_crash_between_charge_and_close_charges_once(self):
+        from experiments.stg04_3d.driver import run as R
+        with tempfile.TemporaryDirectory() as root:
+            t = [10000.0]
+
+            def clock():
+                t[0] += 60.0
+                return t[0]
+            led = R.Ledger(os.path.join(root, "ledger.json"), 36.0)
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+
+            def make():
+                return ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                       execute=FakeEnzo([[(2, 90, 30.0, "data")]]), clock=clock,
+                                       alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                       marked=lambda m: [], file_time=lambda d, s: s)
+            a = make()
+            a._inflight(attempt=att, state="exited", started=5000.0, deadline=90000.0, pid=99)
+            led.charge(5000.0, key=att)                       # charged, then the driver died
+            used = led.used_s
+
+            def pause(why):
+                raise chain.StopRun(why)
+            run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
+                                 gate=lambda: None, pause=pause, clock=clock, charge=led.charge,
+                                 remaining_s=led.remaining_s, scan=a.scan,
+                                 journal=ec.journal_writer(root), reconcile=a.reconcile,
+                                 close_attempt=a.close_attempt, current_attempt=a.current_attempt,
+                                 keyed_charge=True, select_endpoint=a.select_endpoint)
+            run.write()
+            self.assertEqual(len(run.interrupted), 1)
+            self.assertIn(att, led.keys)
+            self.assertEqual(led.keys.count(att), 1)          # not charged a second time
+            self.assertEqual(len(led.keys), 2)                # the new attempt, keyed too
+            self.assertLess(led.used_s - used, 600.0)         # only the new attempt was added
 
 
 if __name__ == "__main__":

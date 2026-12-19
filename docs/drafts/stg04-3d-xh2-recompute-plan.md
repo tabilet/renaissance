@@ -11,49 +11,61 @@ or run, and the minimal-run plan does not change, until Peter approves it.
   (Ω_b h² = 0.0224, Ω_c h² = 0.120, h = 0.674, Y = 0.245, T_CMB = 2.7255 K).
 - **Reading.** ±0.2 dex. At z = 200 the H₂ curve rises about 1.7 decades between 1 + z = 300 and
   150, so the reading is sensitive to where 1 + z = 201 falls.
-- **H₂⁺ levels.** The figure assumes the H₂⁺ levels in equilibrium with the CMB. Galli & Palla
-  name departures from that, and CMB photodissociation of H₂⁺, as the main limit on early H₂
-  (Hirata & Padmanabhan 2006; Coppola et al. 2011). Both change x_H₂ at z = 200.
+- **H₂⁺ treatment.** Galli & Palla 2013 (§§4.1–4.2) discuss how H₂⁺ out of equilibrium with the
+  CMB suppresses early H₂ (Hirata & Padmanabhan 2006; Coppola et al. 2011). The caveat about
+  level populations in equilibrium (LTE) next to that discussion concerns HeH⁺, not H₂⁺. So the
+  figure is not called an LTE result here: which H₂⁺ treatment it uses is a question for the
+  recomputation's validation, not an assumption (corrected after Dots' review ebd2125, item 7).
 - **Grackle's own network (found while planning).** In Grackle 3.4.0 the H⁻ photodetachment
   rate (k27) and the H₂⁺ photodissociation rate (k28) are single photo-rates: from the UV
   background table when `UVbackground = 1`, otherwise whatever the caller stored, zero by
   default (`solve_chemistry.c:105-128`, `initialize_chemistry_data.c:101`,
   `solve_rate_cool_g.F:2287-2294`). I found no CMB term in Grackle, and Enzo 7409c9a's Grackle
-  path does not set them. If that holds, the run's chemistry from z = 200 to z ≈ 100
-  forms H₂ without the CMB destruction that the published histories include, whatever the
-  starting value. This matters more than the start value and is tested in step 0.
+  path does not set them (Dots confirmed this in review ebd2125). So the run's chemistry from
+  z = 200 to z ≈ 100 forms H₂ without the CMB destruction that the published histories include,
+  whatever the starting value. Step 0 measures both effects, the seed and the rates, side by
+  side; neither is ranked above the other before it is measured.
 
 ## 2. Steps
 
-0. **Sensitivity, with the run's own Grackle (T1, on yixin), revised for Dots' H₂ review.**
-   One-zone Grackle with the run's settings, on one expansion history with density, T and x_e
-   from CAMB, from z = 200 to 30.
+0. **Sensitivity, with the run's own Grackle (T1, on yixin), revised for Dots' reviews of the
+   H₂ value and of the code (ebd2125, item 7).** One-zone Grackle with the run's settings,
+   from z = 200 to 30. No Grackle setting of the run changes now.
    - *Rates.* With `UVbackground` off, Grackle copies k27 and k28 from its rate storage with no
      unit conversion, while its UV-table path multiplies physical s⁻¹ by `time_units`
      (`solve_chemistry.c:105-129`, `update_UVbackground_rates.c`). The driver sets each step's
      thermal CMB rates (Galli & Palla 1998 H4 and H9) in code units, rate × time_units, written
-     out in the driver. Before any comparison, a controlled check: a single nonzero k27 with
-     formation off must deplete H⁻ as exp(−k t) over a known physical time, to 1%.
+     out in the driver.
+   - *Controlled checks, before any comparison.* (a) k27: one nonzero k27 with formation off
+     must deplete H⁻ as exp(−k t) over a known physical time, to 1%, and the same within 1% when
+     the step is halved and halved again. (b) k28: with one nonzero k28, the H₂⁺ fraction must
+     match Grackle's own algebraic H₂⁺ balance (`solve_rate_cool_g.F:2286-2307`) evaluated by
+     hand from that step's rates, to 1%.
    - *Thermal rates only.* The recombination-distortion photons (Hirata & Padmanabhan 2006) are a
      separate, later variant, labelled as such.
-   - *Pairs, on identical histories.* Seed × 0.1, 1 and 10 with the rates off (as the run is
-     now); and seed × 1 with the rates on. Then, if the rate effect is material by the frozen
-     criteria below, the same pairs on representative compression histories (the one-zone
-     trajectories of M12) or on a matched development case.
-   - *Recorded:* x_H₂, T and the H₂ cooling time at z = 150, 100, 60 and 30, the convergence
-     at z = 200 and through the fast rise as well as on the plateau, and whether any change
-     would move a parcel across the cooled label's x_H₂ ≥ 10⁻⁴ or T ≤ 400 K cuts.
-   - *Escalation criteria, frozen before any output is opened (proposed, for Dots and Peter):*
-     the rate effect is material if, on any history, x_H₂ or the H₂ cooling time at z = 30
-     differs by more than a factor 1.5 between rates off and on, or the cooled label changes.
-     A material effect goes to Dots and Peter as a plan question; a mean-density agreement alone
-     is not taken to show that seeds or rates are irrelevant to every patch.
+   - *Histories.* Always two: the mean-density expansion history (density, T and x_e from CAMB)
+     and a compressed history, the one-zone trajectories of M12 at the predeclared compression
+     stages. Each is run twice: with T prescribed, which isolates the chemistry, and with T
+     responding to cooling, in matched compression runs.
+   - *Pairs, on identical histories.* All three seeds (× 0.1, 1 and 10 of 4 × 10⁻¹⁰), each with
+     the rates off (as the run is now) and on: six runs per history and temperature treatment.
+   - *Recorded:* x_H₂, T and the H₂ cooling time at z = 150, 100, 60 and 30 and at each
+     compression stage; convergence at z = 200, through the fast rise and on the plateau; and,
+     reported separately for each cut, whether a parcel crosses x_H₂ ≥ 10⁻⁴ or T ≤ 400 K.
+   - *Decision rule, frozen before any output is opened (proposed, for Dots and Peter):* the
+     effect of the rates (or of the seed) is material if, on any history, the larger to smaller
+     ratio of x_H₂ or of the H₂ cooling time exceeds 1.5 at any of z = 150, 100, 60 or 30 or at
+     any predeclared compression stage, or if the cooled status or either cut's crossing
+     changes. A material or unresolved result goes to Peter, through Dots, before any M22
+     cooling outcome is relied on; a mean-density agreement alone is not taken to show that
+     seeds or rates are irrelevant to every patch.
    Equilibrium-level and ground-state H₂⁺ rates are a sensitivity comparison, not a proven
-   bound on a level-resolved solution. Dots' review authorizes no radiation setting,
+   bound on a level-resolved solution. Dots' reviews authorize no radiation setting,
    recomputation or T1 work; all of it waits for Peter.
 1. **Recombination history.** CAMB 2.0.5 (the M07 build) with its default recombination code
-   gives x_e(z) and T_m(z) from z = 3000 to 10, at three cosmologies: the plan's, WMAP7
-   (Galli & Palla 2013) and WMAP5 (Coppola et al. 2011). Tabulated at Δln(1 + z) ≤ 0.005.
+   gives x_e(z) and T_m(z) from z = 1500 to 10, at three cosmologies: the plan's, WMAP7
+   (Galli & Palla 2013) and WMAP5 (Coppola et al. 2011). Tabulated at Δln(1 + z) ≤ 0.005
+   (1000 points, the code's default). The network is never evaluated outside the table.
 2. **Network.** H, H⁺, e, H⁻, H₂⁺, H₂ with the rates of Galli & Palla 1998 (A&A 335, 403)
    Table 1, transcribed from the arXiv version: their minimal model's hydrogen reactions with H6
    and H11. CMB photodetachment of H⁻ and photodissociation of H₂⁺ at T_r = T_CMB(1 + z). Two
@@ -62,16 +74,25 @@ or run, and the minimal-run plan does not change, until Peter approves it.
    and non-thermal photons.
 3. **Integration.** x_e and T_m taken from CAMB, not evolved, since H₂ does not feed back on them
    at this level. H⁻ and H₂⁺ in steady state, with one run integrating them in full to show the
-   two agree to 1%. NumPy only: an implicit (backward Euler with Newton) step in ln(1 + z),
-   halved until x_H₂ changes by less than 0.1% at z = 200, through the fast rise and on the
-   plateau. Start at z = 2000, where molecules are
-   negligible (start value 0, and 10⁻²⁰ as a check).
+   two agree to 1%. NumPy only: a backward-Euler step in ln(1 + z) for the coupled system (H⁻,
+   H₂⁺, H₂ and neutral H solved together, iterated within each step until no species changes by
+   more than 10⁻¹² of itself, then the step's residuals checked and every species, neutral H
+   included, required finite and nonnegative); the step count doubled until x_H₂ changes by less
+   than 0.1% at z = 200, 150, 100 and 30 and at the last point. Start at z = 1500 (start value 0,
+   and 10⁻²⁰ as a check). *Helium:* H⁺ is taken as x_e, capped at the hydrogen not in molecules.
+   Helium's second recombination is essentially complete by z = 1500, and H₂ formed there is
+   destroyed again long before z = 200, since the CMB photodetaches H⁻ and dissociates H₂⁺ above
+   z ≈ 400. A test requires x_H₂(z = 200) to agree to 0.1% when started at z = 1500 and at 1200.
 4. **Validation (at their cosmologies, before any use).**
    - WMAP7: x_H₂(z = 10) within 10% of Galli & Palla's 6.3 × 10⁻⁷, and x_H₂ at 1 + z = 201 inside
      the figure reading's range, with the equilibrium-level variant.
    - WMAP5: x_H₂(z = 10) within 10% of Coppola et al.'s 5.76 × 10⁻⁷.
    - Tests here on fixed tables: rates against hand values at three temperatures, the steady
      state against full integration, conservation of hydrogen nuclei to 10⁻¹².
+   Both checks are required; a run is refused for validation unless it is the LTE variant with
+   the CMB rates, at that paper's cosmology, covering z = 200 to 10. Until both pass, every
+   recomputed value is labelled exploratory and is not a value for `--x-h2` (Coppola et al.'s
+   check refuses to run until its cosmology is transcribed from the paper).
    *If validation fails,* the figure value stays and the failure is reported, with no tuning of
    rates to match.
 5. **Result.** x_H₂(z = 200) at the plan's cosmology, given as the equilibrium-level value with

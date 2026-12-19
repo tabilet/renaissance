@@ -663,9 +663,12 @@ nothing above.
    §1's wording stands. The recomputation is planned separately
    (`stg04-3d-xh2-recompute-plan.md`) and changes nothing until Peter approves it. Its code is
    written (Peter, 19:59 UTC, "Write the code"; `inputs/h2_history.py`), not run with CAMB; on a
-   stand-in history it shows that a network with H₂⁺ in equilibrium overshoots the figure at
-   z = 200 by about 500 times, and that dropping the CMB photo-rates, as Grackle does, gives
-   about ten times more H₂ by z = 30 (plan §2a).
+   stand-in history it shows that Galli & Palla 1998's network with their equilibrium-level
+   (LTE) H₂⁺ photodissociation rate overshoots the figure at z = 200 by about 500 times, and that
+   dropping the CMB photo-rates, as Grackle does, gives about ten times more H₂ by z = 30 (plan
+   §2a). Which H₂⁺ treatment the figure itself uses is not established; it is not called an LTE
+   result (Dots ebd2125, item 7). The recomputed values are exploratory until both validations
+   pass.
 5. **IC generator and Enzo commit.** **Settled (Peter, 2026-12-19 18:01 UTC): MUSIC v2 e66441e and Enzo 7409c9a, from phase B.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one
    commit, (c) Enzo's `inits`) and the Enzo commit to the install request. Both are chosen in phase B
    from reading the sources, with the reasons.

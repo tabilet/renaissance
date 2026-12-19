@@ -112,7 +112,7 @@ index 4abf975..e786a77 100644
  
     int DebugCheck(const char *message = "Debug");
 diff --git a/src/enzo/Grid_CorrectForRefinedFluxes.C b/src/enzo/Grid_CorrectForRefinedFluxes.C
-index f809e56..d27b79a 100644
+index f809e56..9ed3ea3 100644
 --- a/src/enzo/Grid_CorrectForRefinedFluxes.C
 +++ b/src/enzo/Grid_CorrectForRefinedFluxes.C
 @@ -438,7 +438,8 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
@@ -125,7 +125,7 @@ index f809e56..d27b79a 100644
            && FieldType[field] != DrivingField1
            && FieldType[field] != DrivingField2
            && FieldType[field] != DrivingField3
-@@ -559,13 +560,27 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+@@ -559,13 +560,37 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
  		       below by zero, not min_color, so exact zeros stay zero;
  		       its correction never touches another field. */
  
@@ -140,24 +140,34 @@ index f809e56..d27b79a 100644
  		      if (CorrectLeftBaryonField &&
 -			  BaryonField[field][FieldIndex] < 0)
 +			  BaryonField[field][FieldIndex] < 0) {
-+			if (t1floor && this->T1DiagCountsIndex(FieldIndex))
++			if (t1floor && this->T1DiagCountsIndex(FieldIndex)) {
 +			  T1ClipFluxCorrection -=
 +			    double(BaryonField[field][FieldIndex]) * t1vol;
++			  T1ClipFluxLeft -=
++			    double(BaryonField[field][FieldIndex]) * t1vol;
++			  T1ClipFluxCounted += 1;
++			} else if (t1floor)
++			  T1ClipFluxExcluded += 1;
  			BaryonField[field][FieldIndex] = 0;
 +		      }
  		      if (CorrectRightBaryonField &&
 -			  BaryonField[field][FieldIndex+Offset] < 0)
 +			  BaryonField[field][FieldIndex+Offset] < 0) {
-+			if (t1floor && this->T1DiagCountsIndex(FieldIndex+Offset))
++			if (t1floor && this->T1DiagCountsIndex(FieldIndex+Offset)) {
 +			  T1ClipFluxCorrection -=
 +			    double(BaryonField[field][FieldIndex+Offset]) * t1vol;
++			  T1ClipFluxRight -=
++			    double(BaryonField[field][FieldIndex+Offset]) * t1vol;
++			  T1ClipFluxCounted += 1;
++			} else if (t1floor)
++			  T1ClipFluxExcluded += 1;
  			BaryonField[field][FieldIndex+Offset] = 0;
 +		      }
  		    }
  
  		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 26ddfe0..992bb3b 100644
+index 26ddfe0..ecb27aa 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
 @@ -98,11 +98,28 @@ int grid::FloorHistoryMark(float *FlooredPressure)
@@ -190,7 +200,7 @@ index 26ddfe0..992bb3b 100644
    }
    delete [] Unfloored;
  
-@@ -118,6 +135,49 @@ int grid::FloorHistoryMark(float *FlooredPressure)
+@@ -118,6 +135,68 @@ int grid::FloorHistoryMark(float *FlooredPressure)
      }
    }
  
@@ -217,13 +227,7 @@ index 26ddfe0..992bb3b 100644
 +	}
 +      }
 +    if (nall > 0) {
-+      char name[64];
-+      snprintf(name, 64, "t1floor_events.%04"ISYM".txt", MyProcessorNumber);
-+      FILE *fp = fopen(name, "a");
-+      if (fp == NULL)
-+	ENZO_FAIL("T1FloorEventLog: cannot open the event file.\n");
-+      fprintf(fp, "EVENT %"GOUTSYM" %"GOUTSYM" %"ISYM" %"ISYM" %.17g %.17g\n",
-+	      Time, CellWidth[0][0], nall, nact, mact, phimin);
++      int ntr = 0;
 +      for (n = 0; n < NumberOfParticles; n++) {
 +	if (ParticleType[n] != PARTICLE_TYPE_TRACER)
 +	  continue;
@@ -231,9 +235,34 @@ index 26ddfe0..992bb3b 100644
 +				  CellWidth[0][0], GridStartIndex, GridEndIndex,
 +				  GridDimension, FALSE);
 +	if (i >= 0 && Acted[i])
-+	  fprintf(fp, "TRACER %"GOUTSYM" %"PISYM"\n", Time, ParticleNumber[n]);
++	  ntr++;
 +      }
-+      fclose(fp);
++      char name[64];
++      snprintf(name, 64, "t1floor_events.%04"ISYM".txt", MyProcessorNumber);
++      FILE *fp = fopen(name, "a");
++      int bad = (fp == NULL);
++      /* EVENT line: time, cell width, acted cells, of them active and
++	 uncovered, their mass, least phi / rho, and the TRACER lines that
++	 follow, so a truncated list is detected. */
++      if (!bad && fprintf(fp, "EVENT %"GOUTSYM" %"GOUTSYM" %"ISYM" %"ISYM" %.17g %.17g %"ISYM"\n",
++			  Time, CellWidth[0][0], nall, nact, mact, phimin, ntr) < 0)
++	bad = 1;
++      for (n = 0; n < NumberOfParticles && !bad; n++) {
++	if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	  continue;
++	i = FloorHistoryCellIndex(ParticlePosition, n, GridRank, GridLeftEdge,
++				  CellWidth[0][0], GridStartIndex, GridEndIndex,
++				  GridDimension, FALSE);
++	if (i >= 0 && Acted[i] &&
++	    fprintf(fp, "TRACER %"GOUTSYM" %"PISYM"\n", Time, ParticleNumber[n]) < 0)
++	  bad = 1;
++      }
++      if (fp != NULL && fclose(fp) != 0)
++	bad = 1;
++      if (bad)
++	ENZO_FAIL("T1FloorEventLog: cannot write the event file.\n");
++      T1FloorEventLines += 1;
++      T1FloorTracerLines += ntr;
 +    }
 +  }
 +
@@ -645,10 +674,10 @@ index 9104bda..050f88d 100644
    /* If necessary, recompute the pressure to correctly set ge and e */
  
 diff --git a/src/enzo/Group_WriteAllData.C b/src/enzo/Group_WriteAllData.C
-index 83c547e..50ae481 100644
+index 83c547e..9b22490 100644
 --- a/src/enzo/Group_WriteAllData.C
 +++ b/src/enzo/Group_WriteAllData.C
-@@ -725,6 +725,30 @@ int Group_WriteAllData(char *basename, int filenumber,
+@@ -725,6 +725,54 @@ int Group_WriteAllData(char *basename, int filenumber,
    }
  #endif		 
  
@@ -660,7 +689,27 @@ index 83c547e..50ae481 100644
 +  T1DiagTotals[1] = T1ClipFluxCorrection;
 +  T1DiagTotals[2] = T1ClipFaceStates;
 +  T1DiagTotals[3] = T1ColourMarkedMass;
-+  CommunicationAllSumValues((Eflt64 *) T1DiagTotals, 4);
++  T1DiagTotals[4] = T1ClipFluxLeft;
++  T1DiagTotals[5] = T1ClipFluxRight;
++  T1DiagTotals[6] = T1ClipFluxCounted;
++  T1DiagTotals[7] = T1ClipFluxExcluded;
++  CommunicationAllSumValues((Eflt64 *) T1DiagTotals, 8);
++
++  /* With T1FloorEventLog, every rank, with events or none, closes this
++     stretch of its event log with a CHECK line: the dump's time and cycle
++     and how many EVENT and TRACER lines it wrote since its last CHECK, so a
++     missing rank or a truncated log is detected (t1/evaluate.py). */
++  if (T1FloorEventLog) {
++    char t1ev[64];
++    snprintf(t1ev, 64, "t1floor_events.%04"ISYM".txt", MyProcessorNumber);
++    FILE *t1evp = fopen(t1ev, "a");
++    if (t1evp == NULL ||
++	fprintf(t1evp, "CHECK %.17g %"ISYM" %"ISYM" %"ISYM"\n", double(MetaData.Time),
++		MetaData.CycleNumber, T1FloorEventLines, T1FloorTracerLines) < 0 ||
++	fclose(t1evp) != 0)
++      ENZO_FAIL("T1FloorEventLog: cannot write the CHECK line.\n");
++    T1FloorEventLines = T1FloorTracerLines = 0;
++  }
 +  if (MyProcessorNumber == ROOT_PROCESSOR) {
 +    char t1diagname[MAX_LINE_LENGTH+16];
 +    snprintf(t1diagname, MAX_LINE_LENGTH+16, "%s.t1diag", name);
@@ -673,6 +722,10 @@ index 83c547e..50ae481 100644
 +    fprintf(t1fptr, "T1ClipFluxCorrection = %.17g\n", T1DiagTotals[1]);
 +    fprintf(t1fptr, "T1ClipFaceStates = %.17g\n", T1DiagTotals[2]);
 +    fprintf(t1fptr, "T1ColourMarkedMass = %.17g\n", T1DiagTotals[3]);
++    fprintf(t1fptr, "T1ClipFluxLeft = %.17g\n", T1DiagTotals[4]);
++    fprintf(t1fptr, "T1ClipFluxRight = %.17g\n", T1DiagTotals[5]);
++    fprintf(t1fptr, "T1ClipFluxCounted = %.17g\n", T1DiagTotals[6]);
++    fprintf(t1fptr, "T1ClipFluxExcluded = %.17g\n", T1DiagTotals[7]);
 +    fclose(t1fptr);
 +  }
 +
@@ -680,10 +733,10 @@ index 83c547e..50ae481 100644
   
    if (MyProcessorNumber == ROOT_PROCESSOR) {
 diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
-index a55b642..fdbb08b 100644
+index a55b642..1d13d2d 100644
 --- a/src/enzo/ReadParameterFile.C
 +++ b/src/enzo/ReadParameterFile.C
-@@ -700,6 +700,30 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+@@ -700,6 +700,34 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
  		  &FloorHistoryTracerAttribute);
      ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
      ret += sscanf(line, "WriteDatasetDigests = %"ISYM, &WriteDatasetDigests);
@@ -711,10 +764,14 @@ index a55b642..fdbb08b 100644
 +    ret += sscanf(line, "T1ClipFluxCorrection = %lf", &T1ClipFluxCorrection);
 +    ret += sscanf(line, "T1ClipFaceStates = %lf", &T1ClipFaceStates);
 +    ret += sscanf(line, "T1ColourMarkedMass = %lf", &T1ColourMarkedMass);
++    ret += sscanf(line, "T1ClipFluxLeft = %lf", &T1ClipFluxLeft);
++    ret += sscanf(line, "T1ClipFluxRight = %lf", &T1ClipFluxRight);
++    ret += sscanf(line, "T1ClipFluxCounted = %lf", &T1ClipFluxCounted);
++    ret += sscanf(line, "T1ClipFluxExcluded = %lf", &T1ClipFluxExcluded);
      ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
  		  &RefineByJeansLengthSafetyFactor);
      ret += sscanf(line, "JeansRefinementColdTemperature = %"FSYM,
-@@ -2179,6 +2203,13 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+@@ -2179,6 +2207,14 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
      }
    } // if(StarFeedbackThermalEfficiencyRamp > 0)
  
@@ -723,16 +780,17 @@ index a55b642..fdbb08b 100644
 +  if (MyProcessorNumber != ROOT_PROCESSOR) {
 +    T1ClipEuler = T1ClipFluxCorrection = T1ClipFaceStates = 0;
 +    T1ColourMarkedMass = 0;
++    T1ClipFluxLeft = T1ClipFluxRight = T1ClipFluxCounted = T1ClipFluxExcluded = 0;
 +  }
 +
    return SUCCESS;
  
  }
 diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
-index 675bd7a..b8509ee 100644
+index 675bd7a..528280f 100644
 --- a/src/enzo/SetDefaultGlobalValues.C
 +++ b/src/enzo/SetDefaultGlobalValues.C
-@@ -565,6 +565,25 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+@@ -565,6 +565,27 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
    FloorHistoryTracerAttribute      = -1;
    WriteFletcher32                  = FALSE;
    WriteDatasetDigests              = FALSE;
@@ -753,16 +811,18 @@ index 675bd7a..b8509ee 100644
 +  T1ClipFluxCorrection             = 0;
 +  T1ClipFaceStates                 = 0;
 +  T1ColourMarkedMass               = 0;
-+  for (int t1d = 0; t1d < 4; t1d++)
++  T1ClipFluxLeft = T1ClipFluxRight = T1ClipFluxCounted = T1ClipFluxExcluded = 0;
++  T1FloorEventLines = T1FloorTracerLines = 0;
++  for (int t1d = 0; t1d < 8; t1d++)
 +    T1DiagTotals[t1d] = 0;
   
    //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
    MinimumShearForRefinement        = 1.0;          //AK
 diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
-index b7b28fe..d7dfd6c 100644
+index b7b28fe..39e92ea 100644
 --- a/src/enzo/WriteParameterFile.C
 +++ b/src/enzo/WriteParameterFile.C
-@@ -662,6 +662,31 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+@@ -662,6 +662,35 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
  	  WriteFletcher32);
    fprintf(fptr, "WriteDatasetDigests              = %"ISYM"\n",
  	  WriteDatasetDigests);
@@ -791,6 +851,10 @@ index b7b28fe..d7dfd6c 100644
 +  fprintf(fptr, "T1ClipFluxCorrection             = %.17g\n", T1DiagTotals[1]);
 +  fprintf(fptr, "T1ClipFaceStates                 = %.17g\n", T1DiagTotals[2]);
 +  fprintf(fptr, "T1ColourMarkedMass               = %.17g\n", T1DiagTotals[3]);
++  fprintf(fptr, "T1ClipFluxLeft                   = %.17g\n", T1DiagTotals[4]);
++  fprintf(fptr, "T1ClipFluxRight                  = %.17g\n", T1DiagTotals[5]);
++  fprintf(fptr, "T1ClipFluxCounted                = %.17g\n", T1DiagTotals[6]);
++  fprintf(fptr, "T1ClipFluxExcluded               = %.17g\n", T1DiagTotals[7]);
    fprintf(fptr, "RefineByJeansLengthSafetyFactor  = %"FSYM"\n",
  	  RefineByJeansLengthSafetyFactor);
    fprintf(fptr, "JeansRefinementColdTemperature  = %"FSYM"\n",
@@ -850,10 +914,10 @@ index aa2b288..9addbcc 100644
 -		int *nfloorcol);
 +		int *nfloorcol, float *colclip);
 diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
-index 6a7142b..cb1ee90 100644
+index 6a7142b..e0c1cc5 100644
 --- a/src/enzo/global_data.h
 +++ b/src/enzo/global_data.h
-@@ -541,6 +541,42 @@ EXTERN int FloorHistoryTracerAttribute;
+@@ -541,6 +541,52 @@ EXTERN int FloorHistoryTracerAttribute;
  EXTERN int WriteFletcher32;
  EXTERN int WriteDatasetDigests;
  
@@ -888,10 +952,20 @@ index 6a7142b..cb1ee90 100644
 +EXTERN double T1ClipFluxCorrection;
 +EXTERN double T1ClipFaceStates;
 +EXTERN double T1ColourMarkedMass;
++/* The flux-correction clamps split by site (left and right of the corrected
++   face), and the number of clamps counted on active uncovered cells and
++   left out elsewhere (Dots 739e160 second review, item 5). */
++EXTERN double T1ClipFluxLeft;
++EXTERN double T1ClipFluxRight;
++EXTERN double T1ClipFluxCounted;
++EXTERN double T1ClipFluxExcluded;
++/* Lines this rank wrote to its floor event log since its last CHECK line. */
++EXTERN int   T1FloorEventLines;
++EXTERN int   T1FloorTracerLines;
 +/* The global sums at the latest dump (Group_WriteAllData), in the order
 +   Euler, flux correction, face states, marked mass; what the parameter
 +   file and the .t1diag sidecar record. */
-+EXTERN double T1DiagTotals[4];
++EXTERN double T1DiagTotals[8];
 +
  /* Parameters for statically refined regions. */
  EXTERN FLOAT StaticRefineRegionLeftEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];

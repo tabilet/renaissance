@@ -51,7 +51,7 @@ def ic_inputs(d, args):
     import camb
     import h5py
     cfg = problems.ic64_config()
-    out = icp.camb_outputs(camb, z=cfg.z_init)
+    out = runmod.cap().bounded("CAMB", icp.camb_outputs, camb, z=cfg.z_init)
     icp.write_camb_table(f"{d}/camb_z200.dat", out["table"])
     with open(f"{d}/music.conf", "w") as f:
         f.write(icp.music_config(cfg, f"{d}/camb_z200.dat", out["sigma8"], f"{d}/ics"))
@@ -108,7 +108,7 @@ def dumps_of(name, build, ranks, tag="", diag=False):
             for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
 
 
-def write_check_test(param_path, scratch, schema_kw=None):
+def write_check_test(param_path, scratch, schema_kw=None, build=None, roles=("T3",)):
     """The write-time check test (plan section 4, T1) with Fletcher32, through the same verifier
     the runs use: the clean dump passes it in full (schema, Fletcher32 on every dataset, the
     no-step reload), and what it holds beyond the expected datasets is recorded so the schema's
@@ -120,6 +120,11 @@ def write_check_test(param_path, scratch, schema_kw=None):
         argv, cwd, f"{cwd}.log", timeout)["returncode"]
     run_dir = os.path.dirname(os.path.dirname(param_path))
     observed = ev.observed_schema(h5py, param_path)
+    build = build or runmod.sha256(runmod.enzo_binary("patched"))
+    # The schema each run loads (driver.run --schema): bound to this build's hash and its role,
+    # sizes as the build declares them and as this dump shows them (Dots ebd2125, item 1).
+    frozen = {role: ev.freeze_schema(h5py, param_path, build, role, min_attributes=1)
+              for role in roles}
     kw = dict(schema_kw or {}, extra=tuple(observed["extra"]))
     clean = ev.make_verifier(h5py, lambda p: run_dir, runmod.enzo_binary("patched"), 8, scratch,
                              ex, mode="fletcher32", schema_kw=kw)(param_path)
@@ -140,7 +145,8 @@ def write_check_test(param_path, scratch, schema_kw=None):
     return {"verdict": ok, "why": "the clean dump passes the full verifier; the flipped bit is "
             "caught" if ok else "the clean dump failed or the flipped bit was not caught",
             "clean_problems": clean.problems[:10], "clean_hashes": clean.hashes,
-            "restart": clean.restart, "observed_schema": observed, "flipped_at_byte": at,
+            "restart": clean.restart, "observed_schema": observed, "frozen_schema": frozen,
+            "flipped_at_byte": at,
             "flipped_problems": problems[:5]}
 
 
@@ -148,59 +154,116 @@ def finest_dx(max_level, root_cells=16, refine_by=2):
     return 1.0 / root_cells / refine_by ** max_level
 
 
-def judge_stage_a(runs=()):
-    """Every judge of stage A. `runs` are the run records, so a comparison counts only runs
-    that finished (exit 0)."""
-    done = {(r["problem"], r["build"], r["ranks"], r["tag"]): r.get("run", {}).get("returncode") == 0
-            for r in runs}
-    ok = lambda *k: done.get(k, not runs)
+def leg_ok(runs, key):
+    """A run counts only if it exited 0 without timing out (a TERM can leave exit 0)."""
+    for r in runs:
+        if (r["problem"], r["build"], r["ranks"], r["tag"]) == key:
+            run = r.get("run") or {}
+            return run.get("returncode") == 0 and not run.get("timed_out", False)
+    return False
+
+
+def intended_end(name, build, tag, kw=None):
+    """The run's own stop: any of StopCycle, StopTime (non-comoving) or CosmologyFinalRedshift,
+    as `evaluate.reaches` takes them; a StopCPUTime stop is not the intended end."""
+    p = problems.enzo_params(name, build, stop=problems.HALF.get(name) if tag == "-half" else None,
+                             **(kw or {}))
+    end = {}
+    if "StopCycle" in p:
+        end["end_cycle"] = int(p["StopCycle"])
+    if "StopTime" in p and p.get("ComovingCoordinates", "0") == "0":
+        end["end_time"] = float(p["StopTime"])
+    if "CosmologyFinalRedshift" in p:
+        end["end_redshift"] = float(p["CosmologyFinalRedshift"])
+    return end
+
+
+def require(rec, legs):
+    """A judged result counts only when every run behind it finished, without timing out, at
+    its intended end (Dots 739e160 second review, item 2)."""
+    bad = [f"{k[0]} {k[1]} ranks={k[2]}{k[3]}" for k, ok in legs if not ok]
+    if bad:
+        return dict(rec, verdict=False, why="a contributing run failed, timed out or stopped "
+                    "before its end: " + ", ".join(bad), legs_failed=bad)
+    return rec
+
+
+def judge_stage_a(runs):
+    """Every judge of stage A, each counting only when every run behind it finished at its
+    intended end."""
+    legs = {}
+
+    def leg(name, build, ranks, tag="", diag=False, kw=None):
+        d = dumps_of(name, build, ranks, tag, diag=diag)
+        end = intended_end(name, build, tag, kw) if name != "ic_64" else {}
+        ok = leg_ok(runs, (name, build, ranks, tag)) and (not end or evaluate.reaches(d, **end))
+        legs[(name, build, ranks, tag)] = ok
+        return d, ok, end
+
     R = {}
-    d = dumps_of("floor_acts", "diag", 8, diag=True)
-    events = evaluate.read_floor_events(runmod.run_dir("floor_acts", "diag", 8))
-    R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE, events=events,
-                                          finest_dx=finest_dx(COLLAPSE["max_level"]))
+    d, ok_f, _ = leg("floor_acts", "diag", 8, diag=True)
+    try:
+        events, until = evaluate.read_floor_events(runmod.run_dir("floor_acts", "diag", 8), 8)
+        R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE, events=events, checked_until=until,
+                                              finest_dx=finest_dx(COLLAPSE["max_level"]))
+    except (OSError, ValueError) as e:
+        R["floor_acts"] = {"verdict": False, "why": f"floor event log: {e}"}
+    R["floor_acts"] = require(R["floor_acts"], [(("floor_acts", "diag", 8, ""), ok_f)])
     names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
-    R["diag_equivalence"] = evaluate.compare_fields(
-        dumps_of("diag_equivalence", "patched", 8), dumps_of("diag_equivalence", "diag", 8, diag=True),
-        names + ("Floor_Colour",), tracers=True,
-        ok_a=ok("diag_equivalence", "patched", 8, ""), ok_b=ok("diag_equivalence", "diag", 8, ""))
-    R["diag_equivalence_kh"] = evaluate.compare_fields(
-        dumps_of("diag_equivalence_kh", "patched", 8),
-        dumps_of("diag_equivalence_kh", "diag", 8, diag=True), names, tracers=True,
-        ok_a=ok("diag_equivalence_kh", "patched", 8, ""), ok_b=ok("diag_equivalence_kh", "diag", 8, ""))
+    for name, fields in (("diag_equivalence", names + ("Floor_Colour",)), ("diag_equivalence_kh", names)):
+        a, ok_a, end = leg(name, "patched", 8)
+        b, ok_b, _ = leg(name, "diag", 8, diag=True)
+        R[name] = evaluate.compare_fields(a, b, fields, tracers=True, ok_a=ok_a, ok_b=ok_b, end=end)
     R["diag_counts"] = bool(R["diag_equivalence"]["verdict"] and R["diag_equivalence_kh"]["verdict"])
     paths = collect.dump_paths(runmod.run_dir("unchanged_hydro", "patched", 8))
     R["write_check"] = (write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check"))
                         if paths else {"verdict": False, "why": "no dump"})
-    R["no_floor_control"] = evaluate.no_floor_control(dumps_of("no_floor_control", "patched", 8))
-    R["unchanged_hydro"] = evaluate.compare_fields(
-        dumps_of("unchanged_hydro", "patched", 8), dumps_of("unchanged_hydro", "unpatched", 8), names,
-        ok_a=ok("unchanged_hydro", "patched", 8, ""), ok_b=ok("unchanged_hydro", "unpatched", 8, ""))
-    c1 = dumps_of("two_rank_clamp", "diag", 1, diag=True)
-    c2 = dumps_of("two_rank_clamp", "diag", 2, diag=True)
-    R["two_rank_clamp"] = evaluate.clamp_counters(c1, c2, ok("two_rank_clamp", "diag", 1, ""),
-                                                  ok("two_rank_clamp", "diag", 2, ""))
-    m = dumps_of("mixing_leakage", "diag", 8, diag=True)
-    R["mixing_leakage"] = {"conservation": evaluate.conservation(m), "leakage": evaluate.leakage(m),
-                           "sticky": evaluate.sticky(m)}
-    rd = dumps_of("refine_derefine", "diag", 8, diag=True)
-    R["refine_derefine"] = {"conservation": evaluate.conservation(rd), "sticky": evaluate.sticky(rd),
-                            "derefined": evaluate.derefined(rd)}
-    m1, m8 = dumps_of("mpi_1_and_8", "diag", 1, diag=True), dumps_of("mpi_1_and_8", "diag", 8, diag=True)
-    R["mpi_1_and_8"] = {"identical": evaluate.mpi_ranks(m1, m8, ok("mpi_1_and_8", "diag", 1, ""),
-                                                        ok("mpi_1_and_8", "diag", 8, "")),
-                        "conservation_8": evaluate.conservation(m8)}
-    R["restart"] = evaluate.restarted(dumps_of("restart", "diag", 8, diag=True)[-1],
-                                      dumps_of("restart", "diag", 8, "-resumed", diag=True)[-1])
-    pc = dumps_of("pancake", "patched", 8)
-    R["pancake"] = evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE)
-    R["periodic_flow"] = evaluate.periodic_flow(dumps_of("periodic_flow", "patched", 8))
-    R["tracer_restart"] = evaluate.restarted(dumps_of("tracer_restart", "patched", 8)[-1],
-                                             dumps_of("tracer_restart", "patched", 8, "-resumed")[-1],
-                                             positions=True)
-    ic = dumps_of("ic_64", "patched", 8)
-    R["ic_64"] = evaluate.ic_energy(ic[0]) if ic else {"verdict": False, "why": "no initial dump"}
-    R["streaming_decay"] = evaluate.streaming_decay(dumps_of("streaming_decay", "patched", 1))
+    for role, fz in (R["write_check"].get("frozen_schema") or {}).items():
+        if R["write_check"]["verdict"]:                    # frozen only from a passing check
+            with open(f"{runmod.OUT}/schema-{role}.json", "w") as f:
+                json.dump(fz, f, indent=1)
+    d, ok_n, _ = leg("no_floor_control", "patched", 8)
+    R["no_floor_control"] = require(evaluate.no_floor_control(d), [(("no_floor_control", "patched", 8, ""), ok_n)])
+    a, ok_a, end = leg("unchanged_hydro", "patched", 8)
+    b, ok_b, _ = leg("unchanged_hydro", "unpatched", 8)
+    R["unchanged_hydro"] = evaluate.compare_fields(a, b, names, ok_a=ok_a, ok_b=ok_b, end=end)
+    c1, ok1, end = leg("two_rank_clamp", "diag", 1, diag=True)
+    c2, ok2, _ = leg("two_rank_clamp", "diag", 2, diag=True)
+    R["two_rank_clamp"] = evaluate.clamp_counters(c1, c2, ok1, ok2, end=end)  # diagnostic only
+    m, ok_m, _ = leg("mixing_leakage", "diag", 8, diag=True)
+    k = [(("mixing_leakage", "diag", 8, ""), ok_m)]
+    R["mixing_leakage"] = {"conservation": require(evaluate.conservation(m), k),
+                           "leakage": evaluate.leakage(m), "sticky": require(evaluate.sticky(m), k)}
+    rd, ok_r, _ = leg("refine_derefine", "diag", 8, diag=True)
+    k = [(("refine_derefine", "diag", 8, ""), ok_r)]
+    R["refine_derefine"] = {"conservation": require(evaluate.conservation(rd), k),
+                            "sticky": require(evaluate.sticky(rd), k),
+                            "derefined": require(evaluate.derefined(rd), k)}
+    m1, ok1, end = leg("mpi_1_and_8", "diag", 1, diag=True)
+    m8, ok8, _ = leg("mpi_1_and_8", "diag", 8, diag=True)
+    R["mpi_1_and_8"] = {"identical": evaluate.mpi_ranks(m1, m8, ok1, ok8, end=end),
+                        "conservation_8": require(evaluate.conservation(m8),
+                                                  [(("mpi_1_and_8", "diag", 8, ""), ok8)])}
+    for name, build, diag, positions in (("restart", "diag", True, False),
+                                         ("tracer_restart", "patched", False, True)):
+        full, ok_u, _ = leg(name, build, 8, diag=diag)
+        _, ok_h, _ = leg(name, build, 8, "-half", diag=diag)
+        res, ok_s, _ = leg(name, build, 8, "-resumed", diag=diag)
+        r = (evaluate.restarted(full[-1], res[-1], positions=positions) if full and res else
+             {"verdict": False, "why": "no final dump"})
+        R[name] = require(r, [((name, build, 8, ""), ok_u), ((name, build, 8, "-half"), ok_h),
+                              ((name, build, 8, "-resumed"), ok_s)])
+    pc, ok_p, _ = leg("pancake", "patched", 8)
+    R["pancake"] = require(evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE),
+                           [(("pancake", "patched", 8, ""), ok_p)])
+    pf, ok_pf, _ = leg("periodic_flow", "patched", 8)
+    R["periodic_flow"] = require(evaluate.periodic_flow(pf), [(("periodic_flow", "patched", 8, ""), ok_pf)])
+    ic, ok_ic, _ = leg("ic_64", "patched", 8)
+    R["ic_64"] = require(evaluate.ic_energy(ic[0]) if ic else {"verdict": False, "why": "no initial dump"},
+                         [(("ic_64", "patched", 8, ""), ok_ic)])
+    sd, ok_sd, _ = leg("streaming_decay", "patched", 1)
+    R["streaming_decay"] = require(evaluate.streaming_decay(sd), [(("streaming_decay", "patched", 1, ""), ok_sd)])
+    R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
     return R
 
 
@@ -234,18 +297,38 @@ def run_stage(stage, args, execute, out):
             pulse=getattr(args, "pulse", None)):
         rec["runs"].append(run_one(name, build, ranks, tag, params, restart, args, out))
     if stage == "A":
-        rec["judged"] = judge_stage_a(rec["runs"])
+        rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
     else:
-        tr = dumps_of("pulse_traced", "diag", 8, diag=True)
-        un = dumps_of("pulse_untraced", "diag", 8, diag=True)
-        t_end = args.pulse[1]
-        ev = evaluate.read_floor_events(runmod.run_dir("pulse_traced", "diag", 8))
-        b = {"pulse_traced": evaluate.pulse_traced(tr, t_end, events=ev, t_start=args.pulse[0]),
-             "pulse_untraced": evaluate.pulse_untraced(un, t_end, args.phi_c),
-             "leakage_beside": evaluate.leakage(un)}
-        rec["judged"] = b
-        r18 = tests_1_to_8(a["judged"], b)
-        t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))
-        rec["patch_accepted"] = judge.patch_accepted(r18, t9)
-        rec["tests_1_to_8"] = r18
+        rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args))
     return rec
+
+
+def _judge_stage_b(rec, a, args):
+    """Stage B's judging, held to the cap by its caller."""
+    t0, t_end = args.pulse
+    kw = {"phi_c": args.phi_c, "pulse": tuple(args.pulse)}
+    b = {}
+    for name in ("pulse_traced", "pulse_untraced"):
+        d = dumps_of(name, "diag", 8, diag=True)
+        end = intended_end(name, "diag", "", kw)
+        ok = leg_ok(rec["runs"], (name, "diag", 8, "")) and evaluate.reaches(d, **end)
+        try:
+            ev, _ = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8)
+        except (OSError, ValueError) as e:
+            b[name] = {"verdict": False, "why": f"floor event log: {e}"}
+            continue
+        if name == "pulse_traced":
+            r = evaluate.pulse_traced(d, t_end, events=ev, t_start=t0)
+        else:
+            outside = evaluate.outside_window(ev, t0, t_end)
+            r = (evaluate.pulse_untraced(d, t_end, args.phi_c) if not outside else
+                 {"verdict": False, "why": "the floor acted outside the pulse window",
+                  "outside": outside[:10]})
+            b["leakage_beside"] = evaluate.leakage(d) if d else None
+        b[name] = require(r, [((name, "diag", 8, ""), ok)])
+    rec["judged"] = b
+    r18 = tests_1_to_8(a["judged"], b)
+    t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))
+    rec["patch_accepted"] = judge.patch_accepted(r18, t9)
+    rec["tests_1_to_8"] = r18
+    return {k: rec[k] for k in ("judged", "patch_accepted", "tests_1_to_8")}

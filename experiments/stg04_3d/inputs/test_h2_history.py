@@ -74,11 +74,70 @@ class Integrate(unittest.TestCase):
 
     def test_validation_guards(self):
         r = H.integrate(self.h, steps=1000)
-        out = H.validate(r, "galli_palla_2013")
+        out = H.validate(r, "galli_palla_2013")                 # the plan's cosmology: refused
+        self.assertFalse(out["verdict"])
+        self.assertTrue(any("cosmology" in p for p in out["problems"]))
+        w = H.Background.from_paper(**H.TARGETS["galli_palla_2013"]["cosmology"])
+        rw = H.integrate(self.h, w, steps=1000)
+        out = H.validate(rw, "galli_palla_2013")
+        self.assertEqual(out["problems"], [])
         self.assertEqual(out["expected"], 6.3e-7)
-        self.assertIn("verdict", out)
+        self.assertIn("z200_ok", out)                           # the figure range is checked
+        self.assertFalse(out["z200_ok"])                        # this network overshoots it
+        self.assertFalse(out["verdict"])
+        v0 = H.validate(H.integrate(self.h, w, steps=1000, variant="v0"), "galli_palla_2013")
+        self.assertTrue(any("variant" in p for p in v0["problems"]))
+        short = H.validate(H.integrate(self.h, w, z_end=50.0, steps=500), "galli_palla_2013")
+        self.assertTrue(any("covers" in p for p in short["problems"]))
         with self.assertRaises(ValueError):
             H.validate(r, "coppola_2011")             # its cosmology is not transcribed yet
+        with self.assertRaises(ValueError):
+            H.validate({"z": r["z"], "x_h2": r["x_h2"]}, "galli_palla_2013")   # no record
+
+    def test_release_needs_both_validations(self):
+        good = {"verdict": True}
+        self.assertFalse(H.release(None))
+        self.assertFalse(H.release([dict(good, target="galli_palla_2013")]))
+        self.assertFalse(H.release([dict(good, target="galli_palla_2013"),
+                                    {"target": "coppola_2011", "verdict": False}]))
+        self.assertTrue(H.release([dict(good, target=k) for k in H.TARGETS]))
+        rec = H.recompute(lambda b: self.h)
+        self.assertTrue(rec["status"].startswith("exploratory"))
+
+    def test_no_extrapolation(self):
+        with self.assertRaises(ValueError):
+            self.h.at(2000.0)
+        with self.assertRaises(ValueError):
+            self.h.at(5.0)
+        with self.assertRaises(ValueError):
+            H.integrate(self.h, z_start=3000.0, steps=100)
+        r = H.integrate(self.h, z_end=100.0, steps=500)
+        with self.assertRaises(ValueError):
+            H.x_h2_at(r, 30.0)
+
+    def test_start_does_not_reach_z200(self):
+        a = H.integrate(self.h, steps=4000)
+        b = H.integrate(self.h, z_start=1200.0, steps=4000)
+        self.assertLess(abs(H.x_h2_at(a, 200.0) / H.x_h2_at(b, 200.0) - 1), 1e-3)
+        c = H.integrate(self.h, steps=4000, x_h2_start=1e-20)
+        self.assertLess(abs(H.x_h2_at(a, 200.0) / H.x_h2_at(c, 200.0) - 1), 1e-3)
+
+    def test_coupled_step_and_its_checks(self):
+        r = H.integrate(self.h, steps=2000, full=True)
+        m = r["meta"]
+        self.assertLessEqual(m["max_residual"], H.RESIDUAL_TOL)
+        self.assertGreaterEqual(m["max_sweeps"], 2)            # iterated, not one lagged pass
+        self.assertEqual((m["variant"], m["cmb_photo"], m["full"]), ("LTE", True, True))
+        for k in ("x_h2", "x_hm", "x_h2p", "x_h"):
+            self.assertTrue(np.all(np.isfinite(r[k])) and np.all(r[k] >= 0))
+        # x_e above 1 (helium's electrons near the start): H+ capped, neutral H never negative
+        z = self.h.z
+        hi = H.History(z, np.where(z > 1300, 1.05, self.h.x_e), self.h.T_gas)
+        r2 = H.integrate(hi, steps=1000)
+        self.assertTrue(np.all(r2["x_h"] >= 0))
+        self.assertTrue(np.allclose(r2["hydrogen"], 1.0, rtol=0, atol=1e-12))
+        with self.assertRaises(ValueError):
+            H._step((0.0, 0.0, 0.0), 1.0, 100.0, 0.5, float("nan"), 500.0, "LTE", True, False)
 
     def test_history_checks(self):
         with self.assertRaises(ValueError):

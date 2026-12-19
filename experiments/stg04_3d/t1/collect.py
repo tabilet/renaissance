@@ -114,7 +114,8 @@ def read_t1diag(param_path):
                 k, v = (s.strip() for s in line.split("=", 1))
                 out[k] = int(v) if k == "CycleNumber" else float(v)
     need = {"CycleNumber", "Time", "T1ClipEuler", "T1ClipFluxCorrection", "T1ClipFaceStates",
-            "T1ColourMarkedMass"}
+            "T1ColourMarkedMass", "T1ClipFluxLeft", "T1ClipFluxRight", "T1ClipFluxCounted",
+            "T1ClipFluxExcluded"}
     if not need <= set(out):
         raise ValueError(f"{param_path}.t1diag lacks {sorted(need - set(out))}")
     return out

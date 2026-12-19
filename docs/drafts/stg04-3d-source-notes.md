@@ -523,9 +523,12 @@ Peter's choice (19:36 UTC): read the value from a published figure now, and plan
   curve rises about 1.7 decades between 1 + z = 300 and 150, so the stated half range is 0.2 dex.
   The same calibration reads 6.2 × 10⁻⁷ at 1 + z = 10; the text gives 6.3 × 10⁻⁷.
 - **Value.** ×1.081 to per H nucleus (Y = 0.245): **x_H₂ = 4 × 10⁻¹⁰ (2.5–6.3 × 10⁻¹⁰)**.
-- **Not corrected.** WMAP7 against the plan's Planck 2018 values; the LTE treatment of H₂⁺ the
-  authors use, which their text names as the main limit on early H₂ (Hirata & Padmanabhan 2006;
-  Coppola et al. 2011). Both are in the recomputation plan.
+- **Not corrected.** WMAP7 against the plan's Planck 2018 values; and the H₂⁺ treatment behind
+  the figure, which is not established here. The review's §§4.1–4.2 discuss H₂⁺ out of
+  equilibrium with the CMB as suppressing early H₂ (Hirata & Padmanabhan 2006; Coppola et al.
+  2011); the nearby caveat about equilibrium (LTE) level populations concerns HeH⁺, not H₂⁺
+  (corrected after Dots' review ebd2125, item 7; this line earlier said the figure used an LTE
+  treatment of H₂⁺). Both are in the recomputation plan.
 - **Code.** `inputs/x_h2_source.py` keeps the readings, the conversion and the citation;
   `inputs/test_x_h2_source.py` checks the conversion, the range, the axis check and that Enzo's
   input conversion accepts the value.
@@ -579,3 +582,52 @@ Peter's choice (19:36 UTC): read the value from a published figure now, and plan
 Not compiled here: the container has no MPI or HDF5 headers, so the event log is checked by
 reading and by `git apply --check`, and is first compiled in T1.
 
+
+## 18. Revision after Dots' review ebd2125 (T1 prerequisites and the H₂ code, revise)
+
+1. **Schema bound to the build** (`driver/enzo_verify.py`). The pinned build has 64-bit integers
+   (ENZO_INTEGERS=64, LARGE_INTS), so particle_type is an eight-byte big-endian integer; the
+   verifier expected four. `freeze_schema` writes, from T1's passing write check on the real
+   build, each item size as the build declares it and as the dump shows it (a category the dump
+   lacks is marked declared only; a disagreement refuses), the extras, the required fields and
+   the least attribute count, bound to the binary's hash and the role. `driver.run` now needs
+   `--schema` and refuses one for another build or role. Each dataset's kind (integer or float)
+   is checked, a required field missing from DataLabel is required anyway, and digests are taken
+   over the data converted to the writer's memory type in native order, tested against digests
+   made independently from native 64-bit values (the file's big-endian bytes fail).
+2. **Every leg judged at its intended end** (`t1/stages.py`, `t1/evaluate.py`). Each leg must
+   exit 0 without a timeout and reach its intended time, cycle or redshift; samples must be
+   distinct, advancing and matched in time through that end; seam IDs unique and complete at
+   every sample; every floor exposure covered by an event; the event logs complete for every
+   rank (CHECK lines, counts, tracer lists); both pulse logs checked for action outside the
+   window.
+3. **Recovery** (`driver/enzo_chunk.py`, `driver/segment1.py`, `driver/run.py`, `t1/run.py`).
+   Every process Enzo starts carries the attempt's marker in its environment; an open attempt
+   is live if its pid, its process group or any marked process is; a crash before the pid was
+   written refuses a new start unless the processes can all be listed and none is marked.
+   Reconcile marks the attempt interrupted in place and keeps the record until the runner has
+   saved and charged it; the ledger takes a charge once per attempt id. One absolute deadline
+   per attempt (its start plus what is left of the budget) bounds setup, Enzo and every reload
+   and retry. T1's in-process work (CAMB, judging) runs under the cap's alarm, and a command
+   started inside it is stopped with it.
+4. **Endpoints before the resume point** (`driver/segment1.py`, `driver/enzo_verify.py`). Dumps
+   on the newest cycle are compared before either becomes the resume point or T3's result; on
+   disagreement both are evidence and the earlier resume point stays. State equality includes
+   each grid's edges and the hierarchy's tree. The verifier's reload links are read-only.
+5. **Clamp counters** (`t1/evaluate.clamp_counters`). Evidence for both reflux sites is
+   required; a counter not exercised is unverified; kept apart from the nine tests.
+6. **H₂ code** (`inputs/h2_history.py`). No extrapolation of the history or a result; a coupled
+   backward-Euler step iterated to 10⁻¹², with residual, finiteness and nonnegativity checks
+   (neutral H and H⁺ included; H⁺ capped at the hydrogen not in molecules); each result records
+   its background, variant, photo-rates and coverage; validation requires the source's
+   cosmology, the LTE variant with the CMB rates, coverage from above z = 200 to 10, the WMAP7
+   z = 200 range and the z = 10 value; release needs both validations, and until then results
+   are labelled exploratory. The table runs z = 1500 to 10 (1000 points), aligned with the plan.
+   On the stand-in the numbers are as before (x_H₂ ≈ 1.9 × 10⁻⁷ at z = 200).
+7. **Plan wording** (`docs/drafts/stg04-3d-xh2-recompute-plan.md`). The figure is no longer called
+   an LTE result: Galli & Palla 2013 §§4.1–4.2 discuss non-equilibrium H₂⁺, and the nearby LTE
+   caveat concerns HeH⁺. §1 no longer ranks the rates above the seed. Step 0 adds the k27 step
+   refinement and the k28 check against Grackle's algebraic balance, always a compressed
+   history, all three seeds with the rates off and on, prescribed and responding T, cuts reported
+   separately, and the frozen 1.5 rule at z = 150, 100, 60, 30 and the compression stages;
+   a material or unresolved result goes to Peter before M22 cooling outcomes are relied on.

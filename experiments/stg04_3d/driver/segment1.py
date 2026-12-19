@@ -71,6 +71,8 @@ class Segment1Runner:
     journal: object = None     # (state dict) -> None, persists the bookkeeping on disk
     reconcile: object = None   # () -> None or {"charge_s", ...}: an attempt left open by a crash
     close_attempt: object = None   # () -> None, once an attempt is recorded and charged
+    current_attempt: object = None  # () -> the open attempt's id, the key of its charge
+    keyed_charge: bool = False     # charge(seconds, key=...) -> False when that key was charged
     select_endpoint: object = None  # (verified names at the final z) -> the canonical one
     limit_s: float = eo.DAY_S
     one_chunk: bool = False    # T3: stop after the first verified checkpoint, release nothing
@@ -83,6 +85,7 @@ class Segment1Runner:
     interrupted: list = field(default_factory=list)  # attempts a crash left open, as reconciled
     invocations: int = 0
     charged_s: float = 0.0
+    deadline: float = None     # the attempt's one absolute deadline (clock seconds)
     final: str = None
 
     def write(self, save=None):
@@ -90,10 +93,12 @@ class Segment1Runner:
         while self.final is None:
             self._reconcile()
             t0 = self.clock()                             # the attempt starts at preflight
+            self.deadline = t0 + max(0.0, self.remaining_s())   # setup, Enzo, every reload
             try:
                 self._attempt(t0)
             finally:
-                self._charge(t0)                          # once, in every path
+                key = self.current_attempt() if self.current_attempt is not None else None
+                self._charge(t0, key)                     # once, in every path
                 if self.close_attempt is not None:
                     self.close_attempt()
         return self.final
@@ -106,11 +111,14 @@ class Segment1Runner:
             return
         found = self.reconcile()
         if found:
-            self.charged_s += found["charge_s"]
-            self.interrupted.append(found)
+            if found["attempt"] not in [i.get("attempt") for i in self.interrupted]:
+                self.interrupted.append(found)            # recorded once per attempt id
             self.rescan = True
             self._save()
-            self.charge(found["charge_s"])
+            self._pay(found["charge_s"], found["attempt"])
+            self._save()
+            if self.close_attempt is not None:
+                self.close_attempt()                      # only after it is saved and charged
 
     def _attempt(self, t0):
         self._recover()
@@ -138,11 +146,19 @@ class Segment1Runner:
             (self.held if n in verified else self.evidence).append(n)
             self._save()
         wall = self.clock() - launch
+        chosen = None
         if verified:
             newest = eo.resume_from(out.dumps, set(verified))
-            self.resume = newest[2]
-            self.lineage.append(self.resume)
-            self._save()
+            peers = sorted(n for c, _, n in out.dumps if c == newest[0])
+            if all(n in verified for n in peers):
+                # coincident dumps (a CPU-time dump and a redshift dump on one cycle) are
+                # compared before either becomes the resume point; on disagreement both are
+                # evidence and the earlier resume point stays (Dots ebd2125 item 4)
+                pick = self._choose(peers)
+                chosen = (set(peers), pick)
+                self.resume = pick
+                self.lineage.append(self.resume)
+                self._save()
         if failed:
             raise chain.Failure(f"segment-1 dumps failed verification twice: {failed}")
         if not verified:
@@ -150,6 +166,9 @@ class Segment1Runner:
         if not eo.checkpoint_in_time(wall, interval):
             self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
                        f"{interval / 3600:.2f} h interval")
+        if chosen is None:
+            raise chain.Failure("a dump coincident with the newest checkpoint did not verify; "
+                                "the earlier resume point is kept")
         if self.one_chunk:
             self.final = self.resume                      # timing only: kept, nothing released
             self._save()
@@ -159,25 +178,30 @@ class Segment1Runner:
             if not ends or len(ends) != len(out.endpoints):
                 raise chain.Failure("segment 1 reported its end without every dump at the final "
                                     "redshift verified")
-            if self.select_endpoint is not None:
-                try:
-                    end = self.select_endpoint(ends)
-                except chain.Failure:
-                    for n in ends:                        # disagreeing ends are evidence
-                        if n in self.held:
-                            self.held.remove(n)
-                        self.evidence.append(n)
-                    self._save()
-                    raise
-            elif len(ends) == 1:
-                end = ends[0]
-            else:
-                raise chain.Failure(f"several dumps at the final redshift and no selection: {ends}")
+            end = chosen[1] if set(ends) == chosen[0] else self._choose(ends)
             self.final = self.resume = end
             if self.lineage[-1] != end:
                 self.lineage.append(end)
             self._save()
         self._release(keep=self.resume)
+
+    def _choose(self, names):
+        """The canonical dump among verified dumps of one state (select_endpoint compares them
+        and prefers the redshift dump); disagreeing dumps become evidence and nothing moves."""
+        if len(names) == 1 and self.select_endpoint is None:
+            return names[0]
+        if self.select_endpoint is None:
+            raise chain.Failure(f"coincident dumps and no comparison: {names}")
+        try:
+            return self.select_endpoint(names)
+        except chain.Failure:
+            for n in names:
+                if n in self.held:
+                    self.held.remove(n)
+                if n not in self.evidence:
+                    self.evidence.append(n)
+            self._save()
+            raise
 
     def _check(self, n):
         """The plan's check rule: one retry; a verifier that raises has failed that check."""
@@ -191,10 +215,20 @@ class Segment1Runner:
                 pass
         return False
 
-    def _charge(self, t0):
+    def _pay(self, seconds, key):
+        """One charge to the ledger, counted in charged_s first (the ledger may stop the run).
+        With a keyed ledger a key already charged is not charged again (the attempt was charged
+        before a crash) and is not counted."""
+        if self.keyed_charge and key is not None:
+            if self.charge(seconds, key=key) is not False:
+                self.charged_s += seconds
+            return
+        self.charged_s += seconds
+        self.charge(seconds)
+
+    def _charge(self, t0, key=None):
         wall = self.clock() - t0
-        self.charged_s += wall
-        self.charge(wall)
+        self._pay(wall, key)
         return wall
 
     def _recover(self):

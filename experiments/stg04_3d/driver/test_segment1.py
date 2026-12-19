@@ -395,5 +395,44 @@ class Segment1(unittest.TestCase):
             t.tearDown()
 
 
+class CoincidentBeforeResume(unittest.TestCase):
+    """Dots ebd2125 item 4: dumps on the newest cycle are compared before either becomes the
+    resume point, in a one-chunk T3 run too; on disagreement the earlier resume point stays."""
+
+    def _run(self, agree, one_chunk):
+        outs = [s1.ChunkOutput(dumps=[(40, "cpu", "DD1"), (40, "redshift", "RD1")],
+                               reached_end=False, endpoint=None)]
+
+        def select(names):
+            if not agree:
+                raise chain.Failure("they differ")
+            return "RD1"
+
+        def pause(why):
+            raise chain.StopRun(why)
+        r = s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=lambda n: True,
+                              delete=lambda n: True, gate=lambda: None, pause=pause,
+                              clock=lambda: 0.0, charge=lambda s: None,
+                              remaining_s=lambda: 36 * 3600.0, scan=lambda: set(),
+                              one_chunk=one_chunk, select_endpoint=select)
+        r.resume = "DD0"
+        return r
+
+    def test_agreeing_pair_resumes_from_the_redshift_dump(self):
+        r = self._run(True, True)
+        self.assertEqual(r.write(), "RD1")
+        self.assertEqual(r.resume, "RD1")
+
+    def test_disagreeing_pair_keeps_the_earlier_resume(self):
+        for one in (True, False):
+            r = self._run(False, one)
+            with self.assertRaises(chain.Failure):
+                r.write()
+            self.assertEqual(r.resume, "DD0")
+            self.assertIsNone(r.final)
+            self.assertEqual(sorted(r.evidence), ["DD1", "RD1"])
+            self.assertFalse(set(r.held) & {"DD1", "RD1"})
+
+
 if __name__ == "__main__":
     unittest.main()

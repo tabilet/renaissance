@@ -44,24 +44,32 @@ class Ledger:
 
     def __init__(self, path, budget_h):
         self.path, self.budget_s = path, budget_h * 3600.0
-        self.used_s = 0.0
+        self.used_s, self.keys = 0.0, []
         if os.path.exists(path):
             with open(path) as f:
                 st = json.load(f)
             if st["budget_s"] != self.budget_s:
                 raise ValueError("the ledger on disk has another budget")
             self.used_s = float(st["used_s"])
+            self.keys = list(st.get("keys", []))
 
-    def charge(self, s):
+    def charge(self, s, key=None):
+        """Adds s seconds; with a key (an attempt's id) a key already charged adds nothing and
+        returns False, so an attempt is charged once across crashes (Dots ebd2125 item 3)."""
         if s < 0:
             raise ValueError("negative charge")
+        if key is not None and key in self.keys:
+            return False
         self.used_s += s
+        if key is not None:
+            self.keys.append(key)
         tmp = self.path + ".new"
         with open(tmp, "w") as f:
-            json.dump({"budget_s": self.budget_s, "used_s": self.used_s}, f)
+            json.dump({"budget_s": self.budget_s, "used_s": self.used_s, "keys": self.keys}, f)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
+        return True
 
     def remaining_s(self):
         return self.budget_s - self.used_s
@@ -98,8 +106,12 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
     ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
     stops = gates.StopPlan(1, cpu_dumps)
     gate, need = segment1_gate(sizes, stops, measure, out)
-    extra = {} if alive is None else {"alive": alive}
+    extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False,
+                                      "marked": lambda m: []}
+    holder = []                                   # the runner, once made: its one deadline
+    deadline = lambda: holder[0].deadline if holder else None
     adapter = enzo_chunk.Segment1Enzo(seg, binary, ranks, enzo_text, phases, final_z=30.0,
+                                      deadline=deadline,
                                       execute=execute, clock=clock, ic_dir=ic_dir,
                                       compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b),
                                       **extra)
@@ -107,6 +119,7 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                                        binary, ranks, os.path.join(out, "evidence"), execute,
                                        mode=write_check, readback_approval=readback_approval,
                                        schema_kw=schema_kw, free_bytes=free_bytes,
+                                       deadline=deadline, clock=clock,
                                        record=lambda v: verdicts.append(
                                            {"ok": v.ok, "problems": v.problems, "hashes": v.hashes,
                                             "restart": v.restart}))
@@ -126,7 +139,9 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                             journal=enzo_chunk.journal_writer(seg), limit_s=limit,
                             one_chunk=True, reconcile=adapter.reconcile,
                             close_attempt=adapter.close_attempt,
+                            current_attempt=adapter.current_attempt, keyed_charge=True,
                             select_endpoint=adapter.select_endpoint)
+    holder.append(runner)
     enzo_chunk.load_state(seg, runner)
     return runner, {"adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
                     "pauses": pauses, "verdicts": verdicts, "write_check": write_check,
@@ -163,6 +178,8 @@ def main(argv=None):
     ap.add_argument("--write-check", choices=enzo_verify.MODES, required=True,
                     help="the mechanism T1 selected; readback only for the unpatched fallback")
     ap.add_argument("--readback-approved", help="Peter's separate approval of read-back, as recorded")
+    ap.add_argument("--schema", required=True,
+                    help="T1's frozen schema for this build and role (t1 schema-<role>.json)")
     ap.add_argument("--execute", action="store_true")
     a = ap.parse_args(argv)
     if (a.build == "unpatched") != (a.write_check == "readback"):
@@ -179,6 +196,11 @@ def main(argv=None):
     got = t1run.sha256(a.binary) if os.path.exists(a.binary) else None
     if got != a.binary_sha256:
         sys.exit(f"binary hash {got} is not T1's recorded {a.binary_sha256}")
+    try:
+        with open(a.schema) as f:
+            schema_kw = enzo_verify.load_schema(json.load(f), got, a.role)
+    except (OSError, ValueError, KeyError) as e:
+        sys.exit(f"frozen schema {a.schema}: {e}")
     phases = eo.Phases(**json.loads(a.phases))
     sizes = gates.Sizes(**json.loads(a.sizes))
     n = eo.max_cpu_dumps(a.cycle_min_s, a.cycle_max_s)
@@ -190,7 +212,8 @@ def main(argv=None):
         return 0
     runner, ctx = build_runner(a.role, out, a.binary, a.ranks, phases, sizes, n,
                                enzo_chunk.execute_enzo, text, ic_dir=a.ics,
-                               write_check=a.write_check, readback_approval=a.readback_approved)
+                               write_check=a.write_check, readback_approval=a.readback_approved,
+                               schema_kw=schema_kw)
     rec = {"role": a.role, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            "binary_sha256": got, "build": a.build,
            "ics": {f: t1run.sha256(os.path.join(a.ics, f)) for f in sorted(os.listdir(a.ics))
@@ -207,7 +230,7 @@ def main(argv=None):
                interrupted=runner.interrupted, ledger_used_s=ctx["ledger"].used_s,
                budgets=ctx["adapter"].budgets, gate_need_gb=ctx["gate_need_gb"],
                write_check=a.write_check, readback_approved=a.readback_approved,
-               verdicts=ctx["verdicts"])
+               schema=a.schema, schema_sha256=t1run.sha256(a.schema), verdicts=ctx["verdicts"])
     path = os.path.join(out, f"record-{a.role}.json")
     with open(path, "w") as f:
         json.dump(rec, f, indent=1)

@@ -163,6 +163,37 @@ class Runner(unittest.TestCase):
             self.assertEqual(R.execute(["true"], d, os.path.join(d, "z.log"), 10,
                                        the_cap=c2)["returncode"], 0)
 
+    def test_in_process_work_bounded_by_the_cap(self):
+        import tempfile
+        import time as _t
+        with tempfile.TemporaryDirectory() as d:
+            c = R.Cap(os.path.join(d, "cap.json"), cap_s=0.4)
+            t0 = _t.time()
+            with self.assertRaises(R.CapReached):
+                c.bounded("a long judge", lambda: [_t.sleep(0.05) for _ in range(200)])
+            self.assertLess(_t.time() - t0, 2.0)
+            c2 = R.Cap(os.path.join(d, "cap2.json"))
+            self.assertEqual(c2.bounded("quick", lambda x: x + 1, 1), 2)
+            # a command started inside bounded work is stopped with it, not left running
+            c3 = R.Cap(os.path.join(d, "cap3.json"), cap_s=0.5)
+            pids = []
+            real = R.subprocess.Popen
+
+            def spy(*a, **kw):
+                p = real(*a, **kw)
+                pids.append(p.pid)
+                return p
+            R.subprocess.Popen = spy
+            try:
+                with self.assertRaises(R.CapReached):
+                    c3.bounded("judging", R.execute, ["sleep", "30"], d,
+                               os.path.join(d, "w.log"), 3600, the_cap=R.Cap(
+                                   os.path.join(d, "cap4.json")))
+            finally:
+                R.subprocess.Popen = real
+            with self.assertRaises(ProcessLookupError):
+                os.killpg(pids[0], 0)
+
     def test_refuses_without_execute(self):
         with self.assertRaises(SystemExit):
             R.main(["stageA"])
@@ -189,6 +220,23 @@ class Runner(unittest.TestCase):
             R.pulse_window({"floor_acts": {"verdict": False, "event_times": [1.0, 2.0]}})
         with self.assertRaises(ValueError):
             R.pulse_window({"floor_acts": {"verdict": True, "event_times": [1.0]}})
+
+    def test_every_leg_must_finish(self):
+        runs = [{"problem": "x", "build": "diag", "ranks": 8, "tag": "", "run": {"returncode": 0}},
+                {"problem": "x", "build": "diag", "ranks": 8, "tag": "-half",
+                 "run": {"returncode": 0, "timed_out": True}},          # TERM can leave exit 0
+                {"problem": "y", "build": "diag", "ranks": 8, "tag": "", "run": {"returncode": 1}}]
+        self.assertTrue(S.leg_ok(runs, ("x", "diag", 8, "")))
+        self.assertFalse(S.leg_ok(runs, ("x", "diag", 8, "-half")))
+        self.assertFalse(S.leg_ok(runs, ("y", "diag", 8, "")))
+        self.assertFalse(S.leg_ok(runs, ("z", "diag", 8, "")))           # never ran
+        r = S.require({"verdict": True, "why": "fine"}, [(("x", "diag", 8, ""), True),
+                                                         (("x", "diag", 8, "-half"), False)])
+        self.assertFalse(r["verdict"])
+        self.assertIn("-half", r["why"])
+        self.assertEqual(S.intended_end("restart", "diag", "-half"), {"end_time": 1.0})
+        self.assertEqual(S.intended_end("floor_acts", "diag", "")["end_cycle"], 600)
+        self.assertEqual(S.intended_end("tracer_restart", "patched", "-half"), {"end_redshift": 5.0})
 
     def test_set_param_on_a_restart_file(self):
         with tempfile.TemporaryDirectory() as d:

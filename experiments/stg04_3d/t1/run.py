@@ -32,7 +32,7 @@ UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build 
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
 PATCH_SHA256 = "af9793dce8f551803b3026e295644aceadafd1047cb0a0ef530b09a2b8ca8013"
-DIAG_SHA256 = "57dd8b763c43d3b95994426d400e4b337db6dca75f58abb4302cfed5de15990a"
+DIAG_SHA256 = "7b3c62e82323807d439d055e9fff534782aec0c68eabd25b05eeab5642e17645"
 JOBS = "8"
 
 ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}
@@ -164,7 +164,7 @@ def plan_runs(stage, phi_c=None, pulse=None, gas_state=None):
                 p = problems.enzo_params(name, build, **kw)
                 runs.append((name, build, r, "", p, None))
                 if name in ("restart", "tracer_restart"):
-                    half = {"StopTime": "1.0"} if name == "restart" else {"CosmologyFinalRedshift": "5"}
+                    half = problems.HALF[name]
                     runs.append((name, build, r, "-half", problems.enzo_params(name, build, stop=half, **kw),
                                  None))
                     runs.append((name, build, r, "-resumed", None, "half"))
@@ -224,6 +224,22 @@ class Cap:
             raise CapReached(f"T1's {self.cap_s / 3600:.0f}-hour cap is used up; nothing more starts")
         return min(own_s, left)
 
+    def bounded(self, what, fn, *args, **kw):
+        """In-process work (CAMB, the judging) held to what is left of the cap: a real-time
+        alarm raises CapReached in it when the cap runs out (Dots ebd2125 item 3)."""
+        import signal
+        left = self.timeout(float("inf"))
+
+        def stop(signum, frame):
+            raise CapReached(f"T1's cap ran out during {what}")
+        old = signal.signal(signal.SIGALRM, stop)
+        signal.setitimer(signal.ITIMER_REAL, max(left, 1e-3))
+        try:
+            return fn(*args, **kw)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, old)
+
 
 _CAP = None
 
@@ -248,7 +264,7 @@ def execute(argv, cwd, log, timeout, the_cap=None):
         timed_out = False
         try:
             rc = p.wait(timeout=limit)
-        except subprocess.TimeoutExpired:
+        except BaseException as e:                 # the limit, or the cap's alarm (bounded)
             timed_out = True
             for sig in (15, 9):
                 try:
@@ -260,6 +276,8 @@ def execute(argv, cwd, log, timeout, the_cap=None):
                 except ProcessLookupError:
                     break
             rc = p.wait()
+            if not isinstance(e, subprocess.TimeoutExpired):
+                raise                              # its group is stopped first
     rec = {"argv": argv, "cwd": cwd, "returncode": rc, "wall_s": time.time() - t0, "log": log,
            "limit_s": limit, "timed_out": timed_out}
     if timed_out and limit < timeout:

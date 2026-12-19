@@ -63,6 +63,13 @@ The diagnostic diff also carries a floor event log (Dots 739e160 item 4): with
 `T1FloorEventLog = 1`, each `FloorHistoryMark` call that acts appends to
 `t1floor_events.<rank>.txt` an EVENT line (grid time, cell width, cells acted on, active
 uncovered ones, their mass, least phi/rho after marking) and a TRACER line per tracer in an acted
-cell. `t1/evaluate.read_floor_events` reads it. SHA-256 of the diff:
-57dd8b763c43d3b95994426d400e4b337db6dca75f58abb4302cfed5de15990a.
+cell. Revised for Dots ebd2125 items 2 and 5: each EVENT line carries a seventh field, the number
+of TRACER lines that follow it; every write and close is checked (`ENZO_FAIL` on failure); at
+every dump each rank writes `CHECK time cycle events tracers`, counting its lines since its last
+CHECK, so a missing rank, a truncated log or a lost line is detected; and the flux-correction
+clamp counter is split by reflux site (`T1ClipFluxLeft`, `T1ClipFluxRight`) with the faces
+counted and excluded (`T1ClipFluxCounted`, `T1ClipFluxExcluded`), written to `.t1diag` and
+carried across restarts. `t1/evaluate.read_floor_events` reads it. Checked with
+`git apply --check` on the floor-patched tree, not compiled. SHA-256 of the diff:
+7b3c62e82323807d439d055e9fff534782aec0c68eabd25b05eeab5642e17645.
 

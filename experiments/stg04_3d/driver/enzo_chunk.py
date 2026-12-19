@@ -29,15 +29,22 @@ fails the run with both kept as evidence when they disagree (Dots 739e160 item 2
 The resume dump's files are made read-only and hashed before they are linked in, and hashed
 again when Enzo exits; a change raises, so a restart cannot alter its input through the links.
 
-Crash recovery (Dots 739e160 item 3): before Enzo starts, the attempt, its argument list, its
-start time and its deadline (start + the chunk's interval) are written to inflight.json in the
-segment root, flushed and renamed into place; Enzo's process id is added once it runs, and the
-record is closed after the runner has recorded and charged the attempt. Enzo runs in its own
-process group with the interval as a hard wall timeout: past it the group is terminated and the
-attempt fails. `reconcile`, called before any new start, finds an attempt that was never closed:
-if its process is still alive (its pid exists and runs this build) nothing new starts; if not,
-the time from its start to its newest file is charged as run time and from there to now as
-downtime, and a rescan of every file is requested before the next chunk. `scan` lists every dump
+Crash recovery (Dots 739e160 item 3, ebd2125 item 3): before Enzo starts, the attempt, its
+argument list, its start time and its deadline are written to inflight.json in the segment
+root, flushed and renamed into place; Enzo's process id is added once it runs, and the record
+is closed only after the runner has recorded and charged the attempt. Enzo runs in its own
+process group, and every process it starts (mpirun, its ranks) carries the attempt's marker in
+its environment (STG04_ATTEMPT, the attempt directory's real path). The timeout is the smaller
+of the chunk's interval and what is left of the attempt's one absolute deadline: past it the
+group is terminated and the attempt fails. `reconcile`, called before any new start, finds an
+attempt that was never closed. If its pid or its process group is alive, or any process carries
+its marker, nothing new starts. If the attempt was still starting (no pid recorded) and the
+processes cannot all be listed, ownership is uncertain and nothing new starts either. Otherwise
+the attempt is marked interrupted in place, its run time (start to newest file) and downtime
+(newest file to now) fixed the first time it is reconciled, and returned under its attempt id;
+the record stays until the runner has saved and charged it (the charge is keyed by the attempt
+id, so a crash at any point charges it once) and closes it. A rescan of every file is requested
+before the next chunk. `scan` lists every dump
 stem under the attempts, from any of its files (a parameter file, a hierarchy, an HDF5 file
 alone), so HDF5-only partials are found.
 
@@ -59,6 +66,7 @@ from experiments.stg04_3d.driver.segment1 import ChunkOutput
 
 JOURNAL = "journal.json"
 INFLIGHT = "inflight.json"
+ATTEMPT_ENV = "STG04_ATTEMPT"
 STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted")
 Z_RTOL = 1e-6
 TIMEOUT_RC = 124
@@ -167,6 +175,47 @@ def _alive(pid, binary):
     return binary in cmd
 
 
+def _group_alive(pid):
+    """Enzo is started as the leader of its own process group: the group outlives its leader
+    while any rank is still running."""
+    if not pid:
+        return False
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _marked(marker, proc="/proc"):
+    """Pids of live processes whose environment carries this attempt's marker; None when the
+    processes cannot all be listed (no /proc, or one of this user's processes unreadable)."""
+    if not os.path.isdir(proc):
+        return None
+    want = f"{ATTEMPT_ENV}={marker}".encode()
+    me, found = os.getuid(), []
+    for name in os.listdir(proc):
+        if not name.isdigit():
+            continue
+        try:
+            st = os.stat(os.path.join(proc, name))
+            with open(os.path.join(proc, name, "environ"), "rb") as f:
+                env = f.read().split(b"\0")
+        except FileNotFoundError:
+            continue                                   # exited while listing
+        except PermissionError:
+            if st.st_uid == me:
+                return None
+            continue                                   # another user's process: not Enzo's
+        except OSError:
+            continue
+        if want in env:
+            found.append(int(name))
+    return found
+
+
 def _newest_mtime(d, default):
     newest = default
     for root, _, files in os.walk(d):
@@ -183,7 +232,8 @@ class Segment1Enzo:
 
     def __init__(self, root, binary, ranks, enzo_text, phases, final_z, execute=None,
                  redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
-                 alive=_alive, file_time=None):
+                 alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
+                 deadline=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
@@ -194,6 +244,8 @@ class Segment1Enzo:
         self.compare = compare        # (a, b) -> [differences]; enzo_verify.compare_dumps
         self.alive = alive
         self.file_time = file_time or (lambda d, default: _newest_mtime(d, default))
+        self.group_alive, self.marked = group_alive, marked
+        self.deadline = deadline      # () -> the attempt's absolute deadline, or None
         os.makedirs(root, exist_ok=True)
 
     # -- the in-flight record -------------------------------------------------------------
@@ -210,38 +262,55 @@ class Segment1Enzo:
         _atomic_json(p, rec)
         return rec
 
+    def current_attempt(self):
+        """The open attempt's id (its directory), the key its charge is made under; None when
+        no attempt is open (the chunk was refused before Enzo was set up)."""
+        p = self._inflight_path()
+        if not os.path.exists(p):
+            return None
+        with open(p) as f:
+            return json.load(f).get("attempt")
+
     def close_attempt(self):
-        """Called by the runner once the attempt is recorded and charged."""
+        """Called by the runner once the attempt is recorded and charged; an interrupted
+        attempt keeps that state in its attempt.json."""
         p = self._inflight_path()
         if os.path.exists(p):
             with open(p) as f:
                 rec = json.load(f)
-            rec["state"] = "closed"
+            if rec.get("state") != "interrupted":
+                rec["state"] = "closed"
             _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
             os.remove(p)
 
     def reconcile(self):
         """Before any new start: None when no attempt was left open; raises chain.StopRun when
-        the open attempt's process is still running; otherwise closes it as interrupted and
-        returns what to charge."""
+        the open attempt may still own processes; otherwise marks it interrupted in place (the
+        record stays until close_attempt) and returns what to charge, under its attempt id. A
+        second call before the close returns the same figures."""
         from experiments.stg04_3d.driver import chain
         p = self._inflight_path()
         if not os.path.exists(p):
             return None
         with open(p) as f:
             rec = json.load(f)
-        if self.alive(rec.get("pid"), self.binary):
-            raise chain.StopRun(f"Enzo from {rec['attempt']} (pid {rec['pid']}) is still running")
-        now = self.clock()
-        started = float(rec["started"])
-        last = max(started, self.file_time(rec["attempt"], started))
-        out = {"attempt": rec["attempt"], "state_found": rec.get("state"),
-               "ran_s": max(0.0, last - started), "down_s": max(0.0, now - last),
-               "charge_s": max(0.0, now - started)}
-        rec.update(state="interrupted", reconciled=now, **{k: out[k] for k in ("ran_s", "down_s")})
-        _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
-        os.remove(p)
-        return out
+        if rec.get("state") != "interrupted":
+            pid = rec.get("pid")
+            owners = self.marked(os.path.realpath(rec["attempt"]))
+            if self.alive(pid, self.binary) or self.group_alive(pid) or owners:
+                raise chain.StopRun(f"Enzo from {rec['attempt']} (pid {pid}, marked {owners}) "
+                                    "is still running")
+            if pid is None and owners is None:
+                raise chain.StopRun(f"{rec['attempt']} was starting with no pid recorded and the "
+                                    "processes cannot all be listed: whether Enzo runs is unknown")
+            now = self.clock()
+            started = float(rec["started"])
+            last = max(started, self.file_time(rec["attempt"], started))
+            rec.update(state_found=rec.get("state"), state="interrupted", reconciled=now,
+                       ran_s=max(0.0, last - started), down_s=max(0.0, now - last),
+                       charge_s=max(0.0, now - started))
+            _atomic_json(p, rec)
+        return {k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")}
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
@@ -259,8 +328,11 @@ class Segment1Enzo:
         d = self._fresh_attempt()
         text, b = self._stop_values(interval)
         started = self.clock()
+        end = started + interval
+        if self.deadline is not None and self.deadline() is not None:
+            end = min(end, self.deadline())
         self._inflight(attempt=d, state="starting", started=started,
-                       deadline=started + interval, pid=None, resume=resume, interval_s=interval)
+                       deadline=end, pid=None, resume=resume, interval_s=interval)
         links = []
         before = None
         if resume is None:
@@ -297,8 +369,11 @@ class Segment1Enzo:
             links.append(param)
             argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
         self._inflight(argv=argv)
+        left = end - self.clock()                      # setup (links, hashes) came out of it
+        if left <= 0:
+            raise RuntimeError(f"the attempt's deadline passed during setup in {d}")
         try:
-            rc = self.execute(argv, d, timeout=interval,
+            rc = self.execute(argv, d, timeout=min(interval, left),
                               on_start=lambda pid: self._inflight(pid=pid, state="running"))
             self._inflight(state="exited", rc=rc, ended=self.clock())
         finally:
@@ -359,10 +434,12 @@ class Segment1Enzo:
 
 def execute_enzo(argv, cwd, timeout=None, on_start=None):
     """Runs Enzo in its own process group, appending to enzo.log; past `timeout` seconds the
-    group is terminated (killed 60 s later if needed) and TIMEOUT_RC is returned."""
+    group is terminated (killed 60 s later if needed) and TIMEOUT_RC is returned. Every process
+    it starts carries the attempt's marker (the real path of `cwd`) in its environment."""
+    env = dict(os.environ, **{ATTEMPT_ENV: os.path.realpath(cwd)})
     with open(os.path.join(cwd, "enzo.log"), "a") as log:
         p = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False,
-                             start_new_session=True)
+                             start_new_session=True, env=env)
         if on_start is not None:
             on_start(p.pid)
         try:

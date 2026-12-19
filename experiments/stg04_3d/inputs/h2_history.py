@@ -30,13 +30,29 @@ the 2013 review's updates to these rates, and non-thermal photons from recombina
 Padmanabhan 2006), which suppress H- further.
 
 Method: x_e and T_gas come from a tabulated recombination history (CAMB's x_e and T_b, read by
-`camb_history`), not evolved; H+ is taken as x_e, valid once helium has recombined, so the
-integration starts at z = 1500 with x_H2 = 0. H- and H2+ are in steady state by default; `full`
-integrates them too. The step is backward Euler in ln(1 + z), the species solved in turn
-(Gauss-Seidel) and each step's linear equations solved exactly, so stiff photo-rates are stable.
-The number of steps is doubled until x_H2 at the last redshift changes by under 0.1%."""
+`camb_history` from z = 1500 to 10), not evolved; the history is never extrapolated (a redshift
+outside the table raises). H+ is taken as x_e. That counts any He+ left as H+: helium's second
+recombination is essentially complete by z = 1500, and what H2 forms there is destroyed again
+long before z = 200 (the CMB keeps H- and H2+ photodetached and dissociated above z ~ 400), so
+the start does not reach the answer; this is tested by starting at 1500 and at 1200 and
+requiring x_H2(z = 200) to agree to 0.1%. Where x_e exceeds the hydrogen not in molecules (only
+near z = 1500, where CAMB's x_e can pass 1 with helium's electrons), H+ is capped at that
+hydrogen and the excess counted as helium's electrons: x_e stays the electron fraction in every
+rate, and neutral H is never negative. The integration starts at z = 1500 with x_H2 = 0.
+
+H- and H2+ are in steady state by default; `full` integrates them too. Each step is backward
+Euler in ln(1 + z) for the coupled system: H-, H2+, H2 and neutral H (from conservation) are
+solved together by iterating the step's equations, each sweep with every species' newest value,
+until no species changes by more than 1e-12 of itself (Dots ebd2125 item 6); the step's
+residuals are then checked, and every species, neutral H included, must be finite and
+nonnegative. The number of steps is doubled until x_H2 changes by under 0.1% at the check
+redshifts.
+
+Status: a result is exploratory until both validations (Galli & Palla 2013 at WMAP7, with its
+z = 200 range and z = 10 value; Coppola et al. 2011 at its own cosmology) have passed on it;
+`recompute` labels it so, and nothing exploratory is a value for --x-h2."""
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 
@@ -150,16 +166,24 @@ class History:
                 raise ValueError("x_e and T_gas must be positive and finite at every z")
 
     def at(self, z):
-        lz = np.log1p(np.asarray(self.z, float))[::-1]
+        zz = np.asarray(self.z, float)
+        if not (zz[-1] * (1 - 1e-9) <= z <= zz[0] * (1 + 1e-9)):
+            raise ValueError(f"z = {z} is outside the history's {zz[-1]} to {zz[0]}")
+        lz = np.log1p(zz)[::-1]
         q = np.log1p(z)
         xe = np.exp(np.interp(q, lz, np.log(np.asarray(self.x_e, float))[::-1]))
         tg = np.exp(np.interp(q, lz, np.log(np.asarray(self.T_gas, float))[::-1]))
         return float(xe), float(tg)
 
 
-def camb_history(camb, background=Background(), z_hi=1500.0, z_lo=10.0, n=3000):
-    """x_e and T_b from CAMB (the M07 CAMB 2.0.5 build), on a grid even in ln(1 + z). Runs CAMB,
-    so it is called only where Peter has approved CAMB runs."""
+def camb_history(camb, background=Background(), z_hi=1500.0, z_lo=10.0, n=1000):
+    """x_e and T_b from CAMB (the M07 CAMB 2.0.5 build), on a grid even in ln(1 + z) with
+    Delta ln(1 + z) = ln(1501 / 11) / 999 = 0.0049. Runs CAMB, so it is called only where Peter
+    has approved CAMB runs."""
+    return _camb_history(camb, background, z_hi, z_lo, n)
+
+
+def _camb_history(camb, background, z_hi, z_lo, n):
     version = getattr(camb, "__version__", None)
     if version != "2.0.5":
         raise ValueError(f"CAMB 2.0.5 required, found {version}")
@@ -190,53 +214,119 @@ def _steady(n, xe, xh, xh2, Tg, Tr, variant, cmb_photo=True):
     return float(hm), float(h2p)
 
 
+ITER_RTOL = 1e-12
+ITER_MAX = 200
+RESIDUAL_TOL = 1e-8
+
+
+def _rates(n, xe, xp, xh, x2, hm, Tg, Tr, variant, cmb_photo):
+    """Production and loss terms (per H nucleus per second) of H- and H2+; xe electrons, xp H+."""
+    p4, p9 = _photo(Tr, variant, cmb_photo)
+    hm_prod = k3(Tg) * n * xh * xe
+    hm_loss = p4 + n * (k5(Tg) * xh + (k6(Tg) + k7(Tg)) * xp)
+    h2p_prod = n * (k8(Tg) * xh * xp + k6(Tg) * hm * xp + k15(Tg) * x2 * xp)
+    h2p_loss = p9 + n * (K10 * xh + k11(Tg) * xe)
+    return float(hm_prod), float(hm_loss), float(h2p_prod), float(h2p_loss)
+
+
+def split(xe, x2, hm, h2p):
+    """(H+, neutral H) per H nucleus: H+ is x_e capped at the hydrogen not in H2, H- or H2+."""
+    free = 1.0 - 2 * x2 - hm - 2 * h2p
+    xp = min(xe, free)
+    return xp, free - xp
+
+
+def _step(prev, dt, n, xe, Tg, Tr, variant, cmb_photo, full):
+    """One backward-Euler step of the coupled system, iterated to convergence. Returns
+    (x2, hm, h2p, iterations, largest scaled residual)."""
+    x2_0, hm_0, h2p_0 = prev
+    x2, hm, h2p = prev
+    for it in range(1, ITER_MAX + 1):
+        xp, xh = split(xe, x2, hm, h2p)
+        if not (xh >= 0 and math.isfinite(xh)):
+            raise ValueError(f"neutral H {xh} at n = {n}")
+        hmP, hmL, _, _ = _rates(n, xe, xp, xh, x2, hm, Tg, Tr, variant, cmb_photo)
+        hm_new = (hm_0 + dt * hmP) / (1 + dt * hmL) if full else hmP / hmL
+        _, _, pP, pL = _rates(n, xe, xp, xh, x2, hm_new, Tg, Tr, variant, cmb_photo)
+        h2p_new = (h2p_0 + dt * pP) / (1 + dt * pL) if full else pP / pL
+        prod = n * (k5(Tg) * hm_new * xh + K10 * h2p_new * xh)
+        loss = n * k15(Tg) * xp
+        x2_new = float((x2_0 + dt * prod) / (1 + dt * loss))
+        new = (x2_new, float(hm_new), float(h2p_new))
+        change = max(abs(a - b) / max(abs(a), 1e-300) for a, b in zip(new, (x2, hm, h2p)))
+        x2, hm, h2p = new
+        if change <= ITER_RTOL:
+            break
+    else:
+        raise RuntimeError(f"the coupled step did not converge in {ITER_MAX} sweeps")
+    xp, xh = split(xe, x2, hm, h2p)
+    for name, v in (("H2", x2), ("H-", hm), ("H2+", h2p), ("H", xh), ("H+", xp)):
+        if not (math.isfinite(v) and v >= 0):
+            raise ValueError(f"{name} fraction {v} is negative or not finite")
+    # the step's own equations, evaluated at the solution, each scaled by its largest term
+    hmP, hmL, pP, pL = _rates(n, xe, xp, xh, x2, hm, Tg, Tr, variant, cmb_photo)
+    prod = n * (k5(Tg) * hm * xh + K10 * h2p * xh)
+    loss = n * k15(Tg) * xp
+    res = [abs((x2 - x2_0) - dt * (prod - loss * x2)) / max(x2, x2_0, dt * prod, 1e-300)]
+    if full:
+        res.append(abs((hm - hm_0) - dt * (hmP - hmL * hm)) / max(hm, hm_0, dt * hmP, 1e-300))
+        res.append(abs((h2p - h2p_0) - dt * (pP - pL * h2p)) / max(h2p, h2p_0, dt * pP, 1e-300))
+    else:
+        res.append(abs(hmP - hmL * hm) / max(hmP, 1e-300))
+        res.append(abs(pP - pL * h2p) / max(pP, 1e-300))
+    return x2, hm, h2p, it, max(res)
+
+
 def integrate(history, background=Background(), z_start=None, z_end=None, steps=2000,
               variant="LTE", full=False, x_h2_start=0.0, cmb_photo=True):
     """x_H2(z) per H nucleus from z_start down to z_end. Returns {"z", "x_h2", "x_hm",
-    "x_h2p", "hydrogen"} arrays; "hydrogen" is the sum of hydrogen nuclei per nucleus, H0 + H+
-    + 2 H2 + H- + 2 H2+, which is 1 by construction and checked."""
+    "x_h2p", "x_h", "hydrogen", "meta"}; "hydrogen" is the sum of hydrogen nuclei per nucleus,
+    H0 + H+ + 2 H2 + H- + 2 H2+, checked to be 1, and "meta" what the run was: its background,
+    variant, photo-rates, coverage, steps, sweeps and largest residual."""
     z_start = float(history.z[0] if z_start is None else z_start)
     z_end = float(history.z[-1] if z_end is None else z_end)
     q = np.linspace(math.log1p(z_start), math.log1p(z_end), steps + 1)
     zs = np.expm1(q)
-    x2, hm, h2p = float(x_h2_start), 0.0, 0.0
-    out = {k: np.empty(steps + 1) for k in ("x_h2", "x_hm", "x_h2p", "hydrogen")}
+    zs[0], zs[-1] = z_start, z_end
+    out = {k: np.empty(steps + 1) for k in ("x_h2", "x_hm", "x_h2p", "x_h", "hydrogen")}
     xe0, tg0 = history.at(zs[0])
     n0 = float(background.n_H(zs[0]))
-    hm, h2p = _steady(n0, xe0, 1.0 - xe0, x2, tg0, background.T_cmb * (1 + zs[0]), variant,
-                      cmb_photo)
+    x2 = float(x_h2_start)
+    hm, h2p = 0.0, 0.0
+    for _ in range(ITER_MAX):                      # the start's H- and H2+ in steady state
+        xp, xh = split(xe0, x2, hm, h2p)
+        hmP, hmL, _, _ = _rates(n0, xe0, xp, xh, x2, hm, tg0, background.T_cmb * (1 + zs[0]),
+                                variant, cmb_photo)
+        _, _, pP, pL = _rates(n0, xe0, xp, xh, x2, hmP / hmL, tg0,
+                              background.T_cmb * (1 + zs[0]), variant, cmb_photo)
+        new = (hmP / hmL, pP / pL)
+        if new == (hm, h2p):
+            break
+        hm, h2p = new
+    sweeps, worst = 0, 0.0
 
     def record(i, xe):
-        out["x_h2"][i], out["x_hm"][i], out["x_h2p"][i] = x2, hm, h2p
-        xh = 1.0 - xe - 2 * x2 - hm - 2 * h2p
-        out["hydrogen"][i] = xh + xe + 2 * x2 + hm + 2 * h2p
+        xp, xh = split(xe, x2, hm, h2p)
+        out["x_h2"][i], out["x_hm"][i], out["x_h2p"][i], out["x_h"][i] = x2, hm, h2p, xh
+        out["hydrogen"][i] = xh + xp + 2 * x2 + hm + 2 * h2p
     record(0, xe0)
     for i in range(1, steps + 1):
         z = zs[i]
         dt = (q[i - 1] - q[i]) / float(background.hubble_s(z))       # dt = -dln(1+z) / H
         xe, Tg = history.at(z)
-        Tr = background.T_cmb * (1 + z)
-        n = float(background.n_H(z))
-        xh = 1.0 - xe - 2 * x2 - hm - 2 * h2p
-        xp = xe
-        p4, p9 = _photo(Tr, variant, cmb_photo)
-        if full:
-            hm_prev, h2p_prev = out["x_hm"][i - 1], out["x_h2p"][i - 1]
-            for _ in range(3):                                   # Gauss-Seidel, implicit each
-                hm = float((hm_prev + dt * k3(Tg) * n * xh * xe) /
-                           (1 + dt * (p4 + n * (k5(Tg) * xh + (k6(Tg) + k7(Tg)) * xp))))
-                form = n * (k8(Tg) * xh * xp + k6(Tg) * hm * xp + k15(Tg) * x2 * xp)
-                h2p = float((h2p_prev + dt * form) /
-                            (1 + dt * (p9 + n * (K10 * xh + k11(Tg) * xe))))
-        else:
-            hm, h2p = _steady(n, xe, xh, x2, Tg, Tr, variant, cmb_photo)
-        prod = n * (k5(Tg) * hm * xh + K10 * h2p * xh)
-        loss = n * k15(Tg) * xp
-        x2 = float((out["x_h2"][i - 1] + dt * prod) / (1 + dt * loss))
+        x2, hm, h2p, it, res = _step((x2, hm, h2p), dt, float(background.n_H(z)), xe, Tg,
+                                     background.T_cmb * (1 + z), variant, cmb_photo, full)
+        sweeps, worst = max(sweeps, it), max(worst, res)
         record(i, xe)
     out["z"] = zs
     if np.max(np.abs(out["hydrogen"] - 1.0)) > 1e-12:
         raise AssertionError("hydrogen nuclei not conserved")
+    if worst > RESIDUAL_TOL:
+        raise RuntimeError(f"a step's residual {worst:.2e} is over {RESIDUAL_TOL}")
+    out["meta"] = {"background": asdict(background), "variant": variant, "cmb_photo": cmb_photo,
+                   "full": full, "z_start": z_start, "z_end": z_end, "steps": steps,
+                   "x_h2_start": float(x_h2_start), "max_sweeps": sweeps, "max_residual": worst,
+                   "history_z": (float(history.z[0]), float(history.z[-1]))}
     return out
 
 
@@ -263,29 +353,72 @@ def converged(history, background=Background(), steps=1000, rtol=1e-3, max_doubl
 
 
 def x_h2_at(result, z):
-    q = np.log1p(result["z"])[::-1]
+    zz = result["z"]
+    if not (zz[-1] * (1 - 1e-9) <= z <= zz[0] * (1 + 1e-9)):
+        raise ValueError(f"z = {z} is outside the result's {zz[-1]} to {zz[0]}")
+    q = np.log1p(zz)[::-1]
     return float(np.exp(np.interp(math.log1p(z), q, np.log(np.maximum(result["x_h2"], 1e-300))[::-1])))
 
 
+def _same_background(meta_bg, cosmology):
+    want = asdict(Background.from_paper(**cosmology))
+    return all(abs(meta_bg[k] - want[k]) <= 1e-9 * max(1.0, abs(want[k]))
+               for k in ("H0", "ombh2", "omch2", "T_cmb"))
+
+
 def validate(result, target):
-    """A run at a source paper's own cosmology against its z = 10 freeze-out value."""
+    """A run at a source paper's own cosmology against its published values. The run must be
+    the LTE variant with the CMB photo-rates, at that cosmology, covering z = 200 to 10 from a
+    start above both. Galli & Palla 2013: x_H2(z = 10) within 10% of 6.3e-7 and x_H2(z = 200)
+    inside the figure reading's range (inputs/x_h2_source.py). Coppola et al. 2011 refuses until
+    its cosmology is transcribed from the paper."""
     t = TARGETS[target]
     if t["cosmology"] is None:
         raise ValueError(f"{target}: its cosmology is to be read from the paper first")
-    got = x_h2_at(result, 10.0)
-    rel = got / t["x_h2_z10"] - 1
-    return {"target": target, "x_h2_z10": got, "expected": t["x_h2_z10"], "rel": rel,
-            "verdict": abs(rel) <= TARGET_RTOL}
+    m = result.get("meta")
+    if m is None:
+        raise ValueError("the result has no record of what it was run for")
+    problems = []
+    if m["variant"] != "LTE" or not m["cmb_photo"]:
+        problems.append(f"variant {m['variant']}, photo-rates {m['cmb_photo']}: validation is "
+                        "for the LTE rate with the CMB photo-rates")
+    if not _same_background(m["background"], t["cosmology"]):
+        problems.append(f"background {m['background']} is not {target}'s cosmology")
+    if not (m["z_start"] > 200.0 and m["z_end"] <= 10.0 * (1 + 1e-9)):
+        problems.append(f"covers z = {m['z_start']} to {m['z_end']}, not above 200 down to 10")
+    out = {"target": target, "problems": problems}
+    if not problems:
+        got = x_h2_at(result, 10.0)
+        rel = got / t["x_h2_z10"] - 1
+        out.update(x_h2_z10=got, expected=t["x_h2_z10"], rel=rel, z10_ok=abs(rel) <= TARGET_RTOL)
+        if target == "galli_palla_2013":
+            from experiments.stg04_3d.inputs import x_h2_source
+            src = x_h2_source.record()
+            z200 = x_h2_at(result, 200.0)
+            out.update(x_h2_z200=z200, z200_range=(src["x_h2_low"], src["x_h2_high"]),
+                       z200_ok=src["x_h2_low"] <= z200 <= src["x_h2_high"])
+    out["verdict"] = bool(not problems and out.get("z10_ok") and out.get("z200_ok", True))
+    return out
 
 
-def recompute(history_for, background=Background()):
+def release(validations):
+    """True only when both validations ran and passed."""
+    got = {v.get("target"): bool(v.get("verdict")) for v in validations or ()}
+    return set(got) >= set(TARGETS) and all(got[k] for k in TARGETS)
+
+
+def recompute(history_for, background=Background(), validations=None):
     """Step 5: x_H2 at z = 200 for the plan's cosmology with the LTE rate, and with the v = 0 rate
-    as a sensitivity comparison (not a bound), each converged. `history_for(background)` supplies the recombination history
-    (camb_history on yixin)."""
+    as a sensitivity comparison (not a bound), each converged. `history_for(background)` supplies
+    the recombination history (camb_history on yixin). Exploratory unless `validations` holds
+    both targets' passing results."""
     h = history_for(background)
     lte, n_lte, c_lte = converged(h, background, variant="LTE")
     v0, n_v0, c_v0 = converged(h, background, variant="v0")
+    ok = release(validations)
     return {"x_h2_z200": x_h2_at(lte, 200.0), "x_h2_z200_v0": x_h2_at(v0, 200.0),
             "steps": {"LTE": n_lte, "v0": n_v0}, "last_change": {"LTE": c_lte, "v0": c_v0},
             "unit": "n_H2 / n_H",
+            "status": "validated" if ok else "exploratory: not a value for --x-h2",
+            "validations": list(validations or ()),
             "network": "Galli & Palla 1998 Table 1, hydrogen minimal model with H6 and H11"}

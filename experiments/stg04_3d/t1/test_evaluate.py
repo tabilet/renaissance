@@ -33,9 +33,11 @@ def dump(grids, tr_ids, tr_pos, tr_flag, time=1.0, cycle=10, redshift=float("nan
     return d
 
 
-def diag(euler=0.0, flux=0.0, marked=0.0):
+def diag(euler=0.0, flux=0.0, marked=0.0, left=None, right=0.0, counted=0.0, excluded=0.0):
     return {"T1ClipEuler": euler, "T1ClipFluxCorrection": flux, "T1ClipFaceStates": 0.0,
-            "T1ColourMarkedMass": marked, "CycleNumber": 0, "Time": 0.0}
+            "T1ColourMarkedMass": marked, "CycleNumber": 0, "Time": 0.0,
+            "T1ClipFluxLeft": flux if left is None else left, "T1ClipFluxRight": right,
+            "T1ClipFluxCounted": counted, "T1ClipFluxExcluded": excluded}
 
 
 class Collect(unittest.TestCase):
@@ -56,7 +58,8 @@ class Collect(unittest.TestCase):
             p = os.path.join(d, "DD0001")
             with open(p + ".t1diag", "w") as f:
                 f.write("CycleNumber = 3\nTime = 0.5\nT1ClipEuler = 1e-20\nT1ClipFluxCorrection = 0\n"
-                        "T1ClipFaceStates = 0\nT1ColourMarkedMass = 2.5\n")
+                        "T1ClipFaceStates = 0\nT1ColourMarkedMass = 2.5\nT1ClipFluxLeft = 0\n"
+                        "T1ClipFluxRight = 0\nT1ClipFluxCounted = 0\nT1ClipFluxExcluded = 0\n")
             r = collect.read_t1diag(p)
             self.assertEqual(r["CycleNumber"], 3)
             with open(p + ".t1diag", "w") as f:
@@ -81,9 +84,9 @@ class Floor(unittest.TestCase):
         C = 1.0 / (4 * math.pi) / (math.pi * (5 / 3) * (2 / 3)) * 16 * 0.0625
         self.assertAlmostEqual(float(p), C * (2 / 3) * 4)
 
-    def ev(self, time, tracers, dx=1 / 32 / 2 ** 8, phi_min=1.0):
-        return {"time": time, "dx": dx, "n_all": 4, "n_active": 4, "mass_active": 1.0,
-                "phi_min": phi_min, "tracers": set(tracers), "rank": "r0"}
+    def ev(self, time, tracers, dx=1 / 32 / 2 ** 8, phi_min=1.0, n_active=4, mass=1.0):
+        return {"time": time, "dx": dx, "n_all": 4, "n_active": n_active, "mass_active": mass,
+                "phi_min": phi_min, "tracers": set(tracers), "rank": 0}
 
     def test_events_are_the_verdict(self):
         dx = 1 / 32 / 2 ** 8
@@ -108,20 +111,44 @@ class Floor(unittest.TestCase):
         self.assertFalse(E.floor_acts([d1], **self.P, events=[self.ev(0.9, [1], dx=0.5)],
                                       finest_dx=dx)["verdict"])            # not the finest level
         self.assertIsNone(E.floor_acts([d1], **self.P)["verdict"])        # no log: unverified
+        # one early exposure with a good dump does not hide a later one with no dump after it
+        late = E.floor_acts([d1, d2], **self.P, events=[self.ev(0.9, [1]), self.ev(2.5, [2])],
+                            finest_dx=dx)
+        self.assertFalse(late["verdict"])
+        self.assertEqual(late["events_without_a_later_dump"], [2.5])
+        # nor past the logs' last common CHECK
+        self.assertFalse(E.floor_acts([d1, d2], **self.P, events=[self.ev(1.5, [2])], finest_dx=dx,
+                                      checked_until=1.0)["verdict"])
+        for bad in (self.ev(0.9, [1], n_active=0), self.ev(0.9, [1], mass=0.0),
+                    self.ev(0.9, [1], phi_min=float("nan"))):
+            self.assertFalse(E.floor_acts([d1, d2], **self.P, events=[bad], finest_dx=dx)["verdict"])
 
     def test_event_log_reader(self):
+        def write(d, r, text):
+            with open(os.path.join(d, f"t1floor_events.{r:04d}.txt"), "w") as f:
+                f.write(text)
+        good0 = ("EVENT 1.5 0.001 4 3 0.25 1 2\nTRACER 1.5 7\nTRACER 1.5 9\nCHECK 2.0 20 1 2\n"
+                 "EVENT 2.5 0.001 1 1 0.1 1 0\nCHECK 3.0 30 1 0\n")
         with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, "t1floor_events.0000.txt"), "w") as f:
-                f.write("EVENT 1.5 0.001 4 3 0.25 1\nTRACER 1.5 7\nTRACER 1.5 9\n")
-            with open(os.path.join(d, "t1floor_events.0001.txt"), "w") as f:
-                f.write("EVENT 1.25 0.001 1 1 0.1 1\n")
-            ev = E.read_floor_events(d)
-            self.assertEqual([e["time"] for e in ev], [1.25, 1.5])
-            self.assertEqual(ev[1]["tracers"], {7, 9})
-            with open(os.path.join(d, "t1floor_events.0001.txt"), "a") as f:
-                f.write("TRACER 9.0 3\n")                       # not its event's time
+            write(d, 0, good0)
+            write(d, 1, "CHECK 2.0 20 0 0\nCHECK 3.0 30 0 0\n")        # an empty rank still checks
+            ev, until = E.read_floor_events(d, 2)
+            self.assertEqual([e["time"] for e in ev], [1.5, 2.5])
+            self.assertEqual(ev[0]["tracers"], {7, 9})
+            self.assertEqual(until, 3.0)
             with self.assertRaises(ValueError):
-                E.read_floor_events(d)
+                E.read_floor_events(d, 3)                              # rank 2 missing
+        cases = {"truncated list": "EVENT 1.5 0.001 4 3 0.25 1 2\nTRACER 1.5 7\nCHECK 2.0 20 1 1\n",
+                 "truncated tail": "CHECK 1.0 10 0 0\nEVENT 1.5 0.001 4 3 0.25 1 2\nTRACER 1.5 7\n",
+                 "count mismatch": "EVENT 1.5 0.001 4 3 0.25 1 0\nCHECK 2.0 20 2 0\n",
+                 "no check": "EVENT 1.5 0.001 4 3 0.25 1 0\n",
+                 "wrong time": "EVENT 1.5 0.001 4 3 0.25 1 1\nTRACER 9.0 3\nCHECK 2.0 20 1 1\n",
+                 "malformed": "EVENT 1.5 0.001\nCHECK 2.0 20 1 0\n"}
+        for what, text in cases.items():
+            with self.subTest(what), tempfile.TemporaryDirectory() as d:
+                write(d, 0, text)
+                with self.assertRaises(ValueError):
+                    E.read_floor_events(d, 1)
 
     def test_no_floor_control(self):
         self.assertTrue(E.no_floor_control([collapse_dump(1.0, 1.0, 0.0, [False, False])])["verdict"])
@@ -154,14 +181,35 @@ class Mixing(unittest.TestCase):
         self.assertGreater(bad["clip_adjusted"]["clip_added"][-1], 0)
 
     def test_two_rank_clamp_counters(self):
-        mk = lambda flux, cycle: kh_dump(0.5, 0.0, time=cycle, cycle=cycle) | {"t1diag": diag(flux=flux)}
-        one = [mk(0.0, 1), mk(2e-9, 2)]
-        self.assertTrue(E.clamp_counters(one, [mk(0.0, 1), mk(2e-9, 2)])["verdict"])
-        self.assertFalse(E.clamp_counters(one, [mk(0.0, 1), mk(3e-9, 2)])["verdict"])
-        self.assertIsNone(E.clamp_counters([mk(0.0, 1), mk(0.0, 2)],
-                                           [mk(0.0, 1), mk(0.0, 2)])["verdict"])   # nothing planted
+        def mk(cycle, left=0.0, right=0.0, euler=0.0, counted=0.0):
+            return kh_dump(0.5, 0.0, time=cycle, cycle=cycle) | {"t1diag": diag(
+                euler=euler, flux=left + right, left=left, right=right, counted=counted)}
+        one = [mk(1), mk(2, 2e-9, 1e-9, counted=5)]
+        self.assertTrue(E.clamp_counters(one, [mk(1), mk(2, 2e-9, 1e-9, counted=5)])["verdict"])
+        self.assertFalse(E.clamp_counters(one, [mk(1), mk(2, 3e-9, 1e-9, counted=5)])["verdict"])
+        self.assertFalse(E.clamp_counters(one, [mk(1), mk(2, 2e-9, 1e-9, counted=6)])["verdict"])
+        # Euler clipping alone, or one reflux site only, is not evidence
+        e_only = [mk(1), mk(2, euler=1e-9)]
+        self.assertIsNone(E.clamp_counters(e_only, e_only)["verdict"])
+        left_only = [mk(1), mk(2, 2e-9, 0.0, counted=3)]
+        self.assertIsNone(E.clamp_counters(left_only, left_only)["verdict"])
         self.assertFalse(E.clamp_counters(one, one[:1])["verdict"])                # samples differ
         self.assertFalse(E.clamp_counters(one, one, ok_2=False)["verdict"])        # a run failed
+
+    def test_matched_samples_rules(self):
+        a, b = kh_dump(0.5, 0.0, time=1, cycle=1), kh_dump(0.5, 0.0, time=2, cycle=2)
+        self.assertIsNotNone(E.matched_samples([a, b], [a, b])[0])
+        dup = kh_dump(0.5, 0.0, time=2, cycle=1)
+        self.assertIsNone(E.matched_samples([a, dup], [a, dup])[0])            # repeated cycle
+        same_t = kh_dump(0.5, 0.0, time=1, cycle=2)
+        self.assertIsNone(E.matched_samples([a, same_t], [a, same_t])[0])      # time stands still
+        b_late = kh_dump(0.5, 0.0, time=2.5, cycle=2)
+        self.assertIsNone(E.matched_samples([a, b], [a, b_late])[0])           # times differ
+        self.assertIsNone(E.matched_samples([a, b], [a, b], end={"end_time": 3.0})[0])  # stopped early
+        self.assertIsNotNone(E.matched_samples([a, b], [a, b], end={"end_time": 2.0})[0])
+        self.assertTrue(E.reaches([a, b], end_cycle=2, end_time=99.0))         # either stop counts
+        with self.assertRaises(ValueError):
+            E.reaches([a, b])
 
     def test_leakage_table_and_sticky(self):
         d = kh_dump(0.5, 0.0, time=2.0)
@@ -210,10 +258,13 @@ class Pulses(unittest.TestCase):
         # tracer 1 was reached during the window; its gas has since diluted (colour 0.1 < 0.5),
         # which the colour selector would have dropped: the event log still tracks it by ID
         after = pulse_dump(c * 0.1, c, [True, False], 0.125, 1.5)
-        ev = [{"time": 1.1, "tracers": {1}}, {"time": 1.3, "tracers": {2}}]   # 1.3: after the window
+        ev = [{"time": 1.1, "tracers": {1}}]
         r = E.pulse_traced([before, after], 1.2, events=ev, t_start=1.0)
         self.assertTrue(r["verdict"], r["why"])
         self.assertEqual(r["tracers"], 1)
+        out = ev + [{"time": 1.3, "tracers": {2}}]                       # the floor acted after the window
+        self.assertFalse(E.pulse_traced([before, after], 1.2, events=out, t_start=1.0)["verdict"])
+        self.assertEqual(E.outside_window(out, 1.0, 1.2), [1.3])
         self.assertFalse(E.pulse_traced([before, pulse_dump(c, c, [False, False], 0.125, 1.5)], 1.2,
                                         events=ev, t_start=1.0)["verdict"])
         self.assertFalse(E.pulse_traced([before, after], 1.2, events=[{"time": 1.1, "tracers": set()}],
@@ -279,6 +330,7 @@ class KnownFlows(unittest.TestCase):
         self.assertFalse(E.periodic_flow(run(shift=lambda t: 0.0))["verdict"])    # stationary
         self.assertFalse(E.periodic_flow(run(shift=lambda t: 0.8 * t))["verdict"])  # too slow
         self.assertFalse(E.periodic_flow(run(ids=lambda k: [1, 2, 3] if k < 6 else [3, 1, 1]))["verdict"])
+        self.assertFalse(E.periodic_flow(run(ids=lambda k: [1, 2, 3] if k != 3 else [1, 2, 2]))["verdict"])
         ds = []
         for z in (200.0, 150.0, 100.0):
             v = 5.0 * (1 + z) / 201
@@ -300,7 +352,8 @@ class KnownFlows(unittest.TestCase):
         f = {"Density": 1.0, "x-velocity": 0.5}
         a = dump([grid(1, 0, (0, 0, 0), 2, 0.5, f)], [1], [[0.1, 0.1, 0.1]], [True])
         b = dump([grid(1, 0, (0, 0, 0), 2, 0.5, f)], [1], [[0.1, 0.1, 0.1]], [True])
-        a0 = dump([grid(1, 0, (0, 0, 0), 2, 0.5, f)], [1], [[0.1, 0.1, 0.1]], [True], cycle=0)
+        a0 = dump([grid(1, 0, (0, 0, 0), 2, 0.5, f)], [1], [[0.1, 0.1, 0.1]], [True], cycle=0,
+                  time=0.5)
         names = ("Density", "x-velocity")
         self.assertTrue(E.compare_fields([a0, a], [a0, b], names, tracers=True)["verdict"])
         # a common first cycle alone (0, 10 against 0) or one sample is not enough

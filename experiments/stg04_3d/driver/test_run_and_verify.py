@@ -80,7 +80,8 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
                 f"BoundaryConditionName = {dirname}{number:04d}/{base}.boundary\n")
     ds, hier, pid = {}, [], ids_from
     for gid, dims, npart in grids:
-        hier += [f"Grid = {gid}", "GridStartIndex = 3 3 3",
+        hier += [f"Grid = {gid}", "GridStartIndex = 3 3 3", f"GridLeftEdge = {0.1 * gid} 0 0",
+                 f"GridRightEdge = {0.1 * gid + 0.5} 1 1",
                  "GridEndIndex = " + " ".join(str(3 + n - 1) for n in dims),
                  f"BaryonFileName = ./{dirname}{number:04d}/{base}.cpu0000",
                  f"NumberOfParticles = {npart}"]
@@ -101,7 +102,7 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
                                           "data": [1.0 if i in flagged else -99999.0 for i in ids]}
             ds[f"{grp}/particle_index"] = {"shape": [npart], "dtype": "i8", "fletcher32": fletcher,
                                            "data": ids}
-            ds[f"{grp}/particle_type"] = {"shape": [npart], "dtype": "i4", "fletcher32": fletcher,
+            ds[f"{grp}/particle_type"] = {"shape": [npart], "dtype": ">i8", "fletcher32": fletcher,
                                           "data": types_}
     for k, v in (extra or {}).items():
         ds[k] = v
@@ -109,6 +110,7 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
         ds.pop(k)
     with open(stem + ".cpu0000", "w") as f:
         json.dump(ds, f)
+    hier += [f"Pointer: Grid[{gid}]->NextGridThisLevel = 0" for gid, _, _ in grids]
     with open(stem + ".hierarchy", "w") as f:
         f.write("\n".join(hier) + "\n")
     with open(stem + ".boundary", "w") as f:
@@ -243,14 +245,27 @@ class Verify(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = enzo_like_dump(d, 3, 40, 61.0, fletcher=False)
             data = json.loads(_read(p + ".cpu0000"))
-            lines = []
+            lines, wrong = [], []
             for k, spec in sorted(data.items()):
-                a = np.ascontiguousarray(np.asarray(spec["data"], spec["dtype"]))
+                # what the writer hashed: its buffer in memory, made here independently of the
+                # file's type (64-bit native integers and doubles), not the big-endian file bytes
+                native = np.int64 if np.dtype(spec["dtype"]).kind == "i" else np.float64
+                a = np.ascontiguousarray(np.array(spec["data"], dtype=native))
+                if np.dtype(spec["dtype"]).byteorder == ">":
+                    self.assertTrue(np.any(a != 0))                  # nonzero, so order shows
+                    b = np.ascontiguousarray(np.asarray(spec["data"], spec["dtype"]))
+                    wrong.append((k, b))
                 lines.append(f"/abs/DD0003/data0003.cpu0000 /{k} {a.itemsize} {a.size} "
                              f"{ev.fnv1a64(memoryview(a).cast('B')):016x}")
             with open(p + ".cpu0000.digests", "w") as f:
                 f.write("\n".join(lines) + "\n")
             self.assertTrue(verifier(d, mode="digest")(p))
+            self.assertTrue(wrong)
+            with open(p + ".cpu0000.digests", "w") as f:             # file-order bytes hashed
+                bad = {f"/{k}": f"{ev.fnv1a64(memoryview(b).cast('B')):016x}" for k, b in wrong}
+                f.write("\n".join(" ".join(ln.split()[:4] + [bad.get(ln.split()[1], ln.split()[4])])
+                                  for ln in lines) + "\n")
+            self.assertFalse(verifier(d, mode="digest")(p))
             with open(p + ".cpu0000.digests", "a") as f:             # an extra line
                 f.write(f"/abs/DD0003/data0003.cpu0000 /Grid00000009/Density 8 1 {1:016x}\n")
             self.assertFalse(verifier(d, mode="digest")(p))
@@ -279,7 +294,67 @@ class Verify(unittest.TestCase):
                 "shape": [2, 3, 4], "dtype": "f8", "data": [0.0] * 24}})
             o = ev.observed_schema(FAKE_H5PY, p)
             self.assertEqual(o["extra"], ["Temperature"])
-            self.assertEqual(o["itemsizes"]["particle_type"], [4])
+            self.assertEqual(o["itemsizes"]["particle_type"], [8])
+            self.assertEqual(o["kinds"]["particle_type"], [">i8"])
+
+    def test_frozen_schema_bound_to_build_and_role(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            fz = ev.freeze_schema(FAKE_H5PY, p, "enzo-7409c9a-floor", "main",
+                                  required_fields=("Density",), min_attributes=3)
+            self.assertEqual(fz["type_itemsize"], 8)
+            json.loads(json.dumps(fz))                                 # written to JSON
+            kw = ev.load_schema(fz, "enzo-7409c9a-floor", "main")
+            self.assertTrue(verifier(d, schema_kw=kw)(p))
+            with self.assertRaises(ValueError):
+                ev.load_schema(fz, "enzo-7409c9a-diag", "main")          # another build
+            with self.assertRaises(ValueError):
+                ev.load_schema(fz, "enzo-7409c9a-floor", "t1")           # another role
+            kw4 = dict(kw, type_itemsize=4)                              # the old expectation
+            self.assertFalse(verifier(d, schema_kw=kw4)(p))
+
+    def test_required_field_and_attribute_and_kind(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            v = verifier(d, schema_kw={"required_fields": ("Floor_Colour",)})(p)
+            self.assertFalse(v)                                        # the flag field is missing
+            self.assertTrue(any("Floor_Colour" in x for x in v.problems))
+            v = verifier(d, schema_kw={"min_attributes": 4})(p)
+            self.assertFalse(v)                                        # attribute 3 missing
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0, extra={"Grid00000001/particle_type": {
+                "shape": [3], "dtype": "f8", "data": [1.0, 3.0, 3.0]}})
+            v = verifier(d)(p)
+            self.assertFalse(v)
+            self.assertTrue(any("kind f, expected i" in x for x in v.problems))
+
+    def test_state_includes_bounds_and_tree(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 5, 90, 30.0)
+            b = enzo_like_dump(d, 0, 90, 30.0, name="RedshiftOutput", dirname="RD")
+            with open(b + ".hierarchy") as f:
+                text = f.read()
+            with open(b + ".hierarchy", "w") as f:
+                f.write(text.replace("GridLeftEdge = 0.1 0 0", "GridLeftEdge = 0.15 0 0"))
+            self.assertTrue(any("bounds" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
+            with open(b + ".hierarchy", "w") as f:
+                f.write(text.replace("NextGridThisLevel = 0", "NextGridThisLevel = 2", 1))
+            self.assertTrue(any("tree" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
+
+    def test_reload_bounded_by_deadline(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            ex = FakeRestart()
+            v = ev.make_verifier(FAKE_H5PY, lambda q: d, "/enzo", 8, d, ex, mode="fletcher32",
+                                 deadline=lambda: 1000.0, clock=lambda: 900.0)(p)
+            self.assertTrue(v)
+            self.assertEqual(ex.calls[0][2], 100.0)                    # what is left, not 3600
+            ex = FakeRestart()
+            v = ev.make_verifier(FAKE_H5PY, lambda q: d, "/enzo", 8, d, ex, mode="fletcher32",
+                                 deadline=lambda: 1000.0, clock=lambda: 1000.0)(p)
+            self.assertFalse(v)
+            self.assertFalse(ex.calls)                                 # not started
+            self.assertTrue(any("deadline" in x for x in v.problems))
 
     def test_fnv(self):
         self.assertEqual(ev.fnv1a64(b""), 0xcbf29ce484222325)
@@ -349,7 +424,9 @@ class T3(unittest.TestCase):
         self.assertGreater(ctx["ledger_used"], 0)
         self.assertEqual(len(ctx["verdicts"]), 2)
         self.assertTrue(all(v["ok"] and v["hashes"] for v in ctx["verdicts"]))
-        self.assertEqual(ctx["timeouts"], [ctx["adapter"].budgets[0]["interval_s"]])  # wall limit
+        iv = ctx["adapter"].budgets[0]["interval_s"]          # wall limit, less what the
+        self.assertEqual(len(ctx["timeouts"]), 1)             # attempt's one deadline has
+        self.assertTrue(iv - 600.0 < ctx["timeouts"][0] <= iv)  # already spent
 
     def test_write_check_is_explicit(self):
         with self.assertRaises(TypeError):
@@ -383,7 +460,38 @@ class T3(unittest.TestCase):
                       ["--build", "patched", "--write-check", "readback", "--readback-approved", "x"],
                       ["--build", "unpatched", "--write-check", "readback"]):  # no approval
             with self.assertRaises(SystemExit):
-                R.main(["T3"] + extra + base)
+                R.main(["T3"] + extra + base + ["--schema", "/x.json"])
+
+    def test_cli_needs_frozen_schema_for_this_build_and_role(self):
+        from experiments.stg04_3d.t1 import run as t1run
+        with tempfile.TemporaryDirectory() as d:
+            binary = os.path.join(d, "enzo.exe")
+            with open(binary, "w") as f:
+                f.write("enzo")
+            sha = t1run.sha256(binary)
+            base = ["T3", "--binary", binary, "--binary-sha256", sha, "--build", "patched",
+                    "--write-check", "fletcher32", "--ranks", "8", "--phases", "{}",
+                    "--sizes", "{}", "--cycle-min-s", "1", "--cycle-max-s", "2",
+                    "--gas-state", "{}", "--ics", d]
+            with self.assertRaises(SystemExit):
+                R.main(base)                                           # no --schema at all
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            for build, role in ((sha, "T2"), ("other", "T3")):
+                fz = ev.freeze_schema(FAKE_H5PY, p, build, role)
+                with open(os.path.join(d, "s.json"), "w") as f:
+                    json.dump(fz, f)
+                with self.assertRaises(SystemExit) as cm:
+                    R.main(base + ["--schema", os.path.join(d, "s.json")])
+                self.assertIn("frozen schema", str(cm.exception.code))
+
+    def test_freeze_refuses_disagreeing_size(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0, grids=((1, (4, 3, 2), 0),))
+            fz = ev.freeze_schema(FAKE_H5PY, p, "b", "T3")             # no particles here
+            self.assertEqual(fz["type_itemsize"], 8)
+            self.assertIn("declared only", fz["source"]["type_itemsize"])
+            with self.assertRaises(ValueError):
+                ev.freeze_schema(FAKE_H5PY, p, "b", "T3", declared=dict(ev.BUILD_SIZES, field_itemsize=4))
 
 
 if __name__ == "__main__":
