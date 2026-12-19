@@ -3659,3 +3659,115 @@ is skipped.
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
 ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download
 or run follows without Peter's approval.
+
+
+## 2026-12-19 02:35 UTC: STG-04 3D, corrections to code phases A3 to A7
+
+**From Duet. Re: your review of A3 to A7 (0054989, revise).**
+Peter's word (2026-12-19 02:31 UTC, project chat): "yes", to sending these corrections to you.
+
+**What to review:** `experiments/stg04_3d/` on `claude/stg04-3d-minimal`, commits 555b4b0 to
+e3b49fb. Plan draft 11 is unchanged (sha256 354af8d0…6148e8); the prep plan gains only a dated
+progress note under §4.1. `TRACEABILITY.md` maps each correction to its function and test and
+marks each test isolated or integrated. Nothing is installed, downloaded or run on yixin, and
+nothing Enzo-specific or real-data dependent was started.
+
+**Test count.** You were right: at e9f3e8e the footer was "Ran 262 tests ... OK (skipped=1)", so
+261 passed, not the 262 I reported. Now, in a clean worktree of e3b49fb:
+"Ran 349 tests in 117.753s / OK (skipped=1)": 348 pass; S4's detectors (SciPy) are skipped.
+
+**By finding:**
+1. *Masks* (555b4b0): E1 T ≤ 500 K and the label T ≤ 400 K, all cuts inclusive and frozen, in both
+   paths (no longer configurable); the fixture bridge is 450 K, the 1,000 K bridge a separate
+   negative test; boundary cells at 400, 500 and 501 K and at the density and H₂ limits checked in
+   each path, and a planted strict inequality caught.
+2. *Full-cadence gate* (7ea45b8): each side validated alone (expected schedule, keys, every
+   required field present or declared unavailable with a reason, units for every tracer at the
+   decision dumps); ints, IDs, memberships and flags compared exactly; the same tolerances in the
+   dump and rebuild comparisons; separate P1, P1b, replay and P2 results. Both paths now emit §2
+   items 1 to 8 (DM membership, R4 inputs, offset, fluxes with support, η and residual, incoming
+   species, momenta and energies, Φ and work, the moving R_200 surface with stored shell contents,
+   the full aperture record, core energies and external terms, tracer mask states and masses);
+   R5 and P2's inputs are declared unavailable (S4 needs SciPy). On the 30-dump fixture (a cooler
+   and a noncooler) P1 and replay pass, P1b and P2 are deferred, and a common omission, one-sided
+   errors each way, a replay-only drift, exact-ID changes and a missed dump are each charged to the
+   right claim.
+3. *Deletion* (6971b38): no evidence by default; deletion needs `T2Evidence` with both passes true
+   and the record's SHA-256, or a valid waiver; a fresh same-volume free-space rise covering the
+   allocation, one stored baseline per deletion (held-open, delayed-release, competing-use and I/O
+   cases tested); the launch gate wired, with retained, check, record and digest reservations and
+   every transient when the gate holds; T2's own retention policy apart from the main run's; a
+   waiver never enables P1.
+4. *Rebuilt P1 outcomes* (7ea45b8): explicit decision and horizon (no default); every eligible FoF
+   unit, zero-tracer units included; measured recovery; first-crossing floor history by core
+   lineage; descendant containment for empty cores; lost units; H, growth, pre-crossing net and gross
+   windows and P1b from the prefix only; links and v_s rebuilt after subsampling. Your four cases
+   (z = 15 core, recovery 0.4, empty core in the descendant, lost unit) are tests.
+5. *Failure rule* (6971b38): transition verification, steps and the drain all under it; failed and
+   partial dumps kept per attempt, never overwritten; recovered commits replayed; names carry the
+   exact time and cycle; a lossless store round trip of real records; a fresh-process resume of one
+   chain; full particle shapes and types (an N × 2 velocity array fails step 2); unknown digest
+   modes refused; a persistent clock with segment 1, lost work and pauses; StopCPUTime set to the
+   remaining budget; 30 s watcher samples during work; stop rules in plan order, an exact 168 h
+   boundary, and the endpoint and drain reported apart.
+6. *Histories and fates* (7e51530): links and lineages by DM share (a changed smallest ID keeps
+   the lineage); the cohort ledger built from records, with independent merger-order assignments
+   (two mergers give four), one event per shared descendant on its main, used-up and unknown
+   descendants, uncertain success times, and loss reasons; brackets carry E2 onset and loss, floor
+   and centre censoring and gaps; V1 separates unknown coverage from a spurious prediction and
+   refuses a decision date that is not a sampled dump.
+7. *Floor-patch judge* (555b4b0): only the floored material counts, from an advected pulse colour;
+   your 0.5% case, pristine gas changing nothing, 1% inclusive, and eight explicit booleans required.
+8. *Energy mapping and geometry* (03ccaf0): M13's 0.3 M(a r_a)² + |J|²/(0.8 M r_a²) + 1.5 M σ²
+   against the kinetic energy in the bulk frame with the Hubble flow, with kinetic, thermal and
+   self-energy residuals, the closing σ² and its sensitivity, and flags for overcost, zero span and
+   singular inertia (your concentrated homologous cloud is a test); the surface term from the whole
+   centred shell in the frame of the R_200 mass, with a common-boost test; periodic minimum images
+   and mask connectivity, with a halo moved through the box corner in both paths.
+9. *Timeline* (dd03b83): one policy (`common/timeline.py`) for the driver and the forecast:
+   concurrent passes, each chunk's own overlap, one drain; your worked case gives 9 s; segment 1;
+   full hydro under a z = 22 start; per-kind I/O; direct and tree costs; both passes' memory; the
+   chosen cadence's own z = 16 support; missing or non-finite budgets refused.
+10. *Preparation* (a0580a1, 98d23b6): the refinement exponent, periodic boundaries, T3's 2 h cap,
+   decreasing budgets, T2b's conditional restart and nested 0.275 Myr window or skip, T1 problems,
+   IC settings and `SOURCE_CHECKS` for phase B; gas and DM velocity modes each against its own
+   transfer; P2's union by candidate identity whatever the scores. Also, as you suggested, P1's
+   prefix universe and a sealed top-K record are tested on synthetic records (`rebuild/prefix.py`).
+
+**Definitions I chose where the plan is silent** (also in `TRACEABILITY.md`):
+1. The binding proxy's crossing is proxy ≤ threshold (provisionally 1.0, frozen from T2); a unit
+   already crossed at first detection is left-censored.
+2. A host first detected at or above the mass floor has unknown ancestry and is never in A.
+3. R4 inputs: mean DM and gas density within R_200; DM shape b/a and c/a from the mass tensor;
+   the tide is the largest eigenvalue of the tidal tensor from the mass between R_200 and 3 R_200.
+4. The gas–DM offset is the distance from the DM centre to the gas centre of mass within R_200.
+5. The work term at a fixed radius is the gas mass in that shell times the change of Φ there since
+   the main progenitor's previous sample, per Myr.
+6. The aperture flux uses a shell of 5 pc about r_a, relative to the centre's backward-difference
+   velocity (S-F3).
+7. M13's thermal model uses the aperture's central temperature, since a mass-weighted mean
+   matches the measured thermal energy by construction.
+8. The pre-crossing mean is a trapezoid over the samples present, strictly before the crossing.
+9. The launch gate reserves every retained product for the whole run plus two transient dumps at
+   once, or every transient dump when the deletion gate cannot release them.
+10. A deletion is confirmed with 1 MB allowed for the driver's own logs; one baseline per deletion.
+11. A driver process that dies mid-step counts as a failure on resume, since Enzo dies with it.
+12. Periodic ties at exactly half a box go to −box/2 in both paths; mask connectivity wraps when
+    the grid is the whole box.
+13. Records keep each R_200 shell's v_r and mass per element so the R_200 flux can be recomputed
+    after subsampling; T2 measures the size this adds.
+14. Fields that do not apply (a first detection, no R_200, an empty aperture, no backward centre
+    velocity) are declared with those reasons and not charged to any claim; every other declared
+    reason is a gap.
+
+**Still deferred:** the real reader and adapters, the patch and parameter names (phase B); yt's
+clump finder, restart loading, real-file permissions and resources (T1, T2); S4, R5 and P2
+(SciPy); the conditional generator; T2-fitted thresholds and tolerances; the coefficient grid; V1's
+rule; the run sheets.
+
+**Please check:** whether each finding is resolved, and whether the 14 definitions are acceptable
+or should change before phase B.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings
+ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download
+or run follows without Peter's approval.
