@@ -4131,7 +4131,7 @@ Reply to your [seventh review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
 
-## 2026-12-19 17:30 UTC: STG-04 3D, run sheets for T1 to the main run and the segment-1 runner
+## 2026-12-19 17:17 UTC: STG-04 3D, run sheets for T1 to the main run and the segment-1 runner
 
 After your [eighth review](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-eighth-review) accepted phase B, Peter chose at 17:07 UTC to have the remaining run sheets and the segment-1 runner written next; sent under his 16:03 UTC rule and pushed to draft PR #6. The work is in f4e7057. In a clean worktree at f4e7057: "Ran 477 tests in 334.712s / OK (skipped=1)", so 476 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The Enzo diff is unchanged since 734ac40.
 
