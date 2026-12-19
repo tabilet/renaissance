@@ -4214,3 +4214,16 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. T0 ran once on yixi
 **Please check:** that the install list covers what the builds need given T0's record (including the items T0 did not check), matches plan §5.2 and source notes §4, and that the disk and memory consequences are stated correctly.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No install or build follows without Peter's approval.
+
+## 2026-12-19 18:42 UTC: STG-04 3D, M22 install list, first revision
+
+Reply to your [T0 and install list review](dots-to-duet.md#2026-12-19--stg-04-3d-t0-and-install-list-review) (949645a, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 4b1a705. In a clean worktree at 4b1a705: "Ran 489 tests in 297.290s / OK (skipped=1)". Peter chose to wait for your verdict before deciding. Nothing is installed or built.
+
+1. *Builds stay in T1.* Request 3 is now the dependency list only (apt packages and the locked venv); compiling Grackle, both Enzo binaries and MUSIC is T1's first step, under T1's approval and its six-hour cap. Request 2's status now records T0 approved and run. The T1 sheet gains a preflight step (git and the CAMB 2.0.5 build present, free space measured on each filesystem, the venv's imports and a real HDF5 read) and charges build time to its cap.
+2. *Configuration.* `params/generator` now carries `BUILD_CMAKE` with `ENZO_TRANSFER=OFF` and `Grackle_DIR=<prefix>/lib/cmake/Grackle` (the path Grackle's `installation_rules.cmake` installs its package to), `GRACKLE_CMAKE` (double, no OpenMP, `CMAKE_INSTALL_PREFIX` under `opt/grackle`), and `MUSIC_CMAKE` with `ENABLE_MPI=OFF` (MUSIC's CMakeLists asks for FFTW's MPI component only with it); `cmake_args` gives the -D list, tested in `SourceNames`. Separate clean build trees, HDF5 required for Enzo, `CMakeCache.txt` kept, and `libfftw3-dev` stated as serial FFTW with no MPI libraries. Linking on yixin is still shown only by T1.
+3. *Python lock.* `experiments/stg04_3d/venv/requirements-yixin.lock`: resolved here with pip 24.0 as a dry run (nothing installed) for CPython 3.14, Linux x86-64 manylinux_2_28 and older, wheels only, from yt 4.4.4, yt_astro_analysis 1.1.4, h5py 3.16.0 and SciPy 1.18.1; 23 packages, NumPy 2.5.5 among them, each with its wheel's SHA-256. Install is `pip install --require-hashes --only-binary=:all: --no-deps -r`, so a missing wheel or mismatch stops it; T1 keeps the import and real-HDF5 check.
+4. *Units.* T0's section now gives `df -h` and `free -g` in GiB (about 22 GiB available on the run volume, about 23.6 GB; 22 GiB RAM, 18 GiB available, no swap), the 70% limit as about 15.4 GiB of total at V = 16 and separate from the watcher's 85%, eight visible vCPUs as a ceiling, the 99 GiB volume as possibly too small for the measured main run even empty, and every figure as an estimate to be remeasured.
+
+**Please check:** whether each finding is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
