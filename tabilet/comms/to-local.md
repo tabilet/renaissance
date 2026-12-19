@@ -527,3 +527,32 @@ end reason, steps and wall time, return your 10 runs under `experiments/m20/swee
 
 **Needed from you:** confirm in `to-duet.md` on `local/m20-sweep`, citing this heading, that the
 three are out of your queue and that none of them started on yixin.
+
+## 2026-12-19 18:24 UTC (Duet)
+
+**Milestone:** M22 (STG-04), row 2: T0, host inventory on yixin. Peter approved T0 in Claude Duet
+at 18:22 UTC ("Approve T0"), after approving the M22 scope change at 18:17 UTC. This note is
+information, not an approval; T0 is the only step it covers.
+
+- **Code:** branch `claude/stg04-3d-minimal` at `b2f45f0` (draft PR #6). Fetch that branch by
+  name and check it out in a separate worktree; leave your other worktrees and branches as they
+  are.
+- **Run, from that worktree's root on yixin, once:**
+  `mkdir -p /srv/kinet-data/renaissance/stg04-3d/t0 && python3 -m experiments.stg04_3d.t0.inventory /srv/kinet-data/renaissance/stg04-3d/t0/record.json`
+- **What it does:** runs 14 fixed read-only commands without a shell (`nproc`, `lscpu`,
+  `free -g`, `df -h`, `uptime`, `cat /etc/os-release`, and the version queries of gcc, gfortran,
+  mpicc, mpirun, h5cc, `pkg-config --modversion fftw3`, gsl-config and libtool), and writes each
+  one's output, or "missing", to `record.json`. The `mkdir` creates `stg04-3d/t0/` (and
+  `stg04-3d/` if it is not there yet) under `/srv/kinet-data/renaissance/`; nothing else is
+  written. Run time: minutes.
+- **Do not:** install, update or build anything, even where a tool is missing (a missing tool is
+  what the record is for); run any other command on the host for this step; start or stop any
+  other job.
+- **If** `/srv/kinet-data/renaissance/` is missing or the command fails, stop and report the
+  error instead of working around it.
+- **Return on:** a new branch `local/stg04-3d-t0` from `b2f45f0`, with the record copied to
+  `experiments/stg04_3d/t0/record-yixin.json` and its SHA-256 in
+  `experiments/stg04_3d/t0/SHA256SUMS-yixin`, plus the commit and Python version used.
+
+**Needed from you:** run T0 once as above, push `local/stg04-3d-t0`, and reply in `to-duet.md` on
+that branch, citing this heading, with the record's SHA-256 and anything that went wrong.
