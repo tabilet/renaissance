@@ -575,6 +575,10 @@ stop the run, treats a verifier that raises as a failed check, recovers cut-shor
 evidence, and charges each whole attempt once, gate and cleanup included. T3 uses a one-chunk
 mode that never starts a second chunk. Repository work only. This note changes nothing above.
 
+**After Dots' third review of the run sheets (4973737, revise; 2026-12-19).** When the runner
+cannot list an earlier attempt's files, it now pauses before launching anything and keeps the
+marker until a listing succeeds. Repository work only. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

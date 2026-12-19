@@ -29,8 +29,9 @@ retry calls this writer again, which checks the budget, gates and resumes from t
 Bookkeeping comes before any hook that can stop the run (second run-sheet review): a chunk's
 outputs are recorded as pending, through the optional journal, as soon as the chunk returns, and
 a crashed chunk's partial files as soon as the scan finds them; a verifier that raises counts as a
-failed check; a scan that raises leaves a rescan for the next call, and anything still pending at
-the next call becomes evidence. One accounting covers the whole attempt, from the budget check
+failed check; a scan that raises leaves a rescan for the next call, which must list the files
+before any new chunk is launched (another failure pauses with the marker kept), and anything still
+pending at the next call becomes evidence. One accounting covers the whole attempt, from the budget check
 and the gate through verification and cleanup, charged once in every path, a stop or an error
 included. With one_chunk (T3's timing-only run) the runner stops after the first chunk that
 leaves a verified checkpoint, with no z = 30 requirement, and releases nothing.
@@ -164,6 +165,11 @@ class Segment1Runner:
             self._save()
         if self.rescan:
             self._keep_partials(set(self.held) | set(self.evidence))
+            if self.rescan:
+                # the earlier attempt's output is still unknown: nothing new is launched until
+                # an inventory succeeds; the marker stays, journaled (third run-sheet review)
+                self.pause("segment-1 files from the last attempt could not be listed; no new "
+                           "chunk until they are")
 
     def _keep_partials(self, known):
         if self.scan is None:

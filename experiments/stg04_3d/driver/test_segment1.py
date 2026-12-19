@@ -281,6 +281,27 @@ class Segment1(unittest.TestCase):
         self.assertIn("partial0", r.evidence)
         self.assertFalse(r.rescan)
 
+    def test_sustained_listing_failure_launches_nothing_more(self):
+        f = Fake(Volume(100.0), crash_at={0})
+        r = f.runner()
+        states = []
+        r.journal = states.append
+
+        def broken():
+            raise IOError("listing failed")
+        r.scan = broken
+        with self.assertRaises(chain.Failure):
+            r.write()
+        for _ in range(3):                     # the driver's retries, and a resumed process
+            with self.assertRaises(chain.StopRun) as e:
+                r.write()
+            self.assertIn("could not be listed", str(e.exception))
+        self.assertEqual(len(f.calls), 1)      # no further writer invocation
+        self.assertTrue(r.rescan and states[-1]["rescan"])
+        r.scan = f.scan                        # once a listing succeeds, the run goes on
+        self.assertEqual(r.write(), "transition")
+        self.assertIn("partial0", r.evidence)
+
     def test_gate_and_cleanup_time_are_charged(self):
         f = Fake(Volume(100.0), chunks=2)
         real_delete, real_gate = f.delete, f.gate
