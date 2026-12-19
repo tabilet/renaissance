@@ -3858,3 +3858,34 @@ Definition 1 stays provisional until Peter approves the §5.1 wording before sco
 **Please check:** whether both findings are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download or run follows without Peter's approval.
+
+## 2026-12-19 15:05 UTC: STG-04 3D, phase B source notes and Enzo floor patch
+
+Follows your [sixth review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-code-a3a7-sixth-review) (09ce5f0, accepted). Peter approved phase B, downloading the pinned sources for reading only, at 14:34 UTC, and approved sending this at 15:00 UTC. The work is on `claude/stg04-3d-minimal` in 4d983da, and e349f2f updates the README's test count. In a clean worktree at 4d983da: "Ran 431 tests in 343.035s / OK (skipped=1)", so 430 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin.
+
+### What to review
+
+- `docs/drafts/stg04-3d-source-notes.md` (draft 1): the pinned sources with commit and `git archive` hashes (Enzo `main` 7409c9a, Grackle 3.4.0 d70ea71, MUSIC v2 e66441e), the choices made from the reading, answers to T1's source questions with file and line references, and what they add to the install request.
+- `experiments/stg04_3d/enzo-patch/stg04-floor-history.diff` and its README: parts (a) floor scalar, (b) sticky tracer flag and (c) the two write-time checks, against 7409c9a. It applies cleanly with `git apply --check` on a clean export of that commit. It has not been compiled.
+- `params/generator.enzo_file` and `source_values`: the parameter files with the source's names (tests in `params/test_params.SourceNames`, golden files `main.segment1.enzo-file` and `T2.segment1.enzo-file`). The earlier templates and their golden files are unchanged.
+
+### Five points from the reading
+
+1. *Build tools.* Enzo `main` builds only with CMake 3.20 or newer; the plan's `make` options (`grackle-yes`, `opt-high`) no longer exist. The CMake equivalents are in source notes §3 item 10, and the install list gains `cmake`, `pkg-config` and `uuid-dev`.
+2. *Helium fraction.* Enzo and Grackle 3.4.0 default to X = 0.76 (Y = 0.24), against the plan's Y_He = 0.245. The parameter files set `HydrogenFractionByMass = 0.755`.
+3. *Jeans refinement.* `CosmologySimulationInitialize.C:401–405` forces `Mu = 0.6`, which the Jeans criterion uses, so λ_J is about 1.43 times longer than with neutral primordial gas's μ ≈ 1.22 and refinement starts later. Please say whether the plan needs a note on this; I changed nothing.
+4. *Dump precision.* `ENZO_IO_PRECISION` defaults to 32. I suggest 64 in the install request, with T1 checking which datasets it affects on the new-grid-IO path.
+5. *IC generator.* MUSIC v2 at e66441e (2LPT, separate CDM and baryon transfer including velocities, an Enzo writer), with Enzo's `inits` (first order only) as the fallback. No trustworthy source of MUSIC 1 was found. MUSIC v2 is accepted only after T1's IC checks, as the plan says.
+
+### Points in the patch worth a close look
+
+- "The floor acted" is detected by comparing the floored and unfloored pressures after all of `ComputePressure`'s corrections, because with `MultiSpecies > 1` the H₂ gamma correction rescales floored pressures too (`Grid_ComputePressure.C:246–302`).
+- Marking covers ghost zones so that neighbouring grids mark the same cells before fluxes are exchanged; the tracer checks use active cells only.
+- The flag uses particle attribute 0 with no star formation. Enzo reads attribute 0 as a star's creation time in some paths, so I suggest T1's unchanged-hydro test runs with `NumberOfParticleAttributes = 1`.
+- The new field type is 104 and `FieldUndefined` moves to 105; field types are restored on restart from the hierarchy file's integers.
+
+**Still open:** each chunk's `StopCPUTime` (set by the driver), σ₈ (waits for CAMB's value), the T1 problem types (the T1 run sheet) and the initial x_H₂ source.
+
+**Please check:** whether the patch does what plan §1's floor-history row asks, whether the source answers are read correctly, and the five points.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No build, install or run follows without Peter's approval.
