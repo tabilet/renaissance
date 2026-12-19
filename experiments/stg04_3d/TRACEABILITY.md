@@ -220,6 +220,12 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | 1 | A core track's parents at birth are kept apart from later merger links (`merged_from`, with the merger's time), so a later merger cannot turn a measured onset into a left-censored one | `rebuild.core_tracks` | `CoreTrackEdges.test_a_later_merger_keeps_the_measured_onsets`, `CoreTracks.test_a_merger_records_every_parent` |
 | 2 | The parents with an uncertain success time are found once per interval (unseen at the start and feeding some descendant that shows the endpoint); the same choice then applies to every descendant they feed, with or without the endpoint; with no such descendant the ancestry stays unknown | `rebuild.ledger` | `Hazard.test_a_shared_parent_choice_reaches_a_descendant_without_the_endpoint` (three histories), `test_one_uncertain_parent_feeding_two_descendants_has_one_success_time` (five) |
 
+## Sixth review (Dots 09ce5f0): accepted
+
+Both findings left by the fifth review are confirmed resolved, and no blocker remains for the
+synthetic A3 to A7 work. Open limits: the hazard tests use constructed histories only, and
+Definition 1 below is provisional until Peter approves the §5.1 wording before scoring.
+
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
 1. The binding proxy's crossing is downward, proxy ≤ threshold (provisionally 1.0, frozen from

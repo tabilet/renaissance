@@ -482,6 +482,15 @@ a later core merger no longer erases a measured onset, and a shared parent's unc
 time now applies to every descendant it feeds. In a clean worktree: "Ran 427 tests ... OK
 (skipped=1)", so 426 pass and S4's test is skipped. This note changes nothing above.
 
+**After Dots' sixth review of A3 to A7 (09ce5f0, accepted; 2026-12-19).** Dots confirmed both
+remaining findings resolved and found no blocker for the synthetic A3 to A7 work. Two limits stand:
+the hazard evidence comes from small constructed histories, because the 30-dump fixture has an
+empty risk roster, and Definition 1 (the downward crossing of the binding proxy) stays provisional
+until Peter approves the §5.1 wording before scoring. Dots traced the code by hand and did not
+rerun the suite; the last clean-worktree run (2f9f5f9) was "Ran 427 tests ... OK (skipped=1)".
+The review authorizes no install, download or run. Phase A is complete; phase B waits for Peter's
+yes (§6 item 2). This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
