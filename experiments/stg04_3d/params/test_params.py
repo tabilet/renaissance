@@ -177,11 +177,14 @@ class SourceNames(unittest.TestCase):
             self.assertNotIn(k, self.keys(text))
         self.assertIn("# Segment = 2", text)
         self.assertEqual(sorted(set(g._PH.findall(text))), ["INITIAL_GAS_STATE", "REMAINING_CPU_S"])
-        # the initial gas state keeps the file incomplete until sourced values are converted
-        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN)), ["INITIAL_GAS_STATE"])
+        # the initial gas state keeps the file incomplete until sourced values are converted,
+        # and the driver fills segment 1's stop from the measured cycle time
+        self.assertEqual(sorted(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN))),
+                         ["INITIAL_GAS_STATE", "SEGMENT1_STOP_S"])
         with self.assertRaises(ValueError):
             g.render({"f": g.enzo_file(g.segment1(g.MAIN), g.MAIN)}, require_complete=True)
-        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN, gas_state=self.GAS)), [])
+        self.assertEqual(g._PH.findall(g.enzo_file(g.segment1(g.MAIN), g.MAIN, gas_state=self.GAS)),
+                         ["SEGMENT1_STOP_S"])
 
     def test_plan_values(self):
         main = dict(ln.split(" = ", 1) for ln in g.enzo_file(g.segment1(g.MAIN), g.MAIN).splitlines()
@@ -190,7 +193,7 @@ class SourceNames(unittest.TestCase):
         self.assertEqual(main["HydrogenFractionByMass"], "0.755")          # Y_He = 0.245
         self.assertEqual(main["MultiSpecies"], "2")
         self.assertNotIn("dtRestartDump", main)                         # refused by the patch
-        self.assertEqual((main["StopCPUTime"], main["InitialCPUTime"]), ("86400", "0"))
+        self.assertEqual((main["StopCPUTime"], main["InitialCPUTime"]), ("@SEGMENT1_STOP_S@", "0"))
         self.assertEqual(main["CycleSkipDataDump"], "1000000000")
         t3 = g.enzo_file(g.segment1(g.VARIANTS["T3"]), g.VARIANTS["T3"])
         self.assertEqual(t3.count("StopCPUTime"), 1)
@@ -242,8 +245,9 @@ class SourceNames(unittest.TestCase):
         r = gas_state.recovered(conv, 0.31347, 0.04931, 0.674)
         self.assertAlmostEqual(r["x_e"] / self.GAS["x_e"], 1.0, places=9)
         self.assertAlmostEqual(r["T"] / self.GAS["T"], 1.0, places=9)
+        self.assertAlmostEqual(r["x_h2"] / self.GAS["x_h2"], 1.0, places=9)
         good = f(self.GAS)
-        self.assertEqual(g._PH.findall(good), [])
+        self.assertEqual(g._PH.findall(good), ["SEGMENT1_STOP_S"])
         self.assertIn("CosmologySimulationInitialTemperature", good)
         self.assertIn("FloorHistory                                 = 1", good)
 

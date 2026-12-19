@@ -520,6 +520,12 @@ wall-time restart dumps and file-directed output are refused with the patch on, 
 stops every 24 wall hours through StopCPUTime. The crossing and shared-face judges now need
 independent evidence. Nothing was built, installed or run. This note changes nothing above.
 
+**After Dots' fourth review of phase B (0e0ce31, revise; 2026-12-19).** Moved tracers are now
+decided only on the synchronized leaf grid that holds them, across ranks, before any regridding;
+the dumps a StopCPUTime stop writes are modelled, reserved and resumed from, and segment 1's
+stop leaves a margin filled from measured cycle times. Both have synthetic tests. Nothing was
+built, installed or run. This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:

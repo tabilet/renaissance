@@ -33,6 +33,13 @@ Revised after Dots' reviews b3ca2cb, 5521021 and 2acd7d6; source notes §7, §9 
 | `EvolveHierarchy.C` | Tracers judged on their leaf grids after the level-0 rebuild, before output; a wall-time restart is refused. |
 | `FloorHistoryInitialize.C`, `enzo.C` | With `FloorHistory`, wall-time restart dumps and file-directed output are refused at start-up. |
 
+| File (fourth revision) | Change |
+|---|---|
+| `Grid_SolveHydroEquations.C`, `EvolveLevel.C` | The ghost-zone and in-hydro checks are removed; `FloorHistoryFlagTracersOnGrid` checks uncovered active cells before transport and before the particle push. |
+| `FloorHistoryLeaves.C` (new), `RebuildHierarchy.C`, `EvolveHierarchy.C` | `FloorHistoryDecideAtLeaves` decides every tracer on the finest synchronized grid that holds it, across ranks, at the start of each level rebuild and after the level-0 rebuild before output. 128-bit positions are refused. |
+| `Grid_FloorHistory.C`, `Grid.h` | Cover-aware `FloorHistoryFlagTracers` and the small accessors the leaf decision uses. |
+| `sources.cmake` | Adds `FloorHistoryLeaves.C`. |
+
 Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
 φ_c, `NumberOfParticleAttributes = 1` (in the unpatched build too), `FloorHistoryTracerAttribute = 0`,
 one write check, `WriteFletcher32 = 1` unless T1 chooses the digest, and

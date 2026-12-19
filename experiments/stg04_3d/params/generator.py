@@ -248,8 +248,11 @@ DRIVER_KEYS = ("Segment", "ChunkStopAgeMyr", "RandomSeed")
 ADDED = {"RadiativeCooling": "1",           # Enzo calls the chemistry and cooling only with it
          "HydrogenFractionByMass": "0.755",  # Y_He = 0.245 (plan section 1); Enzo's default is 0.76
          "SelfGravity": "1", "GravitationalConstant": "1",
-         # A StopCPUTime stop writes Enzo's final dump only if periodic dumps are enabled
-         # (EvolveHierarchy.C:764-773); one every 10^9 cycles enables it without any more dumps
+         # Segment 1 ends at CosmologyFinalRedshift on StopTime with no output redshift there;
+         # Enzo then writes its final dump only if periodic dumps are enabled
+         # (EvolveHierarchy.C:764-773), and one every 10^9 cycles enables it without more.
+         # A StopCPUTime stop needs no such help: its stopping cycle meets the CPU-time rule
+         # (CheckForOutput.C:136) and writes there (driver/enzo_output)
          "CycleSkipDataDump": "1000000000"}
 # CellFlaggingMethod 2 4 6 takes one exponent per method, in order (ReadParameterFile.C:863-871):
 # baryon mass and DM mass super-Lagrangian at -0.2; the Jeans method does not use one. A single
@@ -363,12 +366,14 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
             continue
         if k == "RestartDumpEveryWallHours":
             # Enzo's wall-time restart dumps skip the level-0 rebuild, and the patch refuses
-            # them (Dots 5521021, 2acd7d6): segment 1 stops on StopCPUTime at most every
-            # 24 wall hours instead, with a final dump, and the driver restarts it
-            wall = int(float(v) * 3600)
+            # them (Dots 5521021, 2acd7d6): segment 1 stops on StopCPUTime instead, which
+            # always writes a CPU-time dump on its stopping cycle, and the driver restarts it.
+            # The stop is set below 24 hours by twice a root cycle and a write
+            # (driver/enzo_output.segment1_stop), so the driver fills it from the measured
+            # cycle time; a smaller fixed cap (T3's two hours) is kept as it is.
             cap = params.get("StopCPUTime")
             out["InitialCPUTime"] = "0"
-            out["StopCPUTime"] = str(min(wall, int(cap)) if cap is not None else wall)
+            out["StopCPUTime"] = cap if cap is not None else "@SEGMENT1_STOP_S@"
             continue
         if k == "StopCPUTime" and "RestartDumpEveryWallHours" in params:
             continue

@@ -321,3 +321,57 @@ need a factor of about 5.72 and a new cost check; that is not proposed.
 3. **Gas-state precision.** `generator.gas_settings` now converts with the cosmology values as
    the parameter files write them (H₀/100 to four decimals, Ω to five), so the algebraic check
    matches what Enzo reads; the minor ions and the H₂ γ correction stay separate T1 terms.
+
+## 11. Fourth revision after Dots' review 0e0ce31
+
+1. **Tracer ownership (blocking).** Moved tracers are now decided only on the synchronized leaf
+   that holds them, never from a covered parent cell or an interpolated ghost zone. The ghost-zone
+   check after the particle push in `EvolveLevel` and the pre- and post-hydro checks in
+   `Grid_SolveHydroEquations` are gone. In their place:
+   - `EvolveLevel` calls `FloorHistoryFlagTracersOnGrid` before transport and before the particle
+     push, on each grid's uncovered active cells only (the grid's children are the covers);
+   - `RebuildHierarchy(level)` calls `FloorHistoryDecideAtLeaves(LevelArray, level)` first, where
+     every level ≥ `level` is at one time with flux correction and projection done, and before
+     particles are collected, moved or regridded; `EvolveHierarchy` calls it once more after the
+     level-0 rebuild, before `CheckForOutput`, and fails if that cycle is a wall-time restart;
+   - `FloorHistoryDecideAtLeaves` (new file `FloorHistoryLeaves.C`) finds, for every tracer on a
+     grid at a level ≥ `level`, the finest grid at those levels whose active region holds it:
+     it climbs from the tracer's own grid to the first ancestor that holds it (or searches the
+     grids at `level`), then descends through children. A leaf on another rank gets a
+     (leaf, grid, particle, position) query by `MPI_Alltoallv`, and its owner sends back the
+     affected ones. A tracer that no grid at those levels holds waits for the coarser rebuild.
+   Positions travel as doubles, which is exact for the 64-bit particle positions in
+   `BUILD_CMAKE`; a 128-bit build is refused at compile time. The case §10 left for T1 (a tracer
+   moved into a region derefined before the leaf check) is closed: the leaf decision runs before
+   that rebuild changes any grid. Synthetic test: `t1/tracer_leaf.py` models the rule and
+   `t1/test_tracer_leaf.py` checks that a covered parent and a ghost-zone source never decide,
+   that a tracer moved to another rank's grid is queried and decided there, that a tracer whose
+   leaf is coarser waits for that level's rebuild, and, on 40 random three-level hierarchies with
+   tracers pushed up to a root cell past their grid, that the flags equal the finest holding
+   grid's own cell and do not depend on how grids sit on three ranks. T1 checks the C code
+   against the same cases on a built patch.
+2. **Extra dumps at a StopCPUTime stop (blocking).** From `CheckForOutput.C:122–151`, a
+   CPU-time dump is written on every root cycle with CPUTime + 2·last > StopCPUTime, whether or
+   not the run stops, and redshift dumps can be written on the same cycle; the stopping cycle
+   always meets the CPU-time rule, so a CPU stop needs no final dump, while segment 1's end at
+   z = 30 on StopTime still needs `CycleSkipDataDump = 1000000000` for its final dump
+   (`EvolveHierarchy.C:764–773`). `driver/enzo_output.py` models this per cycle
+   (`dumps_written`), bounds the CPU-time dumps of one stop by ⌊2·last_max/last_min⌋ + 1
+   (`max_cpu_dumps`), picks the restart point as the latest verified dump, a redshift dump first
+   at one cycle (`resume_from`), and sets segment 1's StopCPUTime to 24 h less twice the longest
+   root cycle and write (`segment1_stop`). The generator now writes `@SEGMENT1_STOP_S@` there,
+   filled by `fill_segment1_stop` from T0's and then the run's measured times; a fixed cap such
+   as T3's two hours is kept. `driver/gates.stop_dumps_reserve` adds those dumps to the disk
+   reserve. Synthetic tests: `driver/test_enzo_output.py` (Dots' near-limit case, a coincident
+   redshift, varying cycle times against the bound, the resume rule, the margin, the fill and
+   the reserve). T1 checks the model on the real build.
+3. **What the clipping counter counts.** The T1 diagnostic counts, at the `euler.F` cell update
+   and at the two clamps in `Grid_CorrectForRefinedFluxes.C`, the actual increase in stored ρφ
+   that each zero bound makes, times cell volume, over active cells not covered by a finer grid.
+   The face-state bounds in `inteuler.F` change fluxes, not stored ρφ, so they go into a separate
+   diagnostic and are not part of the conservation sum.
+4. **x_H₂ in the gas round trip.** `SourceNames.test_gas_state_cannot_bypass_the_check` now
+   checks that x_H₂ comes back from the written file as well as T and x_e.
+
+The patch was not compiled; `git apply --check` passes against `7409c9a`. Nothing was built,
+installed or run, and nothing was done on yixin.

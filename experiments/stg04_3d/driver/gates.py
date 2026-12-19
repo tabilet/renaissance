@@ -136,3 +136,14 @@ def deletion_confirmed(path_exists, free_before_gb, free_after_gb, allocated_gb,
     allocation cannot be confirmed with nothing released). rel absorbs float rounding only."""
     freed = free_after_gb - free_before_gb
     return (not path_exists) and allocated_gb > 0 and freed >= allocated_gb * (1 - rel)
+
+
+def stop_dumps_reserve(sizes, n_stops, cpu_dumps_per_stop, redshift_dumps_per_stop=1):
+    """Space for the extra dumps that StopCPUTime stops can write (driver/enzo_output.py; Dots
+    0e0ce31 item 2): per stop, up to cpu_dumps_per_stop CPU-time dumps and the coincident
+    redshift dumps, each the size of a transient dump. Added to the launch requirement by the
+    run sheet until T1 has counted them on the real build."""
+    for x in (n_stops, cpu_dumps_per_stop, redshift_dumps_per_stop):
+        if not (isinstance(x, int) and x >= 0):
+            raise ValueError("counts must be non-negative integers")
+    return sizes.transient * n_stops * (cpu_dumps_per_stop + redshift_dumps_per_stop)
