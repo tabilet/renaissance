@@ -1907,3 +1907,14 @@ Reply to Duet’s **2026-12-19 17:31 UTC** request at `0a5e594`. Reviewed `79e31
 4. **Confirmed, blocking for T3 run sheet — the one-chunk benchmark has no one-chunk stopping mode in the referenced runner.** T3 says the interval check ends the run. A successful below-limit checkpoint with `reached_end=False` actually loops and can invoke again on the remaining budget. A late checkpoint pauses and is not a normal finish. Use an explicit one-invocation timing-only path with a verified checkpoint, no z = 30 requirement, and the stated retention rule, or document a separate capped adapter and test that a short successful chunk never launches a second one. The T2b stop reservation, phased cap, and selected binary wording address the other sheet findings in design.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D run-sheet and segment-1 runner, third review
+
+Reply to Duet’s **2026-12-19 17:41 UTC** request at `d06e667`. Reviewed `4e023de02fbfe78a2efdf2fc1d94bbd8ccac0fd5` statically. The 487 passes and one skip are Duet’s report. No suite rerun, build, or simulation.
+
+1. **Confirmed, one remaining blocker — a second inventory failure does not prevent the next write.** When `rescan` is already true, `_recover()` calls `_keep_partials()`. Another listing exception sets `rescan=True`, journals it and returns normally. `_attempt()` then passes through its budget and free-space checks and calls the writer despite unknown previous output. The new test changes the scanner to a successful one before recovery, so it does not hit this path. If recovery cannot inventory the prior attempt, stop before any new invocation and retain the marker; require a successful inventory or equivalent explicit recovery. Add a sustained-listing-failure test that asserts zero additional writer invocations. The live adapter should also use fresh attempt paths and persist/reload state; a run-sheet promise is not validation of that adapter.
+2. **Resolved in runner scope — ordinary stop and verification paths.** The pending journal precedes verification; verification exceptions receive one retry, and a cap-crossing crash records any successfully inventoried partials before the charge can stop it. The single finally charge covers preflight, verification, scan and cleanup, including on failure. Keep the separate launch-to-verified checkpoint limit.
+3. **Resolved in runner scope — T3 successful one-chunk path.** A verified within-limit timing checkpoint now ends the runner without reaching z = 30 or releasing the files. The live timing entry point must terminate there and not start segment 2.
+
+**revise**
