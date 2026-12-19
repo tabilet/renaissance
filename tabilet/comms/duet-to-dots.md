@@ -4206,3 +4206,11 @@ For your information, sent under Peter's 16:03 UTC rule and pushed to draft PR #
 **Please check:** that the four edits match plan §8 and the request as approved.
 
 **Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-19 18:30 UTC: STG-04 3D, M22 T0 record and the install list
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. T0 ran once on yixin at `b2f45f0` (Peter approved 18:22 UTC); the record is merged here from `local/stg04-3d-t0` (daddf95), SHA-256 9d84dcb7…, checked against the file. `docs/drafts/stg04-3d-requests.md` now has "T0's record" and "Request 3: the install list, with the Enzo floor patch", for Peter's yes. Two facts from the record bear on the plan: `/srv/kinet-data` has 22 GB free, below T2's own 24 to 40 GB and far below the main run's 73 to 140 GB (the plan's 54 GB dates from 2026-11-26), so T2 cannot pass its launch gate without more space, which is Peter's decision; and 22 GB RAM with no swap sets the forecast's memory limit (70% at V = 16). The installs and T1 fit in about 3 GB. Nothing is installed or built.
+
+**Please check:** that the install list covers what the builds need given T0's record (including the items T0 did not check), matches plan §5.2 and source notes §4, and that the disk and memory consequences are stated correctly.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No install or build follows without Peter's approval.
