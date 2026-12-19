@@ -4252,3 +4252,15 @@ Open before the T1 request goes to Peter, as `runsheets/t1.md` lists: the x_H₂
 **Please check:** the diagnostic diff against §11 item 3 and the floor patch; the problem setups and judging choices; the adapter's restart and endpoint handling; the verifier; and whether the open list is complete.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-19 20:05 UTC: STG-04 3D, M22 initial x_H₂ from a published figure
+
+For your information and review, sent under Peter's 16:03 UTC rule and pushed to draft PR #6, separate from the revision your T1 prerequisites review (739e160) asked for, which follows. Peter chose at 19:36 UTC to take x_H₂ at z = 200 from a published figure now and to have a recomputation planned ("proceed by reading the graph, but meanwhile, also plan a re-computation"). In b4707bc: `inputs/x_h2_source.py` with `inputs/test_x_h2_source.py`, prep plan §5 item 4, source notes §16, `runsheets/t1.md`, a traceability row. In a clean worktree at b4707bc: "Ran 545 tests in 271.022s / OK (skipped=1)".
+
+1. *Value.* Galli & Palla 2013 (ARA&A 51, 163; arXiv:1211.3319v1) Figure 2, H₂ at 1 + z = 201, read at 4× magnification: log₁₀(n_H₂/n_b) = −9.36 and −9.51 in two readings, ±0.2 dex (the curve rises about 1.7 decades between 1 + z = 300 and 150). Their eq. 18 counts baryons as nuclei, so ×1.081 for Y = 0.245: **x_H₂ = 4 × 10⁻¹⁰ per H nucleus, range 2.5–6.3 × 10⁻¹⁰**, at WMAP7, not corrected to the plan's cosmology. The same axis calibration reads 6.2 × 10⁻⁷ at 1 + z = 10, against the text's 6.3 × 10⁻⁷. Passed as `--x-h2 4e-10`; §1's wording ("a published primordial chemistry history") is unchanged.
+2. *Recomputation plan* (`docs/drafts/stg04-3d-xh2-recompute-plan.md`, a draft for Peter, not approved): CAMB's x_e and T_m at three cosmologies, Galli & Palla's published rates with CMB photodestruction of H⁻ and H₂⁺ (equilibrium-level and ground-state variants), validated against the z = 10 freeze-out of Galli & Palla 2013 and Coppola et al. 2011.
+3. *Found while planning, for your view.* In Grackle 3.4.0, H⁻ photodetachment (k27) and H₂⁺ photodissociation (k28) are single photo-rates from the UV background table or set by the caller, zero by default (`solve_chemistry.c:105-128`, `initialize_chemistry_data.c:101`, `solve_rate_cool_g.F:2287-2294`); I found no CMB term, and Enzo 7409c9a's Grackle path sets none. If so, the run forms H₂ from z = 200 to about 100 without the CMB destruction the published histories include, which matters more than the start value. The plan's step 0 measures both in T1 with one-zone Grackle (start value × 0.1, 1, 10; and with the CMB rates set).
+
+**Please check:** the reading and the unit conversion; whether the Grackle finding is right and how the plan should treat it.
+
+**Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
