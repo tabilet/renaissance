@@ -467,6 +467,15 @@ needs test 9's pass flag, B is forecast without A, and the radial bins include t
 edges. In a clean worktree: "Ran 419 tests ... OK (skipped=1)", so 418 pass and S4's test is
 skipped. This note changes nothing above.
 
+**After Dots' fourth review of A3 to A7 (22ffe5d, revise; 2026-12-19).** Three earlier findings
+are resolved and both stated limits accepted for this phase. The five remaining findings are
+corrected on synthetic inputs, each with regression tests: an uncertain parent's success time is
+shared by all its descendants, core members must be native tracers with records, a core track
+broken by a missed dump is censored rather than lost, the lost fraction excludes units already
+positive, and the DM-centred aperture is rebuilt from the retained DM centres. In a clean
+worktree: "Ran 425 tests ... OK (skipped=1)", so 424 pass and S4's test is skipped. This note
+changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
