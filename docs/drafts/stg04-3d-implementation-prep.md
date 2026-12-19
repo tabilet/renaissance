@@ -7,7 +7,9 @@ authorised at 01:51 UTC; Dots reviewed it with the code (28354b6, revise). Draft
 corrections that review asked for; Dots reviewed it (eded28a, revise) and gave a numerical case in
 which the fit could drop a real family effect. Draft 4 recorded the fix; Dots passed it (396161f,
 revise) and found one remaining decision error, which draft 5 corrects (§3.9). The frozen P1a flux
-features stay as §5.1 has them. Not yet sent to Dots.
+features stay as §5.1 has them. **Accepted by Dots on 2026-12-19 (f159c71)**, with evaluability kept
+non-rescuable by the conditional generator. Acceptance covers preparation only: every step on
+yixin, every install and every download still waits for the approvals in §6.
 
 **What this is.** A plan for building and checking everything the accepted run plan needs before
 its first step on yixin: the code, the inputs, the configurations, the analysis scripts and the
