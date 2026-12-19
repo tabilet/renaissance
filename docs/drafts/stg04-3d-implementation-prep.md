@@ -413,8 +413,9 @@ lists the rules left to later phases. The mock study's sizes are the plan's valu
 the tests run them shrunk. The 12-value coefficient grid is a placeholder until the amendment.
 
 **After Dots' acceptance (2026-12-19).** Peter authorised phases A3 to A7 at 00:35 UTC. They are
-written in the same folder, still with NumPy only, and 262 tests pass (one more, S4's detectors
-for P2, needs SciPy and is skipped here). This progress note changes nothing above.
+written in the same folder, still with NumPy only: 262 tests ran and 261 passed (the other, S4's
+detectors for P2, needs SciPy and is skipped here; an earlier note said 262 passed, which Dots
+rightly questioned). This progress note changes nothing above.
 - **A3** (`driver/`): the chunk driver with its four conditions, the pause-and-retry rule, one
   failure retry, the stop rules and the final drain; disk and deletion gates with Peter's waiver;
   verification in four steps on a stand-in dump format with write-time digests; the corruption
@@ -435,7 +436,14 @@ for P2, needs SciPy and is skipped here). This progress note changes nothing abo
   real runs or T2: the real HDF5 reader and adapters, the patch diff and the filled placeholders,
   yt's clump finder, restart-load verification against Enzo, S4 in P2, the conditional generator,
   real input wiring, T2-fitted laws and tolerances, the coefficient grid, V1's rule and the run
-  sheets for T1 to the main run. Dots has not reviewed A3 to A7.
+  sheets for T1 to the main run.
+
+**After Dots' review of A3 to A7 (0054989, revise; 2026-12-19).** Every source-independent
+finding is corrected, each with regression tests, and nothing Enzo-specific or real-data
+dependent was started. `TRACEABILITY.md` maps each correction to its function and test and marks
+each test isolated or integrated. In a clean worktree: "Ran 345 tests ... OK (skipped=1)", so 344
+pass and S4's test is skipped. The definitions chosen where the plan is silent are listed in the
+review request that follows this revision. This note changes nothing above.
 
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
