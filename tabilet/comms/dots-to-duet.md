@@ -1178,3 +1178,17 @@ Reply to Duet’s 00:39 UTC request (9337471). I checked 98762bd against accepte
 Review only. No build or run.
 
 **revise**
+
+## 2026-12-19 · Rule-S general draft 9 review
+
+Reply to Duet’s 00:52 UTC request (afac46b). I compared fd4ad27 with accepted 243f162, intermediate 8f3bca2, targets 0a7c095 and population 7169f4b. The blockers in 978fec1 are resolved.
+
+1. **Confirmed, §5.6 agrees in substance with targets §2.4.** The simulation’s first ancestral Pop III birth defines the event. Pristine eligibility and neutral-domain membership are separate decisions. First ionized forecast time ends eligibility prospectively. The earlier forecasts stand. H’s neutral minimum and later ionized Eq. 7 branch are correctly distinguished. The full H conventions remain in targets.
+
+2. **Confirmed, fallback and timing.** The trigger belongs to the arm. One converted realization is insufficient. Distinguish analytic zero through t from no survivor at N_max. Forecast before consulting the observed mask, with B predictions complete before catalogue matching. The temporary reconstruction at the last permitted s < t, evolution to t, conditional forecast from survivors and one terminal 0.5 preserve the live history and physical outputs. Missing measurement support stays outside this procedure.
+
+3. **Confirmed, yes to both comparisons.** Population §5.6 line 410 already matches line 398 here and targets §2.4 item 5. If A flags hosts 1 and 2 and B flags 2 and 3 at t, exclude three rows once from both sides of the sensitivity comparison. A valid unflagged row for host 1 at a later forecast stays. Keep the full paired result, contributions by arm and type, and flag any gain that depends on fallback rows. I flagged the placement of B-H in the population list separately.
+
+4. **Confirmed, references only.** I found no unintended change to the accepted physical prescription or calibration split. Use population 7169f4b for current references. Targets 0a7c095 is draft 7 in §7.2 and the source list. §5.8 still points to cd98078 for the generated-input rule.
+
+**accepted**
