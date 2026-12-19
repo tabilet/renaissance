@@ -1,4 +1,4 @@
-"""Event brackets (plan section 6.5), occupation fractions (S-O1 to S-O3), and the cohort
+"""Histories rebuilt from records: event brackets (plan section 6.5), occupation fractions (S-O1 to S-O3),
 ledger with the hazard rules (S-R1, S-R2, S-R5, S-R8, S-M1 to S-M6, S-R3; section 6.1 item 5).
 Each endpoint (E1, the cooled label, E2) is run separately (S-M6)."""
 import math

@@ -48,7 +48,7 @@ def region_quantities(sel, gas, nH, T, z, flagged, phi_c=0.5, finest_level=8):
     srt = np.argsort(r)
     cum = np.cumsum(m[srt])
     r_half = float(r[srt][np.argmax(cum >= 0.5 * m.sum())])
-    return {"mass": float(m.sum()), "n_cells": int(sel.sum()), "r_half": r_half,
+    return {"mass": float(m.sum()), "n_cells": int(sel.sum()), "r_half": r_half, "centre": centre.tolist(),
             "contraction": float((m * vr).sum() / m.sum()),
             "E_thermal": float((m * const.u_thermal(T[sel])).sum()),
             "W_gas": energy.direct(p, m, w, np.ones(len(m), bool)),

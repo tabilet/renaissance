@@ -53,13 +53,13 @@ def hubble(z):
     return 0.0674 * math.sqrt(0.3153 * (1 + z) ** 3 + 0.6847)
 
 
-def snapshot(seed=0, z=22.0, n_halo=400, n_bg=600, box=2.0, grid=20, n_tr=300, v_shift=(0, 0, 0)):
-    """One halo (a uniform DM sphere of radius 0.1 kpc at 400 rho_mean, so R_200 = 2^(1/3)
-    times 0.1 kpc for the DM alone) in a sparse background, a gas grid with one E1 component
+def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, v_shift=(0, 0, 0)):
+    """One halo (a uniform DM sphere of radius 0.2 kpc at 400 rho_mean, so R_200 = 2^(1/3)
+    times 0.2 kpc for the DM alone) in a sparse background, a gas grid with one E1 component
     holding two separate cold (< 400 K) regions, and tracers."""
     rng = np.random.default_rng(seed)
     c = np.full(3, box / 2)
-    Rs = 0.1
+    Rs = 0.2
     m_p = 400 * rho_mean(z) * 4 / 3 * math.pi * Rs ** 3 / n_halo
     pos = np.vstack([uniform_sphere(rng, n_halo, Rs, c), rng.random((n_bg, 3)) * box])
     vel = np.vstack([rng.normal(0, 2.0, (n_halo, 3)), rng.normal(0, 5.0, (n_bg, 3))]) + v_shift
@@ -77,6 +77,7 @@ def snapshot(seed=0, z=22.0, n_halo=400, n_bg=600, box=2.0, grid=20, n_tr=300, v
     blk = (idx[:, 0] >= 8) & (idx[:, 0] < 12) & (idx[:, 1] >= 9) & (idx[:, 1] < 11) & \
           (idx[:, 2] >= 9) & (idx[:, 2] < 11)
     nH[blk], xh2[blk] = 300.0, 1e-3
+    nH[(idx[:, 0] == 10) & (idx[:, 1] == 10) & (idx[:, 2] == 10)] = 400.0     # the peak
     # two cold regions inside it, separated by a warm slab at x = 9..10
     cold = blk & ((idx[:, 0] == 8) | (idx[:, 0] == 11))
     T[cold] = 300.0

@@ -12,7 +12,8 @@ import numpy as np
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.common.compare import compare
 from experiments.stg04_3d.fixtures import analytic as A
-from experiments.stg04_3d.reducer import aperture, binding, cores, clumps, flows, halos, ledger, links
+from experiments.stg04_3d.reducer import aperture, binding, cores, clumps, flows, halos, links
+from experiments.stg04_3d.rebuild import history as ledger
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import energy, gasflow, groups, record, regions
 from experiments.stg04_3d.reference import const as rconst
@@ -477,7 +478,8 @@ class Independence(unittest.TestCase):
                 if not os.path.exists(path):
                     seen.discard(mod)          # an imported name, not a module
                     continue
-            tree = ast.parse(open(path).read())
+            with open(path) as fh:
+                tree = ast.parse(fh.read())
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("experiments"):
                     todo.append(node.module)

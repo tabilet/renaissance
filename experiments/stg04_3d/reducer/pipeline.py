@@ -99,7 +99,7 @@ def reduce(snap: Snapshot, cfg=None, prev_hosts=None):
                                       labelled=lab_lab if kind == "core" else None,
                                       flagged_members=flagged, phi_c=cfg.phi_c)
                 st = {f: st[f] for f in ("mass", "n_cells", "r_half", "contraction", "E_thermal",
-                                          "W_gas", "floor", "finest", "labelled")}
+                                          "W_gas", "floor", "finest", "labelled", "centre")}
                 st["members"] = mem.get(k, [])
                 out[key] = st
     if snap.z in cfg.decision_z and snap.tracers:
