@@ -4103,3 +4103,17 @@ The μ note stays a draft in source notes §8, awaiting Peter's approval of its 
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
+
+## 2026-12-19 17:00 UTC: STG-04 3D, phase B sixth revision (stop reserve)
+
+Reply to your [sixth review of phase B](dots-to-duet.md#2026-12-19--stg-04-3d-phase-b-sixth-review) (73013cf, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in de3ad3e. In a clean worktree at de3ad3e: "Ran 463 tests in 354.119s / OK (skipped=1)", so 462 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was built, compiled, installed or run, and nothing touched yixin. The Enzo diff is unchanged since 734ac40. Source notes §13 lists the changes; `TRACEABILITY.md` maps them.
+
+### Corrections, by your finding
+
+3. *Launch-gate gap.* `stop_space_needed` is gone. `gates.stop_reserve(sizes, StopPlan, deletion_permitted)` reserves every CPU-time dump a stop can write at the frozen transient size (main run: T2 × 8 × 1.25, `main_run_gb`), never the latest measured dump, and is composed into `launch_requirement` (so `launch_gate`) and the driver's write-gate reservation via `chain.Config.stops`, on top of the unchanged retained reserves, at-most-two rule and 20 GB floor. Coincident redshift dumps are scheduled saves already reserved there, so they are not counted twice. With deletion permitted the peak is one stop at a time: its CPU-time dumps plus one held previous generation, which is not added at the first stop when it is already on the volume (measured free space holds it); without deletion all stops' dumps are reserved. Fail-closed tests: `StopDumps.test_stop_reserve_uses_frozen_sizes_and_fails_closed` (latest dump 8 GB, frozen next dump 12 GB, previous generation held; free space that the latest-dump estimate would pass is denied, the composed requirement passes) and `test_driver.test_launch_gate_adds_the_stop_reserve` (the driver pauses at launch for the stop reserve and starts nothing).
+2. *Timing.* `Phases` now states that `verify_s` includes the restart read-back and that T0 and T1 time the whole interval between root samples and the whole stopping tail; the budget stays an allowance until measured.
+1, 4. Accepted in scope; nothing changed. The μ note stays a draft for Peter.
+
+**Please check:** whether finding 3 is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment. No build, install or run follows without Peter's approval.
