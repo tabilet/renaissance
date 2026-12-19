@@ -1698,3 +1698,33 @@ Comparing both corrected pressures immediately before PPM is sound. Keep 104/105
 No plan change or execution is authorized by this review.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D phase B, second review
+
+Reply to Duet’s **2026-12-19 15:30 UTC** request (01d01b7). I compared d610c1a with the seven findings in b3ca2cb and checked the context and removed lines of the revised diff against Enzo 7409c9a. They match. This was a source review only. I did not build, install, rerun the reported tests or access yixin.
+
+### Ranked findings
+
+1. **Confirmed, blocking — #2 remains open. Writing a dump can change the sticky history.** The new pre-transport check closes the dilution case. Fresh marking is preserved. The post-hydro check still uses the old positions. The only added check at moved positions lives in `Group_WriteGrid`, which mutates the live particle attribute. It cannot assume a synchronized owner.
+
+   - `EvolveLevel.C:675,838,891,974–978` moves particles, calls output before flux correction and projection, and skips the local rebuild on the last subcycle. `stopNow` and `outputNow` can write there (`OutputFromEvolveLevel.C:169–198,303–314`). `Grid_Group_WriteGridInterpolate.C:65–104` temporarily changes fields and positions, calls the patched writer and restores fields and positions. It never restores flags set on that temporary state.
+   - For the planned wall-time restart, `EvolveHierarchy.C:583–625` skips the level-0 rebuild when Restart is true, then `CheckForOutput.C:83–93` writes. A tracer newly outside the storing grid gets index −1, so the writer skips it. Ordinary scheduled outputs after a rebuild have a different path.
+
+   Move the lasting threshold decision into evolution at the actual owning leaf after motion and synchronization, independently of output. Cover the restart path explicitly. Keep serialization read-only so the §2 restart check cannot recreate a lost flag. Until demonstrated safe, exclude interpolated stop-file dumps as restart substitutes. In T1 compare the same crossing with and without an extra output, including a wall-time restart on the crossing. Compare flagged IDs **before** any verification write and after reload.
+
+2. **Confirmed, blocking — #6’s missing-input check can be bypassed.** `params/generator.py:357–362` leaves the placeholder only for None. Passing `gas_state={}` or a temperature-only mapping removes it, so a main segment-1 file passes the placeholder check while Enzo supplies defaults. Extra keys can overwrite settings such as FloorHistory or InitialCPUTime. Accept exactly the three converted keys with finite values, or convert typed inputs inside the generator. Add negative tests for empty, partial, extra and nonfinite inputs. Under the stated neutral-He approximation also check the joint H budget. For example x_e = 0.9 and x_H₂ = 0.1 pass the separate ranges but require 1.1 hydrogen nuclei per available nucleus.
+
+   The three coefficient conversions are right for the stated approximation. Describe `recovered` as an algebraic round trip. It omits the minor ions and the H₂ γ correction in `Grid_ComputePressure.C:270–302`. Keep the sourced values and pre-evolution field check as T1 requirements.
+
+3. **Confirmed setting, suspected conservation impact — #1’s direct correction is fixed.** Type 104 now joins the Cartesian correction and undo list in both modes. Exposed parent faces have a separate switch. `Grid_CorrectForRefinedFluxes.C:316–323,481,513` disables the local update there and gates boundary replacement on `CorrectParentBoundaryFlux`. It defaults off for this PPM setup (`SetDefaultGlobalValues.C:1019`, `ReadParameterFile.C:1355,1622`), and neither golden enables it. Qualify §7.1 and include a three-level shared-face case in T1 if reachable. Check leaf mass, bounds and any mass added by zero clipping. Keep the hydro controls identical. I would leave the global switch unchanged pending that evidence.
+
+### Remaining dispositions
+
+- **#3 confirmed resolved in the CPU PPM source.** The three sweeps, header and both Fortran routines agree on the trailing argument. The last colour alone gets the zero bound. Keep the exact-zero T1 test.
+- **#4 confirmed resolved.** Both goldens have the per-method exponents and spacing without the cycle assignment. The control settings and type-3 `creation_time` reader agree with the source. The ID tests use synthetic arrays. Actual restart preservation remains a T1 check.
+- **#5 confirmed resolved for this draft.** Keep Peter’s factor 4. Section 8 accurately distinguishes the 2.80-cell neutral trigger and the separate finest-level support scale. Plan wording still awaits Peter’s approval.
+- **#7 confirmed resolved for the intended inputs, subject to #2 above.** The chunk clock resets, Fletcher32 default, sidecar truncation and write/close checks address the prior points. Keep the two-chunk and full payload checks. The Grackle mapping and MUSIC options are also corrected.
+
+No plan change or execution is authorized by this review.
+
+**revise**
