@@ -1,8 +1,8 @@
 # Cosmological validation targets for rule-S: a preliminary set, fixed before rule-S changes again
 
-**Status: draft 5, 2026-12-18, revised after Dots' review "2026-12-18 · Cosmological validation targets draft 4 review" (8855af8) of draft 4 (8c8b827). Draft 4 answered the draft 3 review (4b18470). Draft 3 answered the draft 2 review (9a642b0). Draft 2 answered the draft 1 review (7318514), covered what the parallel drafts added, and set up Peter's three-way comparison with Hazlett et al. 2026 (his message of 22:25 UTC). Draft 3 also takes in parts of an outside analysis of a hybrid Rule-S that Peter shared at 22:59 UTC (`analyses/hybrid-rule-s-analysis.md` in the project files), as input and not as a change of roles. A note for Peter's reading: not a plan, not a milestone and not a result.** Nothing was computed for it. It answers Peter's request of 2026-12-18 (00:13 UTC, agreed at 00:22 UTC) to "establish a preliminary set of cosmological validation targets now, before further adjustments to Rule-S", covering the scales of his section 5 table: individual cloud, stellar system, halo population, cosmological volume, reionization and the later Universe. Building or scoring anything here would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision.
+**Status: draft 6, 2026-12-19, revised after Dots' review "2026-12-19 · Cosmological validation targets draft 5 review" (15b1f43) of draft 5 (3e6d5d4). Draft 5 answered the draft 4 review (8855af8). Draft 4 answered the draft 3 review (4b18470). Draft 3 answered the draft 2 review (9a642b0). Draft 2 answered the draft 1 review (7318514), covered what the parallel drafts added, and set up Peter's three-way comparison with Hazlett et al. 2026 (his message of 22:25 UTC). Draft 3 also takes in parts of an outside analysis of a hybrid Rule-S that Peter shared at 22:59 UTC (`analyses/hybrid-rule-s-analysis.md` in the project files), as input and not as a change of roles. A note for Peter's reading: not a plan, not a milestone and not a result.** Nothing was computed for it. It answers Peter's request of 2026-12-18 (00:13 UTC, agreed at 00:22 UTC) to "establish a preliminary set of cosmological validation targets now, before further adjustments to Rule-S", covering the scales of his section 5 table: individual cloud, stellar system, halo population, cosmological volume, reionization and the later Universe. Building or scoring anything here would be new work under the requested-change procedure in [milestone.md](../../tabilet/memory-bank/milestone.md), for Peter's decision.
 
-**What it sits on.** The count design note, draft 7 (`docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design`, accepted in Dots' review ed57b80), whose **Shared definitions** this note uses by label (S-E, S-O, S-M, S-B, S-R, S-U, S-F) and does not change; and the rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on `claude/rule-s-note`), whose §1 comparisons and §4 fitted and imported inputs it keeps. Two drafts written beside this one follow its split: Rule-S as a general prescription, draft 6 (`docs/drafts/rule-s-general.md` at 6c0dd5c on `claude/rule-s-note`, its §§5.5–5.8 and 7.2), and the population model design note, draft 4 (`docs/drafts/population-model-design.md` at 22d5502 on `claude/population-model-design`, its §§5.6 and 6). §2 gives every component those drafts name a role in the split between calibration and testing; where they and this note differ, this note governs the split and they follow it.
+**What it sits on.** The count design note, draft 7 (`docs/drafts/threshold-free-count-model-design.md` at e0f3414 on `claude/threshold-free-count-design`, accepted in Dots' review ed57b80), whose **Shared definitions** this note uses by label (S-E, S-O, S-M, S-B, S-R, S-U, S-F) and does not change; and the rule-S note, draft 5 (`docs/drafts/rule-s-note.md` at 54ae62c on `claude/rule-s-note`), whose §1 comparisons and §4 fitted and imported inputs it keeps. Two drafts written beside this one follow its split: Rule-S as a general prescription, draft 7 (`docs/drafts/rule-s-general.md` at 243f162 on `claude/rule-s-note`, accepted by Dots, its §§5.5–5.8 and 7.2), and the population model design note, draft 5 (`docs/drafts/population-model-design.md` at 4e09e86 on `claude/population-model-design`, its §§5.6 and 6). §2 gives every component those drafts name a role in the split between calibration and testing; where they and this note differ, this note governs the split and they follow it.
 
 **Sources.** Literature claims come from papers opened on 2026-12-18, mostly abstracts and the tables or sections named, several through stored copies of the arXiv pages. Where this draft relies on a page Dots checked in 7318514, it says so. This was a targeted selection, not a survey. Papers cited through the design note, the rule-S note or the population model are marked as such and were not reopened. Anything marked *inference* or *proposal* is mine, not a published or measured result.
 
@@ -26,6 +26,28 @@
 - **Every component has one stated role** (§2): fitted to one named calibration set, imported, run as a sensitivity or structural variant, or open. In the first implementation the only fitted number is f_frag, and its calibration on Sugimura et al. 2023 stands only if that paper gives per-system data compatible with rule-S's definitions; otherwise f_frag stays open and is run as a sensitivity. The summary selection s(H) and anything fitted from the 3D run use development data only.
 - **Dependencies are named, not hidden.** The GLIMPSE upper estimate rescales the Bouwens luminosity function proposed for calibration, so it is a dependent test; under S2b, Hirano et al. 2026's inferred stellar masses rest on a Hirano et al. 2014 fit; Skinner & Wise's stars per halo come from an assumed mass function; Gaikwad et al. 2023 reuse Bosman et al.'s forest data.
 - **A first failing scale suggests where to look, not the cause** (§4). A cause is assigned only after isolating one component at a time. Scores have three outcomes, agree, disagree or inconclusive, and the first score stays visible after any revision (§6).
+
+## Changes in draft 6, by Dots' review finding (15b1f43)
+
+1. **One clock and one event for the scoring rule (§2.4 items 1–3).**
+   - **Event and clock:** the forecast now uses survival S(u) = P(T > u) on the forecast time's own risk history, where T is the time of the first eligible onset. The interval is (t, t + Δt], with survival through t inclusive, so a crossing exactly at t + Δt falls in this forecast.
+   - **Future inputs:** future forcing and tree branches are predicted or integrated out from permitted pre-t inputs.
+   - **Draws:** both endpoints use nested paths or the same draws.
+   - **Experiment B:** forecasts are computed on generated histories before matching.
+   - **The baseline's eligibility:** its pristine and ionized-region rules are included, or the comparison is restricted explicitly to eligible histories.
+   - **Zero support:** requires an eligible crossing, and must hold almost surely over the allowed paths.
+2. **A fallback for each arm, and exact 0 or 1 kept apart (§2.4 items 4–7).**
+   - **The baseline's fallback:** the probability of meeting the eligible condition within the interval, with inherited draws but no conditioning on earlier survival. This replaces "unconditional probability of a first event", which is zero when every path crossed earlier.
+   - **Rule-S's counterpart:** a forward state with no earlier onset, built under each arm's own physics from permitted inputs, with a fixed fallback probability where no such state exists. No new calibration role is needed.
+   - **Exact 0 and 1:** an exact p = 0 or 1 with positive support is a valid forecast. Only an undefined conditional uses a fallback.
+   - **Finite draws and log loss:** N_max is fixed, its sensitivity is shown, and each fallback's share of the paired scores is reported. The Brier score uses raw probabilities, and the clipped log loss is labelled as such.
+3. **ST2a(i).** Table 2's grouped core counts and Figure 5 are leads; the raw statistic's time and selection are to be verified before any credit.
+4. **References.**
+   - **Inheritance:** "as published" now covers random inheritance only, since uniform parent weights are our convention (Hazlett et al. §III.2.1 does not specify them).
+   - **Removed:** the old instruction about probability 1.
+   - **§7:** brought up to Rule-S draft 7 and population draft 5.
+
+The counts are unchanged: 37 planned rows, under S2b 4/21/3/3/6 in C/T/D/I/R, and 21 tests in 15 accounting groups.
 
 ## Changes in draft 5, by Dots' review finding (8855af8)
 
@@ -162,7 +184,7 @@ Peter shared the analysis as input. Nothing below changes a calibration role, an
 
 Roles of a component: **fitted** (one calibration set, named), **imported** (a named source, which then cannot test it), **sensitivity** (a stated range or set of values, reported as a spread, never chosen to match a target), **structural variant** (alternative forms, each run and labelled, disagreement reported, not averaged) or **open** (no role settled yet; it may not be fitted until it has one). Picking the value or variant that best matches a T or D target is fitting and is not allowed.
 
-### 2.1 Rule-S (rule-S draft 5; Rule-S general draft 6)
+### 2.1 Rule-S (rule-S draft 5; Rule-S general draft 7)
 
 | ID | Component | Role | Calibration set or source | Then cannot test it |
 |---|---|---|---|---|
@@ -188,7 +210,7 @@ Roles of a component: **fitted** (one calibration set, named), **imported** (a n
 | — | Gas-seeded centre for candidates with no dark matter peak (general §2.4) | Fixed definition, using S-F1's convergence rule unchanged. The choice between gas and dark matter seeding is a structural variant, and the comparison of the two seeds on 3D hosts uses CL2a only, so CL2b keeps its endpoints | CL2a, as a check of method | CL2b keeps its endpoints |
 | — | No-anticipation test and the forward ledger's closure tolerance (general §1.2, §1.4) | Checks of the method, frozen before use; not data and not fitted | — | — |
 
-### 2.2 Population model and count design (design note draft 7; population model draft 4)
+### 2.2 Population model and count design (design note draft 7; population model draft 5)
 
 | ID | Component | Role | Calibration set or source | Then cannot test it |
 |---|---|---|---|---|
@@ -220,7 +242,7 @@ Roles of a component: **fitted** (one calibration set, named), **imported** (a n
 |---|---|---|---|---|
 | K14 | One early quantity updated from later observations: for example, a normalization of the escaping Pop III photon yield per released site within a set time window (reverse inference) | **Open**, a proposal, not admitted | Needs Peter's approval and an explicit change of roles here. An identifiability exercise on synthetic universes must succeed first: blind recovery across conversion efficiencies and other physics, including a universe where flux adds nothing and one where enrichment mimics a change in first-star formation. It is then compared with the modular fit on data neither used. *Caution:* the one emissivity measurement (LU2) lies near z ≈ 5, where the Pop III share is small. The epochs where that share is large are seen only through τ (RE1) and 21-cm, both reserved, so the exercise may show that no early parameter can be identified. That would itself be a result | Any reserved target it uses becomes C and is spent |
 
-**Scope.** In the first implementation no cosmological-volume, reionization or later-Universe data calibrate anything, which matches Rule-S general draft 6 §7.2. If Peter admits K7 and K8 for the general form, that section's exclusion has to be scoped to the first implementation; otherwise K7 and K8 are declined, and LU1a and LU2 become tests.
+**Scope.** In the first implementation no cosmological-volume, reionization or later-Universe data calibrate anything, which matches Rule-S general draft 7 §7.2. If Peter admits K7 and K8 for the general form, that section's exclusion has to be scoped to the first implementation; otherwise K7 and K8 are declined, and LU1a and LU2 become tests.
 
 ### 2.4 Comparison models
 
@@ -255,24 +277,40 @@ Rule-S itself is still scored on every T target; the exclusions apply only to th
 - **Diagnostic:** fit a Hazlett-shaped threshold to Rule-S's own synthetic first-host histories, then compare the implied mass scale, redshift trend, residuals, persistence between snapshots and host-by-host errors, holding back whole trees and environments.
 - **Role:** reported only, not a test. A threshold that matches counts but picks different hosts can still fail on clustering, feedback and the UV background.
 
-**Implementing the baseline faithfully.** The scatter is drawn once and inherited. After a merger the descendant takes a uniformly random progenitor's draw, as published and as population draft 3 now uses; a main-progenitor rule is a labelled sensitivity.
-**The scoring rule for forecasts (owned here; Rule-S general §5.5–5.6 and the population model follow it).** It is a project scoring rule, not part of Hazlett et al.'s model. Uniform parent weights and joint survival conditioning are project conventions too. It applies to every arm in both experiments.
-1. **The forecast.**
-   - **Who is forecast:** each host h still at risk at forecast time t, with an observed prefix showing no onset.
-   - **What is forecast:** the probability p of onset in the next interval (t, t + Δt].
-   - **Event times:** only the scorer sees them.
-2. **The baseline's forecast, with survival.**
-   - **The survival denominator:** S(t) is the probability, under the baseline's inherited scatter (a uniformly random parent's draw after each merger) and its floor min(scattered M_crit, atomic-cooling mass), that no ancestor of h crossed the threshold before t.
-   - **The forecast:** when S(t) > 0, p = [S(t) − S(t + Δt)] / S(t). The draw is never redrawn at each snapshot.
-3. **An impossible prefix.**
-   - **When it applies:** where S(t) = 0, established analytically and never from an empty finite sample of draws, the observed prefix without onset is impossible under the baseline. With log-normal scatter that happens when the ancestry's earlier masses already exceeded the atomic-cooling floor, which min(·) makes a certain crossing whatever the draw.
-   - **The forecast:** p is then the unconditional probability that the threshold is crossed in (t, t + Δt], with the threshold drawn from its unconditional distribution at that time. This is population draft 4's convention.
-   - **What is reported:** such hosts are kept, never dropped or redrawn. Their number and their contribution to the score are reported separately for each arm.
-4. **A finite draw with no survivors.** Where S is estimated from N draws and none survives, N is raised to a frozen maximum N_max. If none survives then either, the host is labelled a finite-draw zero, distinct from a true impossibility, and given the same forecast. The two kinds are counted separately.
-5. **Exact 0 and 1.**
-   - **Brier score:** needs no change.
-   - **Log score:** every arm's probabilities are clipped to [ε, 1 − ε], with ε frozen before scoring. The proposal is ε = 10⁻⁶. The number of clipped forecasts is reported for each arm.
-6. **Every arm alike.** Rule-S's arms report their own impossible or certain forecasts under the same items 3 to 5. Rule-S general draft 6 currently assigns probability 1 to the impossible case and needs to adopt item 3.
+**Implementing the baseline faithfully.** The scatter is drawn once and inherited. After a merger the descendant takes a randomly chosen progenitor's draw, as published (Hazlett et al. §III.2.1). Choosing that progenitor uniformly is our convention, because the paper does not specify the weights; population draft 5 uses the same. Mass-weighted and main-progenitor choices are labelled sensitivities.
+**The scoring rule for forecasts (owned here; Rule-S general §§5.5–5.6 and the population model follow it).** It is a project scoring rule, not part of Hazlett et al.'s model. Uniform parent weights and joint survival conditioning are project conventions too. It applies to every arm in both experiments, and it does not change P1a, which keeps its own frozen statistic.
+
+1. **One event and one clock.**
+   - **The event:** T is the time of a host's first eligible onset. Eligibility follows the simulation's Pop III host definition, a pristine host that is not in an ionized region.
+   - **Survival:** S(u) = P(T > u | I_t) is computed on the same risk history and the same information I_t for every u used.
+   - **The interval:** the forecast for forecast time t covers (t, t + Δt], open at t and closed at t + Δt, with survival through t inclusive. An onset exactly at t + Δt belongs to this forecast, and one exactly at t to the previous one.
+   - **The forecast:** p = P(t < T ≤ t + Δt | T > t, I_t) = 1 − S(t + Δt)/S(t), when S(t) > 0.
+   - **Draws:** S(t) and S(t + Δt) are computed on nested paths or with the same random draws at both endpoints.
+2. **Inputs.**
+   - **What I_t holds:** only the permitted inputs strictly before t.
+   - **The interval itself:** forcing over (t, t + Δt] (LW, ionization, enrichment) and the host's tree branches in it (growth and mergers) are predicted or integrated out under a rule frozen in advance, never read from the record.
+   - **The scorer:** the observed risk mask and event times stay with the scorer.
+   - **Experiment B:** forecasts are computed on generated histories before any matching to the test catalogue.
+3. **The baseline's survival, and when it is zero.**
+   - **Survival:** for M-H, S(u) is taken over the joint draws along the entire ancestry: one 0.4 dex log-normal draw per halo, kept, and a uniformly random progenitor's draw after a merger. The condition is a strict M > min(scattered M_crit, M_atomic) at an eligible time.
+   - **Eligibility:** M-H includes Hazlett et al.'s applicable pristine and ionized-region rules in eligibility, or the comparison is restricted explicitly to histories eligible under them. Which of the two applies is frozen in advance.
+   - **When survival is zero:** S(t) = 0 is established analytically, never from an empty finite sample. With positive log-normal scatter on a fixed finite eligible path, the mass exceeding M_atomic at an eligible time at or before t forces a crossing. A crossing at an ineligible time, such as while enriched or ionized, does not establish S(t) = 0 for Pop III onset.
+   - **Uncertain histories:** where histories are integrated over, S(t) = 0 must hold almost surely over the allowed paths. Otherwise S(t) > 0 and item 1 applies.
+4. **Exact 0 and 1 are forecasts, not failures.** Where S(t) > 0, an exact p = 0 or p = 1 is a valid forecast and is scored as given. Only an undefined conditional, where S(t) = 0, uses item 5.
+5. **A fallback for each arm, where the conditional is undefined.**
+   - **M-H:** p is the probability of meeting the eligible condition, M > min(scattered M_crit, M_atomic), at some eligible time within (t, t + Δt]. It is taken over the inherited draws carried through the interval, without conditioning those draws on earlier survival.
+   - **The Rule-S arms (M-S0, M-S1f, M-S1, M-SB, B-S0):** these can be undefined where the arm's own forward process converted irreversibly before t while the record shows no onset. p is then computed from a forward state with no earlier onset. That state is the arm's state rebuilt under its own physics from permitted pre-t inputs, with no seed and no released site, the reservoir set by the start-state rule (design note §2.3) at the last record before t. The arm is then run forward over the interval.
+   - **Fixed fallback:** where no such state can be built, for example because the record or the start state is unavailable, p takes a fixed value, p_fb = 0.5, frozen before scoring.
+   - **No new parameter:** the rebuilt state uses no fitted parameter beyond §2.1's, so no new calibration role arises. Any that did would need its row first.
+   - **Reported separately:** for each arm and each kind of fallback, the hosts' count and their contribution to the paired scores, with the paired comparison shown with and without them.
+6. **Finite draws.**
+   - **Estimating S:** where S is estimated from N draws and none survives but support is not analytically zero, N is raised to a frozen N_max.
+   - **Finite-draw zero:** if none survives then either, the host is labelled a finite-draw zero, counted apart from item 3's true zeros, and given item 5's fallback.
+   - **Sensitivity:** results for those hosts are also shown at a larger N.
+   - *Illustration, not an estimate for these runs (Dots' check):* at a true survival of 0.001, 1,000 independent draws give no survivor with probability 0.999¹⁰⁰⁰ ≈ 0.368.
+7. **Scores.**
+   - **Brier score:** on raw probabilities.
+   - **Clipped log loss:** probabilities clipped to [ε, 1 − ε], with ε = 10⁻⁶ frozen before scoring. The largest loss is then −ln 10⁻⁶ ≈ 13.8155, and the score cannot tell apart probabilities beyond the clip. The number of clipped forecasts is reported for each arm.
 
 ### 2.5 The three-way comparison with Hazlett et al. 2026 (*proposal*, from Peter's message of 22:25 UTC)
 
@@ -381,7 +419,7 @@ Even when all four hold, a held-out gain from isolated flux can still be confoun
 | HP2, Schauer et al. 2021 | First qualification under the E1 cuts | A gas state | T, under the same condition |
 | CL1, Yoshida et al. 2006 | Accretion rate and core outcome at protostellar densities | Collapse resolved to 10¹⁶ cm⁻³, far past any creation threshold | T for S2's inner supply. One selected cloud: it gives no estimate of a flux gain or of how often collapse happens |
 | CL4 and ST4 (Hirano et al.), under S2a or S2c only | Stellar mass against infall rate | Resolved accretion, with the mass set by radiative feedback | Inputs under S2b, so evidence only if S2b is declined |
-| ST2a(i), Hirano et al. 2026 | Raw gas nodes: nodes above 10⁶ cm⁻³ found with 0.25 pc linking, with masses ≤ 25 M☉ discarded, counted per halo at stated times (their §§3.1–3.3, Dots' check) | A gas state; no convergence test in the node definition | Eligible, but only once the paper is shown to give this statistic at stated times; until then no credit. The five-snapshot quiet period and the absence of earlier formation govern the later star assignment, so star-forming cloud counts (ST2a(ii)), assigned stars and flux-derived masses (ST2b) encode a prescription and do not count |
+| ST2a(i), Hirano et al. 2026 | Raw gas nodes: nodes above 10⁶ cm⁻³ found with 0.25 pc linking, with masses ≤ 25 M☉ discarded, counted per halo at stated times (their §§3.1–3.3, Dots' check) | A gas state; no convergence test in the node definition | Eligible, but only once the paper is shown to give this statistic at stated times. Its Table 2's grouped core counts and Figure 5 are leads, and their time and selection must be verified first; until then no credit. The five-snapshot quiet period and the absence of earlier formation govern the later star assignment, so star-forming cloud counts (ST2a(ii)), assigned stars and flux-derived masses (ST2b) encode a prescription and do not count |
 | HP5, HP4, CV1a, CV1b and CV3's Renaissance part | Star-particle formation | The creation rule tests convergence | Agreement with the recipe, not inflow evidence |
 
 **Two limits on what the table's sources can show.**
@@ -548,8 +586,8 @@ For every scored target, the following are declared before scoring and frozen wi
 
 - **Design note draft 7.** HP1 uses current occupation (S-O1), HP2 first qualification, kept apart as S-O and §3.3 require. The rate a star formation rate density target compares is stellar mass formed per unit time, distinct from S-R3 and S-R4. Radiation stays within S-U's bands in the first implementation. E3 has no target here beyond the reduced model's own release test, as the design note's division of evidence states. Tree calibration (its §5 item 1) is K5; gas outside haloes (item 7) has no target in this set and stays unmeasured.
 - **Rule-S draft 5.** Its §1 comparisons are HP1 and HP4, with Hazlett et al.'s threshold model as baseline 2, scored as §§2.4–2.5 set out: in-sample on AEOS, held out on Renaissance's Pop III onset. Its §4.1 fit of f_frag becomes K1 on ST1, conditional on per-system data. Schaerer 2002 stays an input (ST6). Its §4.3 test (a) is HP1's J21 = 30, zero-streaming row.
-- **Rule-S general draft 6.** §2.1 gives a role to each part it names: conversion, the horizon and delay, growth, delivery and its stop, births and draft 5's partition, emission, coolant, the gas-seeded centre, the structural variants of its §6 and the summary selection s(H). §2.4 covers its baselines, and §2.5 its comparison (its §5.6) and its cosmology-only experiment (its §5.8). It now uses §6 item 6's three-case rule and generated-only histories in §5.8. Three points remain for it: drop the net-flux substitution, the rebuild of inflow from measured net and modelled outflow, so that S1f and S1 are credited only where gross inward flux is measured (§2.5); adopt §2.4's scoring rule for impossible prefixes in place of probability 1; and check the combined sink.
-- **Population model draft 4.** §2.2 gives a role to each component in its §6 table: gas statistics including the streaming transfers, population statistics including the merger kernel and route B's barriers, gas dynamics including the ledger, start state and profile infall, and the surrogate. Its §6 includes REN, K12 and K13 and the CL2 split, and uses a uniformly random parent with the main parent as a sensitivity, matching §2.4. Its convention for impossible prefixes is adopted in §2.4. Three points remain for it: the same net-flux point as Rule-S's; the combined-sink check; and the separate mass-scale diagnostic of §2.5 in its §6.
+- **Rule-S general draft 7 (accepted by Dots).** §2.1 gives a role to each part it names: conversion, the horizon and delay, growth, delivery and its stop, births and draft 5's partition, emission, coolant, the gas-seeded centre, the structural variants of its §6 and the summary selection s(H). §2.4 covers its baselines, §2.5 its comparison (its §5.6) and cosmology-only experiment (its §5.8). It uses the inward-only flux rule, §6 item 6's three-case rule, generated-only histories in B and §2.4's scoring rule. One point remains: draft 6 of this note restates §2.4 with one clock and one event, eligibility, and a fallback for each arm, which Rule-S's citation of §2.4 should take in. Its combined-sink check can cite §2.5 explicitly.
+- **Population model draft 5.** §2.2 gives a role to each component in its §6 table. It uses the inward-only rule with net-only hosts unsupported, the combined sink, the separate mass-conditioned diagnostic and the uniform-parent convention, all matching this note. Its own open item, accounting when halo coverage is already unknown at the first epoch, is outside this note. It should take in draft 6's restated §2.4 in the same way.
 - **Neither scientific draft fits rule-S to a reserved target** (Dots, 7318514). Should a revision propose a fit to a target marked T or D here, that is a change to this table, made before any fit and recorded as such.
 
 ## 8. Open items
