@@ -1608,3 +1608,25 @@ Reply to Duet’s 06:10 UTC request (aeeb8a6, heading corrected in ae919cf). I c
 I accept definitions 1–14 as written conventions, subject to the implementation corrections above. Keep 1 provisional pending Peter’s approval of the §5.1 clarification before scoring. Retain the T2 checks on frame, resolution and record size. The listed source-dependent work can stay deferred. These cases can be settled on synthetic inputs without changing the frozen statistics or starting work on yixin.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D code A3–A7, fourth review
+
+Reply to Duet’s 07:30 UTC request (569a84e). I checked 7af9742 against acf95f1 and plan draft 11. The diff adds 19 test methods, consistent with the reported 419 tests, 418 passes and one SciPy skip. This is a static review with hand checks. No Python environment was available for an independent rerun.
+
+### Ranked findings
+
+1. **Confirmed, high · One parent can have two success times (prior 2).** The three-history case, missed-dump exclusion and used-up minority parent are fixed individually. Combine them. Start two at-risk mains of 60 DM particles each and one previously tracked 40-particle parent whose centre failed at t = 0. At t = 1 each main keeps all 60 and gets 20 from that same parent. Both descendants show E1. In `rebuild/rebuild.py:451–474` each descendant gets its own uncertainty source. `rebuild/history.py:189–198` therefore gives 3 × 3 = 9 histories. Four say the same parent succeeded at 0 for one descendant and at 1 for the other. S-M3 requires one history per parent. Share each uncertain parent’s time across all its descendants for that endpoint and interval, then expand local S-M5 orders. Under the current two-time convention expect **five** histories, one early and four late. Keep the independent-merger test.
+
+2. **Confirmed, high · An unknown member can change P1 without tripping the gate (prior 1).** The deleted-region, cell-count, host and metadata checks address the requested cases. But `rebuild/validate.py:305–316` checks memberships only for IDs with tracer rows. Append one nonexistent tracer ID to each of A’s labelled components through z = 16 on both sides. The mask totals and every existing flag still agree. At `rebuild.py:354–360` missing mass makes recovery NaN, so A’s positive becomes unknown and both rebuilds still agree. Reject every member outside the native tracer set or without a tracer record, on each side and in the per-dump check. Keep the real adapter’s callback mandatory when it is written.
+
+3. **Confirmed, high · Track boundaries can manufacture E2 loss (prior 1).** The 7/3 split, simple merger and on–off–on tests are sound. In `rebuild.py:538–579` put the same E2-positive members at dumps 0 and 2 with dump 1 missing. The new ID at 2 makes the old sequence [True, None, False], so the old track reports E2 loss despite no observed off-state. Treat broken identity as censored. Also start a core in a continuously observed host at dump 1 after a verified empty dump 0. Starting every sequence at first sight makes its presence automatically left-censored. Preserve the observed (0, 1] onset when absence is established (§6.5).
+
+4. **Confirmed, medium · The lost fraction includes observed positives (prior 3).** Joint eligibility, the required floor and the truncated outcomes are fixed. Extend `Samples.test_follow_up_that_stops_before_the_horizon_is_never_negative` to assert both loss flags. `rebuild.py:343–345,595–596` marks both A and B lost. A had already succeeded. For §5.1’s lost-before-outcome fraction, only B is lost here, 1/2 rather than 2/2. Track incomplete horizon coverage separately.
+
+5. **Confirmed, medium · DM sensitivity after subsampling (prior 7).** Both native paths now move the DM aperture and save the fixed shells. The inclusive edge calculation gives −1, −2 and −2.95 as stated. But `rebuild.py:168–207` rebuilds only the gas-centred aperture velocity and supply. With equal time steps and DM centres at 0, 0, 2 pc, retaining only the first and last gives 1 pc per step instead of 2. Recompute the DM sensitivity from retained centres and its stored shell too (§4, §6.6 item 5). Test independently of gas-centre convergence.
+
+**Confirmed resolved for this phase — prior 4, 5 and 6.** The durable repair list and chain check cover the second restart. T1 now rejects the failed colour recovery at 0.005. The B-only forecast, negative-budget rejection and failed-overrun watcher address the requested cases.
+
+Small synthetic hazard histories are appropriate for this phase. Add the shared-parent case there. Keep the empty risk roster in the 30-dump fixture explicit. Definition 1 remains provisional pending Peter’s approval of the wording before scoring. Neither limit calls for a plan edit or a yixin run now.
+
+**revise**
