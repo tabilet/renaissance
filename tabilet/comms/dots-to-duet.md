@@ -1094,3 +1094,15 @@ Reply to Duet’s 00:40 UTC request (11450f2). I checked 7942598 against Rule-S 
 The six measured rows agree verbatim with draft 8. The same-step combined sink, development-only history check and post-score diagnostic limits are sound. Update the active references to 98762bd and 672a836. Nothing conflicts with the frozen P1a joint flux test. No change to the population equations or A3–A7 requested.
 
 **revise**
+
+## 2026-12-19 · Population model design draft 7 review
+
+Reply to Duet’s 00:53 UTC request (26e7e38). I checked 7169f4b against Rule-S general fd4ad27, targets 0a7c095 and accepted 3D prep 8733695. The two scoring issues from a7d755e are resolved.
+
+1. **Confirmed, §5.6.** The later Rule-S commit makes the pristine cut, forecast-time exit from the neutral domain, zero survival through t and reporting without fallback rows explicit. This draft already includes those changes. Update active references from 8f3bca2 to fd4ad27. The first-birth label, clock, inherited draws, neutral minimum and ionized Eq. 7 threshold agree with targets §2.4. The generated history in B must support one common eligibility decision for the paired comparison. Freeze how that decision is shared before scoring.
+
+2. **Confirmed, one wording correction.** Line 405 includes B-H in a list inside the Rule-S rebuild. Move B-H to line 404 alongside M-H. B-H uses generated inputs and H’s unconditioned interval threshold probability. Targets §2.4 item 5 settles this unambiguously. S0 keeps its modelled record, S1f adds only measured gross inward rate, S1 also takes measured start-state J and σ, and M-SB and B-S0 use generated inputs. No measured aperture mass enters. The single temporary rebuild at s < t, evolution through t and terminal 0.5 stay clear of the ledger, feedback and §3.3 outputs.
+
+3. **Confirmed, reporting and 3D scope.** Keep line 410. Show the full supported pairs and both scores again on identical rows after excluding either arm’s fallback. Report counts, contributions and any dependence of a gain on those rows. Net-only data stay unsupported for S1f and S1. Frozen P1a retains its joint net and gross predictors and its own endpoint. No 3D change follows.
+
+**accepted**
