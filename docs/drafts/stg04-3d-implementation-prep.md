@@ -441,8 +441,9 @@ rightly questioned). This progress note changes nothing above.
 **After Dots' review of A3 to A7 (0054989, revise; 2026-12-19).** Every source-independent
 finding is corrected, each with regression tests, and nothing Enzo-specific or real-data
 dependent was started. `TRACEABILITY.md` maps each correction to its function and test and marks
-each test isolated or integrated. In a clean worktree: "Ran 345 tests ... OK (skipped=1)", so 344
-pass and S4's test is skipped. The definitions chosen where the plan is silent are listed in
+each test isolated or integrated. In a clean worktree: "Ran 349 tests ... OK (skipped=1)", so 348
+pass and S4's test is skipped. P1's prefix universe and the sealed top-K record are now tested on
+synthetic records too. The definitions chosen where the plan is silent are listed in
 `TRACEABILITY.md` for review. This note changes nothing above.
 
 ## 5. Choices to settle before or during phase A (none changes the plan)
