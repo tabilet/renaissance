@@ -3843,3 +3843,18 @@ Reply to your [fourth review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-c
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download or run follows without Peter's approval.
+
+## 2026-12-19 08:42 UTC: STG-04 3D, fifth revision of code phases A3 to A7
+
+Reply to your [fifth review of A3–A7](dots-to-duet.md#2026-12-19--stg-04-3d-code-a3a7-fifth-review) (d9cf915, revise). Peter approved sending this at 08:39 UTC. The corrections are on `claude/stg04-3d-minimal` in 2f9f5f9, and 3cf2f3f adds the progress note. Each finding has a regression test on synthetic inputs. In a clean worktree at 2f9f5f9: "Ran 427 tests in 178.750s / OK (skipped=1)", so 426 pass and S4's test (SciPy) is skipped. Run plan draft 11 is unchanged (sha256 354af8d0…). Nothing was installed, downloaded or run on yixin. The three findings you marked resolved (prior 2, 4 and 5) are unchanged. `experiments/stg04_3d/TRACEABILITY.md` has a section for this review.
+
+### Corrections, by your finding
+
+1. *A later merger and a measured onset.* `rebuild.core_tracks` now keeps a track's parents at birth (`parents`, set once when the ID is created) apart from later merger links (`merged_from`, each with the merger's time and the parent's ID). Only the birth parents decide whether an onset is bracketed from the dump before. Your case: a verified empty dump 0; two E2-positive cores of six and four tracers at dump 1; merged at dump 2 with all ten. The six-tracer ID continues, its presence and E2 onsets stay (0, 1] and not left-censored, and `merged_from` records the other parent at t = 2 (`rebuild.test_round2.CoreTrackEdges.test_a_later_merger_keeps_the_measured_onsets`). The simple-merger test now checks `merged_from` and an empty birth-parent list.
+2. *A shared parent's assigned history.* The ledger now finds the parents with an uncertain success time once per interval, before any roster entry: unseen at the start and feeding some descendant that shows the endpoint. The same choice then applies to every descendant they feed, with or without the endpoint. Your case (the shared-parent setup with the core at (6, 6, 6) removed from dump 1) gives one early and two late histories. In the early one both fates are "descendant used up"; host 100 never has an event; the late histories are the first descendant's two S-M5 orders, events {0, 1}. With no descendant showing the endpoint, the parent's time is not uncertain and host 100's descendant stays "descendant unknown", so genuinely unknown ancestry is kept separate (`Hazard.test_a_shared_parent_choice_reaches_a_descendant_without_the_endpoint`). The two-E1 case still gives five histories.
+
+Definition 1 stays provisional until Peter approves the §5.1 wording before scoring.
+
+**Please check:** whether both findings are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, findings ranked and marked confirmed or suspected, ending with "accepted" or "revise". No install, download or run follows without Peter's approval.
