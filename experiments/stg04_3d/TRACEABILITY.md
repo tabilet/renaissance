@@ -213,6 +213,13 @@ Test names are in `<module>.<Class>.<test>` form under `experiments/stg04_3d/`.
 | 5 | The DM-centred aperture's velocity and supply are rebuilt from the retained DM centres and its own stored shell, whatever the gas centre did | `rebuild.backward_differences` | `DMSensitivity.*` |
 | — | The 30-dump fixture's risk roster is empty in every interval, by design (both hosts first seen above the floor); the hazard is exercised on synthetic histories | — | `Hazard.test_the_30_dump_fixture_has_an_empty_risk_roster` |
 
+## Fifth review (Dots d9cf915): corrections and their tests
+
+| Finding | Rule | Function | Test (`rebuild.test_round2`) |
+|---|---|---|---|
+| 1 | A core track's parents at birth are kept apart from later merger links (`merged_from`, with the merger's time), so a later merger cannot turn a measured onset into a left-censored one | `rebuild.core_tracks` | `CoreTrackEdges.test_a_later_merger_keeps_the_measured_onsets`, `CoreTracks.test_a_merger_records_every_parent` |
+| 2 | The parents with an uncertain success time are found once per interval (unseen at the start and feeding some descendant that shows the endpoint); the same choice then applies to every descendant they feed, with or without the endpoint; with no such descendant the ancestry stays unknown | `rebuild.ledger` | `Hazard.test_a_shared_parent_choice_reaches_a_descendant_without_the_endpoint` (three histories), `test_one_uncertain_parent_feeding_two_descendants_has_one_success_time` (five) |
+
 ## Definitions chosen where the plan is silent (Dots b31a858 decisions)
 
 1. The binding proxy's crossing is downward, proxy ≤ threshold (provisionally 1.0, frozen from

@@ -203,7 +203,8 @@ class CoreTracks(unittest.TestCase):
         tr = {k: v for k, v in rb.core_tracks(run, T.Tracks(run)).items() if k[0] == "core"}
         merged = tr[("core", 0.0, 100)]                           # the parent holding most tracers
         self.assertEqual(merged["n_seen"], 2)
-        self.assertEqual(merged["parents"], [["core", 0.0, 101]])
+        self.assertEqual(merged["merged_from"], [[1.0, "core", 0.0, 101]])
+        self.assertEqual(merged["parents"], [])                     # no parent at birth
 
     def test_e2_brackets_tell_a_continuous_e2_from_an_intervening_loss(self):
         on = self.run_of(*[[self.lab(range(10), e2=True)] for _ in range(3)])
@@ -232,6 +233,23 @@ class CoreTrackEdges(unittest.TestCase):
         self.assertEqual((old["E2"]["loss_lower_t"], old["E2"]["loss_upper_t"]), (None, None))
         self.assertEqual((old["present"]["loss_lower_t"], old["present"]["loss_upper_t"]), (None, None))
         self.assertTrue(tr[("core", 2.0, 100)]["present"]["left_censored"])   # new ID after the gap
+
+    def test_a_later_merger_keeps_the_measured_onsets(self):
+        # Dots, d9cf915 item 1: a verified empty dump 0; two E2-positive cores of six and four
+        # tracers at dump 1; merged at dump 2. The six-tracer ID continues with its onsets
+        # (0, 1] for presence and E2, and the merger is recorded apart
+        e = lambda m: self.lab(m, e2=True)
+        run = [dump(0.0, [mk(ids(0), (1, 1, 1))]),
+               dump(1.0, [mk(ids(0), (1, 1, 1))], cores=[e(range(6)), e(range(6, 10))])]
+        before = rb.core_tracks(run, T.Tracks(run))[("core", 1.0, 100)]
+        run.append(dump(2.0, [mk(ids(0), (1, 1, 1))], cores=[e(range(10))]))
+        after = rb.core_tracks(run, T.Tracks(run))[("core", 1.0, 100)]
+        for ep in ("present", "E2"):
+            self.assertEqual((before[ep]["lower_t"], before[ep]["upper_t"]), (0.0, 1.0), ep)
+            self.assertEqual((after[ep]["lower_t"], after[ep]["upper_t"], after[ep]["left_censored"]),
+                             (0.0, 1.0, False), ep)
+        self.assertEqual(after["merged_from"], [[2.0, "core", 1.0, 101]])
+        self.assertEqual(after["n_seen"], 2)
 
     def test_an_observed_absence_brackets_the_onset(self):
         run = [dump(0.0, [mk(ids(0), (1, 1, 1))]),
@@ -491,6 +509,34 @@ class Hazard(unittest.TestCase):
         self.assertEqual(early[0]["events"], 0)
         self.assertEqual(sorted(a["events"] for a in late), [0, 1, 1, 2])
         self.assertEqual({a["confirmed_events"] for a in iv["assignments"]}, {0})
+
+    def test_a_shared_parent_choice_reaches_a_descendant_without_the_endpoint(self):
+        # Dots, d9cf915 item 2: the shared-parent case with only the first descendant showing
+        # E1. Early (the parent succeeded at 0): both descendants used up. Late: the first
+        # descendant's two S-M5 orders, and no new event for host 100. Three histories
+        b = dump(-1.0, [mk(ids(0, 60), (1, 1, 1), M=10.0), mk(ids(100, 60), (6, 6, 6), M=10.0),
+                        mk(ids(200, 40), (3, 3, 3), M=10.0)])
+        p = mk(ids(200, 40), (3, 3, 3))
+        p["R200"] = float("nan")
+        d0 = dump(0.0, [mk(ids(0, 60), (1, 1, 1)), mk(ids(100, 60), (6, 6, 6)), p])
+        d1 = dump(1.0, [mk(ids(0, 60) + ids(200, 20), (1, 1, 1)), mk(ids(100, 60) + ids(220, 20), (6, 6, 6))],
+                  cores=[core((1, 1, 1))])
+        iv = rb.ledger([b, d0, d1], "E1", 100.0)[1]["ledger"]
+        src = "parent 200 at 0"
+        early = [a for a in iv["assignments"] if a["assignment"][src] == "succeeded at 0"]
+        late = [a for a in iv["assignments"] if a["assignment"][src] == "succeeded at 1"]
+        self.assertEqual((len(early), len(late)), (1, 2))
+        self.assertEqual(early[0]["fates"][("host", 0)], ("merger", "descendant used up"))
+        self.assertEqual(early[0]["fates"][("host", 100)], ("merger", "descendant used up"))
+        for a in iv["assignments"]:
+            self.assertNotEqual(a["fates"][("host", 100)][0], "event")
+        self.assertEqual(sorted(a["events"] for a in late), [0, 1])
+        # genuinely unknown ancestry stays apart: with no descendant showing E1, the parent's
+        # time is not uncertain, and host 100's descendant stays unknown
+        d1n = dump(1.0, [v for k, v in d1["records"].items() if k[0] == "host"])
+        iv = rb.ledger([b, d0, d1n], "E1", 100.0)[1]["ledger"]
+        self.assertNotIn("assignments", iv)
+        self.assertEqual(iv["fates"][("host", 100)], ("merger", "descendant unknown"))
 
     def test_the_30_dump_fixture_has_an_empty_risk_roster(self):
         # stated, not hidden (Dots, 22ffe5d): both fixture hosts are first seen above the floor,

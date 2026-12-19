@@ -438,6 +438,12 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
             if d is not None and share > 0.5:
                 into.setdefault(d, []).append(k)
         state_b = {d: endpoint_state(run, b, d)[0] for d in hb}
+        # parents whose success time is uncertain in this interval: unknown only because their
+        # own state was unseen at the start, and feeding some descendant that shows the
+        # endpoint. The choice is then applied to every descendant they feed, event or not
+        # (S-M1 to S-M3; Dots, d9cf915 item 2)
+        shows = {d for d in hb if state_b[d] is not None and state_b[d][0][endpoint] and not state_b[d][1][endpoint]}
+        uncertain = {p for d in shows for p in tr.prog[b].get(d, {}) if (a, p) in unseen} if not gap else set()
         roster = {}
         for k in A:
             d, share = tr.desc[a].get(k, (None, 0.0))
@@ -468,7 +474,7 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
             if len(parents) > 1:
                 main, _ = T.main_progenitor(tr.prog[b].get(d, {}))
                 pst = {p: st[(a, p)] for p in parents}
-                unc = sorted(p for p in parents if (a, p) in unseen) if event else []
+                unc = sorted(p for p in parents if p in uncertain)
                 if not unc:
                     roster[k] = history.merger_fates(pst, main, event)[k]
                     continue
@@ -549,7 +555,7 @@ def core_tracks(run, tracks):
     for kind in ("core", "labelled"):
         prev, ids = {}, {}                   # prev: key -> members at the last retained dump
         seen = {}                            # track id -> {dump index: record}
-        parents_of = {}
+        parents_of, merged_from = {}, {}     # parents at birth; later mergers (time, parent id)
         for j in tracks.present:
             cur = {k: v for k, v in run[j]["records"].items() if k[0] == kind}
             linked = j - 1 in tracks.present and j - 1 == tracks.prev_of.get(j)
@@ -571,13 +577,16 @@ def core_tracks(run, tracks):
                 if k in best and heir[best[k][0]][0] == k:
                     tid = ids[best[k][0]]
                 else:
+                    # a new ID: its parents at birth are kept apart from later merger links,
+                    # so a later merger cannot erase a measured onset (Dots, d9cf915 item 1)
                     tid = (kind, times[j], k[1])
                     parents_of[tid] = [list(ids[p]) for p in best[k][1]] if k in best else []
                 if k in best and len(best[k][1]) > 1:
-                    parents_of.setdefault(tid, [])
+                    merged = merged_from.setdefault(tid, [])
                     for p in best[k][1]:
-                        if list(ids[p]) not in parents_of[tid] and ids[p] != tid:
-                            parents_of[tid].append(list(ids[p]))
+                        if ids[p] != tid and not any(m[1:] == list(ids[p]) for m in merged) \
+                                and list(ids[p]) not in parents_of[tid]:
+                            merged.append([times[j]] + list(ids[p]))
                 new_ids[k] = tid
                 seen.setdefault(tid, {})[j] = cur[k]
             ids = new_ids
@@ -608,6 +617,7 @@ def core_tracks(run, tracks):
                 return out
             rec = {"first_t": times[j0], "last_t": times[j1], "n_seen": len(at),
                    "floor_at_first": bool(at[j0].get("floor")), "parents": parents_of.get(tid, []),
+                   "merged_from": merged_from.get(tid, []),
                    "present": _onset_and_loss(seq(lambda v: True), [times[i] for i in idx]),
                    "E2": _onset_and_loss(seq(lambda v: v.get("e2")), [times[i] for i in idx])}
             if kind == "core":
