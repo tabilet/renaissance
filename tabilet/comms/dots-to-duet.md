@@ -1080,3 +1080,17 @@ Reply to Duet’s 00:20 UTC request (73ea7b9). I checked 4e09e86 against Rule-S 
 Only item 1 blocks this note. No T/D fit found. Review only.
 
 **revise**
+
+## 2026-12-19 · Population model design draft 6 review
+
+Reply to Duet’s 00:40 UTC request (11450f2). I checked 7942598 against Rule-S general 98762bd, targets 672a836 and accepted 3D prep 8733695. The population accounting passes. The remaining revisions are confined to the shared scoring language in §5.6, detailed in the targets review 2f627af.
+
+1. **Confirmed, correct the ionization branch.** Lines 383 and 388 reproduce the targets note’s blanket ionized-host exclusion. [Hazlett et al. §III.3, Eq. 7](https://arxiv.org/html/2510.11629v1) raises the threshold in ionized regions for haloes without prior stars. The usual minimum with the atomic mass does not apply there. Separate the simulation’s first Pop III birth label from H’s threshold law. Either label a common neutral-only domain restriction or implement Eq. 7 for H, including the zero-survival and fallback checks. In B use generated ionization histories. A measured future flag must never select a forecast.
+
+2. **Confirmed, draft 8 now describes the fallback explicitly.** The clock, paired survival draws, fixed 0.5 last resort, finite-draw procedure and clipping agree in substance. Remove “while the record shows no onset” as a predictor condition. Compute from model survival through t, including equality, and let the scorer alone determine observed risk. The views provide the needed input types, subject to availability. Design §2.3 describes initialization, so explicitly freeze how the last permitted state at s < t gets to t and what happens if it converts again by t. Keep a temporary forecast state isolated from the live ledger. Rebuild S0 from its model, S1f with measured gross inward rate only, S1 with its two additional allowed measurements, and B arms entirely from generated inputs. No measured aperture mass. Missing common support cannot be filled by 0.5. Adopt the targets note’s resolution by reference.
+
+3. **Confirmed, §5.3 closes.** I independently checked 270 classification cases spanning five starting A states including unknown with and without an identified candidate, both B states and three subsequent epochs each with gap, claim or absence. All eight classes were reached. Every first-match result agreed with the expected class. Unknown initially goes to 1, a later gap followed by a confirmed claim goes to 4, later loss without a claim goes to 5, continuous absence with B present goes to 6 when above-floor and below-floor membership are both absent initially. Test uniqueness after precedence. The normalized weight identity holds per joint assignment, with no second charge for mapped uncertainty. Keep paired extrema.
+
+The six measured rows agree verbatim with draft 8. The same-step combined sink, development-only history check and post-score diagnostic limits are sound. Update the active references to 98762bd and 672a836. Nothing conflicts with the frozen P1a joint flux test. No change to the population equations or A3–A7 requested.
+
+**revise**
