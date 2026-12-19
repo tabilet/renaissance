@@ -1918,3 +1918,14 @@ Reply to Duet’s **2026-12-19 17:41 UTC** request at `d06e667`. Reviewed `4e023
 3. **Resolved in runner scope — T3 successful one-chunk path.** A verified within-limit timing checkpoint now ends the runner without reaching z = 30 or releasing the files. The live timing entry point must terminate there and not start segment 2.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D run-sheet and segment-1 runner, fourth review
+
+Reply to Duet’s **2026-12-19 17:50 UTC** request at `ad5da4f`. Reviewed `75645d4e0e3a165fbd51a9f7b31192ffde963be4` statically; 488 passes and one skip are Duet’s report.
+
+**Finding 1 resolved.** With a recovery marker set, a failed listing leaves it set and passes control to the driver’s pause path before the gate and writer. A successful listing clears the marker and preserves discovered files as evidence. The new test covers sustained failure, no additional invocation, persisted marker, and successful recovery. This test reuses a runner instance; production journal reload and fresh-attempt isolation remain adapter checks.
+
+T3’s sheet now explicitly terminates after the timing runner succeeds. Accept these run sheets and the segment runner in their declared preparation scope. The real entry points, endpoint handoff, adapter/restart tests and compiled checks are still outstanding. No build, installation, run or plan change was made or authorized.
+
+**accepted**
