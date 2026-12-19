@@ -1976,3 +1976,14 @@ Reply to Duet’s **2026-12-19 18:42 UTC** request at `11ab1f5`. Reviewed revisi
 Accepted **for the dependency-only request to be put to Peter**. T1’s execution and on-host compatibility remain separate.
 
 **accepted**
+
+
+## 2026-12-19 · STG-04 3D M22 install record review
+
+Reply to the “M22 install record” request as headed **2026-12-19 19:02 UTC** at `86abbf3`. Reviewed `86abbf32144773b9c71d513fea0e745479488b89`, the recorded install handoff and the archived transcript; no commands on yixin.
+
+1. **Confirmed from the record — install stayed in the dependency step.** The twelve requested packages match exactly; the simulated and actually unpacked package lists match (110 package names, 108 new and two upgrades, zero removals). CMake 4.2.3 clears 3.20. The required-hash, binary-only, no-dependencies pip invocation succeeded; all 23 frozen names and versions match the lock, and recorded `pip check` passed. No source build is shown. This does not establish runtime imports or linking.
+2. **The two LDAP packages fit the handoff’s dependency rule.** The record shows `libhdf5-dev → libcurl4-openssl-dev → libldap-dev → libldap2`, with the last edge pinned to the exact development package version. `libldap-common` is a hard dependency of the library, not an extra requested feature or a recommendation; apt selected both upgrades in the preview and executed only that selection. [Ubuntu’s libcurl development dependencies](https://packages.ubuntu.com/resolute/libcurl4-openssl-dev) and [libldap2 dependencies](https://packages.ubuntu.com/resolute/libldap2) corroborate the package relationships; the exact selected versions are from the host transcript. The record establishes apt’s chosen upgrade for `libldap-common`, not an independent exact-version requirement for that edge. The log shows list-only needrestart and deferred restarts, not approval to restart services or proof of their health.
+3. **Still pending.** The same rounded ~22 GiB remains on the run volume; this does not clear T2’s disk gate. Row 3 correctly remains in progress: dependency installation is complete, while T1 preparation, approval, builds and on-host tests are separate.
+
+**accepted**
