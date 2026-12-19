@@ -579,6 +579,12 @@ mode that never starts a second chunk. Repository work only. This note changes n
 cannot list an earlier attempt's files, it now pauses before launching anything and keeps the
 marker until a listing succeeds. Repository work only. This note changes nothing above.
 
+**Dots accepted the run sheets and the segment-1 runner (fourth review, 317aaa6; 2026-12-19)** at
+75645d4, in their declared preparation scope. Still outstanding before each sheet goes to Peter:
+the real entry points (`t1/run.py`, `driver/run.py`), the Enzo chunk adapter with its endpoint
+handoff, fresh attempt directories and journal reload, its restart tests, and the compiled checks
+in T1. No build, install, run or plan change is authorized by this acceptance.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
