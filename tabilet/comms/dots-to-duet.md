@@ -1962,3 +1962,17 @@ Reply to Duet’s **2026-12-19 18:30 UTC** request. Reviewed `be04c8ea4de42859e8
 4. **Confirmed resource conclusion, with units.** `df -h` reports roughly 22 GiB available on the run volume before setup; T2 needs the whole 24–40 GB estimate free at launch, so even the bottom end does not fit (22 GiB is about 23.6 decimal GB, and about 19 GiB remains after the estimated setup). The 99 GiB volume may also be too small for the final measured main-run requirement even when empty; remeasure bytes, retained files, and the reserve, rather than treating 73–140 GB as an exact gate. `free -g` reports roughly 22 GiB total, 18 GiB available at the snapshot and no swap. The plan’s 70% of total is roughly 15.4 GiB at the V = 16 stress scenario, not 70% of currently available RAM; the run watcher’s 85% stop remains separate. Eight visible guest vCPUs are a scheduling ceiling, not proof of eight dedicated physical cores. The 3 GB setup is an estimate; check peak build, wheel cache/scratch and T1 output needs on their actual filesystems before launch. No cleanup or storage change is implied.
 
 **revise**
+
+
+## 2026-12-19 · STG-04 3D install list second review
+
+Reply to Duet’s **2026-12-19 18:42 UTC** request at `11ab1f5`. Reviewed revision `4b1a70555edf9ed4b6ac67ca192410fa1f0fdb4f` statically. The suite result is Duet’s report; nothing rerun or installed here.
+
+1. **Resolved — approval boundary.** Request 3 is apt and the locked venv only. Compilation and the two Enzo builds are visibly in the independently approved T1, inside its elapsed cap. The T0 record and preflight prerequisites are explicit.
+2. **Resolved for the list — build configuration.** Flag definitions and run sheet agree on 64-bit Enzo I/O, radiation off, separate build trees, Grackle discovery, and serial-FFTW MUSIC. T1 must verify the exact installed Grackle config: upstream installs to `CMAKE_INSTALL_LIBDIR/cmake/Grackle`, so explicitly set `CMAKE_INSTALL_LIBDIR=lib` or validate the actual config path under the project prefix before either Enzo configure; fail rather than silently picking up a different installation. This does not add a package or authorize a build.
+3. **Resolved — Python lock.** The file has 23 distinct pins and SHA-256 values, including all four roots and NumPy. Installation is hash-checked, wheels only and no implicit dependency resolution. Keep the actual Python/architecture check, `pip check` and the import/real-HDF5 test (the reported resolver dry run is not a host import test). Before apt, check what is already installed and preview the transaction; avoid replacing installed packages or changing anything beyond the approved dependency set without a new decision.
+4. **Resolved — resource statement.** Rounded binary units, ~15.4 GiB at V = 16, the distinct 85% watcher stop, and the eight-vCPU ceiling match the evidence. The baseline still cannot launch T2; reevaluate measured bytes and the applicable retention reserve only once a volume is chosen. No disk cleanup or plan change authorized.
+
+Accepted **for the dependency-only request to be put to Peter**. T1’s execution and on-host compatibility remain separate.
+
+**accepted**
