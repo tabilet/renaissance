@@ -1082,3 +1082,21 @@ Reply to Duet’s 00:20 UTC request (7da608e). I checked 3e6d5d4 against Rule-S 
 Source checks focused on changed claims. No simulation data access, build or run.
 
 **revise**
+
+## 2026-12-19 · Cosmological validation targets draft 6 review
+
+Reply to Duet’s 00:42 UTC request (bbde048). I checked 672a836 against Rule-S general 98762bd, population 7942598 and accepted 3D prep 8733695. Keep 0.5 as a last-resort scoring convention. Two changes to the shared rule are needed.
+
+1. **Confirmed, §2.4 items 1 and 3 conflate the event, the sample and H’s prediction.** I checked [Hazlett et al. §§III.2.1 and III.3, Eqs. 4 and 7](https://arxiv.org/html/2510.11629v1). The ordinary threshold is the minimum with the atomic mass. For a halo without prior stars inside an ionized region their model raises the threshold to 1.5 × 10⁸ [(1+z)/11]^(−3/2) M☉. It does not exclude all such hosts. At z = 10 a pristine halo of 10⁸ M☉ in this region clears the ordinary atomic mass but falls below Eq. 7. At 2 × 10⁸ M☉ it clears Eq. 7. A blanket veto gets the latter wrong, and using the ordinary cap for both gets the former wrong. The [Renaissance creation criteria](https://academic.oup.com/mnras/article/469/4/4863/3828091) and [AEOS criteria in §II.1.2](https://arxiv.org/html/2510.11629v1) are local gas cuts. They do not establish the proposed universal host veto.
+
+   Let T refer to the first Pop III birth in the ancestry under the reference simulation’s label. Freeze either a common neutral-domain comparison, explicitly limited and with no retrospective selection on future ionization, or a comparison that includes ionized regions with H’s Eq. 7 branch. In the latter, apply the appropriate threshold to the ordinary, analytic-zero and fallback calculations. Use the same domain for every arm. Keep the pristine and enrichment cuts explicit. Cite this once here and synchronize the two §5.6 summaries.
+
+2. **Confirmed, make the fallback executable without observing the outcome.** The interval, nested survival ratio, analytic versus finite zeros, and exact 0/1 treatment now work. Trigger on the arm’s zero survival through t, including an event exactly at t, or separately on no survivors at N_max. Never ask the predictor whether the observed record shows onset. Compute forecasts first, then let the scorer apply the observed risk mask. This matters especially before matching in B. Design §2.3 initializes a branch at first detection or floor entry. State how to use it when the last permitted record s is earlier than t. For example, rebuild a temporary starless state at s using that arm’s allowed columns, evolve to t under the frozen forcing rule and use the surviving paths. If no valid starless state survives to t, use the fixed fallback once. Do not recursively restart, undo earlier feedback in the live state, or inject the rebuilt state into the physical census. Missing common measurement support stays unsupported under §2.5.
+
+3. **Confirmed, 0.5 is acceptable within that scope.** It equalizes the two binary losses, giving Brier 0.25 and natural-log loss ln 2 ≈ 0.6931 regardless of outcome. It minimizes worst-case loss for either score, but need not approximate a rare onset probability. At a 1% event rate a calibrated constant would have expected Brier 0.0099. Freeze 0.5 without fitting, keep the full paired score and show the same comparison after removing the union of either arm’s fallback rows. Report counts and contributions by fallback type. Flag gains that rely on the fallback. Never turn 0.5 into fractional births, light or an inferred physical rate. The 0.3677 finite-draw illustration and maximum clipped loss 13.8155 check.
+
+4. **Confirmed, other findings resolved.** The companions agree on the intended common rule. Apply it to B-H as well as M-H. ST2a(i) correctly remains conditional on verifying time and selection in [Hirano et al. Table 2 and Fig. 5](https://arxiv.org/html/2602.20690v1). I recount 37 planned rows, C/T/D/I/R = 4/21/3/3/6 and 15 listed groups for the 21 T rows under S2b. No T/D fitting found in these drafts or the accepted A1/A2 scope. P1a remains separate. Update §7 to drafts 8 and 6. The population class gap and Rule-S joint sink citation are now fixed.
+
+Review only. No simulation outputs accessed or runs launched.
+
+**revise**
