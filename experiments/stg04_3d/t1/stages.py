@@ -1,0 +1,186 @@
+"""T1's two stages as `t1/run.py` executes them: write each problem's parameter file in a fresh
+directory, run Enzo, read its dumps and judge them (run sheet t1.md step 4).
+
+Stage A: floor tests 1 to 7 and the diagnostic build's equivalence check, the tracer known-flow
+tests, IC check (c) on MUSIC's 64^3 ICs, and the streaming decay test. It records the leakage
+table that phi_c is frozen from and the pulse window for stage B. Stage B: floor tests 8 and 9
+at the frozen phi_c, and the patch decision (`judge.patch_accepted`).
+
+A failure to run is recorded as the test's failure with its log; nothing is retried. Written
+here, run only on yixin after Peter approves T1."""
+import json
+import os
+import shutil
+import sys
+
+from experiments.stg04_3d.t1 import collect, evaluate, judge, problems
+from experiments.stg04_3d.t1 import run as runmod
+
+COLLAPSE = {"gamma": 1.6667, "G": 1.39698e-3, "K": 16.0, "max_level": 8}
+RUN_TIMEOUT_S = 2 * 3600
+
+
+def set_param(path, key, value):
+    """Sets one key in an Enzo parameter file (a restart dump's), keeping every other line."""
+    with open(path) as f:
+        lines = f.readlines()
+    done = False
+    for n, line in enumerate(lines):
+        if line.split("=", 1)[0].strip() == key:
+            lines[n] = f"{key:<32} = {value}\n"
+            done = True
+    if not done:
+        lines.append(f"{key:<32} = {value}\n")
+    with open(path, "w") as f:
+        f.writelines(lines)
+
+
+def _fresh(d):
+    if os.path.exists(d):
+        raise SystemExit(f"{d} exists: each T1 run gets a fresh directory")
+    os.makedirs(d)
+    return d
+
+
+def ic_inputs(d, args):
+    """CAMB's table and gas state, MUSIC's ICs and the streaming boost, in directory d."""
+    from experiments.stg04_3d.inputs import ic_pipeline as icp
+    if not args.camb_path or args.x_h2 is None:
+        raise SystemExit("ic_64 needs --camb-path (the M07 CAMB 2.0.5 build) and --x-h2")
+    sys.path.insert(0, args.camb_path)
+    import camb
+    import h5py
+    cfg = problems.ic64_config()
+    out = icp.camb_outputs(camb, z=cfg.z_init)
+    icp.write_camb_table(f"{d}/camb_z200.dat", out["table"])
+    with open(f"{d}/music.conf", "w") as f:
+        f.write(icp.music_config(cfg, f"{d}/camb_z200.dat", out["sigma8"], f"{d}/ics"))
+    rec = {"camb": {k: v for k, v in out.items() if k != "table"},
+           "music": runmod.execute([runmod.MUSIC_BINARY, f"{d}/music.conf"], d, f"{d}/music.log",
+                                   RUN_TIMEOUT_S)}
+    if rec["music"]["returncode"] != 0:
+        return rec, None
+    rec["boost"] = icp.apply_boost(h5py, f"{d}/ics/GridVelocities_x", icp.boost_code_units(cfg))
+    gas = {"T": out["T_gas"], "x_e": out["x_e"], "x_h2": float(args.x_h2)}
+    rec["gas_state"] = gas
+    return rec, gas
+
+
+def run_one(name, build, ranks, tag, params, restart, args, out):
+    d = _fresh(runmod.run_dir(name, build, ranks, tag))
+    rec = {"problem": name, "build": build, "ranks": ranks, "tag": tag, "dir": d}
+    if restart:
+        half = runmod.run_dir(name, build, ranks, "-half")
+        last = collect.dump_paths(half)[-1]
+        dest = os.path.join(d, os.path.basename(os.path.dirname(last)))
+        shutil.copytree(os.path.dirname(last), dest)
+        resumed = os.path.join(dest, os.path.basename(last))
+        full = problems.enzo_params(name, build, **_kw(name, args))
+        for key in ("StopTime", "CosmologyFinalRedshift"):
+            if key in full:
+                set_param(resumed, key, full[key])
+        rec["run"] = runmod.execute(runmod.run_commands(name, build, ranks, restart_from=resumed), d,
+                                    f"{d}/enzo.log", RUN_TIMEOUT_S)
+        return rec
+    if name == "ic_64":
+        ic, gas = ic_inputs(d, args)
+        rec["ic"] = ic
+        if gas is None:
+            return rec
+        params = problems.enzo_params(name, build, gas_state=gas)
+        for k, v in params.items():
+            if k.startswith("CosmologySimulation") and k.endswith("Name"):
+                params[k] = f"ics/{v}"
+    runmod.write_params(f"{d}/t1.enzo", params)
+    rec["run"] = runmod.execute(runmod.run_commands(name, build, ranks), d, f"{d}/enzo.log",
+                                RUN_TIMEOUT_S)
+    return rec
+
+
+def _kw(name, args):
+    if problems.REGISTRY[name][3] == "B":
+        return {"phi_c": args.phi_c, "pulse": tuple(args.pulse)}
+    return {}
+
+
+def dumps_of(name, build, ranks, tag="", diag=False):
+    return [collect.read_dump(p, diag=diag)
+            for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
+
+
+def judge_stage_a():
+    R = {}
+    d = dumps_of("floor_acts", "patched", 8)
+    R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE)
+    if R["floor_acts"]["dumps"]:
+        t_first = R["floor_acts"]["first_time"]
+        before = [x for x in d if x["time"] < t_first]
+        R["floor_acts_dump_before"] = ({"cycle": before[-1]["cycle"], "time": before[-1]["time"]}
+                                       if before else None)
+    R["no_floor_control"] = evaluate.no_floor_control(dumps_of("no_floor_control", "patched", 8))
+    names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
+    R["unchanged_hydro"] = evaluate.compare_fields(dumps_of("unchanged_hydro", "patched", 8),
+                                                   dumps_of("unchanged_hydro", "unpatched", 8), names)
+    R["diag_equivalence"] = evaluate.compare_fields(
+        dumps_of("diag_equivalence", "patched", 8), dumps_of("diag_equivalence", "diag", 8, diag=True),
+        names + ("Floor_Colour",), tracers=True)
+    m = dumps_of("mixing_leakage", "diag", 8, diag=True)
+    R["mixing_leakage"] = {"conservation": evaluate.conservation(m), "leakage": evaluate.leakage(m),
+                           "sticky": evaluate.sticky(m)}
+    rd = dumps_of("refine_derefine", "diag", 8, diag=True)
+    R["refine_derefine"] = {"conservation": evaluate.conservation(rd), "sticky": evaluate.sticky(rd),
+                            "derefined": evaluate.derefined(rd)}
+    m1, m8 = dumps_of("mpi_1_and_8", "diag", 1, diag=True), dumps_of("mpi_1_and_8", "diag", 8, diag=True)
+    R["mpi_1_and_8"] = {"identical": evaluate.mpi_ranks(m1, m8), "conservation_8": evaluate.conservation(m8)}
+    R["restart"] = evaluate.restarted(dumps_of("restart", "diag", 8, diag=True)[-1],
+                                      dumps_of("restart", "diag", 8, "-resumed", diag=True)[-1])
+    pc = dumps_of("pancake", "patched", 8)
+    R["pancake"] = evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE)
+    R["periodic_flow"] = evaluate.periodic_flow(dumps_of("periodic_flow", "patched", 8))
+    R["tracer_restart"] = evaluate.restarted(dumps_of("tracer_restart", "patched", 8)[-1],
+                                             dumps_of("tracer_restart", "patched", 8, "-resumed")[-1],
+                                             positions=True)
+    ic = dumps_of("ic_64", "patched", 8)
+    R["ic_64"] = evaluate.ic_energy(ic[0]) if ic else {"verdict": False, "why": "no initial dump"}
+    R["streaming_decay"] = evaluate.streaming_decay(dumps_of("streaming_decay", "patched", 1))
+    return R
+
+
+def tests_1_to_8(a, b):
+    v = [a["floor_acts"]["verdict"], a["no_floor_control"]["verdict"], a["unchanged_hydro"]["verdict"],
+         a["mixing_leakage"]["conservation"]["verdict"],
+         a["refine_derefine"]["conservation"]["verdict"] and a["refine_derefine"]["sticky"]["verdict"]
+         and a["refine_derefine"]["derefined"]["verdict"],
+         a["mpi_1_and_8"]["identical"]["verdict"], a["restart"]["verdict"], b["pulse_traced"]["verdict"]]
+    return [bool(x) if x is not None else False for x in v]
+
+
+def run_stage(stage, args, execute, out):
+    rec = {"runs": []}
+    if stage == "B":
+        with open(f"{out}/record-stageA.json") as f:
+            a = json.load(f)
+        if not a["judged"]["diag_equivalence"]["verdict"]:
+            raise SystemExit("the diagnostic build did not match the patched build; stage B stops")
+        args.pulse = runmod.pulse_window(a["judged"])
+        rec["pulse"] = args.pulse
+        rec["phi_c"] = args.phi_c
+    for name, build, ranks, tag, params, restart in runmod.plan_runs(
+            stage, phi_c=args.phi_c if stage == "B" else None,
+            pulse=getattr(args, "pulse", None)):
+        rec["runs"].append(run_one(name, build, ranks, tag, params, restart, args, out))
+    if stage == "A":
+        rec["judged"] = judge_stage_a()
+    else:
+        tr = dumps_of("pulse_traced", "diag", 8, diag=True)
+        un = dumps_of("pulse_untraced", "diag", 8, diag=True)
+        t_end = args.pulse[1]
+        b = {"pulse_traced": evaluate.pulse_traced(tr, t_end),
+             "pulse_untraced": evaluate.pulse_untraced(un, t_end, args.phi_c),
+             "leakage_beside": evaluate.leakage(un)}
+        rec["judged"] = b
+        r18 = tests_1_to_8(a["judged"], b)
+        t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))
+        rec["patch_accepted"] = judge.patch_accepted(r18, t9)
+        rec["tests_1_to_8"] = r18
+    return rec

@@ -1,0 +1,163 @@
+"""T1's problem files and runner plan: complete, from the pinned source's names, each build
+carrying only its own keys, stage B refused without phi_c and the pulse window, and the runner
+acting only with --execute."""
+import io
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+from experiments.stg04_3d.params import generator as g
+from experiments.stg04_3d.t1 import problems as P
+from experiments.stg04_3d.t1 import run as R
+from experiments.stg04_3d.t1 import stages as S
+
+GAS = {"T": 410.0, "x_e": 2.3e-4, "x_h2": 4e-7}
+
+
+def _all():
+    for name, (_, builds, _, st) in P.REGISTRY.items():
+        for b in builds:
+            kw = {"phi_c": 2e-3, "pulse": (1.0, 1.2)} if st == "B" else {}
+            if name == "ic_64":
+                kw["gas_state"] = GAS
+            yield name, b, P.enzo_params(name, b, **kw)
+
+
+class Problems(unittest.TestCase):
+    def test_every_problem_complete_and_typed_from_source(self):
+        types = {"floor_acts": "27", "no_floor_control": "27", "unchanged_hydro": "27",
+                 "diag_equivalence": "27", "pulse_traced": "27", "pulse_untraced": "27",
+                 "mixing_leakage": "8", "refine_derefine": "8", "mpi_1_and_8": "8", "restart": "8",
+                 "periodic_flow": "8", "pancake": "20", "tracer_restart": "20",
+                 "streaming_decay": "22", "ic_64": "30"}
+        seen = set()
+        for name, b, p in _all():
+            self.assertEqual(p["ProblemType"], types[name], name)
+            P.render(p)                       # refuses any placeholder
+            self.assertEqual(p["FileDirectedOutput"], "0")
+            seen.add(name)
+        self.assertEqual(seen, set(types))
+        self.assertEqual(set(P.REGISTRY) - {"diag_equivalence"}, set(g.T1_PROBLEMS))
+
+    def test_build_keys(self):
+        for name, b, p in _all():
+            has_floor_keys = "FloorHistory" in p
+            self.assertEqual(has_floor_keys, b != "unpatched", (name, b))
+            if b != "unpatched":
+                self.assertEqual(p["WriteFletcher32"], "1")
+            self.assertEqual(p["NumberOfParticleAttributes"], "1")
+            t1keys = [k for k in p if k.startswith("T1")]
+            if b != "diag":
+                self.assertEqual(t1keys, [], (name, b))
+
+    def test_floor_only_where_the_test_needs_it(self):
+        on = {n for n, b, p in _all() if p["UseMinimumPressureSupport"] == "1"}
+        # ic_64 is the run's own file, which carries the run's floor
+        self.assertEqual(on, {"floor_acts", "unchanged_hydro", "diag_equivalence", "pulse_traced",
+                              "pulse_untraced", "ic_64"})
+        self.assertEqual(P.enzo_params("floor_acts", "patched")["MaximumRefinementLevel"], "8")
+
+    def test_unchanged_hydro_differs_only_in_the_patch_keys(self):
+        a = P.enzo_params("unchanged_hydro", "patched")
+        b = P.enzo_params("unchanged_hydro", "unpatched")
+        self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)},
+                         {"FloorHistory", "FloorHistoryThreshold", "FloorHistoryTracerAttribute",
+                          "WriteFletcher32"})
+        d = P.enzo_params("diag_equivalence", "diag")
+        self.assertEqual(d, P.enzo_params("diag_equivalence", "patched"))
+
+    def test_mixing_flags_the_inner_stream(self):
+        p = P.enzo_params("mixing_leakage", "diag")
+        self.assertEqual(p["T1FloorColourRegionLeft"], "0 0.25 0")
+        self.assertEqual(p["T1FloorColourRegionRight"], "1 0.75 1")
+        self.assertEqual(p["UseMinimumPressureSupport"], "0")
+
+    def test_stage_b_needs_phi_c_and_window(self):
+        with self.assertRaises(ValueError):
+            P.enzo_params("pulse_traced", "diag")
+        with self.assertRaises(ValueError):
+            P.enzo_params("pulse_traced", "diag", phi_c=1e-3)
+        with self.assertRaises(ValueError):
+            P.enzo_params("pulse_traced", "diag", phi_c=1e-3, pulse=(2.0, 2.0))
+        p = P.enzo_params("pulse_untraced", "diag", phi_c=2e-3, pulse=(1.0, 1.25))
+        self.assertEqual(p["FloorHistoryThreshold"], "0.002")
+        self.assertEqual(float(p["dtDataDump"]), 0.25)
+        self.assertEqual(p["T1ColourMarkFloored"], "1")
+        self.assertEqual(p["TracerParticleCreationRightEdge"], "0.25 1 1")   # no tracer at the sphere
+        with self.assertRaises(ValueError):
+            P.enzo_params("pulse_traced", "patched", phi_c=1e-3, pulse=(1.0, 1.1))
+
+    def test_ic64_needs_the_gas_state_and_stops_at_cycle_0(self):
+        with self.assertRaises(ValueError):
+            P.enzo_params("ic_64", "patched")
+        p = P.enzo_params("ic_64", "patched", gas_state=GAS)
+        self.assertEqual(p["TopGridDimensions"], "64 64 64")
+        self.assertEqual(p["StopCycle"], "0")
+        self.assertNotIn("StopCPUTime", p)
+        self.assertEqual(p["TracerParticleCreationSpacing"], "0.015625")
+
+    def test_streaming_offset_is_the_plans(self):
+        p = P.enzo_params("streaming_decay", "patched")
+        self.assertAlmostEqual(float(p["AdiabaticExpansionInitialVelocity"]), 30 * 201 / 1021, 5)
+
+
+class Runner(unittest.TestCase):
+    def test_build_plan(self):
+        cmds = R.build_commands()
+        labels = [c[0] for c in cmds]
+        for b in ("patched", "unpatched", "diag"):
+            self.assertIn(f"enzo {b} configure", labels)
+        self.assertNotIn("enzo unpatched apply stg04-floor-history.diff", labels)
+        self.assertIn("enzo diag apply stg04-t1-diagnostics.diff", labels)
+        i = labels.index("enzo diag apply stg04-floor-history.diff")
+        self.assertLess(i, labels.index("enzo diag apply stg04-t1-diagnostics.diff"))
+        for _, argv, _ in R.fetch_commands() + cmds:
+            self.assertIsInstance(argv, list)
+        self.assertEqual(R.SOURCES["enzo-dev"][1], g.ENZO_COMMIT)
+
+    def test_patch_hashes_match(self):
+        R.check_patch_hashes()
+
+    def test_refuses_without_execute(self):
+        with self.assertRaises(SystemExit):
+            R.main(["stageA"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            R.main(["plan"])
+        self.assertIn("run restart diag ranks=8 -resumed", buf.getvalue())
+
+    def test_restart_runs_and_mpi_ranks(self):
+        runs = R.plan_runs("A")
+        tags = {(r[0], r[3]) for r in runs}
+        for n in ("restart", "tracer_restart"):
+            self.assertTrue({(n, ""), (n, "-half"), (n, "-resumed")} <= tags)
+        self.assertEqual(sorted(r[2] for r in runs if r[0] == "mpi_1_and_8"), [1, 8])
+        self.assertEqual(R.run_commands("x", "diag", 8)[:3], ["mpirun", "-np", "8"])
+        self.assertEqual(R.run_commands("x", "patched", 8, restart_from="DD/DD")[-2:], ["-r", "DD/DD"])
+
+    def test_pulse_window(self):
+        a = {"floor_acts": {"verdict": True, "dumps": [{"cycle": 40, "time": 2.0}, {"cycle": 50, "time": 2.5}]},
+             "floor_acts_dump_before": {"cycle": 30, "time": 1.0}}
+        t0, t1 = R.pulse_window(a, steps=3)
+        self.assertEqual(t0, 2.0)
+        self.assertAlmostEqual(t1, 2.0 + 3 * 0.1)
+        with self.assertRaises(ValueError):
+            R.pulse_window({"floor_acts": {"verdict": False, "dumps": []}})
+
+    def test_set_param_on_a_restart_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "DD0004")
+            with open(p, "w") as f:
+                f.write("StopTime = 1.0\nCycleNumber = 40\n")
+            S.set_param(p, "StopTime", "2.0")
+            S.set_param(p, "CosmologyFinalRedshift", "3")
+            with open(p) as f:
+                text = f.read()
+        self.assertIn("StopTime                         = 2.0", text)
+        self.assertIn("CycleNumber = 40", text)
+        self.assertIn("CosmologyFinalRedshift", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

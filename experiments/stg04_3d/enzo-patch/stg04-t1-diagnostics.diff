@@ -1,0 +1,907 @@
+diff --git a/src/enzo/EvolveLevel.C b/src/enzo/EvolveLevel.C
+index 291f1ea..8b2192c 100644
+--- a/src/enzo/EvolveLevel.C
++++ b/src/enzo/EvolveLevel.C
+@@ -123,6 +123,7 @@ int  RebuildHierarchy(TopGridData *MetaData,
+ int  ReportMemoryUsage(char *header = NULL);
+ int  UpdateParticlePositions(grid *Grid);
+ int FloorHistoryFlagTracersOnGrid(HierarchyEntry *Grid);  /* STG-04 patch */
++int T1DiagSetCoverOnGrid(HierarchyEntry *Grid);  /* STG-04 T1 diagnostic */
+ int  CheckEnergyConservation(HierarchyEntry *Grids[], int grid,
+ 			     int NumberOfGrids, int level, float dt);
+ int GenerateGridArray(LevelHierarchyEntry *LevelArray[], int level,
+@@ -584,6 +585,13 @@ int EvolveLevel(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+        if (FloorHistoryFlagTracersOnGrid(Grids[grid1]) == FAIL)
+          ENZO_FAIL("Error in FloorHistoryFlagTracersOnGrid.");
+ 
++     /* STG-04 T1 diagnostic build: the cells this grid's subgrids cover,
++        for the clipping counters of this step's hydro and flux correction. */
++
++     if (FloorHistory)
++       if (T1DiagSetCoverOnGrid(Grids[grid1]) == FAIL)
++         ENZO_FAIL("Error in T1DiagSetCoverOnGrid.");
++
+      if( UseHydro) {
+         if( HydroMethod != HD_RK && HydroMethod != MHD_RK ){
+             Grids[grid1]->GridData->SolveHydroEquations(LevelCycleCount[level],
+diff --git a/src/enzo/FloorHistoryInitialize.C b/src/enzo/FloorHistoryInitialize.C
+index c2a891a..e9bb9b8 100644
+--- a/src/enzo/FloorHistoryInitialize.C
++++ b/src/enzo/FloorHistoryInitialize.C
+@@ -59,23 +59,49 @@ int FloorHistoryInitialize(HierarchyEntry &TopGrid, TopGridData &MetaData,
+     if (ExistingTypes[i] == FloorColour)
+       return SUCCESS;
+ 
+-  if (OldNumberOfBaryonFields + 1 + 1 > MAX_NUMBER_OF_BARYON_FIELDS)
++  /* STG-04 T1 diagnostic build: T1Colour, if asked for, is added just
++     before Floor_Colour, so the colour list keeps Floor_Colour last. */
++
++  int NumberToAdd = T1ColourOn ? 2 : 1;
++  if (OldNumberOfBaryonFields + NumberToAdd + 1 > MAX_NUMBER_OF_BARYON_FIELDS)
+     ENZO_FAIL("FloorHistory exceeds MAX_NUMBER_OF_BARYON_FIELDS.  "
+ 	      "Please increase and re-compile.");
+ 
+-  int TypesToAdd[1] = {FloorColour};
++  int TypesToAdd[2];
++  if (T1ColourOn) {
++    TypesToAdd[0] = T1Colour;
++    TypesToAdd[1] = FloorColour;
++  } else
++    TypesToAdd[0] = FloorColour;
+   LevelHierarchyEntry *Temp;
+   for (level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++)
+     for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
+-      if (Temp->GridData->AddFields(TypesToAdd, 1) == FAIL)
++      if (Temp->GridData->AddFields(TypesToAdd, NumberToAdd) == FAIL)
+ 	ENZO_FAIL("Error in grid->AddFields.");
+ 
+-  if (Exterior.AddField(FloorColour) == FAIL)
+-    ENZO_FAIL("Error in ExternalBoundary->AddField.");
++  for (i = 0; i < NumberToAdd; i++)
++    if (Exterior.AddField(TypesToAdd[i]) == FAIL)
++      ENZO_FAIL("Error in ExternalBoundary->AddField.");
+ 
++  if (T1ColourOn) {
++    DataLabel[OldNumberOfBaryonFields] = (char*) "T1_Colour";
++    DataUnits[OldNumberOfBaryonFields] = NULL;
++    OldNumberOfBaryonFields++;
++  }
+   DataLabel[OldNumberOfBaryonFields] = (char*) "Floor_Colour";
+   DataUnits[OldNumberOfBaryonFields] = NULL;
+ 
++  /* STG-04 T1 diagnostic build: a new run (the fields were just added) gets
++     its starting boxes: phi = 1 in T1FloorColourRegion, with its tracers
++     flagged if asked, and T1Colour = 1 in T1ColourRegion. On every grid at
++     every level, ghost zones included, by cell centre. */
++
++  if (T1FloorColourRegionOn || (T1ColourOn && T1ColourRegionOn))
++    for (level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++)
++      for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
++	if (Temp->GridData->T1DiagSetRegions() == FAIL)
++	  ENZO_FAIL("Error in grid->T1DiagSetRegions.");
++
+   if (MyProcessorNumber == ROOT_PROCESSOR)
+     fprintf(stdout, "FloorHistoryInitialize: added Floor_Colour as field %"ISYM
+ 	    " (threshold %"GSYM", tracer attribute %"ISYM")\n",
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 4abf975..e786a77 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -107,6 +107,7 @@ class grid
+   float *InterpolatedField[MAX_NUMBER_OF_BARYON_FIELDS]; // For RT and movies
+   float *RandomForcingField[MAX_DIMENSION];           // pointers to arrays //AK
+   int    FieldType[MAX_NUMBER_OF_BARYON_FIELDS];
++  char  *T1Cover;   // STG-04 T1 diagnostic: 1 where a subgrid covers the cell
+   FLOAT *CellLeftEdge[MAX_DIMENSION];
+   FLOAT *CellWidth[MAX_DIMENSION];
+   float  grid_BoundaryMassFluxContainer[MAX_NUMBER_OF_BARYON_FIELDS]; // locally stores mass flux across domain boundary
+@@ -664,6 +665,15 @@ gradient force to gravitational force for one-zone collapse test. */
+    int FloorHistoryAffectedAt(FLOAT pos[]);
+    int FloorHistoryAttributeOn(void);
+ 
++/* STG-04 T1 diagnostic build (Grid_T1Diagnostics.C). */
++
++   int T1DiagSetRegions(void);
++   int T1DiagSetCover(int NumberOfCovers, grid *Covers[]);
++   int T1DiagCounts(int i, int j, int k);
++   int T1DiagCountsIndex(int index);
++   float T1DiagCellVolume(void);
++   int T1DiagFloorPulseOff(void);
++
+ /* Debugging support. */
+ 
+    int DebugCheck(const char *message = "Debug");
+diff --git a/src/enzo/Grid_CorrectForRefinedFluxes.C b/src/enzo/Grid_CorrectForRefinedFluxes.C
+index f809e56..d27b79a 100644
+--- a/src/enzo/Grid_CorrectForRefinedFluxes.C
++++ b/src/enzo/Grid_CorrectForRefinedFluxes.C
+@@ -438,7 +438,8 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+              as the last field corrected it cannot trigger the undo of the
+              gas fields. */
+           && (FieldType[field] < ElectronDensity ||
+-              FieldType[field] == FloorColour)
++              FieldType[field] == FloorColour ||
++              FieldType[field] == T1Colour)   /* STG-04 T1 diagnostic */
+           && FieldType[field] != DrivingField1
+           && FieldType[field] != DrivingField2
+           && FieldType[field] != DrivingField3
+@@ -559,13 +560,27 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+ 		       below by zero, not min_color, so exact zeros stay zero;
+ 		       its correction never touches another field. */
+ 
+-		    if (FieldType[field] == FloorColour) {
++		    if (FieldType[field] == FloorColour ||
++			FieldType[field] == T1Colour) {
++		      /* STG-04 T1 diagnostic build: T1Colour is bounded the
++			 same way; for the floor scalar, what each clamp adds
++			 on an active cell no subgrid covers is counted. */
++		      int t1floor = (FieldType[field] == FloorColour);
++		      float t1vol = this->T1DiagCellVolume();
+ 		      if (CorrectLeftBaryonField &&
+-			  BaryonField[field][FieldIndex] < 0)
++			  BaryonField[field][FieldIndex] < 0) {
++			if (t1floor && this->T1DiagCountsIndex(FieldIndex))
++			  T1ClipFluxCorrection -=
++			    double(BaryonField[field][FieldIndex]) * t1vol;
+ 			BaryonField[field][FieldIndex] = 0;
++		      }
+ 		      if (CorrectRightBaryonField &&
+-			  BaryonField[field][FieldIndex+Offset] < 0)
++			  BaryonField[field][FieldIndex+Offset] < 0) {
++			if (t1floor && this->T1DiagCountsIndex(FieldIndex+Offset))
++			  T1ClipFluxCorrection -=
++			    double(BaryonField[field][FieldIndex+Offset]) * t1vol;
+ 			BaryonField[field][FieldIndex+Offset] = 0;
++		      }
+ 		    }
+ 
+ 		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
+diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
+index 26ddfe0..96bd133 100644
+--- a/src/enzo/Grid_FloorHistory.C
++++ b/src/enzo/Grid_FloorHistory.C
+@@ -98,11 +98,28 @@ int grid::FloorHistoryMark(float *FlooredPressure)
+   if (this->ComputePressure(Time, Unfloored, 0) == FAIL)
+     ENZO_FAIL("Error in grid->ComputePressure.\n");
+ 
++  /* STG-04 T1 diagnostic build: with T1ColourMarkFloored, T1Colour is set
++     to 1 where the floor acts too, and the mass that adds on active cells
++     no subgrid covers is counted, for the pulse colour's recovery check. */
++  int T1Num = T1ColourMarkFloored ?
++    FindField(T1Colour, FieldType, NumberOfBaryonFields) : -1;
++  if (T1ColourMarkFloored && T1Num < 0)
++    ENZO_FAIL("T1ColourMarkFloored needs T1ColourOn.\n");
++  float t1vol = this->T1DiagCellVolume();
++
+   char *Acted = new char[size];
+   for (i = 0; i < size; i++) {
+     Acted[i] = (FlooredPressure[i] > Unfloored[i]) ? 1 : 0;
+-    if (Acted[i])
++    if (Acted[i]) {
+       BaryonField[FloorNum][i] = BaryonField[DensNum][i];  /* phi = 1 */
++      if (T1Num >= 0) {
++	if (BaryonField[DensNum][i] > BaryonField[T1Num][i] &&
++	    this->T1DiagCountsIndex(i))
++	  T1ColourMarkedMass += double(BaryonField[DensNum][i] -
++				       BaryonField[T1Num][i]) * t1vol;
++	BaryonField[T1Num][i] = BaryonField[DensNum][i];
++      }
++    }
+   }
+   delete [] Unfloored;
+ 
+diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C
+index b334d98..7268279 100644
+--- a/src/enzo/Grid_SolveHydroEquations.C
++++ b/src/enzo/Grid_SolveHydroEquations.C
+@@ -306,7 +306,10 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+     /* Set minimum support (used natively in zeus hydro). */
+ 
+     float MinimumSupportEnergyCoefficient = 0;
+-    if (UseMinimumPressureSupport == TRUE && level > MaximumRefinementLevel-1)
++    /* STG-04 T1 diagnostic build: with a pulse window set, the floor is
++       applied only inside it. */
++    if (UseMinimumPressureSupport == TRUE && level > MaximumRefinementLevel-1 &&
++	!this->T1DiagFloorPulseOff())
+       if (this->SetMinimumSupport(MinimumSupportEnergyCoefficient) == FAIL) {
+ 	ENZO_FAIL("Error in grid->SetMinimumSupport,");
+       }
+@@ -514,6 +517,15 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+        always the last one, so that the Euler sweeps can exempt it from the
+        tiny colour minimum (Grid_xEulerSweep.C). */
+ 
++    /* STG-04 T1 diagnostic build: T1Colour goes just before the floor
++       scalar, and is bounded at zero like it (Grid_xEulerSweep.C). */
++    int T1ColourNum = FindField(T1Colour, FieldType, NumberOfBaryonFields);
++    if (T1ColourNum != -1) {
++      if (NumberOfColours >= MAX_COLOR)
++	ENZO_FAIL("No room for T1Colour in the colour list.");
++      colnum[NumberOfColours++] = T1ColourNum;
++    }
++
+     int FloorColourNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
+     if (FloorColourNum != -1) {
+       if (NumberOfColours >= MAX_COLOR)
+diff --git a/src/enzo/Grid_T1Diagnostics.C b/src/enzo/Grid_T1Diagnostics.C
+new file mode 100644
+index 0000000..0ad2cf3
+--- /dev/null
++++ b/src/enzo/Grid_T1Diagnostics.C
+@@ -0,0 +1,166 @@
++/***********************************************************************
++/
++/  GRID CLASS (STG-04 T1 DIAGNOSTIC BUILD)
++/
++/  PURPOSE:
++/    Helpers for T1's floor-patch tests, built only into the T1 diagnostic
++/    binary (stg04-t1-diagnostics.diff, applied on top of the floor patch).
++/    The run builds never carry them.
++/
++/    T1DiagSetRegions: at the start of a new run, phi = 1 in
++/      T1FloorColourRegion (its tracers flagged if asked), and T1Colour = 1
++/      in T1ColourRegion; boxes are half open, [Left, Right), by cell centre.
++/    T1DiagSetCover: the cells of this grid that a subgrid covers, by cell
++/      centre against each subgrid's active region, the same test that
++/      FloorHistoryFlagTracers applies to tracers. EvolveLevel sets it before
++/      each grid's hydro step, from the grid's children at that time, which
++/      are also the subgrids of its flux correction.
++/    T1DiagCounts(i, j, k): 1 if the cell is active and not covered, the
++/      cells whose clipping the conservation sum counts.
++/    T1DiagFloorPulseOff: 1 if T1FloorPulseEnd > T1FloorPulseStart and Time
++/      lies outside [Start, End), so the floor is not applied this step.
++/
++/  RETURNS: SUCCESS or FAIL (T1DiagCounts and T1DiagFloorPulseOff: 0 or 1)
++/
++************************************************************************/
++
++#include <stdio.h>
++#include <math.h>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++#include "Hierarchy.h"
++
++int FindField(int field, int farray[], int numfields);
++
++static int T1InBox(FLOAT x[], FLOAT Left[], FLOAT Right[], int Rank)
++{
++  for (int dim = 0; dim < Rank; dim++)
++    if (x[dim] < Left[dim] || x[dim] >= Right[dim])
++      return FALSE;
++  return TRUE;
++}
++
++int grid::T1DiagSetRegions(void)
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  int ColNum = FindField(T1Colour, FieldType, NumberOfBaryonFields);
++  if (DensNum < 0 || FloorNum < 0)
++    ENZO_FAIL("T1DiagSetRegions: density or Floor_Colour missing.\n");
++
++  int i, j, k, n, dim, index;
++  FLOAT x[MAX_DIMENSION] = {0, 0, 0};
++  for (k = 0; k < GridDimension[2]; k++)
++    for (j = 0; j < GridDimension[1]; j++)
++      for (i = 0; i < GridDimension[0]; i++) {
++	index = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	x[0] = CellLeftEdge[0][i] + 0.5*CellWidth[0][i];
++	if (GridRank > 1) x[1] = CellLeftEdge[1][j] + 0.5*CellWidth[1][j];
++	if (GridRank > 2) x[2] = CellLeftEdge[2][k] + 0.5*CellWidth[2][k];
++	if (T1FloorColourRegionOn &&
++	    T1InBox(x, T1FloorColourRegionLeft, T1FloorColourRegionRight, GridRank))
++	  BaryonField[FloorNum][index] = BaryonField[DensNum][index];
++	if (ColNum >= 0 && T1ColourRegionOn &&
++	    T1InBox(x, T1ColourRegionLeft, T1ColourRegionRight, GridRank))
++	  BaryonField[ColNum][index] = BaryonField[DensNum][index];
++      }
++
++  if (T1FloorColourRegionOn && T1FloorColourRegionFlagTracers) {
++    if (FloorHistoryTracerAttribute < 0 ||
++	FloorHistoryTracerAttribute >= NumberOfParticleAttributes)
++      ENZO_FAIL("T1FloorColourRegionFlagTracers needs a tracer attribute.\n");
++    for (n = 0; n < NumberOfParticles; n++) {
++      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	continue;
++      for (dim = 0; dim < GridRank; dim++)
++	x[dim] = ParticlePosition[dim][n];
++      if (T1InBox(x, T1FloorColourRegionLeft, T1FloorColourRegionRight, GridRank))
++	ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++    }
++  }
++  return SUCCESS;
++}
++
++int grid::T1DiagSetCover(int NumberOfCovers, grid *Covers[])
++{
++  delete [] T1Cover;
++  T1Cover = NULL;
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++
++  int i, j, k, c, size = 1;
++  for (int dim = 0; dim < GridRank; dim++)
++    size *= GridDimension[dim];
++  T1Cover = new char[size];
++  FLOAT x[MAX_DIMENSION] = {0, 0, 0};
++  for (k = 0; k < GridDimension[2]; k++)
++    for (j = 0; j < GridDimension[1]; j++)
++      for (i = 0; i < GridDimension[0]; i++) {
++	int index = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	x[0] = CellLeftEdge[0][i] + 0.5*CellWidth[0][i];
++	if (GridRank > 1) x[1] = CellLeftEdge[1][j] + 0.5*CellWidth[1][j];
++	if (GridRank > 2) x[2] = CellLeftEdge[2][k] + 0.5*CellWidth[2][k];
++	T1Cover[index] = 0;
++	for (c = 0; c < NumberOfCovers && !T1Cover[index]; c++)
++	  if (Covers[c]->PointInGrid(x))
++	    T1Cover[index] = 1;
++      }
++  return SUCCESS;
++}
++
++int T1DiagSetCoverOnGrid(HierarchyEntry *Grid)
++{
++  int n = 0;
++  for (HierarchyEntry *c = Grid->NextGridNextLevel; c; c = c->NextGridThisLevel)
++    n++;
++  grid **covers = (n > 0) ? new grid*[n] : NULL;
++  n = 0;
++  for (HierarchyEntry *c = Grid->NextGridNextLevel; c; c = c->NextGridThisLevel)
++    covers[n++] = c->GridData;
++  int ret = Grid->GridData->T1DiagSetCover(n, covers);
++  delete [] covers;
++  return ret;
++}
++
++int grid::T1DiagCounts(int i, int j, int k)
++{
++  if (i < GridStartIndex[0] || i > GridEndIndex[0] ||
++      j < GridStartIndex[1] || j > GridEndIndex[1] ||
++      k < GridStartIndex[2] || k > GridEndIndex[2])
++    return 0;
++  if (T1Cover == NULL)
++    ENZO_FAIL("T1DiagCounts: the cover mask was not set before hydro.\n");
++  return T1Cover[(k*GridDimension[1] + j)*GridDimension[0] + i] ? 0 : 1;
++}
++
++int grid::T1DiagCountsIndex(int index)
++{
++  int i = index % GridDimension[0];
++  int j = (index / GridDimension[0]) % GridDimension[1];
++  int k = index / (GridDimension[0]*GridDimension[1]);
++  return this->T1DiagCounts(i, j, k);
++}
++
++float grid::T1DiagCellVolume(void)
++{
++  float v = 1;
++  for (int dim = 0; dim < GridRank; dim++)
++    v *= CellWidth[dim][0];
++  return v;
++}
++
++int grid::T1DiagFloorPulseOff(void)
++{
++  if (T1FloorPulseEnd > T1FloorPulseStart)
++    return (Time < T1FloorPulseStart || Time >= T1FloorPulseEnd) ? 1 : 0;
++  return 0;
++}
+diff --git a/src/enzo/Grid_constructor.C b/src/enzo/Grid_constructor.C
+index 684e0de..a66ea9e 100644
+--- a/src/enzo/Grid_constructor.C
++++ b/src/enzo/Grid_constructor.C
+@@ -44,6 +44,7 @@ grid::grid()
+   ProcessorNumber                       = ROOT_PROCESSOR;
+ 
+   SubgridFluxStorage = NULL;
++  T1Cover = NULL;   /* STG-04 T1 diagnostic */
+   NumberOfSubgrids = 1;
+  
+   /* clear MAX_DIMENSION vectors */
+diff --git a/src/enzo/Grid_destructor.C b/src/enzo/Grid_destructor.C
+index 9ad10f3..da095b4 100644
+--- a/src/enzo/Grid_destructor.C
++++ b/src/enzo/Grid_destructor.C
+@@ -37,6 +37,9 @@ grid::~grid()
+ {
+  
+   int i,j;
++
++  delete [] T1Cover;   /* STG-04 T1 diagnostic */
++  T1Cover = NULL;
+  
+   /* Error check. */
+  
+diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
+index 6021bf6..d9a03c4 100644
+--- a/src/enzo/Grid_xEulerSweep.C
++++ b/src/enzo/Grid_xEulerSweep.C
+@@ -42,6 +42,19 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+   int nfloorcol = (NumberOfColours > 0 &&
+                    FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
+ 
++  /* STG-04 T1 diagnostic build: T1Colour, just before the floor scalar, is
++     bounded at zero too; colclip receives what the zero bound adds to the
++     floor scalar in each updated cell, faceclip the face-state bound's sum. */
++
++  if (nfloorcol == 1 && NumberOfColours > 1 &&
++      FieldType[colnum[NumberOfColours-2]] == T1Colour)
++    nfloorcol = 2;
++  int t1size = GridDimension[0]*GridDimension[1];
++  float *colclip = new float[t1size];
++  for (int t1i = 0; t1i < t1size; t1i++)
++    colclip[t1i] = 0;
++  float faceclip = 0;
++
+   int dim = 0, idim = 1, jdim = 2;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+   int ierr = 0;
+@@ -224,7 +237,7 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+ 			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
+-			   &nfloorcol);
++			   &nfloorcol, &faceclip);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -301,7 +314,23 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol,
++		      colclip);
++
++  /* STG-04 T1 diagnostic build: count the zero bound's additions to the
++     stored floor scalar on active cells that no subgrid covers. */
++
++  if (nfloorcol > 0) {
++    float t1vol = this->T1DiagCellVolume();
++    double t1sum = 0;
++    for (int j1 = 0; j1 < GridDimension[1]; j1++)
++      for (int i1 = 0; i1 < GridDimension[0]; i1++)
++	if (colclip[j1*GridDimension[0] + i1] > 0 && this->T1DiagCounts(i1, j1, k))
++	  t1sum += double(colclip[j1*GridDimension[0] + i1]) * t1vol;
++    T1ClipEuler += t1sum;
++    T1ClipFaceStates += double(faceclip) * t1vol;
++  }
++  delete [] colclip;
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Grid_yEulerSweep.C b/src/enzo/Grid_yEulerSweep.C
+index 284449b..38594f0 100644
+--- a/src/enzo/Grid_yEulerSweep.C
++++ b/src/enzo/Grid_yEulerSweep.C
+@@ -42,6 +42,19 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+   int nfloorcol = (NumberOfColours > 0 &&
+                    FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
+ 
++  /* STG-04 T1 diagnostic build: T1Colour, just before the floor scalar, is
++     bounded at zero too; colclip receives what the zero bound adds to the
++     floor scalar in each updated cell, faceclip the face-state bound's sum. */
++
++  if (nfloorcol == 1 && NumberOfColours > 1 &&
++      FieldType[colnum[NumberOfColours-2]] == T1Colour)
++    nfloorcol = 2;
++  int t1size = GridDimension[1]*GridDimension[2];
++  float *colclip = new float[t1size];
++  for (int t1i = 0; t1i < t1size; t1i++)
++    colclip[t1i] = 0;
++  float faceclip = 0;
++
+   int dim = 1, idim = 0, jdim = 2;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+ 
+@@ -224,7 +237,7 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+ 			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
+-			   &nfloorcol);
++			   &nfloorcol, &faceclip);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -302,7 +315,23 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol,
++		      colclip);
++
++  /* STG-04 T1 diagnostic build: count the zero bound's additions to the
++     stored floor scalar on active cells that no subgrid covers. */
++
++  if (nfloorcol > 0) {
++    float t1vol = this->T1DiagCellVolume();
++    double t1sum = 0;
++    for (int k1 = 0; k1 < GridDimension[2]; k1++)
++      for (int j1 = 0; j1 < GridDimension[1]; j1++)
++	if (colclip[k1*GridDimension[1] + j1] > 0 && this->T1DiagCounts(i, j1, k1))
++	  t1sum += double(colclip[k1*GridDimension[1] + j1]) * t1vol;
++    T1ClipEuler += t1sum;
++    T1ClipFaceStates += double(faceclip) * t1vol;
++  }
++  delete [] colclip;
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Grid_zEulerSweep.C b/src/enzo/Grid_zEulerSweep.C
+index 9104bda..050f88d 100644
+--- a/src/enzo/Grid_zEulerSweep.C
++++ b/src/enzo/Grid_zEulerSweep.C
+@@ -42,6 +42,19 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+   int nfloorcol = (NumberOfColours > 0 &&
+                    FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
+ 
++  /* STG-04 T1 diagnostic build: T1Colour, just before the floor scalar, is
++     bounded at zero too; colclip receives what the zero bound adds to the
++     floor scalar in each updated cell, faceclip the face-state bound's sum. */
++
++  if (nfloorcol == 1 && NumberOfColours > 1 &&
++      FieldType[colnum[NumberOfColours-2]] == T1Colour)
++    nfloorcol = 2;
++  int t1size = GridDimension[2]*GridDimension[0];
++  float *colclip = new float[t1size];
++  for (int t1i = 0; t1i < t1size; t1i++)
++    colclip[t1i] = 0;
++  float faceclip = 0;
++
+   int dim = 2, idim = 0, jdim = 1;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+ 
+@@ -221,7 +234,7 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+ 			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
+-			   &nfloorcol);
++			   &nfloorcol, &faceclip);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -298,7 +311,23 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol,
++		      colclip);
++
++  /* STG-04 T1 diagnostic build: count the zero bound's additions to the
++     stored floor scalar on active cells that no subgrid covers. */
++
++  if (nfloorcol > 0) {
++    float t1vol = this->T1DiagCellVolume();
++    double t1sum = 0;
++    for (int i1 = 0; i1 < GridDimension[0]; i1++)
++      for (int k1 = 0; k1 < GridDimension[2]; k1++)
++	if (colclip[i1*GridDimension[2] + k1] > 0 && this->T1DiagCounts(i1, j, k1))
++	  t1sum += double(colclip[i1*GridDimension[2] + k1]) * t1vol;
++    T1ClipEuler += t1sum;
++    T1ClipFaceStates += double(faceclip) * t1vol;
++  }
++  delete [] colclip;
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Group_WriteAllData.C b/src/enzo/Group_WriteAllData.C
+index 83c547e..50ae481 100644
+--- a/src/enzo/Group_WriteAllData.C
++++ b/src/enzo/Group_WriteAllData.C
+@@ -725,6 +725,30 @@ int Group_WriteAllData(char *basename, int filenumber,
+   }
+ #endif		 
+ 
++  /* STG-04 T1 diagnostic build: sum each rank's running totals, and record
++     them with this dump in the parameter file and in <name>.t1diag. Every
++     rank writes this dump, so the sum is collective here. */
++
++  T1DiagTotals[0] = T1ClipEuler;
++  T1DiagTotals[1] = T1ClipFluxCorrection;
++  T1DiagTotals[2] = T1ClipFaceStates;
++  T1DiagTotals[3] = T1ColourMarkedMass;
++  CommunicationAllSumValues((Eflt64 *) T1DiagTotals, 4);
++  if (MyProcessorNumber == ROOT_PROCESSOR) {
++    char t1diagname[MAX_LINE_LENGTH+16];
++    snprintf(t1diagname, MAX_LINE_LENGTH+16, "%s.t1diag", name);
++    FILE *t1fptr = fopen(t1diagname, "w");
++    if (t1fptr == NULL)
++      ENZO_VFAIL("Error opening %s\n", t1diagname)
++    fprintf(t1fptr, "CycleNumber = %"ISYM"\n", MetaData.CycleNumber);
++    fprintf(t1fptr, "Time = %.17g\n", double(MetaData.Time));
++    fprintf(t1fptr, "T1ClipEuler = %.17g\n", T1DiagTotals[0]);
++    fprintf(t1fptr, "T1ClipFluxCorrection = %.17g\n", T1DiagTotals[1]);
++    fprintf(t1fptr, "T1ClipFaceStates = %.17g\n", T1DiagTotals[2]);
++    fprintf(t1fptr, "T1ColourMarkedMass = %.17g\n", T1DiagTotals[3]);
++    fclose(t1fptr);
++  }
++
+   // Output TopGrid data
+  
+   if (MyProcessorNumber == ROOT_PROCESSOR) {
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index a55b642..2ed45ae 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -700,6 +700,29 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 		  &FloorHistoryTracerAttribute);
+     ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
+     ret += sscanf(line, "WriteDatasetDigests = %"ISYM, &WriteDatasetDigests);
++    /* STG-04 T1 diagnostic build */
++    ret += sscanf(line, "T1FloorColourRegionOn = %"ISYM, &T1FloorColourRegionOn);
++    ret += sscanf(line, "T1FloorColourRegionLeft = %"PSYM" %"PSYM" %"PSYM,
++		  T1FloorColourRegionLeft, T1FloorColourRegionLeft+1,
++		  T1FloorColourRegionLeft+2);
++    ret += sscanf(line, "T1FloorColourRegionRight = %"PSYM" %"PSYM" %"PSYM,
++		  T1FloorColourRegionRight, T1FloorColourRegionRight+1,
++		  T1FloorColourRegionRight+2);
++    ret += sscanf(line, "T1FloorColourRegionFlagTracers = %"ISYM,
++		  &T1FloorColourRegionFlagTracers);
++    ret += sscanf(line, "T1ColourOn = %"ISYM, &T1ColourOn);
++    ret += sscanf(line, "T1ColourRegionOn = %"ISYM, &T1ColourRegionOn);
++    ret += sscanf(line, "T1ColourRegionLeft = %"PSYM" %"PSYM" %"PSYM,
++		  T1ColourRegionLeft, T1ColourRegionLeft+1, T1ColourRegionLeft+2);
++    ret += sscanf(line, "T1ColourRegionRight = %"PSYM" %"PSYM" %"PSYM,
++		  T1ColourRegionRight, T1ColourRegionRight+1, T1ColourRegionRight+2);
++    ret += sscanf(line, "T1ColourMarkFloored = %"ISYM, &T1ColourMarkFloored);
++    ret += sscanf(line, "T1FloorPulseStart = %"PSYM, &T1FloorPulseStart);
++    ret += sscanf(line, "T1FloorPulseEnd = %"PSYM, &T1FloorPulseEnd);
++    ret += sscanf(line, "T1ClipEuler = %lf", &T1ClipEuler);
++    ret += sscanf(line, "T1ClipFluxCorrection = %lf", &T1ClipFluxCorrection);
++    ret += sscanf(line, "T1ClipFaceStates = %lf", &T1ClipFaceStates);
++    ret += sscanf(line, "T1ColourMarkedMass = %lf", &T1ColourMarkedMass);
+     ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
+ 		  &RefineByJeansLengthSafetyFactor);
+     ret += sscanf(line, "JeansRefinementColdTemperature = %"FSYM,
+@@ -2179,6 +2202,13 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+     }
+   } // if(StarFeedbackThermalEfficiencyRamp > 0)
+ 
++  /* STG-04 T1 diagnostic build: the totals read from a restart file are the
++     global sums; each rank keeps a partial sum, so only the root keeps them. */
++  if (MyProcessorNumber != ROOT_PROCESSOR) {
++    T1ClipEuler = T1ClipFluxCorrection = T1ClipFaceStates = 0;
++    T1ColourMarkedMass = 0;
++  }
++
+   return SUCCESS;
+ 
+ }
+diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
+index 675bd7a..ace7c09 100644
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -565,6 +565,24 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+   FloorHistoryTracerAttribute      = -1;
+   WriteFletcher32                  = FALSE;
+   WriteDatasetDigests              = FALSE;
++  /* STG-04 T1 diagnostic build */
++  T1FloorColourRegionOn            = FALSE;
++  T1FloorColourRegionFlagTracers   = FALSE;
++  T1ColourOn                       = FALSE;
++  T1ColourRegionOn                 = FALSE;
++  T1ColourMarkFloored              = FALSE;
++  for (int t1d = 0; t1d < MAX_DIMENSION; t1d++) {
++    T1FloorColourRegionLeft[t1d]  = T1FloorColourRegionRight[t1d] = 0;
++    T1ColourRegionLeft[t1d]       = T1ColourRegionRight[t1d]      = 0;
++  }
++  T1FloorPulseStart                = 0;
++  T1FloorPulseEnd                  = 0;
++  T1ClipEuler                      = 0;
++  T1ClipFluxCorrection             = 0;
++  T1ClipFaceStates                 = 0;
++  T1ColourMarkedMass               = 0;
++  for (int t1d = 0; t1d < 4; t1d++)
++    T1DiagTotals[t1d] = 0;
+  
+   //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
+   MinimumShearForRefinement        = 1.0;          //AK
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index b7b28fe..0acbb30 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -662,6 +662,30 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+ 	  WriteFletcher32);
+   fprintf(fptr, "WriteDatasetDigests              = %"ISYM"\n",
+ 	  WriteDatasetDigests);
++  /* STG-04 T1 diagnostic build: settings, and the global running totals of
++     the latest dump (T1DiagTotals, summed in Group_WriteAllData). */
++  fprintf(fptr, "T1FloorColourRegionOn            = %"ISYM"\n", T1FloorColourRegionOn);
++  fprintf(fptr, "T1FloorColourRegionLeft          = %"GOUTSYM" %"GOUTSYM" %"GOUTSYM"\n",
++	  T1FloorColourRegionLeft[0], T1FloorColourRegionLeft[1],
++	  T1FloorColourRegionLeft[2]);
++  fprintf(fptr, "T1FloorColourRegionRight         = %"GOUTSYM" %"GOUTSYM" %"GOUTSYM"\n",
++	  T1FloorColourRegionRight[0], T1FloorColourRegionRight[1],
++	  T1FloorColourRegionRight[2]);
++  fprintf(fptr, "T1FloorColourRegionFlagTracers   = %"ISYM"\n",
++	  T1FloorColourRegionFlagTracers);
++  fprintf(fptr, "T1ColourOn                       = %"ISYM"\n", T1ColourOn);
++  fprintf(fptr, "T1ColourRegionOn                 = %"ISYM"\n", T1ColourRegionOn);
++  fprintf(fptr, "T1ColourRegionLeft               = %"GOUTSYM" %"GOUTSYM" %"GOUTSYM"\n",
++	  T1ColourRegionLeft[0], T1ColourRegionLeft[1], T1ColourRegionLeft[2]);
++  fprintf(fptr, "T1ColourRegionRight              = %"GOUTSYM" %"GOUTSYM" %"GOUTSYM"\n",
++	  T1ColourRegionRight[0], T1ColourRegionRight[1], T1ColourRegionRight[2]);
++  fprintf(fptr, "T1ColourMarkFloored              = %"ISYM"\n", T1ColourMarkFloored);
++  fprintf(fptr, "T1FloorPulseStart                = %"GOUTSYM"\n", T1FloorPulseStart);
++  fprintf(fptr, "T1FloorPulseEnd                  = %"GOUTSYM"\n", T1FloorPulseEnd);
++  fprintf(fptr, "T1ClipEuler                      = %.17g\n", T1DiagTotals[0]);
++  fprintf(fptr, "T1ClipFluxCorrection             = %.17g\n", T1DiagTotals[1]);
++  fprintf(fptr, "T1ClipFaceStates                 = %.17g\n", T1DiagTotals[2]);
++  fprintf(fptr, "T1ColourMarkedMass               = %.17g\n", T1DiagTotals[3]);
+   fprintf(fptr, "RefineByJeansLengthSafetyFactor  = %"FSYM"\n",
+ 	  RefineByJeansLengthSafetyFactor);
+   fprintf(fptr, "JeansRefinementColdTemperature  = %"FSYM"\n",
+diff --git a/src/enzo/euler.F b/src/enzo/euler.F
+index 45727a7..b4bb15a 100644
+--- a/src/enzo/euler.F
++++ b/src/enzo/euler.F
+@@ -10,7 +10,8 @@ c
+      &            idim, jdim, i1, i2, j1, j2, dt, 
+      &            gamma, idiff, gravity, idual, eta1, eta2,
+      &            df, ef, uf, vf, wf, gef, ges,
+-     &            ncolor, colslice, colf, dfloor, nfloorcol
++     &            ncolor, colslice, colf, dfloor, nfloorcol,
++     &            colclip
+      &                 )
+ c
+ c  SOLVES THE EULERIAN CONSERVATION LAWS USING FLUXES FROM THE RIEMANN SOLVER
+@@ -94,6 +95,9 @@ c
+      &     vf(idim,jdim),      wf(idim,jdim),     gef(idim,jdim),
+      &     ges(idim,jdim)
+       R_PREC colslice(idim,jdim,ncolor), colf(idim,jdim,ncolor)
++c     STG-04 T1 diagnostic: increase of the stored floor scalar made by
++c     its zero bound in each updated cell, set for the last colour only
++      R_PREC colclip(idim,jdim)
+ c
+ c  local declarations
+ c
+@@ -186,6 +190,11 @@ c            floor scalar) keep exact zeros; they are bounded below by 0.
+              if (n .le. ncolor-nfloorcol) then
+                 colslice(i,j,n) = max(colslice(i,j,n), min_color)
+              else
++c               STG-04 T1 diagnostic: record what the zero bound adds to
++c               the floor scalar (the last colour) before applying it
++                if (n .eq. ncolor) then
++                   colclip(i,j) = max(-colslice(i,j,n), 0._RKIND)
++                endif
+                 colslice(i,j,n) = max(colslice(i,j,n), 0._RKIND)
+              endif
+           enddo
+diff --git a/src/enzo/euler_sweep.h b/src/enzo/euler_sweep.h
+index aa2b288..9addbcc 100644
+--- a/src/enzo/euler_sweep.h
++++ b/src/enzo/euler_sweep.h
+@@ -29,7 +29,7 @@ extern "C" void FORTRAN_NAME(inteuler)(
+ 		float *pls, float *prs, float *gels, float *gers, float *uls, 
+ 		float *urs, float *vls, float *vrs, float *wls, float *wrs, 
+ 		int *ncolor, float *colslice, float *colls, float *colrs,
+-		int *nfloorcol);
++		int *nfloorcol, float *faceclip);
+ 
+ extern "C" void FORTRAN_NAME(twoshock)(
+ 		float *dls, float *drs, float *pls, float *prs, 
+@@ -87,4 +87,4 @@ extern "C" void FORTRAN_NAME(euler)(
+ 		float *ef, float *uf, float *vf, float *wf, float *gef,
+ 		float *ges,
+ 		int *ncolor, float *colslice, float *colf, float *dfloor,
+-		int *nfloorcol);
++		int *nfloorcol, float *colclip);
+diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
+index 6a7142b..c35fe06 100644
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -541,6 +541,39 @@ EXTERN int FloorHistoryTracerAttribute;
+ EXTERN int WriteFletcher32;
+ EXTERN int WriteDatasetDigests;
+ 
++/* STG-04 T1 diagnostic build only (stg04-t1-diagnostics.diff).
++   T1FloorColourRegion*: phi = 1 at start in this box (new runs only), and
++   with T1FloorColourRegionFlagTracers the tracers there flagged.
++   T1Colour*: the T1Colour scalar (T1ColourOn), set to 1 in its box at start,
++   and with T1ColourMarkFloored also set to 1 wherever the floor acts.
++   T1FloorPulseStart/End: if End > Start, the floor acts only for
++   Start <= Time < End.
++   T1Clip*: running totals (code mass) of what the zero bounds add to the
++   stored floor scalar, on active cells not covered by a finer grid: in the
++   Euler update and in flux correction; T1ClipFaceStates is the face-state
++   bound, which changes fluxes only, kept apart. T1ColourMarkedMass: the
++   T1Colour mass the floor marking added. Each rank holds a partial sum;
++   dumps write the global sums. */
++EXTERN int   T1FloorColourRegionOn;
++EXTERN FLOAT T1FloorColourRegionLeft[MAX_DIMENSION];
++EXTERN FLOAT T1FloorColourRegionRight[MAX_DIMENSION];
++EXTERN int   T1FloorColourRegionFlagTracers;
++EXTERN int   T1ColourOn;
++EXTERN int   T1ColourRegionOn;
++EXTERN FLOAT T1ColourRegionLeft[MAX_DIMENSION];
++EXTERN FLOAT T1ColourRegionRight[MAX_DIMENSION];
++EXTERN int   T1ColourMarkFloored;
++EXTERN FLOAT T1FloorPulseStart;
++EXTERN FLOAT T1FloorPulseEnd;
++EXTERN double T1ClipEuler;
++EXTERN double T1ClipFluxCorrection;
++EXTERN double T1ClipFaceStates;
++EXTERN double T1ColourMarkedMass;
++/* The global sums at the latest dump (Group_WriteAllData), in the order
++   Euler, flux correction, face states, marked mass; what the parameter
++   file and the .t1diag sidecar record. */
++EXTERN double T1DiagTotals[4];
++
+ /* Parameters for statically refined regions. */
+ EXTERN FLOAT StaticRefineRegionLeftEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+ EXTERN FLOAT StaticRefineRegionRightEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+diff --git a/src/enzo/inteuler.F b/src/enzo/inteuler.F
+index 3a42b4b..11dffa7 100644
+--- a/src/enzo/inteuler.F
++++ b/src/enzo/inteuler.F
+@@ -10,7 +10,8 @@ c
+      &            dt, gamma, ipresfree,
+      &            dls, drs, pls, prs, gels, gers,
+      &            uls, urs, vls, vrs, wls, wrs,
+-     &            ncolor, colslice, colls, colrs, nfloorcol
++     &            ncolor, colslice, colls, colrs, nfloorcol,
++     &            faceclip
+      &                    )
+ c
+ c  COMPUTES LEFT AND RIGHT EULERIAN INTERFACE VALUES FOR RIEMANN SOLVER
+@@ -80,6 +81,9 @@ c
+       INTG_PREC gravity, i1, i2, idim, idual, iflatten, ipresfree, 
+      &        isteep, j1, j2, jdim, ncolor, iconsrec, iposrec,
+      &        nfloorcol
++c     STG-04 T1 diagnostic: sum of what the zero bound adds to the floor
++c     scalar's face states (left and right), accumulated by the caller
++      R_PREC faceclip
+       R_PREC  dt, eta1, eta2, gamma
+       R_PREC  dslice(idim,jdim),     dxi(idim     ),  pslice(idim,jdim),
+      &        uslice(idim,jdim),  vslice(idim,jdim),  wslice(idim,jdim),
+@@ -555,6 +559,10 @@ c     so that a scalar that is exactly zero stays exactly zero.
+       enddo
+       do ic = ncolor-nfloorcol+1,ncolor
+          do i = i1,i2+1
++            if (ic .eq. ncolor) then
++               faceclip = faceclip + max(-colls(i,j,ic), 0._RKIND)
++     &                             + max(-colrs(i,j,ic), 0._RKIND)
++            endif
+             colls(i,j,ic) = max(colls(i,j,ic), 0._RKIND)
+             colrs(i,j,ic) = max(colrs(i,j,ic), 0._RKIND)
+          enddo
+diff --git a/src/enzo/sources.cmake b/src/enzo/sources.cmake
+index 245b6f3..519349d 100644
+--- a/src/enzo/sources.cmake
++++ b/src/enzo/sources.cmake
+@@ -478,6 +478,7 @@ set(ENZO_CORE_SOURCES
+     Grid_FindMassiveParticles.C
+     Grid_FindMinimumParticleMass.C
+     Grid_FloorHistory.C
++    Grid_T1Diagnostics.C
+     Grid_FindNewStarParticles.C
+     Grid_FindShocks.C
+     Grid_FinishFFT.C
+diff --git a/src/enzo/typedefs.h b/src/enzo/typedefs.h
+index 377d5c2..709c27b 100644
+--- a/src/enzo/typedefs.h
++++ b/src/enzo/typedefs.h
+@@ -184,7 +184,12 @@ const field_type
+      stored as a density, rho*phi) */
+   FloorColour = 104,
+ 
+-  FieldUndefined  = 105;
++  /* STG-04 T1 diagnostic build only: a second passive scalar (rho*c),
++     advected and bounded like the floor scalar, for T1's origin and pulse
++     colours. Never present in the run build's dumps. */
++  T1Colour = 105,
++
++  FieldUndefined  = 106;
+ 
+ /*
+ enum field_type {Density, TotalEnergy, InternalEnergy, Pressure,

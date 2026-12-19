@@ -1,0 +1,252 @@
+"""T1's test problems as complete Enzo parameter files (plan section 4, T1; run sheet t1.md
+step 4). Each problem type, and every key's name, is from the pinned source (enzo-dev 7409c9a):
+
+- CollapseTest, ProblemType 27 (CollapseTestInitialize.C; the shipped run/Hydro/Hydro-3D/
+  CollapseTestNonCosmological example's units and sphere): floor tests 1 to 3, 8 and 9, and the
+  diagnostic build's equivalence check. The floor acts only on the finest level
+  (Grid_SolveHydroEquations.C:309), so the sphere collapses to MaximumRefinementLevel = 8 as in
+  the run, with Grackle's nine-species chemistry so the H2 gamma correction is in play.
+- Kelvin-Helmholtz with the ramp, ProblemType 8 (KHInitialize.C, Grid_KHInitializeGridRamp.C:
+  inner stream 0.25 < y < 0.75 by cell centre): floor tests 4 to 7 with the floor off and phi set
+  to 1 on the inner stream, and, with no shear, the uniform periodic flow.
+- Zel'dovich pancake, ProblemType 20 (Grid_ZeldovichPancakeInitializeGrid.C): the tracer
+  pancake and tracer restart tests.
+- Adiabatic expansion, ProblemType 22 (AdiabaticExpansionInitialize.C: a uniform box with
+  AdiabaticExpansionInitialVelocity along x, km/s): the streaming decay test.
+- Cosmology simulation, ProblemType 30, with MUSIC's 64^3 ICs: IC check (c).
+
+Builds: "patched" and "unpatched" are the run builds; "diag" is the patched build with
+stg04-t1-diagnostics.diff on top (the phi and colour start boxes, the floor pulse window and the
+clipping counters), used for tests 4 to 9 only after `diag_equivalence` shows it matches the
+patched build where its additions are off. Problems run as written here; nothing is filled at
+run time but the threshold phi_c (stage B) and the pulse window (from stage A's record)."""
+from experiments.stg04_3d.params import generator as g
+
+# The collapse test's units (run/Hydro/Hydro-3D/CollapseTestNonCosmological at 7409c9a):
+# 1e4 g/cm^3 x 1.673e-24, 1 pc, 1e4 yr, and G in those units.
+COLLAPSE_UNITS = {"DensityUnits": "1.673e-20", "LengthUnits": "3.0857e+18",
+                  "TimeUnits": "3.1557e+11", "GravitationalConstant": "1.39698e-3"}
+
+COMMON = {"TopGridRank": "3", "LeftFaceBoundaryCondition": "3 3 3",
+          "RightFaceBoundaryCondition": "3 3 3", "HydroMethod": "0", "DualEnergyFormalism": "1",
+          "CourantSafetyNumber": "0.3", "PPMDiffusionParameter": "0", "RefineBy": "2",
+          "DataDumpName": "DD", "DataDumpDir": "DD", "FileDirectedOutput": "0",
+          "NumberOfParticleAttributes": "1", "TracerParticleOn": "1", "OutputTemperature": "1"}
+
+BUILDS = ("patched", "unpatched", "diag")
+PHI_C_PROVISIONAL = "1e-3"
+
+
+def build_keys(build, phi_c=None):
+    if build not in BUILDS:
+        raise ValueError(build)
+    if build == "unpatched":
+        return {}
+    return {"FloorHistory": "1",
+            "FloorHistoryThreshold": PHI_C_PROVISIONAL if phi_c is None else f"{float(phi_c):.6g}",
+            "FloorHistoryTracerAttribute": "0", "WriteFletcher32": "1"}
+
+
+def _collapse(floor, tracer_box=((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)), stop_cycle=600,
+              dump_cycles=10, cpu_s=2400):
+    lo, hi = tracer_box
+    p = {"ProblemType": "27", "TopGridDimensions": "16 16 16", "SelfGravity": "1",
+         "TopGridGravityBoundary": "0", "ComovingCoordinates": "0", **COLLAPSE_UNITS,
+         "CollapseTestRefineAtStart": "1", "CollapseTestNumberOfSpheres": "1",
+         "CollapseTestUseParticles": "0", "CollapseTestInitialTemperature": "500",
+         "CollapseTestSpherePosition[0]": "0.5 0.5 0.5",
+         "CollapseTestSphereVelocity[0]": "0.0 0.0 0.0", "CollapseTestSphereRadius[0]": "0.15",
+         "CollapseTestSphereCoreRadius[0]": "0.05", "CollapseTestSphereDensity[0]": "100",
+         "CollapseTestSphereTemperature[0]": "5", "CollapseTestSphereType[0]": "1",
+         "CollapseTestInitialFractionH2I": "1e-3",
+         "Gamma": "1.6667", "StaticHierarchy": "0", "MaximumRefinementLevel": "8",
+         "CellFlaggingMethod": "2 6", "MinimumOverDensityForRefinement": "8",
+         "RefineByJeansLengthSafetyFactor": "4", "MinimumMassForRefinementLevelExponent": "-0.3",
+         "use_grackle": "1", "MultiSpecies": "2", "RadiativeCooling": "1",
+         "with_radiative_cooling": "1", "HydrogenFractionByMass": "0.755",
+         "UseMinimumPressureSupport": "1" if floor else "0",
+         "MinimumPressureSupportParameter": "16",
+         "TracerParticleCreationSpacing": "0.015625",
+         "TracerParticleCreationLeftEdge": " ".join(f"{x:g}" for x in lo),
+         "TracerParticleCreationRightEdge": " ".join(f"{x:g}" for x in hi),
+         "StopTime": "1000", "StopCycle": str(stop_cycle), "StopCPUTime": str(cpu_s),
+         "CycleSkipDataDump": str(dump_cycles)}
+    return p
+
+
+def _kh(shear=True, max_level=2, stop_time="3.0", dump_dt="0.25", refine="9"):
+    p = {"ProblemType": "8", "TopGridDimensions": "32 32 32", "Gamma": "1.4",
+         "SelfGravity": "0", "KHRamp": "1", "KHRampWidth": "0.05",
+         "KHPerturbationAmplitude": "0.01" if shear else "0",
+         "KHVelocityJump": "1.0" if shear else "0", "KHBulkVelocity": "0" if shear else "1.0",
+         "KHInnerDensity": "2.0" if shear else "1.0", "KHOuterDensity": "1.0",
+         "KHInnerPressure": "2.5", "KHOuterPressure": "2.5", "KHRandomSeed": "20261217",
+         "StaticHierarchy": "0" if max_level else "1", "MaximumRefinementLevel": str(max_level),
+         "UseMinimumPressureSupport": "0",
+         "TracerParticleCreationSpacing": "0.03125",
+         "TracerParticleCreationLeftEdge": "0 0 0", "TracerParticleCreationRightEdge": "1 1 1",
+         "StopTime": stop_time, "dtDataDump": dump_dt}
+    if max_level:
+        p.update({"CellFlaggingMethod": refine, "MinimumShearForRefinement": "0.3",
+                  "MinimumSlopeForRefinement": "0.2"})
+    return p
+
+
+INNER_STREAM = {"T1FloorColourRegionOn": "1", "T1FloorColourRegionLeft": "0 0.25 0",
+                "T1FloorColourRegionRight": "1 0.75 1", "T1FloorColourRegionFlagTracers": "1"}
+
+PANCAKE_Z_COLLAPSE = 1.0
+PANCAKE_Z_INIT = 20.0
+
+
+def _pancake(final_z="2"):
+    return {"ProblemType": "20", "TopGridDimensions": "32 32 32", "SelfGravity": "1",
+            "TopGridGravityBoundary": "0", "ComovingCoordinates": "1",
+            "ZeldovichPancakeDirection": "0", "ZeldovichPancakeCentralOffset": "0",
+            "ZeldovichPancakeCollapseRedshift": f"{PANCAKE_Z_COLLAPSE:g}",
+            "ZeldovichPancakeOmegaBaryonNow": "1", "ZeldovichPancakeOmegaCDMNow": "0",
+            "ZeldovichPancakeInitialTemperature": "100",
+            "CosmologyHubbleConstantNow": "0.5", "CosmologyComovingBoxSize": "64.0",
+            "CosmologyMaxExpansionRate": "0.01", "CosmologyInitialRedshift": f"{PANCAKE_Z_INIT:g}",
+            "CosmologyFinalRedshift": final_z, "CosmologyOmegaMatterNow": "1",
+            "CosmologyOmegaLambdaNow": "0", "GravitationalConstant": "1", "Gamma": "1.6667",
+            "StaticHierarchy": "1", "MaximumRefinementLevel": "0",
+            "UseMinimumPressureSupport": "0",
+            "CosmologyOutputRedshift[0]": "10", "CosmologyOutputRedshift[1]": "5",
+            "CosmologyOutputRedshift[2]": "3",
+            "TracerParticleCreationSpacing": "0.03125",
+            "TracerParticleCreationLeftEdge": "0 0 0", "TracerParticleCreationRightEdge": "1 1 1"}
+
+
+def _streaming():
+    from experiments.stg04_3d.common import clock
+    from experiments.stg04_3d.inputs import streaming
+    c = clock.PLAN
+    h = c.H0 / 100.0
+    om = (c.ombh2 + c.omch2) / h ** 2
+    ob = c.ombh2 / h ** 2
+    return {"ProblemType": "22", "TopGridDimensions": "16 16 16", "SelfGravity": "1",
+            "TopGridGravityBoundary": "0", "ComovingCoordinates": "1",
+            "AdiabaticExpansionOmegaBaryonNow": f"{ob:.5f}", "AdiabaticExpansionOmegaCDMNow": "0",
+            "AdiabaticExpansionInitialTemperature": "300",
+            "AdiabaticExpansionInitialVelocity": f"{streaming.v_bc(200.0):.6f}",
+            "CosmologyHubbleConstantNow": f"{h:.4f}", "CosmologyComovingBoxSize": "1.0",
+            "CosmologyOmegaMatterNow": f"{om:.5f}", "CosmologyOmegaLambdaNow": f"{1 - om:.5f}",
+            "CosmologyMaxExpansionRate": "0.01", "CosmologyInitialRedshift": "200",
+            "CosmologyFinalRedshift": "100", "GravitationalConstant": "1", "Gamma": "1.6667",
+            "StaticHierarchy": "1", "MaximumRefinementLevel": "0", "UseMinimumPressureSupport": "0",
+            "CosmologyOutputRedshift[0]": "175", "CosmologyOutputRedshift[1]": "150",
+            "CosmologyOutputRedshift[2]": "125",
+            "TracerParticleOn": "0"}
+
+
+def ic64_config():
+    from dataclasses import replace
+    return replace(g.VARIANTS["T2"], name="ic64", root_grid=64)
+
+
+def _cosmology_64(gas_state):
+    """The run's own file at 64^3 (generator.enzo_file), with the initial gas state, loaded and
+    stopped at cycle 0: Enzo writes its initial dump (CycleSkipDataDump), which IC check (c)
+    reads. Segment 1's StopCPUTime stop is left out."""
+    if gas_state is None:
+        raise ValueError("ic_64 needs the initial gas state (T and x_e from CAMB, x_H2 sourced)")
+    cfg = ic64_config()
+    params = g.segment1(cfg)
+    text = g.enzo_file(params, cfg, build="patched", gas_state=gas_state)
+    out = {}
+    for line in text.splitlines():
+        if line.startswith("#") or "=" not in line:
+            continue
+        k, v = (s.strip() for s in line.split("=", 1))
+        out[k] = v
+    out.pop("StopCPUTime", None)
+    out.pop("InitialCPUTime", None)
+    out.update({"StopCycle": "0", "CosmologyFinalRedshift": "199"})
+    return out, cfg
+
+
+# name -> (plan test, build(s), ranks, stage). Stage A runs first and freezes phi_c (test 4);
+# stage B (the pulse tests) needs that phi_c and the pulse window measured in stage A.
+REGISTRY = {
+    "floor_acts":        ("floor test 1", ("patched",), 8, "A"),
+    "no_floor_control":  ("floor test 2", ("patched",), 8, "A"),
+    "unchanged_hydro":   ("floor test 3", ("patched", "unpatched"), 8, "A"),
+    "diag_equivalence":  ("diagnostic build check", ("patched", "diag"), 8, "A"),
+    "mixing_leakage":    ("floor test 4", ("diag",), 8, "A"),
+    "refine_derefine":   ("floor test 5", ("diag",), 8, "A"),
+    "mpi_1_and_8":       ("floor test 6", ("diag",), (1, 8), "A"),
+    "restart":           ("floor test 7", ("diag",), 8, "A"),
+    "pulse_traced":      ("floor test 8", ("diag",), 8, "B"),
+    "pulse_untraced":    ("floor test 9", ("diag",), 8, "B"),
+    "pancake":           ("tracer known flow", ("patched",), 8, "A"),
+    "periodic_flow":     ("tracer known flow", ("patched",), 8, "A"),
+    "tracer_restart":    ("tracer known flow", ("patched",), 8, "A"),
+    "ic_64":             ("IC check (c)", ("patched",), 8, "A"),
+    "streaming_decay":   ("streaming decay", ("patched",), 1, "A"),
+}
+
+assert set(REGISTRY) == set(g.T1_PROBLEMS) | {"diag_equivalence"}
+
+
+def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=None):
+    """The complete parameter set for one run of `problem` on `build`. `pulse` is the
+    (start, end) code-time window for the pulse tests, from stage A; `stop` overrides the stop
+    (the restart tests' first half). Placeholders are refused."""
+    if problem not in REGISTRY:
+        raise ValueError(problem)
+    if build not in REGISTRY[problem][1]:
+        raise ValueError(f"{problem} does not run on the {build} build")
+    stage = REGISTRY[problem][3]
+    if stage == "B" and (pulse is None or phi_c is None):
+        raise ValueError(f"{problem} needs the frozen phi_c and the pulse window from stage A")
+    p = dict(COMMON)
+    if problem in ("floor_acts", "unchanged_hydro", "diag_equivalence"):
+        p.update(_collapse(floor=True))
+    elif problem == "no_floor_control":
+        p.update(_collapse(floor=False))
+    elif problem in ("mixing_leakage",):
+        p.update(_kh(shear=True, refine="9"))
+        p.update(INNER_STREAM if build == "diag" else {})
+    elif problem in ("refine_derefine", "mpi_1_and_8", "restart"):
+        p.update(_kh(shear=True, refine="1", stop_time="2.0"))
+        p["KHBulkVelocity"] = "0.5"
+        p.update(INNER_STREAM if build == "diag" else {})
+    elif problem in ("pulse_traced", "pulse_untraced"):
+        box = ((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)) if problem == "pulse_traced" else \
+            ((0.0, 0.0, 0.0), (0.25, 1.0, 1.0))
+        p.update(_collapse(floor=True, tracer_box=box))
+        t0, t1 = pulse
+        if not (float(t1) > float(t0)):
+            raise ValueError("the pulse window must have positive length")
+        p.update({"T1ColourOn": "1", "T1ColourMarkFloored": "1",
+                  "T1FloorPulseStart": f"{float(t0):.17g}", "T1FloorPulseEnd": f"{float(t1):.17g}",
+                  # the next output after the pulse, then a few more as the gas mixes
+                  "CycleSkipDataDump": "0", "dtDataDump": f"{float(t1) - float(t0):.17g}",
+                  "StopTime": f"{float(t0) + 6 * (float(t1) - float(t0)):.17g}"})
+        p.pop("StopCycle")
+    elif problem == "pancake":
+        p.update(_pancake())
+    elif problem == "tracer_restart":
+        p.update(_pancake(final_z="3"))
+    elif problem == "periodic_flow":
+        p.update(_kh(shear=False, max_level=0, stop_time="1.5", dump_dt="0.5"))
+    elif problem == "streaming_decay":
+        p.update(_streaming())
+    elif problem == "ic_64":
+        q, _ = _cosmology_64(gas_state)
+        p.update(q)
+    p.update(build_keys(build, phi_c))
+    if stop:
+        p.update(stop)
+    g.render(p, require_complete=True)
+    return p
+
+
+def render(params):
+    return g.render(params, require_complete=True)
+
+
+def ranks(problem):
+    r = REGISTRY[problem][2]
+    return r if isinstance(r, tuple) else (r,)
