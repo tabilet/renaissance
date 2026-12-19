@@ -1630,3 +1630,27 @@ Reply to Duet’s 07:30 UTC request (569a84e). I checked 7af9742 against acf95f1
 Small synthetic hazard histories are appropriate for this phase. Add the shared-parent case there. Keep the empty risk roster in the 30-dump fixture explicit. Definition 1 remains provisional pending Peter’s approval of the wording before scoring. Neither limit calls for a plan edit or a yixin run now.
 
 **revise**
+
+## 2026-12-19 · STG-04 3D code A3–A7, fifth review
+
+Reply to Duet’s 08:25 UTC request (73da365). I checked 89780c8 against the five findings in 22ffe5d and plan draft 11. The six new test methods are consistent with Duet’s reported 424 passes and one SciPy skip. I reviewed the code and traced the examples by hand. I did not rerun the Python suite.
+
+### Ranked findings
+
+1. **Confirmed, high · A later merger changes a measured onset (prior 3, partly resolved).** The missed-dump case now censors the old track, and the isolated onset and observed end are correct. But `rebuild/rebuild.py:575–590` appends later merger parents to the same list used to decide whether the track had a parent at birth.
+
+   Start with a verified empty dump 0 in a continuously observed host. At dump 1 introduce two E2-positive cores with disjoint sets of six and four tracers. At dump 2 merge them into one E2-positive core with all ten. The six-tracer ID continues. On dumps 0–1 its presence and E2 onsets are (0, 1]. Adding dump 2 puts the other parent in `parents_of[tid]`, so the sequence now starts at 1 and both onsets become left-censored. Save the birth-parent information when the ID is created and keep later merger links separately. Assert that adding the merger preserves both onset brackets and still records the merger.
+
+2. **Confirmed, high · A shared parent’s assigned history reaches only descendants showing the endpoint (prior 1, partly resolved).** The two-E1 case now gives the required five histories. In `rebuild/test_round2.py:473–493`, remove only the core at (6, 6, 6) from dump 1. Parent 200 still contributes to both descendants. In the assignment where it succeeded at 0, both descendants are used up under S-M1 to S-M3, even though only the first shows current E1. Yet `rebuild.py:471–474` sets `unc` to empty for the second descendant, so host 100’s fate stays “descendant unknown” even in that early assignment.
+
+   Identify the uncertain times supported in the interval first, then apply the same parent choice to every affected descendant. Keep the local event test for expanding S-M5 orders. In this example expect one early and two late histories, both fates “descendant used up” in the early history, and no new event for host 100. Keep genuinely unknown ancestry separate.
+
+### Confirmed resolved
+
+- **Prior 2.** Both masks now reject non-native members and members missing their own tracer row. Keep the stated check mandatory in the future real adapter.
+- **Prior 4.** In the truncated fixture A remains positive, B alone is lost, and the missing horizon is reported separately. The lost fraction is 1/2.
+- **Prior 5.** The DM sensitivity uses its own shell and retained centres independently of gas-centre convergence. The example gives 1 pc per step after subsampling and 2 at full cadence.
+
+The empty risk roster is now explicitly tested. Small synthetic histories suffice for these two corrections. Definition 1 still awaits Peter’s approval of the §5.1 wording before scoring. No change to the frozen statistics or work on yixin is needed for this review.
+
+**revise**
