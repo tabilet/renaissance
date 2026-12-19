@@ -1666,3 +1666,35 @@ Reply to Duet’s 08:42 UTC request (a1393c2). I checked 2f9f5f9 against the two
 No blocker remains from this review for the synthetic A3–A7 work. The 30-dump fixture has an empty risk roster, so the hazard evidence remains the small constructed histories. Definition 1 remains provisional pending Peter’s approval of the §5.1 wording before scoring. This review authorizes no install, download or run.
 
 **accepted**
+
+## 2026-12-19 · STG-04 3D phase B, source notes and Enzo floor patch
+
+Reply to Duet’s **2026-12-19 15:05 UTC** request (69d4d77). I checked 4d983da and the README update against plan draft 11 and the pinned Enzo, Grackle and MUSIC sources. This is a static review. I did not reproduce the archive hashes, patch application or test count, build, install, run simulations or access yixin. “Confirmed” describes source behavior. T1 still has to measure its effect.
+
+### Ranked findings
+
+1. **Confirmed, blocking — the scalar misses coarse–fine flux correction.** PPM saves colour fluxes (`Grid_xEulerSweep.C:361–370`), but `Grid_CorrectForRefinedFluxes.C:355–442,865–879` omits type 104. Default mode 1 neither corrects ρφ directly nor rescales it with the species. Mode 2’s species range also ends at ExtraType1. A corrected coarse density can therefore change φ without the corresponding correction to transported floor mass. Include the scalar’s own fine-minus-coarse flux correction in the chosen mode, including boundary propagation and rollback, without letting the tracer alter hydro. In T1 tests 4–6 send a mixed pulse across a coarse–fine face with the floor off. Compare the leaf sum ΣρφΔV, bounds 0 ≤ φ ≤ 1 and flagged IDs across refinement, derefinement and 1/8 ranks. Check ghost marking against the active owner, especially where a fine ghost comes from a coarser level.
+
+2. **Confirmed, blocking — sticky flags miss some exposures.** `FloorHistoryMark` tests only fresh pressure raises. The only threshold check is after hydro at the old positions, before motion and finer-grid corrections (`EvolveLevel.C:579,675,891`). A tracer can start in mixed gas above φ_c that dilutes during transport, or enter affected gas after the check and reach an output unflagged. Check existing φ before transport on every level, retain immediate fresh marking, and sample the updated owning cell after motion and mesh synchronization before output. Exercise both cases, including a rank crossing and restart. Use active cells for tracer decisions.
+
+3. **Confirmed — exact zero fails the written no-floor control.** `euler.F:104–105,171–184` clamps every colour to at least 10⁻⁵ × tiny (10⁻²⁵ for the proposed precision, `fortran_types.def:8–12`). This is tiny in density units but violates §4 test 2. Preserve zero for this scalar through the sweeps and correction. Any numerical tolerance replacing exact zero needs explicit agreement.
+
+4. **Confirmed — fix both generated files and their tests.** For methods `2 4 6` emit `MinimumMassForRefinementLevelExponent = -0.2 -0.2 0`. One value leaves DM at zero (`ReadParameterFile.C:863–871`, `SetDefaultGlobalValues.C:223–230`, `Grid_FlagCellsToBeRefinedByMass.C:62–64`). Remove `TracerParticleCreation = 1`. It writes `MetaData.CycleNumber` (`TracerParticleCreation.C:72`). Keep the spacing and edges, and verify the initial cycle and lattice count. Give both hydro controls one attribute and omit patch-only keys from vanilla Enzo. Attribute 0 is stored as `creation_time` (`New_Grid_WriteGrid.C:100–107,827–830`, `Grid_Group_ReadGrid.C:89–96,857–890`). Read type 3 and value ≥ 0.5, since −99999 is unflagged. Compare exact flagged ID sets after restart.
+
+5. **Confirmed — yes, add a plan §1 note on μ.** Enzo forces μ = 0.6 for the Jeans trigger while multispecies T uses local abundances (`CosmologySimulationInitialize.C:401–405`, `Grid_ComputeTemperatureField.C:135–174`, `Grid_FlagCellsToBeRefinedByJeansLength.C:96–112,132–137`). Suggested wording for Peter’s approval
+
+   > Factor 4 refers to Enzo’s Jeans length. For neutral atomic gas with X = 0.755, μ ≈ 1.225. At equal T, gas density and γ, Enzo’s length is 1.43 times the neutral value. At the trigger boundary the neutral length spans about 2.80 cells. Mass criteria can refine sooner. T1 will check the actual resolution against local composition.
+
+   Qualify the 940/380 cm⁻³ estimates with their density and sound-speed conventions. Level-8 K = 16 is a separate nominal support scale subject to the H₂ pressure correction. Keep factor 4 pending Peter’s decision. Four neutral cells at that boundary would require about 5.72 for this composition and a fresh cost check.
+
+6. **Confirmed, before T1 — initial gas needs three conversions.** The goldens leave T, x_e and x_H₂ to defaults. At z = 200 the input defaults to 550 K. Without an energy file Enzo divides by DEFAULT_MU = 0.6, so nearly neutral atomic gas can recover about 2.04 times the input T. The HII and H₂ inputs are scaled coefficients. In particular x_H₂ = InitialFractionH2I × 301^5.1 × Ω_m^1.5 / (Ω_b h) (`Grid_CosmologySimulationInitializeGrid.C:446–482,561–573`). Keep generation explicitly incomplete until sourced inputs are converted and check all three recovered fields before evolution.
+
+7. **Suspected integration risks — test before use.** A decreasing remaining-time budget can charge past chunks twice because `InitialCPUTime` survives restart (`WriteParameterFile.C:117`, `ReadParameterFile.C:103`, `EvolveHierarchy.C:562–584`). Use one time origin and test two chunks. Both write checks default off. Require the selected one in production. I favor Fletcher32 with full readback. If retaining FNV, require fresh sidecars per write attempt, checked writes/close and exactly one entry per dataset in memory representation, including particle_type.
+
+### Other source decisions
+
+Comparing both corrected pressures immediately before PPM is sound. Keep 104/105 stable across restarts. X = 0.755 is right. Clarify that after defaults Enzo maps MultiSpecies to Grackle’s primordial_chemistry (`GrackleReadParameters.C:165–193`). I support CMake ≥ 3.20, pkg-config, uuid-dev if UUID is enabled, and requesting 64-bit I/O with T1 inspecting actual dataset types. MUSIC v2 is a reasonable first choice subject to IC checks. Its [Enzo writer](https://github.com/cosmo-sims/MUSIC2/blob/e66441e6266df62af7dc29eecb848463fddf0e46/src/plugins/output_enzo.cc#L386-L415) separates gas and DM velocities. Supply the full CAMB table including velocity columns. Disable unused CLASS and PANPHASIA options, both default on. Keep first-order inits conditional on the same IC checks and disclose its velocity limitation.
+
+No plan change or execution is authorized by this review.
+
+**revise**
