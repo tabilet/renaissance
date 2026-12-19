@@ -64,7 +64,7 @@ def _host_schema():
     for r in RADII:
         for f in surface_fields():
             s[f"{r}_{f}"] = "P1" if f in ("gas_in", "gas_out", "gas_net") else "replay"
-        for f in ("phi", "work", "M_gas_enc", "M_dm_enc"):
+        for f in ("phi", "work", "M_gas_enc", "M_dm_enc", "shell"):
             s[f"{r}_{f}"] = "replay"
         for f in IN_FIELDS:
             s[f"{r}_in_{f}"] = "replay"
@@ -111,14 +111,31 @@ NO_CV = "no backward centre velocity (S-F3)"
 DEFERRED = ("R5 needs S4", "P2's candidates and scores need S4")   # SciPy: gaps, charged
 
 
+# plan section 5.1's frozen cuts, stated a third time here so the expected mask totals come
+# from neither path: E1 n_H >= 1e2, T <= 500 K, x_H2 >= 1e-4; the cooled label T <= 400 K
+N_MIN, X_MIN, T_E1, T_LABEL = 1e2, 1e-4, 500.0, 400.0
+
+
+def mask_cells(snapshot):
+    """The native cell totals of the two masks on the uniform grid, zero included."""
+    if snapshot.grid_shape is None:
+        return {"core": 0, "labelled": 0}
+    n = snapshot.n_grid
+    g = snapshot.gas
+    nH, T, x = (np.asarray(g[k], float)[:n] for k in ("nH", "T", "xH2"))
+    base = (nH >= N_MIN) & (x >= X_MIN)
+    return {"core": int((base & (T <= T_E1)).sum()), "labelled": int((base & (T <= T_LABEL)).sum())}
+
+
 def expectations(snapshots, decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
     """What the native dumps hold, read with the shared reader alone and independently of both
-    paths: per dump its time, cycle, redshift and inventory (zero populations explicit)."""
+    paths: per dump its time, cycle, redshift, kept flag, inventory (zero populations
+    explicit) and the two masks' cell totals."""
     out = []
     for s in snapshots:
         out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept),
-                    "inventory": s.inventory(), "decision": float(s.z) in decisions,
-                    "horizon": float(s.z) in horizons})
+                    "inventory": s.inventory(), "mask_cells": mask_cells(s),
+                    "decision": float(s.z) in decisions, "horizon": float(s.z) in horizons})
     zs = {e["z"] for e in out}
     missing = [z for z in tuple(decisions) + tuple(horizons) if z not in zs]
     if missing:
@@ -171,9 +188,10 @@ def _justified(kind, f, reason, v, prev_hosts):
         if reason == NO_CV:
             for tag in ("ap", "apdm"):
                 if f == f"{tag}_centre_v" or f in [f"{tag}_{x}" for x in surface_fields()]:
-                    if tag == "apdm":
-                        return True, False          # the DM-centred sensitivity has no motion
-                    return not any(_share(ids, p.get("dm_ids", [])) > 0.5 and p.get("ap_converged")
+                    # the DM-centred sensitivity moves with the DM centre, so it needs only a main
+                    # progenitor; the gas aperture needs a previous converged centre too
+                    return not any(_share(ids, p.get("dm_ids", [])) > 0.5 and
+                                   (tag == "apdm" or p.get("ap_converged"))
                                    for p in prev_hosts.values()), False
             return False, False
         return False, False
@@ -232,6 +250,8 @@ def validate(run, expected, gate, side):
                     gate.fail("P1", f"{side} dump {i}: unit records do not cover every expected tracer")
         if ("p2", 0) not in rec:
             gate.fail("P2", f"{side} dump {i}: no P2 row")
+        for claim, problem in check_dump(rec, e, d):
+            gate.fail(claim, f"{side} dump {i}: {problem}")
         hosts_now = {}
         for k, v in rec.items():
             if not (isinstance(k, tuple) and len(k) == 2 and k[0] in SCHEMA and isinstance(k[1], int)
@@ -259,6 +279,46 @@ def validate(run, expected, gate, side):
                     elif unknown:
                         gate.unknown_coverage.append((side, i, k, f))
         prev_hosts = hosts_now
+
+
+def check_dump(rec, e, dump=None):
+    """The per-dump consistency checks against the native expectation (Dots, acf95f1 item 1),
+    also the product check a real adapter must pass before a dump counts as processed:
+    redshift and kept flag; each mask's native cell total against the sum over its components,
+    zero and tracerless components included; each tracer's mask flags against unique
+    memberships; each unit's host present. Returns (claim, problem) pairs."""
+    out = []
+    if dump is not None and dump.get("z") != e.get("z"):
+        out.append(("P1", f"redshift {dump.get('z')} differs from the native {e.get('z')}"))
+    inv = rec.get(("inventory", 0))
+    if inv is not None:
+        if inv.get("z") != e.get("z"):
+            out.append(("P1", "inventory redshift differs from the native dump"))
+        if "kept" in e and inv.get("kept") != e["kept"]:
+            out.append(("P1", "inventory kept flag differs from the native dump"))
+    cells = e.get("mask_cells")
+    if cells is not None:
+        for kind in ("core", "labelled"):
+            got = sum(int(v.get("n_cells", 0)) for k, v in rec.items() if isinstance(k, tuple) and k[0] == kind)
+            if got != cells[kind]:
+                out.append(("P1", f"{kind} components hold {got} cells, the native mask {cells[kind]}"))
+    member = {"core": {}, "labelled": {}}
+    for k, v in rec.items():
+        if isinstance(k, tuple) and k[0] in member:
+            for t in v.get("members", []):
+                member[k[0]][t] = member[k[0]].get(t, 0) + 1
+    for k, v in rec.items():
+        if not (isinstance(k, tuple) and k[0] == "tracer"):
+            continue
+        for kind, flag in (("core", "e1"), ("labelled", "label")):
+            n = member[kind].get(k[1], 0)
+            if flag in v and n != (1 if v[flag] else 0):
+                out.append(("P1", f"tracer {k[1]}: {flag} {v[flag]} but in {n} {kind} components"))
+    hosts = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "host"}
+    for k, v in rec.items():
+        if isinstance(k, tuple) and k[0] == "unit" and v.get("unit") != -1 and v.get("unit") not in hosts:
+            out.append(("P1", f"tracer {k[1]} is assigned to host {v.get('unit')}, which has no record"))
+    return out
 
 
 def charge(gate, comparison, where):

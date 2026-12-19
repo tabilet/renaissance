@@ -7,7 +7,7 @@ import numpy as np
 
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.rebuild import prefix
-from experiments.stg04_3d.rebuild.test_rebuild import A_KEY, B_KEY, fixture
+from experiments.stg04_3d.rebuild.test_rebuild import A_KEY, B_KEY, FLOOR, fixture
 
 
 def models(u):
@@ -42,12 +42,12 @@ class Sealed(unittest.TestCase):
         red, _ = fixture()
         _, _, rec = self.build(red)
         self.assertTrue(prefix.verify(rec))
-        out = prefix.open_outcomes(rec, red, 16.0)
+        out = prefix.open_outcomes(rec, red, 16.0, FLOOR)
         self.assertEqual(out, {A_KEY: p1.POSITIVE, B_KEY: p1.NEGATIVE})
         bad = copy.deepcopy(rec)
         bad["body"]["top_k"]["HF"] = [999]                  # any change to the locked list
         with self.assertRaises(ValueError):
-            prefix.open_outcomes(bad, red, 16.0)
+            prefix.open_outcomes(bad, red, 16.0, FLOOR)
 
     def test_a_universe_with_outcomes_cannot_be_sealed(self):
         red, _ = fixture()

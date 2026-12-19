@@ -3,6 +3,7 @@
 resume audit of every processed record, the reservation for dump j-1's records, the full
 allocation in a deletion's confirmation, the clock through a failure after a chunk, the watcher
 through processing stalls, and the per-dump products before a dump counts as processed."""
+import json
 import os
 
 from experiments.stg04_3d.driver import chain, fakes, gates, watcher
@@ -108,6 +109,41 @@ class Audit(Base):
         self.assertEqual(r.status, chain.TERMINAL[2])
 
 
+class AuditRestart(Base):
+    """Dots, acf95f1 item 4: a restart in the middle of a repair."""
+
+    class DiesOnce(fakes.FakePass):
+        def process(self, path):
+            if self.calls == 0:
+                self.calls += 1
+                raise fakes.DriverDied("driver died during the audit's replay")
+            return super().process(path)
+
+    def test_a_second_resume_still_repairs_before_downstream_work(self):
+        run, disk, work = os.path.join(self.tmp, "run"), self.make_disk(), os.path.join(self.tmp, "work")
+        r = chain.Driver(saves(), work, fakes.FakeEnzo(run), fakes.FakePass("reducer"),
+                         fakes.FakePass("reference"), cfg(), disk=disk).run()
+        self.assertEqual((r.status, r.failures), ("endpoint reached", 0))        # a clean stop
+        with open(os.path.join(work, chain.STATE)) as f:
+            name = json.load(f)["names"]["0"]                                   # the transition dump
+        for store in ("reducer", "reference"):
+            for ext in (".json", ".sha256"):
+                os.remove(os.path.join(work, store, name + ext))
+        d1 = chain.Driver(saves(), work, fakes.FakeEnzo(run), self.DiesOnce("reducer"),
+                          fakes.FakePass("reference"), cfg(), disk=disk)
+        with self.assertRaises(fakes.DriverDied):
+            d1.run()                                                            # mid-repair
+        self.assertNotIn(0, d1.processed)
+        d2 = chain.Driver(saves(), work, fakes.FakeEnzo(run), fakes.FakePass("reducer"),
+                          fakes.FakePass("reference"), cfg(), disk=disk)
+        self.assertIn(0, d2.repairs)                                            # on disk
+        r = d2.run()
+        self.assertEqual((r.status, r.failures), ("endpoint reached", 1))     # the one death
+        self.assertIn(0, d2.processed)
+        self.assertTrue(d2.store_red.verify(name) and d2.store_ref.verify(name))
+        self.assertEqual(d2.repairs, set())
+
+
 class Space(Base):
     def test_dump_j_minus_1_records_are_reserved_while_j_is_written(self):
         d = chain.Driver(saves(), os.path.join(self.tmp, "work"), fakes.FakeEnzo(os.path.join(self.tmp, "run")),
@@ -170,6 +206,38 @@ class Clock(Base):
         self.assertGreaterEqual(r.failures, 1)
 
 
+class Overrun(Base):
+    def test_the_watcher_samples_a_failed_pass_that_ran_past_its_chunk(self):
+        # Dots, acf95f1 item 6: two failed 2.5 h passes beside a 1 h chunk overrun it by 4 h;
+        # the watcher samples that overrun, and the time is charged once
+        seen = []
+
+        def probe(d, t):
+            seen.append(t)
+            return watcher.Sample(t, 10, 1, 1, 500, t)
+        enzo = Counting(os.path.join(self.tmp, "run"))
+        r = self.run_driver(enzo=enzo, probe=probe, cfg=cfg(verify_hours=0.0, pause_hours=0.0),
+                            red=fakes.FakePass("reducer", hours=2.5),
+                            ref=fakes.FakePass("reference", hours=0.0, disagree_on={0, 1}))
+        self.assertEqual(r.failures, 1)
+        first_chunk = 120
+        self.assertEqual(seen[first_chunk:first_chunk + 3], [30.0, 60.0, 90.0])   # the overrun's samples
+        self.assertGreaterEqual(len(seen), first_chunk + 4 * 120)
+        self.assertAlmostEqual(enzo.budgets[1], 168.0 - 1.0 - 4.0)
+
+    def test_a_watcher_stop_during_the_overrun_is_the_failure(self):
+        n = [0]
+
+        def probe(d, t):
+            n[0] += 1
+            return watcher.Sample(t, 60 if n[0] == 125 else 10, 1, 1, 500, t)
+        r = self.run_driver(probe=probe, cfg=cfg(verify_hours=0.0, pause_hours=0.0),
+                            red=fakes.FakePass("reducer", hours=2.5),
+                            ref=fakes.FakePass("reference", hours=0.0, disagree_on={0, 1}))
+        self.assertTrue(any(e[0] == "watcher" for e in r.events))
+        self.assertEqual(r.failures, 1)
+
+
 class Products(Base):
     class Omits(fakes.FakePass):
         def process(self, path):
@@ -177,6 +245,17 @@ class Products(Base):
             if rec is not None and self.calls == 3:
                 rec = {k: v for k, v in rec.items() if k != sorted(rec)[0]}
             return rec, h
+
+    def test_a_failed_consistency_check_holds_the_dump(self):
+        # the real run plugs rebuild/validate.check_dump in here (Dots, acf95f1 item 1)
+        calls = []
+
+        def check(path, rec):
+            calls.append(path)
+            return ["labelled components hold 0 cells, the native mask 5"] if len(calls) == 1 else []
+        r = self.run_driver(cfg=cfg(product_check=check))
+        self.assertTrue(any("native mask" in e[2] for e in r.events if e[0] == "pause"))
+        self.assertEqual(r.status, "endpoint reached")
 
     def test_a_record_missing_a_product_is_not_processed(self):
         r = self.run_driver(red=self.Omits("reducer"), ref=self.Omits("reference"))

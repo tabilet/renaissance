@@ -114,6 +114,9 @@ def _host(snap, members, radii, dr, phi_c, prev):
                         snap.z, 0.0, phig)
         h.update({t + "_" + k: v for k, v in q.items()})
         h[t + "_phi"] = float(phi(r)[0])
+        h[t + "_shell"] = {"dr": dr, "v_frame": vc.tolist(),
+                           "gas": surf.contents(gd, gas["vel"], gas["mass"], gas["T"], sp, r, dr),
+                           "dm": surf.contents(dd, dm["vel"], dm["mass"], None, None, r, dr)}
         h[t + "_M_gas_enc"] = surf.mass_within(gd, gas["mass"], r)
         h[t + "_M_dm_enc"] = surf.mass_within(dd, dm["mass"], r)
         if pr is not None and "profile" in pr:
@@ -141,7 +144,8 @@ def _host(snap, members, radii, dr, phi_c, prev):
             un.update({f"r{r:g}_in_{f}": EMPTY for f in INQ if f not in ("mass", "n_cells")})
         else:
             h.update({f"r{r:g}_in_{f}": q[f] for f in INQ})
-    _ap(h, "apdm", g, dpos, dm, c, snap.z, None, None, phi_c, sp, phig, dr, un)
+    pdc = X.image_around(np.asarray(pr["centre"], float)[None], c, box)[0] if pr is not None else None
+    _ap(h, "apdm", g, dpos, dm, c, snap.z, pdc, dt, phi_c, sp, phig, dr, un)
     ac, ok, it = gasflow_centre(gpos, gas["mass"], c)
     h["ap_converged"], h["ap_iterations"] = bool(ok), int(it)
     h["ap_centre"] = np.mod(ac, box).tolist()

@@ -91,9 +91,11 @@ def verify(record):
     return hashlib.sha256(_canon(record["body"]).encode()).hexdigest() == record["sha256"]
 
 
-def open_outcomes(record, run, horizon_z, family_of=None, mass_floor=None):
+def open_outcomes(record, run, horizon_z, mass_floor, family_of=None):
     """The outcomes of the sealed units, read only after the seal verifies and the prefix
     features and roster, recomputed from the run, match the sealed ones."""
+    if mass_floor is None:
+        raise ValueError("the scoring path needs the mass floor")
     if not verify(record):
         raise ValueError("the sealed record does not verify")
     u, _ = universe(run, record["body"]["decision_z"], family_of)

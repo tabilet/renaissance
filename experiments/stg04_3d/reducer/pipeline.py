@@ -160,6 +160,9 @@ def _host(snap, members, cfg, prev):
         tag = f"r{r:g}"
         _prefixed(rec, tag, surfaces.surface(G, D, vc, r, cfg.shell_dr, snap.z, 0.0, phig))
         rec[tag + "_phi"] = float(ph)
+        rec[tag + "_shell"] = {"dr": cfg.shell_dr, "v_frame": vc.tolist(),
+                               "gas": surfaces.shell_contents(G["d"], G["v"], G["m"], G["T"], species, r, cfg.shell_dr),
+                               "dm": surfaces.shell_contents(D["d"], D["v"], D["m"], None, None, r, cfg.shell_dr)}
         rec[tag + "_M_gas_enc"] = surfaces.enclosed(G["d"], G["m"], r)
         rec[tag + "_M_dm_enc"] = surfaces.enclosed(D["d"], D["m"], r)
         if pr is not None and "profile" in pr:
@@ -189,8 +192,10 @@ def _host(snap, members, cfg, prev):
         q.pop("centre_v", None)
         for f in IN_FIELDS:
             rec[f"r{r:g}_in_{f}"] = q[f]
-    # the aperture around the DM density peak, as the sensitivity case, always recorded
-    _aperture_fields(rec, "apdm", gl, dm | {"pos": dmp}, cen, snap.z, cfg, None, None, species, phig, un)
+    # the aperture around the DM density peak, as the sensitivity case, always recorded, its
+    # surface moving with the DM centre's backward velocity from the main progenitor
+    pdc = cen + minimum_image(np.asarray(pr["centre"], float) - cen, box) if pr is not None else None
+    _aperture_fields(rec, "apdm", gl, dm | {"pos": dmp}, cen, snap.z, cfg, pdc, dt, species, phig, un)
     # the aperture (S-F1 to S-F5), centred by iteration from the DM peak
     ac, ok, it = aperture.iterate_centre(gp, g["mass"], cen)
     rec["ap_converged"], rec["ap_iterations"] = bool(ok), int(it)

@@ -178,9 +178,28 @@ class Terms(unittest.TestCase):
             fc.forecast(t2, t3, "B", "i", 8, t1_patch_ratio=1.0)        # no largest host
         with self.assertRaises(ValueError):
             fc.memory(t2, t3, 16, 0.0)                                    # no measured host size
-        del t2.zone_updates["A"]
+        del t2.zone_updates["A"]                 # T2 says it reached A but has no A updates
         with self.assertRaises(ValueError):
             fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
+
+    def test_b_alone_when_t2_stopped_at_z16(self):
+        # plan section 4: missing z = 16 to 15 removes only A (Dots, acf95f1 item 6)
+        t2, t3 = records()
+        full = fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
+        del t2.zone_updates["A"]
+        t2.reached = "B"
+        t2.compute_s = {0: 1e4 * 0.9, 4: 4e3 * 0.9, 8: 2e3 * 0.9}      # measured over its own span
+        t2.zone_updates["B"] = {0: 0.9e9, 4: 1.8e8, 8: 4.5e7}
+        b = fc.forecast(t2, t3, "B", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
+        self.assertAlmostEqual(b["terms"]["hydro"], 0.9 * full["terms"]["hydro"])
+        with self.assertRaises(ValueError):
+            fc.forecast(t2, t3, "A", "i", 8, largest_host_mass=100.0, t1_patch_ratio=1.0)
+
+    def test_negative_days_or_memory_are_refused_in_the_choice(self):
+        for kw in ({"days_v16_s_high": -1.0}, {"memory_v16_gb": -5.0}):
+            d = choice.choose(15.0, {("i", "A"): cand("i", "A", **kw)}, ram_gb=64.0)
+            self.assertIsNone(d.candidate, kw)
+            self.assertTrue(any("negative" in n for n in d.notes), d.notes)
 
     def test_mock_study(self):
         t2, _ = records()

@@ -146,10 +146,12 @@ def ledger(iv):
     if n_assign > 2 ** MAX_UNRESOLVED:
         raise ValueError(f"{n_assign} assignments in one interval")
 
-    def fate(h, assign):
+    def chosen(h, src):
         f = iv.roster[h]
-        if f.alternatives:
-            return f.alternatives[assign[f.source or repr(h)]]
+        return f.alternatives[src[f.source or repr(h)]] if f.alternatives else f
+
+    def fate(h, assign):
+        f = chosen(h, assign["_sources"])
         if f.unresolved_order and assign.get(h):
             return Fate("event", "", True)
         return f
@@ -179,11 +181,21 @@ def ledger(iv):
         sites = iv.observed_sites if iv.observed_sites is not None else events + iv.entrant_events
         out["site_rate"] = sites / (iv.volume * iv.dt_myr)                   # S-R3
         out["fates"] = {h: (F[h].kind, F[h].reason) for h in A}
-        out["assignment"] = dict(assign)
+        out["assignment"] = {k: v for k, v in assign.items() if k != "_sources"}
+        out["assignment"].update(assign["_sources"])
         return out
     if not unresolved and not uncertain:
-        return one({})
-    choices = [[(h, b) for b in (False, True)] for h in unresolved] + \
-              [[(src, k) for k in opts] for src, opts in sorted(sources.items())]
-    return {"assignments": [one(dict(c)) for c in itertools.product(*choices)],
-            "unresolved": unresolved, "uncertain": uncertain}
+        return one({"_sources": {}})
+    # each choice of uncertain success times first, shared by every host with that source; then
+    # the S-M5 orders left unresolved under that choice, its own included (Dots, acf95f1 item 2)
+    out = []
+    for combo in itertools.product(*[[(src, k) for k in opts] for src, opts in sorted(sources.items())]):
+        src = dict(combo)
+        open_ = sorted((h for h in iv.roster if chosen(h, src).unresolved_order), key=repr)
+        for bits in itertools.product((False, True), repeat=len(open_)):
+            a = dict(zip(open_, bits))
+            a["_sources"] = src
+            out.append(one(a))
+    if len(out) > 2 ** MAX_UNRESOLVED:
+        raise ValueError(f"{len(out)} assignments in one interval")
+    return {"assignments": out, "unresolved": unresolved, "uncertain": uncertain}

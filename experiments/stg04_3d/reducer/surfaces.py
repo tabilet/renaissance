@@ -101,8 +101,10 @@ def profile(d_gas, m_gas, d_dm, m_dm, edges=EDGES):
     for name, d, m in (("gas", d_gas, m_gas), ("dm", d_dm, m_dm)):
         r = np.sqrt((np.asarray(d, float) ** 2).sum(1))
         m = np.asarray(m, float)
-        b = np.digitize(r, edges) - 1
-        keep = (b >= 0) & (b < len(edges) - 1)
+        # bins (e_i, e_i+1], the first from r = 0: an element exactly at a fixed radius is
+        # inside it, and one at the outer edge is kept (Dots, acf95f1 item 7)
+        b = np.maximum(np.digitize(r, edges, right=True) - 1, 0)
+        keep = r <= edges[-1]
         mb = np.bincount(b[keep], weights=m[keep], minlength=len(edges) - 1)
         rb = np.bincount(b[keep], weights=(m * r)[keep], minlength=len(edges) - 1)
         out[name + "_m"] = mb.tolist()

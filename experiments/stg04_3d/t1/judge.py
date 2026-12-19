@@ -96,16 +96,21 @@ def _is_bool(x):
     return isinstance(x, (bool, np.bool_))
 
 
-def patch_accepted(results_1_to_8, missed_fraction):
-    """The patch is used only if tests 1 to 8 each pass and test 9's missed mass is at most 1%.
-    results_1_to_8 must be exactly eight booleans: an empty list, a (passed, value) pair or any
-    other value is refused rather than read as truthy."""
+def patch_accepted(results_1_to_8, test_9):
+    """The patch is used only if tests 1 to 8 each pass and test 9 passes: test_9 is the
+    (passed, missed fraction) pair that missed_affected_mass returns, so its own pass flag,
+    which carries the pulse colour's recovery, is required as well as a fraction of at most 1%
+    (Dots, acf95f1 item 5). results_1_to_8 must be exactly eight booleans: an empty list, a
+    (passed, value) pair or any other value is refused rather than read as truthy."""
     r = list(results_1_to_8)
     if len(r) != 8 or not all(_is_bool(x) for x in r):
         raise ValueError("tests 1 to 8 need eight explicit pass/fail booleans")
-    if not np.isfinite(missed_fraction):
+    if not (isinstance(test_9, tuple) and len(test_9) == 2 and _is_bool(test_9[0])):
+        raise ValueError("test 9 needs its (passed, missed fraction) pair")
+    ok9, frac = test_9
+    if not np.isfinite(frac):
         raise ValueError("missed fraction is not finite")
-    return all(bool(x) for x in r) and missed_fraction <= MISSED_MASS_LIMIT
+    return all(bool(x) for x in r) and bool(ok9) and frac <= MISSED_MASS_LIMIT
 
 
 def zeldovich_positions(q, a, a_cross, k):

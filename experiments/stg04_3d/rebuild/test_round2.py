@@ -110,6 +110,41 @@ class Completeness(unittest.TestCase):
             self.assertIn(f, e2)
         self.assertTrue(quiet(check, red, ref).v1_pass.startswith("not run"))
 
+    def test_removing_every_labelled_region_after_z18_fails(self):
+        # Dots, acf95f1 item 1: on both sides, with the tracers' label flags left as they were
+        red, ref = runs_copy()
+        di = rb._index(red, 18.0)
+        for run in (red, ref):
+            for d in run[di + 1:]:
+                d["records"] = {k: v for k, v in d["records"].items() if k[0] != "labelled"}
+        g = quiet(check, red, ref)
+        self.assertFalse(g.passed["P1"])
+        self.assertTrue(any("labelled components hold 0 cells" in p for p in g.problems["P1"]))
+        self.assertTrue(any("label True but in 0 labelled components" in p for p in g.problems["P1"]))
+
+    def test_a_tracerless_component_still_counts_its_cells(self):
+        red, ref = runs_copy()
+        for run in (red, ref):
+            k = next(k for k in run[12]["records"] if k[0] == "core")
+            run[12]["records"][k]["n_cells"] -= 1            # one cell short of the native mask
+        g = quiet(check, red, ref)
+        self.assertTrue(any("core components hold" in p for p in g.problems["P1"]))
+
+    def test_a_unit_on_a_missing_host_and_a_wrong_redshift_or_kept_flag_fail(self):
+        red, ref = runs_copy()
+        di = rb._index(red, 18.0)
+        for run in (red, ref):
+            u = next(k for k in run[di]["records"] if k[0] == "unit")
+            run[di]["records"][u]["unit"] = 777
+            run[5]["z"] += 0.01
+            run[5]["records"][("inventory", 0)]["z"] += 0.01
+            run[6]["records"][("inventory", 0)]["kept"] = not run[6]["records"][("inventory", 0)]["kept"]
+        g = quiet(check, red, ref)
+        p1s = g.problems["P1"]
+        self.assertTrue(any("assigned to host 777" in p for p in p1s))
+        self.assertTrue(any("redshift" in p and "dump 5" in p for p in p1s))
+        self.assertTrue(any("kept flag" in p for p in p1s))
+
     def test_a_ledger_difference_fails_p1(self):
         red, ref = runs_copy()
         for j in range(0, 3):                       # host B born below the floor on one side
@@ -120,6 +155,44 @@ class Completeness(unittest.TestCase):
 
 def rb_first():
     return "first detection or no main progenitor holding more than half"
+
+
+class CoreTracks(unittest.TestCase):
+    """Dots, acf95f1 item 1: plan 6.6 item 7's core links."""
+
+    def lab(self, members, e2=False):
+        c = core((1, 1, 1), e2=e2)
+        c["members"] = list(members)
+        return c
+
+    def run_of(self, *cores_per_dump):
+        return [dump(float(t), [mk(ids(0), (1, 1, 1))], cores=cs) for t, cs in enumerate(cores_per_dump)]
+
+    def test_a_7_3_split_keeps_the_id_on_the_larger_child(self):
+        run = self.run_of([self.lab(range(10))], [self.lab(range(7)), self.lab(range(7, 10))])
+        tr = rb.core_tracks(run, T.Tracks(run))
+        cores = {k: v for k, v in tr.items() if k[0] == "core"}
+        self.assertEqual(len(cores), 2)
+        main = cores[("core", 0.0, 100)]
+        self.assertEqual(main["n_seen"], 2)                       # one track, counted once a dump
+        child = cores[("core", 1.0, 101)]
+        self.assertEqual(child["parents"], [["core", 0.0, 100]])
+
+    def test_a_merger_records_every_parent(self):
+        run = self.run_of([self.lab(range(6)), self.lab(range(6, 10))], [self.lab(range(10))])
+        tr = {k: v for k, v in rb.core_tracks(run, T.Tracks(run)).items() if k[0] == "core"}
+        merged = tr[("core", 0.0, 100)]                           # the parent holding most tracers
+        self.assertEqual(merged["n_seen"], 2)
+        self.assertEqual(merged["parents"], [["core", 0.0, 101]])
+
+    def test_e2_brackets_tell_a_continuous_e2_from_an_intervening_loss(self):
+        on = self.run_of(*[[self.lab(range(10), e2=True)] for _ in range(3)])
+        gap = self.run_of([self.lab(range(10), e2=True)], [self.lab(range(10), e2=False)],
+                          [self.lab(range(10), e2=True)])
+        a = rb.core_tracks(on, T.Tracks(on))[("core", 0.0, 100)]["E2"]
+        b = rb.core_tracks(gap, T.Tracks(gap))[("core", 0.0, 100)]["E2"]
+        self.assertEqual((a["loss_lower_t"], a["loss_upper_t"]), (None, None))
+        self.assertEqual((b["loss_lower_t"], b["loss_upper_t"]), (0.0, 1.0))
 
 
 class Links(unittest.TestCase):
@@ -207,10 +280,59 @@ class Links(unittest.TestCase):
         red, _ = runs_copy()
         u, _ = quiet(prefix.universe, red, 18.0)
         rec = prefix.seal(u, models(u), 1, 18.0)
-        self.assertEqual(quiet(prefix.open_outcomes, rec, red, 16.0), {A_KEY: p1.POSITIVE, B_KEY: p1.NEGATIVE})
+        self.assertEqual(quiet(prefix.open_outcomes, rec, red, 16.0, FLOOR), {A_KEY: p1.POSITIVE, B_KEY: p1.NEGATIVE})
         host(red, 2, A_KEY)["r0.1_gas_net"] += 1.0            # a prefix record changed after sealing
         with self.assertRaises(ValueError):
-            quiet(prefix.open_outcomes, rec, red, 16.0)
+            quiet(prefix.open_outcomes, rec, red, 16.0, FLOOR)
+
+
+class Samples(unittest.TestCase):
+    """Dots, acf95f1 item 3."""
+
+    def test_eligibility_counts_dumps_valid_at_every_radius_at_once(self):
+        red, _ = runs_copy()
+        base = quiet(rb.rebuild, red, 18.0, 16.0, FLOOR)[("feature", 18.0, A_KEY)]
+        for j, r in ((1, "r0.2"), (2, "r0.1"), (3, "r0.05")):
+            host(red, j, A_KEY)[r + "_gas_in"] = float("nan")
+        f = quiet(rb.rebuild, red, 18.0, 16.0, FLOOR)[("feature", 18.0, A_KEY)]
+        for r in ("r0.05", "r0.1", "r0.2"):
+            self.assertEqual(f[r + "_n_samples"], base[r + "_n_samples"] - 1)
+        self.assertEqual(f["n_samples_joint"], base["n_samples_joint"] - 3)
+
+    def test_valid_sets_with_one_shared_dump_are_too_few(self):
+        # valid dumps {0,1,2}, {0,1,3}, {0,2,3}: every radius has three, but only dump 0 is
+        # valid at all three, so the unit has one sample, not three
+        red, _ = runs_copy()
+        di = rb._index(red, 18.0)
+        win = [j for j in range(di + 1)]
+        keep = {"r0.05": {0, 1, 2}, "r0.1": {0, 1, 3}, "r0.2": {0, 2, 3}}
+        for j in win:
+            for r, ok in keep.items():
+                if j not in ok:
+                    host(red, j, A_KEY)[r + "_gas_net"] = float("nan")
+        res = quiet(rb.rebuild, red, 18.0, 16.0, FLOOR)
+        f = res[("feature", 18.0, A_KEY)]
+        self.assertEqual([f[r + "_n_samples"] for r in ("r0.05", "r0.1", "r0.2")], [3, 3, 3])
+        self.assertEqual(f["n_samples_joint"], 1)
+        self.assertIn("too few samples", res[("eligibility", 18.0, A_KEY)]["reasons"])
+
+    def test_follow_up_that_stops_before_the_horizon_is_never_negative(self):
+        red, _ = fixture()
+        z16 = next(j for j, d in enumerate(red) if d["z"] == 16.0)
+        cut = red[:z16]                                  # truncated just before z = 16
+        res = quiet(rb.rebuild, cut, 18.0, 16.0, FLOOR)
+        self.assertEqual(res[("outcome", 18.0, 16.0, B_KEY)]["outcome"], p1.UNKNOWN)
+        self.assertTrue(res[("outcome", 18.0, 16.0, B_KEY)]["lost"])
+        self.assertEqual(res[("outcome", 18.0, 16.0, A_KEY)]["outcome"], p1.POSITIVE)  # seen before
+        full = quiet(rb.rebuild, red, 18.0, 16.0, FLOOR)
+        self.assertEqual(full[("outcome", 18.0, 16.0, B_KEY)]["outcome"], p1.NEGATIVE)
+
+    def test_the_scoring_path_needs_the_floor(self):
+        red, _ = fixture()
+        u, _ = quiet(prefix.universe, red, 18.0)
+        rec = prefix.seal(u, models(u), 1, 18.0)
+        with self.assertRaises(ValueError):
+            prefix.open_outcomes(rec, red, 16.0, None)
 
 
 class Hazard(unittest.TestCase):
@@ -258,11 +380,37 @@ class Hazard(unittest.TestCase):
         d1 = dump(1.0, [mk(ids(0, 60) + ids(100, 30), (1, 1.2, 1))], cores=[core((1, 1.2, 1))])
         iv = rb.ledger([b, d0, d1], "E1", 100.0)[1]["ledger"]
         self.assertEqual(iv["uncertain"], [("host", 0)])
-        fates = {tuple(sorted(a["assignment"].items()))[0][1]: a["fates"][("host", 0)] for a in iv["assignments"]}
-        self.assertEqual(fates["100 succeeded at 0"], ("merger", "descendant used up"))
-        self.assertEqual(len(iv["assignments"]), 2)
-        self.assertEqual({a["site_rate"] for a in iv["assignments"]}, {1.0})   # one observed site
+        # Dots, acf95f1 item 2: success at 0 uses the descendant up (one merger history); success
+        # at 1 leaves both parents at risk, so both S-M5 orders follow: three histories
+        src = "descendant 0 at 1"
+        early = [a for a in iv["assignments"] if a["assignment"][src] == "100 succeeded at 0"]
+        late = [a for a in iv["assignments"] if a["assignment"][src] == "100 succeeded at 1"]
+        self.assertEqual((len(early), len(late)), (1, 2))
+        self.assertEqual(early[0]["fates"][("host", 0)], ("merger", "descendant used up"))
+        self.assertEqual(sorted(a["events"] for a in late), [0, 1])
+        self.assertEqual({a["events"] for a in iv["assignments"]}, {0, 1})
         self.assertEqual({a["confirmed_events"] for a in iv["assignments"]}, {0})
+        self.assertEqual({a["site_rate"] for a in iv["assignments"]}, {1.0})   # one observed site
+
+    def test_unresolved_ancestry_after_a_gap_stays_out_of_the_next_a(self):
+        gap = {"t": 1.0, "z": 29.0, "cycle": 1, "box": BOX, "records": None}
+        run = [dump(-1.0, [mk(ids(0), (1, 1, 1), M=10.0)]), dump(0.0, [mk(ids(0), (1, 1, 1))]), gap,
+               dump(2.0, [mk(ids(0), (1, 1, 1))]), dump(3.0, [mk(ids(0), (1, 1, 1))])]
+        led = rb.ledger(run, "E1", 100.0)
+        self.assertEqual(led[1]["ledger"]["losses"], {"missed dump": 1})
+        self.assertEqual(led[2]["ledger"]["A"], 0)      # an event-free reappearance, not at risk
+
+    def test_a_used_up_minority_parent_still_uses_the_descendant_up(self):
+        # host 100 had E1 at t = 0 and sends 40% of its particles to host 0's descendant, the
+        # rest elsewhere: the continuing main cannot claim a new event
+        b = dump(-1.0, [mk(ids(0, 60), (1, 1, 1), M=10.0), mk(ids(100, 50), (5, 5, 5), M=10.0)])
+        d0 = dump(0.0, [mk(ids(0, 60), (1, 1, 1)), mk(ids(100, 50), (5, 5, 5))], cores=[core((5, 5, 5))])
+        d1 = dump(1.0, [mk(ids(0, 60) + ids(100, 20), (1, 1, 1)), mk(ids(120, 30), (7, 7, 7))],
+                  cores=[core((1, 1, 1))])
+        iv = rb.ledger([b, d0, d1], "E1", 100.0)[1]["ledger"]
+        self.assertEqual(iv["events"], 0)
+        self.assertEqual(iv["fates"][("host", 0)], ("merger", "descendant used up"))
+        self.assertEqual(iv["site_rate"], 0.0)
 
 
 if __name__ == "__main__":

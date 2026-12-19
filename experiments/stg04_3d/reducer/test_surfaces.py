@@ -52,6 +52,24 @@ class InteriorWork(unittest.TestCase):
         prev = surfaces.profile(self.gd, self.gm, self.none, np.zeros(0))
         self.assertAlmostEqual(rb.profile_work(now, prev, 0.1, 1.0), -6.0, places=9)
 
+    def test_gas_exactly_at_each_fixed_radius_is_inside_it(self):
+        # Dots, acf95f1 item 7: one unit at exactly 0.05, 0.1 and 0.2 kpc, and a DM shell added
+        # at 0.19 kpc between the dumps; nonzero work at all three radii, alike in all three codes
+        gd = np.array([[0.05, 0, 0], [0, 0.1, 0], [0, 0, 0.2]])
+        gm = np.ones(3)
+        rng = np.random.default_rng(2)
+        dd = _shell(rng, 400, 0.19)
+        m = 0.19 / c.G                               # Phi falls by 1 inside 0.19
+        dmm = np.full(400, m / 400)
+        r = np.linalg.norm(gd, axis=1)
+        want = {0.05: -1.0, 0.1: -2.0, 0.2: -2.0 - 0.19 / 0.2}
+        for R, w in want.items():
+            now, prev = surfaces.profile(gd, gm, dd, dmm), surfaces.profile(gd, gm, self.none, np.zeros(0))
+            self.assertAlmostEqual(surfaces.work(r, gm, now, prev, R, 1.0), w, places=9, msg=R)
+            self.assertAlmostEqual(rb.profile_work(now, prev, R, 1.0), w, places=9, msg=R)
+            now, prev = surf.binned(gd, gm, dd, dmm), surf.binned(gd, gm, self.none, np.zeros(0))
+            self.assertAlmostEqual(surf.interior_work(r, gm, now, prev, R, 1.0), w, places=9, msg=R)
+
     def test_the_fixed_radii_are_bin_edges(self):
         for r in (0.05, 0.1, 0.2):
             self.assertIn(r, list(surfaces.EDGES))
@@ -110,6 +128,14 @@ class Schemas(unittest.TestCase):
         red, ref = fixture()
         for run in (red, ref):
             self.assertIn("apdm_mass", host(run, 12, A_KEY))
+            # the DM-centred sensitivity moves with the DM centre (Dots, acf95f1 item 7)
+            h = host(run, 12, A_KEY)
+            for f in V.surface_fields():
+                self.assertIn("apdm_" + f, h)
+            self.assertIn("apdm_centre_v", h)
+            self.assertIn("apdm_centre_v", host(run, 0, A_KEY)["unavailable"])
+            for r in ("r0.05", "r0.1", "r0.2"):
+                self.assertEqual(h[r + "_shell"]["dr"], 0.02)       # the fixed shells' raw records
             core = next(v for k, v in run[12]["records"].items() if k[0] == "core")
             self.assertGreater(core["cap_n_cells"], 0)
             tr = next(v for k, v in run[12]["records"].items() if k[0] == "tracer")

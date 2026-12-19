@@ -66,9 +66,9 @@ def choose(t2_reached_z, candidates, ram_gb):
                                        c.histories_ok, c.disk_ok)):
             continue
         bad = [n for n, v in (("memory", c.memory_v16_gb), ("days", c.days_v16_s_high),
-                              ("support", c.positives_z16)) if not _number(v)]
+                              ("support", c.positives_z16)) if not _number(v) or float(v) < 0]
         if bad:
-            notes.append(f"({key[0]}){key[1]} dropped: missing or non-finite {', '.join(bad)}")
+            notes.append(f"({key[0]}){key[1]} dropped: missing, non-finite or negative {', '.join(bad)}")
             continue
         if c.memory_v16_gb > MAX_MEMORY_FRACTION * ram_gb:
             continue

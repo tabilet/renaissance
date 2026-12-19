@@ -25,8 +25,9 @@ KINDS = ("transition", "transient", "kept")
 @dataclass
 class T2Record:
     zone_updates: dict          # endpoint option ("A": z = 15, "B": z = 16) -> level -> zone
-                                # updates over segment 2 from z = 30 to that endpoint
-    compute_s: dict             # level -> compute seconds over segment 2 to T2's own endpoint
+                                # updates over segment 2 from z = 30 to that endpoint, for each
+                                # endpoint T2 reached
+    compute_s: dict             # level -> compute seconds over segment 2 to T2's last endpoint
     mpi_wait_s: dict            # level -> MPI wait seconds over segment 2
     seg1_zone_updates: dict     # level -> zone updates over segment 1 (z = 200 to 30)
     bytes_per_dump: dict        # kind -> bytes per dump (transition, transient, kept)
@@ -43,6 +44,7 @@ class T2Record:
     pilot_pair_s: float = 0.0
     memory_gb: dict = field(default_factory=dict)   # "per_level", "particles", "reducer", "reference"
     gb_per_element: float = 0.0  # a pass's memory per element of its largest host
+    reached: str = "A"          # the furthest endpoint T2 reached: "A" (z = 15) or "B" (z = 16)
 
 
 @dataclass
@@ -61,8 +63,10 @@ def _finite(name, *values):
 
 
 def _validate(t2, t3, V, s_scale, option=None):
-    if "A" not in t2.zone_updates:
-        raise ValueError("T2 record has no zone updates to its own endpoint, z = 15")
+    if t2.reached not in ("A", "B") or t2.reached not in t2.zone_updates:
+        raise ValueError("T2 record needs zone updates to the furthest endpoint it reached")
+    if option == "A" and t2.reached != "A":
+        raise ValueError("A is forecast only if T2 reached z = 15 (plan section 4)")
     if option is not None and option not in t2.zone_updates:
         raise ValueError(f"T2 record has no segment-2 zone updates to option {option}'s endpoint")
     for o, zu in t2.zone_updates.items():
@@ -89,14 +93,11 @@ def _validate(t2, t3, V, s_scale, option=None):
     _finite("V and s", V, s_scale)
 
 
-T2_ENDPOINT = "A"        # T2 itself runs to z = 15: its compute is priced on those zone updates
-
-
 def s_factors(t2, t3, scale=1.0):
     """Per-level s: T3 over T2 compute cost per zone update on levels active in both; above the
     highest overlapping level, that level's s, times `scale` (the x0.5 to x2 range applies to
     extrapolated levels only)."""
-    zu = t2.zone_updates[T2_ENDPOINT]
+    zu = t2.zone_updates[t2.reached]           # compute normalized to its own measured span
     t2pz = {l: t2.compute_s[l] / zu[l] for l in zu if zu[l] > 0}
     common = sorted(set(t2pz) & set(t3.compute_per_zone))
     if not common:

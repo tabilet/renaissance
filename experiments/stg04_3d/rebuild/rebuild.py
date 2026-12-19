@@ -251,7 +251,7 @@ def features(run, tracks, di, key, back):
     crossing = next((j for j in js if _crossed(T.hosts(run[j])[back[j]])), None)
     win = [j for j in js if crossing is None or j < crossing]
     f["first_crossing_t"] = None if crossing is None else run[crossing]["t"]
-    excluded = []
+    excluded, valid = [], {}
     for r in RADII:
         ok = []
         for j in win:
@@ -261,6 +261,7 @@ def features(run, tracks, di, key, back):
                 excluded.append([run[j]["t"], r, "no finite " + " and ".join(b[1:] for b in bad)])
             else:
                 ok.append(j)
+        valid[r] = set(ok)
         ts = [run[j]["t"] for j in ok]
         f[r + "_n_samples"] = len(ok)
         f[r + "_longest_gap"] = float(max(np.diff(ts))) if len(ts) > 1 else None
@@ -268,6 +269,9 @@ def features(run, tracks, di, key, back):
             vals = [T.hosts(run[j])[back[j]][r + fld] for j in ok]
             f[r + "_" + name] = _window_mean(ts, vals) if vals else None
     f["excluded_samples"] = excluded
+    # section 5.1's sample count: dumps valid at every radius at once (Dots, acf95f1 item 3);
+    # the per-radius counts stay as diagnostics
+    f["n_samples_joint"] = len(set.intersection(*valid.values())) if valid else 0
     f["offset"] = _get(h, "offset")                 # P1b, at the decision date
     f["R5"] = _get(h, "R5")
     return f
@@ -291,7 +295,7 @@ def eligibility(run, tracks, di, key, back, feats, b):
     return p1.Eligibility(
         already_cooled=_ancestry_cooled(run, tracks, di, key),
         left_censored=_crossed(T.hosts(run[first])[back[first]]),
-        n_samples=min(feats[r + "_n_samples"] for r in RADII),
+        n_samples=feats["n_samples_joint"],
         valid_features=all(_finite(feats[k]) for k in H_INPUTS + ("growth",)) and flux_ok)
 
 
@@ -334,6 +338,11 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
         if end is not None and end[0] <= last:
             lost.add(u)
     window = [j for j in window if j in tracks.present]
+    # the horizon itself must be covered: follow-up that stops at the last available dump
+    # before it is incomplete, never a negative (Dots, acf95f1 item 3)
+    covered = any(run[j]["z"] == horizon_z for j in window)
+    if not covered:
+        lost.update(units)
     first_floor = _core_lineage_first(run, window)
     cores = []
     for j in window:
@@ -374,6 +383,10 @@ def statuses(run, tracks, endpoint, mass_floor, unseen=None):
             else:
                 a = tracks.prev_of[j]
                 base = history.descendant_status([st[(a, p)] for p in prog])
+                if a != j - 1 and base == history.AT_RISK:
+                    # across a missed dump the ancestry is unresolved: out of the next A
+                    # (Dots, acf95f1 item 2)
+                    base = history.UNKNOWN
             if now is None or floor:
                 st[(j, k)] = history.USED_UP if base == history.USED_UP else history.UNKNOWN
                 if unseen is not None and base == history.AT_RISK:
@@ -435,7 +448,9 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
             if floor:
                 roster[k] = history.Fate("loss", "floor censored")
                 continue
-            parents = into[d]
+            # every progenitor of the descendant, any share, for prior success (S-M1, S-M2):
+            # a used-up parent that sent it only a minority of its particles still uses it up
+            parents = sorted(set(into.get(d, [])) | set(tr.prog[b].get(d, {})))
             if len(parents) > 1:
                 main, _ = T.main_progenitor(tr.prog[b].get(d, {}))
                 pst = {p: st[(a, p)] for p in parents}
@@ -467,7 +482,10 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
         # parents were not used up, each counted once whatever its allocation
         sites = ent_events
         if not gap:
-            for d, parents in into.items():
+            for d in hb:
+                parents = sorted(tr.prog[b].get(d, {}))
+                if not parents:
+                    continue
                 sb = state_b[d]
                 if sb is None or not sb[0][endpoint] or sb[1][endpoint]:
                     continue
@@ -482,28 +500,84 @@ def ledger(run, endpoint, mass_floor, volume=1.0):
 
 # ----------------------------------------------------------------------------- rebuild
 
+def _onset_and_loss(seq, times):
+    """First-seen bracket and the loss bracket after it, for one boolean sequence with None at
+    missed dumps: (lower_t, upper_t, widened) and (loss_lower_t, loss_upper_t, loss_widened)."""
+    b = history.bracket(seq)
+    out = {"lower_t": None if b["lower"] is None else times[b["lower"]],
+           "upper_t": None if b["upper"] is None else times[b["upper"]],
+           "left_censored": b["left_censored"], "widened": b["widened"], "right_censored": b["right_censored"],
+           "loss_lower_t": None, "loss_upper_t": None, "loss_widened": False}
+    if b["upper"] is not None:
+        after = range(b["upper"], len(seq))
+        off = next((i for i in after if seq[i] is False), None)
+        if off is not None:
+            on = max(i for i in after if i < off and seq[i])
+            out.update(loss_lower_t=times[on], loss_upper_t=times[off],
+                       loss_widened=any(seq[i] is None for i in range(on + 1, off)))
+    return out
+
+
 def core_tracks(run, tracks):
-    """Every core lineage (E1 cores and labelled regions), followed by shared member tracers
-    through consecutive retained dumps: first and last seen, floor at first sight, and the
-    times of its first and last sightings, so a core's history is rebuilt whole."""
+    """Core links by plan section 6.6 item 7, for E1 cores and labelled regions apart: a core
+    takes the ID of the previous core holding the most of its member tracers; when a core
+    splits, the child with the largest share of the parent's tracers keeps the ID and each other
+    child gets a new ID recording its parent; a merged core records every parent. Links are
+    between consecutive retained dumps only; across a missed dump every core starts a new ID.
+    Each track carries its parents and, per endpoint, its first-seen and loss brackets over
+    the dumps from its first sighting (absent: False; missed dump: None), so a continuous E2 is
+    told from an intervening loss (Dots, acf95f1 item 1)."""
     out = {}
+    times = [d["t"] for d in run]
     for kind in ("core", "labelled"):
-        prev, start = {}, {}
+        prev, ids = {}, {}                   # prev: key -> members at the last retained dump
+        seen = {}                            # track id -> {dump index: record}
+        parents_of = {}
         for j in tracks.present:
-            cur, prev_start, start = {}, start, {}
-            for k, v in run[j]["records"].items():
-                if k[0] != kind:
-                    continue
-                ms = set(v["members"])
-                parents = sorted(pk for pk, pm in prev.items() if ms & pm) if j - 1 in tracks.present else []
-                s0 = min((prev_start[pk] for pk in parents), default=(run[j]["t"], k[1], bool(v.get("floor"))))
-                cur[k] = ms
-                start[k] = s0
-                tr = out.setdefault((kind, s0[0], s0[1]), {"first_t": s0[0], "floor_at_first": s0[2],
-                                                           "last_t": run[j]["t"], "n_seen": 0})
-                tr["last_t"] = run[j]["t"]
-                tr["n_seen"] += 1
-            prev = cur
+            cur = {k: v for k, v in run[j]["records"].items() if k[0] == kind}
+            linked = j - 1 in tracks.present and j - 1 == tracks.prev_of.get(j)
+            best = {}
+            if linked:
+                for k, v in cur.items():
+                    ms = set(v["members"])
+                    ov = {pk: len(ms & pm) for pk, pm in prev.items() if ms & pm}
+                    if ov:
+                        best[k] = (max(sorted(ov), key=lambda pk: ov[pk]), sorted(ov))
+            # each parent's ID goes to its child holding the largest share of its tracers
+            heir = {}
+            for k, (p, _) in best.items():
+                share = len(set(cur[k]["members"]) & prev[p]) / max(len(prev[p]), 1)
+                if p not in heir or share > heir[p][1] or (share == heir[p][1] and k < heir[p][0]):
+                    heir[p] = (k, share)
+            new_ids = {}
+            for k in sorted(cur):
+                if k in best and heir[best[k][0]][0] == k:
+                    tid = ids[best[k][0]]
+                else:
+                    tid = (kind, times[j], k[1])
+                    parents_of[tid] = [list(ids[p]) for p in best[k][1]] if k in best else []
+                if k in best and len(best[k][1]) > 1:
+                    parents_of.setdefault(tid, [])
+                    for p in best[k][1]:
+                        if list(ids[p]) not in parents_of[tid] and ids[p] != tid:
+                            parents_of[tid].append(list(ids[p]))
+                new_ids[k] = tid
+                seen.setdefault(tid, {})[j] = cur[k]
+            ids = new_ids
+            prev = {k: set(v["members"]) for k, v in cur.items()}
+        for tid, at in seen.items():
+            j0 = min(at)
+            idx = list(range(j0, len(run)))
+            def seq(flag):
+                return [None if run[i].get("records") is None else
+                        (bool(flag(at[i])) if i in at else False) for i in idx]
+            rec = {"first_t": times[j0], "last_t": times[max(at)], "n_seen": len(at),
+                   "floor_at_first": bool(at[j0].get("floor")), "parents": parents_of.get(tid, []),
+                   "present": _onset_and_loss(seq(lambda v: True), [times[i] for i in idx]),
+                   "E2": _onset_and_loss(seq(lambda v: v.get("e2")), [times[i] for i in idx])}
+            if kind == "core":
+                rec["cooled"] = _onset_and_loss(seq(lambda v: v.get("labelled")), [times[i] for i in idx])
+            out[tid] = rec
     return out
 
 
@@ -545,7 +619,7 @@ def rebuild(run, decision_z, horizon_z, mass_floor):
                 out[("track_bracket", run[j]["t"], k[1], ep)] = dict(v, end=None if end is None else
                                                                     [run[min(end[0], len(run) - 1)]["t"], end[1]])
     for key, v in core_tracks(run, tr).items():
-        out[("core_track",) + key] = v
+        out[("core_track",) + tuple(key)] = v
     for (j, k), v in backward_differences(run, tr).items():
         out[("backward", run[j]["t"], k[1])] = {"available": False} if v is None else {"available": True, **v}
     out[("coverage", decision_z)] = {"labelled_cores_in_window": n_cores, "gaps": [run[i]["t"] for i in tr.gaps]}

@@ -87,7 +87,8 @@ def binned(gd, gm, dd, dmm):
         m = np.asarray(m, float)
         mb, rb = np.zeros(len(BINS) - 1), np.zeros(len(BINS) - 1)
         for i in range(len(BINS) - 1):
-            s = (r >= BINS[i]) & (r < BINS[i + 1])
+            # (lower, upper], the first bin closed at zero
+            s = ((r > BINS[i]) | ((i == 0) & (r == 0))) & (r <= BINS[i + 1])
             mb[i] = m[s].sum()
             rb[i] = float(np.sum(m[s] * r[s]) / mb[i]) if mb[i] > 0 else 0.0
         out[tag + "_m"], out[tag + "_r"] = mb.tolist(), rb.tolist()

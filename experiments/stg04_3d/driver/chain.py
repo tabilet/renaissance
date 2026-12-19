@@ -73,6 +73,8 @@ class Config:
     tolerances: dict = None
     check_times: tuple = ()           # T2: transient dumps kept native for the reference check
     products: object = None           # dump path -> the record keys each pass must produce
+    product_check: object = None      # (dump path, record) -> problems; the real run passes the
+                                      # per-dump consistency checks (rebuild/validate.check_dump)
 
 
 @dataclass
@@ -141,6 +143,7 @@ class Driver:
             self.names = {int(k): v for k, v in st["names"].items()}
             self.pending_del = st["pending_del"]
             self.stopped = st.get("stopped")
+            self.repairs = set(st.get("repairs", []))
             self.resumed = True
             if st.get("in_progress") and not self.stopped:
                 # the last process died mid-step: Enzo with it, so this is a failure, and a
@@ -158,6 +161,7 @@ class Driver:
             self.attempt, self.names, self.resumed = 0, {}, False
             self.pending_del = {}
             self.stopped = None
+            self.repairs = set()
             self.res.elapsed_h = self.cfg.segment1_hours
         self._save_state(in_progress=True)
 
@@ -168,7 +172,7 @@ class Driver:
               "events": [list(map(_plain, e)) for e in self.res.events],
               "endpoint_reached": self.res.endpoint_reached, "drain_complete": self.res.drain_complete,
               "names": {str(k): v for k, v in self.names.items()}, "pending_del": self.pending_del,
-              "stopped": self.stopped, "in_progress": in_progress}
+              "stopped": self.stopped, "repairs": sorted(self.repairs), "in_progress": in_progress}
         tmp = self._state_path() + ".tmp"
         with open(tmp, "w") as f:
             json.dump(st, f)
@@ -318,6 +322,10 @@ class Driver:
                 missing = sorted(want - set(rec))
                 if missing:
                     raise CheckFailed(f"{side} record for {name} lacks {missing[:3]}")
+                if self.cfg.product_check is not None:
+                    bad = list(self.cfg.product_check(path, rec))
+                    if bad:
+                        raise CheckFailed(f"{side} record for {name}: {bad[0]}")
             c = compare(a, b, tolerances=self.cfg.tolerances)
             if not c.agree:
                 raise CheckFailed(f"reducer and reference disagree on {name}")
@@ -527,7 +535,11 @@ class Driver:
             try:
                 h_proc = self._process(j - 1) if j - 1 not in self.processed else 0.0
             except Failure as e:
-                raise Failure(str(e), timeline.stall_hours(h_chunk, e.hours))
+                # a failed pass that ran past the chunk: the watcher samples that overrun too,
+                # and the overrun is charged once, with the failure (Dots, acf95f1 item 6)
+                over = timeline.stall_hours(h_chunk, e.hours)
+                self._watch_span(over)
+                raise Failure(str(e), over)
             stall = timeline.stall_hours(h_chunk, h_proc)
             if stall:
                 # Enzo waits on processing beyond the chunk: the watcher still samples
@@ -573,7 +585,13 @@ class Driver:
         item 2). The list comes from the state, so records whose files both vanished are
         found too."""
         older = {i for i in self.recovered if not self.chain or i < self.chain[-1] - 1}
-        for i in sorted(self.processed | older):
+        # what must be processed is derived from the verified chain as well (condition 2 holds
+        # for every dump up to j-2), and pending repairs are on disk, so a restart in the middle
+        # of a repair cannot forget it (Dots, acf95f1 item 4)
+        required = set(self.chain[:-2]) if len(self.chain) > 2 else set()
+        if self.res.endpoint_reached and self.res.drain_complete:
+            required = set(self.chain)
+        for i in sorted(self.processed | older | required | self.repairs):
             name = self.names.get(i)
             ok = i in self.processed and name is not None and self.store_red.verify(name) \
                 and self.store_ref.verify(name)
@@ -582,7 +600,9 @@ class Driver:
                              tolerances=self.cfg.tolerances).agree
             if ok:
                 continue
+            self.repairs.add(i)
             self.processed.discard(i)
+            self._save_state()
             self.log("audit: record lost or corrupt", name)
             if not os.path.exists(self.path(i)):
                 self._stop(TERMINAL[2])
@@ -599,6 +619,8 @@ class Driver:
                 self._elapse(h)
             while i not in self.processed and not self._guarded(replay, lambda: None):
                 pass
+            self.repairs.discard(i)
+            self._save_state()
 
     def _run(self):
         if self.saves[0].kind != "transition":

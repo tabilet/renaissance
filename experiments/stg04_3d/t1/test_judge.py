@@ -78,6 +78,11 @@ class Floor(unittest.TestCase):
         self.assertFalse(ok)
         self.assertAlmostEqual(frac, 0.005)
         self.assertEqual(j.colour_recovered(np.array([0.5, 49.5]), 100.0), (False, 0.5))
+        # carried through final acceptance: the failed recovery cannot pass on its fraction
+        # (Dots, acf95f1 item 5)
+        self.assertFalse(j.patch_accepted([True] * 8, (ok, frac)))
+        with self.assertRaises(ValueError):
+            j.patch_accepted([True] * 8, frac)           # a bare fraction is refused
 
     def test_9_refuses_inconsistent_inputs(self):
         with self.assertRaises(ValueError):
@@ -86,13 +91,13 @@ class Floor(unittest.TestCase):
             j.affected_mass_from_colour(np.array([1.2]), np.array([1.0]))
 
     def test_acceptance_needs_eight_explicit_booleans(self):
-        self.assertTrue(j.patch_accepted([True] * 8, 0.01))
-        self.assertFalse(j.patch_accepted([True] * 7 + [False], 0.0))
-        self.assertFalse(j.patch_accepted([True] * 8, 0.0101))
+        self.assertTrue(j.patch_accepted([True] * 8, (True, 0.01)))
+        self.assertFalse(j.patch_accepted([True] * 7 + [False], (True, 0.0)))
+        self.assertFalse(j.patch_accepted([True] * 8, (True, 0.0101)))
         for bad in ([], [True] * 7, [True] * 9, [(False, 0.3)] * 8, [1] * 8, [True] * 7 + [(True, 1)]):
             with self.assertRaises(ValueError, msg=repr(bad)):
-                j.patch_accepted(bad, 0.0)
-        self.assertTrue(j.patch_accepted(list(np.ones(8, bool)), 0.0))
+                j.patch_accepted(bad, (True, 0.0))
+        self.assertTrue(j.patch_accepted(list(np.ones(8, bool)), (True, 0.0)))
 
 
 class Tracers(unittest.TestCase):
