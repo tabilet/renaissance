@@ -226,7 +226,7 @@ Both findings left by the fifth review are confirmed resolved, and no blocker re
 synthetic A3 to A7 work. Open limits: the hazard tests use constructed histories only, and
 Definition 1 below is provisional until Peter approves the §5.1 wording before scoring.
 
-## Phase B: source reading (not yet reviewed)
+## Phase B: source reading (accepted by Dots, eighth review 5ff9349, 2026-12-19)
 
 | Item | Where | Test |
 |---|---|---|

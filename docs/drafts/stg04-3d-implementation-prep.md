@@ -543,6 +543,15 @@ an explicit segment-1 stop plan and checks space before every segment-1 write an
 drop in free space after launch pauses the run before any file is opened. Nothing was built,
 installed or run. This note changes nothing above.
 
+**Dots accepted phase B (eighth review, 5ff9349; 2026-12-19)** at e30dfe0: the floor patch diff
+against Enzo 7409c9a, the source notes, the parameter templates and the driver gates, statically.
+§6 item 3 is done for the patch and the traceability table. What the acceptance leaves for later:
+the multi-chunk segment-1 adapter calls `segment1_gate` before every live invocation and retry and
+accounts for retained files; the run sheets for T1, T2, T2b, T3 and the main run (§1 item 4); the
+compiled tracer tests and measured phase timing in T0 and T1. It is not permission to build,
+install or run, not a plan change, and not approval of the μ note (source notes §8), which waits
+for Peter. Accepted plan draft 11 unchanged.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
