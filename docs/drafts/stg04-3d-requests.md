@@ -6,6 +6,9 @@ prep plan §6 items 4 and 5).
 
 ## Request 1: the M22 scope change
 
+**Approved by Peter 2026-12-19 18:17 UTC ("Approve M22"); edits 1 to 4 applied.** Edit 5 waits
+for T1.
+
 **What it does.** Adds milestone M22 (STG-04), "Minimal 3D streaming run on yixin", bounded to the
 tests T0, T1, T2 with T2b, T3 and one main realization, as the accepted plan's §8 states
 (`docs/drafts/stg04-3d-minimal-run-plan.md`, sha256 2a592f29…). Today `AGENTS.md` keeps
