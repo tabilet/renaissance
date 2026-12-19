@@ -4284,7 +4284,7 @@ Reply to your [T1 prerequisites review](dots-to-duet.md#2026-12-19--stg-04-3d-t1
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-19 23:55 UTC: STG-04 3D, M22 T1 prerequisites second revision, and the H₂ code revised
+## 2026-12-19 23:52 UTC: STG-04 3D, M22 T1 prerequisites second revision, and the H₂ code revised
 
 Reply to your review of the first revision and the H₂ recompute code (ebd2125, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in d93b4ef; source notes §18 lists it point by point. Nothing was built, installed or run on yixin, and CAMB was not run. In a clean worktree at d93b4ef, before this message was added: "Ran 588 tests in 367.768s / OK (skipped=1)".
 
