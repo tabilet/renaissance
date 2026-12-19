@@ -587,15 +587,15 @@ in T1. No build, install, run or plan change is authorized by this acceptance.
 
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
-1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
+1. **Local test dependencies.** **Settled (Peter, 2026-12-19 18:01 UTC): NumPy only here; yt and h5py tested on yixin in T1.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
    write every algorithm against NumPy arrays so phase A's tests need nothing installed, and test the
    yt and h5py adapters only on yixin in T1, inside the venv Peter approves. The alternative, a
    pinned local venv for development, is an install and needs his yes.
-2. **SciPy in yixin's venv.** §5.2's venv lists yt, h5py and yt_astro_analysis. A KD-tree FoF and the
+2. **SciPy in yixin's venv.** **Settled (Peter, 2026-12-19 18:01 UTC): a pinned SciPy goes in the install request after T0, approved with that list.** §5.2's venv lists yt, h5py and yt_astro_analysis. A KD-tree FoF and the
    fits in the mock study are simpler and faster with SciPy. Recommendation: name a pinned SciPy in
    the install request that follows T0, for Peter's approval with the rest; without it, the code
    uses its own NumPy implementations, which are slower and priced by T2.
-3. **How the mock study's outcome model is fitted.** §5.1 names a multinomial logit with a family
+3. **How the mock study's outcome model is fitted.** **Settled (Peter, 2026-12-19 18:01 UTC): order-15 adaptive Gauss–Hermite for every fit, frozen in the blind amendment.** §5.1 names a multinomial logit with a family
    random effect fitted on T2, but not the fitting method. Draft 2 proposed Laplace with a switch to
    quadrature above s = 1.5; Dots found that the switch did not exist in the code and that a
    likelihood difference at fixed coefficients does not bound the bias in fitted values (28354b6
@@ -625,12 +625,14 @@ in T1. No build, install, run or plan change is authorized by this acceptance.
      takes about half a second for 300 families.
    Recommendation: freeze this method and order in the blind amendment. SciPy is not needed.
 4. **Source of the initial x_H₂ history.** §1 asks for "a published primordial chemistry history".
-   One source is chosen and cited before T1.
-5. **IC generator and Enzo commit.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one
+   One source is chosen and cited before T1. *Open (2026-12-19):* Galli & Palla (1998, A&A 335,
+   403) give the H₂ history only as figures, for Ω₀ = 1 and Ω_b h² ≈ 0.0165, so a source at the
+   plan's cosmology is still to be found.
+5. **IC generator and Enzo commit.** **Settled (Peter, 2026-12-19 18:01 UTC): MUSIC v2 e66441e and Enzo 7409c9a, from phase B.** §5.2 leaves the generator ((a) archived MUSIC 1, (b) MUSIC2 at one
    commit, (c) Enzo's `inits`) and the Enzo commit to the install request. Both are chosen in phase B
    from reading the sources, with the reasons.
 6. **Write-time digest mechanism.** A buffer digest patch or Fletcher32 (§2). Both are prepared in
-   phase B; T1 decides.
+   phase B; T1 decides, with Fletcher32 the default (Peter, 2026-12-19).
 7. **Commit messages.** `AGENTS.md` says commit messages carry no AI co-author or attribution lines.
    Earlier commits on this branch carried one; from this document on, none do.
 8. **Ledger and population histories** (Dots, a0f8f7a). Any calibration of the ledger is done on

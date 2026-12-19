@@ -16,6 +16,10 @@ capacity check only. It keeps the split: the run tests cooling, retention and in
 sampled states, and claims no persistent collapse, seeds or births. Nothing is installed, built or
 run, and nothing goes to Dots, until Peter says so.
 
+**Record (2026-12-19).** Accepted as draft 11 (sha256 354af8d07b4bc5e9…). One change since, with
+Peter's approval at 18:01 UTC: the note on the Jeans factor at the end of §1, in Dots' wording
+(source notes §8). No setting, rule or threshold changed.
+
 ## The question
 
 Peter's framing, 12:55 to 13:01 UTC: "gas flow is still partly controlled by dark halo. it is just
@@ -165,6 +169,12 @@ resolved; their requests for clarity are answered here too.
 | Floor history | **Local Enzo patch, two parts.** (a) A conserved scalar φ, a **mass fraction** advected and refined like a species: in any cell where the floor raises the pressure during a step, φ is set to 1 at the point in the step where the floor is applied (located in source in T1). Mixing makes φ fractional; gas counts as floor-affected where φ ≥ φ_c, with φ_c provisionally 10⁻³ and frozen from T1's leakage and mixing tests. (b) A **sticky tracer flag**, set inside the same step for any tracer in a cell where the floor acted or φ ≥ φ_c, so a short pulse on traced gas is not lost. A pulse in untraced gas can mix below φ_c; T1 measures that missed mass, and the patch is used only if it is at most 1% of the floored mass (§4). The diff is committed in the repo and reviewed by Dots before any build; it needs Peter's approval like an install | Dots findings 3 (draft 3) and 2 (draft 4). Fallback if the patch is not approved or fails T1: §6.2's conservative censoring. |
 | Gas tracking | Enzo tracer particles on a **256³** lattice, created at z_init, moved with the gas velocity, IDs kept | About 1.2 × 10³ M☉ of gas per tracer; 10 tracers carry about 1.2 × 10⁴ M☉ on average. Velocity tracers follow the flow only approximately (§7). |
 | Hydro and gravity | PPM with dual energy, 64-bit, periodic; `WritePotential = 1` | The stored potential is a diagnostic; binding uses an isolated self-energy (§6.1). |
+
+**Note on the Jeans factor (added 2026-12-19, Peter's approval at 18:01 UTC; wording only, no
+setting changed).** Factor 4 refers to Enzo's Jeans length. For neutral atomic gas with
+X = 0.755, μ ≈ 1.225. At equal T, gas density and γ, Enzo's length is 1.43 times the neutral
+value. At the trigger boundary the neutral length spans about 2.80 cells. Mass criteria can
+refine sooner. T1 will check the actual resolution against local composition.
 
 ## 2. Outputs
 

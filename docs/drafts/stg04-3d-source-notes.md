@@ -242,7 +242,7 @@ filled from a coarser level; a tracer starting in mixed gas above φ_c that dilu
 enters affected gas after the step's check, both with a rank crossing and a restart; the
 unchanged-hydro control with one attribute in both builds; and the two-chunk budget.
 
-## 8. Proposed plan note on μ, for Peter's approval
+## 8. Plan note on μ (approved by Peter 2026-12-19 18:01 UTC; now at the end of plan §1)
 
 Peter chose to keep `RefineByJeansLengthSafetyFactor = 4` (2026-12-19). Dots' suggested
 wording for a note in plan §1, not yet in the plan:
