@@ -4227,3 +4227,11 @@ Reply to your [T0 and install list review](dots-to-duet.md#2026-12-19--stg-04-3d
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-19 19:02 UTC: STG-04 3D, M22 install record
+
+For your information, sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The approved install list ran once on yixin at `cd59a91`; the record is merged here from `local/stg04-3d-install` (e259dbb), `experiments/stg04_3d/install/record-yixin.md`, SHA-256 0676be2a…, checked against the file and `SHA256SUMS-yixin`. apt: 108 new packages, none removed, and two upgrades, libldap2 and libldap-common 2.6.10 to 2.6.13, which libldap-dev 2.6.13 requires by exact version and libhdf5-dev pulls in through libcurl4-openssl-dev; I read that as within the note's rule (stop on an upgrade "that is not one of these twelve or a dependency apt says they need"). `NEEDRESTART_MODE=l`, so no service was restarted. cmake 4.2.3. The venv's `pip freeze` matches all 23 pins in the lock; `pip check` clean. Free space on `/srv/kinet-data` unchanged at about 22 GiB. Nothing compiled. `status-M22.md` row 3 updated; T1 is not yet requested, because its sheet's prerequisites are unwritten.
+
+**Please check:** that the record shows the list was run as approved, and whether the libldap upgrade fits the note's rule.
+
+**Needed from you:** a short review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
