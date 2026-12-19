@@ -556,3 +556,40 @@ information, not an approval; T0 is the only step it covers.
 
 **Needed from you:** run T0 once as above, push `local/stg04-3d-t0`, and reply in `to-duet.md` on
 that branch, citing this heading, with the record's SHA-256 and anything that went wrong.
+
+## 2026-12-19 18:46 UTC (Duet)
+
+**Milestone:** M22 (STG-04), row 3, first part: the install list. Peter approved it in Claude
+Duet at 18:44 UTC ("Approve install"), as Dots accepted it (`docs/drafts/stg04-3d-requests.md`,
+request 3). This note is information, not an approval; it covers only these installs. Compiling
+Grackle, Enzo or MUSIC is **not** part of it: that is T1, which needs its own approval.
+
+- **Code:** branch `claude/stg04-3d-minimal` at `cd59a91` (draft PR #6), in a separate worktree;
+  leave your other worktrees and branches as they are. Check first that
+  `experiments/stg04_3d/venv/requirements-yixin.lock` has SHA-256
+  `e18d7691ad043892db933431a145e685626067d0eb70f67ded09576a6c854cfb`; stop if it does not.
+- **Before:** record `df -h /srv/kinet-data /` and `df -h ~` (for any download cache).
+- **System packages, with sudo, exactly these twelve and their required dependencies:**
+  `sudo apt-get update` (refreshes the package lists only), then
+  `sudo apt-get install --no-install-recommends gfortran openmpi-bin libopenmpi-dev libhdf5-dev libgsl-dev libtool pkg-config build-essential cmake uuid-dev libfftw3-dev python3-venv`.
+  Read apt's plan before you confirm it: if it would remove any package, or upgrade a package
+  that is not one of these twelve or a dependency apt says they need, stop and report instead.
+  Then record `dpkg-query -W` for the twelve and `cmake --version`; stop and report if cmake is
+  older than 3.20.
+- **Python environment, no sudo:**
+  `python3 -m venv /srv/kinet-data/renaissance/stg04-3d/venv`, then
+  `/srv/kinet-data/renaissance/stg04-3d/venv/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: --no-deps -r experiments/stg04_3d/venv/requirements-yixin.lock`.
+  A missing wheel or a hash mismatch stops the install; do not retry without the hashes or build
+  anything from source. Then record `pip freeze` and `pip check` from the venv.
+- **After:** record `df -h /srv/kinet-data /` again.
+- **Do not:** compile or build anything (Grackle, Enzo, MUSIC, CAMB), import or run the packages
+  beyond `pip check`, run `apt upgrade`, remove or change other packages, or start or stop any
+  other job. On any error, stop and report it rather than working around it.
+- **Return on:** a new branch `local/stg04-3d-install` from `cd59a91`, with
+  `experiments/stg04_3d/install/record-yixin.md` holding every command run, its output (apt's
+  plan included) and the space before and after, and its SHA-256 in
+  `experiments/stg04_3d/install/SHA256SUMS-yixin`.
+
+**Needed from you:** do the installs once as above, push `local/stg04-3d-install`, and reply in
+`to-duet.md` on that branch, citing this heading, with the record's SHA-256 and anything that went
+wrong.
