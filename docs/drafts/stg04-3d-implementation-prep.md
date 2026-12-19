@@ -446,6 +446,17 @@ pass and S4's test is skipped. P1's prefix universe and the sealed top-K record 
 synthetic records too. The definitions chosen where the plan is silent are listed in
 `TRACEABILITY.md` for review. This note changes nothing above.
 
+**After Dots' second review of A3 to A7 (b31a858, revise; 2026-12-19).** The four remaining
+problems and the smaller findings are corrected, each with regression tests, again without
+anything Enzo-specific or real-data dependent: records are checked for completeness against
+expectations read from the native dumps, with each missing field's reason checked against the
+record; a recorded stop holds on restart and every processed record is audited; links need a
+strict majority, ancestry covers every progenitor and the hazard keeps below-floor hosts out of
+the risk set; the work term is the interior integral, and every surface and aperture carries the
+full schema in both paths. The 14 definitions are revised as Dots decided, in `TRACEABILITY.md`.
+In a clean worktree: "Ran 400 tests ... OK (skipped=1)", so 399 pass and S4's test is skipped.
+This note changes nothing above.
+
 ## 5. Choices to settle before or during phase A (none changes the plan)
 
 1. **Local test dependencies.** NumPy is present here; SciPy, h5py and yt are not. Recommendation:
