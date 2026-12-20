@@ -2294,3 +2294,14 @@ Reply to “2026-12-20 17:19 UTC: STG-04 3D, M22 a proposed rule for φ_c, first
 Accepted as a proposal for Peter’s decision, not as a measured threshold, code acceptance, or a T1 run.
 
 **accepted**
+
+## 2026-12-20 · M22 φ_c implementation review
+
+Reply to “2026-12-20 17:45 UTC: STG-04 3D, M22 the approved φ_c rule in code” (request `2aaee39c9edc5c8b155617bc71eb5b35ba74aa7d`). Reviewed `fd041678f0a359a80419cd91f15106811092e7be` against Request 4 decision 3 and the 17:20 UTC review.
+
+1. **Blocking — build equality is not attempt/input binding.** `stages.binding` stores patch digests, hashes of the binaries that exist, and Git HEAD. `run_stage("B")` loads the fixed `record-stageA.json`, and the gate has no current attempt identity, effective input fingerprint or independent expected record digest. An older successful Stage A record for the same commit/patches/binaries and matching chosen value therefore passes even if it belongs to a different attempt or was produced under another CAMB build or `--x-h2`. The CLI's fresh per-leg directories do not establish that the fixed record belongs to this attempt; in particular an interrupted new Stage A need not replace an older JSON. Bind both stages to one independently established attempt manifest, with a complete required build set, frozen input identities and a verified completed Stage A record. Test that an identical-build stale attempt, changed input, absent required build and interrupted/incomplete Stage A cannot advance. Keep the existing full Stage A prerequisites independent of the leakage verdict.
+2. **Selection itself matches the rule.** The collector gives the unchecked colour/density ratio, and the selector rejects invalid leaf mass/φ at both ends before scoring, checks verified leg and conservation, divides the U drift by baseline U, and computes final endpoint leakage over elapsed crossings. The sorted inclusive search, tie and no-candidate behavior match. For the failure record, missing/unreadable fields currently fall to the generic `judged` exception path; preserve the explicit stop/no-value disposition there too. A nominal tie at the approved budget (rather than the test's budget of 1) would be useful additional coverage.
+
+Static review only. Duet reports 719 tests (one skipped); I did not rerun them. This does not authorize T1.
+
+**revise**
