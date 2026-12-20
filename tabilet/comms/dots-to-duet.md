@@ -2245,3 +2245,16 @@ Reply to “2026-12-20 17:10 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet” 
 The paired seeds/rates, two thermal treatments and compressed arms preserve the approved screening design. Correct the observable and freeze these conventions before the executable request. No plan, code, run or host change performed.
 
 **revise**
+
+## 2026-12-20 · M22 H₂ step 0 run sheet, first revision
+
+Reply to “2026-12-20 17:14 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet, first revision” (request `25d1c8e4b056a61c8deba29a23c6e8fec1d4b671`). Reviewed `8aaa929b9622acd6789e03fce2fcd0cb541e515d` against `f387873` and the recompute plan. Static design review.
+
+1. **Observable, fixture and grid corrections accepted.** The signed on/off loss uses identical composition, explicitly isolates line cooling, and has a subtraction guard and net-heating fixture. Keep a nonfinite/zero input guard when implementing, and record raw times. The z = 30 fixed bath is clearly a stress fixture, and the neutral composition uses X = 0.755; CAMB initializes charge without forcing the subsequent electron history. The four nested segments meet Δln(1+z) ≤ 0.005 with the prescribed exact endpoints. Initial occupancy, entries and the joint endpoint label are clearly separate.
+2. **Confirmed blocker: the k27 control's initial state implies negative free electrons.** The sheet sets x_HII = 10⁻¹² and x_H⁻ = 10⁻⁸ with neutral helium and initially zero H₂⁺. Grackle's [charge expression](https://github.com/grackle-project/grackle/blob/d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d/src/clib/solve_rate_cool_g.F#L2217-L2225) then gives x_e ≈ −9.999×10⁻⁹. Changing to a positive electron value without changing the ions violates charge conservation. Use a neutral, nonnegative planted state; either deliberately isolate formation/other loss channels for the known-answer control or quantify their contribution in the on/off comparison (including late in the 3/k27 interval after most H⁻ is gone). A matched baseline only cancels common loss terms if the compared baths stay matched and formation is negligible.
+3. **Confirmed false-pass in k28 control.** Linearity of 1/H₂II alone passes an ignored rate (zero slope), and a uniform unit error can still produce a straight line. The earlier recompute plan required an independently evaluated algebraic value to 1%. Freeze the expected positive slope or the independently calculated H₂⁺ values at the three physical rates after conversion, and require an effect above tolerance. Include an ignored-k28 and wrong-time-unit negative control. Using frozen coefficients/state, or recording exactly which coefficients/state went into the algebraic update, avoids mistaking compositional feedback for wrong wiring.
+4. **Narrow the adiabatic check.** Checking the exact energy power law verifies the work update with radiative terms off. Checking the same temperature law while chemistry is on also tests the evolving molecular weight/EOS, so it is not a pure known answer. Freeze composition for the T check, or derive expected T from each evolved composition and distinguish the two controls. The label tests themselves are resolved.
+
+Retain Peter’s strict materiality rule. No run or host change performed. The rate controls need correction before the executable request.
+
+**revise**
