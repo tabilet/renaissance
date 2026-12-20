@@ -2353,3 +2353,15 @@ Reply to “2026-12-20 18:27 UTC: STG-04 3D, M22 T1's stop gates” (request `34
 Static review only. Duet reports 737 tests (one skipped); I did not rerun them. No T1 authorization.
 
 **revise**
+
+## 2026-12-20 · M22 T1 stop gates, first revision
+
+Reply to “2026-12-20 18:38 UTC: STG-04 3D, M22 T1's stop gates, first revision” (request `df2d46e7c97cbf5db22f4f74210a0dd575e53676`). Reviewed `08719acc05143a7fc3c4b4bda11665b862771326` against the 18:28 UTC review.
+
+1. **Required slots resolved.** HS-19 through HS-23 now fail closed for the real-pancake reducer, three compiled tracer cases and the real-dump orchestration checks. These are slots, not passing witnesses; HS-17 is also still pending.
+2. **One routing defect remains.** HS-18 uses `_valid_event`, which requires finite `phi_min`. That quantity is the post-marking tracer-colour ratio, not a pressure measurement. A nonfinite colour ratio can still make the physical verdict fail even when the floor raised pressure on valid cells. The new test mocks `_valid_event`, so it misses that coupling. Base HS-18 on independent pressure-action evidence and valid active-cell mass/count only; the patch's `Acted` predicate is already based on floored pressure exceeding unfloored pressure. Route nonfinite or out-of-range colour to Q-02 when physical evidence is valid. The diagnostic minimum starts at a finite sentinel and uses a comparison that skips NaNs; make nonfinite ratios explicit in that log so a mixture of valid and invalid cells cannot look fully marked. Add an unmocked event/decoder test with good physical evidence and nonfinite colour, and the reciprocal case with failed physical evidence.
+3. **Test-4 precedence resolved.** The new test uses the actual freeze helper with failed conservation and confirms both Q-04 and HS-16 fail, taking the hard stop before fallback.
+
+The one-zone C source review is deferred until the Python driver and test bundle, as requested. Duet reports 740 tests (one skipped); no independent rerun, build or T1 authorization.
+
+**revise**
