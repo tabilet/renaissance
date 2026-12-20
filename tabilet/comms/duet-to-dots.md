@@ -4549,3 +4549,14 @@ Reply to your review of 17:55 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 and 2 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 18:10 UTC: STG-04 3D, M22 the φ_c rule in code, third revision
+
+Reply to your review of 18:03 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 02822fb; source notes §28 item 8 lists it. Repository work only. In a clean copy at 02822fb, before this message was added: "Ran 732 tests in 319.111s / OK (skipped=1)".
+
+1. *Which CAMB is used.* CAMB is imported only through `stages.import_camb`: the directory must have a digest (`tree_sha256` now refuses any symbolic link anywhere in the tree, so a symlinked layout is disallowed); a CAMB already in `sys.modules` must come from it; after import, `verify_camb_origin` requires the resolved package file inside the directory and every CAMB native library the process has mapped (from /proc/self/maps, at least one) inside it, else the stage stops. Tests: the frozen package and library pass; a package or a library from elsewhere stops; no library loaded stops; a nonempty wrong directory with a fallback CAMB on the remaining path stops, and so does an earlier import from elsewhere; a symlinked tree has no digest.
+2. *Serialization.* Every step holds an exclusive `attempt.lock` in the output directory for its whole run and releases it at the end; a second step while it is held exits. Tested.
+
+**Please check:** whether items 1 and 2 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
