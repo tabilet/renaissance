@@ -98,7 +98,8 @@ def passing_stage_a():
 
 class StageBGate(unittest.TestCase):
     NOW = {"patches": {"a.diff": "1"},
-           "binaries": {"diag": "2", "patched": "3", "unpatched": "4", "music": "5"},
+           "binaries": {"diag": "2", "patched": "3", "unpatched": "4", "music": "5",
+                        "onezone": "6"},
            "commit": "abc"}
     INPUTS = {"x_h2": 4e-10, "camb_path": "/camb", "camb_sha256": None}
     MANIFEST = {"attempt_id": "att1", "binding": NOW, "inputs": INPUTS}
@@ -137,7 +138,7 @@ class StageBGate(unittest.TestCase):
         stale = dict(self.NOW, commit="def")
         self.assertIn("another build", self.gate(record=self.record(binding=stale)))
         self.assertIn("another build", self.gate(now=dict(self.NOW, commit=None)))
-        for gone in ("unpatched", "music"):
+        for gone in ("unpatched", "music", "onezone"):
             partial = dict(self.NOW, binaries={k: v for k, v in self.NOW["binaries"].items()
                                                if k != gone})
             m = dict(self.MANIFEST, binding=partial)
@@ -234,7 +235,8 @@ class Main(unittest.TestCase):
             self.main("build", "--execute", build_rc=0)
         self.assertIn("needs --x-h2", str(cm.exception))
         with mock.patch.object(self.runmod, "ENZO_BUILDS", {}), \
-                mock.patch.object(self.runmod, "MUSIC_BINARY", self.camb):
+                mock.patch.object(self.runmod, "MUSIC_BINARY", self.camb), \
+                mock.patch.object(self.runmod, "ONEZONE_BINARY", self.camb):
             self.main("build", *self.args(), build_rc=0)
         m, _ = self.runmod.read_attempt()
         self.assertEqual(m["inputs"]["x_h2"], 4e-10)
@@ -392,7 +394,7 @@ class Gates(unittest.TestCase):
 
     def test_a_hard_stop_comes_before_the_fallback(self):
         rec = passing_stage_a()
-        self.set(rec, ("judged", "floor_acts"), {"verdict": False})
+        self.set(rec, ("judged", "floor_acts", "marking"), {"verdict": False})
         self.assertEqual(stages.stage_a_gates(rec)["outcome"], "fallback")
         self.set(rec, ("judged", "unchanged_hydro"), {"verdict": False})
         self.assertEqual(stages.stage_a_gates(rec)["outcome"], "stop_for_peter")
@@ -404,6 +406,48 @@ class Gates(unittest.TestCase):
             g = stages.stage_a_gates(rec)
             self.assertEqual(g["outcome"], "fallback", gid)
             self.assertEqual(g["failed"], [gid])
+
+    def test_unwritten_witnesses_block_stage_b(self):
+        rec = passing_stage_a()
+        for key in ("grackle_check", "reducer_pancake", "tracer_ghost_source",
+                    "tracer_removed_child_seam", "tracer_right_face", "real_dump_checks"):
+            r = dict(rec, judged=dict(rec["judged"]))
+            del r["judged"][key]
+            self.assertEqual(stages.stage_a_gates(r)["outcome"], "stop_for_peter", key)
+
+    def test_floor_physics_and_marking_route_apart(self):
+        from experiments.stg04_3d.t1 import evaluate as E
+        good = {"dx": 1.0, "phi_min": 1.0, "tracers": {1}, "time": 0.1}
+        with mock.patch.object(E, "floor_candidates", lambda *a: 0), \
+                mock.patch.object(E, "_valid_event", lambda e: e.get("valid", True)), \
+                mock.patch.object(E, "exposed_flagged_after",
+                                  lambda *a: (True, {"checks": 1, "events_without_a_later_dump": 0})):
+            ok = E.floor_acts([], 1, 1, 1, 0, events=[good])
+            badphys = E.floor_acts([], 1, 1, 1, 0, events=[dict(good, valid=False)])
+            badmark = E.floor_acts([], 1, 1, 1, 0, events=[dict(good, phi_min=0.5)])
+            nolog = E.floor_acts([], 1, 1, 1, 0, events=None)
+        self.assertTrue(ok["floor_physics"]["verdict"] and ok["marking"]["verdict"])
+        for name, r, want in (("physics", badphys, "stop_for_peter"), ("marking", badmark, "fallback"),
+                              ("no log", nolog, "stop_for_peter")):
+            rec = passing_stage_a()
+            rec["judged"]["floor_acts"] = r
+            self.assertEqual(stages.stage_a_gates(rec)["outcome"], want, name)
+        failed = stages.require(ok, [(("floor_acts", "diag", 8, ""), False)])
+        self.assertFalse(failed["floor_physics"]["verdict"])
+        rec = passing_stage_a()
+        rec["judged"]["floor_acts"] = failed
+        self.assertEqual(stages.stage_a_gates(rec)["outcome"], "stop_for_peter")
+
+    def test_a_real_test_4_failure_also_fails_phi_c_and_stops(self):
+        rec = passing_stage_a()
+        rec["judged"]["mixing_leakage"]["conservation"] = {"verdict": False}
+        rec["judged"]["mixing_leakage"]["phi_c"] = stages.freeze_phi_c(
+            [{"time": 0.0, "cycle": 0, "leaf": {"phi": np.zeros(3), "mass": np.ones(3)}},
+             {"time": 3.0, "cycle": 9, "leaf": {"phi": np.zeros(3), "mass": np.ones(3)}}], True, False)
+        g = stages.stage_a_gates(rec)
+        self.assertEqual(g["outcome"], "stop_for_peter")
+        self.assertIn("HS-16", g["failed"])
+        self.assertIn("Q-04", g["failed"])
 
     def test_the_stage_b_gate_refuses_both(self):
         sb = StageBGate()

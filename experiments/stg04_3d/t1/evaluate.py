@@ -185,11 +185,15 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
     the test is unverified."""
     candidates = floor_candidates(dumps, gamma, G, K, max_level)
     if events is None:
-        return _rec(None, "unverified: no floor event log", candidates=candidates)
+        return _rec(None, "unverified: no floor event log", candidates=candidates,
+                    floor_physics=_rec(None, "unverified: no floor event log"),
+                    marking=_rec(None, "unverified: no floor event log"))
     fine = [e for e in events if finest_dx is None or math.isclose(e["dx"], finest_dx, rel_tol=1e-6)]
     if not fine:
         return _rec(False, "the floor never acted on the finest level", events=len(events),
-                    candidates=candidates)
+                    candidates=candidates,
+                    floor_physics=_rec(False, "the floor never acted on the finest level"),
+                    marking=_rec(None, "nothing to mark"))
     valid = all(_valid_event(e) for e in fine)
     phi_ok = all(e["phi_min"] >= 1 - 1e-12 for e in fine)
     exposed = set().union(*(e["tracers"] for e in fine))
@@ -202,8 +206,15 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
            "an exposure has no later dump" if detail["events_without_a_later_dump"] else
            "no dump after an event" if not detail["checks"] else "a reached tracer was not flagged")
     times = sorted({e["time"] for e in fine})[:20]
+    # the floor's own action (it raised the pressure on active finest-level cells with positive
+    # mass and a finite ratio) apart from the patch's marking of it (phi and the tracer flags)
+    physics = _rec(valid, "the floor acted on valid finest-level cells" if valid else
+                   "an event lacks active cells, mass or a finite ratio")
+    mark_ok = phi_ok and bool(exposed) and flag_ok and detail["checks"] > 0
+    marking = _rec(mark_ok if valid else None, why if valid else "the floor's action is invalid")
     return _rec(ok, why, events=len(fine), exposed_tracers=len(exposed), first_time=times[0],
-                event_times=times, **detail, candidates=candidates)
+                event_times=times, **detail, candidates=candidates, floor_physics=physics,
+                marking=marking)
 
 
 def floor_candidates(dumps, gamma, G, K, max_level):

@@ -81,6 +81,8 @@ def enzo_binary(build):
 
 
 MUSIC_BINARY = f"{OPT}/build/music/MUSIC"
+ONEZONE_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "onezone")
+ONEZONE_BINARY = f"{OPT}/build/onezone/grackle_onezone"
 
 
 def build_commands():
@@ -107,6 +109,10 @@ def build_commands():
     cmds += [("music configure", ["cmake", "-S", f"{UPSTREAM}/MUSIC", "-B", f"{OPT}/build/music",
                                   *g.cmake_args(g.MUSIC_CMAKE)], None),
              ("music build", ["cmake", "--build", f"{OPT}/build/music", "-j", JOBS], None)]
+    cmds += [("onezone configure", ["cmake", "-S", ONEZONE_SRC, "-B", f"{OPT}/build/onezone",
+                                    "-DCMAKE_BUILD_TYPE=Release",
+                                    f"-DGrackle_DIR={g.BUILD_CMAKE['Grackle_DIR']}"], None),
+             ("onezone build", ["cmake", "--build", f"{OPT}/build/onezone"], None)]
     return cmds
 
 
@@ -433,6 +439,8 @@ def _main_locked(a, patches):
         missing = [b for b in ENZO_BUILDS if b not in record["binaries"]]
         if not os.path.exists(MUSIC_BINARY):
             missing.append("music")
+        if not os.path.exists(ONEZONE_BINARY):
+            missing.append("onezone")
         if failed or missing:
             record["failed"] = {"command": failed, "missing_binaries": missing}
             with open(f"{OUT}/record-build.json", "w") as f:

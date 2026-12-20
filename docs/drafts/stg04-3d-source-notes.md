@@ -1044,3 +1044,12 @@ exactly true passes; false, None (unverified) and missing fail.
 - *Tests* (`t1/test_phi_c.py`, Gates): all passing runs stage B; each hard stop false,
   unverified, empty, non-boolean or missing stops for Peter; a hard stop wins over a failed
   qualification; each qualification test alone takes the fallback; stage B's gate refuses both.
+- *Revised for Dots' review of 18:28 UTC.* Required witnesses not yet written now have hard-stop
+  slots whose missing verdict blocks stage B: HS-19 the reducer on the real pancake (unless
+  Peter moves it to T2), HS-20 to HS-22 the compiled ghost-zone source, removed-child periodic
+  seam and right-face tracer cases, HS-23 the verifier, chunk adapter and cap on real dumps.
+  Floor test 1 is split (`evaluate.floor_acts` now returns `floor_physics` and `marking`): the
+  floor's own action on valid finest-level cells is HS-18 (false or unverified stops for
+  Peter), and the patch's marking of it is Q-02. `require` now also fails every sub-verdict of
+  a judge whose legs failed. Test 4's precedence is stated: the φ_c rule needs Q-04, so a real
+  Q-04 failure also fails HS-16 and stops for Peter; tested with both verdicts produced together.

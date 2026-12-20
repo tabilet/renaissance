@@ -440,7 +440,9 @@ def require(rec, legs):
     its intended end (Dots 739e160 second review, item 2)."""
     bad = [f"{k[0]} {k[1]} ranks={k[2]}{k[3]}" for k, ok in legs if not ok]
     if bad:
-        return dict(rec, verdict=False, why="a contributing run failed, timed out or stopped "
+        out = {k: (dict(v, verdict=False, why="a contributing run failed") if isinstance(v, dict)
+                   and "verdict" in v else v) for k, v in rec.items()}
+        return dict(out, verdict=False, why="a contributing run failed, timed out or stopped "
                     "before its end: " + ", ".join(bad), legs_failed=bad)
     return rec
 
@@ -740,6 +742,8 @@ def binding():
             if os.path.exists(runmod.enzo_binary(b))}
     if os.path.exists(runmod.MUSIC_BINARY):
         bins["music"] = runmod.sha256(runmod.MUSIC_BINARY)
+    if os.path.exists(runmod.ONEZONE_BINARY):
+        bins["onezone"] = runmod.sha256(runmod.ONEZONE_BINARY)
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                                 cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip() or None
@@ -773,10 +777,22 @@ HARD_STOPS = (
     ("HS-15", "the reducer's tests with the linking cases", ("reducer_tests",)),
     ("HS-16", "phi_c frozen by the approved rule", ("judged", "mixing_leakage", "phi_c")),
     ("HS-17", "Grackle's table-free cooling check", ("judged", "grackle_check")),
+    ("HS-18", "floor test 1's floor physics: the floor acted on valid finest-level cells",
+     ("judged", "floor_acts", "floor_physics")),
+    ("HS-19", "the reducer on the real pancake", ("judged", "reducer_pancake")),
+    ("HS-20", "the compiled ghost-zone source tracer case", ("judged", "tracer_ghost_source")),
+    ("HS-21", "the compiled removed-child periodic seam case", ("judged", "tracer_removed_child_seam")),
+    ("HS-22", "the compiled right-face tracer case", ("judged", "tracer_right_face")),
+    ("HS-23", "the verifier, chunk adapter and cap on real dumps: integrity, time and space",
+     ("judged", "real_dump_checks")),
 )
+# HS-17 and HS-19 to HS-23 have no judge written yet; their verdicts are missing, so they fail
+# and stage B cannot run until each is written (or, for HS-19, Peter moves it to T2).
+# Test 4's precedence: the phi_c rule needs test 4's conservation (Q-04), so a real Q-04 failure
+# also fails HS-16, and T1 then stops for Peter rather than taking the fallback.
 QUALIFICATION = (
     ("Q-01", "the diagnostic build matches the patched build", ("judged", "diag_counts")),
-    ("Q-02", "floor test 1, the floor acts and marks", ("judged", "floor_acts")),
+    ("Q-02", "floor test 1, the patch marks where the floor acted", ("judged", "floor_acts", "marking")),
     ("Q-03", "floor test 2, the no-floor control", ("judged", "no_floor_control")),
     ("Q-04", "floor test 4, phi conserved in mixing", ("judged", "mixing_leakage", "conservation")),
     ("Q-05", "floor test 5, refinement: conserved", ("judged", "refine_derefine", "conservation")),
@@ -831,7 +847,7 @@ def stage_b_gate(a, args, now, record_sha):
     if a.get("completed") is not True:
         return "the stage A record is incomplete"
     if not now.get("commit") or a.get("binding") != now or manifest.get("binding") != now \
-            or sorted(now.get("binaries", {})) != sorted(list(runmod.ENZO_BUILDS) + ["music"]):
+            or sorted(now.get("binaries", {})) != sorted(list(runmod.ENZO_BUILDS) + ["music", "onezone"]):
         return "the stage A record is from another build, patch or commit, or a build is missing"
     given = runmod.input_identity(args)
     if a.get("inputs") != given or manifest.get("inputs") != given:
