@@ -150,6 +150,41 @@ class Floor(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     E.read_floor_events(d, 1)
 
+    def test_event_logs_match_every_judged_sample(self):
+        def write(d, r, text):
+            with open(os.path.join(d, f"t1floor_events.{r:04d}.txt"), "w") as f:
+                f.write(text)
+        samples = [{"cycle": 10, "time": 1.0}, {"cycle": 20, "time": 2.0}, {"cycle": 30, "time": 3.0}]
+        full = "CHECK 1.0 10 0 0\nCHECK 2.0 20 0 0\nCHECK 3.0 30 0 0\n"
+        with tempfile.TemporaryDirectory() as d:
+            write(d, 0, full)
+            write(d, 1, full.replace("CHECK 2.0 20 0 0", "CHECK 2.0 20 0 0\nCHECK 2.0 20 0 0"))
+            ev, until = E.read_floor_events(d, 2, dumps=samples)    # a coincident CHECK merged
+            self.assertEqual(until, 3.0)
+            # one rank stopped at cycle 20 (its last CHECK block gone) while the dumps reach 30
+            write(d, 1, "CHECK 1.0 10 0 0\nCHECK 2.0 20 0 0\n")
+            with self.assertRaises(ValueError):
+                E.read_floor_events(d, 2, dumps=samples)
+            self.assertEqual(E.read_floor_events(d, 2)[1], 2.0)     # unchecked, it would pass
+            write(d, 1, full)
+            with self.assertRaises(ValueError):                       # times must match too
+                E.read_floor_events(d, 2, dumps=[dict(s, time=s["time"] + 0.5) for s in samples])
+            write(d, 1, full + "EVENT 3.5 0.001 1 1 0.1 1 0\n")    # an unclosed tail
+            with self.assertRaises(ValueError):
+                E.read_floor_events(d, 2, dumps=samples)
+            write(d, 1, full.replace("CHECK 2.0 20 0 0", "EVENT 1.5 0.001 1 1 0.1 1 0\n"
+                                     "CHECK 2.0 20 1 0\nCHECK 2.0 20 0 1"))
+            with self.assertRaises(ValueError):                       # a second CHECK counting
+                E.read_floor_events(d, 2, dumps=samples)
+
+    def test_flag_lost_at_the_last_dump_fails(self):
+        d1 = collapse_dump(1.0, 1.0, 0.0, [True, True], time=2.0, cycle=20)
+        d2 = collapse_dump(1.0, 1.0, 0.0, [True, False], time=3.0, cycle=30)   # lost at 30
+        ev = {"time": 1.5, "dx": 1.0, "n_all": 1, "n_active": 1, "mass_active": 0.1,
+              "phi_min": 1.0, "tracers": {1, 2}, "rank": 0}
+        r = E.exposed_flagged_after([ev], [d1, d2], checked_until=3.0)
+        self.assertFalse(r[0])
+
     def test_no_floor_control(self):
         self.assertTrue(E.no_floor_control([collapse_dump(1.0, 1.0, 0.0, [False, False])])["verdict"])
         self.assertFalse(E.no_floor_control([collapse_dump(1.0, 1.0, 0.0, [True, False])])["verdict"])
@@ -186,6 +221,8 @@ class Mixing(unittest.TestCase):
                 euler=euler, flux=left + right, left=left, right=right, counted=counted)}
         one = [mk(1), mk(2, 2e-9, 1e-9, counted=5)]
         self.assertTrue(E.clamp_counters(one, [mk(1), mk(2, 2e-9, 1e-9, counted=5)])["verdict"])
+        r = E.clamp_counters(one, [mk(1), mk(2, 2e-9, 1e-9, counted=5)])
+        self.assertEqual((r["shows"], r["coverage_mask_verified"]), ("rank agreement only", False))
         self.assertFalse(E.clamp_counters(one, [mk(1), mk(2, 3e-9, 1e-9, counted=5)])["verdict"])
         self.assertFalse(E.clamp_counters(one, [mk(1), mk(2, 2e-9, 1e-9, counted=6)])["verdict"])
         # Euler clipping alone, or one reflux site only, is not evidence

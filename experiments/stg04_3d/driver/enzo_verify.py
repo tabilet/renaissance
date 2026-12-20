@@ -431,10 +431,17 @@ def compare_dumps(h5py, a, b):
 
 
 def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_bytes=None,
-                  timeout_s=3600.0):
-    """Enzo loads the dump and takes no step, within `timeout_s` (the smaller of the check's own
-    limit and what is left of the attempt's deadline). Returns (ok, record)."""
-    if timeout_s <= 0:
+                  timeout_s=3600.0, deadline=None, clock=None):
+    """Enzo loads the dump and takes no step, within `timeout_s` and the attempt's deadline;
+    what is left of the deadline is taken again just before Enzo starts, after the hashing and
+    linking (Dots ebd2125 third review, item 4). Returns (ok, record)."""
+    import time as _time
+    clock = clock or _time.time
+
+    def left():
+        d = deadline() if deadline is not None else None
+        return timeout_s if d is None else min(timeout_s, d - clock())
+    if left() <= 0:
         return False, {"problems": ["no time left before the attempt's deadline for the reload"]}
     free_bytes = free_bytes or (lambda p: shutil.disk_usage(p).free)
     prm = ec.read_params(param_path)
@@ -468,7 +475,11 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
             f.write(ec.set_params(text, {"StopCycle": str(cycle), "StopCPUTime": "1e9",
                                          "CycleSkipDataDump": "1", "DataDumpDir": "RC",
                                          "DataDumpName": "rcheck"}))
-        rc = execute(["mpirun", "-np", str(ranks), binary, "-r", p], d, timeout=timeout_s)
+        limit = left()
+        if limit <= 0:
+            raise RuntimeError("no time left before the attempt's deadline after setting up the reload")
+        rec["timeout_s"] = limit
+        rc = execute(["mpirun", "-np", str(ranks), binary, "-r", p], d, timeout=limit)
         rec["exit"] = rc
         if rc != 0:
             problems.append(f"Enzo exited with {rc} loading the dump")
@@ -565,11 +576,9 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
                 v.problems.append(f"{key}: digest line for a dataset not in the dump")
         if v.problems:
             return _done(v, record)
-        limit = restart_timeout_s
-        if deadline is not None and deadline() is not None:
-            limit = min(limit, deadline() - clock())
         ok, v.restart = restart_check(binary, ranks, param_path, scratch_root, execute, h5py,
-                                      free_bytes, limit)
+                                      free_bytes, restart_timeout_s, deadline=deadline,
+                                      clock=clock)
         if not ok:
             v.problems += v.restart.get("problems") or ["restart check failed"]
         v.ok = not v.problems

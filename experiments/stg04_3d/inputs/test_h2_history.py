@@ -72,37 +72,67 @@ class Integrate(unittest.TestCase):
         self.assertGreater(H.x_h2_at(v0, 200.0), H.x_h2_at(lte, 200.0))
         self.assertGreater(H.x_h2_at(none, 30.0), H.x_h2_at(lte, 30.0))
 
+    def _bound(self, background):
+        h = self.h
+        return H.History(h.z, h.x_e, h.T_gas, background=background, source="stand-in, tests")
+
+    def _converged_meta(self, r):
+        r["meta"]["converged"] = {"steps": 1000, "rtol": 1e-3, "change": 0.0, "check_z": []}
+        return r
+
     def test_validation_guards(self):
         r = H.integrate(self.h, steps=1000)
         out = H.validate(r, "galli_palla_2013")                 # the plan's cosmology: refused
         self.assertFalse(out["verdict"])
         self.assertTrue(any("cosmology" in p for p in out["problems"]))
         w = H.Background.from_paper(**H.TARGETS["galli_palla_2013"]["cosmology"])
-        rw = H.integrate(self.h, w, steps=1000)
-        out = H.validate(rw, "galli_palla_2013")
+        unbound = H.validate(self._converged_meta(H.integrate(self.h, w, steps=1000)),
+                             "galli_palla_2013")
+        self.assertTrue(any("stand-in" in p for p in unbound["problems"]))
+        rw = H.integrate(self._bound(w), w, steps=1000)
+        self.assertTrue(any("converged" in p for p in H.validate(rw, "galli_palla_2013")["problems"]))
+        out = H.validate(self._converged_meta(rw), "galli_palla_2013")
         self.assertEqual(out["problems"], [])
         self.assertEqual(out["expected"], 6.3e-7)
         self.assertIn("z200_ok", out)                           # the figure range is checked
         self.assertFalse(out["z200_ok"])                        # this network overshoots it
         self.assertFalse(out["verdict"])
-        v0 = H.validate(H.integrate(self.h, w, steps=1000, variant="v0"), "galli_palla_2013")
+        with self.assertRaises(ValueError):                     # a table for another cosmology
+            H.integrate(self._bound(w), H.Background(), steps=100)
+        v0 = H.validate(H.integrate(self._bound(w), w, steps=1000, variant="v0"), "galli_palla_2013")
         self.assertTrue(any("variant" in p for p in v0["problems"]))
-        short = H.validate(H.integrate(self.h, w, z_end=50.0, steps=500), "galli_palla_2013")
+        short = H.validate(H.integrate(self._bound(w), w, z_end=50.0, steps=500), "galli_palla_2013")
         self.assertTrue(any("covers" in p for p in short["problems"]))
         with self.assertRaises(ValueError):
             H.validate(r, "coppola_2011")             # its cosmology is not transcribed yet
         with self.assertRaises(ValueError):
             H.validate({"z": r["z"], "x_h2": r["x_h2"]}, "galli_palla_2013")   # no record
 
-    def test_release_needs_both_validations(self):
+    def test_release_refuses_bare_verdicts_and_an_unset_target(self):
+        from unittest import mock
         good = {"verdict": True}
         self.assertFalse(H.release(None))
-        self.assertFalse(H.release([dict(good, target="galli_palla_2013")]))
-        self.assertFalse(H.release([dict(good, target="galli_palla_2013"),
-                                    {"target": "coppola_2011", "verdict": False}]))
-        self.assertTrue(H.release([dict(good, target=k) for k in H.TARGETS]))
+        # while Coppola's cosmology is unset nothing is released, whatever is passed
+        self.assertFalse(H.release([dict(good, target=k) for k in H.TARGETS]))
+        coppola = {"h": 0.72, "omega_b": 0.044, "omega_dm": 0.214}      # a test value only
+        targets = dict(H.TARGETS, coppola_2011={"x_h2_z10": 5.76e-7, "cosmology": coppola})
+        with mock.patch.object(H, "TARGETS", targets):
+            self.assertFalse(H.release([dict(good, target=k) for k in targets]))   # bare
+            recs = []
+            for k, cos in (("galli_palla_2013", targets["galli_palla_2013"]["cosmology"]),
+                           ("coppola_2011", coppola)):
+                b = H.Background.from_paper(**cos)
+                v = H.validate(self._converged_meta(H.integrate(self._bound(b), b, steps=500)), k)
+                v.update(verdict=True, z10_ok=True, z200_ok=True)   # as if the values matched
+                recs.append(v)
+            self.assertTrue(H.release(recs))
+            forged = [dict(recs[0], evidence=dict(recs[0]["evidence"], rates_sha256="x")), recs[1]]
+            self.assertFalse(H.release(forged))                    # other rates
+            other = [dict(recs[0], evidence=dict(recs[0]["evidence"], history_bound=False)), recs[1]]
+            self.assertFalse(H.release(other))                      # a stand-in history
         rec = H.recompute(lambda b: self.h)
         self.assertTrue(rec["status"].startswith("exploratory"))
+        self.assertIn("start_check", rec)
 
     def test_no_extrapolation(self):
         with self.assertRaises(ValueError):

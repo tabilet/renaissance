@@ -151,10 +151,23 @@ class Background:
 
 @dataclass(frozen=True)
 class History:
-    """A recombination history: z (decreasing), x_e = n_e / n_H and T_gas (K) at each."""
+    """A recombination history: z (decreasing), x_e = n_e / n_H and T_gas (K) at each, bound to
+    the background (cosmology and composition) it was computed for and to its source (for CAMB,
+    the version and a hash of the table). A history with no background is a stand-in: it can be
+    integrated, but nothing computed on it can validate or be released (Dots ebd2125 third
+    review, item 7)."""
     z: np.ndarray
     x_e: np.ndarray
     T_gas: np.ndarray
+    background: object = None
+    source: str = ""
+
+    def table_sha256(self):
+        import hashlib
+        h = hashlib.sha256()
+        for a in (self.z, self.x_e, self.T_gas):
+            h.update(np.ascontiguousarray(np.asarray(a, "<f8")).tobytes())
+        return h.hexdigest()
 
     def __post_init__(self):
         z = np.asarray(self.z, float)
@@ -196,7 +209,8 @@ def _camb_history(camb, background, z_hi, z_lo, n):
     res = camb.get_background(p)
     z = np.expm1(np.linspace(math.log1p(z_hi), math.log1p(z_lo), n))
     ev = res.get_background_redshift_evolution(z, ["x_e", "T_b"], format="dict")
-    return History(z=z, x_e=np.asarray(ev["x_e"], float), T_gas=np.asarray(ev["T_b"], float))
+    return History(z=z, x_e=np.asarray(ev["x_e"], float), T_gas=np.asarray(ev["T_b"], float),
+                   background=background, source=f"CAMB {version}, default recombination")
 
 
 def _photo(Tr, variant, cmb_photo):
@@ -283,6 +297,8 @@ def integrate(history, background=Background(), z_start=None, z_end=None, steps=
     "x_h2p", "x_h", "hydrogen", "meta"}; "hydrogen" is the sum of hydrogen nuclei per nucleus,
     H0 + H+ + 2 H2 + H- + 2 H2+, checked to be 1, and "meta" what the run was: its background,
     variant, photo-rates, coverage, steps, sweeps and largest residual."""
+    if history.background is not None and history.background != background:
+        raise ValueError(f"the history was computed for {history.background}, not {background}")
     z_start = float(history.z[0] if z_start is None else z_start)
     z_end = float(history.z[-1] if z_end is None else z_end)
     q = np.linspace(math.log1p(z_start), math.log1p(z_end), steps + 1)
@@ -326,8 +342,23 @@ def integrate(history, background=Background(), z_start=None, z_end=None, steps=
     out["meta"] = {"background": asdict(background), "variant": variant, "cmb_photo": cmb_photo,
                    "full": full, "z_start": z_start, "z_end": z_end, "steps": steps,
                    "x_h2_start": float(x_h2_start), "max_sweeps": sweeps, "max_residual": worst,
-                   "history_z": (float(history.z[0]), float(history.z[-1]))}
+                   "history_z": (float(history.z[0]), float(history.z[-1])),
+                   "history_bound": history.background is not None,
+                   "history_source": history.source, "history_sha256": history.table_sha256(),
+                   "network": NETWORK, "rates_sha256": rates_fingerprint(), "converged": None}
     return out
+
+
+NETWORK = "Galli & Palla 1998 Table 1, hydrogen minimal model with H6 and H11"
+
+
+def rates_fingerprint():
+    """A hash of every rate at fixed temperatures: evidence made with other rates is refused."""
+    import hashlib
+    T = np.array([30.0, 100.0, 300.0, 550.0, 1000.0, 3000.0, 9000.0, 20000.0])
+    vals = [k3(T), k4(T), k5(T), k6(T), k7(T), k8(T), k9(T, "LTE"), k9(T, "v0"),
+            np.full_like(T, K10), k11(T), k15(T)]
+    return hashlib.sha256(np.ascontiguousarray(np.stack(vals), "<f8").tobytes()).hexdigest()
 
 
 CHECK_Z = (200.0, 150.0, 100.0, 30.0)
@@ -347,6 +378,8 @@ def converged(history, background=Background(), steps=1000, rtol=1e-3, max_doubl
                 [(cur["x_h2"][-1], prev["x_h2"][-1])]
         change = max(abs(a / b - 1) if b > 0 else (0.0 if a == 0 else math.inf) for a, b in pairs)
         if change < rtol:
+            cur["meta"]["converged"] = {"steps": steps, "rtol": rtol, "change": change,
+                                        "check_z": list(check_z)}
             return cur, steps, change
         prev = cur
     raise RuntimeError(f"no convergence to {rtol} in {steps} steps")
@@ -362,16 +395,19 @@ def x_h2_at(result, z):
 
 def _same_background(meta_bg, cosmology):
     want = asdict(Background.from_paper(**cosmology))
-    return all(abs(meta_bg[k] - want[k]) <= 1e-9 * max(1.0, abs(want[k]))
-               for k in ("H0", "ombh2", "omch2", "T_cmb"))
+    return all(isinstance(meta_bg.get(k), (int, float))
+               and abs(meta_bg[k] - want[k]) <= 1e-9 * max(1.0, abs(want[k]))
+               for k in ("H0", "ombh2", "omch2", "T_cmb", "X"))
 
 
 def validate(result, target):
-    """A run at a source paper's own cosmology against its published values. The run must be
-    the LTE variant with the CMB photo-rates, at that cosmology, covering z = 200 to 10 from a
-    start above both. Galli & Palla 2013: x_H2(z = 10) within 10% of 6.3e-7 and x_H2(z = 200)
-    inside the figure reading's range (inputs/x_h2_source.py). Coppola et al. 2011 refuses until
-    its cosmology is transcribed from the paper."""
+    """A converged run at a source paper's own cosmology against its published values. The run
+    must be the LTE variant with the CMB photo-rates, converged, on a history bound to that
+    cosmology and composition (not a stand-in), covering z = 200 to 10 from a start above both,
+    with this module's network and rates. Galli & Palla 2013: x_H2(z = 10) within 10% of 6.3e-7
+    and x_H2(z = 200) inside the figure reading's range (inputs/x_h2_source.py). Coppola et al.
+    2011 refuses until its cosmology is transcribed from the paper. The record carries the
+    evidence `release` checks."""
     t = TARGETS[target]
     if t["cosmology"] is None:
         raise ValueError(f"{target}: its cosmology is to be read from the paper first")
@@ -384,9 +420,17 @@ def validate(result, target):
                         "for the LTE rate with the CMB photo-rates")
     if not _same_background(m["background"], t["cosmology"]):
         problems.append(f"background {m['background']} is not {target}'s cosmology")
+    if not m.get("history_bound"):
+        problems.append("the history is a stand-in, bound to no cosmology")
+    if not m.get("converged"):
+        problems.append("the run is not a converged one")
     if not (m["z_start"] > 200.0 and m["z_end"] <= 10.0 * (1 + 1e-9)):
         problems.append(f"covers z = {m['z_start']} to {m['z_end']}, not above 200 down to 10")
-    out = {"target": target, "problems": problems}
+    out = {"target": target, "problems": problems,
+           "evidence": {k: m.get(k) for k in ("background", "variant", "cmb_photo", "z_start",
+                                              "z_end", "history_bound", "history_source",
+                                              "history_sha256", "network", "rates_sha256",
+                                              "converged")}}
     if not problems:
         got = x_h2_at(result, 10.0)
         rel = got / t["x_h2_z10"] - 1
@@ -401,10 +445,42 @@ def validate(result, target):
     return out
 
 
+def _evidence_ok(v):
+    """A validation record as `validate` makes it, for its target's configured cosmology,
+    with this network and these rates; a bare verdict is not evidence."""
+    t = TARGETS.get(v.get("target"))
+    ev = v.get("evidence")
+    if t is None or t["cosmology"] is None or not isinstance(ev, dict):
+        return False
+    return (v.get("verdict") is True and v.get("problems") == [] and v.get("z10_ok") is True
+            and (v["target"] != "galli_palla_2013" or v.get("z200_ok") is True)
+            and ev.get("variant") == "LTE" and ev.get("cmb_photo") is True
+            and ev.get("history_bound") is True and bool(ev.get("history_sha256"))
+            and bool(ev.get("converged")) and ev.get("network") == NETWORK
+            and ev.get("rates_sha256") == rates_fingerprint()
+            and _same_background(ev.get("background") or {}, t["cosmology"]))
+
+
 def release(validations):
-    """True only when both validations ran and passed."""
-    got = {v.get("target"): bool(v.get("verdict")) for v in validations or ()}
-    return set(got) >= set(TARGETS) and all(got[k] for k in TARGETS)
+    """True only when every target is configured and its validation record, made by `validate`
+    with its full evidence, passed."""
+    if any(t["cosmology"] is None for t in TARGETS.values()):
+        return False
+    got = {}
+    for v in validations or ():
+        if v.get("target") in TARGETS:
+            got[v["target"]] = got.get(v["target"], True) and _evidence_ok(v)
+    return set(got) == set(TARGETS) and all(got.values())
+
+
+def start_check(history, background, z_late=1200.0, z=200.0, rtol=1e-3, steps=4000):
+    """The start does not reach x_H2(z = 200): runs from the history's top and from z_late
+    agree to rtol. To be repeated on each intended history before physical use."""
+    a = integrate(history, background, steps=steps)
+    b = integrate(history, background, z_start=z_late, steps=steps)
+    rel = abs(x_h2_at(a, z) / x_h2_at(b, z) - 1)
+    return {"z_start": (float(history.z[0]), z_late), "rel": rel, "ok": rel <= rtol,
+            "history_sha256": history.table_sha256()}
 
 
 def recompute(history_for, background=Background(), validations=None):
@@ -415,10 +491,12 @@ def recompute(history_for, background=Background(), validations=None):
     h = history_for(background)
     lte, n_lte, c_lte = converged(h, background, variant="LTE")
     v0, n_v0, c_v0 = converged(h, background, variant="v0")
-    ok = release(validations)
+    start = start_check(h, background)
+    ok = release(validations) and start["ok"] and h.background is not None
     return {"x_h2_z200": x_h2_at(lte, 200.0), "x_h2_z200_v0": x_h2_at(v0, 200.0),
             "steps": {"LTE": n_lte, "v0": n_v0}, "last_change": {"LTE": c_lte, "v0": c_v0},
             "unit": "n_H2 / n_H",
             "status": "validated" if ok else "exploratory: not a value for --x-h2",
-            "validations": list(validations or ()),
-            "network": "Galli & Palla 1998 Table 1, hydrogen minimal model with H6 and H11"}
+            "validations": list(validations or ()), "start_check": start,
+            "history_source": h.source, "history_sha256": h.table_sha256(),
+            "network": NETWORK, "rates_sha256": rates_fingerprint()}

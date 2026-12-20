@@ -90,6 +90,7 @@ class Segment1Runner:
 
     def write(self, save=None):
         """Run segment 1 to its transition dump; the driver calls it as save 0's writer."""
+        self._reconcile()             # also when a crash left a journaled final result uncharged
         while self.final is None:
             self._reconcile()
             t0 = self.clock()                             # the attempt starts at preflight
@@ -145,7 +146,6 @@ class Segment1Runner:
             self.pending.remove(n)
             (self.held if n in verified else self.evidence).append(n)
             self._save()
-        wall = self.clock() - launch
         chosen = None
         if verified:
             newest = eo.resume_from(out.dumps, set(verified))
@@ -163,12 +163,15 @@ class Segment1Runner:
             raise chain.Failure(f"segment-1 dumps failed verification twice: {failed}")
         if not verified:
             raise chain.Failure("segment-1 chunk left no dump")
-        if not eo.checkpoint_in_time(wall, interval):
-            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
-                       f"{interval / 3600:.2f} h interval")
         if chosen is None:
             raise chain.Failure("a dump coincident with the newest checkpoint did not verify; "
                                 "the earlier resume point is kept")
+        wall = self.clock() - launch                      # after verification and comparison
+        if not eo.checkpoint_in_time(wall, interval):
+            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
+                       f"{interval / 3600:.2f} h interval")
+        if self.deadline is not None and self.clock() > self.deadline:
+            self.pause("the attempt's deadline passed while its dumps were verified and compared")
         if self.one_chunk:
             self.final = self.resume                      # timing only: kept, nothing released
             self._save()

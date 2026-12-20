@@ -60,16 +60,20 @@ def floor_pressure(rho, dx, gamma, G, K, a=1.0):
     return C * (gamma - 1) * np.asarray(rho) ** 2
 
 
-def read_floor_events(run_dir, ranks):
+def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
     """The diagnostic build's floor event log over all ranks: a list of events, each {"time",
     "dx", "n_all", "n_active", "mass_active", "phi_min", "tracers": set of IDs, "rank"}, in time
     order, and the last CHECK time common to every rank. Every rank 0 .. ranks-1 must have a
     file with at least one CHECK line (written at each dump, events or none); the EVENT and
     TRACER lines between two CHECKs must number what the later CHECK says; each EVENT must be
     followed by exactly the TRACER lines it declares, at its own time; a malformed, missing or
-    truncated log raises (Dots 739e160 second review, item 2)."""
+    truncated log raises (Dots 739e160 second review, item 2). Events after a rank's last CHECK
+    (an unclosed tail) raise. With `dumps`, the judged samples, every rank's CHECK sequence,
+    empty ranks included, must match those samples' cycles and times one for one through the
+    last (a second CHECK on one cycle, from a coincident dump, must count nothing and is merged),
+    and the time returned is the last sample's (Dots ebd2125 third review, item 3)."""
     import os
-    events, last_checks = [], []
+    events, last_checks, sequences = [], [], []
     for r in range(ranks):
         path = os.path.join(run_dir, f"t1floor_events.{r:04d}.txt")
         if not os.path.exists(path):
@@ -98,7 +102,12 @@ def read_floor_events(run_dir, ranks):
                 if (int(parts[3]), int(parts[4])) != (n_ev, n_tr):
                     raise ValueError(f"{path}: CHECK at {parts[1]} counts {parts[3]} events and "
                                      f"{parts[4]} tracers, the log holds {n_ev} and {n_tr}")
-                checks.append(float(parts[1]))
+                c, tm = int(parts[2]), float(parts[1])
+                if checks and checks[-1][0] == c:
+                    if (n_ev, n_tr) != (0, 0):
+                        raise ValueError(f"{path}: a second CHECK at cycle {c} counts lines")
+                else:
+                    checks.append((c, tm))
                 n_ev = n_tr = 0
             else:
                 raise ValueError(f"{path}: malformed event line {' '.join(parts)!r}")
@@ -106,7 +115,21 @@ def read_floor_events(run_dir, ranks):
             raise ValueError(f"{path}: the last EVENT's tracer list is truncated")
         if not checks:
             raise ValueError(f"{path}: no CHECK line")
-        last_checks.append(checks[-1])
+        if n_ev or n_tr:
+            raise ValueError(f"{path}: {n_ev} events after the last CHECK (an unclosed tail)")
+        last_checks.append(checks[-1][1])
+        sequences.append((r, checks))
+    if dumps is not None:
+        want = [(int(d["cycle"]), float(d["time"])) for d in dumps]
+        if not want:
+            raise ValueError("no judged samples to match the event logs against")
+        for r, checks in sequences:
+            if [c for c, _ in checks] != [c for c, _ in want] or any(
+                    abs(a - b) > time_rtol * max(1.0, abs(b))
+                    for (_, a), (_, b) in zip(checks, want)):
+                raise ValueError(f"rank {r}'s CHECKs at cycles {[c for c, _ in checks]} do not "
+                                 f"match the samples at {[c for c, _ in want]}")
+        return sorted(events, key=lambda e: e["time"]), want[-1][1]
     return sorted(events, key=lambda e: e["time"]), min(last_checks)
 
 
@@ -550,7 +573,9 @@ def clamp_counters(dumps_1, dumps_2, ok_1=True, ok_2=True, rtol=1e-12, end=None)
     and the number counted on active uncovered cells identical to round-off, the Euler clamps
     too. The independent expectation is that the counted clamps do not depend on how the root
     grid is tiled across ranks. A site that never clamps leaves the case unverified, whatever
-    the agreement; Euler clipping alone is not evidence."""
+    the agreement; Euler clipping alone is not evidence. What a pass shows is rank agreement
+    only (Dots ebd2125 third review, item 6): the same wrong coverage mask on both layouts
+    would also agree, so the coverage mask itself is not verified here."""
     pairs, why = matched_samples(dumps_1, dumps_2, ok_1, ok_2, end=end)
     if pairs is None:
         return _rec(False, why)
@@ -568,8 +593,10 @@ def clamp_counters(dumps_1, dumps_2, ok_1=True, ok_2=True, rtol=1e-12, end=None)
         return _rec(None, "unverified: a reflux site never clamped", sites=sites, worst=worst)
     cons = {"1": conservation(dumps_1), "2": conservation(dumps_2)}
     ok = worst <= rtol
-    return _rec(ok, "both reflux sites clamped, identically on 1 and 2 ranks" if ok else
+    return _rec(ok, "both reflux sites clamped, identically on 1 and 2 ranks (rank agreement "
+                "only; the coverage mask is not checked independently)" if ok else
                 "the counters differ by rank", worst=worst, sites=sites,
+                shows="rank agreement only", coverage_mask_verified=False,
                 counted=last1["T1ClipFluxCounted"],
                 excluded={"1": last1["T1ClipFluxExcluded"], "2": last2["T1ClipFluxExcluded"]},
                 euler=last1["T1ClipEuler"], conservation=cons)

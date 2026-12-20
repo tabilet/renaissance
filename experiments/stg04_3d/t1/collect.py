@@ -93,6 +93,10 @@ def tracer_cells(grid_list, pos):
 
 
 def particles(ds):
+    """Tracers by ID; empty where the dump holds no particles (the streaming problem has none)."""
+    if ("all", "particle_type") not in ds.field_list:
+        e = np.zeros(0)
+        return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3))}
     ad = ds.all_data()
     t = np.asarray(ad[("all", "particle_type")].d, int)
     ids = np.asarray(ad[("all", "particle_index")].d, np.int64)
@@ -121,14 +125,41 @@ def read_t1diag(param_path):
     return out
 
 
-def dump_paths(run_dir, name="DD"):
-    """The parameter files of a run's dumps, in cycle order (DataDumpDir DD, DataDumpName DD)."""
+def output_log(run_dir):
+    """Every dump Enzo logged as written, in the order written: (path, cycle, time). Enzo appends
+    "DATASET WRITTEN <name> <cycle> <time> ..." to OutputLog for each data, CPU-time and redshift
+    output (Group_WriteAllData.C:995-1000), so redshift outputs (RD, file RD) are found as well as
+    data dumps (DD); a run's final data dump is written only if its last cycle wrote nothing
+    (EvolveHierarchy.C:762-773). A logged dump whose parameter file is missing raises."""
+    log = os.path.join(run_dir, "OutputLog")
+    if not os.path.exists(log):
+        return []
     out = []
-    for d in sorted(os.listdir(run_dir)):
-        p = os.path.join(run_dir, d, d)
-        if d.startswith(name) and os.path.isfile(p):
-            out.append(p)
+    with open(log) as f:
+        for line in f:
+            w = line.split()
+            if len(w) < 5 or w[:2] != ["DATASET", "WRITTEN"]:
+                continue
+            p = os.path.normpath(os.path.join(run_dir, w[2]))
+            if not os.path.isfile(p):
+                raise ValueError(f"OutputLog names {w[2]}, which is not in {run_dir}")
+            out.append((p, int(w[3]), float(w[4])))
     return out
+
+
+def dump_paths(run_dir, redshift_prefix="RD"):
+    """The parameter files of a run's samples, one per cycle, in the order written: from
+    OutputLog. Where a data dump and a redshift output share a cycle (the same state), the
+    redshift output is kept."""
+    by_cycle = {}
+    order = []
+    for p, cycle, _ in output_log(run_dir):
+        if cycle not in by_cycle:
+            order.append(cycle)
+            by_cycle[cycle] = p
+        elif os.path.basename(p).startswith(redshift_prefix):
+            by_cycle[cycle] = p
+    return [by_cycle[c] for c in order]
 
 
 def read_dump(param_path, names=FIELDS, diag=False):

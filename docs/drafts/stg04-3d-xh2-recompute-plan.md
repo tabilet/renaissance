@@ -52,13 +52,20 @@ or run, and the minimal-run plan does not change, until Peter approves it.
    - *Recorded:* x_H₂, T and the H₂ cooling time at z = 150, 100, 60 and 30 and at each
      compression stage; convergence at z = 200, through the fast rise and on the plateau; and,
      reported separately for each cut, whether a parcel crosses x_H₂ ≥ 10⁻⁴ or T ≤ 400 K.
-   - *Decision rule, frozen before any output is opened (proposed, for Dots and Peter):* the
-     effect of the rates (or of the seed) is material if, on any history, the larger to smaller
-     ratio of x_H₂ or of the H₂ cooling time exceeds 1.5 at any of z = 150, 100, 60 or 30 or at
-     any predeclared compression stage, or if the cooled status or either cut's crossing
-     changes. A material or unresolved result goes to Peter, through Dots, before any M22
-     cooling outcome is relied on; a mean-density agreement alone is not taken to show that
-     seeds or rates are irrelevant to every patch.
+   - *Decision rule (Dots accepted it as a screening rule in its third review, 2026-12-20; it
+     still needs Peter's approval):* rates are compared at fixed seed, and seeds at fixed rates.
+     The effect is material if, on any history, the larger to smaller ratio of x_H₂ or of the H₂
+     cooling time is strictly above 1.5 at any of z = 150, 100, 60 or 30 or at any named
+     compression stage (a ratio of exactly 1.5 is not), or if the cooled status changes, or
+     whether either cut is crossed within the time window changes. A ratio that is undefined
+     (a zero or non-finite value) or a run that does not converge is unresolved. Material or
+     unresolved results go to Peter, through Dots, before any M22 cooling outcome is relied on;
+     a mean-density agreement alone is not taken to show that seeds or rates are irrelevant to
+     every patch.
+   - *Frozen before any output is opened:* the M12 one-zone trajectories used as compressed
+     histories, the compression stages sampled on them, and the time window for the cut
+     crossings, each named in the step 0 run sheet. None is named yet; that run sheet is written
+     only with T1's approval.
    Equilibrium-level and ground-state H₂⁺ rates are a sensitivity comparison, not a proven
    bound on a level-resolved solution. Dots' reviews authorize no radiation setting,
    recomputation or T1 work; all of it waits for Peter.
@@ -89,8 +96,12 @@ or run, and the minimal-run plan does not change, until Peter approves it.
    - WMAP5: x_H₂(z = 10) within 10% of Coppola et al.'s 5.76 × 10⁻⁷.
    - Tests here on fixed tables: rates against hand values at three temperatures, the steady
      state against full integration, conservation of hydrogen nuclei to 10⁻¹².
-   Both checks are required; a run is refused for validation unless it is the LTE variant with
-   the CMB rates, at that paper's cosmology, covering z = 200 to 10. Until both pass, every
+   Both checks are required; a run is refused for validation unless it is a converged run of
+   the LTE variant with the CMB rates, on a CAMB table bound to that paper's cosmology and
+   composition (never a stand-in), covering z = 200 to 10, with this network and these rates
+   (a fingerprint of every rate is in the record). A release takes only those records, never a
+   bare verdict, and only once both papers' cosmologies are transcribed. The start check
+   (z = 1500 against 1200) is repeated on each intended table before any physical use. Until both pass, every
    recomputed value is labelled exploratory and is not a value for `--x-h2` (Coppola et al.'s
    check refuses to run until its cosmology is transcribed from the paper).
    *If validation fails,* the figure value stays and the failure is reported, with no tuning of
@@ -110,10 +121,12 @@ and gives orders of magnitude only:
 - With the LTE rate, the network gives x_H₂ ≈ 2 × 10⁻⁷ at z = 200 on the stand-in, about 500 times
   the figure's 4 × 10⁻¹⁰, and about 2 × 10⁻⁶ at z = 10, three times the 2013 value. A hand
   estimate agrees: at T_r ≈ 550 K the LTE H₂⁺ photodissociation rate is about 4 × 10⁻¹⁹ s⁻¹, far
-  below H₂⁺ + H, so H₂⁺ turns into H₂ freely. The 2013 histories suppress this with H₂⁺ out of
-  equilibrium (Hirata & Padmanabhan 2006; Coppola et al. 2011). So the step 4 validation at
-  z = 200 will probably fail with this network, and an honest recomputation needs a
-  level-resolved H₂⁺ treatment, which is more than "a published network on CAMB's x_e".
+  below H₂⁺ + H, so H₂⁺ turns into H₂ freely. One possible explanation of the gap is H₂⁺ out of
+  equilibrium in the 2013 histories (Hirata & Padmanabhan 2006; Coppola et al. 2011); this
+  comparison, on a stand-in history, does not isolate the cause. The step 4 validation at
+  z = 200 may well fail with this network, and if it does, a recomputation that can be used
+  probably needs a level-resolved H₂⁺ treatment, which is more than "a published network on
+  CAMB's x_e".
 - With no CMB photo-rates (Grackle's case), started at z = 200 from 4 × 10⁻¹⁰, x_H₂ at z = 30 comes
   out about 1.4 × 10⁻⁵, against 1.6 × 10⁻⁶ with them: roughly ten times more. These are this
   network's rates, not Grackle's, so step 0 with Grackle itself is still the measurement.

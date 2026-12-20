@@ -116,7 +116,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                                       compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b),
                                       **extra)
     verify = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)),
-                                       binary, ranks, os.path.join(out, "evidence"), execute,
+                                       binary, ranks, os.path.join(out, "evidence"),
+                                       adapter.reload_execute(execute),
                                        mode=write_check, readback_approval=readback_approval,
                                        schema_kw=schema_kw, free_bytes=free_bytes,
                                        deadline=deadline, clock=clock,

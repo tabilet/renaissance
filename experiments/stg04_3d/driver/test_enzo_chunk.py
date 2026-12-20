@@ -399,5 +399,112 @@ class JournalAndRunner(unittest.TestCase):
             self.assertLess(led.used_s - used, 600.0)         # only the new attempt was added
 
 
+class LaunchAndOwnership(unittest.TestCase):
+    """Dots ebd2125 third review, item 4: the launch waits for the pid to be recorded; reloads
+    run under the attempt's identity; an incomplete process listing stops; a journaled final
+    result is reconciled before it is returned."""
+
+    def test_enzo_starts_only_after_the_pid_is_recorded(self):
+        import time as _t
+        with tempfile.TemporaryDirectory() as d:
+            ran = os.path.join(d, "ran")
+
+            def record(pid):
+                _t.sleep(0.3)
+                self.assertFalse(os.path.exists(ran))          # nothing ran before this returned
+            self.assertEqual(ec.execute_enzo(["sh", "-c", f"touch {ran}"], d, timeout=10,
+                                             on_start=record), 0)
+            self.assertTrue(os.path.exists(ran))
+
+    def test_failure_to_record_the_pid_runs_nothing(self):
+        import time as _t
+        with tempfile.TemporaryDirectory() as d:
+            ran = os.path.join(d, "ran")
+            pids = []
+
+            def fail(pid):
+                pids.append(pid)
+                raise OSError("disk full")
+            with self.assertRaises(OSError):
+                ec.execute_enzo(["sh", "-c", f"touch {ran}"], d, timeout=10, on_start=fail)
+            _t.sleep(0.3)
+            self.assertFalse(os.path.exists(ran))
+            with self.assertRaises(ProcessLookupError):
+                os.killpg(pids[0], 0)
+
+    def test_reload_runs_under_the_attempt_identity(self):
+        import threading
+        import time as _t
+        with tempfile.TemporaryDirectory() as root:
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([]), clock=_t.time)
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            a._inflight(attempt=att, state="exited", started=_t.time(), deadline=_t.time() + 60,
+                        pid=None)
+            scratch = os.path.join(root, "evidence", "restart-check-0001")
+            os.makedirs(scratch)
+            run = a.reload_execute(ec.execute_enzo)
+            th = threading.Thread(target=run, args=(["sleep", "2"], scratch), kwargs={"timeout": 10})
+            th.start()
+            _t.sleep(0.5)
+            try:
+                with open(os.path.join(root, ec.INFLIGHT)) as f:
+                    rec = json.load(f)
+                self.assertEqual(len(rec["reload_pids"]), 1)
+                found = ec._marked(os.path.realpath(att))
+                if found is not None:
+                    self.assertIn(rec["reload_pids"][0], found)    # the reload carries it
+                with self.assertRaises(chain.StopRun):                 # a crash now: no relaunch
+                    a.reconcile()
+            finally:
+                th.join()
+            with self.assertRaises(RuntimeError):                      # no open attempt: refused
+                a.close_attempt()
+                a.reload_execute(ec.execute_enzo)(["true"], scratch)
+
+    def test_incomplete_listing_stops_even_with_a_pid(self):
+        with tempfile.TemporaryDirectory() as root:
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([]), clock=lambda: 50.0,
+                                alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                marked=lambda m: None)
+            a._inflight(attempt=att, state="running", started=10.0, deadline=40.0, pid=1234)
+            with self.assertRaises(chain.StopRun):
+                a.reconcile()
+
+    def test_journaled_final_is_reconciled_before_it_is_returned(self):
+        from experiments.stg04_3d.driver import run as R
+        with tempfile.TemporaryDirectory() as root:
+            led = R.Ledger(os.path.join(root, "ledger.json"), 36.0)
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([]), clock=lambda: 9000.0,
+                                alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                marked=lambda m: [], file_time=lambda d, s: s)
+            a._inflight(attempt=att, state="exited", started=5000.0, deadline=90000.0, pid=99)
+            ec.journal_writer(root)({"resume": "x", "lineage": ["x"], "held": ["x"],
+                                     "evidence": [], "pending": [], "rescan": False,
+                                     "final": "x", "interrupted": []})
+            calls = []
+            run = Segment1Runner(invoke=lambda *a_: calls.append(a_), verify=lambda n: True,
+                                 delete=lambda n: True, gate=lambda: None, pause=None,
+                                 clock=lambda: 9000.0, charge=led.charge,
+                                 remaining_s=led.remaining_s, scan=a.scan,
+                                 journal=ec.journal_writer(root), reconcile=a.reconcile,
+                                 close_attempt=a.close_attempt, current_attempt=a.current_attempt,
+                                 keyed_charge=True)
+            ec.load_state(root, run)
+            self.assertEqual(run.write(), "x")
+            self.assertEqual(calls, [])                               # no relaunch
+            self.assertEqual(led.used_s, 4000.0)                      # charged once
+            self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
+            self.assertEqual(run.write(), "x")
+            self.assertEqual(led.used_s, 4000.0)
+
+
 if __name__ == "__main__":
     unittest.main()

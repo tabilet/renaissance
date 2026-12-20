@@ -54,6 +54,7 @@ driver's own process restarts.
 
 Written here, run only on yixin after Peter approves the sheet that uses it."""
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -201,16 +202,21 @@ def _marked(marker, proc="/proc"):
             continue
         try:
             st = os.stat(os.path.join(proc, name))
+        except (FileNotFoundError, ProcessLookupError):
+            continue                                   # exited while listing
+        except OSError:
+            return None
+        try:
             with open(os.path.join(proc, name, "environ"), "rb") as f:
                 env = f.read().split(b"\0")
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
             continue                                   # exited while listing
         except PermissionError:
             if st.st_uid == me:
-                return None
+                return None                            # one of ours we cannot read: uncertain
             continue                                   # another user's process: not Enzo's
         except OSError:
-            continue
+            return None                                # any other error: uncertain
         if want in env:
             found.append(int(name))
     return found
@@ -262,6 +268,29 @@ class Segment1Enzo:
         _atomic_json(p, rec)
         return rec
 
+    def reload_execute(self, execute):
+        """The verifier's executor for this adapter: every reload runs under the open attempt's
+        identity (its marker in the environment, its pids in the in-flight record), so a reload
+        that outlives a crash is found by `reconcile` like the chunk itself."""
+        takes_marker = "marker" in inspect.signature(execute).parameters
+
+        def run(argv, cwd, timeout=None, on_start=None):
+            attempt = self.current_attempt()
+            if attempt is None:
+                raise RuntimeError("a reload outside an open attempt")
+
+            def started(pid):
+                rec = self._inflight()
+                self._inflight(reload_pids=list(rec.get("reload_pids", [])) + [pid],
+                               state="reloading")
+                if on_start is not None:
+                    on_start(pid)
+            kw = {"marker": os.path.realpath(attempt)} if takes_marker else {}
+            rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
+            self._inflight(state="reloaded")
+            return rc
+        return run
+
     def current_attempt(self):
         """The open attempt's id (its directory), the key its charge is made under; None when
         no attempt is open (the chunk was refused before Enzo was set up)."""
@@ -296,13 +325,14 @@ class Segment1Enzo:
             rec = json.load(f)
         if rec.get("state") != "interrupted":
             pid = rec.get("pid")
+            pids = [p for p in [pid] + list(rec.get("reload_pids", [])) if p]
             owners = self.marked(os.path.realpath(rec["attempt"]))
-            if self.alive(pid, self.binary) or self.group_alive(pid) or owners:
-                raise chain.StopRun(f"Enzo from {rec['attempt']} (pid {pid}, marked {owners}) "
+            if owners is None:
+                raise chain.StopRun(f"the processes cannot all be listed, so whether Enzo from "
+                                    f"{rec['attempt']} still runs is unknown")
+            if owners or any(self.alive(p, self.binary) or self.group_alive(p) for p in pids):
+                raise chain.StopRun(f"Enzo from {rec['attempt']} (pids {pids}, marked {owners}) "
                                     "is still running")
-            if pid is None and owners is None:
-                raise chain.StopRun(f"{rec['attempt']} was starting with no pid recorded and the "
-                                    "processes cannot all be listed: whether Enzo runs is unknown")
             now = self.clock()
             started = float(rec["started"])
             last = max(started, self.file_time(rec["attempt"], started))
@@ -432,16 +462,47 @@ class Segment1Enzo:
         return out
 
 
-def execute_enzo(argv, cwd, timeout=None, on_start=None):
+LAUNCH = 'read go <&"$0" && [ "$go" = go ] || exit 125; shift; exec "$@"' 
+
+
+def _kill_group(p, waits=(60, None)):
+    for sig, wait in zip((signal.SIGTERM, signal.SIGKILL), waits):
+        try:
+            os.killpg(p.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            p.wait(timeout=wait)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
     """Runs Enzo in its own process group, appending to enzo.log; past `timeout` seconds the
     group is terminated (killed 60 s later if needed) and TIMEOUT_RC is returned. Every process
-    it starts carries the attempt's marker (the real path of `cwd`) in its environment."""
-    env = dict(os.environ, **{ATTEMPT_ENV: os.path.realpath(cwd)})
+    it starts carries the attempt's marker (`marker`, else the real path of `cwd`) in its
+    environment. Launch handshake (Dots ebd2125 third review, item 4): the child waits on a pipe
+    and execs Enzo only after `on_start` has recorded its pid; if recording fails, or this
+    process dies first, the pipe closes and the child exits without running Enzo."""
+    env = dict(os.environ, **{ATTEMPT_ENV: marker or os.path.realpath(cwd)})
+    r, w = os.pipe()
     with open(os.path.join(cwd, "enzo.log"), "a") as log:
-        p = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False,
-                             start_new_session=True, env=env)
-        if on_start is not None:
-            on_start(p.pid)
+        try:
+            p = subprocess.Popen(["sh", "-c", LAUNCH, str(r), "stg04-launch"] + list(argv),
+                                 cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False,
+                                 start_new_session=True, env=env, pass_fds=(r,))
+        finally:
+            os.close(r)
+        try:
+            if on_start is not None:
+                on_start(p.pid)
+            os.write(w, b"go\n")
+        except BaseException:
+            os.close(w)
+            _kill_group(p, waits=(5, None))
+            raise
+        os.close(w)
         try:
             return p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:

@@ -434,5 +434,29 @@ class CoincidentBeforeResume(unittest.TestCase):
             self.assertFalse(set(r.held) & {"DD1", "RD1"})
 
 
+class DeadlineAfterComparison(unittest.TestCase):
+    def test_deadline_checked_after_the_comparison(self):
+        t = [0.0]
+        outs = [s1.ChunkOutput(dumps=[(40, "cpu", "DD1"), (40, "redshift", "RD1")],
+                               reached_end=False, endpoint=None)]
+
+        def select(names):
+            t[0] += 200.0                                         # a slow comparison
+            return "RD1"
+
+        def pause(why):
+            raise chain.StopRun(why)
+        r = s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=lambda n: True,
+                              delete=lambda n: True, gate=lambda: None, pause=pause,
+                              clock=lambda: t[0], charge=lambda s: None,
+                              remaining_s=lambda: 100.0, scan=lambda: set(),
+                              one_chunk=True, select_endpoint=select)
+        with self.assertRaises(chain.StopRun) as e:
+            r.write()
+        msg = str(e.exception)
+        self.assertTrue("deadline" in msg or "after launch" in msg, msg)   # timed after it
+        self.assertIsNone(r.final)
+
+
 if __name__ == "__main__":
     unittest.main()

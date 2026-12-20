@@ -341,6 +341,21 @@ class Verify(unittest.TestCase):
                 f.write(text.replace("NextGridThisLevel = 0", "NextGridThisLevel = 2", 1))
             self.assertTrue(any("tree" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
 
+    def test_reload_time_taken_again_after_setup(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            t = [900.0]
+
+            def free(path):
+                t[0] += 50.0                                       # setup takes time
+                return 1 << 40
+            ex = FakeRestart()
+            ok, rec = ev.restart_check("/enzo", 8, p, os.path.join(d, "s"), ex, FAKE_H5PY,
+                                       free_bytes=free, deadline=lambda: 1000.0,
+                                       clock=lambda: t[0])
+            self.assertTrue(ok, rec)
+            self.assertEqual(ex.calls[0][2], 50.0)                 # 1000 - 950, not 100
+
     def test_reload_bounded_by_deadline(self):
         with tempfile.TemporaryDirectory() as d:
             p = enzo_like_dump(d, 3, 40, 61.0)

@@ -631,3 +631,44 @@ reading and by `git apply --check`, and is first compiled in T1.
    history, all three seeds with the rates off and on, prescribed and responding T, cuts reported
    separately, and the frozen 1.5 rule at z = 150, 100, 60, 30 and the compression stages;
    a material or unresolved result goes to Peter before M22 cooling outcomes are relied on.
+
+## 19. Revision after Dots' third review 9e5b697 (T1 prerequisites and the H₂ code, revise)
+
+1. **Samples from OutputLog** (`t1/collect.py`, `t1/problems.py`, `t1/stages.py`). Samples are
+   now the dumps Enzo logged as written (Group_WriteAllData.C:995-1000), data dumps and
+   redshift outputs alike (RD####/RD####, set explicitly), one per cycle with the redshift output
+   kept where both share a cycle; a logged dump that is missing raises and is recorded. The
+   cosmological problems get explicit first and last samples: CycleSkipDataDump = 1000000
+   writes DD0000 at cycle 0 (InitializeNew.C:894-896) and a final DD at the stop unless that
+   cycle wrote an RD (EvolveHierarchy.C:762-773). The restart test resumes from the half's last
+   logged sample and records a failure when there is none; the particle-free streaming case
+   reads no particles; IC check (c) requires cycle 0 at the initial redshift.
+2. **Schema freeze** (`t1/stages.py`). The patched build's mandatory field Floor_Colour and
+   attribute minimum go into the freeze; the clean dump is checked against the schema as
+   serialized; the reload's timeout counts as a failure; the bit-flip runs on an independent copy
+   given owner write (copytree keeps the reload's 0444), tested as an unprivileged user, with
+   the source's hashes unchanged; schemas are published only when the source leg and the check
+   passed. Only the patched build gets one; the unpatched read-back fallback stays blocked.
+3. **Event logs against the samples** (`t1/evaluate.read_floor_events`). Every rank's CHECK
+   sequence, empty ranks included, must match the judged samples' cycles and times through the
+   last (a coincident second CHECK on one cycle counts nothing and is merged); events after a
+   rank's last CHECK raise. Stage B uses it too.
+4. **One attempt identity** (`driver/enzo_chunk.py`, `driver/segment1.py`,
+   `driver/enzo_verify.py`, `driver/run.py`). Reloads run under the attempt's marker with their
+   pids in the in-flight record; any listing error, or an incomplete listing with or without a
+   pid, stops. Launch handshake: the child waits on a pipe and execs Enzo only after its pid is
+   recorded; if recording fails it exits without running. A journaled final result is
+   reconciled before it is returned. The reload's time is taken again just before Enzo starts;
+   the checkpoint's time and the deadline are checked after the coincident-dump comparison.
+5. **Clamp counters** (`t1/evaluate.clamp_counters`): a pass is reported as rank agreement
+   only; the coverage mask is not verified independently.
+6. **H₂** (`inputs/h2_history.py`). Histories carry their background (cosmology and
+   composition) and source; a table for another background is refused; validation needs a
+   converged run on a bound table; records carry evidence (background, table hash, network,
+   rate fingerprint, convergence); release refuses bare verdicts and anything while a target's
+   cosmology is unset; `start_check` repeats the start comparison on each intended table. The
+   seed stays 4 × 10⁻¹⁰ per H, provisional.
+7. **Step 0 rule** (plan §2 step 0): strictly above 1.5; rates at fixed seed and seeds at fixed
+   rates; undefined ratios or unconverged runs unresolved; trajectories, stages and time window
+   named in the step 0 run sheet before any output is opened. §2a keeps non-equilibrium H₂⁺ as
+   one possible explanation only.

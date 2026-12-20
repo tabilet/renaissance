@@ -31,6 +31,13 @@ patched build where its additions are off. Problems run as written here; nothing
 run time but the threshold phi_c (stage B) and the pulse window (from stage A's record)."""
 from experiments.stg04_3d.params import generator as g
 
+# The cosmological problems' explicit first and last samples (Dots ebd2125 third review, item 1):
+# with a cycle interval no run reaches, Enzo writes DD0000 at cycle 0 (CycleLastDataDump starts
+# at cycle - skip, InitializeNew.C:894-896; the cycle check in CheckForOutput.C) and a final DD
+# at the stop unless that cycle already wrote a redshift output (EvolveHierarchy.C:762-773), in
+# which case that RD is the end. The listed redshifts write RD0000, RD0001, ... in between.
+FIRST_AND_LAST = {"CycleSkipDataDump": "1000000"}
+
 # The collapse test's units (run/Hydro/Hydro-3D/CollapseTestNonCosmological at 7409c9a):
 # 1e4 g/cm^3 x 1.673e-24, 1 pc, 1e4 yr, and G in those units.
 COLLAPSE_UNITS = {"DensityUnits": "1.673e-20", "LengthUnits": "3.0857e+18",
@@ -39,7 +46,8 @@ COLLAPSE_UNITS = {"DensityUnits": "1.673e-20", "LengthUnits": "3.0857e+18",
 COMMON = {"TopGridRank": "3", "LeftFaceBoundaryCondition": "3 3 3",
           "RightFaceBoundaryCondition": "3 3 3", "HydroMethod": "0", "DualEnergyFormalism": "1",
           "CourantSafetyNumber": "0.3", "PPMDiffusionParameter": "0", "RefineBy": "2",
-          "DataDumpName": "DD", "DataDumpDir": "DD", "FileDirectedOutput": "0",
+          "DataDumpName": "DD", "DataDumpDir": "DD", "RedshiftDumpName": "RD",
+          "RedshiftDumpDir": "RD", "FileDirectedOutput": "0",
           "NumberOfParticleAttributes": "1", "TracerParticleOn": "1", "OutputTemperature": "1"}
 
 BUILDS = ("patched", "unpatched", "diag")
@@ -126,7 +134,7 @@ def _pancake(final_z="2"):
             "StaticHierarchy": "1", "MaximumRefinementLevel": "0",
             "UseMinimumPressureSupport": "0",
             "CosmologyOutputRedshift[0]": "10", "CosmologyOutputRedshift[1]": "5",
-            "CosmologyOutputRedshift[2]": "3",
+            "CosmologyOutputRedshift[2]": "3", **FIRST_AND_LAST,
             "TracerParticleCreationSpacing": "0.03125",
             "TracerParticleCreationLeftEdge": "0 0 0", "TracerParticleCreationRightEdge": "1 1 1"}
 
@@ -149,7 +157,7 @@ def _streaming():
             "CosmologyFinalRedshift": "100", "GravitationalConstant": "1", "Gamma": "1.6667",
             "StaticHierarchy": "1", "MaximumRefinementLevel": "0", "UseMinimumPressureSupport": "0",
             "CosmologyOutputRedshift[0]": "175", "CosmologyOutputRedshift[1]": "150",
-            "CosmologyOutputRedshift[2]": "125",
+            "CosmologyOutputRedshift[2]": "125", **FIRST_AND_LAST,
             "TracerParticleOn": "0"}
 
 

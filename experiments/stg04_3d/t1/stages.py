@@ -71,7 +71,16 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
     rec = {"problem": name, "build": build, "ranks": ranks, "tag": tag, "dir": d}
     if restart:
         half = runmod.run_dir(name, build, ranks, "-half")
-        last = collect.dump_paths(half)[-1]
+        try:
+            samples = collect.dump_paths(half)
+        except (OSError, ValueError) as e:
+            samples, rec["failed"] = [], f"the first half's output log: {e}"
+        if not samples:
+            rec.setdefault("failed", "the first half wrote no dump to resume from")
+            rec["run"] = {"returncode": None, "timed_out": False, "not_started": rec["failed"]}
+            return rec
+        last = samples[-1]
+        rec["resumed_from"] = last
         dest = os.path.join(d, os.path.basename(os.path.dirname(last)))
         shutil.copytree(os.path.dirname(last), dest)
         resumed = os.path.join(dest, os.path.basename(last))
@@ -108,46 +117,99 @@ def dumps_of(name, build, ranks, tag="", diag=False):
             for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
 
 
-def write_check_test(param_path, scratch, schema_kw=None, build=None, roles=("T3",)):
+def starts_at(dumps, z_init, rtol=1e-9):
+    """IC check (c)'s leg: its one sample is the initial state, cycle 0 at the initial redshift."""
+    return bool(dumps) and dumps[-1]["cycle"] == 0 and \
+        abs(dumps[-1]["redshift"] - z_init) <= rtol * (1 + z_init)
+
+
+# Each build's mandatory fields beyond its DataLabels (Dots ebd2125 third review, item 2): the
+# patched build's floor colour. Only the patched build gets a frozen schema in T1; the
+# unpatched read-back fallback stays blocked until a schema exists for its own binary.
+REQUIRED_FIELDS = {"patched": ("Floor_Colour",)}
+MIN_ATTRIBUTES = {"patched": 1}
+
+
+def writable_copy(src_dir, dst_dir):
+    """An independent copy of a dump directory the run user can change: copytree keeps the
+    source's read-only modes (the reload made them 0444), so only the copy gets owner write."""
+    shutil.copytree(src_dir, dst_dir)
+    for root, _, files in os.walk(dst_dir):
+        for f in files:
+            os.chmod(os.path.join(root, f), 0o644)
+    return dst_dir
+
+
+def write_check_test(param_path, scratch, schema_kw=None, build=None, roles=("T3",), h5py=None,
+                     execute=None, binary=None, flip=None, build_name="patched"):
     """The write-time check test (plan section 4, T1) with Fletcher32, through the same verifier
-    the runs use: the clean dump passes it in full (schema, Fletcher32 on every dataset, the
-    no-step reload), and what it holds beyond the expected datasets is recorded so the schema's
-    extras and item sizes are frozen from this real build; in a copy, one bit flipped inside one
-    payload, which still opens, fails the verifier."""
-    import h5py
+    the runs use. The schema is frozen first, with the build's mandatory fields and attribute
+    minimum, and the clean dump is checked against that frozen schema as serialized (so a
+    mandatory field missing from both DataLabel and the files fails), with the no-step reload,
+    whose timeout counts as a failure. In an independent writable copy, one bit flipped inside
+    one payload, which still opens, must fail; the source dump must not change."""
+    import json
     from experiments.stg04_3d.driver import enzo_verify as ev
-    ex = lambda argv, cwd, timeout=3600, on_start=None: runmod.execute(
-        argv, cwd, f"{cwd}.log", timeout)["returncode"]
+    if h5py is None:
+        import h5py
+    binary = binary or runmod.enzo_binary(build_name)
+    if execute is None:
+        def execute(argv, cwd, timeout=3600, on_start=None):
+            r = runmod.execute(argv, cwd, f"{cwd}.log", timeout)
+            return 124 if r.get("timed_out") else r["returncode"]
+    flip = flip or ev.flip_one_bit
     run_dir = os.path.dirname(os.path.dirname(param_path))
     observed = ev.observed_schema(h5py, param_path)
-    build = build or runmod.sha256(runmod.enzo_binary("patched"))
-    # The schema each run loads (driver.run --schema): bound to this build's hash and its role,
-    # sizes as the build declares them and as this dump shows them (Dots ebd2125, item 1).
-    frozen = {role: ev.freeze_schema(h5py, param_path, build, role, min_attributes=1)
+    build = build or runmod.sha256(binary)
+    frozen = {role: ev.freeze_schema(h5py, param_path, build, role,
+                                     required_fields=REQUIRED_FIELDS.get(build_name, ()),
+                                     min_attributes=MIN_ATTRIBUTES.get(build_name, 0))
               for role in roles}
-    kw = dict(schema_kw or {}, extra=tuple(observed["extra"]))
-    clean = ev.make_verifier(h5py, lambda p: run_dir, runmod.enzo_binary("patched"), 8, scratch,
-                             ex, mode="fletcher32", schema_kw=kw)(param_path)
-    copy_dir = os.path.join(scratch, "flipped", os.path.basename(os.path.dirname(param_path)))
-    shutil.copytree(os.path.dirname(param_path), copy_dir)
+    serialized = {role: json.loads(json.dumps(fz)) for role, fz in frozen.items()}
+    kw = dict(ev.load_schema(serialized[roles[0]], build, roles[0]), **(schema_kw or {}))
+    source_before = {os.path.basename(f): ev.ec.sha256(f) for f in ev.ec.dump_files(param_path)}
+    clean = ev.make_verifier(h5py, lambda p: run_dir, binary, 8, scratch, execute,
+                             mode="fletcher32", schema_kw=kw)(param_path)
+    copy_dir = writable_copy(os.path.dirname(param_path),
+                             os.path.join(scratch, "flipped", os.path.basename(os.path.dirname(param_path))))
     copy = os.path.join(copy_dir, os.path.basename(param_path))
     target = ev.grid_files(copy)[0]
+    names = []
     with h5py.File(target, "r") as f:
-        grid0 = sorted(k for k in f.keys() if k.startswith("Grid"))[0]
-        field0 = sorted(f[grid0].keys())[0]
-    at = ev.flip_one_bit(h5py, target, f"{grid0}/{field0}")
+        f.visititems(lambda n, o: names.append(n.lstrip("/"))
+                     if hasattr(o, "shape") and n.lstrip("/").startswith("Grid") else None)
+    grid0, field0 = sorted(names)[0].split("/", 1)
+    at = flip(h5py, target, f"{grid0}/{field0}")
     with h5py.File(target, "r") as f:
         opens = f"{grid0}/{field0}" in f
     problems = [p for p in ev.check_file(h5py, target, {}, ev.Schema(fields=(), extra=(field0,)),
                                          "fletcher32")
                 if f"{grid0}/{field0}:" in p and "schema" not in p]
-    ok = bool(clean) and opens and bool(problems)
-    return {"verdict": ok, "why": "the clean dump passes the full verifier; the flipped bit is "
-            "caught" if ok else "the clean dump failed or the flipped bit was not caught",
+    source_after = {os.path.basename(f): ev.ec.sha256(f) for f in ev.ec.dump_files(param_path)}
+    unchanged = source_after == source_before
+    ok = bool(clean) and opens and bool(problems) and unchanged
+    return {"verdict": ok, "why": "the clean dump passes the frozen schema and the reload; the "
+            "flipped bit is caught; the source is unchanged" if ok else
+            "the clean dump failed, the flipped bit was not caught, or the source changed",
             "clean_problems": clean.problems[:10], "clean_hashes": clean.hashes,
-            "restart": clean.restart, "observed_schema": observed, "frozen_schema": frozen,
-            "flipped_at_byte": at,
-            "flipped_problems": problems[:5]}
+            "restart": clean.restart, "observed_schema": observed, "frozen_schema": serialized,
+            "flipped_at_byte": at, "flipped_problems": problems[:5],
+            "source_unchanged": unchanged}
+
+
+def publish_schemas(write_check, source_ok, out_dir):
+    """Writes schema-<role>.json only when the source leg succeeded at its end without a timeout
+    and the write check, its reload included, passed. Returns the paths written."""
+    import json
+    if not (source_ok and write_check.get("verdict")):
+        return []
+    paths = []
+    for role, fz in (write_check.get("frozen_schema") or {}).items():
+        p = os.path.join(out_dir, f"schema-{role}.json")
+        with open(p, "w") as f:
+            json.dump(fz, f, indent=1)
+        paths.append(p)
+    return paths
 
 
 def finest_dx(max_level, root_cells=16, refine_by=2):
@@ -191,19 +253,28 @@ def require(rec, legs):
 def judge_stage_a(runs):
     """Every judge of stage A, each counting only when every run behind it finished at its
     intended end."""
-    legs = {}
+    legs, R = {}, {}
 
     def leg(name, build, ranks, tag="", diag=False, kw=None):
-        d = dumps_of(name, build, ranks, tag, diag=diag)
-        end = intended_end(name, build, tag, kw) if name != "ic_64" else {}
-        ok = leg_ok(runs, (name, build, ranks, tag)) and (not end or evaluate.reaches(d, **end))
+        try:
+            d = dumps_of(name, build, ranks, tag, diag=diag)
+        except (OSError, ValueError) as e:      # a logged dump missing or unreadable: recorded
+            d = []
+            R.setdefault("missing_samples", {})[f"{name} {build} ranks={ranks}{tag}"] = str(e)
+        if name == "ic_64":
+            end = {}
+            ok = leg_ok(runs, (name, build, ranks, tag)) and starts_at(
+                d, float(problems.ic64_config().z_init))
+        else:
+            end = intended_end(name, build, tag, kw)
+            ok = leg_ok(runs, (name, build, ranks, tag)) and evaluate.reaches(d, **end)
         legs[(name, build, ranks, tag)] = ok
         return d, ok, end
 
-    R = {}
     d, ok_f, _ = leg("floor_acts", "diag", 8, diag=True)
     try:
-        events, until = evaluate.read_floor_events(runmod.run_dir("floor_acts", "diag", 8), 8)
+        events, until = evaluate.read_floor_events(runmod.run_dir("floor_acts", "diag", 8), 8,
+                                                   dumps=d)
         R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE, events=events, checked_until=until,
                                               finest_dx=finest_dx(COLLAPSE["max_level"]))
     except (OSError, ValueError) as e:
@@ -215,13 +286,11 @@ def judge_stage_a(runs):
         b, ok_b, _ = leg(name, "diag", 8, diag=True)
         R[name] = evaluate.compare_fields(a, b, fields, tracers=True, ok_a=ok_a, ok_b=ok_b, end=end)
     R["diag_counts"] = bool(R["diag_equivalence"]["verdict"] and R["diag_equivalence_kh"]["verdict"])
-    paths = collect.dump_paths(runmod.run_dir("unchanged_hydro", "patched", 8))
+    src, ok_src, _ = leg("unchanged_hydro", "patched", 8)
+    paths = [x["path"] for x in src]
     R["write_check"] = (write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check"))
                         if paths else {"verdict": False, "why": "no dump"})
-    for role, fz in (R["write_check"].get("frozen_schema") or {}).items():
-        if R["write_check"]["verdict"]:                    # frozen only from a passing check
-            with open(f"{runmod.OUT}/schema-{role}.json", "w") as f:
-                json.dump(fz, f, indent=1)
+    R["write_check"]["schemas_published"] = publish_schemas(R["write_check"], ok_src, runmod.OUT)
     d, ok_n, _ = leg("no_floor_control", "patched", 8)
     R["no_floor_control"] = require(evaluate.no_floor_control(d), [(("no_floor_control", "patched", 8, ""), ok_n)])
     a, ok_a, end = leg("unchanged_hydro", "patched", 8)
@@ -313,7 +382,7 @@ def _judge_stage_b(rec, a, args):
         end = intended_end(name, "diag", "", kw)
         ok = leg_ok(rec["runs"], (name, "diag", 8, "")) and evaluate.reaches(d, **end)
         try:
-            ev, _ = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8)
+            ev, until = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
         except (OSError, ValueError) as e:
             b[name] = {"verdict": False, "why": f"floor event log: {e}"}
             continue
