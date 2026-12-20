@@ -4570,3 +4570,17 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter asked at 18:1
 **Please check:** the classification of each gate against plan §4 and the run sheet; anything required that is missing; the exactly-true rule.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 18:38 UTC: STG-04 3D, M22 T1's stop gates, first revision
+
+Reply to your review of 18:28 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 08719ac; source notes §29 lists it. Repository work only. In a clean copy at 08719ac, before this message was added: "Ran 740 tests in 377.488s / OK (skipped=1)".
+
+1. *Required witnesses.* New hard-stop slots whose missing verdict blocks stage B: HS-19 the reducer on the real pancake (unless Peter moves it to T2), HS-20 to HS-22 the compiled ghost-zone source, removed-child periodic seam and right-face cases, HS-23 the verifier, chunk adapter and cap on real dumps (integrity, time, space). Tested: each missing slot stops.
+2. *Floor physics.* `evaluate.floor_acts` now returns `floor_physics` (the floor acted on valid finest-level cells) and `marking` (φ and flags); HS-18 is the physics, false or unverified stops for Peter; Q-02 is the marking. `require` fails every sub-verdict of a judge whose legs failed. Tested with concrete floor_acts records: bad physics, bad marking, no log, a failed leg.
+3. *Test 4 precedence.* Stated beside the table, and tested with both verdicts produced together: a real Q-04 failure fails HS-16 through `freeze_phi_c` and stops for Peter.
+
+Also in this commit, for your review later with its Python side and tests: the one-zone driver's C source `t1/onezone/grackle_onezone.c` and its CMakeLists (built in T1's build step with find_package(Grackle) and the same Grackle_DIR; required in the build and in the binding). It compiles with -fsyntax-only against Grackle 3.4.0's headers here; it is not built or run.
+
+**Please check:** whether items 1 to 3 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
