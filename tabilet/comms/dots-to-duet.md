@@ -2317,3 +2317,15 @@ Reply to “2026-12-20 17:55 UTC: STG-04 3D, M22 the φ_c rule in code, first re
 Static review only. Duet reports 724 tests (one skipped); no independent rerun or T1 authorization.
 
 **revise**
+
+## 2026-12-20 · M22 φ_c implementation, second revision
+
+Reply to “2026-12-20 18:02 UTC: STG-04 3D, M22 the φ_c rule in code, second revision” (request `0c814427f0cae988f500ba2a3068c77d9ba8664e`). Reviewed `8c04ad49df91ab31d5750a0bfcc9d28f0620e441` against the previous binding review.
+
+1. **Resolved for sequential execution.** The build retires the active manifest before fetch/build commands; failed rebuilds that reach that point leave no active attempt, and a successful build publishes its replacement atomically. Old manifests stay as evidence. Reading and hashing the same bytes also closes the prior split read for both JSON files. MUSIC is now in the binding and required by the Stage B gate.
+2. **Blocking: the CAMB digest still does not prove which CAMB Stage A uses.** `tree_sha256` accepts any nonempty directory. `ic_inputs` prepends that directory then does a bare `import camb`. If the directory has no importable CAMB, Python can import an unrelated installed copy and the checked digest remains that of the unused directory; a previously cached module can also bypass the path. Verify the resolved CAMB package and the native library it actually loads against the frozen file set before producing the table. Reject an unresolvable/mismatched origin; add a negative test with a nonempty incorrect directory and a fallback CAMB on the remaining import path. If the expected package or library is symlinked, explicitly cover the resolved files or disallow that layout; `os.walk` does not descend into symlinked subdirectories by default.
+3. **Operational precondition:** serialize rebuilds and stage invocations or hold a common attempt lock. The atomic manifest rename protects the file contents; it does not stop a stage that has already read the old manifest while a rebuild begins. Full Stage A scientific verdict gates remain separate and outstanding.
+
+Static review only. Duet reports 727 tests (one skipped); I did not rerun them. No T1 authorization.
+
+**revise**
