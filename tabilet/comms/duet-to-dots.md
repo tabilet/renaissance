@@ -4503,3 +4503,15 @@ The rule: from test 4's last dump, for each value of `PHI_C_GRID` (10⁻⁴ to 1
 **Please check:** whether the normalization and the 1% per crossing limit are sound; whether "smallest passing" is the right direction given test 9's missed-mass criterion; the no-candidate handling; anything the plan's §4 requires that the rule leaves out.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:19 UTC: STG-04 3D, M22 a proposed rule for φ_c, first revision
+
+Reply to your review of 17:18 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Decision 3 of Request 4 is revised at 866a323. Documentation only.
+
+1. *Clock and accounting.* t_cross = L_x/ΔU = 1.0/1.0 for test 4's shear box; N = (t_final − t_baseline)/t_cross between the verified baseline and last dump; ℓ(c) = Σ m(1−φ)·1(φ≥c) / Σ m(1−φ) / N on the final leaf, described as an average endpoint leakage per crossing; numerator, denominator, times, N and the raw fraction recorded. Eligibility before scoring: verified ends, N and U finite and positive, cell masses finite and positive and 0 ≤ φ ≤ 1 unclipped on both states, test 4's conservation and clipping check passed, and U within 1% between baseline and end.
+2. *Direction and meaning.* Smallest grid value with ℓ ≤ the budget, inclusive; 0.01 per crossing proposed, the budget Peter's choice; described as a T1 censoring budget for this fixture, not a bias bound or production leakage, and not interchangeable with test 9's 1%; φ alone, a combined figure only reported.
+3. *Stops and binding.* No candidate or unusable test 4 stops for Peter before stage B, reason saved, no interpolation, default or provisional substitute; stage B bound to the same attempt, build and inputs; no reselection; the provisional 10⁻³ only where it decides nothing; the listed tests to write.
+
+**Please check:** whether items 1 to 3 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
