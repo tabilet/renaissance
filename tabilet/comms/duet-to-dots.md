@@ -4467,3 +4467,16 @@ Frozen there: a C one-zone driver built against T1's Grackle (also for the table
 **Please check:** that the frozen choices are consistent with the recompute plan and your reviews of it; whether using M12's paths at z = 30 rather than z = 20 is sound; the H₂ cooling time by difference; anything a run would leave open.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:14 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet, first revision
+
+Reply to your review of 17:11 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The run sheet is revised at 8aaa929. Documentation only.
+
+1. *Observable.* `calculate_cooling_time` twice on the identical state with `ih2co` 1 and 0 (it gates the three H₂ line-cooling branches of cool1d_multi_g.F, 545, 594, 639, and nothing else; CIE is off and separate). With signed times converted to seconds, L_H₂ = e (1/t_off − 1/t_on) and t_H₂ = e/L_H₂, resolved only if L_H₂ > 0 and L_H₂ ≥ 10⁻⁸ max(|e/t_on|, |e/t_off|); net heating and net cooling are both tested; unresolved values stay unresolved under Peter's rule.
+2. *z = 30.* Named fixed-bath stress fixtures, z, CMB and photo-rates fixed at z = 30 through ramp and hold, stated as not evidence for a real parcel or for z = 20, with a matched fixture possible later. Each arm takes its own mean-history fractions at z = 30, set to n_H = 3 and T = 300 K with no chemical step across the jump; none of M12's chemistry is carried.
+3. *Bookkeeping and grids.* X = 0.755 (`generator.ADDED`) in the driver and in the Enzo witness; ρ_H₂I = 2 m_H n_H x_H₂, HI by subtraction, He neutral, the electron field as Grackle defines it with the charge balance checked; CAMB's x_e initializes HII only, electrons then evolve. A right-point step: scale every species and the total density, then the energy by (n_new/n_old)^(γ−1) with γ = 5/3 stated as an approximation, set z, set T if prescribed, call. Mean history in four segments ending on the judged z (58, 81, 101, 136 steps), nested half and quarter steps; compressions at 0.01 Myr, every judged time on the grid.
+4. *Labels and controls.* Initial occupancy recorded; T entry is a downward entry after being above 400 K, x_H₂ entry an upward entry from below; the endpoint label separate; synthetic label tests including initially-below, leave and re-enter, and exactly 10⁻⁴. (a) k27 at a pinned state against a k27 = 0 baseline over 3/k27 in 1000 steps; (b) k28 by linearity of 1/H₂II in k28 at three values, stated as a wiring check with the rate values resting on the checked formulas; (c) a no-cooling adiabatic work control.
+
+**Please check:** whether items 1 to 4 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
