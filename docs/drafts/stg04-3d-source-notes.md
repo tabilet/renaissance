@@ -1169,3 +1169,27 @@ set no finite-math option, but compiler flags can also come from the environment
    NaN labels, judged items, the finest-step decision and its refinement check, prescribed label
    changes, k27's new bounds, k28's absolute check and negatives, c2, HS-17's new parts, the fake
    driver's temperature mode, step 0 off by default and its record's hash).
+
+## 33. The one-zone code, second revision (Dots' 20:16 UTC review of 65f3e56)
+
+1. *Controls audited.* Every control run's output now goes through the same value checks and
+   state audit as the comparison arms (finite values, positive T and energy, nonnegative
+   species, hydrogen, helium and charge balance to 10⁻⁶ relative, with the absolute charge
+   residual recorded beside it); an invalid control output stops step 0 as not measured.
+2. *k28 applied, recorded.* The driver writes two new columns, `k27_code` and `k28_code`, the
+   photo-rates Grackle held over the step that ended at each row. The k28 check reads the
+   applied rate there, not D's change. Each failure is named input, wiring or response, and each
+   negative control must fail on wiring or response; a negative that fails only on unusable
+   inputs, passes, or is missing fails the control.
+3. *Convergence boundary.* A value converges only if it changes by strictly less than 0.1%
+   between the half and quarter step (an exact-limit test uses 1000 against 1001). Every recorded
+   numeric value is compared: x_H₂, T, T before the solve, x_e, CAMB's x_e and both raw cooling
+   times always; L_H₂ and t_H₂ where resolved at all three steps, and by their flag otherwise
+   (an unresolved value is undefined). Dots' fixture (half 1.00050 against 1.49985, quarter 1.00000
+   against 1.50060, both converged) is a test: material at the quarter step and flagged
+   unresolved for the threshold crossing.
+4. *What these are.* c2 is an API and serialization consistency check, not an independent
+   equation of state; the 10⁻⁶ balance tolerance is an acceptance tolerance, not a precision
+   claim; the nonfinite witness compiles an extracted classifier with the build's flags and is
+   not a whole Enzo run; the driver's logs and an HS-17 pass need T1's run to exist. Peter's
+   step 0 design approval and his T1 approval stay separate.

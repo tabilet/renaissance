@@ -43,7 +43,7 @@ C2_RTOL = 1e-10          # check c2: recorded T against Grackle's temperature of
 SPECIES = ("x_HI", "x_HII", "x_HM", "x_H2", "x_H2II", "x_e", "x_HeI", "x_HeII", "x_HeIII")
 COLUMNS = ("row", "t_s", "z", "nH", "T_target", "T_pre", "T", "x_HI", "x_HII", "x_HM", "x_H2", "x_H2II",
            "x_e", "x_HeI", "x_HeII", "x_HeIII", "e_code", "tcool_on_code", "tcool_off_code",
-           "S", "D")
+           "S", "D", "k27_code", "k28_code")
 
 
 # ------------------------------------------------------------------ inputs and tables
@@ -161,6 +161,7 @@ def audit(out, i):
     charge = (q - v["x_e"]) / max(abs(v["x_e"]), abs(v["x_HII"]), 1e-30)
     r = {"hydrogen": h, "helium": he, "charge": charge}
     r["ok"] = all(math.isfinite(x) and abs(x) <= AUDIT_RTOL for x in r.values())
+    r["charge_absolute"] = q - v["x_e"]          # kept for weakly ionized states (per H nucleus)
     return r
 
 
@@ -332,21 +333,29 @@ def judged_item(out, judged, camb_xe, prescribed):
     return item
 
 
+NUMERIC_CONVERGED = ("x_H2", "T", "T_pre", "x_e", "x_e_camb", "tcool_on_s", "tcool_off_s")
+RESOLVED_ONLY = ("L_H2", "t_H2")    # numeric only where resolved at all three steps, else the flag
+
+
 def converged(results):
-    """results: three judged-value dicts (base, half, quarter step) with optional labels. Every
-    recorded value within 0.1% between the half and quarter step, every resolved flag and every
-    label the same at all three."""
+    """results: three judged records (base, half, quarter step). Converged if every recorded
+    value at every judged point changes by strictly less than 0.1% between the half and the
+    quarter step (a change of exactly 0.1% does not pass), every resolved flag and every label
+    is the same at all three, and no output is invalid. The fields compared numerically are
+    NUMERIC_CONVERGED, always, and RESOLVED_ONLY (L_H2, t_H2) where resolved at all three steps;
+    an unresolved L_H2 or t_H2 is undefined, so only its flag is compared (Dots' 20:16 UTC
+    review, item 3)."""
     if any(r.get("invalid") or r.get("values") is None for r in results):
         return False
     base, half, quarter = results
     for k in quarter["values"]:
-        for q in ("x_H2", "T", "x_e", "t_H2"):
-            a, b = half["values"][k][q], quarter["values"][k][q]
-            if quarter["values"][k]["resolved"] or q != "t_H2":
-                if not (math.isfinite(a) and math.isfinite(b)) or abs(a - b) > CONVERGED_RTOL * abs(b):
-                    return False
         if len({r["values"][k]["resolved"] for r in results}) != 1:
             return False
+        fields = NUMERIC_CONVERGED + (RESOLVED_ONLY if quarter["values"][k]["resolved"] else ())
+        for q in fields:
+            a, b = half["values"][k][q], quarter["values"][k][q]
+            if not (math.isfinite(a) and math.isfinite(b)) or not abs(a - b) < CONVERGED_RTOL * abs(b):
+                return False
     return len({json.dumps(r.get("labels"), sort_keys=True) for r in results}) == 1
 
 
@@ -464,33 +473,41 @@ def k28_arm(zero, planted, k28_code, drift_floor=1e-20):
     """One grid of (b): S and D (code units) from Grackle's own tables at the start (the
     driver's rate check, row 0 of the k28 = 0 run). The zero arm's final H2+ per H nucleus must
     equal S / D / (2 n_H), and each planted arm's S / (D + k28) / (2 n_H) with k28 = factor x D,
-    to 1%; the k28 the driver used (D after the start less D at it) must be the planted one to
-    1e-6; every other species moves by at most 1e-8 of itself or the floor (per H nucleus);
-    every value used is finite and positive. `planted` maps the factor (1, 2) to its run;
+    to 1%; the k28 the driver applied (its k28_code column) must be the planted one to 1e-6;
+    every other species moves by at most 1e-8 of itself or the floor (per H nucleus);
+    every value used is finite and positive. The applied k28 is the driver's own record of the
+    rate it held over the step (column k28_code), not inferred from D. A failure is named:
+    "input" (unusable inputs), "wiring" (the applied k28 is not the judged one) or "response"
+    (H2+ is not S/(D + k28)/(2 n_H)). `planted` maps the factor (1, 2) to its run;
     `k28_code` maps it to the k28 the arm is judged against, in code units."""
     S, D, nH = float(zero["S"][0]), float(zero["D"][0]), float(zero["nH"][0])
     if not (math.isfinite(S) and math.isfinite(D) and S > 0 and D > 0 and nH > 0):
-        return {"verdict": False, "why": "no source or sink recorded"}
+        return {"verdict": False, "failure": "input", "why": "no source or sink recorded"}
     got = {}
     for f, out in ((0, zero), *planted.items()):
         k = 0.0 if f == 0 else k28_code[f]
         h = float(out["x_H2II"][-1])
         if not (math.isfinite(h) and h > 0):
-            return {"verdict": False, "why": f"H2+ at factor {f} is not finite and positive"}
+            return {"verdict": False, "failure": "input", "why": f"H2+ at factor {f} is not finite and positive"}
         if f == 0 and not h > 1e3 * drift_floor:
-            return {"verdict": False, "why": "H2+ is at the floor"}
+            return {"verdict": False, "failure": "input", "why": "H2+ is at the floor"}
         want = S / (D + k) / (2.0 * nH)
-        used = float(out["D"][-1]) - float(out["D"][0])
-        got[f] = {"x_H2II": h, "expected": want, "k28_used_code": used, "k28_judged_code": k}
+        applied = np.asarray(out["k28_code"][1:], float)
+        used = float(applied[-1]) if len(applied) else float("nan")
+        got[f] = {"x_H2II": h, "expected": want, "k28_applied_code": used, "k28_judged_code": k}
+        if not (len(applied) and np.all(np.isfinite(applied)) and np.all(applied == applied[0])):
+            return {"verdict": False, "failure": "input", "why": f"the applied k28 at factor {f} is not one finite value",
+                    "arms": got}
         for c in ("x_HI", "x_HII", "x_HM", "x_H2", "x_e"):
             a, b = float(out[c][0]), float(out[c][-1])
             if not (math.isfinite(a) and math.isfinite(b)) or abs(b - a) > max(1e-8 * abs(a), drift_floor):
-                return {"verdict": False, "why": f"{c} drifted in the step", "arms": got}
-        if abs(h / want - 1) > 0.01:
-            return {"verdict": False, "why": f"H2+ at factor {f} is {h:.4g}, not S/(D + k28)/(2 n_H) = "
-                    f"{want:.4g}", "arms": got}
+                return {"verdict": False, "failure": "input", "why": f"{c} drifted in the step", "arms": got}
         if abs(used - k) > 1e-6 * max(k, D):
-            return {"verdict": False, "why": f"the driver used k28 = {used:.4g}, not {k:.4g}", "arms": got}
+            return {"verdict": False, "failure": "wiring", "why": f"the driver applied k28 = {used:.4g}, "
+                    f"not {k:.4g}", "arms": got}
+        if abs(h / want - 1) > 0.01:
+            return {"verdict": False, "failure": "response", "why": f"H2+ at factor {f} is {h:.4g}, not "
+                    f"S/(D + k28)/(2 n_H) = {want:.4g}", "arms": got}
     return {"verdict": True, "why": "H2+ is S/(D + k28)/(2 n_H) at k28 = 0, D and 2D", "arms": got,
             "S_code": S, "D_code": D}
 
@@ -501,8 +518,9 @@ def control_k28(grids, negatives):
     k28 = factor x D; the final planted H2+ must agree to 1% across the step sizes. `negatives`
     maps a name ("ignored": k28 left at zero in the table; "unconverted": k28 given in s^-1
     without the time_units conversion) to its (zero, planted) runs, judged against the planted
-    values the arm assumed; each must fail. A negative that passes means the control cannot
-    tell, and fails it."""
+    values the arm assumed; each must fail on k28's wiring or response, not on unusable inputs.
+    A negative that passes, or fails for another reason, means the control cannot tell, and
+    fails it."""
     arms = []
     for zero, planted in grids:
         D = float(zero["D"][0])
@@ -518,10 +536,10 @@ def control_k28(grids, negatives):
     for name, (zero, planted) in negatives.items():
         D = float(zero["D"][0])
         neg[name] = k28_arm(zero, planted, {f: f * D for f in planted})
-    passed = [n for n, r in neg.items() if r["verdict"] is True]
+    passed = [n for n, r in neg.items() if r.get("failure") not in ("wiring", "response")]
     if passed or set(neg) != {"ignored", "unconverted"}:
-        return {"verdict": False, "why": "a negative control was not rejected: " + ", ".join(passed or ["missing"]),
-                "grids": arms, "negatives": neg}
+        return {"verdict": False, "why": "a negative control was not rejected on k28's wiring or response: "
+                + ", ".join(passed or ["missing"]), "grids": arms, "negatives": neg}
     return {"verdict": True, "why": "H2+ follows S/(D + k28) on every step size; both negatives rejected",
             "grids": arms, "negatives": {n: r["why"] for n, r in neg.items()},
             "physical_estimate_k28_over_D": None}
@@ -676,6 +694,9 @@ def control_runs(workdir, execute, binary, enzo, bg=h2.Background()):
 
     def go(name, init, rows, **kw):
         out, _, listing = run_driver(name, workdir, init, rows, execute, binary, **kw)
+        bad = invalid_values(out, kw.get("rate_check", False))
+        if bad:                         # a control's state is audited as the arms' are
+            raise ValueError(f"{name}: an invalid control output: {bad}")
         allowed = {"with_radiative_cooling": "0"} if (kw.get("grackle") or {}).get("with_radiative_cooling") == "0" else None
         require_parameters(name, listing, enzo, allowed)
         return out

@@ -236,6 +236,22 @@ class Rule(unittest.TestCase):
         self.assertFalse(d["decision"]["unresolved"])
         self.assertTrue(d["decision"]["ratios"])
 
+    def test_a_threshold_crossing_between_half_and_quarter_is_unresolved(self):
+        # Dots' regression fixture (20:16 UTC): both arms drift about 0.05%, the paired ratio
+        # is 1.49910 at the half step and 1.50060 at the quarter
+        def steps(xs):
+            return {"steps": [{"values": arm(x=x)["values"], "labels": None, "invalid": []} for x in xs],
+                    "converged": True}
+        a = {(s, r): steps([1e-5] * 3) for s in O.SEEDS for r in (False, True)}
+        a[(O.SEED, False)] = steps([1.0005e-5, 1.0005e-5, 1.0e-5])
+        a[(O.SEED, True)] = steps([1.49985e-5, 1.49985e-5, 1.5006e-5])
+        d = O.decide(a)
+        half = [r["ratio"] for r in d["by_step"]["2"]["ratios"] if r["comparison"] == "rates at seed 4e-10"
+                and r["quantity"] == "x_H2"]
+        self.assertAlmostEqual(half[0], 1.49910045, places=7)
+        self.assertTrue(d["decision"]["material"])
+        self.assertTrue(any("half and quarter" in u.get("why", "") for u in d["decision"]["unresolved"]))
+
     def test_prescribed_x_entry_changes_are_material(self):
         a = {k: dict(arm(), labels={"start_molecular": False, "x_entry": False}) for k in
              [(s, r) for s in O.SEEDS for r in (False, True)]}
@@ -245,11 +261,23 @@ class Rule(unittest.TestCase):
         self.assertTrue(O.compare(a)["unresolved"])
 
     def test_convergence(self):
-        def run(x, lab=None, res=True):
-            return {"values": {"p": {"x_H2": x, "T": 10.0, "x_e": 1e-4, "t_H2": 5.0, "resolved": res}},
-                    "labels": lab}
+        def run(x, lab=None, res=True, **v):
+            vals = {"x_H2": x, "T": 10.0, "T_pre": 10.0, "x_e": 1e-4, "x_e_camb": 1e-4, "tcool_on_s": -5.0,
+                    "tcool_off_s": -6.0, "L_H2": 0.2, "t_H2": 5.0, "resolved": res}
+            vals.update(v)
+            return {"values": {"p": vals}, "labels": lab}
         self.assertTrue(O.converged([run(1.1), run(1.0005), run(1.0)]))
         self.assertFalse(O.converged([run(1.1), run(1.002), run(1.0)]))
+        # strictly less than 0.1%: exactly at the limit does not pass (Dots 20:16 UTC, item 3)
+        self.assertEqual(O.CONVERGED_RTOL * 1000.0, 1.0)            # an exactly representable limit
+        self.assertFalse(O.converged([run(1000.0), run(1001.0), run(1000.0)]))
+        self.assertFalse(O.converged([run(1000.0), run(999.0), run(1000.0)]))
+        self.assertTrue(O.converged([run(1000.0), run(1000.999), run(1000.0)]))
+        for f in ("T_pre", "tcool_on_s", "tcool_off_s", "x_e_camb", "L_H2"):     # every recorded value
+            with self.subTest(f):
+                self.assertFalse(O.converged([run(1.0), run(1.0, **{f: 1.01 * run(1.0)["values"]["p"][f]}), run(1.0)]))
+        # an unresolved L_H2 and t_H2 are compared by their flag only
+        self.assertTrue(O.converged([run(1.0, res=False, L_H2=float("nan"), t_H2=float("nan"))] * 3))
         self.assertFalse(O.converged([run(1.0, {"a": 1}), run(1.0), run(1.0)]))
         self.assertFalse(O.converged([run(1.0, res=False), run(1.0), run(1.0)]))
 
@@ -291,6 +319,7 @@ class Controls(unittest.TestCase):
         h = self.S / (self.D + k_used) / (2 * self.NH)
         n = steps + 1
         return out_of(x_H2II=[0.0] + [h] * steps, S=[self.S] * n, D=[self.D] + [self.D + k_used] * steps,
+                      k28_code=[0.0] + [k_used] * steps,
                       nH=[self.NH] * n, x_HI=[1] * n, x_HII=[1e-4] * n, x_HM=[0] + [1e-25] * steps,
                       x_H2=[1e-6] * n, x_e=[1e-4] * n)
 
@@ -317,6 +346,20 @@ class Controls(unittest.TestCase):
         neg["ignored"] = self.grid()
         self.assertIn("not rejected", O.control_k28(grids, neg)["why"])
         self.assertFalse(O.control_k28(grids, {"ignored": self.negatives()["ignored"]})["verdict"])
+        # a negative must fail on k28's wiring or response, not on unusable inputs (Dots 20:16 UTC)
+        r = O.control_k28(grids, self.negatives())
+        self.assertEqual({n: v for n, v in r["negatives"].items()} and
+                         {n: O.k28_arm(*self.negatives()[n], {1: self.D, 2: 2 * self.D})["failure"]
+                          for n in ("ignored", "unconverted")}, {"ignored": "wiring", "unconverted": "wiring"})
+        neg = self.negatives()
+        z, pl = neg["ignored"]
+        neg["ignored"] = (dict(z, S=np.array([np.nan, np.nan])), pl)
+        self.assertIn("not rejected", O.control_k28(grids, neg)["why"])
+        # the applied k28 is the driver's record, not D's change: a response failure with the
+        # right rate applied is named as such
+        zero, planted = self.grid()
+        planted[2] = dict(planted[2], x_H2II=planted[2]["x_H2II"] * 1.05)
+        self.assertEqual(O.k28_arm(zero, planted, {1: self.D, 2: 2 * self.D})["failure"], "response")
         # the k28 the driver used must be the planted one
         bad = [self.grid(1, used=lambda f: f * 1.01)] + grids[1:]
         self.assertFalse(O.control_k28(bad, self.negatives())["verdict"])
@@ -435,7 +478,7 @@ if sys.argv[2] == "--temperature":
     sys.exit(0)
 p, t, o = sys.argv[1:4]
 init = dict(l.split()[:2] for l in open(p) if l.startswith("init."))
-cols = "row t_s z nH T_target T_pre T x_HI x_HII x_HM x_H2 x_H2II x_e x_HeI x_HeII x_HeIII e_code tcool_on_code tcool_off_code S D"
+cols = "row t_s z nH T_target T_pre T x_HI x_HII x_HM x_H2 x_H2II x_e x_HeI x_HeII x_HeIII e_code tcool_on_code tcool_off_code S D k27_code k28_code"
 rows = [l.split() for l in open(t) if l.strip()]
 he = (1 - X) / (4 * X)
 with open(o, "w") as f:
@@ -444,7 +487,7 @@ with open(o, "w") as f:
         tt = r[3]
         T = tt if float(tt) > 0 else "300"
         sp = [repr(1 - 2e-6), "0", "0", "1e-6", "0", "0", repr(he), "0", "0"]
-        f.write(" ".join([str(i), r[0], r[2], r[1], tt, T, T] + sp + ["1e-3", "-1", "-2", "nan", "nan"]) + "\n")
+        f.write(" ".join([str(i), r[0], r[2], r[1], tt, T, T] + sp + ["1e-3", "-1", "-2", "nan", "nan", "0", "0"]) + "\n")
 print("Grackle run-time parameters:")
 print("use_grackle                       = 1")
 sys.exit(int(open(p).read().count("grackle.fail")))

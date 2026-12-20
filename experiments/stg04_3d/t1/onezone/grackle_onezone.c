@@ -19,7 +19,8 @@
    TABLE, one step per line: t_end_s nH z T_K(-1 = responds) k27_s k28_s
    OUT: a header line, then one line per state (the start, then after each step); T_pre is
    Grackle's temperature just before solve_chemistry (after the work term and any prescribed
-   temperature), T the temperature after it.
+   temperature), T the temperature after it; k27_code and k28_code are the photo-rates Grackle
+   held over the step that ended at the row (code units).
    OUT.params: every Grackle parameter as the driver set it, "type name value".
 
    One step (right-point): scale every species, the total density and the specific energy by
@@ -191,13 +192,13 @@ static void write_row(FILE *f, int row, double t, double z, double nH, double Tt
   double n = nH;   /* fractions per hydrogen nucleus */
   fprintf(f, " %.17g %.17g %.17g %.17g %.17g %.17g", HI / n, HII / n, HM / n, H2I / (2 * n),
           H2II / (2 * n), de / n);
-  fprintf(f, " %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n", HeI / (4 * n),
-          HeII / (4 * n), HeIII / (4 * n), (double) eint, on, off, S, D);
+  fprintf(f, " %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n", HeI / (4 * n),
+          HeII / (4 * n), HeIII / (4 * n), (double) eint, on, off, S, D, r->k27, r->k28);
 }
 
-#define NCOL 21
+#define NCOL 23
 static const char *HEADER = "row t_s z nH T_target T_pre T x_HI x_HII x_HM x_H2 x_H2II x_e "
-                            "x_HeI x_HeII x_HeIII e_code tcool_on_code tcool_off_code S D";
+                            "x_HeI x_HeII x_HeIII e_code tcool_on_code tcool_off_code S D k27_code k28_code";
 
 /* check c2: each recorded row rebuilt from its own columns, and Grackle's temperature of it */
 static int recompute_temperatures(chemistry_data *c, chemistry_data_storage *r, code_units *u,
