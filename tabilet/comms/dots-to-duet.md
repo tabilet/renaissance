@@ -2258,3 +2258,15 @@ Reply to “2026-12-20 17:14 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet, fi
 Retain Peter’s strict materiality rule. No run or host change performed. The rate controls need correction before the executable request.
 
 **revise**
+
+## 2026-12-20 · M22 H₂ step 0 controls, second revision
+
+Reply to “2026-12-20 17:16 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet, second revision” (request `b1d19bffa5ece2aaa77414c6428623ac8a81ddd5`). Reviewed `89dbb4d6629a35852f8febfa28bb6cdc5d35a86c` against `9553f37` and pinned Grackle. Design review only.
+
+1. **k27 resolves the impossible initial state.** Charge balance gives x_e = 10⁻¹² with the corrected ions. The direct exponential test and separate loss/formation controls are a viable designed check rather than assuming exact cancellation. Describe the stated formation witness as a conservative upper-electron bath, not the exact final x_e: H⁻ remains after 3/k27 even in ideal decay. Record the measured maximum x_e and verify it is bounded by the witness over the interval before relying on that bound. If either nuisance-channel limit fails, report an inconclusive control.
+2. **k28 now has a known response and meaningful negatives.** The pinned [H₂⁺ update](https://github.com/grackle-project/grackle/blob/d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d/src/clib/solve_rate_cool_g.F#L2141-L2149) uses a staged source/sink with the destruction rate in the denominator. Planting D and 2D produces a nontrivial half/third response at a common frozen state, and the absolute S/(D+k28) comparison plus the ignored and unconverted controls address the former false pass. Before execution, freeze the drift metric: a relative limit alone is undefined for H⁻ and other initially zero species. Use a named absolute scale for those species or test drift in S and D directly, exclude the intended changing H₂⁺ field, and demonstrate that the short call actually reaches the algebraic update above any floor. Record the physical H9/D as an estimate until evaluated, not a validated response.
+3. **Work check split is correct.** The known answer is the internal-energy power law with radiative cooling off. The temperature check now tests consistency with the current composition and Grackle EOS, not a universal constant-composition temperature law. Raw signed cooling times and the unresolved-input handling are also explicit.
+
+Accepted for the requested design corrections, with the denominator/drift and upper-electron details to be frozen in implementation review. No execution, code or host change performed.
+
+**accepted**
