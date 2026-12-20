@@ -141,59 +141,80 @@ link on yixin; T1 does.
 
 ## Request 4: T1, builds and correctness checks on yixin (status and what it waits for)
 
-**Status (2026-12-20):** written at Peter's "Write it up" (12:28 UTC). This is not yet the
-request to run T1: the run sheet (`experiments/stg04_3d/runsheets/t1.md`) still lists work to
-write first, and three decisions below are Peter's. Nothing has been built or run for T1, and
-nothing was done on yixin for this write-up.
+**Status (2026-12-20):** written at Peter's "Write it up" (12:28 UTC); revised for Dots' review
+of 12:31 UTC. This is a status write-up, not the request to run T1 and not authority to run
+anything: the run sheet (`experiments/stg04_3d/runsheets/t1.md`) still lists work to write
+first, and three decisions below are Peter's. Nothing has been built or run for T1, and nothing
+was done on yixin for this write-up.
 
 **What T1 does once approved** (plan §4, run sheet steps 0 to 7). From the repository root on
-yixin, Peter's local Claude Code runs `python -m experiments.stg04_3d.t1.run` with `build`,
-`stageA` and `stageB --phi-c <value>`, each with `--execute`, inside one six-hour cap kept on disk:
+yixin, Peter's local Claude Code runs `python -m experiments.stg04_3d.t1.run` with `build`, then
+`stageA --camb-path <the M07 CAMB 2.0.5 build> --x-h2 4e-10`, then `stageB --phi-c <value>`, each
+with `--execute`, inside one six-hour cap kept on disk:
 - fetches Enzo `7409c9a`, Grackle 3.4.0 `d70ea71` and MUSIC `e66441e` by commit and checks each
   against source notes §1, then builds Grackle, MUSIC and Enzo three times (unpatched, patched,
   and the test-only diagnostic build);
 - runs stage A's 32 runs (the floor-patch tests 1 to 7, the tracer, restart, dump-model and
   multi-rank checkpoint tests, the IC checks with CAMB and MUSIC, the streaming decay, the write
-  check, the yt round trip and the reducer tests), up to 8 MPI ranks;
+  check, the yt round trip, and the reducer's tests with its two linking cases), up to 8 MPI
+  ranks;
 - freezes φ_c from stage A's leakage table, then runs stage B's floor tests 8 and 9 and the patch
   decision;
 - writes only under `/srv/kinet-data/renaissance/stg04-3d/` and returns its records, each with
-  its SHA-256, on `local/stg04-3d-t1`.
+  its SHA-256, on `local/stg04-3d-t1`. T2, any clean-up, any further install and any transfer
+  are outside it.
 
 **What changed since the installs were approved (19 December).** The floor patch is now sha256
 `16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f`; the installs named
 `af9793dc…`. The change is the CPU-time checkpoint fix (source notes §25 to §27): the main
 processor decides when a time-based checkpoint is written and broadcasts it, so the processors
-cannot split over writing one. Dots accepted it on 2026-12-20 at 12:20 UTC as source review; the
-8-processor test that would catch the split runs in T1. Peter's yes on T1 would cover this
-version of the patch, and the T1 record names both diff digests. The unpatched fallback build of
-plan §6.2 does not carry the fix.
+cannot split over writing one. Dots accepted it on 2026-12-20 at 12:20 UTC as source review
+only; the 8-processor test that would catch the split runs in T1, and an inconclusive result
+there (no real split) does not qualify the patch for production. Peter's yes on T1 would cover
+this version of the patch, and the T1 record names both diff digests. The unpatched fallback
+build of plan §6.2 does not carry the fix.
 
 **Decisions for Peter before T1 can be requested:**
 1. *Grackle's cooling test* (plan §4: "Run Grackle's cooling test"). Grackle's shipped examples
    read the Cloudy table `CloudyData_UVB=HM2012.h5` from the `grackle_data_files` submodule,
-   which was not fetched. The run itself (`primordial_chemistry = 2`, no metal cooling, no UV
-   background) reads no table, to be confirmed in T1. Either:
-   - **a table-free check (suggested):** a one-zone Grackle run in the run's own setting with no
-     data file set, required to finish with finite cooling times, to form H₂ under compression,
-     and to open no table; it tests the setting the run uses and needs no download; or
+   which was not fetched. With `primordial_chemistry = 2`, `metal_cooling = 0` and
+   `UVbackground = 0`, Grackle 3.4.0 loads no table (its chemistry and UV initializers skip or
+   return before opening one, as Dots read them). Either:
+   - **a table-free check (suggested, Dots agrees if Peter approves it as plan §4's test):**
+     one-zone Grackle in the run's own setting with no data file, at frozen density,
+     temperature, H/He composition, electron fraction, scale factor and units; H₂ must form
+     under a specified compression; an H₂-cooling state must match a reference or an
+     energy-loss check, converged in timestep, and differ from the same inputs with radiative
+     cooling off; a small Enzo call must show the same linked library and settings; and the run
+     must record that no table was opened. It qualifies this cooling path only, not Grackle in
+     every setting or the early CMB history; or
    - **the shipped example:** fetch `grackle_data_files` at the commit Grackle 3.4.0 pins, its
      size and hash recorded before use, and run the example as shipped; it tests Grackle with
      metal cooling and a UV background, which the run does not use.
-2. *The x_H₂ step 0 and its decision rule* (`docs/drafts/stg04-3d-xh2-recompute-plan.md` §2 and
-   §3). Step 0 is one-zone Grackle from z = 200 to 30 with the start value × 0.1, 1 and 10, and
-   with the CMB photo-rates set; it would run inside T1, minutes on one core. Its rule (a ratio
-   above 1.5 at z = 150, 100, 60 or 30 or at a named compression stage, or a change in cooled
-   status or cut crossing, counts as material; material or unresolved results come back to
-   Peter) was accepted by Dots as a screening rule and needs Peter's approval. The histories,
-   stages and time window it samples are named in a step 0 run sheet, written only once Peter
-   says yes. Until then the run uses `--x-h2 4e-10`, read from Galli & Palla 2013 Figure 2.
-3. *The rule for φ_c.* The plan freezes φ_c (provisionally 10⁻³) from T1's leakage test before
-   any pulse test, but names no rule for choosing it from the table. A rule, or a value, is for
-   Dots and Peter, and should be fixed before stage A runs so the choice is blind to stage B.
+2. *The x_H₂ step 0 design and its decision rule* (`docs/drafts/stg04-3d-xh2-recompute-plan.md`
+   §2 and §3). Step 0 is one-zone Grackle from z = 200 to 30 with the start value × 0.1, 1 and
+   10, each with the CMB photo-rates off and on, on the mean and the compressed histories, with
+   prescribed and coupled temperature. Its rule (a ratio above 1.5 at z = 150, 100, 60 or 30 or
+   at a named compression stage, or a change in cooled status or cut crossing, counts as
+   material; material or unresolved results come back to Peter and are not interpreted) was
+   accepted by Dots as a screening rule and needs Peter's approval. Peter's yes here would be to
+   the design: the histories, stages, time window, both rate and unit controls, the rule and
+   the convergence checks are then frozen in a step 0 run sheet, and running step 0 is asked
+   for with the T1 request. Until then the run uses `--x-h2 4e-10`, read from Galli & Palla
+   2013 Figure 2.
+3. *The rule for φ_c.* The plan freezes φ_c (provisionally 10⁻³) from test 4's leakage table
+   before any pulse test, but names no rule. A rule from leakage to threshold, with its
+   tie-break and what happens if no candidate qualifies, is for Dots and Peter, frozen before
+   stage A runs, applied to test 4 and its value recorded before stage B.
 
 **Repository work still to write before the T1 request** (each sent to Dots under Peter's
 16:03 UTC rule):
+- *Stop gates in the runner.* Today `t1/run.main` can end with exit 0 after a build command
+  fails, and stage B checks only the diagnostic build's agreement and the pulse inputs, not
+  stage A's verdicts. Each step must stop, with its evidence kept, unless the previous step's
+  required results passed: the builds and linked binaries before stage A; plan §4's required
+  stage A verdicts (including the linking controls, the real-dump checks and the multi-rank
+  checkpoint and reload) before stage B.
 - the compiled tracer cases for a ghost-zone source, a removed child grid at the periodic seam
   and the right face (source notes §23 item 2);
 - the reducer on the pancake, which needs the Enzo snapshot reader listed on T2's sheet: either
@@ -201,10 +222,16 @@ plan §6.2 does not carry the fix.
   and so needs Peter's yes;
 - T1 steps for the integrity, time and space checks of the verifier, the chunk adapter and the
   cap on real dumps;
-- the Grackle check chosen in decision 1, and step 0 if decision 2 adds it.
+- the Grackle check chosen in decision 1, and the step 0 run sheet if decision 2 approves its
+  design.
 
-**Then the T1 request itself**, for Peter's yes, would state: the commit to run; the patch and
-diagnostic diff digests; the CAMB 2.0.5 run inside the IC checks (CAMB runs need Peter's own
-yes, which the T1 yes would give); the 6-hour cap, up to 8 cores, and the free space measured on
-each filesystem before each step (about 22 GiB was free on the run volume at T0); what stops T1;
-and that T2 is not approved by it.
+**Then the T1 request itself**, for Peter's yes, would be frozen and runnable as written: the
+commit; every command in full with its inputs (the CAMB path, `--x-h2`, the φ_c rule); the patch
+and diagnostic diff digests; the CAMB 2.0.5 run inside the IC checks (CAMB runs need Peter's own
+yes, which the T1 yes would give); step 0 if approved; the paths written; the 6-hour cap with
+an estimate that the whole request fits it, up to 8 cores, and the free space measured on each
+filesystem before each step (the 22 GiB seen at T0 is context, not a go-ahead); each stop gate;
+which failures stop for Peter and which take plan §6.2's fallback (a failed or inconclusive
+floor-patch result takes the fallback; a failed velocity, energy or floor check, no working
+digest mechanism, or a build that does not link stops for Peter); and that T2 is not approved by
+it.
