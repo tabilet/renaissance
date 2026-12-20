@@ -561,5 +561,54 @@ class AfterRelease(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
 
 
+class StrayWorkers(unittest.TestCase):
+    """Dots ebd2125 fifth review, item 1: a leader that exits 0 and leaves workers fails the
+    current leg; nothing it wrote is adopted."""
+
+    def test_zero_exit_with_a_surviving_worker_is_not_success(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ec, "TERM_GRACE_S", 0.5):
+            pids = []
+            rc = ec.execute_enzo(["sh", "-c", "sleep 30 & exit 0"], d, timeout=10,
+                                 on_start=pids.append)
+            self.assertEqual(rc, ec.STRAY_RC)
+            self.assertTrue(ec.group_gone(pids[0]))
+
+    def test_endpoint_not_adopted_while_a_worker_remains(self):
+        with tempfile.TemporaryDirectory() as root:
+            fake = FakeEnzo([[(2, 90, 30.0, "data")]])              # an apparent endpoint
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=fake, clock=lambda: 100.0, alive=lambda pid, b: False,
+                                group_alive=lambda pid: False, marked=lambda m: [4242])
+
+            def pause(why):
+                raise chain.StopRun(why)
+            run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
+                                 gate=lambda: None, pause=pause, clock=lambda: 100.0,
+                                 charge=lambda s: None, remaining_s=lambda: 36 * 3600.0,
+                                 scan=a.scan, close_attempt=a.close_attempt,
+                                 reconcile=a.reconcile, select_endpoint=a.select_endpoint)
+            with self.assertRaises(chain.Failure):
+                run.write()
+            self.assertIsNone(run.final)
+            self.assertIsNone(run.resume)
+            self.assertEqual(run.held, [])
+            self.assertTrue(os.path.exists(os.path.join(root, ec.INFLIGHT)))   # kept open
+            with self.assertRaises(chain.StopRun):
+                run.write()                                     # nothing new starts
+
+    def test_reload_with_a_surviving_worker_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([]), clock=lambda: 100.0,
+                                alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                marked=lambda m: [4242])
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            a._inflight(attempt=att, state="exited", started=10.0, deadline=1e9, pid=None)
+            rc = a.reload_execute(lambda argv, cwd, timeout=None, on_start=None: 0)(["x"], att)
+            self.assertEqual(rc, ec.STRAY_RC)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -158,6 +158,16 @@ class Integrate(unittest.TestCase):
                                                   converged={"rtol": 1e-3, "change": 0.0,
                                                              "check_z": []})), vals[1]]
             self.assertFalse(H.release(unconv, tables))              # no checkpoints
+            st = vals[0]["evidence"]["start_check"]
+            self.assertEqual((st["z_eval"], tuple(st["effective_starts"])), (200.0, (1500.0, 1200.0)))
+            for bad in (dict(st, z_eval=100.0), dict(st, effective_starts=(1500.0, 1499.0)),
+                        dict(st, rel=float("nan")), dict(st, rel=-1e-6),
+                        dict(st, config=dict(st["config"], steps=100))):
+                forged = [dict(vals[0], evidence=dict(vals[0]["evidence"], start_check=bad)),
+                          vals[1]]
+                self.assertFalse(H.release(forged, tables))          # not the frozen comparison
+            short = [dict(vals[0], evidence=dict(vals[0]["evidence"], z_end=50.0)), vals[1]]
+            self.assertFalse(H.release(short, tables))               # coverage rechecked
         # at the real targets the same records fail: the stand-in overshoots
         self.assertFalse(H.release(vals, tables))
         rec = H.recompute(lambda b: self.h)

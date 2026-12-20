@@ -71,6 +71,7 @@ ATTEMPT_ENV = "STG04_ATTEMPT"
 STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted")
 Z_RTOL = 1e-6
 TIMEOUT_RC = 124
+STRAY_RC = 86                  # Enzo's leader exited but left processes of its group running
 
 
 def read_params(path):
@@ -288,6 +289,9 @@ class Segment1Enzo:
             kw = {"marker": os.path.realpath(attempt)} if takes_marker else {}
             rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
             self._inflight(state="reloaded")
+            left = self.owners(self._inflight())
+            if left is None or left:
+                return STRAY_RC                  # the reload fails; the record stays open
             return rc
         return run
 
@@ -431,6 +435,14 @@ class Segment1Enzo:
                     os.rmdir(here)                       # empty once the links are gone
                 except OSError:
                     pass
+        left = self.owners(self._inflight())
+        if left is None or left:
+            # the current leg fails before any output is adopted; the record stays open until
+            # reconcile finds nothing left (Dots ebd2125 fifth review, item 1)
+            raise RuntimeError(f"Enzo's processes from {d} may still run ({left}); its output "
+                               "is not adopted")
+        if rc == STRAY_RC:
+            raise RuntimeError(f"Enzo exited in {d} leaving processes of its group running")
         if before is not None and hashes(resume) != before:
             raise RuntimeError(f"the restart input {resume} changed while Enzo ran in {d}")
         if rc == TIMEOUT_RC:
@@ -562,6 +574,7 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             raise
         if not group_gone(p.pid):                       # the leader left workers behind
             _kill_group(p)
+            return STRAY_RC                             # never a success, whatever the cleanup
         return rc
 
 

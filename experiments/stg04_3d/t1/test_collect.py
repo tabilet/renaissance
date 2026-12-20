@@ -220,5 +220,48 @@ class Guards(unittest.TestCase):
         self.assertFalse(stages.covers([ok[0], ok[1], ok[3], ok[4]], sd))   # z = 150 missing
 
 
+class StageB(unittest.TestCase):
+    """Dots ebd2125 fifth review, item 3: stage B's sample contract and guarded judgement."""
+
+    def _args(self):
+        return types.SimpleNamespace(pulse=(1.0, 2.0), phi_c=1e-3)
+
+    def _rec(self):
+        return {"runs": [{"problem": n, "build": "diag", "ranks": 8, "tag": "",
+                          "run": {"returncode": 0}} for n in ("pulse_traced", "pulse_untraced")]}
+
+    def test_contract_requires_baseline_and_post_pulse_output(self):
+        req = stages.required_samples("pulse_traced", "diag", "",
+                                      {"phi_c": 1e-3, "pulse": (1.0, 2.0)})
+        self.assertTrue(req["cycle0"])                     # dtDataDump: a dump at the start
+        no_baseline = [{"cycle": 4, "time": 1.0, "redshift": float("nan")},
+                       {"cycle": 9, "time": 7.0, "redshift": float("nan")}]
+        with mock.patch.object(stages, "dumps_of", return_value=no_baseline):
+            r, _ = stages._pulse_leg("pulse_traced", self._rec(), self._args(),
+                                     {"phi_c": 1e-3, "pulse": (1.0, 2.0)})
+        self.assertFalse(r["verdict"])
+        self.assertIn("required sample", r["why"])
+
+    def test_every_failure_is_a_record(self):
+        a = {"judged": {}}
+        for side in (OSError("unreadable dump"), ValueError("bad log")):
+            with mock.patch.object(stages, "dumps_of", side_effect=side), \
+                    mock.patch.object(stages, "tests_1_to_8", return_value=[False] * 8), \
+                    mock.patch.object(stages.judge, "patch_accepted", return_value=False):
+                out = stages._judge_stage_b(self._rec(), a, self._args())
+            for n in ("pulse_traced", "pulse_untraced"):
+                self.assertFalse(out["judged"][n]["verdict"])
+                self.assertIn("could not judge", out["judged"][n]["why"])
+        good = [{"cycle": 0, "time": 0.0, "redshift": float("nan")},
+                {"cycle": 9, "time": 7.0, "redshift": float("nan")}]
+        with mock.patch.object(stages, "dumps_of", return_value=good), \
+                mock.patch.object(stages.evaluate, "read_floor_events",
+                                  side_effect=ValueError("rank 3 stopped early")), \
+                mock.patch.object(stages, "tests_1_to_8", return_value=[False] * 8), \
+                mock.patch.object(stages.judge, "patch_accepted", return_value=False):
+            out = stages._judge_stage_b(self._rec(), a, self._args())
+        self.assertIn("rank 3", out["judged"]["pulse_traced"]["why"])
+
+
 if __name__ == "__main__":
     unittest.main()

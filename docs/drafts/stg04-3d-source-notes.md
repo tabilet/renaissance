@@ -700,3 +700,23 @@ reading and by `git apply --check`, and is first compiled in T1.
    4 × 10⁻¹⁰ per H, provisional.
 4. **Event logs**: non-finite times rejected; a duplicate zero-count CHECK must have the same
    time as the first before it is merged.
+
+## 21. Revision after Dots' fifth review d6a2856 (revise)
+
+1. **A leg that leaves processes fails at once** (`driver/enzo_chunk.py`). When Enzo's leader
+   exits and processes of its group remain, `execute_enzo` stops them and returns STRAY_RC (86),
+   never success. After Enzo returns, `invoke` checks the attempt's owners (recorded pids and
+   groups, marked workers) and raises before any output is adopted if any may remain or this
+   cannot be told; the in-flight record stays open for reconcile. A reload under the same
+   conditions returns STRAY_RC, so the verifier fails it. Tested: a zero exit with a surviving
+   worker, an apparent endpoint not adopted while a marked worker remains, and the reload case.
+2. **The frozen start check** (`inputs/h2_history.py`). `start_check` runs from z = 1500 and
+   z = 1200 with 4000 steps, the LTE network with the CMB rates, compares at z = 200, and
+   records the evaluation redshift, the starts each run actually began at and the
+   configuration; `_start_ok` accepts only that comparison, with a finite nonnegative relative
+   difference within 0.1%, on the same table. `release` rechecks each record's z = 200 to 10
+   coverage.
+3. **Stage B's contract** (`t1/stages.py`). Every leg with a dump interval needs its cycle-0
+   baseline (resumed legs excepted); a pulse leg needs that baseline, its own end and an output
+   at or after the pulse's end, and its whole evaluation (samples, event log, window, judge) is
+   one guarded call that returns a failure record on any error.

@@ -258,8 +258,11 @@ def required_samples(name, build, tag, kw=None):
             out["redshifts"] = [z for z in listed if z_end <= z < z_top]
         else:
             out["redshifts"] = [z for z in listed if z_end <= z <= z_top]
-    out["cycle0"] = (p.get("CycleSkipDataDump") == problems.FIRST_AND_LAST["CycleSkipDataDump"]
-                     and tag != "-resumed")
+    # Enzo writes a dump at the start whenever a dump interval is set (InitializeNew.C:878-896
+    # starts the last-dump marks one interval back), so cycle 0 is the baseline of every leg
+    # but a resumed one, which starts from its half's dump.
+    interval = (int(p.get("CycleSkipDataDump", "0")) > 0 or float(p.get("dtDataDump", "0")) > 0)
+    out["cycle0"] = interval and tag != "-resumed"
     return out
 
 
@@ -428,35 +431,43 @@ def run_stage(stage, args, execute, out):
     return rec
 
 
-def _judge_stage_b(rec, a, args):
-    """Stage B's judging, held to the cap by its caller."""
+def _pulse_leg(name, rec, args, kw):
+    """One pulse leg's whole judgement (Dots ebd2125 fifth review, item 3). The sample contract:
+    the cycle-0 baseline, the run's own end, and an output at or after the pulse's end (the
+    first output after the pulse is the judged one); the event log matched to those samples;
+    no floor action outside the window. Anything malformed is a failure record."""
     t0, t_end = args.pulse
+    key = (name, "diag", 8, "")
+    d = dumps_of(name, "diag", 8, diag=True)
+    end = intended_end(name, "diag", "", kw)
+    contract = {"required": required_samples(name, "diag", "", kw), "end": end,
+                "after_pulse": t_end}
+    ok = (leg_ok(rec["runs"], key) and evaluate.reaches(d, **end)
+          and covers(d, contract["required"]) and any(x["time"] >= t_end for x in d))
+    if not ok:
+        return {"verdict": False, "why": "the leg failed, stopped early or lacks a required "
+                "sample (baseline, end or the output after the pulse)", "contract": contract}, d
+    ev, _ = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
+    if name == "pulse_traced":
+        return evaluate.pulse_traced(d, t_end, events=ev, t_start=t0), d
+    outside = evaluate.outside_window(ev, t0, t_end)
+    if outside:
+        return {"verdict": False, "why": "the floor acted outside the pulse window",
+                "outside": outside[:10]}, d
+    return evaluate.pulse_untraced(d, t_end, args.phi_c), d
+
+
+def _judge_stage_b(rec, a, args):
+    """Stage B's judging, held to the cap by its caller; each leg's whole evaluation guarded."""
     kw = {"phi_c": args.phi_c, "pulse": tuple(args.pulse)}
     b = {}
     for name in ("pulse_traced", "pulse_untraced"):
         try:
-            d = dumps_of(name, "diag", 8, diag=True)
+            b[name], d = _pulse_leg(name, rec, args, kw)
         except Exception as e:
-            b[name] = {"verdict": False, "why": f"samples: {type(e).__name__}: {e}"}
-            continue
-        end = intended_end(name, "diag", "", kw)
-        ok = (leg_ok(rec["runs"], (name, "diag", 8, "")) and evaluate.reaches(d, **end)
-              and any(x["time"] >= t_end for x in d))     # the first output after the pulse
-        try:
-            ev, until = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
-        except (OSError, ValueError) as e:
-            b[name] = {"verdict": False, "why": f"floor event log: {e}"}
-            continue
-        legs = [((name, "diag", 8, ""), ok)]
-        if name == "pulse_traced":
-            b[name] = judged(lambda: evaluate.pulse_traced(d, t_end, events=ev, t_start=t0), legs)
-        else:
-            outside = evaluate.outside_window(ev, t0, t_end)
-            b[name] = (judged(lambda: evaluate.pulse_untraced(d, t_end, args.phi_c), legs)
-                       if not outside else
-                       {"verdict": False, "why": "the floor acted outside the pulse window",
-                        "outside": outside[:10]})
-            b["leakage_beside"] = judged(lambda: evaluate.leakage(d), legs)
+            b[name], d = {"verdict": False, "why": f"could not judge: {type(e).__name__}: {e}"}, None
+        if name == "pulse_untraced":
+            b["leakage_beside"] = judged(lambda: evaluate.leakage(d), []) if d else None
     rec["judged"] = b
     r18 = tests_1_to_8(a["judged"], b)
     t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))

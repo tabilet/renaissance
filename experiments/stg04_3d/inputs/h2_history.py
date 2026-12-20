@@ -414,11 +414,22 @@ def _converged_ok(c):
             and set(REQUIRED_CHECK_Z) <= set(float(z) for z in c.get("check_z", ())))
 
 
+START_TOP, START_LATE, START_Z, START_STEPS = 1500.0, 1200.0, 200.0, 4000
+
+
 def _start_ok(s, sha):
-    """A start check on this very table, from two distinct starts."""
-    return (isinstance(s, dict) and s.get("ok") is True and s.get("history_sha256") == sha
-            and len(s.get("z_start", ())) == 2 and s["z_start"][0] > s["z_start"][1]
-            and isinstance(s.get("rel"), (int, float)) and s["rel"] <= CONVERGENCE_RTOL)
+    """The frozen start check on this very table: runs that actually started at z = 1500 and
+    z = 1200, compared at z = 200, the LTE network with the CMB rates, a finite nonnegative
+    relative difference within 0.1% (Dots ebd2125 fifth review, item 2)."""
+    if not (isinstance(s, dict) and s.get("history_sha256") == sha):
+        return False
+    eff, rel = s.get("effective_starts"), s.get("rel")
+    return (s.get("z_eval") == START_Z and isinstance(eff, (list, tuple)) and len(eff) == 2
+            and abs(eff[0] - START_TOP) <= 1e-9 * START_TOP
+            and abs(eff[1] - START_LATE) <= 1e-9 * START_LATE
+            and s.get("config") == {"variant": "LTE", "cmb_photo": True, "full": False,
+                                    "steps": START_STEPS, "network": NETWORK}
+            and isinstance(rel, (int, float)) and math.isfinite(rel) and 0 <= rel <= CONVERGENCE_RTOL)
 
 
 def _accepts(target, ev):
@@ -492,7 +503,10 @@ def _evidence_ok(v, tables):
     if t is None or t["cosmology"] is None or not isinstance(ev, dict) or v.get("problems"):
         return False
     sha = ev.get("history_sha256")
-    return (ev.get("variant") == "LTE" and ev.get("cmb_photo") is True
+    zs, ze = ev.get("z_start"), ev.get("z_end")
+    covered = (isinstance(zs, (int, float)) and isinstance(ze, (int, float))
+               and zs > 200.0 and ze <= 10.0 * (1 + 1e-9))
+    return (covered and ev.get("variant") == "LTE" and ev.get("cmb_photo") is True
             and ev.get("history_bound") is True and ev.get("history_source") == CAMB_SOURCE
             and bool(sha) and sha == (tables or {}).get(v["target"])
             and _converged_ok(ev.get("converged")) and _start_ok(ev.get("start_check"), sha)
@@ -514,20 +528,22 @@ def release(validations, tables=None):
     return set(got) == set(TARGETS) and all(got.values())
 
 
-def start_check(history, background, z_late=1200.0, z=200.0, rtol=1e-3, steps=4000):
-    """The start does not reach x_H2(z = 200): runs from the history's top and from z_late
-    agree to rtol. Refused (not ok) when the table does not start above z_late, since the two
-    runs would then be one. To be run on each paper's table and on the plan's table."""
-    top = float(history.z[0])
-    if not top > z_late:
-        return {"z_start": (top, z_late), "rel": None, "ok": False,
-                "history_sha256": history.table_sha256(),
-                "why": "the table does not start above the later start"}
-    a = integrate(history, background, steps=steps)
-    b = integrate(history, background, z_start=z_late, steps=steps)
-    rel = abs(x_h2_at(a, z) / x_h2_at(b, z) - 1)
-    return {"z_start": (top, z_late), "rel": rel, "ok": rel <= rtol,
-            "history_sha256": history.table_sha256()}
+def start_check(history, background):
+    """The frozen start comparison: from z = 1500 and from z = 1200, x_H2 at z = 200 must agree
+    to 0.1%. It records the starts each run actually began at, the evaluation redshift and the
+    configuration, so `_start_ok` can tell it from any other comparison. A table that does not
+    reach z = 1500 is refused. To be run on each paper's table and on the plan's table."""
+    rec = {"history_sha256": history.table_sha256(), "z_eval": START_Z,
+           "config": {"variant": "LTE", "cmb_photo": True, "full": False, "steps": START_STEPS,
+                      "network": NETWORK}}
+    if float(history.z[0]) < START_TOP * (1 - 1e-9):
+        return dict(rec, ok=False, rel=None, effective_starts=None,
+                    why=f"the table starts at z = {float(history.z[0])}, below {START_TOP}")
+    a = integrate(history, background, z_start=START_TOP, steps=START_STEPS)
+    b = integrate(history, background, z_start=START_LATE, steps=START_STEPS)
+    rel = abs(x_h2_at(a, START_Z) / x_h2_at(b, START_Z) - 1)
+    return dict(rec, effective_starts=(float(a["z"][0]), float(b["z"][0])), rel=rel,
+                ok=bool(math.isfinite(rel) and rel <= CONVERGENCE_RTOL))
 
 
 def recompute(history_for, background=Background(), validations=None, tables=None):
