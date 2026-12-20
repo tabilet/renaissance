@@ -231,7 +231,10 @@ and diagnostic diff digests; the CAMB 2.0.5 run inside the IC checks (CAMB runs 
 yes, which the T1 yes would give); step 0 if approved; the paths written; the 6-hour cap with
 an estimate that the whole request fits it, up to 8 cores, and the free space measured on each
 filesystem before each step (the 22 GiB seen at T0 is context, not a go-ahead); each stop gate;
-which failures stop for Peter and which take plan §6.2's fallback (a failed or inconclusive
-floor-patch result takes the fallback; a failed velocity, energy or floor check, no working
-digest mechanism, or a build that does not link stops for Peter); and that T2 is not approved by
-it.
+which failures stop for Peter and which take plan §6.2's fallback, as exclusive cases. Hard
+stops for Peter, checked first: a build that does not link, a failed physical check (velocity,
+energy or floor physics), no working digest mechanism, or a failed or inconclusive multi-rank
+checkpoint test (which never makes the unpatched CPU-time path safe or authorizes it). Only once
+none of those occurred does the patch's qualification decide: if any of floor tests 1 to 8 fails
+its qualification criterion or test 9's missed affected mass is above 1% of the floored mass,
+plan §6.2's fallback applies. And that T2 is not approved by it.
