@@ -4401,3 +4401,16 @@ Follows your review 59f90ea (accepted) and the multi-rank finding of 2026-12-20 
 **Please check:** that the broadcast is reached by every rank on every call and cannot deadlock; that the regression would fail on the unpatched source (the split both ways); whether the judge meets the conditions you set at 11:04.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 12:10 UTC: STG-04 3D, M22 the multi-rank CPU-time dump fix, first revision
+
+Reply to your review 5f1e92f (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 91e07be; source notes §26 lists it. Repository work only: nothing was built, installed or run on yixin. In a clean copy at 91e07be, before this message was added: "Ran 708 tests in 346.533s / OK (skipped=1)".
+
+1. *Item 1.* No change.
+2. *Binding to the complete run* (`evaluate.cpu_dump_split`). The run now has Enzo's `-d` (root only), and `collect.enzo_cycles` gives the root's own trace from its log, bound by count as in step 7. Every rank must log exactly as many calls as the trace, numbered 0, 1, ..., Last 0 at cycle 0 and each clock advancing by its Last. Every row must have results 0 or 1, finite times, Last ≥ 0 and the configured StopCPUTime, and its own result must be the predicate on its logged clock. The root's CPUTime and Last must match the trace to printed precision, with the CPU-time witness exactly at the decided calls. The trace must say "Stopping on CPU time limit.", the root's CPUTime must be below StopCPUTime before the last call and at or above it there, the last call must decide a dump, and no dump may lie past it. No real split is reported as "inconclusive" and fails. New failing cases: a call lost on every rank (full trace, and a trace that lost it too), every log truncated alike (full and truncated trace), a call after the CPU time was spent, no stop line, each malformed field, a clock that jumps, an own result that does not follow, a root value or witness off the trace.
+3. *Complete dumps and reload* (`roundtrip.dump_inventory`, `grid_datasets`, `stages.judge_cpu_split`). The schema is calibrated from the cycle-0 dump's first grid and must hold Density, TotalEnergy and the three velocities. Every dump must list grids 1 to N once each, each file exactly `<this dump>.cpu<Task>`, each group with every schema field read whole, of the grid's shape and finite, particles with index and positions one per particle, no repeated particle ID, every rank owning a grid. The reload must start from the base leg's last logged dump, itself complete, at its cycle; log exactly one dump, at exactly that cycle + 2, complete against the same schema; and say "Stopping on top grid cycle limit.". New failing cases: an empty group, another dump's stem, a repeated grid number or particle ID, a wrong shape, a NaN, a short particle list; a short reload, an extra later reload dump, an empty final group, no cycle-limit stop, a reload from the dump before the last.
+4. *The digest.* Every stage's run record now holds `patch_sha256` for both diffs.
+
+**Please check:** whether items 2 and 3 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
