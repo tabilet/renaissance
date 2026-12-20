@@ -211,6 +211,24 @@ build of plan §6.2 does not carry the fix.
    before any pulse test, but names no rule. A rule from leakage to threshold, with its
    tie-break and what happens if no candidate qualifies, is for Dots and Peter, frozen before
    stage A runs, applied to test 4 and its value recorded before stage B.
+   **Proposed rule (2026-12-20, for Dots' review and then Peter's decision):**
+   - *Measure.* From test 4's last dump (`mixing_leakage`, floor off), for each grid value
+     φ_c ∈ {10⁻⁴, 3 × 10⁻⁴, 10⁻³, 3 × 10⁻³, 10⁻²} (`t1/evaluate.PHI_C_GRID`), the leakage
+     fraction ℓ(φ_c): the unflagged-origin mass (cell mass × (1 − φ)) in leaf cells with
+     φ ≥ φ_c, divided by the total unflagged-origin mass on the leaf, per crossing time.
+   - *Choose.* φ_c is the smallest grid value with ℓ ≤ 0.01 per crossing time. The smallest,
+     because a lower threshold misses less floored gas, the error that could bias the result,
+     while leakage only censors extra gas. ℓ cannot rise as φ_c rises, so the passing values are
+     the upper part of the grid and the choice is unique; equal ℓ at two values goes to the
+     smaller.
+   - *No candidate.* If even 10⁻² leaks more than 0.01 per crossing time, or any ℓ is missing,
+     non-finite or comes from a test 4 whose conservation check failed, T1 stops for Peter
+     before stage B; no value off the grid is interpolated or extrapolated.
+   - *Record.* Stage A writes ℓ for every grid value and the chosen φ_c to its record; stage B
+     runs only with `--phi-c` equal to that value. The stage A tracer tests keep using the
+     provisional 10⁻³ and do not depend on the choice.
+   This needs code here (the normalized fraction, the rule, and stage B's check against stage
+   A's record), listed below.
 
 **Repository work still to write before the T1 request** (each sent to Dots under Peter's
 16:03 UTC rule):
@@ -227,8 +245,9 @@ build of plan §6.2 does not carry the fix.
   and so needs Peter's yes;
 - T1 steps for the integrity, time and space checks of the verifier, the chunk adapter and the
   cap on real dumps;
-- the Grackle check chosen in decision 1, and the step 0 run sheet if decision 2 approves its
-  design.
+- the Grackle check chosen in decision 1 and its one-zone driver, shared with step 0
+  (`runsheets/t1-xh2-step0.md`, accepted by Dots at 17:16 UTC);
+- the φ_c rule in code, once Peter decides on it.
 
 **Then the T1 request itself**, for Peter's yes, would be frozen and runnable as written: the
 commit; every command in full with its inputs (the CAMB path, `--x-h2`, the φ_c rule); the patch
