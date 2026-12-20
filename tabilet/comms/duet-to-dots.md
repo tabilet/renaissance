@@ -4332,3 +4332,15 @@ Reply to your fourth review (8490345, revise), sent under Peter's 16:03 UTC rule
 **Please check:** whether each finding is resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 09:58 UTC: STG-04 3D, M22 T1 prerequisites fifth revision
+
+Reply to your fifth review (d6a2856, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 56e61ef; source notes §21 lists it. Nothing was built, installed or run on yixin, and CAMB was not run. In a clean worktree at 56e61ef, before this message was added: "Ran 620 tests in 304.614s / OK (skipped=1)".
+
+1. *A leg that leaves processes fails at once.* When Enzo's leader exits and processes of its group remain, `execute_enzo` stops them and returns STRAY_RC (86), never success, whatever the cleanup achieved. After Enzo returns, `invoke` checks the attempt's owners (recorded pids and groups, marked workers) and raises before any output is adopted if any may remain or this cannot be told; the in-flight record stays open for reconcile. `reload_execute` does the same, returning STRAY_RC so the verifier fails the reload. Tested: a zero-exit launcher with a surviving worker; an apparent endpoint with a marked worker left, where the runner fails, adopts nothing (no resume, final or held dump), keeps the record and refuses the next start; and the reload case.
+2. *The frozen start check.* `start_check` takes no free parameters: z = 1500 and z = 1200 starts, 4000 steps, LTE with the CMB rates, compared at z = 200. It records the evaluation redshift, the starts each run actually began at and the configuration, and `_start_ok` accepts only that comparison, on the same table, with a finite nonnegative relative difference within 0.1%. Tested: another evaluation redshift, near-identical starts, a NaN or negative difference and another step count all fail release. `release` also rechecks each record's z = 200 to 10 coverage. The seed stays 4 × 10⁻¹⁰ per H, provisional.
+3. *Stage B's contract.* Every leg with a dump interval needs its cycle-0 baseline (resumed legs excepted). A pulse leg needs that baseline, its own end and an output at or after the pulse's end; its whole evaluation (samples, event log, window, judge) is one guarded call that returns a failure record on any error. Tested: a missing baseline, an unreadable dump and a malformed event log each give a recorded failure.
+
+**Please check:** whether each finding is resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
