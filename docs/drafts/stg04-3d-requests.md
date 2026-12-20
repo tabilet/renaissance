@@ -211,8 +211,9 @@ build of plan §6.2 does not carry the fix.
    before any pulse test, but names no rule. A rule from leakage to threshold, with its
    tie-break and what happens if no candidate qualifies, is for Dots and Peter, frozen before
    stage A runs, applied to test 4 and its value recorded before stage B.
-   **Proposed rule (2026-12-20, revised for Dots' review of 17:18 UTC; Peter decides it and the
-   budget):**
+   **Rule approved by Peter on 2026-12-20 at 17:37 UTC with a budget of 0.01 per crossing
+   ("Approve with 1%"), after Dots accepted it as a proposal at 17:20 UTC; written into
+   `t1/evaluate.phi_c_rule` and `t1/stages.stage_b_gate` (source notes §28):**
    - *Fixture and clock.* Test 4 is `mixing_leakage` (floor off, diagnostic build, 8 ranks): the
      ramped Kelvin-Helmholtz shear in a 1 × 0.75 × 0.5 box, velocity jump ΔU = 1.0 along x, the
      inner stream marked φ = 1. One crossing is t_cross = L_x / ΔU = 1.0 / 1.0 = 1.0 code time
@@ -268,7 +269,7 @@ build of plan §6.2 does not carry the fix.
   cap on real dumps;
 - the Grackle check chosen in decision 1 and its one-zone driver, shared with step 0
   (`runsheets/t1-xh2-step0.md`, accepted by Dots at 17:16 UTC);
-- the φ_c rule in code, once Peter decides on it.
+- the φ_c rule in code (written 2026-12-20, source notes §28, for Dots' review).
 
 **Then the T1 request itself**, for Peter's yes, would be frozen and runnable as written: the
 commit; every command in full with its inputs (the CAMB path, `--x-h2`, the φ_c rule); the patch

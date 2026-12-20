@@ -467,6 +467,8 @@ def judge_stage_a(runs):
     R["mixing_leakage"] = {"conservation": judged(lambda: evaluate.conservation(m), k),
                            "leakage": judged(lambda: evaluate.leakage(m), k),
                            "sticky": judged(lambda: evaluate.sticky(m), k)}
+    R["mixing_leakage"]["phi_c"] = judged(lambda: evaluate.phi_c_rule(
+        m, ok_m, R["mixing_leakage"]["conservation"].get("verdict")), [])
     rd, ok_r, _ = leg("refine_derefine", "diag", 8, diag=True)
     k = [(("refine_derefine", "diag", 8, ""), ok_r)]
     R["refine_derefine"] = {"conservation": judged(lambda: evaluate.conservation(rd), k),
@@ -680,11 +682,43 @@ def tests_1_to_8(a, b):
     return [bool(x) if x is not None else False for x in v]
 
 
+def binding():
+    """What ties a stage B run to its stage A record: the two diffs' digests, every Enzo
+    binary's digest, and the repository commit."""
+    import subprocess
+    bins = {b: runmod.sha256(runmod.enzo_binary(b)) for b in runmod.ENZO_BUILDS
+            if os.path.exists(runmod.enzo_binary(b))}
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                                cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip() or None
+    except OSError:
+        commit = None
+    return {"patches": {os.path.basename(p): h for p, h in runmod.check_patch_hashes().items()},
+            "binaries": bins, "commit": commit}
+
+
+def stage_b_gate(a, phi_c, now):
+    """Stage B runs only on the stage A record of the same patches, binaries and commit, with
+    test 4's frozen phi_c (the approved rule) and with phi_c equal to it. Returns the reason to
+    stop, or None."""
+    if a.get("binding") != now or not now.get("commit"):
+        return "the stage A record is from another build, patch or commit"
+    rule = (a.get("judged", {}).get("mixing_leakage") or {}).get("phi_c") or {}
+    if not rule.get("verdict") or rule.get("chosen") is None:
+        return "test 4 froze no phi_c (" + str(rule.get("why")) + "); stop for Peter"
+    if phi_c is None or float(phi_c) != float(rule["chosen"]):
+        return f"--phi-c {phi_c} is not the frozen {rule['chosen']}"
+    return None
+
+
 def run_stage(stage, args, execute, out):
-    rec = {"runs": []}
+    rec = {"runs": [], "binding": binding()}
     if stage == "B":
         with open(f"{out}/record-stageA.json") as f:
             a = json.load(f)
+        why = stage_b_gate(a, args.phi_c, rec["binding"])
+        if why:
+            raise SystemExit(f"stage B stops: {why}")
         if not a["judged"].get("diag_counts"):
             raise SystemExit("the diagnostic build did not match the patched build on both "
                              "equivalence checks; stage B stops")

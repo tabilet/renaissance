@@ -29,6 +29,11 @@ from experiments.stg04_3d.inputs import streaming
 from experiments.stg04_3d.t1 import judge
 
 PHI_C_GRID = (1e-4, 3e-4, 1e-3, 3e-3, 1e-2)
+# The phi_c rule (Peter, 2026-12-20 17:37 UTC: "Approve with 1%"; requests draft, Request 4,
+# decision 3): test 4's crossing time, L_x / dU of the mixing_leakage fixture, and the budget.
+PHI_C_T_CROSS = 1.0
+PHI_C_BUDGET = 0.01
+PHI_C_MASS_DRIFT = 0.01
 RAISED_MARGIN = 2.0
 POSITION_DECIMALS = 12
 
@@ -1018,3 +1023,57 @@ def cpu_dump_split(decisions, logged, ranks, trace, stop_cpu, print_rtol=1e-5):
                     **values)
     return _rec(True, "every rank applied the root's decision through real splits both ways",
                 **values)
+
+
+def phi_c_rule(dumps, leg_ok, conservation_ok, t_cross=PHI_C_T_CROSS, budget=PHI_C_BUDGET,
+               grid=PHI_C_GRID, drift=PHI_C_MASS_DRIFT):
+    """The approved rule that freezes phi_c from test 4 (requests draft, Request 4, decision 3).
+    On the final leaf cells, for each grid value c, the endpoint leakage fraction per crossing
+    l(c) = sum m (1 - phi) [phi >= c] / sum m (1 - phi) / N, with N = (t_final - t_baseline) /
+    t_cross between the verified cycle-0 baseline and the verified last dump. Eligible only if
+    the leg verified, its first dump is cycle 0, N and the unflagged-origin mass U are finite
+    and positive at both ends, every leaf mass is finite and positive and 0 <= phi <= 1 as
+    written (no clipping) on both states, test 4's conservation check passed, and U drifted by
+    at most `drift` of its baseline value. phi_c is the smallest grid value with l <= budget
+    (inclusive); none, or an ineligible test 4, is a stop for Peter before stage B."""
+    def stop(why, **v):
+        return _rec(False, why, chosen=None, stop_for_peter=True, budget=budget, **v)
+    if not leg_ok:
+        return stop("test 4's leg did not verify")
+    if conservation_ok is not True:
+        return stop("test 4's conservation check did not pass")
+    if len(dumps) < 2 or dumps[0].get("cycle") != 0:
+        return stop("no cycle-0 baseline and a later dump")
+    b, e = dumps[0], dumps[-1]
+    n = (float(e["time"]) - float(b["time"])) / float(t_cross)
+    if not (math.isfinite(n) and n > 0):
+        return stop("the elapsed crossings are not finite and positive", crossings=n)
+    um = {}
+    for name, d in (("baseline", b), ("final", e)):
+        m, phi = np.asarray(d["leaf"]["mass"], float), np.asarray(d["leaf"]["phi"], float)
+        if m.size == 0 or m.shape != phi.shape:
+            return stop(f"the {name} leaf is empty or malformed")
+        if not (np.all(np.isfinite(m)) and np.all(m > 0)):
+            return stop(f"a {name} leaf mass is not finite and positive")
+        if not (np.all(np.isfinite(phi)) and np.all(phi >= 0) and np.all(phi <= 1)):
+            return stop(f"a {name} phi is outside [0, 1]")
+        um[name] = float(np.sum(m * (1.0 - phi)))
+        if not (math.isfinite(um[name]) and um[name] > 0):
+            return stop(f"the {name} unflagged-origin mass is not positive", **{f"U_{name}": um[name]})
+    rel = abs(um["final"] - um["baseline"]) / um["baseline"]
+    values = {"crossings": n, "t_baseline": float(b["time"]), "t_final": float(e["time"]),
+              "t_cross": t_cross, "U_baseline": um["baseline"], "U_final": um["final"],
+              "U_drift": rel}
+    if rel > drift:
+        return stop("the unflagged-origin mass drifted", **values)
+    m, phi = np.asarray(e["leaf"]["mass"], float), np.asarray(e["leaf"]["phi"], float)
+    table = {}
+    for c in grid:
+        num = float(np.sum((m * (1.0 - phi))[phi >= c]))
+        raw = num / um["final"]
+        table[f"{c:g}"] = {"numerator": num, "raw_fraction": raw, "per_crossing": raw / n}
+    passing = [c for c in sorted(grid) if table[f"{c:g}"]["per_crossing"] <= budget]
+    if not passing:
+        return stop("no grid value meets the budget", table=table, **values)
+    return _rec(True, "phi_c frozen by the approved rule", chosen=passing[0], stop_for_peter=False,
+                budget=budget, table=table, **values)

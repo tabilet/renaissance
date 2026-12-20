@@ -952,3 +952,29 @@ Repository work only; nothing built or run.
    restarts from a dump is the reload's test, on the last dump only. New failing cases: a
    missing velocity, mass or type array, a float particle_index, a two-dimensional array, a
    schema without the core particle arrays, the final reload dump missing particle_mass.
+
+## 28. The φ_c rule in code (Peter, 2026-12-20 17:37 UTC: "Approve with 1%")
+
+Repository work only; nothing run. The rule Dots accepted as a proposal at 17:20 UTC (Request 4,
+decision 3) is `t1/evaluate.phi_c_rule`, judged in stage A as
+`judged["mixing_leakage"]["phi_c"]`, with `PHI_C_T_CROSS` = 1.0 (L_x/ΔU of test 4's fixture),
+`PHI_C_BUDGET` = 0.01 per crossing and `PHI_C_MASS_DRIFT` = 0.01 of the baseline U.
+
+1. *Eligibility first:* the leg verified, its first dump is cycle 0, N = (t_final − t_baseline)/
+   t_cross finite and positive, every leaf mass finite and positive and 0 ≤ φ ≤ 1 as read (no
+   clipping) on the baseline and the final state, U = Σ m(1 − φ) finite and positive at both,
+   test 4's conservation verdict true, and |U_final − U_baseline|/U_baseline ≤ 0.01. Any
+   failure returns `stop_for_peter` with the reason and no value.
+2. *The table:* for each grid value, the numerator, the raw fraction and the fraction per
+   crossing, with U at both ends, both times and N.
+3. *The choice:* the smallest grid value at or under the budget; none returns `stop_for_peter`.
+4. *Stage B's gate* (`t1/stages.stage_b_gate`, before any run): stage A's record must carry the
+   same `binding` (both diffs' digests, every Enzo binary's digest, the repository commit,
+   `t1/stages.binding`), a frozen φ_c, and `--phi-c` equal to it; otherwise stage B stops with
+   the reason. The stage A tracer diagnostics keep the provisional 10⁻³.
+5. *Tests* (`t1/test_phi_c.py`): the chosen value and its table by hand; exactly at the budget
+   passes and one ulp under it moves up; a tie goes to the smaller value; no passing value; a
+   nonzero baseline time and no elapsed time; each ineligible case (unverified leg, conservation
+   not passed, zero U, φ above 1, NaN, a negative baseline φ, drifted U, a zero mass, no cycle-0
+   baseline); the gate on a stale commit or binaries, no commit, another or missing φ_c, no
+   freeze; and run_stage B stopping before any run.
