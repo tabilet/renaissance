@@ -127,6 +127,30 @@ def check_patch_hashes():
     return got
 
 
+def attempt_path():
+    return f"{OUT}/attempt.json"
+
+
+def write_attempt(binding):
+    """The attempt manifest, written once by a `build` step that built and found every required
+    binary: a fresh attempt id and the build's binding. Stages A and B run only under it."""
+    import uuid
+    m = {"attempt_id": uuid.uuid4().hex, "created_utc":
+         time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "binding": binding}
+    with open(attempt_path(), "w") as f:
+        json.dump(m, f, indent=1, sort_keys=True)
+    return m, sha256(attempt_path())
+
+
+def read_attempt():
+    """The current attempt manifest and its digest; a missing one stops the stage."""
+    p = attempt_path()
+    if not os.path.isfile(p):
+        raise SystemExit("no attempt manifest: run the build step first")
+    with open(p) as f:
+        return json.load(f), sha256(p)
+
+
 def run_dir(problem, build, ranks, tag=""):
     return f"{OUT}/runs/{problem}/{build}-r{ranks}{tag}"
 
@@ -296,6 +320,7 @@ def main(argv=None):
     ap.add_argument("--phi-c", type=float)
     ap.add_argument("--camb-path", help="the M07 CAMB 2.0.5 build, for ic_64")
     ap.add_argument("--x-h2", type=float, help="initial x_H2 at z = 200, from the cited source")
+    ap.add_argument("--stage-a-sha256", help="for stage B: the digest stage A printed for its record")
     a = ap.parse_args(argv)
     if a.step == "plan":
         for label, cmd, _ in fetch_commands() + build_commands():
@@ -325,19 +350,39 @@ def main(argv=None):
             with open(f"{OUT}/record-build.json", "w") as f:
                 json.dump(record, f, indent=1)
             sys.exit("a source does not match source notes §1; nothing is built")
+        failed = None
         for label, cmd, cwd in build_commands():
             r = execute(cmd, cwd, f"{OUT}/build-{label.replace(' ', '_')}.log", 3 * 3600)
             r["label"] = label
             record["commands"].append(r)
             if r["returncode"] != 0:
+                failed = label
                 break
         record["binaries"] = {b: sha256(enzo_binary(b)) for b in ENZO_BUILDS
                               if os.path.exists(enzo_binary(b))}
+        missing = [b for b in ENZO_BUILDS if b not in record["binaries"]]
+        if not os.path.exists(MUSIC_BINARY):
+            missing.append("music")
+        if failed or missing:
+            record["failed"] = {"command": failed, "missing_binaries": missing}
+            with open(f"{OUT}/record-build.json", "w") as f:
+                json.dump(record, f, indent=1, default=str)
+            sys.exit(f"the build failed ({failed or 'missing ' + ', '.join(missing)}); "
+                     "no attempt manifest is written and nothing more runs")
+        from experiments.stg04_3d.t1 import stages
+        record["attempt"], record["attempt_sha256"] = write_attempt(stages.binding())
     else:
         if a.step == "stageB" and a.phi_c is None:
             sys.exit("stage B needs --phi-c, frozen from stage A's leakage table")
         from experiments.stg04_3d.t1 import stages
+        manifest, manifest_sha = read_attempt()
+        if stages.binding() != manifest["binding"]:
+            sys.exit("the patches, binaries or commit differ from the attempt manifest")
+        record.update(attempt_id=manifest["attempt_id"], attempt_sha256=manifest_sha,
+                      inputs={"x_h2": a.x_h2, "camb_path": a.camb_path}, completed=False)
+        a.attempt = (manifest, manifest_sha)
         record.update(stages.run_stage(a.step[-1], a, execute, OUT))
+        record["completed"] = True
     path = f"{OUT}/record-{a.step}.json"
     with open(path, "w") as f:
         json.dump(record, f, indent=1, default=str)

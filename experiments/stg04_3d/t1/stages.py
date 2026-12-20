@@ -467,8 +467,8 @@ def judge_stage_a(runs):
     R["mixing_leakage"] = {"conservation": judged(lambda: evaluate.conservation(m), k),
                            "leakage": judged(lambda: evaluate.leakage(m), k),
                            "sticky": judged(lambda: evaluate.sticky(m), k)}
-    R["mixing_leakage"]["phi_c"] = judged(lambda: evaluate.phi_c_rule(
-        m, ok_m, R["mixing_leakage"]["conservation"].get("verdict")), [])
+    R["mixing_leakage"]["phi_c"] = freeze_phi_c(m, ok_m,
+                                                R["mixing_leakage"]["conservation"].get("verdict"))
     rd, ok_r, _ = leg("refine_derefine", "diag", 8, diag=True)
     k = [(("refine_derefine", "diag", 8, ""), ok_r)]
     R["refine_derefine"] = {"conservation": judged(lambda: evaluate.conservation(rd), k),
@@ -682,6 +682,16 @@ def tests_1_to_8(a, b):
     return [bool(x) if x is not None else False for x in v]
 
 
+def freeze_phi_c(dumps, leg_ok, conservation_ok):
+    """The approved phi_c rule on test 4; a dump it cannot read is still a stop for Peter with
+    no value, never an exception that hides the disposition."""
+    try:
+        return evaluate.phi_c_rule(dumps, leg_ok, conservation_ok)
+    except Exception as e:
+        return {"verdict": False, "chosen": None, "stop_for_peter": True,
+                "why": f"could not apply the rule: {type(e).__name__}: {e}"}
+
+
 def binding():
     """What ties a stage B run to its stage A record: the two diffs' digests, every Enzo
     binary's digest, and the repository commit."""
@@ -697,12 +707,28 @@ def binding():
             "binaries": bins, "commit": commit}
 
 
-def stage_b_gate(a, phi_c, now):
-    """Stage B runs only on the stage A record of the same patches, binaries and commit, with
-    test 4's frozen phi_c (the approved rule) and with phi_c equal to it. Returns the reason to
-    stop, or None."""
-    if a.get("binding") != now or not now.get("commit"):
-        return "the stage A record is from another build, patch or commit"
+def stage_b_gate(a, args, now, record_sha):
+    """Stage B runs only on the completed stage A record of this attempt: its digest is the one
+    stage A printed (`--stage-a-sha256`), its attempt id and manifest digest are the current
+    manifest's, every required binary is in the binding, the patches, binaries and commit are
+    the same now, its inputs are the ones given now, test 4 froze phi_c by the approved rule,
+    and `--phi-c` equals it. Returns the reason to stop, or None."""
+    manifest, manifest_sha = getattr(args, "attempt", (None, None))
+    expected = getattr(args, "stage_a_sha256", None)
+    if not expected or record_sha != expected:
+        return "the stage A record is not the one named by --stage-a-sha256"
+    if not manifest or a.get("attempt_id") != manifest.get("attempt_id") \
+            or a.get("attempt_sha256") != manifest_sha:
+        return "the stage A record is from another attempt"
+    if a.get("completed") is not True:
+        return "the stage A record is incomplete"
+    if not now.get("commit") or a.get("binding") != now or manifest.get("binding") != now \
+            or sorted(now.get("binaries", {})) != sorted(runmod.ENZO_BUILDS):
+        return "the stage A record is from another build, patch or commit, or a build is missing"
+    if a.get("inputs") != {"x_h2": getattr(args, "x_h2", None),
+                           "camb_path": getattr(args, "camb_path", None)}:
+        return "stage A ran with other inputs"
+    phi_c = getattr(args, "phi_c", None)
     rule = (a.get("judged", {}).get("mixing_leakage") or {}).get("phi_c") or {}
     if not rule.get("verdict") or rule.get("chosen") is None:
         return "test 4 froze no phi_c (" + str(rule.get("why")) + "); stop for Peter"
@@ -714,9 +740,10 @@ def stage_b_gate(a, phi_c, now):
 def run_stage(stage, args, execute, out):
     rec = {"runs": [], "binding": binding()}
     if stage == "B":
-        with open(f"{out}/record-stageA.json") as f:
+        path = f"{out}/record-stageA.json"
+        with open(path) as f:
             a = json.load(f)
-        why = stage_b_gate(a, args.phi_c, rec["binding"])
+        why = stage_b_gate(a, args, rec["binding"], runmod.sha256(path))
         if why:
             raise SystemExit(f"stage B stops: {why}")
         if not a["judged"].get("diag_counts"):

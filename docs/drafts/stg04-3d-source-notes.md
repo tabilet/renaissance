@@ -978,3 +978,19 @@ decision 3) is `t1/evaluate.phi_c_rule`, judged in stage A as
    not passed, zero U, φ above 1, NaN, a negative baseline φ, drifted U, a zero mass, no cycle-0
    baseline); the gate on a stale commit or binaries, no commit, another or missing φ_c, no
    freeze; and run_stage B stopping before any run.
+6. *Revised for Dots' review of 17:46 UTC (attempt binding).* A `build` whose commands all
+   succeed and that finds all three Enzo binaries and MUSIC writes `attempt.json`
+   (`t1/run.write_attempt`: a fresh attempt id, its time and the binding); a failed command or a
+   missing binary writes the build record, no manifest, and exits nonzero (this also closes the
+   "exit 0 after a failed build" gap of Request 4). Stages A and B stop without the manifest or
+   when the binding now differs from it. Stage A's record carries the attempt id, the manifest's
+   digest, its inputs (`--x-h2`, `--camb-path`) and `completed`, set true only after its stage
+   finishes. Stage B (`t1/stages.stage_b_gate`) needs `--stage-a-sha256` equal to the record's
+   digest, the record's attempt id and manifest digest equal to the current manifest's,
+   `completed`, all three Enzo builds in the binding and the same binding now, the same inputs
+   given now, a frozen φ_c and `--phi-c` equal to it. An unreadable test 4 is still a stop with
+   no value (`t1/stages.freeze_phi_c`). New tests: an identical build from an older attempt, an
+   older manifest digest, an incomplete record, another record digest or none, a missing build,
+   other inputs, a failed build leaving no manifest and stage A refusing to start, a tie under
+   the approved budget, an unreadable test 4. The stage A verdicts that must pass before stage B
+   (the stop gates of Request 4) are separate and still to write.

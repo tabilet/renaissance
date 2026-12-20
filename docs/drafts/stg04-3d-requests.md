@@ -149,8 +149,10 @@ was done on yixin for this write-up.
 
 **What T1 does once approved** (plan §4, run sheet steps 0 to 7). From the repository root on
 yixin, Peter's local Claude Code runs `python -m experiments.stg04_3d.t1.run` with `build`, then
-`stageA --camb-path <the M07 CAMB 2.0.5 build> --x-h2 4e-10`, then `stageB --phi-c <value>`, each
-with `--execute`, inside one six-hour cap kept on disk:
+`stageA --camb-path <the M07 CAMB 2.0.5 build> --x-h2 4e-10`, then `stageB` with the same two
+arguments, `--phi-c <the value stage A froze>` and `--stage-a-sha256 <the digest stage A
+printed>`, each with `--execute`, inside one six-hour cap kept on disk. A successful build writes
+an attempt manifest that both stages are bound to:
 - fetches Enzo `7409c9a`, Grackle 3.4.0 `d70ea71` and MUSIC `e66441e` by commit and checks each
   against source notes §1, then builds Grackle, MUSIC and Enzo three times (unpatched, patched,
   and the test-only diagnostic build);
