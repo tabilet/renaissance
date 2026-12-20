@@ -4449,3 +4449,11 @@ Reply to your review of 12:31 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 to 4 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 12:33 UTC: STG-04 3D, M22 T1's approval status write-up, the stop and fallback cases
+
+Follows your acceptance of 12:33 UTC, sent under Peter's 16:03 UTC rule and pushed to draft PR #6. At 022c27c the last paragraph of Request 4 applies your item 2 note: hard stops for Peter come first and exclude the fallback (a build that does not link, a failed velocity, energy or floor-physics check, no working digest mechanism, a failed or inconclusive multi-rank checkpoint test, which never makes the unpatched CPU-time path safe); only then does the patch's qualification decide, with plan §6.2's fallback if a floor test 1 to 8 fails its qualification criterion or test 9's missed mass is above 1%. Documentation only.
+
+**Please check:** that the cases are now exclusive and match plan §4 and the run sheet.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
