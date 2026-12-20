@@ -123,12 +123,47 @@ class Floor(unittest.TestCase):
                     self.ev(0.9, [1], phi_min=float("nan"))):
             self.assertFalse(E.floor_acts([d1, d2], **self.P, events=[bad], finest_dx=dx)["verdict"])
 
+    def test_floor_physics_and_marking_from_a_real_log(self):
+        """Unmocked: the decoded log routes a non-finite colour to the marking (Q-02) and a
+        failed action to the physics (HS-18) (Dots, 18:39 UTC review, item 2)."""
+        from experiments.stg04_3d.t1 import stages
+        dx = 1 / 32 / 2 ** 8
+        d1 = collapse_dump(100.0, 1e-6, 1.0, [True, False], time=1.0, cycle=10)
+        d2 = collapse_dump(100.0, 1e-6, 1.0, [True, True], time=2.0, cycle=20)
+        logs = {"nonfinite colour": f"EVENT 0.9 {dx!r} 4 3 0.25 1 2 1\nTRACER 0.9 1\nCHECK 1.0 10 1 1\nCHECK 2.0 20 0 0\n",
+                "nan colour": f"EVENT 0.9 {dx!r} 4 3 0.25 nan 0 1\nTRACER 0.9 1\nCHECK 1.0 10 1 1\nCHECK 2.0 20 0 0\n",
+                "no active cells": f"EVENT 0.9 {dx!r} 4 0 0 1 0 1\nTRACER 0.9 1\nCHECK 1.0 10 1 1\nCHECK 2.0 20 0 0\n",
+                "good": f"EVENT 0.9 {dx!r} 4 3 0.25 1 0 1\nTRACER 0.9 1\nCHECK 1.0 10 1 1\nCHECK 2.0 20 0 0\n"}
+        got = {}
+        for name, text in logs.items():
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "t1floor_events.0000.txt"), "w") as f:
+                    f.write(text)
+                events, until = E.read_floor_events(d, 1, dumps=[d1, d2])
+            got[name] = E.floor_acts([d1, d2], **self.P, events=events, finest_dx=dx,
+                                     checked_until=until)
+        self.assertTrue(got["good"]["floor_physics"]["verdict"] and got["good"]["marking"]["verdict"])
+        for name in ("nonfinite colour", "nan colour"):
+            self.assertTrue(got[name]["floor_physics"]["verdict"], name)
+            self.assertFalse(got[name]["marking"]["verdict"], name)
+        self.assertFalse(got["no active cells"]["floor_physics"]["verdict"])
+
+        def gates(r):
+            from experiments.stg04_3d.t1.test_phi_c import passing_stage_a
+            rec = passing_stage_a()
+            rec["judged"]["floor_acts"] = r
+            return stages.stage_a_gates(rec)["outcome"]
+        self.assertEqual(gates(got["nonfinite colour"]), "fallback")
+        self.assertEqual(gates(got["nan colour"]), "fallback")
+        self.assertEqual(gates(got["no active cells"]), "stop_for_peter")
+        self.assertEqual(gates(got["good"]), "stage_b")
+
     def test_event_log_reader(self):
         def write(d, r, text):
             with open(os.path.join(d, f"t1floor_events.{r:04d}.txt"), "w") as f:
                 f.write(text)
-        good0 = ("EVENT 1.5 0.001 4 3 0.25 1 2\nTRACER 1.5 7\nTRACER 1.5 9\nCHECK 2.0 20 1 2\n"
-                 "EVENT 2.5 0.001 1 1 0.1 1 0\nCHECK 3.0 30 1 0\n")
+        good0 = ("EVENT 1.5 0.001 4 3 0.25 1 0 2\nTRACER 1.5 7\nTRACER 1.5 9\nCHECK 2.0 20 1 2\n"
+                 "EVENT 2.5 0.001 1 1 0.1 1 0 0\nCHECK 3.0 30 1 0\n")
         with tempfile.TemporaryDirectory() as d:
             write(d, 0, good0)
             write(d, 1, "CHECK 2.0 20 0 0\nCHECK 3.0 30 0 0\n")        # an empty rank still checks
@@ -138,11 +173,11 @@ class Floor(unittest.TestCase):
             self.assertEqual(until, 3.0)
             with self.assertRaises(ValueError):
                 E.read_floor_events(d, 3)                              # rank 2 missing
-        cases = {"truncated list": "EVENT 1.5 0.001 4 3 0.25 1 2\nTRACER 1.5 7\nCHECK 2.0 20 1 1\n",
-                 "truncated tail": "CHECK 1.0 10 0 0\nEVENT 1.5 0.001 4 3 0.25 1 2\nTRACER 1.5 7\n",
-                 "count mismatch": "EVENT 1.5 0.001 4 3 0.25 1 0\nCHECK 2.0 20 2 0\n",
-                 "no check": "EVENT 1.5 0.001 4 3 0.25 1 0\n",
-                 "wrong time": "EVENT 1.5 0.001 4 3 0.25 1 1\nTRACER 9.0 3\nCHECK 2.0 20 1 1\n",
+        cases = {"truncated list": "EVENT 1.5 0.001 4 3 0.25 1 0 2\nTRACER 1.5 7\nCHECK 2.0 20 1 1\n",
+                 "truncated tail": "CHECK 1.0 10 0 0\nEVENT 1.5 0.001 4 3 0.25 1 0 2\nTRACER 1.5 7\n",
+                 "count mismatch": "EVENT 1.5 0.001 4 3 0.25 1 0 0\nCHECK 2.0 20 2 0\n",
+                 "no check": "EVENT 1.5 0.001 4 3 0.25 1 0 0\n",
+                 "wrong time": "EVENT 1.5 0.001 4 3 0.25 1 0 1\nTRACER 9.0 3\nCHECK 2.0 20 1 1\n",
                  "malformed": "EVENT 1.5 0.001\nCHECK 2.0 20 1 0\n"}
         for what, text in cases.items():
             with self.subTest(what), tempfile.TemporaryDirectory() as d:
@@ -169,10 +204,10 @@ class Floor(unittest.TestCase):
             write(d, 1, full)
             with self.assertRaises(ValueError):                       # times must match too
                 E.read_floor_events(d, 2, dumps=[dict(s, time=s["time"] + 0.5) for s in samples])
-            write(d, 1, full + "EVENT 3.5 0.001 1 1 0.1 1 0\n")    # an unclosed tail
+            write(d, 1, full + "EVENT 3.5 0.001 1 1 0.1 1 0 0\n")    # an unclosed tail
             with self.assertRaises(ValueError):
                 E.read_floor_events(d, 2, dumps=samples)
-            write(d, 1, full.replace("CHECK 2.0 20 0 0", "EVENT 1.5 0.001 1 1 0.1 1 0\n"
+            write(d, 1, full.replace("CHECK 2.0 20 0 0", "EVENT 1.5 0.001 1 1 0.1 1 0 0\n"
                                      "CHECK 2.0 20 1 0\nCHECK 2.0 20 0 1"))
             with self.assertRaises(ValueError):                       # a second CHECK counting
                 E.read_floor_events(d, 2, dumps=samples)
@@ -184,7 +219,7 @@ class Floor(unittest.TestCase):
         samples = [{"cycle": 10, "time": 1.0}, {"cycle": 20, "time": 2.0}]
         for text in ("CHECK 1.0 10 0 0\nCHECK nan 20 0 0\n",
                      "CHECK 1.0 10 0 0\nCHECK 2.0 20 0 0\nCHECK 2.5 20 0 0\n",
-                     "EVENT inf 0.001 1 1 0.1 1 0\nCHECK 1.0 10 1 0\nCHECK 2.0 20 0 0\n"):
+                     "EVENT inf 0.001 1 1 0.1 1 0 0\nCHECK 1.0 10 1 0\nCHECK 2.0 20 0 0\n"):
             with self.subTest(text), tempfile.TemporaryDirectory() as d:
                 write(d, 0, text)
                 with self.assertRaises(ValueError):

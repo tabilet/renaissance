@@ -1053,3 +1053,45 @@ exactly true passes; false, None (unverified) and missing fail.
   Peter), and the patch's marking of it is Q-02. `require` now also fails every sub-verdict of
   a judge whose legs failed. Test 4's precedence is stated: the φ_c rule needs Q-04, so a real
   Q-04 failure also fails HS-16 and stops for Peter; tested with both verdicts produced together.
+- *Revised for Dots' review of 18:39 UTC.* HS-18 rests on the floor's own action only
+  (`evaluate._valid_event`: acted cells, active and uncovered, with finite positive mass; the
+  patch's Acted is floored pressure above unfloored); the colour is the marking
+  (`evaluate._marked`, Q-02). The diagnostic diff now takes the least phi/rho over finite
+  ratios and writes the count of NaN or infinite ratios as a new EVENT field before the tracer
+  count; its sha256 changes from `1efa25e9…` to `3465a5b0…` (applies in order on the pinned
+  commit after the floor diff; syntax-only compile of `Grid_FloorHistory.C`, no error). New
+  unmocked test (`t1/test_evaluate.py`): decoded logs with good action and a non-finite count,
+  with a NaN least ratio, with no active cells, and good, each through `floor_acts` and the
+  gates (fallback, fallback, stop for Peter, stage B).
+
+## 30. The one-zone Grackle code (Peter, 2026-12-20 18:19 UTC: "Write the rest")
+
+Repository work only; nothing built or run. `t1/onezone/grackle_onezone.c` (with its
+CMakeLists, built in T1's build step against the installed Grackle by `find_package`) and
+`t1/onezone.py` implement the step 0 run sheet (`runsheets/t1-xh2-step0.md`, accepted at 17:16
+UTC) and Grackle's table-free check (HS-17), wired into stage A by `t1/stages.onezone_runs`
+(after the runs, before judging; step 0 never stops T1, the check is a hard stop).
+
+1. *Driver.* Reads `grackle.<name>` parameters by Grackle's own names, proper units, the start
+   state and driver flags; refuses UV background or metal cooling; sets `grackle_verbose` so
+   Grackle prints its own parameter listing; writes every parameter to `OUT.params`; builds the
+   start state as the run sheet's bookkeeping (X from `HydrogenFractionByMass`, HI by
+   subtraction, He neutral, electrons from charge, refusing a negative or non-neutral start);
+   each step scales species, density and energy, sets a_value, k27 and k28 (converted unless
+   told not to), prescribes T by iterating the energy against `local_calculate_temperature`,
+   calls `local_solve_chemistry`, and writes the state, both cooling times (ih2co 1 and 0) and,
+   with the rate check, Grackle's H₂⁺ source S and sink D from its rate tables interpolated as
+   `solve_rate_cool_g.F:1208-1227`. Syntax-only compile against the 3.4.0 headers, no warning.
+2. *Python.* The mean-history grid (four segments, 58/81/101/136 steps, nested halving, times
+   from the background's H(z)); the three M12 fixtures, read from the archive, its sha256
+   checked, and each path checked against M12's ramp formula; the fixed z = 30 bath; the arms'
+   starts; parsing; the H₂ line-cooling observable with its guard; the labels; convergence; the
+   approved rule; controls (a), (b), (c); the table-free check (H₂ forms, the hold's energy
+   loss against the trapezoid of e/t_cool to 5% and converged to 1%, H₂ line cooling resolved,
+   a cooling-off run at least 10% hotter, no table read, the same parameters as Grackle printed
+   on Enzo's root in the ic_64 run's log).
+3. *Tests* (`t1/test_onezone.py`, 18): grids and fixtures, the archive's hash, parameters, the
+   observable's sign and guard, labels, the rule (exactly 1.5, above it, unresolved values,
+   non-convergence, a label change), convergence, each control and its failure modes, the
+   listing and table checks, the table-free check and each of its parts failing, a fake driver
+   through `run_driver`, and the stage A wiring with and without CAMB.

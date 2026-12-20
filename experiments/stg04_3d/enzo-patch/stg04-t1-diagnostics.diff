@@ -205,7 +205,7 @@ index f809e56..9ed3ea3 100644
  
  		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 26ddfe0..ecb27aa 100644
+index 26ddfe0..8c4d62d 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
 @@ -98,11 +98,28 @@ int grid::FloorHistoryMark(float *FlooredPressure)
@@ -238,7 +238,7 @@ index 26ddfe0..ecb27aa 100644
    }
    delete [] Unfloored;
  
-@@ -118,6 +135,68 @@ int grid::FloorHistoryMark(float *FlooredPressure)
+@@ -118,6 +135,71 @@ int grid::FloorHistoryMark(float *FlooredPressure)
      }
    }
  
@@ -251,13 +251,15 @@ index 26ddfe0..ecb27aa 100644
 +     floor tests 1 and 8 read these as the time-aligned record of where the
 +     floor acted and which tracers it reached (Dots 739e160 item 4). */
 +  if (T1FloorEventLog) {
-+    int nall = 0, nact = 0;
++    int nall = 0, nact = 0, nbad = 0;
 +    double mact = 0, phimin = 1e300;
 +    for (i = 0; i < size; i++)
 +      if (Acted[i]) {
 +	nall++;
 +	double r = double(BaryonField[FloorNum][i]) / double(BaryonField[DensNum][i]);
-+	if (r < phimin)
++	if (!(r - r == 0))	/* NaN or infinite: counted, not skipped */
++	  nbad++;
++	else if (r < phimin)
 +	  phimin = r;
 +	if (this->T1DiagCountsIndex(i)) {
 +	  nact++;
@@ -280,10 +282,11 @@ index 26ddfe0..ecb27aa 100644
 +      FILE *fp = fopen(name, "a");
 +      int bad = (fp == NULL);
 +      /* EVENT line: time, cell width, acted cells, of them active and
-+	 uncovered, their mass, least phi / rho, and the TRACER lines that
-+	 follow, so a truncated list is detected. */
-+      if (!bad && fprintf(fp, "EVENT %"GOUTSYM" %"GOUTSYM" %"ISYM" %"ISYM" %.17g %.17g %"ISYM"\n",
-+			  Time, CellWidth[0][0], nall, nact, mact, phimin, ntr) < 0)
++	 uncovered, their mass, least finite phi / rho, the acted cells whose
++	 phi / rho is not finite, and the TRACER lines that follow, so a
++	 truncated list is detected. */
++      if (!bad && fprintf(fp, "EVENT %"GOUTSYM" %"GOUTSYM" %"ISYM" %"ISYM" %.17g %.17g %"ISYM" %"ISYM"\n",
++			  Time, CellWidth[0][0], nall, nact, mact, phimin, nbad, ntr) < 0)
 +	bad = 1;
 +      for (n = 0; n < NumberOfParticles && !bad; n++) {
 +	if (ParticleType[n] != PARTICLE_TYPE_TRACER)

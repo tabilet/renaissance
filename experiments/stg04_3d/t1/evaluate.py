@@ -67,7 +67,8 @@ def floor_pressure(rho, dx, gamma, G, K, a=1.0):
 
 def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
     """The diagnostic build's floor event log over all ranks: a list of events, each {"time",
-    "dx", "n_all", "n_active", "mass_active", "phi_min", "tracers": set of IDs, "rank"}, in time
+    "dx", "n_all", "n_active", "mass_active", "phi_min" (the least finite phi / rho),
+    "n_nonfinite" (acted cells whose phi / rho is not finite), "tracers": set of IDs, "rank"}, in time
     order, and the last CHECK time common to every rank. Every rank 0 .. ranks-1 must have a
     file with at least one CHECK line (written at each dump, events or none); the EVENT and
     TRACER lines between two CHECKs must number what the later CHECK says; each EVENT must be
@@ -91,11 +92,12 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
             kind = parts[0]
             if owed and kind != "TRACER":
                 raise ValueError(f"{path}: an EVENT's tracer list is truncated")
-            if kind == "EVENT" and len(parts) == 8 and math.isfinite(float(parts[1])):
+            if kind == "EVENT" and len(parts) == 9 and math.isfinite(float(parts[1])):
                 cur = {"time": float(parts[1]), "dx": float(parts[2]), "n_all": int(parts[3]),
                        "n_active": int(parts[4]), "mass_active": float(parts[5]),
-                       "phi_min": float(parts[6]), "tracers": set(), "rank": r}
-                owed = int(parts[7])
+                       "phi_min": float(parts[6]), "n_nonfinite": int(parts[7]),
+                       "tracers": set(), "rank": r}
+                owed = int(parts[8])
                 events.append(cur)
                 n_ev += 1
             elif kind == "TRACER" and len(parts) == 3 and cur is not None and owed > 0 \
@@ -146,8 +148,15 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
 
 
 def _valid_event(e):
-    return (e["n_active"] > 0 and e["mass_active"] > 0 and math.isfinite(e["mass_active"])
-            and math.isfinite(e["phi_min"]))
+    """The floor's own action, apart from its marking: it acted (the patch's Acted, floored
+    pressure above the unfloored) on active cells with finite, positive mass."""
+    return e["n_active"] > 0 and e["mass_active"] > 0 and math.isfinite(e["mass_active"])
+
+
+def _marked(e):
+    """The patch marked every acted cell: no non-finite phi / rho, and the least finite one is
+    1 to round-off."""
+    return e.get("n_nonfinite", 0) == 0 and math.isfinite(e["phi_min"]) and e["phi_min"] >= 1 - 1e-12
 
 
 def _flagged_ids(d):
@@ -195,7 +204,7 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
                     floor_physics=_rec(False, "the floor never acted on the finest level"),
                     marking=_rec(None, "nothing to mark"))
     valid = all(_valid_event(e) for e in fine)
-    phi_ok = all(e["phi_min"] >= 1 - 1e-12 for e in fine)
+    phi_ok = all(_marked(e) for e in fine)
     exposed = set().union(*(e["tracers"] for e in fine))
     flag_ok, detail = exposed_flagged_after(fine, dumps, checked_until)
     ok = valid and phi_ok and bool(exposed) and flag_ok and detail["checks"] > 0

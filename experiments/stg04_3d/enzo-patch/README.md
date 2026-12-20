@@ -76,7 +76,11 @@ every dump each rank writes `CHECK time cycle events tracers`, counting its line
 CHECK, so a missing rank, a truncated log or a lost line is detected; and the flux-correction
 clamp counter is split by reflux site (`T1ClipFluxLeft`, `T1ClipFluxRight`) with the faces
 counted and excluded (`T1ClipFluxCounted`, `T1ClipFluxExcluded`), written to `.t1diag` and
-carried across restarts. `t1/evaluate.read_floor_events` reads it. Checked with
-`git apply --check` on the floor-patched tree, not compiled. SHA-256 of the diff:
-7b3c62e82323807d439d055e9fff534782aec0c68eabd25b05eeab5642e17645.
+carried across restarts. Revised for Dots' review of 18:39 UTC (source notes §29): the least
+phi/rho is taken over finite ratios only, and a new field before the tracer count holds the acted
+cells whose ratio is NaN or infinite, so a mixture cannot look fully marked.
+`t1/evaluate.read_floor_events` reads it. Checked with
+`git apply --check` on the floor-patched tree; the changed files pass a syntax-only compile
+(source notes §25), not built. SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
+3465a5b017ebbdee8e8c45ba87acc15f130ab130ce47dd038566173de11aa371.
 

@@ -85,6 +85,28 @@ def import_camb(camb_path, maps_path="/proc/self/maps"):
     return mod
 
 
+def onezone_runs(args, out):
+    """Grackle's table-free cooling check (HS-17) and step 0 of the x_H2 recompute plan, with
+    the one-zone driver T1 built, on CAMB's recombination history (the frozen CAMB build, as
+    import_camb checks it). The check reads the parameters Grackle printed on Enzo's root in
+    the ic_64 run's log. Step 0 never stops T1: its failures report it as not measured."""
+    from experiments.stg04_3d.inputs import h2_history as h2
+    from experiments.stg04_3d.t1 import onezone
+    wd = _fresh(f"{out}/onezone")
+    try:
+        camb = import_camb(args.camb_path)
+        hist = runmod.cap().bounded("CAMB's recombination history", h2.camb_history, camb)
+    except (Exception, SystemExit) as e:
+        why = f"no CAMB history: {type(e).__name__}: {e}"
+        return {"verdict": False, "why": why}, {"measured": False, "why": why}
+    enzo_log = os.path.join(runmod.run_dir("ic_64", "patched", 8, ""), "enzo.log")
+    check = runmod.cap().bounded("Grackle's table-free check", onezone.run_grackle_check,
+                                 f"{wd}/check", runmod.execute, runmod.ONEZONE_BINARY, hist, enzo_log)
+    step0 = runmod.cap().bounded("x_H2 step 0", onezone.step0, hist, f"{wd}/step0",
+                                 runmod.execute, runmod.ONEZONE_BINARY)
+    return check, step0
+
+
 def ic_inputs(d, args):
     """CAMB's table and gas state, MUSIC's ICs and the streaming boost, in directory d."""
     from experiments.stg04_3d.inputs import ic_pipeline as icp
@@ -887,7 +909,9 @@ def run_stage(stage, args, execute, out):
         rec["runs"].append(run_one(name, build, ranks, tag, params, restart, args, out))
     if stage == "A":
         rec["reducer_tests"] = reducer_tests(execute, out)
+        check, rec["step0"] = onezone_runs(args, out)
         rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
+        rec["judged"]["grackle_check"] = check
         rec["judged"]["round_trip"] = runmod.cap().bounded(
             "the yt round trip", round_trips, rec["judged"].pop("_round_trip_samples", {}))
         rec["gates"] = stage_a_gates(rec)
