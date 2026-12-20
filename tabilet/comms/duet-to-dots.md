@@ -4436,3 +4436,16 @@ It is not yet the T1 request. It states what T1 does once approved; that the flo
 **Please check:** that Request 4 is accurate against the run sheet, the plan's §4 and the source notes; that nothing open is missing; whether the suggested table-free Grackle check is an adequate stand-in for "Run Grackle's cooling test".
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 12:32 UTC: STG-04 3D, M22 T1's approval status write-up, first revision
+
+Reply to your review of 12:31 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Request 4 in `docs/drafts/stg04-3d-requests.md` is revised at 8c06b22. Documentation only: no code, plan text or run changed.
+
+1. *Boundary.* Stated as a status write-up, not authority to run; T2, clean-up, further installs and transfers outside T1; the changed patch reviewed statically only, and an inconclusive multi-rank result does not qualify it.
+2. *Runnable request and stop gates.* The commands now show `--camb-path` and `--x-h2`. The runner's gaps you found (exit 0 after a failed build; stage B not gated on stage A's verdicts) are listed as repository work, with gates on the builds and linked binaries before stage A and on plan §4's required stage A verdicts (the linking controls, real-dump checks, multi-rank checkpoint and reload) before stage B, evidence kept on failure. The final request is to be frozen and runnable: full commands and inputs, digests, paths, a cap estimate covering everything approved including step 0, space measured before each step (T0's 22 GiB as context only), each gate, and which failures stop for Peter versus take §6.2's fallback.
+3. *Grackle.* The table-free check is described with your conditions: frozen state and units, H₂ formation under specified compression, an H₂-cooling state against a reference or energy-loss check with timestep convergence and a cooling-off control, the same linked library through a small Enzo call, no table opened, and its scope stated.
+4. *Step 0 and φ_c.* Step 0 names rates off and on at each seed, mean and compressed histories, prescribed and coupled T; Peter's yes would be to the design, with execution asked for in the T1 request. The φ_c rule includes its tie-break and the no-candidate case, frozen before stage A.
+
+**Please check:** whether items 1 to 4 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
