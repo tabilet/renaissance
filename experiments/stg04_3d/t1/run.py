@@ -32,7 +32,7 @@ UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build 
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
 PATCH_SHA256 = "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f"
-DIAG_SHA256 = "3465a5b017ebbdee8e8c45ba87acc15f130ab130ce47dd038566173de11aa371"
+DIAG_SHA256 = "bfa7b27264f6f1b7f564c4287116170be72672e1d05d6e4963e5e40707187604"
 JOBS = "8"
 
 ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}
@@ -81,6 +81,7 @@ def enzo_binary(build):
 
 
 MUSIC_BINARY = f"{OPT}/build/music/MUSIC"
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 ONEZONE_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "onezone")
 ONEZONE_BINARY = f"{OPT}/build/onezone/grackle_onezone"
 
@@ -102,10 +103,18 @@ def build_commands():
                       ["git", "-C", src, "apply", "--check", os.path.abspath(p)], None),
                      (f"enzo {build} apply {os.path.basename(p)}",
                       ["git", "-C", src, "apply", os.path.abspath(p)], None)]
+        # the diagnostic build also writes its compile commands, for the nonfinite witness
+        extra = ["-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"] if build == "diag" else []
         cmds += [(f"enzo {build} configure", ["cmake", "-S", src, "-B", f"{OPT}/build/enzo-{build}",
-                                               *g.cmake_args(g.BUILD_CMAKE)], None),
+                                               *g.cmake_args(g.BUILD_CMAKE), *extra], None),
                  (f"enzo {build} build", ["cmake", "--build", f"{OPT}/build/enzo-{build}", "-j", JOBS],
                   None)]
+        if build == "diag":
+            # the floor log's nonfinite test under the diagnostic build's own compile command
+            # (Dots' 19:00 UTC review of 182edc8, item 1; t1/nonfinite_witness.py)
+            cmds.append(("enzo diag nonfinite witness",
+                         [sys.executable, "-m", "experiments.stg04_3d.t1.nonfinite_witness",
+                          f"{OPT}/build/enzo-diag", f"{OUT}/nonfinite-witness"], REPO_ROOT))
     cmds += [("music configure", ["cmake", "-S", f"{UPSTREAM}/MUSIC", "-B", f"{OPT}/build/music",
                                   *g.cmake_args(g.MUSIC_CMAKE)], None),
              ("music build", ["cmake", "--build", f"{OPT}/build/music", "-j", JOBS], None)]

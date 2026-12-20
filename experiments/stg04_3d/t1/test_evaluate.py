@@ -178,7 +178,12 @@ class Floor(unittest.TestCase):
                  "count mismatch": "EVENT 1.5 0.001 4 3 0.25 1 0 0\nCHECK 2.0 20 2 0\n",
                  "no check": "EVENT 1.5 0.001 4 3 0.25 1 0 0\n",
                  "wrong time": "EVENT 1.5 0.001 4 3 0.25 1 0 1\nTRACER 9.0 3\nCHECK 2.0 20 1 1\n",
-                 "malformed": "EVENT 1.5 0.001\nCHECK 2.0 20 1 0\n"}
+                 "malformed": "EVENT 1.5 0.001\nCHECK 2.0 20 1 0\n",
+                 # impossible counts (Dots' 19:00 UTC review of 182edc8, item 1)
+                 "more nonfinite than acted": "EVENT 1.5 0.001 4 3 0.25 1 5 0\nCHECK 2.0 20 1 0\n",
+                 "negative nonfinite": "EVENT 1.5 0.001 4 3 0.25 1 -1 0\nCHECK 2.0 20 1 0\n",
+                 "more active than acted": "EVENT 1.5 0.001 4 5 0.25 1 0 0\nCHECK 2.0 20 1 0\n",
+                 "no acted cells": "EVENT 1.5 0.001 0 0 0 1 0 0\nCHECK 2.0 20 1 0\n"}
         for what, text in cases.items():
             with self.subTest(what), tempfile.TemporaryDirectory() as d:
                 write(d, 0, text)

@@ -98,6 +98,9 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
                        "phi_min": float(parts[6]), "n_nonfinite": int(parts[7]),
                        "tracers": set(), "rank": r}
                 owed = int(parts[8])
+                if not (0 <= cur["n_active"] <= cur["n_all"] and 0 <= cur["n_nonfinite"] <= cur["n_all"]
+                        and cur["n_all"] > 0 and owed >= 0):
+                    raise ValueError(f"{path}: an EVENT with impossible counts: {' '.join(parts)}")
                 events.append(cur)
                 n_ev += 1
             elif kind == "TRACER" and len(parts) == 3 and cur is not None and owed > 0 \

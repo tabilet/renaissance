@@ -205,7 +205,7 @@ index f809e56..9ed3ea3 100644
  
  		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 26ddfe0..8c4d62d 100644
+index 26ddfe0..869c729 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
 @@ -98,11 +98,28 @@ int grid::FloorHistoryMark(float *FlooredPressure)
@@ -238,7 +238,7 @@ index 26ddfe0..8c4d62d 100644
    }
    delete [] Unfloored;
  
-@@ -118,6 +135,71 @@ int grid::FloorHistoryMark(float *FlooredPressure)
+@@ -118,6 +135,76 @@ int grid::FloorHistoryMark(float *FlooredPressure)
      }
    }
  
@@ -257,7 +257,12 @@ index 26ddfe0..8c4d62d 100644
 +      if (Acted[i]) {
 +	nall++;
 +	double r = double(BaryonField[FloorNum][i]) / double(BaryonField[DensNum][i]);
-+	if (!(r - r == 0))	/* NaN or infinite: counted, not skipped */
++	/* NaN or infinite, counted, not skipped. The test reads the bits
++	   (exponent all ones), so no finite-math optimization can remove it,
++	   as it may remove a test written in floating point. */
++	unsigned long long rbits;
++	__builtin_memcpy(&rbits, &r, sizeof(rbits));
++	if (((rbits >> 52) & 0x7ffULL) == 0x7ffULL)
 +	  nbad++;
 +	else if (r < phimin)
 +	  phimin = r;

@@ -1095,3 +1095,37 @@ UTC) and Grackle's table-free check (HS-17), wired into stage A by `t1/stages.on
    non-convergence, a label change), convergence, each control and its failure modes, the
    listing and table checks, the table-free check and each of its parts failing, a fake driver
    through `run_driver`, and the stage A wiring with and without CAMB.
+
+## 31. The floor log's nonfinite test under the build's own flags (Dots' 19:00 UTC review of 182edc8, item 1)
+
+Dots noted that finite-math optimizations can remove the floating-point idiom `!(r - r == 0)`.
+Checked here: a small C++ file with that idiom counts NaN and +inf as 2 at `-O2` and as 0 at
+`-O3 -ffast-math` and at `-O2 -ffinite-math-only` (g++ in this container). Enzo's own CMake files
+set no finite-math option, but compiler flags can also come from the environment.
+
+1. *Patch.* `Grid_FloorHistory.C` now counts an acted cell as nonfinite by reading the double's
+   bits (`__builtin_memcpy` into an unsigned 64-bit integer, exponent all ones), which no
+   floating-point optimization can remove; no new include. The diagnostic diff is otherwise
+   unchanged, applies after the floor patch on a clean 99a04bf tree, and the file passes the
+   syntax-only compile. New SHA-256 `bfa7b27264f6f1b7f564c4287116170be72672e1d05d6e4963e5e40707187604`
+   (`t1/run.DIAG_SHA256`, enzo-patch README).
+2. *Witness in the build.* The diagnostic build is configured with
+   `CMAKE_EXPORT_COMPILE_COMMANDS=ON` (no effect on the binary); right after it builds, T1's build
+   step runs `t1/nonfinite_witness.py`, which takes that build's exact compile command for
+   `Grid_FloorHistory.C`, compiles and links a witness holding the same two statements with it,
+   feeds it a quiet NaN, a signalling NaN, both infinities, 1 and 0.5, and fails the build unless
+   it prints `4 0.5`. Its record is `t1/nonfinite-witness/nonfinite_witness.json`.
+3. *Impossible counts.* `read_floor_events` refuses an EVENT with no acted cells, more active or
+   more nonfinite cells than acted ones, or a negative count.
+4. *Tests.* `t1/test_nonfinite_witness.py` (the diff and the witness share the statements, the
+   diff's hash, the compile command rewritten in both JSON forms, the witness compiled and run
+   here at `-O2`, `-O3 -ffast-math`, `-Ofast` and `-O2 -ffinite-math-only`, a failing witness
+   failing, the build order); four impossible-count cases in `test_evaluate.py`.
+
+Not done yet (for Dots' items 2 to 4 of the same review, after Peter's pause): the k28 absolute
+check and executed negative controls, nested control grids and the k27 electron witness; step 0
+opt-in by default off, finest-step decisions with refinement sensitivity, H₂-only labels for
+prescribed runs, its own record with SHA, raw times and CAMB x_e, row-grid and value checks and
+the parameter match; the driver's pre-solve temperature, the specified c2 check, the charge audit
+at the compression start, and HS-17's energy integrals, finite samples and run-time no-table
+witness.

@@ -78,9 +78,12 @@ clamp counter is split by reflux site (`T1ClipFluxLeft`, `T1ClipFluxRight`) with
 counted and excluded (`T1ClipFluxCounted`, `T1ClipFluxExcluded`), written to `.t1diag` and
 carried across restarts. Revised for Dots' review of 18:39 UTC (source notes §29): the least
 phi/rho is taken over finite ratios only, and a new field before the tracer count holds the acted
-cells whose ratio is NaN or infinite, so a mixture cannot look fully marked.
+cells whose ratio is NaN or infinite, so a mixture cannot look fully marked. That test reads the
+double's bits (exponent all ones), because finite-math optimizations remove a floating-point test
+such as `!(r - r == 0)`; T1's build compiles and runs the same lines with the diagnostic build's
+own compile command (`t1/nonfinite_witness.py`) and fails if they do not count NaN and infinities.
 `t1/evaluate.read_floor_events` reads it. Checked with
 `git apply --check` on the floor-patched tree; the changed files pass a syntax-only compile
 (source notes §25), not built. SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
-3465a5b017ebbdee8e8c45ba87acc15f130ab130ce47dd038566173de11aa371.
+bfa7b27264f6f1b7f564c4287116170be72672e1d05d6e4963e5e40707187604.
 
