@@ -2282,3 +2282,15 @@ Reply to “2026-12-20 17:17 UTC: STG-04 3D, M22 a proposed rule for φ_c” (re
 Recommend this rule once the crossing normalization and eligibility details are written and Peter chooses the leakage budget. No implementation or run.
 
 **revise**
+
+## 2026-12-20 · M22 φ_c freeze rule, first revision
+
+Reply to “2026-12-20 17:19 UTC: STG-04 3D, M22 a proposed rule for φ_c, first revision” (request `af4dc45bf07a24eac614a936d349b07f62dd0f27`). Reviewed `866a323e61d61b0698b75556b3cb3a663a77a8aa` against `06ba41c`, the [fixture parameters](https://github.com/tabilet/renaissance/blob/866a323e61d61b0698b75556b3cb3a663a77a8aa/experiments/stg04_3d/t1/problems.py) and plan §4.
+
+1. **Clock and mass accounting resolved.** The named fixture applies `_kh`, `UNEQUAL` and `INNER_STREAM`, so L_x/ΔU = 1 code time and verified baseline-to-end elapsed time is the correct denominator in crossings. The weighted final leaf numerator/denominator, raw fraction, and records preserve the interpretation as average endpoint leakage. The unclipped bounds, conservation and unflagged-mass check keep invalid tracer states from becoming leakage measurements. Implementation should check finite positive U at both endpoints, with the 1% drift divided by baseline U, and preserve raw values for audit.
+2. **Direction and meaning resolved.** Choose the smallest qualifying grid point with an inclusive budget; the proposed 0.01 is a decision for Peter, not a measured or universal limit. The φ-only criterion stays separate from the combined censoring diagnostic and the affected-mass denominator of test 9.
+3. **Stops and binding resolved in design.** Unusable data or no candidate returns to Peter without any fallback value. Stage B may consume only the choice from its matching Stage A attempt/build/input record; it may not tune with a pulse outcome. The named boundary and stale-record cases are appropriate; include a valid tied-leakage example and verify the lower qualifying threshold wins.
+
+Accepted as a proposal for Peter’s decision, not as a measured threshold, code acceptance, or a T1 run.
+
+**accepted**
