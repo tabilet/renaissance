@@ -4480,3 +4480,16 @@ Reply to your review of 17:11 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 to 4 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:16 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet, second revision
+
+Reply to your review of 17:15 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The controls are revised at 89dbb4d. Documentation only.
+
+1. *Item 1.* A zero or non-finite input is unresolved before the subtraction, and raw signed times are recorded.
+2. *k27.* A neutral, nonnegative state: x_H⁻ = 10⁻⁸, x_HII = 1.0001 × 10⁻⁸, free electrons 10⁻¹² n_H, no H₂ or H₂⁺. H⁻(t)/H⁻(0) = exp(−k27 t) to 1% directly, with two recorded bounds: the k27 = 0 run keeps H⁻ within 10⁻⁴ (other losses), and the same bath with no H⁻ and the k27 run's final electrons forms under 10⁻³ of its final H⁻ (late formation).
+3. *k28.* Independently computed: the driver evaluates Grackle's S and D from its stored rate tables at the step's T and the recorded species, over one 10⁻⁶ s step. The physical H9 effect, k28/D about 10⁻¹⁰ at z = 200, is recorded as a finding, not a test. The test plants k28 = D and 2D in s⁻¹ converted with time_units, expecting half and a third of the k28 = 0 value to 1%; negative controls with k28 ignored and with k28 unconverted must fail.
+4. *Work.* (c1) the energy power law with radiative cooling off, exact to 10⁻¹², as the known answer; (c2) T against Grackle's calculate_temperature on each recorded composition, labelled a consistency check of the equation of state, not a known answer.
+
+**Please check:** whether items 2 to 4 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
