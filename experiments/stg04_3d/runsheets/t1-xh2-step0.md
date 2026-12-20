@@ -81,20 +81,34 @@ exists. Revised for Dots' review of 17:11 UTC.
   plus the controls. Minutes on one core.
 - **Known-answer controls, before any comparison** (each pinned in `t1/xh2_step0.py` and run at
   the base, half and quarter step; if one fails, no comparison is made and step 0 reports it):
-  - *(a) k27, H⁻ photodetachment.* State: z = 200, the mean n_H there, T = 550 K held,
-    x_HII = 10⁻¹² (so the H⁻ source k7 HI e⁻ is negligible), x_H⁻ = 10⁻⁸, x_H₂ = 0. Two runs on
-    the same state, k27 = H4(T_r) and k27 = 0, over 3/k27 of physical time in 1000 steps. The
-    ratio of the two H⁻ histories must equal exp(−k27 t) to 1% at every tenth of the time, and
-    agree to 1% at half and a quarter of the step. The k27 = 0 run is the baseline that carries
-    every other H⁻ loss, so they cancel in the ratio.
-  - *(b) k28, H₂⁺ photodissociation.* Same state with x_HII = 10⁻⁴ and x_H₂ = 10⁻⁶, one step, at
-    k28 = 0, H9(T_r) and 2 H9(T_r). Grackle's H₂⁺ is algebraic, S/(D + k28)
-    (`solve_rate_cool_g.F:2297-2307`), so 1/H₂II must be linear in k28 to 1% across the three.
-    This confirms the wiring of k28; the rate's values rest on the Galli & Palla 1998 formulas
-    checked in `inputs/test_h2_history.py`.
-  - *(c) Work update.* A no-cooling adiabatic control (`with_radiative_cooling = 0`, chemistry
-    on, photo-rates zero) on the baseline compression: the internal energy must equal
-    e₀ (n/n₀)^(2/3) to 10⁻¹² at every row, and T must follow T₀ (n/n₀)^(2/3) to 0.1%.
+  - *(a) k27, H⁻ photodetachment.* A neutral, nonnegative planted state: z = 200, the mean n_H
+    there, T = 550 K held, x_H⁻ = 10⁻⁸, x_HII = 1.0001 × 10⁻⁸ (so free electrons start at
+    10⁻¹² n_H and the charge balance holds), x_H₂ = x_H₂⁺ = 0, helium neutral. Run with
+    k27 = H4(T_r) over 3/k27 of physical time in 1000 steps: H⁻(t)/H⁻(0) must equal exp(−k27 t)
+    to 1% at every tenth of the time, and agree to 1% at half and a quarter of the step. The
+    other channels are bounded, not assumed: (i) the same state with k27 = 0 must keep H⁻ within
+    10⁻⁴ of itself over the interval (every other H⁻ loss); (ii) the same bath with x_H⁻ = 0 and
+    the free electrons the k27 run ends with (x_HII = 10⁻⁸ + 10⁻¹², x_e = 10⁻⁸ + 10⁻¹²) must
+    form less than 10⁻³ of the k27 run's final H⁻ over the interval (formation late in the
+    interval, after most H⁻ is gone). Both bounds are recorded with the result.
+  - *(b) k28, H₂⁺ photodissociation, against independently computed values.* The same bath with
+    x_HII = 10⁻⁴, x_H₂ = 10⁻⁶, H⁻ = 0 and the electrons that balance the charge, one step of
+    10⁻⁶ s so that the other species move by less than 10⁻⁸ of themselves (the step's input and
+    output species are both recorded). The driver evaluates Grackle's algebraic H₂⁺ source S and
+    sink D (`solve_rate_cool_g.F:2297-2307`) from Grackle's own stored rate tables, interpolated
+    at the step's T as Grackle does, and the recorded species. At the physical H9(T_r) the
+    expected effect, k28/D, is about 10⁻¹⁰ at z = 200, far below any tolerance; that value is
+    recorded as a finding, not as a test. The test plants k28 = D and 2D, given in s⁻¹ and
+    converted with `time_units`: H₂II must equal S/(D + k28) to 1%, that is, half and a third of
+    its k28 = 0 value, an effect far above the tolerance. Negative controls that must fail:
+    k28 ignored (left at zero while the expected value assumes it), and k28 passed in s⁻¹
+    without the `time_units` conversion.
+  - *(c) Work update.* (c1) With `with_radiative_cooling = 0` and the photo-rates zero, on the
+    baseline compression, the internal energy must equal e₀ (n/n₀)^(2/3) to 10⁻¹² at every row: a
+    known answer for the driver's work term. (c2) At every row the recorded T must equal Grackle's
+    `calculate_temperature` on that row's recorded composition and energy, to 10⁻¹⁰: a
+    consistency check of the evolving molecular weight and Grackle's equation of state, not a
+    known answer, and labelled so.
   - *(d) Labels.* Synthetic tables with known answers for each label below, including a parcel
     that starts below the T cut and never leaves it, one that leaves and re-enters, and one that
     reaches x_H₂ = 10⁻⁴ exactly.
@@ -105,7 +119,8 @@ exists. Revised for Dots' review of 17:11 UTC.
   cooling, so with t_on and t_off in seconds the positive H₂ line loss per unit mass is
   L_H₂ = e (1/t_off − 1/t_on), and t_H₂ = e / L_H₂. A value is *resolved* only if L_H₂ > 0 and
   L_H₂ ≥ 10⁻⁸ max(|e/t_on|, |e/t_off|); otherwise it is unresolved (zero, the wrong sign, or lost
-  in the subtraction). Net-heating and net-cooling states are both in the tests.
+  in the subtraction). A zero or non-finite e, t_on or t_off is unresolved before any subtraction.
+  The raw signed times are recorded. Net-heating and net-cooling states are both in the tests.
 - **Recorded at each judged point:** x_H₂, T, x_e (and CAMB's), Grackle's signed cooling time,
   L_H₂ and t_H₂ with their resolved flag.
 - **Judged points:** on the mean history, z = 150, 100, 60 and 30; on each compression, the end
