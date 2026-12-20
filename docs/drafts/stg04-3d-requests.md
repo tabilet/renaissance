@@ -211,24 +211,45 @@ build of plan §6.2 does not carry the fix.
    before any pulse test, but names no rule. A rule from leakage to threshold, with its
    tie-break and what happens if no candidate qualifies, is for Dots and Peter, frozen before
    stage A runs, applied to test 4 and its value recorded before stage B.
-   **Proposed rule (2026-12-20, for Dots' review and then Peter's decision):**
-   - *Measure.* From test 4's last dump (`mixing_leakage`, floor off), for each grid value
-     φ_c ∈ {10⁻⁴, 3 × 10⁻⁴, 10⁻³, 3 × 10⁻³, 10⁻²} (`t1/evaluate.PHI_C_GRID`), the leakage
-     fraction ℓ(φ_c): the unflagged-origin mass (cell mass × (1 − φ)) in leaf cells with
-     φ ≥ φ_c, divided by the total unflagged-origin mass on the leaf, per crossing time.
-   - *Choose.* φ_c is the smallest grid value with ℓ ≤ 0.01 per crossing time. The smallest,
-     because a lower threshold misses less floored gas, the error that could bias the result,
-     while leakage only censors extra gas. ℓ cannot rise as φ_c rises, so the passing values are
-     the upper part of the grid and the choice is unique; equal ℓ at two values goes to the
-     smaller.
-   - *No candidate.* If even 10⁻² leaks more than 0.01 per crossing time, or any ℓ is missing,
-     non-finite or comes from a test 4 whose conservation check failed, T1 stops for Peter
-     before stage B; no value off the grid is interpolated or extrapolated.
-   - *Record.* Stage A writes ℓ for every grid value and the chosen φ_c to its record; stage B
-     runs only with `--phi-c` equal to that value. The stage A tracer tests keep using the
-     provisional 10⁻³ and do not depend on the choice.
-   This needs code here (the normalized fraction, the rule, and stage B's check against stage
-   A's record), listed below.
+   **Proposed rule (2026-12-20, revised for Dots' review of 17:18 UTC; Peter decides it and the
+   budget):**
+   - *Fixture and clock.* Test 4 is `mixing_leakage` (floor off, diagnostic build, 8 ranks): the
+     ramped Kelvin-Helmholtz shear in a 1 × 0.75 × 0.5 box, velocity jump ΔU = 1.0 along x, the
+     inner stream marked φ = 1. One crossing is t_cross = L_x / ΔU = 1.0 / 1.0 = 1.0 code time
+     (the streamwise box length over the configured jump, not a sound-crossing time). The
+     elapsed crossings are N = (t_final − t_baseline) / t_cross, from the verified cycle-0
+     baseline to the verified last dump (StopTime 3.0, so N = 3 if the leg ends where it
+     should).
+   - *Measure.* For each grid value c ∈ {10⁻⁴, 3 × 10⁻⁴, 10⁻³, 3 × 10⁻³, 10⁻²}
+     (`t1/evaluate.PHI_C_GRID`), on the final leaf cells: the numerator Σ m (1 − φ) over cells
+     with φ ≥ c, the denominator U = Σ m (1 − φ) over all leaf cells, and the endpoint leakage
+     fraction ℓ(c) = numerator / U / N. This is an average endpoint leakage per crossing, not a
+     flux or a rate that holds at all times. The record keeps the numerator, U, both times, N and
+     the raw fraction numerator / U.
+   - *Eligibility, checked before any score.* The leg verified at its baseline and its end; N
+     finite and positive; U finite and positive; every leaf cell's mass finite and positive and
+     0 ≤ φ ≤ 1 on the baseline and final states as written, without clipping; test 4's
+     conservation and clipping check passed; and U at the end within 1% of U at the baseline.
+     If any fails, test 4 is unusable.
+   - *Choose.* φ_c is the smallest grid value with ℓ ≤ the budget, inclusive (ℓ exactly at the
+     budget passes). Proposed budget: 0.01 per crossing; the budget is Peter's choice. The
+     smallest, because raising c cannot increase the leakage and cannot reduce test 9's missed
+     affected mass on the same fixture. The budget is a T1 censoring budget for this fixture,
+     not a bound on bias or on leakage in the main run, and it is not the same quantity as
+     test 9's 1% of affected mass, which has another denominator. Extra censoring can fall
+     unevenly on different gas. The rule uses φ alone; a combined φ-and-tracer censoring figure
+     may be reported beside it and is never used to choose.
+   - *No candidate, or test 4 unusable.* T1 stops for Peter before stage B, with the reason
+     saved; no interpolation, no default, and no use of the provisional 10⁻³ in its place.
+   - *Record and binding.* Stage A records every ℓ, its inputs and the chosen value; stage B
+     runs only with `--phi-c` equal to the value in the stage A record of the same attempt,
+     build and inputs, and no stage B result may reselect it. Test 9 is a one-time
+     qualification, never a tuning pass. The stage A tracer diagnostics keep the provisional
+     10⁻³ only where they do not decide a test meant to use the frozen threshold.
+   - *Tests here, when written:* exactly at the budget, no passing value, a zero denominator,
+     invalid fields, a nonzero baseline time, a stale or mismatched stage A record.
+   This needs code here (the clock, the normalized fraction, eligibility, the rule and stage B's
+   binding to stage A's record), listed below.
 
 **Repository work still to write before the T1 request** (each sent to Dots under Peter's
 16:03 UTC rule):
