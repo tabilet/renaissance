@@ -191,40 +191,66 @@ def compare(raw, through_yt, expected_mass=None, rtol=RTOL, required=()):
 
 
 CORE_FIELDS = ("Density", "TotalEnergy", "x-velocity", "y-velocity", "z-velocity")
+# What Grid_Group_ReadGrid.C opens for every grid with particles at 7409c9a (lines 86-88, 739,
+# 768); particle_type and the attributes (790-880) depend on the run's settings, so they enter
+# the schema through the calibration dump.
+CORE_PARTICLES = tuple(f"particle_position_{a}" for a in "xyz") + tuple(
+    f"particle_velocity_{a}" for a in "xyz") + ("particle_mass", "particle_index")
 
 
 def grid_datasets(param_path, h5py):
-    """The dataset names in the first grid's group of a dump, for calibrating the schema that
-    dump_inventory then requires of every grid: from the run's cycle-0 dump."""
+    """The schema dump_inventory requires, calibrated from the run's cycle-0 dump: the gas
+    datasets of its first grid, and the particle datasets of its first grid with particles (the
+    readers' own set, CORE_PARTICLES, when no grid there has any)."""
     base = os.path.dirname(param_path)
-    g = read_hierarchy(param_path)[0]
-    with h5py.File(os.path.join(base, os.path.basename(g["BaryonFileName"])), "r") as f:
-        grp = f[f"Grid{g['id']:08d}"]
-        return tuple(sorted(k for k in grp.keys() if not k.startswith("particle_")))
+    grids = read_hierarchy(param_path)
+
+    def names(g):
+        with h5py.File(os.path.join(base, os.path.basename(g["BaryonFileName"])), "r") as f:
+            return tuple(f[f"Grid{g['id']:08d}"].keys())
+    gas = tuple(sorted(k for k in names(grids[0]) if not k.startswith("particle_")))
+    with_p = next((g for g in grids if g["NumberOfParticles"]), None)
+    part = (tuple(sorted(k for k in names(with_p) if k.startswith("particle_")))
+            if with_p else CORE_PARTICLES)
+    return {"fields": gas, "particles": part}
 
 
-def dump_inventory(param_path, h5py, ranks, required):
-    """Every rank's part of one dump, complete. The hierarchy must list grids 1 to N, each once,
-    each naming its Task; each grid's data file must be exactly `<dump>.cpu<Task>` for this
-    dump's own name, and hold the grid's group /Grid%08d with every `required` field (the schema
-    calibrated from the run's cycle-0 dump, which must hold CORE_FIELDS), each read whole, of
-    the grid's shape (with or without ghost zones) and finite; a grid with particles must hold
-    particle_index and the three positions, one per particle, and no particle ID may appear
-    twice in the dump; and every rank 0 to ranks - 1 must have written at least one grid."""
-    if not set(CORE_FIELDS) <= set(required):
-        return {"verdict": False, "why": "the calibrated schema lacks a core field",
-                "bad": sorted(set(CORE_FIELDS) - set(required)), "ranks_missing": [],
+def dump_inventory(param_path, h5py, ranks, required, cycle=None):
+    """Every rank's part of one dump, against `required` (grid_datasets, from the run's cycle-0
+    dump). The parameter file's InitialCycleNumber must be `cycle` when given. The hierarchy
+    must list grids 1 to N, each once, each naming its Task; each grid's data file must be
+    exactly `<dump>.cpu<Task>` for this dump's own name, and hold the grid's group /Grid%08d with
+    every gas field (which must include CORE_FIELDS), each read whole, of the grid's shape (with
+    or without ghost zones) and finite; a grid with particles must hold every particle dataset
+    (which must include CORE_PARTICLES), each one-dimensional with one value per particle,
+    finite, particle_index of integers; no particle ID may appear twice in the dump; and every
+    rank 0 to ranks - 1 must have written at least one grid. This is the data the pinned reader
+    opens for these settings; that Enzo restarts from it is the reload's test."""
+    fields, part = tuple(required["fields"]), tuple(required["particles"])
+
+    def fail(why, bad=()):
+        return {"verdict": False, "why": why, "bad": list(bad)[:20], "ranks_missing": [],
                 "n_grids": 0}
+    if not set(CORE_FIELDS) <= set(fields) or not set(CORE_PARTICLES) <= set(part):
+        return fail("the calibrated schema lacks a core dataset",
+                    sorted((set(CORE_FIELDS) - set(fields)) | (set(CORE_PARTICLES) - set(part))))
     base, stem = os.path.dirname(param_path), os.path.basename(param_path)
     try:
         grids = read_hierarchy(param_path)
+        header = None
+        with open(param_path) as f:
+            for line in f:
+                m = re.match(r"\s*InitialCycleNumber\s*=\s*(\S+)", line)
+                if m:
+                    header = int(m.group(1))
     except (OSError, ValueError) as e:
-        return {"verdict": False, "why": f"the hierarchy: {e}", "bad": [], "ranks_missing": [],
-                "n_grids": 0}
+        return fail(f"the hierarchy or parameter file: {e}")
+    if cycle is not None and header != cycle:
+        return fail(f"the parameter file says cycle {header}, OutputLog {cycle}")
     tasks, bad, ids = set(), [], []
     gids = [g["id"] for g in grids]
     if sorted(gids) != list(range(1, len(gids) + 1)):
-        bad.append(f"grid numbers {sorted(gids)[:10]}... are not 1 to {len(gids)}, each once")
+        bad.append(f"grid numbers {sorted(gids)[:10]} are not 1 to {len(gids)}, each once")
     for g in grids:
         t = g["Task"]
         tasks.add(t)
@@ -235,19 +261,22 @@ def dump_inventory(param_path, h5py, ranks, required):
         try:
             with h5py.File(os.path.join(base, name), "r") as f:
                 grp = f[f"Grid{g['id']:08d}"]
-                for field in required:
+                for field in fields:
                     a = _active(grp[field][...], g)
                     if not np.all(np.isfinite(a)):
                         raise ValueError(f"{field} is not finite")
                 n = g["NumberOfParticles"]
                 if n:
-                    pid = np.asarray(grp["particle_index"][...]).ravel()
-                    pos = [np.asarray(grp[f"particle_position_{a}"][...]).ravel() for a in "xyz"]
-                    if len(pid) != n or any(len(p) != n for p in pos):
-                        raise ValueError(f"{len(pid)} particle IDs for {n} particles")
-                    if not all(np.all(np.isfinite(p)) for p in pos):
-                        raise ValueError("a particle position is not finite")
-                    ids.append(pid.astype(np.int64))
+                    for k in part:
+                        a = np.asarray(grp[k][...])
+                        if a.shape != (n,):
+                            raise ValueError(f"{k} has shape {a.shape} for {n} particles")
+                        if k == "particle_index":
+                            if not np.issubdtype(a.dtype, np.integer):
+                                raise ValueError(f"particle_index is {a.dtype}")
+                            ids.append(a.astype(np.int64))
+                        elif np.issubdtype(a.dtype, np.floating) and not np.all(np.isfinite(a)):
+                            raise ValueError(f"{k} is not finite")
         except Exception as e:
             bad.append(f"grid {g['id']}: {type(e).__name__}: {e} in {name}")
     if ids:
@@ -258,7 +287,7 @@ def dump_inventory(param_path, h5py, ranks, required):
     ok = not bad and not missing
     return {"verdict": ok, "why": "every rank's grids are complete in its own file" if ok else
             "a grid or a rank's part of the dump is missing or incomplete", "bad": bad[:20],
-            "ranks_missing": missing, "n_grids": len(grids)}
+            "ranks_missing": missing, "n_grids": len(grids), "cycle": header}
 
 
 def round_trip(param_path, h5py, ds=None, fields=None, expected_mass=None, required=()):

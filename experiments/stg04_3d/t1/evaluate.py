@@ -945,7 +945,8 @@ def cpu_dump_split(decisions, logged, ranks, trace, stop_cpu, print_rtol=1e-5):
     rank must log exactly one call at cycle 0 and one at the end of each cycle through the
     stopping cycle, numbered 0, 1, ..., with each clock advancing by that cycle's Last, the same
     number of calls as the root's trace, each with the trace's CPUTime and Last within the
-    printed precision and the trace's CPU-time witness exactly where the root decided to write.
+    printed precision, the trace's StopCPUTime the configured one, and the trace's CPU-time
+    witness exactly where the root decided to write.
     The run must have stopped on its CPU time limit at the last call: the root's CPUTime below
     StopCPUTime on every earlier cycle and at or above it there, with a decided dump there.
     Every rank must have applied the root's own result on every call; the ranks' own results
@@ -985,6 +986,8 @@ def cpu_dump_split(decisions, logged, ranks, trace, stop_cpu, print_rtol=1e-5):
     def near(a, b):
         return abs(a - b) <= print_rtol * max(abs(a), abs(b)) + 1e-12
     for k, (x, c) in enumerate(zip(root, cyc)):
+        if not (math.isfinite(c["stop"]) and near(c["stop"], stop_cpu)):
+            return _rec(False, f"the root's trace has StopCPUTime {c['stop']!r} at cycle {k}")
         if not (near(x["cpu"], c["cpu"]) and near(x["last"], c["last"])):
             return _rec(False, f"the root's log and its trace differ at cycle {k}",
                         log=(x["cpu"], x["last"]), trace=(c["cpu"], c["last"]))

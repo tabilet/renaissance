@@ -926,3 +926,29 @@ Item 1 (the source fix) needed no change. Repository work only; nothing built or
    group in the final dump, no cycle-limit stop, a reload from the dump before the last.
 4. *The patch digest in the run record*. Every stage's record (`t1/run.main`) now holds
    `patch_sha256`, the two diffs' digests as checked at the start.
+
+## 27. Dots' review f71f7ef of §26 (revise), answered
+
+Repository work only; nothing built or run.
+
+1. *Trace stop and terminal cycle.* The root trace's StopCPUTime must be finite and the
+   configured one on every call (`evaluate.cpu_dump_split`), and the base leg's RunFinished
+   ("Finished on cycle N", written by the root at a clean end, EvolveHierarchy.C:788-792; read
+   by `collect.finished_cycle`) must name the stopping cycle.
+2. *Output identity on disk* (`stages.judge_cpu_split`, `roundtrip.dump_inventory`). Inventories
+   are keyed by the dump's full normalized path, and a path that OutputLog lists twice fails.
+   Each base dump's parameter file must carry its OutputLog cycle as InitialCycleNumber. The
+   reload's one dump must carry c0 + 2 in its own parameter file as well as in OutputLog, and the
+   reload's RunFinished must name c0 + 2. New failing cases: a wrong header cycle on a base dump
+   and on the reload's dump, a reload RunFinished one cycle long, a base RunFinished one cycle
+   short, a dump listed twice, a trace StopCPUTime off or NaN.
+3. *Particle datasets.* The schema now has a particle part, calibrated from the cycle-0 dump's
+   first grid with particles, which must include the six position and velocity arrays,
+   particle_mass and particle_index, what Grid_Group_ReadGrid.C opens for every grid with
+   particles at 7409c9a (lines 86-88, 739, 768); particle_type and the attributes, which depend
+   on the settings, enter through the calibration. Each grid with particles must hold every one,
+   one-dimensional with one value per particle, floats finite, particle_index of integers. The
+   inventory is labelled as the data the pinned reader opens for these settings; that Enzo
+   restarts from a dump is the reload's test, on the last dump only. New failing cases: a
+   missing velocity, mass or type array, a float particle_index, a two-dimensional array, a
+   schema without the core particle arrays, the final reload dump missing particle_mass.

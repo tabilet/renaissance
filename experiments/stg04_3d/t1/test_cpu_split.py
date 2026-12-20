@@ -131,6 +131,10 @@ class Judge(unittest.TestCase):
         tr = trace_for(dec)
         tr["cycles"][39]["fired"] = False
         self.assertIn("witness", judge(dec, trace=tr)["why"])
+        for bad in (21.0, math.nan):
+            tr = trace_for(dec)
+            tr["cycles"][7]["stop"] = bad
+            self.assertIn("trace has StopCPUTime", judge(dec, trace=tr)["why"])
         dec = decisions(CPUS)
         for r in dec:
             for x in dec[r]:
@@ -182,25 +186,32 @@ class FakeH5:
 
 
 FIELDS = rt.CORE_FIELDS + ("GasEnergy",)
+PARTICLES = rt.CORE_PARTICLES + ("particle_type",)
+SCHEMA = {"fields": tuple(sorted(FIELDS)), "particles": tuple(sorted(PARTICLES))}
 
 
-def grid_group(n_particles=0, first_id=0, fields=FIELDS, shape=(14, 14, 14)):
+def grid_group(n_particles=0, first_id=0, fields=FIELDS, shape=(14, 14, 14), drop=()):
     g = {f: np.ones(shape) for f in fields}
     if n_particles:
         g["particle_index"] = np.arange(first_id, first_id + n_particles)
+        g["particle_type"] = np.ones(n_particles, int)
+        g["particle_mass"] = np.full(n_particles, 1e-3)
         for a in "xyz":
             g[f"particle_position_{a}"] = np.full(n_particles, 0.25)
+            g[f"particle_velocity_{a}"] = np.zeros(n_particles)
+    for k in drop:
+        del g[k]
     return g
 
 
 def write_dump(d, name, cycle, ranks=RANKS, skip_rank=None, group=None, file_stem=None,
-               ids=None):
+               ids=None, header_cycle=None):
     """A dump with one root tile per rank: the hierarchy and each rank's file and group, two
     particles a grid. `group(r)` may replace a rank's group; `file_stem` the files' stem."""
     os.makedirs(os.path.join(d, name), exist_ok=True)
     p = os.path.join(d, name, name)
     with open(p, "w") as f:
-        f.write(f"InitialCycleNumber = {cycle}\n")
+        f.write(f"InitialCycleNumber = {cycle if header_cycle is None else header_cycle}\n")
     blocks = []
     stem = file_stem or name
     for r in range(ranks):
@@ -224,14 +235,28 @@ class Inventory(unittest.TestCase):
     def check(self, **kw):
         with tempfile.TemporaryDirectory() as d:
             ranks = kw.pop("ranks", RANKS)
-            return rt.dump_inventory(write_dump(d, "DD0002", 40, **kw), FakeH5, ranks, FIELDS)
+            cycle = kw.pop("cycle", 40)
+            return rt.dump_inventory(write_dump(d, "DD0002", 40, **kw), FakeH5, ranks, SCHEMA,
+                                     cycle=cycle)
 
     def test_a_complete_dump_passes(self):
         r = self.check()
         self.assertTrue(r["verdict"], r)
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(rt.grid_datasets(write_dump(d, "DD0000", 0), FakeH5),
-                             tuple(sorted(FIELDS)))
+            self.assertEqual(rt.grid_datasets(write_dump(d, "DD0000", 0), FakeH5), SCHEMA)
+
+    def test_the_header_cycle_and_every_particle_dataset_are_required(self):
+        self.assertIn("parameter file says cycle 41", self.check(header_cycle=41)["why"])
+        for k in ("particle_velocity_y", "particle_mass", "particle_type"):
+            r = self.check(group=lambda r: grid_group(2, 2 * r, drop=(k,)) if r == 3 else None)
+            self.assertFalse(r["verdict"], k)
+            self.assertIn("grid 4", r["bad"][0])
+        floaty = grid_group(2, 6)
+        floaty["particle_index"] = floaty["particle_index"].astype(float)
+        self.assertFalse(self.check(group=lambda r: floaty if r == 3 else None)["verdict"])
+        two_d = grid_group(2, 6)
+        two_d["particle_mass"] = two_d["particle_mass"].reshape(2, 1)
+        self.assertFalse(self.check(group=lambda r: two_d if r == 3 else None)["verdict"])
 
     def test_missing_and_incomplete_parts_fail(self):
         self.assertIn("grid 7", self.check(skip_rank=6)["bad"][0])
@@ -251,12 +276,16 @@ class Inventory(unittest.TestCase):
     def test_a_schema_without_the_core_fields_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             p = write_dump(d, "DD0002", 40)
-            self.assertFalse(rt.dump_inventory(p, FakeH5, RANKS, ("Density",))["verdict"])
+            self.assertFalse(rt.dump_inventory(p, FakeH5, RANKS, {"fields": ("Density",),
+                                                                  "particles": PARTICLES})["verdict"])
+            self.assertFalse(rt.dump_inventory(p, FakeH5, RANKS, {"fields": FIELDS, "particles":
+                                                                  ("particle_index",)})["verdict"])
 
 
 class Wired(unittest.TestCase):
     def run_dirs(self, out, dec, reload_cycles=None, reload_group=None, stopped_on_cycle=True,
-                 source=None):
+                 source=None, reload_header=None, finished=None, reload_finished=None,
+                 base_header=None, duplicate=False):
         d = runmod.run_dir("cpu_dump_split", "diag", 8)
         rd = runmod.run_dir("cpu_dump_split", "diag", 8, "-reload")
         os.makedirs(d)
@@ -266,15 +295,21 @@ class Wired(unittest.TestCase):
         paths = []
         with open(os.path.join(d, "OutputLog"), "w") as log:
             for name, c in logged_for(dec):
-                paths.append(write_dump(d, name, c))
+                paths.append(write_dump(d, name, c, header_cycle=(base_header or {}).get(name)))
+                log.write(f"DATASET WRITTEN ./{name}/{name} {c:8d} 0.5 0 1\n")
+            if duplicate:
                 log.write(f"DATASET WRITTEN ./{name}/{name} {c:8d} 0.5 0 1\n")
         last = logged_for(dec)[-1][1]
+        with open(os.path.join(d, "RunFinished"), "w") as f:
+            f.write(f"Finished on cycle {last if finished is None else finished}\n")
+        with open(os.path.join(rd, "RunFinished"), "w") as f:
+            f.write(f"Finished on cycle {last + 2 if reload_finished is None else reload_finished}\n")
         with open(os.path.join(rd, "enzo.log"), "w") as f:
             f.write("Stopping on top grid cycle limit.\n" if stopped_on_cycle else "\n")
         with open(os.path.join(rd, "OutputLog"), "w") as log:
             for i, c in enumerate(reload_cycles or [last + 2]):
                 name = f"DD{3 + i:04d}"
-                write_dump(rd, name, c, group=reload_group)
+                write_dump(rd, name, c, group=reload_group, header_cycle=reload_header)
                 log.write(f"DATASET WRITTEN ./{name}/{name} {c:8d} 0.6 0 1\n")
         ok = {"returncode": 0, "timed_out": False}
         return [{"problem": "cpu_dump_split", "build": "diag", "ranks": 8, "tag": "", "run": ok},
@@ -292,16 +327,27 @@ class Wired(unittest.TestCase):
         r = self.judged()
         self.assertTrue(r["verdict"], r)
         self.assertTrue(r["reload"]["ok"] and r["inventory_ok"] and r["stopped_on_cpu"])
-        self.assertEqual(r["schema"], tuple(sorted(FIELDS)))
+        self.assertEqual(r["schema"], SCHEMA)
+        self.assertEqual(r["finished_cycle"], 40)
 
     def test_a_reload_that_is_short_long_empty_or_from_another_dump_fails(self):
         c = CPUS.__len__() - 1
         for kw in ({"reload_cycles": [c + 1]}, {"reload_cycles": [c + 2, c + 3]},
                    {"reload_group": lambda r: {} if r == 0 else None},
-                   {"stopped_on_cycle": False}, {"source": -2}):
+                   {"stopped_on_cycle": False}, {"source": -2}, {"reload_header": c + 5},
+                   {"reload_finished": c + 3},
+                   {"reload_group": lambda r: grid_group(2, 2 * r, drop=("particle_mass",))
+                    if r == 6 else None}):
             r = self.judged(**kw)
             self.assertFalse(r["verdict"], kw)
             self.assertFalse(r["reload"]["ok"], kw)
+
+    def test_the_base_leg_is_bound_to_its_own_files(self):
+        self.assertFalse(self.judged(finished=39)["verdict"])
+        r = self.judged(base_header={"DD0001": 37})
+        self.assertFalse(r["verdict"])
+        self.assertIn("DD0001", r["inventory"])
+        self.assertIn("twice", self.judged(duplicate=True)["why"])
 
     def test_the_run_is_debugged_and_its_record_names_the_patches(self):
         self.assertIn("cpu_dump_split", problems.ENZO_DEBUG)
@@ -310,7 +356,8 @@ class Wired(unittest.TestCase):
                 mock.patch.object(runmod, "cap") as cap, \
                 mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}):
             cap.return_value.remaining_s.return_value = 100
-            runmod.main(["stageA", "--execute"])
+            with mock.patch("sys.stdout"):
+                runmod.main(["stageA", "--execute"])
             import json
             with open(os.path.join(out, "record-stageA.json")) as f:
                 rec = json.load(f)

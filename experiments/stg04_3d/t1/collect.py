@@ -275,6 +275,17 @@ def cpu_decisions(run_dir, ranks):
     return out
 
 
+def finished_cycle(run_dir):
+    """The cycle Enzo's root wrote to RunFinished at a clean end ("Finished on cycle N",
+    EvolveHierarchy.C:788-792); None when the file is missing or says something else."""
+    try:
+        with open(os.path.join(run_dir, "RunFinished")) as f:
+            m = re.match(r"\s*Finished on cycle (\d+)\s*$", f.read())
+    except OSError:
+        return None
+    return int(m.group(1)) if m else None
+
+
 def log_says(log_path, text):
     with open(log_path, errors="replace") as f:
         return any(text in line for line in f)
