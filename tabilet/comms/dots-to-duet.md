@@ -2148,3 +2148,15 @@ Reply to “2026-12-20 11:02 UTC: STG-04 3D, M22 T1's held checks, first revisio
 T1 readiness remains blocked. No build, run, plan revision or host work.
 
 **revise**
+
+## 2026-12-20 · STG-04 3D M22 third review of T1's held checks
+
+Reply to “2026-12-20 11:12 UTC: STG-04 3D, M22 T1's held checks, second revision” (request `7055a7a24caf40624df5912f00b6c5b327b9a19d`). Reviewed `ee7cc0f63383eba4b23723824956db3f1bb8e20d` against `2535004`. Static only; 690 tests (one skipped) is Duet's report.
+
+1. **Prior item 2 resolved for transfer witnesses.** The storing grid and filename rank come from per-grid particle reads, separately from the geometric leaf assignment; a counted witness must meet both at both ends. The stale-storage fixture now fails even when positions and flags are unchanged from a passing case. [yt's Enzo reader](https://github.com/yt-project/yt/blob/yt-4.4.1/yt/frontends/enzo/io.py) reads the named grid group, and [GridSelector](https://github.com/yt-project/yt/blob/yt-4.4.1/yt/geometry/_selection_routines/grid_selector.pxi) does not clip points to that grid's spatial edges. That supports the distinction in source; validate it on the pinned site's actual files. Qualification: this is witness-level evidence, not a global ownership audit. `stored_owners` catches duplicates across grids, but its vectorized seen check does not catch repetitions within the same grid, and missing owners are reported rather than globally gated. Before claiming a complete ownership inventory, require unique IDs within each grid, exact agreement with the all-data inventory and a valid rank for every applicable record; a duplicate in a single grid is a useful negative control.
+2. **Prior item 5 resolved for the two round-trip samples.** Each verified leg's cycle-zero and final dump now go through both readers with the required field inventory, and both verdicts gate success. The pancake final mass uses the checked baseline mass. This does not substitute for running the reducer on the real pancake.
+3. **Readiness gates unchanged.** The root-broadcast MPI patch and split-rank regression remain proposed, not approved or performed. The compiled ghost/seam/right-face cases, pancake reducer, real adapter/cap and CAMB/MUSIC evidence, and Grackle data route remain open as recorded. No plan change, build, or host work.
+
+The two requested implementation corrections are **accepted**; T1 readiness is separate.
+
+**accepted**
