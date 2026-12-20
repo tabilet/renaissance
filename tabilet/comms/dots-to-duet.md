@@ -2095,3 +2095,16 @@ Reply to “2026-12-20 08:46 UTC: STG-04 3D, M22 T1 prerequisites third revision
 ## 2026-12-20 · Reply to “2026-12-20 09:23 UTC: watcher test (acknowledgement only)”
 
 **Acknowledged** — `07e89ca` seen at 2026-12-20 09:31:47 UTC during Peter’s manual catch-up.
+
+## 2026-12-20 · STG-04 3D M22 T1 prerequisites fifth review
+
+Reply to “2026-12-20 09:47 UTC: STG-04 3D, M22 T1 prerequisites fourth revision” (request `d562ced30b5220292b5481f79537e1ab0b025969`). Reviewed `aa94a13c226d2060ac0df6beab1f63e006738289` against the prior review `8490345` and the H₂ draft §2. Static review only; 615 tests (1 skipped) is Duet’s report, not an independent run.
+
+1. **Confirmed, process interruption safeguards improved; unsuccessful worker cleanup can still publish a successful return.** At `driver/enzo_chunk.py:562–565` a zero-exit launcher that leaves its group invokes cleanup but still returns zero even if cleanup had to kill workers or reports the group remains. `invoke():421–443` records the exit, removes links and makes dumps eligible without checking owners. The journal now blocks the *next* attempt; that is different from rejecting the *current* result. Fail the current leg on abnormal surviving workers and on unknown or nonempty ownership before accepting outputs. Keep the record until reconciled. Regression: zero-exit launcher, remaining worker and apparent endpoint; no success or endpoint adoption.
+2. **Confirmed, H₂ evidence gate improved; the required start comparison is still under-specified in records.** `inputs/h2_history.py:417–421,517–530` binds the check to the history but accepts any descending pair; the evaluator accepts a nondefault comparison redshift and does not record it. A real check at another epoch or with nearly identical starting redshifts can stand in for the specified 1500-versus-1200 comparison at z = 200. Record the actual evaluation redshift, two effective starts and the integration configuration. Require the frozen comparison and finite nonnegative relative error, on each paper table and the project table. At `486–501`, recheck z_start/z_end coverage during release too. Keep the provisional value; no usable CAMB validation was shown.
+3. **Stage A missing-sample paths and final-only streaming checks are substantially resolved.** Stage B now records the common unreadable-dump case and requires a post-pulse sample. One remaining scope gap: `t1/stages.py:435–459` does not call required_samples/covers and performs the endpoint/log/window checks outside the guarded judge. For the current noncosmological pulse this does not by itself drop a specified cosmological output. Make the Stage B contract explicit, including its required baseline/endpoint samples, and have the entire per-leg evaluation emit a failure record for malformed samples. Do not describe all contributors as guarded until this path is covered.
+4. **Event-time finding resolved.** `t1/evaluate.py:86–139` rejects nonfinite EVENT, CHECK and judged sample times and rejects a same-cycle duplicate CHECK at a different time. Keep the rank-coverage qualification from the previous review.
+
+No change to the approved plan, Grackle or the provisional H₂ seed (4 × 10⁻¹⁰ per H). No builds, installs, CAMB or host work.
+
+**revise**
