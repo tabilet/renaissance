@@ -240,6 +240,53 @@ def intended_end(name, build, tag, kw=None):
     return end
 
 
+def required_samples(name, build, tag, kw=None):
+    """The samples a run must have written, from its own parameters and not from OutputLog
+    (Dots ebd2125 fourth review, item 2): each listed output redshift its leg passes (a resumed
+    leg only those below its half's end; a half only those down to its end), and the cycle-0
+    dump where FIRST_AND_LAST asks for one (not on a resumed leg, which starts from the half)."""
+    p = problems.enzo_params(name, build, stop=problems.HALF.get(name) if tag == "-half" else None,
+                             **(kw or {}))
+    listed = sorted((float(v) for k, v in p.items() if k.startswith("CosmologyOutputRedshift[")),
+                    reverse=True)
+    out = {"redshifts": [], "cycle0": False}
+    if "CosmologyFinalRedshift" in p:
+        z_end = float(p["CosmologyFinalRedshift"])
+        z_top = float(p.get("CosmologyInitialRedshift", "inf"))
+        if tag == "-resumed":
+            z_top = float(problems.HALF[name]["CosmologyFinalRedshift"])
+            out["redshifts"] = [z for z in listed if z_end <= z < z_top]
+        else:
+            out["redshifts"] = [z for z in listed if z_end <= z <= z_top]
+    out["cycle0"] = (p.get("CycleSkipDataDump") == problems.FIRST_AND_LAST["CycleSkipDataDump"]
+                     and tag != "-resumed")
+    return out
+
+
+def covers(dumps, req, step=0.0101):
+    """Every required sample is there: cycle 0 first where asked, and for each listed redshift a
+    dump written within one expansion step after it (CosmologyMaxExpansionRate 0.01: the
+    output is written on the first cycle past the redshift)."""
+    if req["cycle0"] and not (dumps and dumps[0]["cycle"] == 0):
+        return False
+    zs = [d["redshift"] for d in dumps]
+    return all(any(z - step * (1 + z) <= x <= z * (1 + 1e-9) + 1e-9 for x in zs)
+               for z in req["redshifts"])
+
+
+def judged(fn, legs):
+    """A judge run only when every leg behind it succeeded; any error while judging (a missing
+    sample, an unreadable field) is a recorded failure, not a crash of the stage."""
+    bad = [f"{k[0]} {k[1]} ranks={k[2]}{k[3]}" for k, ok in legs if not ok]
+    if bad:
+        return {"verdict": False, "why": "a contributing run failed, timed out, stopped before "
+                "its end or lacks a required sample: " + ", ".join(bad), "legs_failed": bad}
+    try:
+        return fn()
+    except Exception as e:                       # recorded, so the stage's record is written
+        return {"verdict": False, "why": f"could not judge: {type(e).__name__}: {e}"}
+
+
 def require(rec, legs):
     """A judged result counts only when every run behind it finished, without timing out, at
     its intended end (Dots 739e160 second review, item 2)."""
@@ -258,7 +305,7 @@ def judge_stage_a(runs):
     def leg(name, build, ranks, tag="", diag=False, kw=None):
         try:
             d = dumps_of(name, build, ranks, tag, diag=diag)
-        except (OSError, ValueError) as e:      # a logged dump missing or unreadable: recorded
+        except Exception as e:                  # a logged dump missing or unreadable: recorded
             d = []
             R.setdefault("missing_samples", {})[f"{name} {build} ranks={ranks}{tag}"] = str(e)
         if name == "ic_64":
@@ -267,7 +314,8 @@ def judge_stage_a(runs):
                 d, float(problems.ic64_config().z_init))
         else:
             end = intended_end(name, build, tag, kw)
-            ok = leg_ok(runs, (name, build, ranks, tag)) and evaluate.reaches(d, **end)
+            ok = (leg_ok(runs, (name, build, ranks, tag)) and evaluate.reaches(d, **end)
+                  and covers(d, required_samples(name, build, tag, kw)))
         legs[(name, build, ranks, tag)] = ok
         return d, ok, end
 
@@ -279,59 +327,67 @@ def judge_stage_a(runs):
                                               finest_dx=finest_dx(COLLAPSE["max_level"]))
     except (OSError, ValueError) as e:
         R["floor_acts"] = {"verdict": False, "why": f"floor event log: {e}"}
+    except Exception as e:
+        R["floor_acts"] = {"verdict": False, "why": f"could not judge: {type(e).__name__}: {e}"}
     R["floor_acts"] = require(R["floor_acts"], [(("floor_acts", "diag", 8, ""), ok_f)])
     names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
     for name, fields in (("diag_equivalence", names + ("Floor_Colour",)), ("diag_equivalence_kh", names)):
         a, ok_a, end = leg(name, "patched", 8)
         b, ok_b, _ = leg(name, "diag", 8, diag=True)
-        R[name] = evaluate.compare_fields(a, b, fields, tracers=True, ok_a=ok_a, ok_b=ok_b, end=end)
+        R[name] = judged(lambda: evaluate.compare_fields(a, b, fields, tracers=True, ok_a=ok_a,
+                                                         ok_b=ok_b, end=end), [])
     R["diag_counts"] = bool(R["diag_equivalence"]["verdict"] and R["diag_equivalence_kh"]["verdict"])
     src, ok_src, _ = leg("unchanged_hydro", "patched", 8)
     paths = [x["path"] for x in src]
-    R["write_check"] = (write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check"))
+    R["write_check"] = (judged(lambda: write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check")),
+                               [(("unchanged_hydro", "patched", 8, ""), ok_src)])
                         if paths else {"verdict": False, "why": "no dump"})
     R["write_check"]["schemas_published"] = publish_schemas(R["write_check"], ok_src, runmod.OUT)
     d, ok_n, _ = leg("no_floor_control", "patched", 8)
-    R["no_floor_control"] = require(evaluate.no_floor_control(d), [(("no_floor_control", "patched", 8, ""), ok_n)])
+    R["no_floor_control"] = judged(lambda: evaluate.no_floor_control(d),
+                                   [(("no_floor_control", "patched", 8, ""), ok_n)])
     a, ok_a, end = leg("unchanged_hydro", "patched", 8)
     b, ok_b, _ = leg("unchanged_hydro", "unpatched", 8)
-    R["unchanged_hydro"] = evaluate.compare_fields(a, b, names, ok_a=ok_a, ok_b=ok_b, end=end)
+    R["unchanged_hydro"] = judged(lambda: evaluate.compare_fields(a, b, names, ok_a=ok_a,
+                                                                  ok_b=ok_b, end=end), [])
     c1, ok1, end = leg("two_rank_clamp", "diag", 1, diag=True)
     c2, ok2, _ = leg("two_rank_clamp", "diag", 2, diag=True)
-    R["two_rank_clamp"] = evaluate.clamp_counters(c1, c2, ok1, ok2, end=end)  # diagnostic only
+    R["two_rank_clamp"] = judged(lambda: evaluate.clamp_counters(c1, c2, ok1, ok2, end=end),
+                                 [])                                     # diagnostic only
     m, ok_m, _ = leg("mixing_leakage", "diag", 8, diag=True)
     k = [(("mixing_leakage", "diag", 8, ""), ok_m)]
-    R["mixing_leakage"] = {"conservation": require(evaluate.conservation(m), k),
-                           "leakage": evaluate.leakage(m), "sticky": require(evaluate.sticky(m), k)}
+    R["mixing_leakage"] = {"conservation": judged(lambda: evaluate.conservation(m), k),
+                           "leakage": judged(lambda: evaluate.leakage(m), k),
+                           "sticky": judged(lambda: evaluate.sticky(m), k)}
     rd, ok_r, _ = leg("refine_derefine", "diag", 8, diag=True)
     k = [(("refine_derefine", "diag", 8, ""), ok_r)]
-    R["refine_derefine"] = {"conservation": require(evaluate.conservation(rd), k),
-                            "sticky": require(evaluate.sticky(rd), k),
-                            "derefined": require(evaluate.derefined(rd), k)}
+    R["refine_derefine"] = {"conservation": judged(lambda: evaluate.conservation(rd), k),
+                            "sticky": judged(lambda: evaluate.sticky(rd), k),
+                            "derefined": judged(lambda: evaluate.derefined(rd), k)}
     m1, ok1, end = leg("mpi_1_and_8", "diag", 1, diag=True)
     m8, ok8, _ = leg("mpi_1_and_8", "diag", 8, diag=True)
-    R["mpi_1_and_8"] = {"identical": evaluate.mpi_ranks(m1, m8, ok1, ok8, end=end),
-                        "conservation_8": require(evaluate.conservation(m8),
-                                                  [(("mpi_1_and_8", "diag", 8, ""), ok8)])}
+    R["mpi_1_and_8"] = {"identical": judged(lambda: evaluate.mpi_ranks(m1, m8, ok1, ok8, end=end), []),
+                        "conservation_8": judged(lambda: evaluate.conservation(m8),
+                                                 [(("mpi_1_and_8", "diag", 8, ""), ok8)])}
     for name, build, diag, positions in (("restart", "diag", True, False),
                                          ("tracer_restart", "patched", False, True)):
         full, ok_u, _ = leg(name, build, 8, diag=diag)
         _, ok_h, _ = leg(name, build, 8, "-half", diag=diag)
         res, ok_s, _ = leg(name, build, 8, "-resumed", diag=diag)
-        r = (evaluate.restarted(full[-1], res[-1], positions=positions) if full and res else
-             {"verdict": False, "why": "no final dump"})
-        R[name] = require(r, [((name, build, 8, ""), ok_u), ((name, build, 8, "-half"), ok_h),
-                              ((name, build, 8, "-resumed"), ok_s)])
+        R[name] = judged(lambda: evaluate.restarted(full[-1], res[-1], positions=positions),
+                         [((name, build, 8, ""), ok_u), ((name, build, 8, "-half"), ok_h),
+                          ((name, build, 8, "-resumed"), ok_s)])
     pc, ok_p, _ = leg("pancake", "patched", 8)
-    R["pancake"] = require(evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE),
-                           [(("pancake", "patched", 8, ""), ok_p)])
+    R["pancake"] = judged(lambda: evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE),
+                          [(("pancake", "patched", 8, ""), ok_p)])
     pf, ok_pf, _ = leg("periodic_flow", "patched", 8)
-    R["periodic_flow"] = require(evaluate.periodic_flow(pf), [(("periodic_flow", "patched", 8, ""), ok_pf)])
+    R["periodic_flow"] = judged(lambda: evaluate.periodic_flow(pf),
+                                [(("periodic_flow", "patched", 8, ""), ok_pf)])
     ic, ok_ic, _ = leg("ic_64", "patched", 8)
-    R["ic_64"] = require(evaluate.ic_energy(ic[0]) if ic else {"verdict": False, "why": "no initial dump"},
-                         [(("ic_64", "patched", 8, ""), ok_ic)])
+    R["ic_64"] = judged(lambda: evaluate.ic_energy(ic[0]), [(("ic_64", "patched", 8, ""), ok_ic)])
     sd, ok_sd, _ = leg("streaming_decay", "patched", 1)
-    R["streaming_decay"] = require(evaluate.streaming_decay(sd), [(("streaming_decay", "patched", 1, ""), ok_sd)])
+    R["streaming_decay"] = judged(lambda: evaluate.streaming_decay(sd),
+                                  [(("streaming_decay", "patched", 1, ""), ok_sd)])
     R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
     return R
 
@@ -378,23 +434,29 @@ def _judge_stage_b(rec, a, args):
     kw = {"phi_c": args.phi_c, "pulse": tuple(args.pulse)}
     b = {}
     for name in ("pulse_traced", "pulse_untraced"):
-        d = dumps_of(name, "diag", 8, diag=True)
+        try:
+            d = dumps_of(name, "diag", 8, diag=True)
+        except Exception as e:
+            b[name] = {"verdict": False, "why": f"samples: {type(e).__name__}: {e}"}
+            continue
         end = intended_end(name, "diag", "", kw)
-        ok = leg_ok(rec["runs"], (name, "diag", 8, "")) and evaluate.reaches(d, **end)
+        ok = (leg_ok(rec["runs"], (name, "diag", 8, "")) and evaluate.reaches(d, **end)
+              and any(x["time"] >= t_end for x in d))     # the first output after the pulse
         try:
             ev, until = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
         except (OSError, ValueError) as e:
             b[name] = {"verdict": False, "why": f"floor event log: {e}"}
             continue
+        legs = [((name, "diag", 8, ""), ok)]
         if name == "pulse_traced":
-            r = evaluate.pulse_traced(d, t_end, events=ev, t_start=t0)
+            b[name] = judged(lambda: evaluate.pulse_traced(d, t_end, events=ev, t_start=t0), legs)
         else:
             outside = evaluate.outside_window(ev, t0, t_end)
-            r = (evaluate.pulse_untraced(d, t_end, args.phi_c) if not outside else
-                 {"verdict": False, "why": "the floor acted outside the pulse window",
-                  "outside": outside[:10]})
-            b["leakage_beside"] = evaluate.leakage(d) if d else None
-        b[name] = require(r, [((name, "diag", 8, ""), ok)])
+            b[name] = (judged(lambda: evaluate.pulse_untraced(d, t_end, args.phi_c), legs)
+                       if not outside else
+                       {"verdict": False, "why": "the floor acted outside the pulse window",
+                        "outside": outside[:10]})
+            b["leakage_beside"] = judged(lambda: evaluate.leakage(d), legs)
     rec["judged"] = b
     r18 = tests_1_to_8(a["judged"], b)
     t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))

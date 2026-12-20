@@ -86,7 +86,7 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
             kind = parts[0]
             if owed and kind != "TRACER":
                 raise ValueError(f"{path}: an EVENT's tracer list is truncated")
-            if kind == "EVENT" and len(parts) == 8:
+            if kind == "EVENT" and len(parts) == 8 and math.isfinite(float(parts[1])):
                 cur = {"time": float(parts[1]), "dx": float(parts[2]), "n_all": int(parts[3]),
                        "n_active": int(parts[4]), "mass_active": float(parts[5]),
                        "phi_min": float(parts[6]), "tracers": set(), "rank": r}
@@ -103,9 +103,14 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
                     raise ValueError(f"{path}: CHECK at {parts[1]} counts {parts[3]} events and "
                                      f"{parts[4]} tracers, the log holds {n_ev} and {n_tr}")
                 c, tm = int(parts[2]), float(parts[1])
+                if not math.isfinite(tm):
+                    raise ValueError(f"{path}: CHECK at cycle {c} has time {parts[1]}")
                 if checks and checks[-1][0] == c:
                     if (n_ev, n_tr) != (0, 0):
                         raise ValueError(f"{path}: a second CHECK at cycle {c} counts lines")
+                    if tm != checks[-1][1]:
+                        raise ValueError(f"{path}: two CHECKs at cycle {c} with times "
+                                         f"{checks[-1][1]} and {tm}")
                 else:
                     checks.append((c, tm))
                 n_ev = n_tr = 0
@@ -121,6 +126,8 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
         sequences.append((r, checks))
     if dumps is not None:
         want = [(int(d["cycle"]), float(d["time"])) for d in dumps]
+        if any(not math.isfinite(tm) for _, tm in want):
+            raise ValueError("a judged sample has a non-finite time")
         if not want:
             raise ValueError("no judged samples to match the event logs against")
         for r, checks in sequences:
@@ -603,6 +610,8 @@ def clamp_counters(dumps_1, dumps_2, ok_1=True, ok_2=True, rtol=1e-12, end=None)
 
 
 def streaming_decay(dumps):
+    if not dumps or dumps[0]["cycle"] != 0:
+        return _rec(False, "the first sample is not the initial state (cycle 0)")
     offs = [float(np.sum(d["leaf"]["x-velocity"] * d["leaf"]["mass"]) / np.sum(d["leaf"]["mass"]))
             for d in dumps]
     a = [1 / (1 + d["redshift"]) for d in dumps]

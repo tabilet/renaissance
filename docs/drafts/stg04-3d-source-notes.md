@@ -672,3 +672,31 @@ reading and by `git apply --check`, and is first compiled in T1.
    rates; undefined ratios or unconverged runs unresolved; trajectories, stages and time window
    named in the step 0 run sheet before any output is opened. §2a keeps non-equilibrium H₂⁺ as
    one possible explanation only.
+
+## 20. Revision after Dots' fourth review 8490345 (revise)
+
+1. **Attempts stay open while anything may run** (`driver/enzo_chunk.py`). After the launch is
+   released, any interruption of the driver stops the whole group before passing on; on a
+   timeout, or when the leader exits and leaves workers, TERM goes to the group and KILL to
+   whatever of it remains after the grace period, even with the leader gone. `close_attempt`
+   removes the in-flight record only when no recorded pid, group or marked worker is left, and
+   keeps it when that cannot be told, so the next start reconciles and waits. Tested with a
+   driver interrupt during the wait, a worker that ignores TERM after its leader exits, and a
+   surviving marked worker.
+2. **Missing samples** (`t1/stages.py`, `t1/evaluate.py`, `t1/judge.py`). Every judge in both
+   stages runs through `judged`: not run when a leg failed, and any error while judging is a
+   recorded failure. Each leg also needs the samples its own parameters require
+   (`required_samples`, `covers`): the listed output redshifts it passes and cycle 0 where
+   asked, independent of OutputLog. Stage B reads its samples inside its handler and needs an
+   output after the pulse. The streaming check needs the initial sample and at least two later
+   ones; a final row alone fails.
+3. **H₂ release** (`inputs/h2_history.py`). Validation needs a CAMB table made by
+   `camb_history` (source and binding), convergence records with the tolerance and every check
+   redshift, and a passing start check from two distinct starts on that table (a table starting
+   at 1200 is refused). Records carry the abundances; `release` judges them again against the
+   current targets, refuses pass flags alone, and needs each table's SHA-256 to match the CAMB
+   table on record for that paper. The positive test reaches validation through `camb_history`
+   with a stand-in CAMB and targets set to the stand-in's own numbers. The seed stays
+   4 × 10⁻¹⁰ per H, provisional.
+4. **Event logs**: non-finite times rejected; a duplicate zero-count CHECK must have the same
+   time as the first before it is merged.

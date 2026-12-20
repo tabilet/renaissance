@@ -72,13 +72,25 @@ class Integrate(unittest.TestCase):
         self.assertGreater(H.x_h2_at(v0, 200.0), H.x_h2_at(lte, 200.0))
         self.assertGreater(H.x_h2_at(none, 30.0), H.x_h2_at(lte, 30.0))
 
-    def _bound(self, background):
+    def _camb(self):
+        """A stand-in for CAMB 2.0.5 that serves the stand-in history through camb_history, so
+        tables reach validation by the real path (CAMB itself is not run here)."""
         h = self.h
-        return H.History(h.z, h.x_e, h.T_gas, background=background, source="stand-in, tests")
 
-    def _converged_meta(self, r):
-        r["meta"]["converged"] = {"steps": 1000, "rtol": 1e-3, "change": 0.0, "check_z": []}
-        return r
+        class Params:
+            def __init__(self):
+                self.Reion = types.SimpleNamespace(Reionization=True)
+
+            def set_cosmology(self, **kw):
+                self.kw = kw
+
+        class Res:
+            def get_background_redshift_evolution(self, z, names, format):
+                lz, q = np.log1p(np.asarray(h.z))[::-1], np.log1p(z)
+                f = lambda a: np.exp(np.interp(q, lz, np.log(np.asarray(a))[::-1]))
+                return {"x_e": f(h.x_e), "T_b": f(h.T_gas)}
+        return types.SimpleNamespace(__version__="2.0.5", CAMBparams=Params,
+                                     get_background=lambda p: Res())
 
     def test_validation_guards(self):
         r = H.integrate(self.h, steps=1000)
@@ -86,50 +98,68 @@ class Integrate(unittest.TestCase):
         self.assertFalse(out["verdict"])
         self.assertTrue(any("cosmology" in p for p in out["problems"]))
         w = H.Background.from_paper(**H.TARGETS["galli_palla_2013"]["cosmology"])
-        unbound = H.validate(self._converged_meta(H.integrate(self.h, w, steps=1000)),
-                             "galli_palla_2013")
-        self.assertTrue(any("stand-in" in p for p in unbound["problems"]))
-        rw = H.integrate(self._bound(w), w, steps=1000)
-        self.assertTrue(any("converged" in p for p in H.validate(rw, "galli_palla_2013")["problems"]))
-        out = H.validate(self._converged_meta(rw), "galli_palla_2013")
-        self.assertEqual(out["problems"], [])
-        self.assertEqual(out["expected"], 6.3e-7)
-        self.assertIn("z200_ok", out)                           # the figure range is checked
-        self.assertFalse(out["z200_ok"])                        # this network overshoots it
-        self.assertFalse(out["verdict"])
+        tw = H.camb_history(self._camb(), w, n=300)
+        self.assertEqual((tw.background, tw.source), (w, H.CAMB_SOURCE))
         with self.assertRaises(ValueError):                     # a table for another cosmology
-            H.integrate(self._bound(w), H.Background(), steps=100)
-        v0 = H.validate(H.integrate(self._bound(w), w, steps=1000, variant="v0"), "galli_palla_2013")
+            H.integrate(tw, H.Background(), steps=100)
+        rw = H.integrate(tw, w, steps=1000)
+        probs = H.validate(rw, "galli_palla_2013")["problems"]
+        self.assertTrue(any("converged" in p for p in probs))
+        self.assertTrue(any("start check" in p for p in probs))
+        unbound = H.validate(H.integrate(self.h, w, steps=1000), "galli_palla_2013")
+        self.assertTrue(any("CAMB table" in p for p in unbound["problems"]))
+        v0 = H.validate(H.integrate(tw, w, steps=1000, variant="v0"), "galli_palla_2013")
         self.assertTrue(any("variant" in p for p in v0["problems"]))
-        short = H.validate(H.integrate(self._bound(w), w, z_end=50.0, steps=500), "galli_palla_2013")
+        short = H.validate(H.integrate(tw, w, z_end=50.0, steps=500), "galli_palla_2013")
         self.assertTrue(any("covers" in p for p in short["problems"]))
+        late = H.History(tw.z[tw.z <= 1200.0], tw.x_e[tw.z <= 1200.0], tw.T_gas[tw.z <= 1200.0],
+                         background=w, source=H.CAMB_SOURCE)
+        self.assertFalse(H.start_check(late, w)["ok"])          # would compare with itself
         with self.assertRaises(ValueError):
             H.validate(r, "coppola_2011")             # its cosmology is not transcribed yet
         with self.assertRaises(ValueError):
             H.validate({"z": r["z"], "x_h2": r["x_h2"]}, "galli_palla_2013")   # no record
 
-    def test_release_refuses_bare_verdicts_and_an_unset_target(self):
+    def test_release_judged_from_the_recorded_abundances(self):
         from unittest import mock
-        good = {"verdict": True}
+        from experiments.stg04_3d.inputs import x_h2_source
         self.assertFalse(H.release(None))
-        # while Coppola's cosmology is unset nothing is released, whatever is passed
-        self.assertFalse(H.release([dict(good, target=k) for k in H.TARGETS]))
+        self.assertFalse(H.release([{"target": k, "verdict": True} for k in H.TARGETS]))
         coppola = {"h": 0.72, "omega_b": 0.044, "omega_dm": 0.214}      # a test value only
-        targets = dict(H.TARGETS, coppola_2011={"x_h2_z10": 5.76e-7, "cosmology": coppola})
-        with mock.patch.object(H, "TARGETS", targets):
-            self.assertFalse(H.release([dict(good, target=k) for k in targets]))   # bare
-            recs = []
-            for k, cos in (("galli_palla_2013", targets["galli_palla_2013"]["cosmology"]),
-                           ("coppola_2011", coppola)):
-                b = H.Background.from_paper(**cos)
-                v = H.validate(self._converged_meta(H.integrate(self._bound(b), b, steps=500)), k)
-                v.update(verdict=True, z10_ok=True, z200_ok=True)   # as if the values matched
-                recs.append(v)
-            self.assertTrue(H.release(recs))
-            forged = [dict(recs[0], evidence=dict(recs[0]["evidence"], rates_sha256="x")), recs[1]]
-            self.assertFalse(H.release(forged))                    # other rates
-            other = [dict(recs[0], evidence=dict(recs[0]["evidence"], history_bound=False)), recs[1]]
-            self.assertFalse(H.release(other))                      # a stand-in history
+        runs = {}
+        for k, cos in (("galli_palla_2013", H.TARGETS["galli_palla_2013"]["cosmology"]),
+                       ("coppola_2011", coppola)):
+            b = H.Background.from_paper(**cos)
+            tab = H.camb_history(self._camb(), b, n=300)
+            res, _, _ = H.converged(tab, b, steps=4000)
+            runs[k] = (res, H.start_check(tab, b), tab.table_sha256())
+        # targets set to what this network gives on the stand-in, so acceptance follows from
+        # the recorded numbers (test values, not the papers')
+        targets = {"galli_palla_2013": dict(H.TARGETS["galli_palla_2013"],
+                                            x_h2_z10=H.x_h2_at(runs["galli_palla_2013"][0], 10.0)),
+                   "coppola_2011": {"x_h2_z10": H.x_h2_at(runs["coppola_2011"][0], 10.0),
+                                    "cosmology": coppola}}
+        z200 = H.x_h2_at(runs["galli_palla_2013"][0], 200.0)
+        rec = dict(x_h2_source.record(), x_h2_low=z200 / 2, x_h2_high=z200 * 2)
+        with mock.patch.object(H, "TARGETS", targets), \
+                mock.patch.object(x_h2_source, "record", lambda: rec):
+            vals = [H.validate(res, k, start=st) for k, (res, st, _) in runs.items()]
+            tables = {k: sha for k, (_, _, sha) in runs.items()}
+            self.assertTrue(all(v["verdict"] for v in vals), [v["problems"] for v in vals])
+            self.assertTrue(H.release(vals, tables))
+            self.assertFalse(H.release(vals))                        # no tables on record
+            self.assertFalse(H.release(vals, dict(tables, coppola_2011="other")))
+            forged = [dict(vals[0], verdict=True, evidence=dict(vals[0]["evidence"],
+                                                                x_h2_z10=1.0)), vals[1]]
+            self.assertFalse(H.release(forged, tables))              # numbers, not the flag
+            other = [dict(vals[0], evidence=dict(vals[0]["evidence"], rates_sha256="x")), vals[1]]
+            self.assertFalse(H.release(other, tables))
+            unconv = [dict(vals[0], evidence=dict(vals[0]["evidence"],
+                                                  converged={"rtol": 1e-3, "change": 0.0,
+                                                             "check_z": []})), vals[1]]
+            self.assertFalse(H.release(unconv, tables))              # no checkpoints
+        # at the real targets the same records fail: the stand-in overshoots
+        self.assertFalse(H.release(vals, tables))
         rec = H.recompute(lambda b: self.h)
         self.assertTrue(rec["status"].startswith("exploratory"))
         self.assertIn("start_check", rec)

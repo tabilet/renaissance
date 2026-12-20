@@ -189,5 +189,36 @@ class WriteCheck(unittest.TestCase):
                 self.assertEqual(h.read(), "x")
 
 
+class Guards(unittest.TestCase):
+    """Dots ebd2125 fourth review, item 2: missing samples never crash a stage."""
+
+    def test_judged_records_failures(self):
+        legs = [(("pancake", "patched", 8, ""), True)]
+        r = stages.judged(lambda: [][0], legs)                       # dumps[0] of nothing
+        self.assertFalse(r["verdict"])
+        self.assertIn("could not judge", r["why"])
+        called = []
+        r = stages.judged(lambda: called.append(1), [(("pancake", "patched", 8, ""), False)])
+        self.assertFalse(r["verdict"])
+        self.assertEqual(called, [])                                 # not judged on a bad leg
+
+    def test_required_samples_from_the_parameters(self):
+        full = stages.required_samples("tracer_restart", "patched", "")
+        self.assertEqual((full["redshifts"], full["cycle0"]), ([10.0, 5.0, 3.0], True))
+        half = stages.required_samples("tracer_restart", "patched", "-half")
+        self.assertEqual(half["redshifts"], [10.0, 5.0])
+        res = stages.required_samples("tracer_restart", "patched", "-resumed")
+        self.assertEqual((res["redshifts"], res["cycle0"]), ([3.0], False))
+        sd = stages.required_samples("streaming_decay", "patched", "")
+        self.assertEqual(sd["redshifts"], [175.0, 150.0, 125.0])
+        ok = [{"cycle": 0, "redshift": 200.0}, {"cycle": 5, "redshift": 174.5},
+              {"cycle": 9, "redshift": 149.2}, {"cycle": 14, "redshift": 124.9},
+              {"cycle": 20, "redshift": 100.0}]
+        self.assertTrue(stages.covers(ok, sd))
+        self.assertFalse(stages.covers(ok[-1:], sd))                  # the final row alone
+        self.assertFalse(stages.covers(ok[1:], sd))                   # no cycle 0
+        self.assertFalse(stages.covers([ok[0], ok[1], ok[3], ok[4]], sd))   # z = 150 missing
+
+
 if __name__ == "__main__":
     unittest.main()

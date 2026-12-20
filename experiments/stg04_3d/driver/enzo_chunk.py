@@ -198,7 +198,7 @@ def _marked(marker, proc="/proc"):
     want = f"{ATTEMPT_ENV}={marker}".encode()
     me, found = os.getuid(), []
     for name in os.listdir(proc):
-        if not name.isdigit():
+        if not name.isdigit() or name == "1":          # init is never Enzo (and may be closed)
             continue
         try:
             st = os.stat(os.path.join(proc, name))
@@ -300,17 +300,36 @@ class Segment1Enzo:
         with open(p) as f:
             return json.load(f).get("attempt")
 
+    def owners(self, rec):
+        """What may still run for this attempt: live recorded pids or groups, and processes
+        carrying its marker. None when the processes cannot all be listed."""
+        pids = [q for q in [rec.get("pid")] + list(rec.get("reload_pids", [])) if q]
+        marked = self.marked(os.path.realpath(rec["attempt"]))
+        if marked is None:
+            return None
+        live = [q for q in pids if self.alive(q, self.binary) or self.group_alive(q)]
+        return sorted(set(live) | set(marked))
+
     def close_attempt(self):
         """Called by the runner once the attempt is recorded and charged; an interrupted
-        attempt keeps that state in its attempt.json."""
+        attempt keeps that state in its attempt.json. The record is removed only when no
+        process of the attempt is left (its pids, their groups, its marked workers); otherwise,
+        or when that cannot be told, it stays open, so the next start reconciles it first and
+        waits (Dots ebd2125 fourth review, item 1). Returns whether it was closed."""
         p = self._inflight_path()
-        if os.path.exists(p):
-            with open(p) as f:
-                rec = json.load(f)
-            if rec.get("state") != "interrupted":
-                rec["state"] = "closed"
-            _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
-            os.remove(p)
+        if not os.path.exists(p):
+            return True
+        with open(p) as f:
+            rec = json.load(f)
+        left = self.owners(rec)
+        if left is None or left:
+            self._inflight(close_refused=self.clock(), close_owners=left)
+            return False
+        if rec.get("state") != "interrupted":
+            rec["state"] = "closed"
+        _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
+        os.remove(p)
+        return True
 
     def reconcile(self):
         """Before any new start: None when no attempt was left open; raises chain.StopRun when
@@ -323,16 +342,13 @@ class Segment1Enzo:
             return None
         with open(p) as f:
             rec = json.load(f)
+        owners = self.owners(rec)
+        if owners is None:
+            raise chain.StopRun(f"the processes cannot all be listed, so whether Enzo from "
+                                f"{rec['attempt']} still runs is unknown")
+        if owners:
+            raise chain.StopRun(f"Enzo from {rec['attempt']} (processes {owners}) is still running")
         if rec.get("state") != "interrupted":
-            pid = rec.get("pid")
-            pids = [p for p in [pid] + list(rec.get("reload_pids", [])) if p]
-            owners = self.marked(os.path.realpath(rec["attempt"]))
-            if owners is None:
-                raise chain.StopRun(f"the processes cannot all be listed, so whether Enzo from "
-                                    f"{rec['attempt']} still runs is unknown")
-            if owners or any(self.alive(p, self.binary) or self.group_alive(p) for p in pids):
-                raise chain.StopRun(f"Enzo from {rec['attempt']} (pids {pids}, marked {owners}) "
-                                    "is still running")
             now = self.clock()
             started = float(rec["started"])
             last = max(started, self.file_time(rec["attempt"], started))
@@ -465,17 +481,48 @@ class Segment1Enzo:
 LAUNCH = 'read go <&"$0" && [ "$go" = go ] || exit 125; shift; exec "$@"' 
 
 
-def _kill_group(p, waits=(60, None)):
-    for sig, wait in zip((signal.SIGTERM, signal.SIGKILL), waits):
+TERM_GRACE_S = 60.0
+
+
+def group_gone(pgid):
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
+def _kill_group(p, grace=None):
+    """TERM to the whole group, then KILL to whatever of the group is left after the grace
+    period, even when the leader has already exited (its workers may not have). True when the
+    group is gone."""
+    grace = TERM_GRACE_S if grace is None else grace
+    import time as _t
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    end = _t.time() + grace
+    while _t.time() < end and not group_gone(p.pid):
         try:
-            os.killpg(p.pid, sig)
-        except ProcessLookupError:
-            break
-        try:
-            p.wait(timeout=wait)
-            break
+            p.wait(timeout=0.1)
         except subprocess.TimeoutExpired:
-            continue
+            pass
+    if not group_gone(p.pid):
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        end = _t.time() + 10.0
+        while _t.time() < end and not group_gone(p.pid):
+            _t.sleep(0.05)
+    try:
+        p.wait(timeout=1.0)
+    except subprocess.TimeoutExpired:
+        pass
+    return group_gone(p.pid)
 
 
 def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
@@ -500,23 +547,22 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             os.write(w, b"go\n")
         except BaseException:
             os.close(w)
-            _kill_group(p, waits=(5, None))
+            _kill_group(p, grace=5.0)
             raise
         os.close(w)
         try:
-            return p.wait(timeout=timeout)
+            rc = p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            for sig, wait in ((signal.SIGTERM, 60), (signal.SIGKILL, None)):
-                try:
-                    os.killpg(p.pid, sig)
-                except ProcessLookupError:
-                    break
-                try:
-                    p.wait(timeout=wait)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
+            _kill_group(p)
             return TIMEOUT_RC
+        except BaseException:
+            # the driver interrupted while Enzo runs: stop the group before passing it on;
+            # what survives is found by close_attempt and reconcile, which keep the attempt open
+            _kill_group(p)
+            raise
+        if not group_gone(p.pid):                       # the leader left workers behind
+            _kill_group(p)
+        return rc
 
 
 def journal_writer(root):

@@ -506,5 +506,60 @@ class LaunchAndOwnership(unittest.TestCase):
             self.assertEqual(led.used_s, 4000.0)
 
 
+class AfterRelease(unittest.TestCase):
+    """Dots ebd2125 fourth review, item 1: after the launch is released, an interrupted driver
+    stops the group, a leader that exits on TERM does not leave its workers, and the in-flight
+    record stays open while anything of the attempt may run."""
+
+    def test_interrupt_during_wait_stops_the_group(self):
+        import signal as _s
+        with tempfile.TemporaryDirectory() as d:
+            pids = []
+
+            def boom(signum, frame):
+                raise KeyboardInterrupt
+            old = _s.signal(_s.SIGALRM, boom)
+            _s.setitimer(_s.ITIMER_REAL, 0.5)
+            try:
+                with self.assertRaises(KeyboardInterrupt):
+                    ec.execute_enzo(["sh", "-c", "sleep 30 & sleep 30"], d, timeout=60,
+                                    on_start=pids.append)
+            finally:
+                _s.setitimer(_s.ITIMER_REAL, 0)
+                _s.signal(_s.SIGALRM, old)
+            self.assertTrue(ec.group_gone(pids[0]))          # its worker went with it
+
+    def test_worker_that_outlives_its_leader_is_stopped(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ec, "TERM_GRACE_S", 0.5):
+            pids = []
+            # the leader exits on TERM; its worker ignores TERM
+            rc = ec.execute_enzo(["sh", "-c", "(trap '' TERM; sleep 30) & exec sleep 30"], d,
+                                 timeout=0.5, on_start=pids.append)
+            self.assertEqual(rc, ec.TIMEOUT_RC)
+            self.assertTrue(ec.group_gone(pids[0]))
+
+    def test_record_kept_while_anything_may_run(self):
+        with tempfile.TemporaryDirectory() as root:
+            att = os.path.join(root, "attempt-001")
+            os.makedirs(att)
+            state = {"marked": [4242]}
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([]), clock=lambda: 50.0,
+                                alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                marked=lambda m: state["marked"], file_time=lambda d, s: s)
+            a._inflight(attempt=att, state="exited", started=10.0, deadline=40.0, pid=99)
+            self.assertFalse(a.close_attempt())                # a marked worker survives
+            self.assertTrue(os.path.exists(os.path.join(root, ec.INFLIGHT)))
+            with self.assertRaises(chain.StopRun):
+                a.reconcile()                                   # so nothing new starts
+            state["marked"] = None
+            self.assertFalse(a.close_attempt())                # cannot be told: kept
+            state["marked"] = []
+            self.assertTrue(a.reconcile())                      # gone: reconciled once
+            self.assertTrue(a.close_attempt())
+            self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
+
+
 if __name__ == "__main__":
     unittest.main()

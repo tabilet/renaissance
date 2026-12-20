@@ -177,6 +177,23 @@ class Floor(unittest.TestCase):
             with self.assertRaises(ValueError):                       # a second CHECK counting
                 E.read_floor_events(d, 2, dumps=samples)
 
+    def test_check_times_finite_and_duplicates_agree(self):
+        def write(d, r, text):
+            with open(os.path.join(d, f"t1floor_events.{r:04d}.txt"), "w") as f:
+                f.write(text)
+        samples = [{"cycle": 10, "time": 1.0}, {"cycle": 20, "time": 2.0}]
+        for text in ("CHECK 1.0 10 0 0\nCHECK nan 20 0 0\n",
+                     "CHECK 1.0 10 0 0\nCHECK 2.0 20 0 0\nCHECK 2.5 20 0 0\n",
+                     "EVENT inf 0.001 1 1 0.1 1 0\nCHECK 1.0 10 1 0\nCHECK 2.0 20 0 0\n"):
+            with self.subTest(text), tempfile.TemporaryDirectory() as d:
+                write(d, 0, text)
+                with self.assertRaises(ValueError):
+                    E.read_floor_events(d, 1, dumps=samples)
+        with tempfile.TemporaryDirectory() as d:
+            write(d, 0, "CHECK 1.0 10 0 0\nCHECK 2.0 20 0 0\n")
+            with self.assertRaises(ValueError):
+                E.read_floor_events(d, 1, dumps=[samples[0], {"cycle": 20, "time": float("nan")}])
+
     def test_flag_lost_at_the_last_dump_fails(self):
         d1 = collapse_dump(1.0, 1.0, 0.0, [True, True], time=2.0, cycle=20)
         d2 = collapse_dump(1.0, 1.0, 0.0, [True, False], time=3.0, cycle=30)   # lost at 30
@@ -369,11 +386,13 @@ class KnownFlows(unittest.TestCase):
         self.assertFalse(E.periodic_flow(run(ids=lambda k: [1, 2, 3] if k < 6 else [3, 1, 1]))["verdict"])
         self.assertFalse(E.periodic_flow(run(ids=lambda k: [1, 2, 3] if k != 3 else [1, 2, 2]))["verdict"])
         ds = []
-        for z in (200.0, 150.0, 100.0):
+        for k, z in enumerate((200.0, 150.0, 100.0)):
             v = 5.0 * (1 + z) / 201
             ds.append(dump([grid(1, 0, (0, 0, 0), 2, 0.5, {"Density": 1.0, "x-velocity": v})],
-                           [], [], [], redshift=z))
+                           [], [], [], redshift=z, cycle=10 * k))
         self.assertTrue(E.streaming_decay(ds)["verdict"])
+        self.assertFalse(E.streaming_decay(ds[-1:])["verdict"])   # the final row alone
+        self.assertFalse(E.streaming_decay(ds[1:])["verdict"])    # no initial sample
         ds[-1]["leaf"]["x-velocity"] *= 1.05
         self.assertFalse(E.streaming_decay(ds)["verdict"])
 

@@ -210,7 +210,7 @@ def _camb_history(camb, background, z_hi, z_lo, n):
     z = np.expm1(np.linspace(math.log1p(z_hi), math.log1p(z_lo), n))
     ev = res.get_background_redshift_evolution(z, ["x_e", "T_b"], format="dict")
     return History(z=z, x_e=np.asarray(ev["x_e"], float), T_gas=np.asarray(ev["T_b"], float),
-                   background=background, source=f"CAMB {version}, default recombination")
+                   background=background, source=CAMB_SOURCE)
 
 
 def _photo(Tr, variant, cmb_photo):
@@ -400,14 +400,51 @@ def _same_background(meta_bg, cosmology):
                for k in ("H0", "ombh2", "omch2", "T_cmb", "X"))
 
 
-def validate(result, target):
+CAMB_SOURCE = "CAMB 2.0.5, default recombination"
+REQUIRED_CHECK_Z = (200.0, 150.0, 100.0, 30.0)
+CONVERGENCE_RTOL = 1e-3
+
+
+def _converged_ok(c):
+    """A convergence record as `converged` writes it: the tolerance at most 1e-3, the last
+    change under it, and every required check redshift among the checkpoints."""
+    return (isinstance(c, dict) and isinstance(c.get("rtol"), (int, float))
+            and c["rtol"] <= CONVERGENCE_RTOL and isinstance(c.get("change"), (int, float))
+            and 0 <= c["change"] < c["rtol"]
+            and set(REQUIRED_CHECK_Z) <= set(float(z) for z in c.get("check_z", ())))
+
+
+def _start_ok(s, sha):
+    """A start check on this very table, from two distinct starts."""
+    return (isinstance(s, dict) and s.get("ok") is True and s.get("history_sha256") == sha
+            and len(s.get("z_start", ())) == 2 and s["z_start"][0] > s["z_start"][1]
+            and isinstance(s.get("rel"), (int, float)) and s["rel"] <= CONVERGENCE_RTOL)
+
+
+def _accepts(target, ev):
+    """Acceptance from the recorded abundances against the current targets (never a flag)."""
+    t = TARGETS[target]
+    z10, z200 = ev.get("x_h2_z10"), ev.get("x_h2_z200")
+    if not isinstance(z10, (int, float)) or not math.isfinite(z10):
+        return False
+    if abs(z10 / t["x_h2_z10"] - 1) > TARGET_RTOL:
+        return False
+    if target == "galli_palla_2013":
+        from experiments.stg04_3d.inputs import x_h2_source
+        src = x_h2_source.record()
+        return isinstance(z200, (int, float)) and src["x_h2_low"] <= z200 <= src["x_h2_high"]
+    return True
+
+
+def validate(result, target, start=None):
     """A converged run at a source paper's own cosmology against its published values. The run
-    must be the LTE variant with the CMB photo-rates, converged, on a history bound to that
-    cosmology and composition (not a stand-in), covering z = 200 to 10 from a start above both,
-    with this module's network and rates. Galli & Palla 2013: x_H2(z = 10) within 10% of 6.3e-7
-    and x_H2(z = 200) inside the figure reading's range (inputs/x_h2_source.py). Coppola et al.
-    2011 refuses until its cosmology is transcribed from the paper. The record carries the
-    evidence `release` checks."""
+    must be the LTE variant with the CMB photo-rates, converged at every required checkpoint,
+    on a CAMB table made by `camb_history` for that cosmology and composition, covering z = 200
+    to 10 from a start above both, with this module's network and rates, and `start` must be a
+    passing `start_check` on that same table. Galli & Palla 2013: x_H2(z = 10) within 10% of
+    6.3e-7 and x_H2(z = 200) inside the figure reading's range (inputs/x_h2_source.py). Coppola
+    et al. 2011 refuses until its cosmology is transcribed from the paper. The record carries
+    the evidence, the abundances included, that `release` judges again."""
     t = TARGETS[target]
     if t["cosmology"] is None:
         raise ValueError(f"{target}: its cosmology is to be read from the paper first")
@@ -420,70 +457,80 @@ def validate(result, target):
                         "for the LTE rate with the CMB photo-rates")
     if not _same_background(m["background"], t["cosmology"]):
         problems.append(f"background {m['background']} is not {target}'s cosmology")
-    if not m.get("history_bound"):
-        problems.append("the history is a stand-in, bound to no cosmology")
-    if not m.get("converged"):
-        problems.append("the run is not a converged one")
+    if not m.get("history_bound") or m.get("history_source") != CAMB_SOURCE:
+        problems.append("the history is not a CAMB table bound to this cosmology")
+    if not _converged_ok(m.get("converged")):
+        problems.append("the run is not converged at every required checkpoint")
+    if not _start_ok(start, m.get("history_sha256")):
+        problems.append("no passing start check (two distinct starts) on this table")
     if not (m["z_start"] > 200.0 and m["z_end"] <= 10.0 * (1 + 1e-9)):
         problems.append(f"covers z = {m['z_start']} to {m['z_end']}, not above 200 down to 10")
-    out = {"target": target, "problems": problems,
-           "evidence": {k: m.get(k) for k in ("background", "variant", "cmb_photo", "z_start",
-                                              "z_end", "history_bound", "history_source",
-                                              "history_sha256", "network", "rates_sha256",
-                                              "converged")}}
+    ev = {k: m.get(k) for k in ("background", "variant", "cmb_photo", "z_start", "z_end",
+                                "history_bound", "history_source", "history_sha256", "network",
+                                "rates_sha256", "converged")}
+    ev["start_check"] = start
+    out = {"target": target, "problems": problems, "evidence": ev}
     if not problems:
-        got = x_h2_at(result, 10.0)
-        rel = got / t["x_h2_z10"] - 1
-        out.update(x_h2_z10=got, expected=t["x_h2_z10"], rel=rel, z10_ok=abs(rel) <= TARGET_RTOL)
+        ev["x_h2_z10"] = x_h2_at(result, 10.0)
+        ev["x_h2_z200"] = x_h2_at(result, 200.0)
+        out.update(x_h2_z10=ev["x_h2_z10"], expected=t["x_h2_z10"],
+                   rel=ev["x_h2_z10"] / t["x_h2_z10"] - 1)
         if target == "galli_palla_2013":
             from experiments.stg04_3d.inputs import x_h2_source
             src = x_h2_source.record()
-            z200 = x_h2_at(result, 200.0)
-            out.update(x_h2_z200=z200, z200_range=(src["x_h2_low"], src["x_h2_high"]),
-                       z200_ok=src["x_h2_low"] <= z200 <= src["x_h2_high"])
-    out["verdict"] = bool(not problems and out.get("z10_ok") and out.get("z200_ok", True))
+            out.update(x_h2_z200=ev["x_h2_z200"], z200_range=(src["x_h2_low"], src["x_h2_high"]))
+    out["verdict"] = bool(not problems and _accepts(target, ev))
     return out
 
 
-def _evidence_ok(v):
-    """A validation record as `validate` makes it, for its target's configured cosmology,
-    with this network and these rates; a bare verdict is not evidence."""
+def _evidence_ok(v, tables):
+    """A validation record judged again from its evidence: configured target, the CAMB table
+    on record for it (`tables`), converged, a start check on that table, this network and
+    these rates, and the recorded abundances against the current targets."""
     t = TARGETS.get(v.get("target"))
     ev = v.get("evidence")
-    if t is None or t["cosmology"] is None or not isinstance(ev, dict):
+    if t is None or t["cosmology"] is None or not isinstance(ev, dict) or v.get("problems"):
         return False
-    return (v.get("verdict") is True and v.get("problems") == [] and v.get("z10_ok") is True
-            and (v["target"] != "galli_palla_2013" or v.get("z200_ok") is True)
-            and ev.get("variant") == "LTE" and ev.get("cmb_photo") is True
-            and ev.get("history_bound") is True and bool(ev.get("history_sha256"))
-            and bool(ev.get("converged")) and ev.get("network") == NETWORK
-            and ev.get("rates_sha256") == rates_fingerprint()
-            and _same_background(ev.get("background") or {}, t["cosmology"]))
+    sha = ev.get("history_sha256")
+    return (ev.get("variant") == "LTE" and ev.get("cmb_photo") is True
+            and ev.get("history_bound") is True and ev.get("history_source") == CAMB_SOURCE
+            and bool(sha) and sha == (tables or {}).get(v["target"])
+            and _converged_ok(ev.get("converged")) and _start_ok(ev.get("start_check"), sha)
+            and ev.get("network") == NETWORK and ev.get("rates_sha256") == rates_fingerprint()
+            and _same_background(ev.get("background") or {}, t["cosmology"])
+            and _accepts(v["target"], ev))
 
 
-def release(validations):
-    """True only when every target is configured and its validation record, made by `validate`
-    with its full evidence, passed."""
+def release(validations, tables=None):
+    """True only when every target is configured and its validation record, judged again from
+    its evidence against the CAMB table on record for it (`tables`: target -> table SHA-256,
+    from the approved CAMB runs), passes. Flags in the record are not trusted."""
     if any(t["cosmology"] is None for t in TARGETS.values()):
         return False
     got = {}
     for v in validations or ():
         if v.get("target") in TARGETS:
-            got[v["target"]] = got.get(v["target"], True) and _evidence_ok(v)
+            got[v["target"]] = got.get(v["target"], True) and _evidence_ok(v, tables)
     return set(got) == set(TARGETS) and all(got.values())
 
 
 def start_check(history, background, z_late=1200.0, z=200.0, rtol=1e-3, steps=4000):
     """The start does not reach x_H2(z = 200): runs from the history's top and from z_late
-    agree to rtol. To be repeated on each intended history before physical use."""
+    agree to rtol. Refused (not ok) when the table does not start above z_late, since the two
+    runs would then be one. To be run on each paper's table and on the plan's table."""
+    top = float(history.z[0])
+    if not top > z_late:
+        return {"z_start": (top, z_late), "rel": None, "ok": False,
+                "history_sha256": history.table_sha256(),
+                "why": "the table does not start above the later start"}
     a = integrate(history, background, steps=steps)
     b = integrate(history, background, z_start=z_late, steps=steps)
     rel = abs(x_h2_at(a, z) / x_h2_at(b, z) - 1)
-    return {"z_start": (float(history.z[0]), z_late), "rel": rel, "ok": rel <= rtol,
+    return {"z_start": (top, z_late), "rel": rel, "ok": rel <= rtol,
             "history_sha256": history.table_sha256()}
 
 
-def recompute(history_for, background=Background(), validations=None):
+def recompute(history_for, background=Background(), validations=None, tables=None):
     """Step 5: x_H2 at z = 200 for the plan's cosmology with the LTE rate, and with the v = 0 rate
     as a sensitivity comparison (not a bound), each converged. `history_for(background)` supplies
     the recombination history (camb_history on yixin). Exploratory unless `validations` holds
@@ -492,7 +539,8 @@ def recompute(history_for, background=Background(), validations=None):
     lte, n_lte, c_lte = converged(h, background, variant="LTE")
     v0, n_v0, c_v0 = converged(h, background, variant="v0")
     start = start_check(h, background)
-    ok = release(validations) and start["ok"] and h.background is not None
+    ok = (release(validations, tables) and _start_ok(start, h.table_sha256())
+          and h.background is not None and h.source == CAMB_SOURCE)
     return {"x_h2_z200": x_h2_at(lte, 200.0), "x_h2_z200_v0": x_h2_at(v0, 200.0),
             "steps": {"LTE": n_lte, "v0": n_v0}, "last_change": {"LTE": c_lte, "v0": c_v0},
             "unit": "n_H2 / n_H",

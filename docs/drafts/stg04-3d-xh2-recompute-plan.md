@@ -99,8 +99,11 @@ or run, and the minimal-run plan does not change, until Peter approves it.
    Both checks are required; a run is refused for validation unless it is a converged run of
    the LTE variant with the CMB rates, on a CAMB table bound to that paper's cosmology and
    composition (never a stand-in), covering z = 200 to 10, with this network and these rates
-   (a fingerprint of every rate is in the record). A release takes only those records, never a
-   bare verdict, and only once both papers' cosmologies are transcribed. The start check
+   (a fingerprint of every rate is in the record), converged at z = 200, 150, 100 and 30 to
+   0.1%, with a passing start check from two distinct starts on that same table. A release
+   takes only those records, judges them again from the recorded abundances against the
+   current targets (never from a pass flag), needs each table's SHA-256 to match the CAMB table
+   on record for that paper, and waits until both papers' cosmologies are transcribed. The start check
    (z = 1500 against 1200) is repeated on each intended table before any physical use. Until both pass, every
    recomputed value is labelled exploratory and is not a value for `--x-h2` (Coppola et al.'s
    check refuses to run until its cosmology is transcribed from the paper).

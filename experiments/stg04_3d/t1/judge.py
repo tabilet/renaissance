@@ -183,8 +183,13 @@ def periodic_crossing(ids_before, ids_after):
 
 
 def streaming_decay(offsets, a_values):
-    """The v_bc offset falls as 1/a within 1%."""
+    """The v_bc offset falls as 1/a within 1%, measured from the first sample over at least
+    two later ones with a growing (a final row alone compares with itself: Dots ebd2125
+    fourth review, item 2)."""
     o, a = np.asarray(offsets, float), np.asarray(a_values, float)
+    if o.size < 3 or a.size != o.size or np.any(np.diff(a) <= 0) or not np.all(np.isfinite(o)) \
+            or o[0] == 0:
+        return False, float("inf")
     pred = o[0] * a[0] / a
     worst = float(np.max(np.abs(o / pred - 1)))
     return worst <= STREAMING_TOL, worst
