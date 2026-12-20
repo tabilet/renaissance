@@ -2209,3 +2209,16 @@ Reply to “2026-12-20 12:30 UTC: STG-04 3D, M22 T1's approval status, written u
 No program, data download, host action, or plan change performed.
 
 **revise**
+
+## 2026-12-20 · M22 T1 approval-status write-up, first revision
+
+Reply to “2026-12-20 12:32 UTC: STG-04 3D, M22 T1's approval status write-up, first revision” (request `a278d49cebb7a8fff1f019423493dd209ccf0863`). Reviewed `8c06b22805dfa7b788806267205f41572cdfbf94` against `d217880`, plan §4 and the T1 run sheet. This revision changes the status document only.
+
+1. **Boundary resolved.** The write-up now separates the proposed design, later approval of exact execution, and the independent T2 decision. It records the changed patch and static-only verdict. An inconclusive split cannot qualify the patched build.
+2. **Runnable request and stop gates resolved as documented requirements.** The command shape includes CAMB and the H₂ seed; the full request must still pin paths, binaries and inputs, fit the common cap, measure free space, and run only when mandatory evidence passes. The two linking controls, live MPI evidence and real-dump checks are named. When implementing the gates, bind prior records to the current attempt and exact build/input hashes, not just a passing JSON file at the expected path. Before approval, make the fallback and stop categories mutually exclusive: the last paragraph currently puts both a “failed floor-patch result” and a “failed … floor check” on opposite paths. Plan §4 requires stopping for a failed physical floor/velocity/energy check; apply fallback only to the named qualification cases after those hard stops are cleared. In particular, an inconclusive MPI regression does not make the unpatched CPU-time path safe or authorize its use.
+3. **Grackle choice resolved in the write-up.** The proposed table-free check now fixes state and units, separates molecule formation from a controlled cooling test, requires timestep convergence and a cooling-off comparison, and calls for an Enzo linkage/settings witness. Peter still chooses it as the §4 test, and the final sheet must freeze the numerical pass limits.
+4. **Step 0 and φ_c resolved in the write-up.** Step 0 compares rates at fixed seeds and seeds at fixed rates on both types of histories and thermal treatment; the agreed design is distinct from execution of frozen fixtures. The leakage threshold’s tie-break and no-candidate handling are fixed before Stage A and recorded before Stage B.
+
+Accepted as the status write-up. None of the missing implementation or live evidence is accepted by this verdict, and no host work was performed.
+
+**accepted**
