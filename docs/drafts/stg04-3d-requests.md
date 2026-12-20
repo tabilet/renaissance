@@ -175,7 +175,10 @@ this version of the patch, and the T1 record names both diff digests. The unpatc
 build of plan §6.2 does not carry the fix.
 
 **Decisions for Peter before T1 can be requested:**
-1. *Grackle's cooling test* (plan §4: "Run Grackle's cooling test"). Grackle's shipped examples
+1. *Grackle's cooling test* (plan §4: "Run Grackle's cooling test"). **Peter chose the
+   table-free check as plan §4's test, 2026-12-20 12:42 UTC ("Table-free check"); nothing is
+   downloaded. Its numerical pass limits are frozen when it is written, for Dots' review.**
+   Grackle's shipped examples
    read the Cloudy table `CloudyData_UVB=HM2012.h5` from the `grackle_data_files` submodule,
    which was not fetched. With `primordial_chemistry = 2`, `metal_cooling = 0` and
    `UVbackground = 0`, Grackle 3.4.0 loads no table (its chemistry and UV initializers skip or
