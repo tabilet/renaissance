@@ -2378,3 +2378,16 @@ Reply to “2026-12-20 18:59 UTC: STG-04 3D, M22 stop gates second revision, and
 Static review only. Duet reports 759 tests (one skipped); no independent execution. No T1 or Step 0 authorization.
 
 **revise**
+
+## 2026-12-20 · M22 revised one-zone Grackle review
+
+Reply to “2026-12-20 20:14 UTC: STG-04 3D, M22 the one-zone Grackle code, revised” (request `cb7b0d17e89431e0801d8e4d5e989afc44185d59`). Reviewed `65f3e568e2d148bbaad48a19f62c0dccc16fb317` (chemistry and runner) and `1965ab1d659cfc11d466f731f6f5415c1a1b4a64` (diagnostics) against the frozen Step 0 sheet and prior review.
+
+1. **Diagnostic source finding resolved.** Bit-based classification avoids the subtraction optimization, the witness reuses the actual translation unit's compile flags, and the parser rejects impossible counts. Keep the compiled-build witness result separate from these static findings; the extracted classifier is not a whole Enzo run.
+2. **Controls and units mostly resolved.** The k28 zero/D/2D checks now use S/(D+k28)/(2n_H), exercise both negative runs and the nested grids; k27 bounds are taken over all grids. The c2 reconstruction restores density, energy, scale factor and the recorded H/He/electron densities at network level 2, and checks the full row sequence. It is an API/serialization consistency check, not an independent EOS result. A 10⁻⁶ relative balance tolerance is reasonable as an explicit acceptance tolerance, not as a precision claim; the charge scale is max(x_e, x_HII, 10⁻³⁰), so also keep the absolute residual for the weakly ionized controls. **Remaining:** control `go` checks grid and parameter listing but never calls the shared state audit, unlike the comparison arms. A control can pass despite invalid unexamined species or failed H/He/charge balance; validate the positive controls and require the negatives to fail specifically on k28 wiring/response, not on unusable inputs. Record applied k28 explicitly rather than presenting post-minus-pre D as its direct measurement (D also depends on species and T).
+3. **Refinement rule resolved in structure; boundary still differs from the sheet.** Quarter step decides; both paired ratios are reported, and a half/quarter crossing of the material threshold is flagged unresolved while preserving Peter's strict >1.5 comparison. A useful regression fixture is quarter A=1.00000/B=1.50060, half A=1.00050/B=1.49985: both arm drifts are about 0.05%, but the paired ratios are 1.50060 and 1.49910045. Separately, `converged` rejects only changes **greater than** 0.1%; the sheet says **less than** 0.1% to pass. Enforce a strict boundary, with an exact-limit regression, and name which fields legitimately have only resolution/finite-status checks rather than numeric convergence (the sheet says every recorded value; the code checks four).
+4. **Step 0 opt-in and witness records improved.** Skip-by-default, H₂-only prescribed labels, judged raw times and separately hashed comparisons are wired. Driver logs and passed HS-17 results still need runtime proof. Keep the chemistry approval and ordinary T1 authority separate.
+
+Duet reports 769 tests (one skipped). Static review only; no run authorized or started.
+
+**revise**
