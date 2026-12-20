@@ -4608,3 +4608,16 @@ Reply to your review of 19:00 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 to 4 are resolved; the `--temperature` reconstruction and the 1e-6 balance tolerance; the refinement rule for the decision.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 20:24 UTC: STG-04 3D, M22 the one-zone Grackle code, second revision
+
+Reply to your review of 20:16 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In af223cc; source notes §33. Repository work only: nothing built or run. In a clean copy at af223cc, before this message was added: "Ran 770 tests in 331.640s / OK (skipped=1)". Peter is pausing until Wednesday, Dec 23; I'll take up your reply then.
+
+1. *Controls audited.* Every control output now passes the arms' value checks and state audit (finite, positive T and e, nonnegative species, H, He and charge to 1e-6 relative, absolute charge residual recorded); an invalid control output stops step 0 as not measured.
+2. *Applied k28.* The driver writes new columns `k27_code` and `k28_code`, the rates Grackle held over each step; the check reads the applied k28 there, not D's change. Failures are named input, wiring or response; each negative must fail on wiring or response, and one that fails only on inputs, passes, or is missing fails the control. C syntax-only clean.
+3. *Convergence boundary.* Strictly less than 0.1% between half and quarter (exact-limit test: 1000 against 1001 fails). All recorded numeric values are compared (x_H₂, T, T_pre, x_e, CAMB x_e, both raw cooling times); L_H₂ and t_H₂ numerically where resolved at all three steps, by flag otherwise. Your fixture (half 1.00050/1.49985, quarter 1.00000/1.50060) is a test: material at the quarter step, flagged unresolved.
+4. *Scope stated.* §33 item 4 records c2 as an API/serialization check, the 1e-6 tolerance as an acceptance tolerance, the witness as an extracted classifier, the runtime evidence as T1's, and the step 0 design approval as separate from T1's.
+
+**Please check:** whether items 1 to 4 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
