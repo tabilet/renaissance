@@ -169,6 +169,27 @@ class RoundTrip(unittest.TestCase):
                 rt.raw_totals(p, FakeH5, FIELDS)
 
 
+class Wired(unittest.TestCase):
+    def test_both_dumps_of_each_verified_leg(self):
+        from unittest import mock
+        calls = []
+
+        def fake(path, h5py, ds=None, fields=None, expected_mass=None, required=()):
+            calls.append((path, expected_mass, tuple(required)))
+            return {"verdict": not path.endswith("bad"), "leaf_mass": 2.5}
+        with mock.patch.object(rt, "round_trip", fake):
+            r = stages.round_trips({"pancake": (True, ["p0", "p1", "p2"]),
+                                    "tracer_leaf_static": (True, ["s0", "s1"])}, h5py=object())
+            self.assertTrue(r["verdict"], r)
+            self.assertEqual(calls[0], ("p0", None, stages.ROUND_TRIP_FIELDS))
+            self.assertEqual(calls[1], ("p2", 2.5, stages.ROUND_TRIP_FIELDS))
+            self.assertEqual(calls[3][1], None)                  # no mass expected there
+            r = stages.round_trips({"pancake": (True, ["p0", "bad"]),
+                                    "tracer_leaf_static": (False, ["s0", "s1"])}, h5py=object())
+            self.assertFalse(r["pancake"]["verdict"])
+            self.assertIn("not verified", r["tracer_leaf_static"]["why"])
+
+
 class Reducer(unittest.TestCase):
     def test_reducer_tests_command(self):
         seen = {}

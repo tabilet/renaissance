@@ -6,7 +6,8 @@ module's yt calls are exercised only on yixin, on T1's real dumps.
 Leaf cells are the cells no finer grid covers (each grid's child mask), which is what the
 conservation sums use (`judge.shared_face_conservation`). Tracers are particles of type 3; the
 patch's flag is attribute 0, written as creation_time (readers/hdf5.py). Each tracer is placed
-in the leaf cell that holds it, found from the finest grid containing it."""
+in the leaf cell that holds it, found from the finest grid containing it, and its stored grid
+and rank are read separately from each grid's own particle records."""
 import os
 import re
 
@@ -118,6 +119,29 @@ def particles(ds):
             "pos": pos[sel][order]}
 
 
+def stored_owners(ds, ids):
+    """For each tracer ID (sorted, as `particles` returns them): the grid whose own particle
+    records hold it, and the rank that wrote that grid, read grid by grid (not placed by
+    position). -1 where no grid holds it; an ID held by two grids raises."""
+    ids = np.asarray(ids, np.int64)
+    grid = np.full(len(ids), -1)
+    task = np.full(len(ids), -1)
+    seen = np.zeros(len(ids), bool)
+    for g in ds.index.grids:
+        if not int(getattr(g, "NumberOfParticles", 0)):
+            continue
+        t = np.asarray(g[("all", "particle_type")].d, int)
+        gi = np.asarray(g[("all", "particle_index")].d, np.int64)[t == hdf5.ENZO_TRACER_TYPE]
+        k = np.searchsorted(ids, gi)
+        ok = (k < len(ids)) & (ids[np.minimum(k, len(ids) - 1)] == gi)
+        k = k[ok]
+        if seen[k].any():
+            raise ValueError(f"a tracer ID is stored on two grids (grid {int(g.id)})")
+        seen[k] = True
+        grid[k], task[k] = int(g.id), grid_task(g)
+    return grid, task
+
+
 def read_t1diag(param_path):
     """The diagnostic build's running totals written with a dump (<parameter file>.t1diag)."""
     out = {}
@@ -178,7 +202,8 @@ def read_dump(param_path, names=FIELDS, diag=False):
     gl = grids(ds, names)
     tr = particles(ds)
     gid, cell = tracer_cells(gl, tr["pos"])
-    tr.update(grid=gid, cell=cell)
+    sg, st = stored_owners(ds, tr["id"])
+    tr.update(grid=gid, cell=cell, stored_grid=sg, stored_task=st)
     out = {"path": param_path, "time": float(ds.current_time.in_units("code_time").d),
            "cycle": int(ds.parameters.get("InitialCycleNumber", -1)), "grids": gl,
            "leaf": leaf_cells(gl), "tracers": tr,

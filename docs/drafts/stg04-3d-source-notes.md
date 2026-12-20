@@ -836,3 +836,20 @@ Repository work only; nothing runs on yixin until Peter approves T1.
    paths; the round trip runs only on legs judge_stage_a verified, from their cycle-0 baseline to
    their last sample. The pancake reducer, the real adapter and cap evidence, and the Grackle
    data route stay open.
+
+## 24. Revision after Dots' second review 2535004 of T1's held checks (revise)
+
+1. **Stored ownership** (item 2). `collect.stored_owners` reads, grid by grid, which grid's own
+   particle records hold each tracer ID and which rank wrote that grid (an ID held by two grids
+   raises), and `read_dump` keeps it beside the leaf grid found from the position. A transfer
+   witness in `tracer_leaf_moving` must be stored on its leaf grid before and after the crossing,
+   with the storing grid, its level and (on more than one rank) its rank changed; how many
+   tracers are stored off their leaf grid is reported. New failing case: the same positions and
+   flags with every tracer still stored on its first grid.
+2. **Round-trip scope** (item 5). The baseline and the last dump of each verified leg both go
+   through both readers with the required fields; the pancake's last leaf mass is compared with
+   the baseline's as read the same way.
+3. Items 1, 3 and 4: the multi-rank fix stays a design for Peter (if approved, the regression
+   records each rank's own would-write result and requires a real split, with a root-write and a
+   root-no-write boundary case, a bounded clean exit, the expected rank and grid contents and a
+   reload); step 7 stays a one-rank replay; the dark matter check stays a density-derived proxy.

@@ -53,11 +53,16 @@ def lattice(spacing=1 / 32, offset=0.25):
     return np.stack([X.ravel(), Y.ravel(), Z.ravel()], axis=1)
 
 
-def dump(grids, pos, flag, cycle, time):
+def dump(grids, pos, flag, cycle, time, stored=None):
+    """stored: the grid ids the particles are stored on (default: their leaf grids)."""
     gid, cell = collect.tracer_cells(grids, pos)
+    sg = gid.copy() if stored is None else np.asarray(stored)
+    task = {g["id"]: g.get("task", -1) for g in grids}
+    st = np.array([task.get(int(i), -1) for i in sg])
     return {"cycle": cycle, "time": time, "grids": grids,
             "tracers": {"id": np.arange(len(pos), dtype=np.int64), "pos": pos,
-                        "flag": np.asarray(flag, bool), "grid": gid, "cell": cell}}
+                        "flag": np.asarray(flag, bool), "grid": gid, "cell": cell,
+                        "stored_grid": sg, "stored_task": st}}
 
 
 class Static(unittest.TestCase):
@@ -159,9 +164,23 @@ class Moving(unittest.TestCase):
         for d in run:
             for g in d["grids"]:
                 g["task"] = 0                    # everything stayed on one rank
+            d["tracers"]["stored_task"] = np.zeros_like(d["tracers"]["stored_task"])
         r = E.tracer_leaf_moving({8: run}, PHI_C)
         self.assertFalse(r["verdict"])
         self.assertIn("ranks", r["why"])
+
+    def test_a_tracer_still_stored_on_its_old_grid_is_no_witness(self):
+        # the same positions and flags, but every tracer stays stored where it began
+        run = moving_run(ranks=8)
+        first = run[0]["tracers"]["stored_grid"].copy()
+        for d in run:
+            tr = d["tracers"]
+            tr["stored_grid"] = first.copy()
+            task = {g["id"]: g["task"] for g in d["grids"]}
+            tr["stored_task"] = np.array([task[int(i)] for i in first])
+        r = E.tracer_leaf_moving({8: run}, PHI_C)
+        self.assertFalse(r["verdict"])
+        self.assertGreater(r["values"]["stored_off_leaf_max"], 0)
 
     def test_sample_times_must_agree_across_rank_counts(self):
         other = moving_run(ranks=2)
@@ -214,6 +233,32 @@ class Moving(unittest.TestCase):
         r = E.tracer_leaf_moving({1: run}, PHI_C)
         self.assertFalse(r["verdict"])
         self.assertIn("did not move", r["why"])
+
+
+class Stored(unittest.TestCase):
+    """collect.stored_owners on a fake yt dataset: each grid's own particle records."""
+
+    class G:
+        def __init__(self, gid, ids, types, fname):
+            self.id, self.filename = gid, fname
+            self.NumberOfParticles = len(ids)
+            self._d = {"particle_index": np.asarray(ids), "particle_type": np.asarray(types)}
+
+        def __getitem__(self, key):
+            return type("Q", (), {"d": self._d[key[1]]})()
+
+    def test_owners_from_the_grids_records(self):
+        ds = type("D", (), {})()
+        ds.index = type("I", (), {"grids": [
+            self.G(1, [5, 2, 9], [3, 3, 1], "DD0001/DD0001.cpu0000"),
+            self.G(2, [7, 3], [3, 3], "DD0001/DD0001.cpu0003"),
+            self.G(3, [], [], "DD0001/DD0001.cpu0001")]})()
+        grid, task = collect.stored_owners(ds, [2, 3, 5, 7, 8])
+        self.assertEqual(grid.tolist(), [1, 2, 1, 2, -1])      # 9 is not a tracer; 8 is nowhere
+        self.assertEqual(task.tolist(), [0, 3, 0, 3, -1])
+        ds.index.grids.append(self.G(4, [5], [3], "DD0001/DD0001.cpu0002"))
+        with self.assertRaises(ValueError):
+            collect.stored_owners(ds, [2, 3, 5, 7])
 
 
 if __name__ == "__main__":

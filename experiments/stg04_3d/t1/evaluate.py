@@ -710,12 +710,15 @@ def _box(d):
 
 
 def _owner(d):
-    """Per tracer of a dump: the level and the rank of its leaf grid (collect.tracer_cells)."""
+    """Per tracer of a dump: the grid whose own particle records store it, that grid's level,
+    the rank that wrote it, and whether it is the leaf grid its position falls in
+    (collect.stored_owners against collect.tracer_cells)."""
     by_id = {g["id"]: g for g in d["grids"]}
-    gids = np.asarray(d["tracers"]["grid"])
+    tr = d["tracers"]
+    gids = np.asarray(tr["stored_grid"])
     lev = np.array([by_id[i]["level"] if i in by_id else -1 for i in gids.tolist()])
-    task = np.array([by_id[i].get("task", -1) if i in by_id else -1 for i in gids.tolist()])
-    return gids, lev, task
+    task = np.asarray(tr["stored_task"])
+    return gids, lev, task, gids == np.asarray(tr["grid"])
 
 
 def tracer_leaf_moving(by_ranks, phi_c, oks=None, end=None, velocity=1.0, plane=0.5, rtol=1e-12):
@@ -724,8 +727,10 @@ def tracer_leaf_moving(by_ranks, phi_c, oks=None, end=None, velocity=1.0, plane=
     cell unflagged at any judged dump; flags kept; some tracers flagged after the first judged
     dump. Motion is measured, not predicted: each ID's position, unwrapped across the periodic
     box between adjacent dumps, must have moved, and some flagged tracers must have crossed the
-    plane x = 0.5 (mod the box) between adjacent dumps while changing leaf grid and level, and,
-    on more than one rank, the rank that holds them. Across rank counts: the same sample cycles
+    plane x = 0.5 (mod the box) between adjacent dumps while the grid that stores them changed,
+    with its level, and, on more than one rank, the rank that wrote it; such a witness must be
+    stored on the leaf grid its position falls in before and after. How many tracers are stored
+    off their leaf grid is reported. Across rank counts: the same sample cycles
     and times, and the same flags by ID."""
     oks = oks or {r: True for r in by_ranks}
     out = {}
@@ -758,17 +763,19 @@ def tracer_leaf_moving(by_ranks, phi_c, oks=None, end=None, velocity=1.0, plane=
         lo, L = _box(base[0])
         x = np.asarray(base[0]["tracers"]["pos"], float).copy()
         moved = np.zeros(len(ids0))
-        crossed = moved_leaf = moved_rank = 0
+        crossed = moved_leaf = moved_rank = off_leaf = 0
         for a, b in zip(seq, seq[1:]):
             step = np.asarray(b["tracers"]["pos"], float) - np.asarray(a["tracers"]["pos"], float)
             step -= L * np.round(step / L)
             x_new = x + step
             moved += np.abs(step).sum(axis=1)
             cross = np.floor((x[:, 0] - plane) / L[0]) != np.floor((x_new[:, 0] - plane) / L[0])
-            ga, la, ta = _owner(a)
-            gb, lb, tb = _owner(b)
+            ga, la, ta, ca = _owner(a)
+            gb, lb, tb, cb = _owner(b)
             fl = np.asarray(b["tracers"]["flag"], bool)
-            sel = cross & fl & (ga != gb) & (la != lb) & (ga >= 0)
+            # a witness is stored on its leaf grid before and after, and that grid changed
+            sel = cross & fl & ca & cb & (ga != gb) & (la != lb) & (ga >= 0)
+            off_leaf = max(off_leaf, int((~cb).sum()))
             crossed += int((cross & fl).sum())
             moved_leaf += int(sel.sum())
             moved_rank += int((sel & (ta != tb) & (ta >= 0) & (tb >= 0)).sum())
@@ -779,6 +786,7 @@ def tracer_leaf_moving(by_ranks, phi_c, oks=None, end=None, velocity=1.0, plane=
         out[r] = {"flagged": int(np.asarray(last["flag"]).sum()), "new_after_first": new,
                   "crossed_plane": crossed, "crossed_with_new_leaf": moved_leaf,
                   "crossed_with_new_rank": moved_rank, "stationary": int((moved == 0).sum()),
+                  "stored_off_leaf_max": off_leaf,
                   "mean_path": float(moved.mean()), "expected_path": velocity * span}
         if out[r]["stationary"]:
             return _rec(False, "some tracers did not move", ranks=r, values=out[r])

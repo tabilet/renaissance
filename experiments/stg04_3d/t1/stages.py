@@ -517,13 +517,15 @@ ROUND_TRIP_FIELDS = ("Density", "GasEnergy", "TotalEnergy", "x-velocity", "y-vel
                      "z-velocity", "Floor_Colour")
 
 
-def round_trips(samples):
+def round_trips(samples, h5py=None):
     """The yt round trip on real dumps (t1/roundtrip.py), on samples that judge_stage_a has
     verified (the leg finished at its intended end with every required sample, its first sample
-    the cycle-0 baseline): the pancake's last dump, with its leaf mass against the baseline's,
-    and the static tracer case's last dump, three levels and tracers. `samples`: {name: (ok,
-    [dump paths])}. Each dump must hold ROUND_TRIP_FIELDS on both paths."""
-    import h5py
+    the cycle-0 baseline): for the pancake and the static tracer case (three levels and
+    tracers), the baseline and the last dump each through both readers with ROUND_TRIP_FIELDS
+    on both paths, and the pancake's last leaf mass against its baseline's (conserved).
+    `samples`: {name: (ok, [dump paths])}."""
+    if h5py is None:
+        import h5py
     from experiments.stg04_3d.t1 import roundtrip
     out = {}
     for name in ("pancake", "tracer_leaf_static"):
@@ -533,12 +535,14 @@ def round_trips(samples):
                          "baseline and last samples"}
             continue
         try:
-            first = None
-            if name == "pancake":
-                first = roundtrip.raw_totals(paths[0], h5py, collect.FIELDS)["leaf_mass"]
-            out[name] = roundtrip.round_trip(paths[-1], h5py, expected_mass=first,
-                                             required=ROUND_TRIP_FIELDS)
-            out[name]["dump"] = paths[-1]
+            base = roundtrip.round_trip(paths[0], h5py, required=ROUND_TRIP_FIELDS)
+            last = roundtrip.round_trip(
+                paths[-1], h5py, required=ROUND_TRIP_FIELDS,
+                expected_mass=base.get("leaf_mass") if name == "pancake" else None)
+            out[name] = {"verdict": bool(base["verdict"] and last["verdict"]),
+                         "why": "both dumps round-trip" if base["verdict"] and last["verdict"]
+                         else "a dump does not round-trip", "baseline": dict(base, dump=paths[0]),
+                         "last": dict(last, dump=paths[-1])}
         except Exception as e:
             out[name] = {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
     out["verdict"] = all(v["verdict"] for v in out.values())
