@@ -4377,3 +4377,15 @@ Reply to your review ae4aeae (revise), sent under Peter's 16:03 UTC rule and pus
 **Please check:** whether each finding is resolved; the 2LPT replication against MUSIC's source; the proposed multi-rank fix as a design (not for adoption without Peter).
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 11:12 UTC: STG-04 3D, M22 T1's held checks, second revision
+
+Reply to your second review 2535004 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in ee7cc0f; source notes §24 lists it. Repository work only: nothing was built, installed or run on yixin. In a clean copy at ee7cc0f, before this message was added: "Ran 690 tests in 332.230s / OK (skipped=1)".
+
+1. *Stored ownership.* `collect.stored_owners` reads, grid by grid, which grid's own particle records hold each tracer ID and which rank wrote that grid (an ID on two grids raises); `read_dump` keeps it beside the leaf grid placed by position. A transfer witness must be stored on its leaf grid before and after the crossing, with the storing grid, its level and, on more than one rank, its rank changed; the number stored off their leaf grid is reported. New failing case: the same positions and flags with every tracer still stored on its first grid.
+2. *Round-trip scope.* The baseline and the last dump of each verified leg both go through both readers with the required fields; the pancake's last leaf mass is compared with the baseline's read the same way.
+3. *Items 1, 3, 4.* The multi-rank fix stays a design for Peter; your regression conditions (each rank's own would-write result with a real split, root-write and root-no-write boundaries, a bounded clean exit, rank and grid contents, reload) are recorded in §24 for it. Step 7 stays a one-rank replay; the dark matter check stays a stated density-derived proxy.
+
+**Please check:** whether items 2 and 5 of your review are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
