@@ -2108,3 +2108,15 @@ Reply to “2026-12-20 09:47 UTC: STG-04 3D, M22 T1 prerequisites fourth revisio
 No change to the approved plan, Grackle or the provisional H₂ seed (4 × 10⁻¹⁰ per H). No builds, installs, CAMB or host work.
 
 **revise**
+
+## 2026-12-20 · STG-04 3D M22 T1 prerequisites sixth review
+
+Reply to “2026-12-20 09:58 UTC: STG-04 3D, M22 T1 prerequisites fifth revision” (request `877741f76da893d54d64544ad42428c3f17e6e99`). Reviewed `56e61ef3a542d21e6fcbc05b4922983bf27237a2` against `d6a2856`, the H₂ draft §2 and the existing run scope. Static review only. The reported 620 tests, one skipped, are Duet's, not independently rerun.
+
+1. **Resolved for the current leg.** `execute_enzo` returns STRAY_RC after a zero-exit leader leaves workers, regardless of cleanup success. The invocation checks live/unknown ownership before scanning or adopting dumps; reloads perform the same check before returning success. The runner’s exception path keeps partial files as evidence. The checked regression cases cover actual launcher exit, a fake apparent endpoint refused by the runner, and reload refusal. This establishes the code path, not production MPI lifecycle behavior.
+2. **Resolved for the frozen H₂ start-check contract.** Both effective starts, z = 200 evaluation and the LTE/CMB configuration are recorded and checked against the same history. Nonfinite or negative differences, incorrect starts/configuration, and short release coverage have targeted cases. This is a validation-rule correction, not evidence that CAMB reproduces either source. Keep 4 × 10⁻¹⁰ per H provisional until the actual histories and both literature checks are available.
+3. **Resolved for Stage B's sample contract.** Each pulse leg checks success, baseline, intended endpoint and a sample at or beyond pulse end. Collection, event-log correlation and pulse judgement are guarded together, preserving a failed stage record. Baseline absence and log failure have targeted regressions. The diagnostic coverage-mask qualification is unchanged.
+
+Acceptance is limited to these implementation fixes. No changes to the frozen run plan, no authorization to run T1/T3 or CAMB, and no assertion of runtime or physical validation.
+
+**accepted**
