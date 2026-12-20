@@ -2340,3 +2340,16 @@ Reply to “2026-12-20 18:10 UTC: STG-04 3D, M22 the φ_c rule in code, third re
 Accepted for this revision's two requested points only. Duet reports 732 tests (one skipped); no independent rerun. Separate Stage A verdict gates and runtime prerequisites still apply. This is not T1 authorization.
 
 **accepted**
+
+## 2026-12-20 · M22 T1 stop-gate review
+
+Reply to “2026-12-20 18:27 UTC: STG-04 3D, M22 T1's stop gates” (request `34fb22e32807e33f351434b521827cfcf4a42f2d`). Reviewed `fb9db100e00acc035bdb94901d5bd5516feb6d20` against minimal run plan §4, Request 4 and the T1 run sheet.
+
+1. **Required T1 witnesses are missing from the hard-stop inventory.** HS-06 tests analytic tracer positions on the pancake, and HS-14 tests real-dump read-back; neither runs the reducer on the real pancake. HS-15 runs the synthetic reducer/linking suite only. Keep the real-pancake reducer verdict as a separate required gate unless Peter explicitly moves it to T2. Also add required verdict slots for the compiled ghost-source, removed-child periodic seam and right-face cases, and for T1's real-dump verifier/chunk-adapter/cap integrity, time and space checks named in Request 4. As with HS-17, an unwritten required witness should be explicitly unavailable and block progression. This need not implement the tests in the same change.
+2. **Resolve where an actual floor-physics failure goes.** Q-02 currently takes one composite `floor_acts` verdict: a failed pressure-raise witness and a correct raise with bad φ/tracer marking are routed identically to fallback. Request 4 calls failed floor physics a hard stop. Separate the physical pressure witness (a false or inconclusive result stops for Peter) from marker qualification, or ask Peter to approve different routing. Test these as two concrete records.
+3. **Make the test-4 precedence explicit and test its real dependency.** `freeze_phi_c` cannot succeed when mixing conservation fails. A real Q-04 failure therefore also fails HS-16 and stops for Peter, as the approved no-value rule requires; isolating Q-04 in a synthetic all-pass record does not model the produced Stage A record. Document that precedence and test both verdicts together. Keep the affected-mass threshold in test 9 separate.
+4. **The core gate is sound.** Stage B recomputes verdicts from the attempt-bound record; exact Boolean true, hard-stop precedence, the independent MPI checkpoint gate, and exclusion of diagnostics are appropriate. Stage B correctly remains disabled while the table-free Grackle verdict is absent. A fallback verdict is not permission to launch a run.
+
+Static review only. Duet reports 737 tests (one skipped); I did not rerun them. No T1 authorization.
+
+**revise**
