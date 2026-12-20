@@ -914,23 +914,89 @@ def phase_times(trace, ev, logged, run_wall_s):
 
 # -------------------------------------- the CPU-time decision across ranks (source notes §25)
 
-def cpu_dump_split(decisions, logged, ranks):
-    """The regression on 8 ranks with deliberately skewed clocks. `decisions`: collect.
-    cpu_decisions; `logged`: [(name, cycle)] from OutputLog. Every rank must have logged the same
-    calls (cycles in the same order) and applied the same decision on each, the root's own
-    predicate; the ranks' own predicates must really have split, both where the root wrote and
-    some rank alone would not have, and where the root did not write and some rank alone would
-    have; and the data dumps after cycle 0 must be exactly one per decided call."""
+def cpu_predicate(cpu, last, stop):
+    """CheckForOutput.C's CPU-time predicate as the patched source writes it, in doubles:
+    CPUTime + Last > (1 - Last/Stop) Stop (WroteData is false on every call this problem judges
+    after cycle 0, which writes its cycle-0 dump first)."""
+    return int(cpu + last > (1.0 - last / stop) * stop)
+
+
+def _bad_row(x, stop_cpu):
+    if x["own"] not in (0, 1) or x["decided"] not in (0, 1):
+        return "a result that is not 0 or 1"
+    if not all(math.isfinite(x[k]) for k in ("cpu", "last", "stop")):
+        return "a time that is not finite"
+    if x["last"] < 0:
+        return "a negative cycle time"
+    if x["stop"] != stop_cpu:
+        return f"StopCPUTime {x['stop']!r}, configured {stop_cpu!r}"
+    return None
+
+
+def cpu_dump_split(decisions, logged, ranks, trace, stop_cpu, print_rtol=1e-5):
+    """The regression on 8 ranks with deliberately skewed clocks (source notes §25, §26).
+    `decisions`: collect.cpu_decisions; `logged`: [(name, cycle)] from OutputLog; `trace`:
+    collect.enzo_cycles on the run's log, the root's own record of every call (its -d lines)
+    and of the top of every cycle, independent of the decision logs; `stop_cpu` the configured
+    StopCPUTime.
+
+    Every row must be well formed (results 0 or 1, finite times, Last >= 0, the configured
+    StopCPUTime) and its own result must be what the predicate gives on its logged clock. Every
+    rank must log exactly one call at cycle 0 and one at the end of each cycle through the
+    stopping cycle, numbered 0, 1, ..., with each clock advancing by that cycle's Last, the same
+    number of calls as the root's trace, each with the trace's CPUTime and Last within the
+    printed precision and the trace's CPU-time witness exactly where the root decided to write.
+    The run must have stopped on its CPU time limit at the last call: the root's CPUTime below
+    StopCPUTime on every earlier cycle and at or above it there, with a decided dump there.
+    Every rank must have applied the root's own result on every call; the ranks' own results
+    must really have split both ways; and the data dumps after cycle 0 must be exactly one per
+    decided call. No real split is a failure of the test, not evidence for the broadcast."""
     rs = sorted(decisions)
     if rs != list(range(ranks)):
         return _rec(False, "a rank's decision log is missing", ranks_logged=rs)
     root = decisions[0]
-    for r in rs[1:]:
+    cyc = trace.get("cycles") or []
+    n = len(cyc)
+    if n < 2:
+        return _rec(False, "the root's trace has no cycle after the start", trace_calls=n)
+    for r in rs:
         rows = decisions[r]
-        if [(x["cycle"], x["decided"]) for x in rows] != [(x["cycle"], x["decided"]) for x in root]:
-            return _rec(False, f"rank {r} reached other calls or applied other decisions than the root")
+        if len(rows) != n:
+            return _rec(False, f"rank {r} logged {len(rows)} calls, the root's trace {n}")
+        for k, x in enumerate(rows):
+            why = _bad_row(x, stop_cpu)
+            if why:
+                return _rec(False, f"rank {r}, call {k}: {why}")
+            if x["cycle"] != k:
+                return _rec(False, f"rank {r}'s calls are not numbered 0, 1, ... (call {k} is "
+                            f"cycle {x['cycle']})")
+            if k == 0 and x["last"] != 0:
+                return _rec(False, f"rank {r}'s cycle-0 call has a cycle time")
+            if k and abs(x["cpu"] - rows[k - 1]["cpu"] - x["last"]) > 1e-9 * max(1.0, abs(x["cpu"])):
+                return _rec(False, f"rank {r}'s clock at cycle {k} does not advance by its Last")
+            if x["own"] != cpu_predicate(x["cpu"], x["last"], x["stop"]):
+                return _rec(False, f"rank {r}'s own result at cycle {k} does not follow from its "
+                            "logged clock")
+            if x["decided"] != root[k]["decided"]:
+                return _rec(False, f"rank {r} applied another decision than the root at cycle {k}")
     if any(x["decided"] != x["own"] for x in root):
         return _rec(False, "a decision is not the root's own predicate")
+
+    def near(a, b):
+        return abs(a - b) <= print_rtol * max(abs(a), abs(b)) + 1e-12
+    for k, (x, c) in enumerate(zip(root, cyc)):
+        if not (near(x["cpu"], c["cpu"]) and near(x["last"], c["last"])):
+            return _rec(False, f"the root's log and its trace differ at cycle {k}",
+                        log=(x["cpu"], x["last"]), trace=(c["cpu"], c["last"]))
+        if bool(c["fired"]) != bool(x["decided"]):
+            return _rec(False, f"the root's CPU-time witness and its decision differ at cycle {k}")
+    if not trace.get("stopped_on_cpu"):
+        return _rec(False, "the run did not stop on its CPU time limit")
+    if any(x["cpu"] >= stop_cpu for x in root[1:-1]) or root[-1]["cpu"] < stop_cpu:
+        return _rec(False, "the CPU-time stop is not at the last call",
+                    last_cpu=root[-1]["cpu"], stop=stop_cpu)
+    if not root[-1]["decided"]:
+        return _rec(False, "no CPU-time dump was decided on the stopping cycle")
     root_write = root_no_write = 0
     for i, x in enumerate(root):
         own = [decisions[r][i]["own"] for r in rs]
@@ -939,12 +1005,13 @@ def cpu_dump_split(decisions, logged, ranks):
         if not x["own"] and any(own):
             root_no_write += 1
     decided = sorted(x["cycle"] for x in root if x["decided"])
-    dd = sorted(c for n, c in logged if n.startswith("DD") and c > 0)
-    values = {"calls": len(root), "decided_cycles": decided, "logged_dd": dd,
+    dd = sorted(c for nm, c in logged if nm.startswith("DD") and c > 0)
+    values = {"calls": n, "stopping_cycle": n - 1, "decided_cycles": decided, "logged_dd": dd,
               "split_root_writes": root_write, "split_root_does_not": root_no_write}
-    if dd != decided:
+    if dd != decided or any(c > n - 1 for _, c in logged):
         return _rec(False, "the data dumps are not one per decided call", **values)
     if not (root_write and root_no_write):
-        return _rec(False, "the ranks' own predicates did not split both ways", **values)
+        return _rec(False, "inconclusive: the ranks' own results did not split both ways",
+                    **values)
     return _rec(True, "every rank applied the root's decision through real splits both ways",
                 **values)

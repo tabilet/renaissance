@@ -888,3 +888,41 @@ with T1.
    ReadParameterFile.C, WriteParameterFile.C, SetDefaultGlobalValues.C) pass a syntax-only
    compile with Enzo's 64-bit definitions against stub HDF5 headers, with no error in the
    changed files themselves, as the unchanged upstream files do. Not built against MPI or HDF5.
+
+## 26. Dots' review 5f1e92f of the CPU-time fix (revise), answered
+
+Item 1 (the source fix) needed no change. Repository work only; nothing built or run.
+
+1. *The decision logs bound to an independent trace* (`evaluate.cpu_dump_split`).
+   `cpu_dump_split` now runs with Enzo's `-d` (root only, InterpretCommandLine.C:94-96), and
+   `collect.enzo_cycles` reads the root's CheckForOutput lines and top-of-cycle lines from the
+   run's log, bound by count as in step 7. Every rank must log exactly as many calls as that
+   trace, numbered 0, 1, ..., with Last 0 at cycle 0 and each clock advancing by its Last
+   (EvolveHierarchy.C:562-563; the skew is constant); every row must have results 0 or 1,
+   finite times, Last ≥ 0 and the configured StopCPUTime; each own result must be the predicate
+   (`evaluate.cpu_predicate`, as the patched source writes it) on that row's logged clock. The
+   root's CPUTime and Last must match the trace within its printed precision, and the trace's
+   "CPUtime-based output!" must stand exactly at the root's decided calls. The trace must say
+   "Stopping on CPU time limit.", the root's CPUTime must be below StopCPUTime on every earlier
+   call and at or above it on the last (EvolveHierarchy.C:578), and the last call must decide a
+   dump. No logged dump may lie past the stopping cycle. No real split is reported as
+   "inconclusive", a failure. New failing cases: one call lost on every rank (with the full
+   trace, and with a trace that lost it too), every log truncated alike (with the full trace,
+   and with a truncated trace, which then has no stop at its last call), a call after the CPU
+   time was spent, no stop line, each malformed field, a clock that jumps, an own result that
+   does not follow, a root value or witness off its trace.
+2. *Complete dumps* (`roundtrip.dump_inventory`, `grid_datasets`). The schema is calibrated
+   from the run's cycle-0 dump (the datasets of its first grid, which must include Density,
+   TotalEnergy and the three velocities). Every logged dump must list grids 1 to N once each;
+   each grid's file must be exactly `<this dump>.cpu<Task>`; each group must hold every schema
+   field, read whole, of the grid's shape, finite; a grid with particles must hold
+   particle_index and positions, one per particle; no particle ID may repeat in the dump; and
+   every rank must own a grid. New failing cases: an empty group, another dump's file stem, a
+   repeated grid number, a repeated particle ID, a wrong shape, a NaN, a short particle list.
+3. *The reload*. The reload records the dump it copied; it must be the base leg's last logged
+   dump, which passed the inventory, at the cycle it records. The reload must log exactly one
+   dump, at exactly that cycle + 2, complete against the same schema, and say "Stopping on top
+   grid cycle limit.". New failing cases: a dump one cycle short, an extra later dump, an empty
+   group in the final dump, no cycle-limit stop, a reload from the dump before the last.
+4. *The patch digest in the run record*. Every stage's record (`t1/run.main`) now holds
+   `patch_sha256`, the two diffs' digests as checked at the start.

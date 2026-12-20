@@ -1,26 +1,32 @@
-"""The multi-rank CPU-time regression (source notes §25) on synthetic logs and dumps: the
-decision logs, the per-rank dump inventory, the reload leg, and the judge wired to them."""
+"""The multi-rank CPU-time regression (source notes §25, §26) on synthetic logs and dumps: the
+decision logs bound to the root's trace, the per-rank dump inventory, the reload leg, and the
+judge wired to them."""
+import copy
+import math
 import os
 import tempfile
 import unittest
 from unittest import mock
+
+import numpy as np
 
 from experiments.stg04_3d.t1 import collect, evaluate as E, problems, run as runmod, stages
 from experiments.stg04_3d.t1 import roundtrip as rt
 
 RANKS = 8
 SKEW = 2.0
+STOP = 20.0
 
 
-def decisions(cpus, stop=20.0, skew=SKEW, broadcast=True):
+def decisions(cpus, stop=STOP, skew=SKEW, broadcast=True):
     """Each rank's own predicate from its skewed clock, and the decision applied (the root's with
     the broadcast, its own without)."""
     out = {r: [] for r in range(RANKS)}
     for k, (cpu, last) in enumerate(cpus):
-        root_own = int(cpu + 2 * last > stop)
+        root_own = E.cpu_predicate(cpu, last, stop)
         for r in range(RANKS):
             c = cpu if r == 0 else cpu + (skew if r % 2 else -skew)
-            own = int(c + 2 * last > stop)
+            own = E.cpu_predicate(c, last, stop)
             out[r].append({"cycle": k, "own": own, "decided": root_own if broadcast else own,
                            "cpu": c, "last": last, "stop": stop})
     return out
@@ -29,53 +35,107 @@ def decisions(cpus, stop=20.0, skew=SKEW, broadcast=True):
 CPUS = [(0.0, 0.0)] + [(0.5 * k, 0.5) for k in range(1, 41)]     # stops at cycle 40 (20 s)
 
 
+def trace_for(dec, stopped=True):
+    return {"cycles": [{"cycle": k, "cpu": x["cpu"], "last": x["last"], "stop": x["stop"],
+                        "fired": bool(x["decided"])} for k, x in enumerate(dec[0])],
+            "stopped_on_cpu": stopped}
+
+
 def logged_for(dec):
     root = dec[0]
     dd = [x["cycle"] for x in root if x["decided"]]
     return [("DD0000", 0)] + [(f"DD{i + 1:04d}", c) for i, c in enumerate(dd)]
 
 
+def judge(dec, logged=None, trace=None):
+    return E.cpu_dump_split(dec, logged_for(dec) if logged is None else logged, RANKS,
+                            trace_for(dec) if trace is None else trace, STOP)
+
+
 class Judge(unittest.TestCase):
     def test_the_broadcast_run_passes_through_real_splits(self):
-        dec = decisions(CPUS)
-        r = E.cpu_dump_split(dec, logged_for(dec), RANKS)
+        r = judge(decisions(CPUS))
         self.assertTrue(r["verdict"], r)
         self.assertGreater(r["split_root_writes"], 0)
         self.assertGreater(r["split_root_does_not"], 0)
         self.assertEqual(r["decided_cycles"], [39, 40])
+        self.assertEqual(r["stopping_cycle"], 40)
 
     def test_without_the_broadcast_the_ranks_disagree(self):
-        dec = decisions(CPUS, broadcast=False)
-        r = E.cpu_dump_split(dec, logged_for(dec), RANKS)
+        r = judge(decisions(CPUS, broadcast=False))
         self.assertFalse(r["verdict"])
-        self.assertIn("other decisions", r["why"])
+        self.assertIn("another decision", r["why"])
 
-    def test_no_real_split_fails(self):
-        dec = decisions(CPUS, skew=0.0)
-        r = E.cpu_dump_split(dec, logged_for(dec), RANKS)
+    def test_no_real_split_is_inconclusive(self):
+        r = judge(decisions(CPUS, skew=0.0))
         self.assertFalse(r["verdict"])
-        self.assertIn("did not split", r["why"])
+        self.assertIn("inconclusive", r["why"])
 
     def test_dumps_must_match_the_decisions(self):
         dec = decisions(CPUS)
         logged = logged_for(dec)
-        self.assertFalse(E.cpu_dump_split(dec, logged[:-1], RANKS)["verdict"])
-        self.assertFalse(E.cpu_dump_split(dec, logged + [("DD0009", 40)], RANKS)["verdict"])
+        self.assertFalse(judge(dec, logged[:-1])["verdict"])
+        self.assertFalse(judge(dec, logged + [("DD0009", 40)])["verdict"])
+        self.assertFalse(judge(dec, logged + [("DD0009", 41)])["verdict"])
 
     def test_a_missing_rank_or_call_fails(self):
         dec = decisions(CPUS)
         del dec[5]
-        self.assertIn("missing", E.cpu_dump_split(dec, logged_for(decisions(CPUS)), RANKS)["why"])
+        self.assertIn("missing", judge(dec, logged_for(decisions(CPUS)),
+                                       trace_for(decisions(CPUS)))["why"])
         dec = decisions(CPUS)
         dec[3] = dec[3][:-1]
-        self.assertFalse(E.cpu_dump_split(dec, logged_for(dec), RANKS)["verdict"])
+        self.assertIn("rank 3 logged", judge(dec, trace=trace_for(decisions(CPUS)))["why"])
+
+    def test_synchronized_gaps_and_truncation_fail(self):
+        full = decisions(CPUS)
+        gap = {r: rows[:20] + rows[21:] for r, rows in copy.deepcopy(full).items()}
+        self.assertFalse(judge(gap, logged_for(full), trace_for(full))["verdict"])
+        gap_trace = trace_for(gap)       # a trace that lost the same call cannot be renumbered
+        self.assertIn("numbered", judge(gap, logged_for(full), gap_trace)["why"])
+        short = {r: rows[:-5] for r, rows in copy.deepcopy(full).items()}
+        self.assertIn("logged", judge(short, logged_for(full), trace_for(full))["why"])
+        r = judge(short, logged_for(short), trace_for(short))
+        self.assertFalse(r["verdict"])
+        self.assertIn("stop", r["why"])
+
+    def test_a_stop_not_at_the_last_call_fails(self):
+        over = decisions(CPUS + [(20.5, 0.5)])        # a call after the CPU time was spent
+        self.assertIn("not at the last call", judge(over)["why"])
+        self.assertIn("did not stop", judge(decisions(CPUS), trace=trace_for(decisions(CPUS),
+                                                                            stopped=False))["why"])
+
+    def test_malformed_rows_fail(self):
+        cases = [("own", 2, "not 0 or 1"), ("decided", -1, "not 0 or 1"),
+                 ("cpu", math.nan, "not finite"), ("last", math.inf, "not finite"),
+                 ("last", -0.5, "negative"), ("stop", 21.0, "StopCPUTime")]
+        for key, value, why in cases:
+            dec = decisions(CPUS)
+            dec[4][12][key] = value
+            self.assertIn(why, judge(dec, logged_for(decisions(CPUS)),
+                                     trace_for(decisions(CPUS)))["why"], key)
+
+    def test_the_clock_and_own_result_must_follow_the_log(self):
         dec = decisions(CPUS)
-        for x in dec[0]:
-            x["decided"] = 0
-        for r in range(1, RANKS):
-            for x, y in zip(dec[r], dec[0]):
+        dec[2][15]["cpu"] += 0.1
+        self.assertIn("does not advance", judge(dec)["why"])
+        dec = decisions(CPUS)
+        dec[3][36]["own"] = 1 - dec[3][36]["own"]
+        self.assertIn("does not follow", judge(dec)["why"])
+
+    def test_the_root_log_is_bound_to_its_trace(self):
+        dec = decisions(CPUS)
+        tr = trace_for(dec)
+        tr["cycles"][10]["cpu"] *= 1.01
+        self.assertIn("trace differ", judge(dec, trace=tr)["why"])
+        tr = trace_for(dec)
+        tr["cycles"][39]["fired"] = False
+        self.assertIn("witness", judge(dec, trace=tr)["why"])
+        dec = decisions(CPUS)
+        for r in dec:
+            for x in dec[r]:
                 x["decided"] = 0
-        self.assertIn("root's own", E.cpu_dump_split(dec, [("DD0000", 0)], RANKS)["why"])
+        self.assertIn("root's own", judge(dec, [("DD0000", 0)], trace_for(dec))["why"])
 
 
 def write_decisions(d, dec):
@@ -84,6 +144,20 @@ def write_decisions(d, dec):
             for x in rows:
                 f.write(f"CPUDUMP {x['cycle']} {x['own']} {x['decided']} {x['cpu']!r} "
                         f"{x['last']!r} {x['stop']!r}\n")
+
+
+def write_log(path, dec, stopped=True):
+    """The root's -d lines (stdout) and top-of-cycle lines (stderr) as one log."""
+    with open(path, "w") as f:
+        for k, x in enumerate(dec[0]):
+            if k:
+                f.write(f"TopGrid dt = 1e-3     time = {k}    cycle = {k - 1}    z = {100 - k}\n")
+            f.write(f"CPUTime-output: Frac = {1 - x['last'] / x['stop']:f}, Current = "
+                    f"{x['cpu'] + 0.3:g} ({x['cpu']:g}), Stop = {x['stop']:g}, Last = {x['last']:g}\n")
+            if x["decided"]:
+                f.write("CPUtime-based output!\n")
+        if stopped:
+            f.write("Stopping on CPU time limit.\n")
 
 
 class FakeH5:
@@ -104,80 +178,145 @@ class FakeH5:
         def __getitem__(self, k):
             if k not in self.groups:
                 raise KeyError(k)
-            return k
+            return self.groups[k]
 
 
-def write_dump(d, name, cycle, ranks=RANKS, skip_rank=None):
-    """A dump with one root tile per rank: the hierarchy and each rank's file and group."""
+FIELDS = rt.CORE_FIELDS + ("GasEnergy",)
+
+
+def grid_group(n_particles=0, first_id=0, fields=FIELDS, shape=(14, 14, 14)):
+    g = {f: np.ones(shape) for f in fields}
+    if n_particles:
+        g["particle_index"] = np.arange(first_id, first_id + n_particles)
+        for a in "xyz":
+            g[f"particle_position_{a}"] = np.full(n_particles, 0.25)
+    return g
+
+
+def write_dump(d, name, cycle, ranks=RANKS, skip_rank=None, group=None, file_stem=None,
+               ids=None):
+    """A dump with one root tile per rank: the hierarchy and each rank's file and group, two
+    particles a grid. `group(r)` may replace a rank's group; `file_stem` the files' stem."""
     os.makedirs(os.path.join(d, name), exist_ok=True)
     p = os.path.join(d, name, name)
     with open(p, "w") as f:
         f.write(f"InitialCycleNumber = {cycle}\n")
     blocks = []
+    stem = file_stem or name
     for r in range(ranks):
-        gid = r + 1
-        fname = f"{name}.cpu{r:04d}"
+        gid = r + 1 if ids is None else ids[r]
+        fname = f"{stem}.cpu{r:04d}"
         blocks.append("\n".join([f"Grid = {gid}", f"Task = {r}", "GridDimension = 14 14 14",
                                  "GridStartIndex = 3 3 3", "GridEndIndex = 10 10 10",
                                  f"GridLeftEdge = {0.5 * (r % 2)} {0.5 * (r // 2 % 2)} {0.5 * (r // 4)}",
                                  "GridRightEdge = 1 1 1", f"BaryonFileName = ./{name}/{fname}",
-                                 "NumberOfParticles = 0"]))
+                                 "NumberOfParticles = 2"]))
         if r != skip_rank:
-            FakeH5.files[os.path.join(d, name, fname)] = {f"Grid{gid:08d}"}
+            grp = group(r) if group else None
+            grp = grid_group(2, 2 * r) if grp is None else grp
+            FakeH5.files[os.path.join(d, name, fname)] = {f"Grid{gid:08d}": grp}
     with open(p + ".hierarchy", "w") as f:
         f.write("\n\n".join(blocks) + "\n")
     return p
 
 
 class Inventory(unittest.TestCase):
-    def test_every_rank_part_is_found_or_missed(self):
+    def check(self, **kw):
         with tempfile.TemporaryDirectory() as d:
-            p = write_dump(d, "DD0001", 39)
-            self.assertTrue(rt.dump_inventory(p, FakeH5, RANKS)["verdict"])
-            q = write_dump(d, "DD0002", 40, skip_rank=6)
-            r = rt.dump_inventory(q, FakeH5, RANKS)
-            self.assertFalse(r["verdict"])
-            self.assertIn("grid 7", r["bad"][0])
-            self.assertEqual(rt.dump_inventory(p, FakeH5, RANKS + 1)["ranks_missing"], [8])
+            ranks = kw.pop("ranks", RANKS)
+            return rt.dump_inventory(write_dump(d, "DD0002", 40, **kw), FakeH5, ranks, FIELDS)
+
+    def test_a_complete_dump_passes(self):
+        r = self.check()
+        self.assertTrue(r["verdict"], r)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(rt.grid_datasets(write_dump(d, "DD0000", 0), FakeH5),
+                             tuple(sorted(FIELDS)))
+
+    def test_missing_and_incomplete_parts_fail(self):
+        self.assertIn("grid 7", self.check(skip_rank=6)["bad"][0])
+        self.assertEqual(self.check(ranks=RANKS + 1)["ranks_missing"], [8])
+        empty = self.check(group=lambda r: {} if r == 3 else None)
+        self.assertIn("grid 4", empty["bad"][0])
+        self.assertFalse(self.check(file_stem="DD0001")["verdict"])
+        self.assertFalse(self.check(ids=[1, 2, 3, 3, 5, 6, 7, 8])["verdict"])
+        self.assertFalse(self.check(group=lambda r: grid_group(2, 0) if r == 5 else None)["verdict"])
+        self.assertFalse(self.check(group=lambda r: grid_group(2, 2 * r, shape=(8, 8, 9))
+                                    if r == 1 else None)["verdict"])
+        bad = grid_group(2, 2)
+        bad["Density"][5, 5, 5] = math.nan
+        self.assertFalse(self.check(group=lambda r: bad if r == 1 else None)["verdict"])
+        self.assertFalse(self.check(group=lambda r: grid_group(1, 2 * r) if r == 2 else None)["verdict"])
+
+    def test_a_schema_without_the_core_fields_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write_dump(d, "DD0002", 40)
+            self.assertFalse(rt.dump_inventory(p, FakeH5, RANKS, ("Density",))["verdict"])
 
 
 class Wired(unittest.TestCase):
-    def run_dirs(self, out, dec, reload_to=None):
+    def run_dirs(self, out, dec, reload_cycles=None, reload_group=None, stopped_on_cycle=True,
+                 source=None):
         d = runmod.run_dir("cpu_dump_split", "diag", 8)
         rd = runmod.run_dir("cpu_dump_split", "diag", 8, "-reload")
         os.makedirs(d)
         os.makedirs(rd)
         write_decisions(d, dec)
-        with open(os.path.join(d, "enzo.log"), "w") as f:
-            f.write("Stopping on CPU time limit.\n")
+        write_log(os.path.join(d, "enzo.log"), dec)
+        paths = []
         with open(os.path.join(d, "OutputLog"), "w") as log:
             for name, c in logged_for(dec):
-                write_dump(d, name, c)
+                paths.append(write_dump(d, name, c))
                 log.write(f"DATASET WRITTEN ./{name}/{name} {c:8d} 0.5 0 1\n")
         last = logged_for(dec)[-1][1]
+        with open(os.path.join(rd, "enzo.log"), "w") as f:
+            f.write("Stopping on top grid cycle limit.\n" if stopped_on_cycle else "\n")
         with open(os.path.join(rd, "OutputLog"), "w") as log:
-            c = last + 2 if reload_to is None else reload_to
-            write_dump(rd, "DD0003", c)
-            log.write(f"DATASET WRITTEN ./DD0003/DD0003 {c:8d} 0.6 0 1\n")
+            for i, c in enumerate(reload_cycles or [last + 2]):
+                name = f"DD{3 + i:04d}"
+                write_dump(rd, name, c, group=reload_group)
+                log.write(f"DATASET WRITTEN ./{name}/{name} {c:8d} 0.6 0 1\n")
         ok = {"returncode": 0, "timed_out": False}
         return [{"problem": "cpu_dump_split", "build": "diag", "ranks": 8, "tag": "", "run": ok},
                 {"problem": "cpu_dump_split", "build": "diag", "ranks": 8, "tag": "-reload",
-                 "run": ok, "reload_cycle": last}]
+                 "run": ok, "reload_cycle": last,
+                 "resumed_from": paths[-1] if source is None else paths[source]}]
+
+    def judged(self, **kw):
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out), \
+                mock.patch.object(problems, "enzo_params",
+                                  lambda *a, **k: {"StopCPUTime": "20"}):
+            return stages.judge_cpu_split(self.run_dirs(out, decisions(CPUS), **kw), h5py=FakeH5)
 
     def test_the_judge_reads_logs_dumps_and_the_reload(self):
-        with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out):
-            runs = self.run_dirs(out, decisions(CPUS))
-            r = stages.judge_cpu_split(runs, h5py=FakeH5)
-            self.assertTrue(r["verdict"], r)
-            self.assertTrue(r["reload"]["ok"] and r["inventory_ok"] and r["stopped_on_cpu"])
+        r = self.judged()
+        self.assertTrue(r["verdict"], r)
+        self.assertTrue(r["reload"]["ok"] and r["inventory_ok"] and r["stopped_on_cpu"])
+        self.assertEqual(r["schema"], tuple(sorted(FIELDS)))
 
-    def test_a_short_reload_fails(self):
-        with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out):
-            runs = self.run_dirs(out, decisions(CPUS), reload_to=41)
-            r = stages.judge_cpu_split(runs, h5py=FakeH5)
-            self.assertFalse(r["verdict"])
-            self.assertFalse(r["reload"]["ok"])
+    def test_a_reload_that_is_short_long_empty_or_from_another_dump_fails(self):
+        c = CPUS.__len__() - 1
+        for kw in ({"reload_cycles": [c + 1]}, {"reload_cycles": [c + 2, c + 3]},
+                   {"reload_group": lambda r: {} if r == 0 else None},
+                   {"stopped_on_cycle": False}, {"source": -2}):
+            r = self.judged(**kw)
+            self.assertFalse(r["verdict"], kw)
+            self.assertFalse(r["reload"]["ok"], kw)
 
+    def test_the_run_is_debugged_and_its_record_names_the_patches(self):
+        self.assertIn("cpu_dump_split", problems.ENZO_DEBUG)
+        self.assertIn("-d", " ".join(map(str, runmod.run_commands("cpu_dump_split", "diag", 8))))
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out), \
+                mock.patch.object(runmod, "cap") as cap, \
+                mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}):
+            cap.return_value.remaining_s.return_value = 100
+            runmod.main(["stageA", "--execute"])
+            import json
+            with open(os.path.join(out, "record-stageA.json")) as f:
+                rec = json.load(f)
+        self.assertEqual(rec["patch_sha256"],
+                         {os.path.basename(runmod.PATCH): runmod.PATCH_SHA256,
+                          os.path.basename(runmod.DIAG_PATCH): runmod.DIAG_SHA256})
     def test_the_reload_leg_is_planned_and_run_from_the_last_dump(self):
         runs = [x for x in runmod.plan_runs("A") if x[0] == "cpu_dump_split"]
         self.assertEqual([(x[3], x[5]) for x in runs], [("", None), ("-reload", "reload")])

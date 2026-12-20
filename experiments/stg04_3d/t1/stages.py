@@ -578,34 +578,61 @@ def reducer_tests(execute, out):
 
 
 def judge_cpu_split(runs, h5py=None):
-    """The multi-rank CPU-time regression (source notes §25): the decision logs of all 8 ranks
-    against each other and against OutputLog (evaluate.cpu_dump_split); a clean exit on the CPU
-    time limit within the leg's bound (leg_ok, with TIMEOUT_S); every logged dump complete, every
-    rank's grids in its own file (roundtrip.dump_inventory); and the reload of the last dump
-    running two more cycles and writing its final dump there."""
+    """The multi-rank CPU-time regression (source notes §25, §26): the decision logs of all 8
+    ranks bound to the root's own trace and to OutputLog (evaluate.cpu_dump_split); every
+    logged dump complete against the schema calibrated from the cycle-0 dump, every rank's grids
+    in its own file (roundtrip.dump_inventory); and the reload: from the base leg's last logged
+    dump, itself complete, running exactly two more cycles, stopping on its cycle limit, and
+    writing exactly one dump, at that cycle, also complete."""
     if h5py is None:
         import h5py
     from experiments.stg04_3d.t1 import roundtrip
     d = runmod.run_dir("cpu_dump_split", "diag", 8, "")
-    logged = collect.output_log(d)
-    rec = evaluate.cpu_dump_split(collect.cpu_decisions(d, 8),
-                                  [(os.path.basename(p), c) for p, c, _ in logged], 8)
-    rec["stopped_on_cpu"] = collect.log_says(os.path.join(d, "enzo.log"),
-                                             "Stopping on CPU time limit.")
-    inv = {os.path.basename(p): roundtrip.dump_inventory(p, h5py, 8) for p, _, _ in logged}
-    rec["inventory_ok"] = bool(inv) and all(v["verdict"] for v in inv.values())
+    stop_cpu = float(problems.enzo_params("cpu_dump_split", "diag")["StopCPUTime"])
+    try:
+        logged = collect.output_log(d)
+        trace = collect.enzo_cycles(os.path.join(d, "enzo.log"))
+        rec = evaluate.cpu_dump_split(collect.cpu_decisions(d, 8),
+                                      [(os.path.basename(p), c) for p, c, _ in logged], 8,
+                                      trace, stop_cpu)
+    except (OSError, ValueError) as e:
+        return {"verdict": False, "why": f"could not read the run: {type(e).__name__}: {e}"}
+    rec["stopped_on_cpu"] = trace["stopped_on_cpu"]
+    if not logged or logged[0][1] != 0:
+        rec.update(verdict=False, why="no cycle-0 dump to calibrate the schema from")
+        return rec
+    try:
+        schema = roundtrip.grid_datasets(logged[0][0], h5py)
+    except Exception as e:
+        rec.update(verdict=False, why=f"the cycle-0 dump cannot be read: {type(e).__name__}: {e}")
+        return rec
+    rec["schema"] = schema
+    inv = {os.path.basename(p): roundtrip.dump_inventory(p, h5py, 8, schema) for p, _, _ in logged}
+    rec["inventory_ok"] = all(v["verdict"] for v in inv.values())
     rec["inventory"] = {k: v for k, v in inv.items() if not v["verdict"]}
     rd = runmod.run_dir("cpu_dump_split", "diag", 8, "-reload")
-    reload_rec = next((r for r in runs if (r["problem"], r["tag"]) == ("cpu_dump_split", "-reload")), {})
-    c0 = reload_rec.get("reload_cycle")
-    reloaded = [c for _, c, _ in collect.output_log(rd)]
-    rec["reload"] = {"from_cycle": c0, "logged": reloaded,
-                     "ok": c0 is not None and bool(logged) and c0 == logged[-1][1]
-                     and (c0 + 2) in reloaded}
-    ok = bool(rec["verdict"] and rec["stopped_on_cpu"] and rec["inventory_ok"] and rec["reload"]["ok"])
+    rr = next((r for r in runs if (r["problem"], r["tag"]) == ("cpu_dump_split", "-reload")), {})
+    c0, src = rr.get("reload_cycle"), rr.get("resumed_from")
+    rel = {"from_cycle": c0, "from": src and os.path.basename(src), "ok": False}
+    try:
+        reloaded = collect.output_log(rd)
+        rel["logged"] = [(os.path.basename(p), c) for p, c, _ in reloaded]
+        rel["stopped_on_cycle"] = collect.log_says(os.path.join(rd, "enzo.log"),
+                                                   "Stopping on top grid cycle limit.")
+    except (OSError, ValueError) as e:
+        rel["why"] = f"{type(e).__name__}: {e}"
+        reloaded = []
+    if reloaded:
+        rel["inventory"] = roundtrip.dump_inventory(reloaded[0][0], h5py, 8, schema)
+    rel["ok"] = bool(
+        c0 is not None and src and os.path.normpath(src) == os.path.normpath(logged[-1][0])
+        and c0 == logged[-1][1] and inv[os.path.basename(src)]["verdict"]
+        and len(reloaded) == 1 and reloaded[0][1] == c0 + 2 and rel.get("stopped_on_cycle")
+        and rel["inventory"]["verdict"])
+    rec["reload"] = rel
+    ok = bool(rec["verdict"] and rec["inventory_ok"] and rel["ok"])
     if rec["verdict"] and not ok:
-        rec["why"] = ("the run did not stop on its CPU time limit, a dump is incomplete, or the "
-                      "reload failed")
+        rec["why"] = "a dump is incomplete, or the reload is not two cycles from the last dump"
     rec["verdict"] = ok
     return rec
 

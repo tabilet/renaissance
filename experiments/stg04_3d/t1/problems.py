@@ -270,7 +270,7 @@ TRACER_LEAF = {"StaticHierarchy": "1", "MaximumRefinementLevel": "2",
 # One rank: this check is of the rule's arithmetic. Unpatched Enzo takes the CPU-time decision on
 # each rank from that rank's own clock (EvolveHierarchy.C:562-564, CheckForOutput.C:136-138); the
 # floor patch now broadcasts the root's (source notes §25), which cpu_dump_split tests on 8 ranks.
-ENZO_DEBUG = {"dump_model_stop", "dump_model_coincident"}
+ENZO_DEBUG = {"dump_model_stop", "dump_model_coincident", "cpu_dump_split"}
 
 # The multi-rank CPU-time regression (Peter, 2026-12-20 11:42 UTC: "Write the fix"; source notes
 # §25): dump_model_stop's box on 8 ranks on the diagnostic build, whose non-root ranks read a CPU

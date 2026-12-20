@@ -305,10 +305,11 @@ def main(argv=None):
         return 0
     if not a.execute:
         sys.exit("refusing to act without --execute")
-    check_patch_hashes()
+    patches = check_patch_hashes()
     os.makedirs(OUT, exist_ok=True)
     record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-              "cap_remaining_s_at_start": cap().remaining_s()}
+              "cap_remaining_s_at_start": cap().remaining_s(),
+              "patch_sha256": {os.path.basename(p): h for p, h in patches.items()}}
     if record["cap_remaining_s_at_start"] <= 0:
         sys.exit("T1's six-hour cap is used up; nothing more starts")
     if a.step == "build":
