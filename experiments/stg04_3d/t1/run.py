@@ -133,11 +133,14 @@ def attempt_path():
 
 def tree_sha256(path):
     """One digest of a directory's files (relative path and content, sorted), caches left out;
-    None if the path is not a directory or holds no file."""
-    if not path or not os.path.isdir(path):
+    None if the path is not a directory, holds no file, or holds a symbolic link anywhere (a
+    symlinked layout is refused, so the digest covers exactly the files used)."""
+    if not path or not os.path.isdir(path) or os.path.islink(path):
         return None
     h, n = hashlib.sha256(), 0
     for root, dirs, files in os.walk(path):
+        if any(os.path.islink(os.path.join(root, x)) for x in dirs + files):
+            return None
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
         for name in sorted(files):
             if name.endswith(".pyc"):
@@ -381,6 +384,19 @@ def main(argv=None):
         sys.exit("refusing to act without --execute")
     patches = check_patch_hashes()
     os.makedirs(OUT, exist_ok=True)
+    import fcntl
+    lock = open(f"{OUT}/attempt.lock", "w")                 # one T1 step at a time
+    try:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            sys.exit("another T1 step holds the attempt lock; steps run one at a time")
+        return _main_locked(a, patches)
+    finally:
+        lock.close()
+
+
+def _main_locked(a, patches):
     record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "cap_remaining_s_at_start": cap().remaining_s(),
               "patch_sha256": {os.path.basename(p): h for p, h in patches.items()}}

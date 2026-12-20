@@ -263,5 +263,97 @@ class Disposition(unittest.TestCase):
         self.assertIn("could not apply", r["why"])
 
 
+class CambOrigin(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.good = os.path.join(self.tmp.name, "CAMB-2.0.5")
+        os.makedirs(os.path.join(self.good, "camb"))
+        with open(os.path.join(self.good, "camb", "__init__.py"), "w") as f:
+            f.write("")
+        self.lib = os.path.join(self.good, "camb", "cambdll.so")
+        with open(self.lib, "wb") as f:
+            f.write(b"lib")
+        self.maps = os.path.join(self.tmp.name, "maps")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_maps(self, *libs):
+        with open(self.maps, "w") as f:
+            f.write("7f00-7f01 r-xp 00000000 08:01 1 /usr/lib/libc.so.6\n")
+            for x in libs:
+                f.write(f"7f02-7f03 r-xp 00000000 08:01 2 {x}\n")
+
+    def test_the_frozen_package_and_library_pass(self):
+        self.write_maps(self.lib)
+        mod = mock.Mock(__file__=os.path.join(self.good, "camb", "__init__.py"))
+        r = stages.verify_camb_origin(mod, self.good, self.maps)
+        self.assertEqual(r["libraries"], [os.path.realpath(self.lib)])
+
+    def test_a_package_or_library_from_elsewhere_stops(self):
+        self.write_maps(self.lib)
+        with self.assertRaises(SystemExit):
+            stages.verify_camb_origin(mock.Mock(__file__="/usr/lib/python3/camb/__init__.py"),
+                                      self.good, self.maps)
+        self.write_maps("/opt/other/camb/cambdll.so")
+        with self.assertRaises(SystemExit):
+            stages.verify_camb_origin(mock.Mock(__file__=os.path.join(self.good, "camb", "__init__.py")),
+                                      self.good, self.maps)
+        self.write_maps()
+        with self.assertRaises(SystemExit) as cm:
+            stages.verify_camb_origin(mock.Mock(__file__=os.path.join(self.good, "camb", "__init__.py")),
+                                      self.good, self.maps)
+        self.assertIn("no CAMB native library", str(cm.exception))
+
+    def test_a_wrong_directory_with_a_fallback_camb_on_the_path_stops(self):
+        import sys
+        wrong = os.path.join(self.tmp.name, "wrong")
+        os.makedirs(wrong)
+        with open(os.path.join(wrong, "README"), "w") as f:
+            f.write("not camb")
+        fallback = os.path.join(self.tmp.name, "site")
+        os.makedirs(os.path.join(fallback, "camb"))
+        with open(os.path.join(fallback, "camb", "__init__.py"), "w") as f:
+            f.write("")
+        self.write_maps(self.lib)
+        saved_path, saved = list(sys.path), sys.modules.pop("camb", None)
+        try:
+            sys.path.append(fallback)
+            with self.assertRaises(SystemExit) as cm:
+                stages.import_camb(wrong, self.maps)
+            self.assertIn("not inside", str(cm.exception))
+            # a CAMB imported earlier from elsewhere is refused too
+            with self.assertRaises(SystemExit):
+                stages.import_camb(self.good, self.maps)
+        finally:
+            sys.path[:] = saved_path
+            sys.modules.pop("camb", None)
+            if saved is not None:
+                sys.modules["camb"] = saved
+
+    def test_a_symlinked_layout_has_no_digest(self):
+        from experiments.stg04_3d.t1 import run as runmod
+        self.assertIsNotNone(runmod.tree_sha256(self.good))
+        os.symlink(self.lib, os.path.join(self.good, "camb", "link.so"))
+        self.assertIsNone(runmod.tree_sha256(self.good))
+        self.assertIsNone(runmod.tree_sha256(os.path.join(self.tmp.name, "missing")))
+
+
+class Lock(unittest.TestCase):
+    def test_a_second_step_waits_for_none(self):
+        import fcntl, tempfile
+        from experiments.stg04_3d.t1 import run as runmod
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out):
+            held = open(os.path.join(out, "attempt.lock"), "w")
+            fcntl.flock(held, fcntl.LOCK_EX)
+            try:
+                with self.assertRaises(SystemExit) as cm:
+                    runmod.main(["stageA", "--execute"])
+                self.assertIn("attempt lock", str(cm.exception))
+            finally:
+                held.close()
+
+
 if __name__ == "__main__":
     unittest.main()

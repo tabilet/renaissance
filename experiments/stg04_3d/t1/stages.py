@@ -44,13 +44,53 @@ def _fresh(d):
     return d
 
 
+def verify_camb_origin(mod, camb_path, maps_path="/proc/self/maps"):
+    """The CAMB that was imported is the frozen build: its package file lies inside the frozen
+    directory (resolved, no symlinked layout), and every native library of CAMB's that the
+    process has mapped (Linux's /proc/self/maps, any mapped file whose name holds "camb") lies
+    there too, with at least one. Returns the resolved files, or raises SystemExit."""
+    root = os.path.realpath(camb_path)
+    f = os.path.realpath(getattr(mod, "__file__", "") or "")
+    if not f.startswith(root + os.sep):
+        raise SystemExit(f"the imported CAMB is {f or 'unknown'}, not inside {root}")
+    try:
+        with open(maps_path) as m:
+            libs = sorted({line.split(None, 5)[5].strip() for line in m
+                           if len(line.split(None, 5)) == 6 and "camb" in
+                           os.path.basename(line.split(None, 5)[5]).lower()})
+    except OSError as e:
+        raise SystemExit(f"cannot read the mapped libraries: {e}")
+    libs = [os.path.realpath(x) for x in libs]
+    if not libs:
+        raise SystemExit("no CAMB native library is loaded")
+    outside = [x for x in libs if not x.startswith(root + os.sep)]
+    if outside:
+        raise SystemExit(f"CAMB's native library {outside[0]} is not inside {root}")
+    return {"package": f, "libraries": libs}
+
+
+def import_camb(camb_path, maps_path="/proc/self/maps"):
+    """Import CAMB from the frozen build directory only. A CAMB imported earlier from anywhere
+    else, a directory with no importable CAMB (so that another copy on the path is found), or a
+    native library from elsewhere stops the stage."""
+    import importlib
+    if not camb_path or runmod.tree_sha256(camb_path) is None:
+        raise SystemExit(f"{camb_path} is not a usable CAMB build directory")
+    if "camb" in sys.modules:
+        verify_camb_origin(sys.modules["camb"], camb_path, maps_path)
+        return sys.modules["camb"]
+    sys.path.insert(0, camb_path)
+    mod = importlib.import_module("camb")
+    verify_camb_origin(mod, camb_path, maps_path)
+    return mod
+
+
 def ic_inputs(d, args):
     """CAMB's table and gas state, MUSIC's ICs and the streaming boost, in directory d."""
     from experiments.stg04_3d.inputs import ic_pipeline as icp
     if not args.camb_path or args.x_h2 is None:
         raise SystemExit("ic_64 needs --camb-path (the M07 CAMB 2.0.5 build) and --x-h2")
-    sys.path.insert(0, args.camb_path)
-    import camb
+    camb = import_camb(args.camb_path)
     import h5py
     cfg = problems.ic64_config()
     out = runmod.cap().bounded("CAMB", icp.camb_outputs, camb, z=cfg.z_init)

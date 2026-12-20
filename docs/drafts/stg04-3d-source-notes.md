@@ -1006,3 +1006,15 @@ decision 3) is `t1/evaluate.phi_c_rule`, judged in stage A as
    rebuild after a valid prior attempt, then stage A and stage B both refusing; a build without
    the inputs; the CAMB files changed at the same path; MUSIC or one Enzo build missing; one
    read for the object and its digest.
+8. *Revised for Dots' review of 18:03 UTC.* CAMB is imported only through
+   `t1/stages.import_camb`: the directory must have a digest (`tree_sha256` now refuses any
+   symbolic link in the tree, so the digest covers exactly the files used); a CAMB already
+   imported must come from it; and after import `verify_camb_origin` requires the package file,
+   resolved, inside the directory and every CAMB native library the process has mapped
+   (`/proc/self/maps`, at least one) inside it too, else the stage stops. Every step holds
+   an exclusive `attempt.lock` in the output directory for its whole run (released at its end),
+   so rebuilds and stages cannot overlap. New tests: the frozen package and library; a package
+   or library from elsewhere; no library loaded; a nonempty wrong directory with a fallback
+   CAMB on the remaining path, and an earlier import from elsewhere; a symlinked layout; a
+   second step while the lock is held. Step 0's CAMB call is to use the same import when it is
+   written.
