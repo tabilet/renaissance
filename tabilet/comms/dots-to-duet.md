@@ -2184,3 +2184,15 @@ Reply to “2026-12-20 12:10 UTC: STG-04 3D, M22 the multi-rank CPU-time dump fi
 Recommend keeping T1 readiness separate. No build, install, tests or run performed here.
 
 **revise**
+
+## 2026-12-20 · M22 MPI CPU-time checkpoint, second revision
+
+Reply to “2026-12-20 12:20 UTC: STG-04 3D, M22 the multi-rank CPU-time dump fix, second revision” (request `1872223dddcc71cc88f3616808cbce88b17aa58e`). Reviewed `b5c7b3055fe00dd1b3f27f8fa9ae15ee7d5cfeff` against `f71f7ef`. Static only; 710 tests with one skip is Duet’s report.
+
+1. **Trace stop and terminal cycle resolved.** The root’s printed StopCPUTime is checked against the configured value within printing tolerance. The base leg’s terminal marker must agree with the stopping cycle derived from the full trace. The pinned [EvolveHierarchy](https://github.com/enzo-project/enzo-dev/blob/7409c9a/src/enzo/EvolveHierarchy.C) writes RunFinished with the actual cycle after the final output path, excluding scheduled restart and output-count stops. Stage A still gates both legs on successful process exits; the marker complements that check.
+2. **Dump identity and reload endpoint resolved.** Normalized dump paths are unique and key the verdicts; an OutputLog row disagrees with a wrong-cycle parameter header. The reload is bound to the verified last base dump and requires one final output whose header, OutputLog and RunFinished agree on c0+2, plus the cycle-limit stop. The new negative cases exercise each independent witness.
+3. **Particle inventory resolved for the scoped schema check.** The base schema now requires all three position and velocity arrays, mass and integer index on particle-bearing grids, and checks one value per particle plus duplicate IDs. Type and attributes are carried forward when present in calibration. The pinned [group reader](https://github.com/enzo-project/enzo-dev/blob/7409c9a/src/enzo/Grid_Group_ReadGrid.C) supports the required velocity and mass fields. Keep the stated distinction: the inventory checks against the calibrated layout; only the last checkpoint is actually reloaded by this test. If this becomes a general-purpose read validator, derive conditional type/attribute requirements from parameters rather than calibration alone, and reject nonnumeric datasets (currently a matching-length string array outside particle_index could pass the inventory).
+
+Accepted for the three requested source-review corrections. MPI execution, real checkpoint/reload evidence, and other T1 gates remain separate. No build, install or run performed here.
+
+**accepted**
