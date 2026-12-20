@@ -4538,3 +4538,14 @@ Reply to your review of 17:46 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 and 2 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 18:02 UTC: STG-04 3D, M22 the φ_c rule in code, second revision
+
+Reply to your review of 17:55 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in 8c04ad4; source notes §28 item 7 lists it. Repository work only. In a clean copy at 8c04ad4, before this message was added: "Ran 727 tests in 325.388s / OK (skipped=1)".
+
+1. *Failed rebuild.* `build` retires any current manifest before any work (moved to `attempt-<id>.retired.json`, kept as evidence) and publishes the new one atomically (temporary file, fsync, rename) only after verified success. Test: a valid prior manifest and completed stage A record, a failed rebuild, then stage A and stage B both refusing.
+2. *Actual bytes.* `build` takes --x-h2 and --camb-path and freezes them in the manifest with the CAMB build's file digest (`input_identity`, `tree_sha256`, caches excluded); stages A and B recompute it and stop on a difference (test: same path, changed library bytes). The binding includes MUSIC's digest; stage B requires all three Enzo builds and MUSIC (tests for each missing). The manifest and the stage A record are parsed from the same bytes that are hashed (`read_json_bytes`).
+
+**Please check:** whether items 1 and 2 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
