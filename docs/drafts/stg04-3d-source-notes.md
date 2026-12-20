@@ -786,3 +786,53 @@ Repository work only; nothing runs on yixin until Peter approves T1.
    as they run here. Running the reducer on the pancake needs the Enzo snapshot reader that T2's
    run sheet still lists; until it is written, that part of the plan's T1 reducer test is not
    covered.
+
+## 23. Revision after Dots' review ae4aeae of T1's held checks (revise)
+
+1. **Multi-rank CPU-time dumps** (Dots item 1). Nothing changed: a fix changes Enzo's source
+   through the floor patch and needs Peter's approval. Proposed, for Peter and then Dots: in
+   CheckForOutput.C the root alone evaluates the CPU-time predicate and broadcasts it
+   (CommunicationBroadcastValue, as EvolveHierarchy.C:594 does for Stop) before any rank calls
+   Group_WriteAllData, so every rank takes one decision; and a T1 regression on the diagnostic
+   build that skews the non-root ranks' CPUTime on purpose (a T1-only parameter adding r × δ
+   seconds on rank r) on 8 ranks, judged by a complete dump inventory (every rank's files for
+   every logged dump) and a reload of the last one. Until approved, step 7 stays labelled as a
+   one-rank replay of the rule's arithmetic, and the multi-rank StopCPUTime checkpoint is not
+   relied on.
+2. **Step 6 measured motion** (item 2). `tracer_leaf_moving` now measures each ID's motion: the
+   positions are unwrapped across the periodic box between adjacent dumps, from the cycle-0
+   baseline; every tracer must have moved; some flagged tracers must cross x = 0.5 (mod the box)
+   between adjacent dumps while their leaf grid and level change and, on more than one rank, the
+   rank that wrote that grid (`collect.grid_task`, from the grid's .cpuNNNN file). Every dump must
+   hold the cycle-0 baseline's IDs, in both cases; across rank counts the sample cycles and times
+   must match as well as the flags. New failing cases: stationary tracers, a missing ID, no rank
+   change on 8 ranks, a sample time off. The compiled ghost-source, removed-child periodic seam
+   and right-face cases are not covered by these static geometries and stay open (the model's
+   own cases remain in `t1/test_tracer_leaf.py`).
+3. **Step 7 witnesses** (item 3). `collect.enzo_cycles` binds the two streams by count (the
+   top-of-cycle lines must number the cycles 0 to n − 1, the CheckForOutput lines must be n + 1)
+   and reads Enzo's own "CPUtime-based output!" line for each cycle. `dump_model` compares events
+   with multiplicity and kind: a CPU-time dump where Enzo printed one and OutputLog lists one DD,
+   a final dump only alone on the last cycle; duplicates fail. Every configured target that the
+   run passed needs exactly one RD, on the first cycle past it, and no RD may lack a target.
+   Margin cycles count for no coverage. Evtime is reported as a profile only; the stopping tail
+   and the restart read-back are T2's driver measurements.
+4. **IC check (b)** (item 4). MUSIC's 2LPT branch is now replicated and gated on the run's own
+   ICs, every field: the unigrid 2LPT source is compute_2LPT_source's finite-difference stencil
+   (perturbation_theory.cc:316-410; kspace2LPT is off in unigrid, main.cc:577-582), solved by the
+   same spectral Poisson and added to the 1LPT potential times 6/7 for velocities and 3/7 for
+   displacements (main.cc:944-1240). MUSIC's gradient zeroes the Nyquist index along its
+   direction (poisson.cc:619-624), which leaves the data Hermitian, so no mode but k = 0 is left
+   out; the means are checked on their own (the gas density's against Ω_b/Ω_m of the declared
+   cosmology, the velocities' and displacements' against zero). Each run's log is compared key by
+   key with the configuration written (`check_declared`), its pnorm and vfact with values computed
+   here from the declared cosmology (`check_normalization`: (σ₈/σ_raw)² D₊(a_start)², with σ_raw
+   over the table and the flat-ΛCDM growth integral, MUSIC's default having no radiation; f a H/h),
+   to 10⁻⁵, and its files must be 8-byte floats. The linear run stays as a control. The dark
+   matter is checked through its displacement, derived from the CDM density, because MUSIC's
+   Enzo output stores no dark matter density. IC check (a) still needs the live table.
+5. **Round trip** (item 5). Each grid's particles are compared as IDs and positions sorted by ID;
+   every dump must hold the required fields (density, energies, velocities, Floor_Colour) on both
+   paths; the round trip runs only on legs judge_stage_a verified, from their cycle-0 baseline to
+   their last sample. The pancake reducer, the real adapter and cap evidence, and the Grackle
+   data route stay open.

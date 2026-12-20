@@ -31,11 +31,19 @@ def _grid_arrays(g, names):
     return out
 
 
+def grid_task(g):
+    """The rank that wrote a grid, from its data file's name (<dump>.cpuNNNN, New_Grid_WriteGrid.C:
+    140-146), or -1 where the name does not show it."""
+    m = re.search(r"\.cpu(\d+)$", str(getattr(g, "filename", "") or ""))
+    return int(m.group(1)) if m else -1
+
+
 def grids(ds, names=FIELDS):
-    """Every grid's active cells, raw, with its level, edges, cell width and child mask."""
+    """Every grid's active cells, raw, with its level, edges, cell width, child mask and the rank
+    that wrote it."""
     out = []
     for g in ds.index.grids:
-        out.append({"id": int(g.id), "level": int(g.Level),
+        out.append({"id": int(g.id), "level": int(g.Level), "task": grid_task(g),
                     "left": np.asarray(g.LeftEdge.in_units("code_length").d, float),
                     "right": np.asarray(g.RightEdge.in_units("code_length").d, float),
                     "dx": np.asarray(g.dds.in_units("code_length").d, float),
@@ -190,26 +198,37 @@ _TOPGRID = re.compile(r"TopGrid dt = (\S+)\s+time = (\S+)\s+cycle = (\d+)(?:\s+z
 def enzo_cycles(log_path):
     """Each root cycle's CPUTime and LastCycleCPUTime as CheckForOutput used them, from the -d
     lines it prints after the cycle's sample (CheckForOutput.C:130-135, stdout), the first being
-    the call before the loop (cycle 0, EvolveHierarchy.C:258); and each cycle's redshift before
-    its step, from EvolveHierarchy's line at the top of the cycle (463-471, stderr). Each stream is
-    in order on its own, so they are not interleaved: line k of the first is cycle k, and the
-    line "cycle = n" of the second gives the redshift before cycle n + 1. Also whether Enzo said
-    it stopped on the CPU time limit (580)."""
-    cpu, z_before, stopped_cpu = [], {}, False
+    the call before the loop (cycle 0, EvolveHierarchy.C:258), and whether that call wrote a
+    CPU-time dump (its "CPUtime-based output!" line, 139, next on the same stream); and each
+    cycle's redshift before its step, from EvolveHierarchy's line at the top of the cycle
+    (463-471, stderr). Each stream is in order on its own, so the two are not interleaved but
+    bound by count: the top-of-cycle lines must number the cycles 0, 1, ..., n - 1 with none
+    missing, and the CheckForOutput lines must be exactly n + 1, line k being cycle k. A log
+    that breaks this is refused. Also whether Enzo said it stopped on the CPU time limit (580)."""
+    cpu, tops, stopped_cpu = [], [], False
     with open(log_path, errors="replace") as f:
         for line in f:
             m = _CPU_LINE.search(line)
             if m:
                 cpu.append({"cpu": float(m.group(3)), "last": float(m.group(5)),
-                            "stop": float(m.group(4))})
+                            "stop": float(m.group(4)), "fired": False})
+            elif "CPUtime-based output!" in line:
+                if not cpu or cpu[-1]["fired"]:
+                    raise ValueError(f"{log_path}: a CPU-time output line with no cycle line before it")
+                cpu[-1]["fired"] = True
             m = _TOPGRID.search(line)
-            if m and m.group(4) is not None:
-                z_before[int(m.group(3)) + 1] = float(m.group(4))
+            if m:
+                tops.append((int(m.group(3)), None if m.group(4) is None else float(m.group(4))))
             if "Stopping on CPU time limit." in line:
                 stopped_cpu = True
     if not cpu:
         raise ValueError(f"{log_path}: no CheckForOutput lines (was Enzo run with -d?)")
+    if [c for c, _ in tops] != list(range(len(tops))):
+        raise ValueError(f"{log_path}: the top-of-cycle lines do not number the cycles 0, 1, ...")
+    if len(cpu) != len(tops) + 1:
+        raise ValueError(f"{log_path}: {len(cpu)} CheckForOutput lines for {len(tops)} cycles")
     cycles = [dict(c, cycle=k) for k, c in enumerate(cpu)]
+    z_before = {c + 1: z for c, z in tops if z is not None}
     return {"cycles": cycles, "z_before": z_before, "stopped_on_cpu": stopped_cpu}
 
 

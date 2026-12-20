@@ -76,42 +76,69 @@ IC_FIELDS = ("GridDensity",) + tuple(f"{b}_{a}" for b in ("GridVelocities", "Par
 
 
 def read_ic_fields(h5py, ics_dir, names=IC_FIELDS):
-    """MUSIC's Enzo IC files, one dataset each named as its file (output_enzo.cc:223-234)."""
-    out = {}
+    """MUSIC's Enzo IC files, one dataset each named as its file (output_enzo.cc:223-234), and
+    each dataset's stored type (MUSIC built in double precision writes 8-byte floats)."""
+    out, kinds = {}, {}
     for n in names:
         with h5py.File(os.path.join(ics_dir, n), "r") as f:
-            out[n] = np.asarray(f[n][...], float)
-    return out
+            ds = f[n]
+            kinds[n] = str(getattr(ds, "dtype", "unknown"))
+            out[n] = np.asarray(ds[...], float)
+    return out, kinds
+
+
+def _guarded(fn):
+    try:
+        return fn()
+    except Exception as e:
+        return {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
+
+
+def _ic_b(mc, icp, d, noise_name, table, h5py, linear):
+    """Check (b) on one MUSIC run's directory: its log against the configuration written, pnorm
+    and vfact against the declared cosmology, the stored precision, and every field."""
+    with open(f"{d}/music.conf") as f:
+        conf = f.read()
+    log = mc.read_music_log(f"{d}/music.conf_log.txt")
+    decl = mc.declared_config(conf)
+    fields, kinds = read_ic_fields(h5py, f"{d}/ics")
+    rec = {"declared": mc.check_declared(log, conf),
+           "normalization": mc.check_normalization(table, log, conf),
+           "precision": {"verdict": all(k in ("float64", ">f8", "<f8") for k in kinds.values()),
+                         "kinds": kinds},
+           "fields": mc.check_b(icp.read_wnoise(f"{d}/{noise_name}"), table, log, fields,
+                                linear=linear, declared={"Omega_m": decl["cosmology/Omega_m"],
+                                                         "Omega_b": decl["cosmology/Omega_b"]})}
+    rec["verdict"] = all(v["verdict"] for v in rec.values())
+    return rec, fields
 
 
 def ic_checks(d, out, cfg, h5py, execute=None):
-    """IC check (a) on the written CAMB table, and IC check (b): the run's own 2LPT ICs for the
-    gas density, then a second MUSIC run of the same box and seed with use_2LPT = no, in d/linear,
-    for every field; its white noise must be byte-identical to the run's. The 2LPT term (the
-    run's velocities and displacements minus the linear run's) is reported, not gated. A check
-    that cannot be made is a failure with its reason."""
+    """IC check (a) on the written CAMB table, and IC check (b) on two MUSIC runs of the same box
+    and seed: the run's own (2LPT) ICs, every field against MUSIC's 2LPT branch replicated, and a
+    second run with use_2LPT = no in d/linear, every field against the 1LPT branch, its white
+    noise byte-identical to the run's. Each run's log must show the configuration written, its
+    pnorm and vfact must agree with the declared cosmology, and its files must be 8-byte floats.
+    The 2LPT term (the run's fields minus the linear run's) is reported. Displacements stand for
+    the dark matter: MUSIC's Enzo output stores no dark matter density (write_dm_density writes
+    the masks and parameters), so the CDM field checked is the displacement derived from the
+    CDM density. A check that cannot be made is a failure with its reason."""
     from experiments.stg04_3d.inputs import ic_pipeline as icp
     from experiments.stg04_3d.inputs import music_check as mc
     execute = execute or runmod.execute
     h = icp.clock.PLAN.H0 / 100.0
     res = {}
     ca = out.get("check_a") or {}
-    try:
-        res["a"] = mc.check_a(f"{d}/camb_z200.dat", h, ca["sigma8_z"], ca["k_h"], ca["pk"])
-    except Exception as e:
-        res["a"] = {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
+    res["a"] = _guarded(lambda: mc.check_a(f"{d}/camb_z200.dat", h, ca["sigma8_z"], ca["k_h"],
+                                           ca["pk"]))
     level = int(round(np.log2(cfg.root_grid)))
     noise_name = f"wnoise_{level:04d}.bin"
+    table, run_fields = None, None
     try:
         table = mc.read_table(f"{d}/camb_z200.dat")
-        noise = icp.read_wnoise(f"{d}/{noise_name}")
-        log = mc.read_music_log(f"{d}/music.conf_log.txt")
-        run_fields = read_ic_fields(h5py, f"{d}/ics")
-        res["b_2lpt"] = mc.check_b(noise, table, log, {"GridDensity": run_fields["GridDensity"]},
-                                   linear=False)
+        res["b_2lpt"], run_fields = _ic_b(mc, icp, d, noise_name, table, h5py, linear=False)
     except Exception as e:
         res["b_2lpt"] = {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
-        run_fields = None
     lin = os.path.join(d, "linear")
     os.makedirs(lin)
     with open(f"{lin}/music.conf", "w") as f:
@@ -122,13 +149,11 @@ def ic_checks(d, out, cfg, h5py, execute=None):
     try:
         if res["linear_music"]["returncode"] != 0 or res["linear_music"].get("timed_out"):
             raise RuntimeError("the linear MUSIC run failed or timed out")
-        same = runmod.sha256(f"{d}/{noise_name}") == runmod.sha256(f"{lin}/{noise_name}")
-        if not same:
+        if runmod.sha256(f"{d}/{noise_name}") != runmod.sha256(f"{lin}/{noise_name}"):
             raise RuntimeError("the linear run's white noise differs from the run's")
-        lin_log = mc.read_music_log(f"{lin}/music.conf_log.txt")
-        lin_fields = read_ic_fields(h5py, f"{lin}/ics")
-        res["b_linear"] = mc.check_b(icp.read_wnoise(f"{lin}/{noise_name}"), table, lin_log,
-                                     lin_fields, linear=True)
+        if table is None:
+            raise RuntimeError("the CAMB table could not be read")
+        res["b_linear"], lin_fields = _ic_b(mc, icp, lin, noise_name, table, h5py, linear=True)
         if run_fields is not None:
             res["second_order_share"] = mc.second_order_share(run_fields, lin_fields)
     except Exception as e:
@@ -453,6 +478,7 @@ def judge_stage_a(runs):
                          [((name, build, 8, ""), ok_u), ((name, build, 8, "-half"), ok_h),
                           ((name, build, 8, "-resumed"), ok_s)])
     pc, ok_p, _ = leg("pancake", "patched", 8)
+    samples = {"pancake": (ok_p and bool(pc) and pc[0]["cycle"] == 0, [x["path"] for x in pc])}
     R["pancake"] = judged(lambda: evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE),
                           [(("pancake", "patched", 8, ""), ok_p)])
     pf, ok_pf, _ = leg("periodic_flow", "patched", 8)
@@ -468,6 +494,8 @@ def judge_stage_a(runs):
                                   [(("streaming_decay", "patched", 1, ""), ok_sd)])
     phi_c = float(problems.PHI_C_PROVISIONAL)
     ts, ok_ts, _ = leg("tracer_leaf_static", "diag", 8, diag=True)
+    samples["tracer_leaf_static"] = (ok_ts and bool(ts) and ts[0]["cycle"] == 0,
+                                     [x["path"] for x in ts])
     R["tracer_leaf_static"] = judged(lambda: evaluate.tracer_leaf_static(ts, phi_c),
                                      [(("tracer_leaf_static", "diag", 8, ""), ok_ts)])
     moving, oks = {}, {}
@@ -481,26 +509,35 @@ def judge_stage_a(runs):
         legs[key] = leg_ok(runs, key)
         R[name] = judged(lambda: judge_dump_model(name, case, runs), [(key, legs[key])])
     R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
+    R["_round_trip_samples"] = samples
     return R
 
 
-def round_trips(runs):
-    """The yt round trip on real dumps (t1/roundtrip.py): the pancake's last dump, with its
-    leaf mass against its first dump's, and the static tracer case's last dump, three levels and
-    tracers."""
+ROUND_TRIP_FIELDS = ("Density", "GasEnergy", "TotalEnergy", "x-velocity", "y-velocity",
+                     "z-velocity", "Floor_Colour")
+
+
+def round_trips(samples):
+    """The yt round trip on real dumps (t1/roundtrip.py), on samples that judge_stage_a has
+    verified (the leg finished at its intended end with every required sample, its first sample
+    the cycle-0 baseline): the pancake's last dump, with its leaf mass against the baseline's,
+    and the static tracer case's last dump, three levels and tracers. `samples`: {name: (ok,
+    [dump paths])}. Each dump must hold ROUND_TRIP_FIELDS on both paths."""
     import h5py
     from experiments.stg04_3d.t1 import roundtrip
     out = {}
-    for name, build, ranks in (("pancake", "patched", 8), ("tracer_leaf_static", "diag", 8)):
-        if not leg_ok(runs, (name, build, ranks, "")):
-            out[name] = {"verdict": False, "why": "the run did not finish successfully"}
+    for name in ("pancake", "tracer_leaf_static"):
+        ok, paths = samples.get(name, (False, []))
+        if not ok or len(paths) < 2:
+            out[name] = {"verdict": False, "why": "the leg was not verified, or lacks its "
+                         "baseline and last samples"}
             continue
         try:
-            paths = collect.dump_paths(runmod.run_dir(name, build, ranks))
             first = None
             if name == "pancake":
                 first = roundtrip.raw_totals(paths[0], h5py, collect.FIELDS)["leaf_mass"]
-            out[name] = roundtrip.round_trip(paths[-1], h5py, expected_mass=first)
+            out[name] = roundtrip.round_trip(paths[-1], h5py, expected_mass=first,
+                                             required=ROUND_TRIP_FIELDS)
             out[name]["dump"] = paths[-1]
         except Exception as e:
             out[name] = {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
@@ -538,7 +575,7 @@ def judge_dump_model(name, case, runs):
     rec = evaluate.dump_model(trace, logged, float(p["StopCPUTime"]), targets, case=case)
     run = next((r.get("run") or {} for r in runs if (r["problem"], r["build"], r["ranks"],
                                                      r["tag"]) == (name, "patched", 1, "")), {})
-    rec["phases"] = evaluate.phase_times(trace, collect.evtime(d), logged, run.get("wall_s"))
+    rec["profile"] = evaluate.phase_times(trace, collect.evtime(d), logged, run.get("wall_s"))
     return rec
 
 
@@ -574,8 +611,8 @@ def run_stage(stage, args, execute, out):
     if stage == "A":
         rec["reducer_tests"] = reducer_tests(execute, out)
         rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
-        rec["judged"]["round_trip"] = runmod.cap().bounded("the yt round trip", round_trips,
-                                                           rec["runs"])
+        rec["judged"]["round_trip"] = runmod.cap().bounded(
+            "the yt round trip", round_trips, rec["judged"].pop("_round_trip_samples", {}))
     else:
         rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args))
     return rec

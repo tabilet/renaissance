@@ -35,14 +35,25 @@ replicates MUSIC v2 at e66441e for a unigrid box (levelmin = levelmax), read in 
   displacements as computed.
 
 pnorm and vfact are MUSIC's own, read from its log (`<config>_log.txt`, written with 12
-significant digits: main.cc:503-508, 1423).
+significant digits: main.cc:503-508, 1423), and are checked separately against the declared
+cosmology (`check_normalization`: sigma_8 over the table's own sigma and the LCDM growth factor,
+f a H / h), as is every declared key of the log against the configuration written
+(`check_declared`), so an echoed factor cannot make the field check pass by itself. The field
+check compares every mode but k = 0 to 10^-9, and the means separately: the gas density's is
+Omega_b / Omega_m of the declared cosmology, the velocities' and displacements' zero. MUSIC's
+gradient zeroes the Nyquist index along its direction (poisson.cc:619-624), which leaves the data
+Hermitian, so nothing else is left out.
 
-In MUSIC's 2LPT branch (the run's configuration) the gas density is the linear field written
-before any 2LPT term (main.cc:1240-1255); the velocities and displacements carry the 2LPT term.
-So the run's own 64^3 ICs are checked for the gas density, and a second MUSIC run of the same box,
-seed and noise with use_2LPT = no gives the linear velocities and displacements, checked for gas
-and dark matter. The difference between the run's 2LPT fields and the linear ones is reported,
-not gated: it is the 2LPT term itself.
+In MUSIC's 2LPT branch (the run's configuration, main.cc:944-1240) the gas density is the linear
+field written before any 2LPT term; the velocities and the displacements carry it: on a unigrid box
+the 2LPT source is the finite-difference stencil of compute_2LPT_source (perturbation_theory.cc:
+316-410, h = N, mean removed; kspace2LPT is false in unigrid, main.cc:577-582), solved with the
+same spectral Poisson, and added to the 1LPT potential times 6/7 for velocities (vfac2lpt = 1) and
+3/7 for displacements. That branch is replicated and gated on the run's own ICs, every field; a
+second MUSIC run of the same box, seed and noise with use_2LPT = no is gated against the 1LPT
+branch as a control, and the difference between the two runs is reported. The dark matter is
+checked through its displacement, derived from the CDM density: MUSIC's Enzo output writes no dark
+matter density (write_dm_density writes the masks and parameters).
 
 Written here and tested on synthetic noise and tables; run only on yixin in T1."""
 import math
@@ -216,23 +227,102 @@ def music_density_modes(noise, box, transfer, pnorm, nspec):
     return d
 
 
-def music_field(noise, box, transfer, pnorm, nspec, kind, comp=0, vfact=1.0):
-    """A field as MUSIC computes it on a unigrid box, before Enzo's unit factors: "density",
-    "displacement" (grad of the inverse Laplacian) or "velocity" (that times vfact)."""
-    d = music_density_modes(noise, box, transfer, pnorm, nspec)
-    if kind == "density":
-        return np.fft.irfftn(d, s=noise.shape, axes=(0, 1, 2))
-    # each step as MUSIC takes it, through real space: the field, the potential, its gradient
-    n = noise.shape[0]
-    f = np.fft.irfftn(d, s=noise.shape, axes=(0, 1, 2))
+_AX = (0, 1, 2)
+
+
+def _real(fk, shape):
+    return np.fft.irfftn(fk, s=shape, axes=_AX)
+
+
+def _kvec(n):
+    """MUSIC's wave numbers, 2 pi times the index, with +n/2 at the Nyquist index (poisson.cc:
+    "if (ii > nx / 2) ii -= nx")."""
     nx, ny, nz = _n_grid(n)
-    nx, ny = np.where(nx == -n // 2, n // 2, nx), np.where(ny == -n // 2, n // 2, ny)  # MUSIC's sign
-    kvec = 2 * math.pi * np.stack([nx, ny, nz])
-    k2 = (kvec ** 2).sum(axis=0)
+    nx, ny = np.where(nx == -n // 2, n // 2, nx), np.where(ny == -n // 2, n // 2, ny)
+    return 2 * math.pi * np.stack([nx, ny, nz])
+
+
+def music_solve(f):
+    """fft_poisson_plugin::solve (poisson.cc:426-559): u_k = f_k / k^2, k = 0 removed."""
+    k = _kvec(f.shape[0])
+    k2 = (k ** 2).sum(axis=0)
     with np.errstate(divide="ignore", invalid="ignore"):
         uk = np.where(k2 > 0, np.fft.rfftn(f) / k2, 0.0)
-    u = np.fft.irfftn(uk, s=noise.shape, axes=(0, 1, 2))
-    g = np.fft.irfftn(1j * kvec[comp] * np.fft.rfftn(u), s=noise.shape, axes=(0, 1, 2))
+    return _real(uk, f.shape)
+
+
+def music_gradient(u, comp):
+    """fft_poisson_plugin::gradient (poisson.cc:561-640): (i k_dir u)_k, with the Nyquist index
+    along dir and k = 0 set to zero, which leaves the data Hermitian."""
+    n = u.shape[0]
+    k = _kvec(n)
+    gk = 1j * k[comp] * np.fft.rfftn(u)
+    idx = [np.arange(n)[:, None, None], np.arange(n)[None, :, None], np.arange(n // 2 + 1)[None, None, :]]
+    gk = np.where(np.broadcast_to(idx[comp] == n // 2, gk.shape), 0.0, gk)
+    gk.flat[0] = 0.0
+    return _real(gk, u.shape)
+
+
+def _sh(u, d):
+    """u at (i + d0, j + d1, k + d2), periodic (MUSIC's ACC with the solver's periodic ghosts)."""
+    return np.roll(u, tuple(-x for x in d), axis=_AX)
+
+
+def music_2lpt_source(u, order=6):
+    """compute_2LPT_source (perturbation_theory.cc:316-410) on a unigrid box: the finite-
+    difference second derivatives of the 1LPT potential (h = N, box length 1; orders 4 and 6 use
+    the same stencil), sum over i < j of D_ii D_jj - D_ij^2, mean removed."""
+    n = u.shape[0]
+    h2 = float(n) ** 2
+    e = np.eye(3, dtype=int)
+
+    def A(*terms):
+        out = 0.0
+        for c, d in terms:
+            out = out + c * _sh(u, d)
+        return out
+    D = [[None] * 3 for _ in range(3)]
+    for a in range(3):
+        s = lambda m: tuple(m * e[a])
+        if order == 2:
+            D[a][a] = A((1, s(-2)), (-2, s(0)), (1, s(2))) * (0.25 * h2)
+        elif order in (4, 6):
+            D[a][a] = A((1, s(-4)), (1, s(4)), (-16, s(-3)), (-16, s(3)), (64, s(-2)), (64, s(2)),
+                        (16, s(-1)), (16, s(1)), (-130, s(0))) * (h2 / 144.0)
+        else:
+            raise ValueError("MUSIC's 2LPT source takes order 2, 4 or 6")
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        p = lambda x, y: tuple(x * e[a] + y * e[b])
+        cross = lambda x, y: A((1, p(-x, -y)), (-1, p(-x, y)), (-1, p(x, -y)), (1, p(x, y)))
+        if order == 2:
+            D[a][b] = cross(1, 1) * (0.25 * h2)
+        else:
+            # MUSIC's mixed stencil: 64 (+-1, +-1) - 8 [(+-2, +-1) and (+-1, +-2)] + (+-2, +-2)
+            m21 = A((1, p(-2, -1)), (-1, p(2, -1)), (-1, p(-2, 1)), (1, p(2, 1)))
+            m12 = A((1, p(-1, -2)), (-1, p(-1, 2)), (-1, p(1, -2)), (1, p(1, 2)))
+            D[a][b] = (64 * cross(1, 1) - 8 * (m21 + m12) + cross(2, 2)) * (h2 / 144.0)
+        D[b][a] = D[a][b]
+    src = (D[0][0] * D[1][1] - D[0][1] ** 2 + D[0][0] * D[2][2] - D[0][2] ** 2
+           + D[1][1] * D[2][2] - D[1][2] ** 2)
+    return src - src.mean()
+
+
+def music_field(noise, box, transfer, pnorm, nspec, kind, comp=0, vfact=1.0, lpt2=False,
+                grad_order=6):
+    """A field as MUSIC computes it on a unigrid box, before Enzo's unit factors: "density",
+    "displacement" (the gradient of the potential) or "velocity" (that times vfact). With lpt2,
+    the 2LPT branch (main.cc:944-1240): the potential u1 + c u2, u2 solving the 2LPT source of
+    u1, c = 6/7 for velocities (vfac2lpt = 1, the CAMB plugin's transfer not being in velocity
+    units) and 3/7 for the dark matter displacements."""
+    d = music_density_modes(noise, box, transfer, pnorm, nspec)
+    f = _real(d, noise.shape)
+    if kind == "density":
+        return f
+    u = music_solve(f)
+    if lpt2:
+        u = u + (6.0 / 7.0 if kind == "velocity" else 3.0 / 7.0) * music_solve(
+            music_2lpt_source(u, grad_order))
+    g = music_gradient(u, comp)
     return g * (vfact if kind == "velocity" else 1.0)
 
 
@@ -267,16 +357,22 @@ def compare_fields(got, exp, rtol=TOL_B, skip_nyquist=False):
     return worst <= rtol, worst
 
 
-def check_b(noise, table, log, fields, linear=True, offsets=None, rtol=TOL_B):
-    """Each of MUSIC's Enzo fields against its replication. `fields`: {name: array as read
-    from the Enzo file (z, y, x)}, names as MUSIC writes them (GridDensity, GridVelocities_x,
-    ParticleDisplacements_y, ...). With linear False (the 2LPT run) only GridDensity is gated.
-    `offsets`: a uniform offset to remove first (the gas's v_bc boost on GridVelocities_x)."""
+def check_b(noise, table, log, fields, linear=True, offsets=None, rtol=TOL_B, declared=None):
+    """Each of MUSIC's Enzo fields against its replication, every mode but k = 0, and its mean
+    against the expected one. `fields`: {name: array as read from the Enzo file (z, y, x)},
+    names as MUSIC writes them (GridDensity, GridVelocities_x, ParticleDisplacements_y, ...).
+    linear: the use_2LPT = no run; otherwise the 2LPT branch is replicated, every field gated.
+    `offsets`: a uniform offset to remove first (none before the streaming boost). `declared`:
+    the cosmology the configuration declared (Omega_m, Omega_b), for the gas density's mean,
+    which must be Omega_b / Omega_m whatever the log echoes; the velocity and displacement means
+    must be zero (no counter mode: setup/zero_zoom_velocity is off)."""
     box = float(log["setup/boxlength"])
     z0 = float(log["setup/zstart"])
     pnorm, vfact = float(log["cosmology/pnorm"]), float(log["cosmology/vfact"])
     nspec = float(log["cosmology/nspec"])
     om, ob = float(log["cosmology/Omega_m"]), float(log["cosmology/Omega_b"])
+    grad_order = int(log.get("poisson/grad_order", "4"))
+    dom, dob = (float(declared["Omega_m"]), float(declared["Omega_b"])) if declared else (om, ob)
     vunit = 1.0 / (1.225e2 * math.sqrt(om / (1.0 / (1.0 + z0))))
     offsets = offsets or {}
     out = {}
@@ -284,25 +380,118 @@ def check_b(noise, table, log, fields, linear=True, offsets=None, rtol=TOL_B):
         base, _, axis = name.partition("_")
         if base not in FIELD_TYPE:
             raise ValueError(f"unknown field {name}")
-        if not linear and base != "GridDensity":
-            continue
         tr = MusicTransfer(table, FIELD_TYPE[base])
         got = enzo_to_music(arr) - offsets.get(name, 0.0)
         if base == "GridDensity":
+            mean_ok = abs(float(got.mean()) / (dob / dom) - 1.0) <= rtol
+            mean = float(got.mean())
             got = got / (ob / om) - 1.0
             exp = music_field(noise, box, tr, pnorm, nspec, "density")
         else:
             comp = "xyz".index(axis)
-            if base == "ParticleDisplacements":
-                exp = music_field(noise, box, tr, pnorm, nspec, "displacement", comp)
-            else:
-                exp = music_field(noise, box, tr, pnorm, nspec, "velocity", comp, vfact) * vunit
-        ok, worst = compare_fields(got, exp, rtol, skip_nyquist=base != "GridDensity")
-        out[name] = {"ok": ok, "worst": worst}
+            kind = "displacement" if base == "ParticleDisplacements" else "velocity"
+            exp = music_field(noise, box, tr, pnorm, nspec, kind, comp, vfact, lpt2=not linear,
+                              grad_order=grad_order)
+            if kind == "velocity":
+                exp = exp * vunit
+            mean = float(got.mean())
+            mean_ok = abs(mean) <= rtol * float(np.sqrt(np.mean(exp ** 2)))
+        ok, worst = compare_fields(got, exp, rtol)
+        out[name] = {"ok": bool(ok and mean_ok), "worst": worst, "mean": mean, "mean_ok": mean_ok}
     ok = bool(out) and all(v["ok"] for v in out.values())
-    return {"verdict": ok, "why": "every field matches MUSIC's own noise, transfer and "
-            "normalization to round-off" if ok else "a field differs from MUSIC's replication",
+    return {"verdict": ok, "why": "every field matches MUSIC's own noise, transfer, normalization "
+            "and branch to round-off, with the expected means" if ok
+            else "a field differs from MUSIC's replication or has the wrong mean",
             "fields": out, "linear": linear}
+
+
+def declared_config(conf_text):
+    """The configuration as written ("[section]" then "key = value"), keyed "section/key"."""
+    out, sec = {}, ""
+    for line in conf_text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line.startswith("[") and line.endswith("]"):
+            sec = line[1:-1].strip()
+        elif "=" in line:
+            k, v = (s.strip() for s in line.split("=", 1))
+            out[f"{sec}/{k}"] = v
+    return out
+
+
+def check_declared(log, conf_text, keys=None):
+    """MUSIC's log against the configuration written for it, key by key (numbers compared as
+    numbers): what MUSIC ran is what was asked."""
+    want = declared_config(conf_text)
+    keys = keys or [k for k in want if k in DECLARED_KEYS]
+    bad = {}
+    for k in keys:
+        a, b = want.get(k), log.get(k)
+        try:
+            same = a is not None and b is not None and float(a) == float(b)
+        except ValueError:
+            same = a == b
+        if not same:
+            bad[k] = {"written": a, "log": b}
+    return {"verdict": not bad and bool(keys), "why": "MUSIC's log shows the configuration written"
+            if not bad else "MUSIC's log differs from the configuration written", "differs": bad,
+            "keys": sorted(keys)}
+
+
+DECLARED_KEYS = {"setup/boxlength", "setup/zstart", "setup/levelmin", "setup/levelmax",
+                 "setup/baryons", "setup/use_2LPT", "setup/use_LLA", "cosmology/Omega_m",
+                 "cosmology/Omega_b", "cosmology/Omega_L", "cosmology/H0", "cosmology/sigma_8",
+                 "cosmology/nspec", "cosmology/transfer", "cosmology/transfer_file",
+                 "poisson/grad_order"}
+
+
+def _gl(fn, a, b, n=200):
+    x, w = np.polynomial.legendre.leggauss(n)
+    t = 0.5 * (b - a) * x + 0.5 * (b + a)
+    return 0.5 * (b - a) * float(np.sum(w * fn(t)))
+
+
+def lcdm_growth(a, om):
+    """D+(a) / D+(1) and f = dln D+ / dln a for flat LCDM with no radiation (MUSIC's default,
+    cosmology_parameters.hh: ZeroRadiation, and Omega_DE = 1 - Omega_m), from the growing-mode
+    integral D ~ E(a) int_0^a da' / (a' E)^3 (a = t^2 in the integral), not from MUSIC's ODE."""
+    E = lambda x: np.sqrt(om * x ** -3 + (1 - om))
+    I = lambda x: _gl(lambda t: 2 * t / (t * t * E(t * t)) ** 3, 0.0, math.sqrt(x))
+    Ia, I1 = I(a), I(1.0)
+    D = float(E(a) * Ia / (E(1.0) * I1))
+    f = float(-1.5 * om * a ** -3 / E(a) ** 2 + 1.0 / (a * a * E(a) ** 3 * Ia))
+    return D, f
+
+
+def expected_normalization(table, declared, n=400000):
+    """pnorm and vfact from the declared cosmology and the table, written here from MUSIC's
+    definitions (cosmology_calculator.hh: pnorm = (sigma_8 / sigma_raw)^2 D+(a_start)^2,
+    sigma_raw^2 = 4 pi int k^2 W(8k)^2 k^n_s T_matter(k)^2 dk over the table; vfact = f a H(a)/h
+    with H in km/s/Mpc), to compare with the values MUSIC's log echoes."""
+    om, h = float(declared["cosmology/Omega_m"]), float(declared["cosmology/H0"]) / 100.0
+    s8, ns = float(declared["cosmology/sigma_8"]), float(declared["cosmology/nspec"])
+    a = 1.0 / (1.0 + float(declared["setup/zstart"]))
+    tr = MusicTransfer(table, "total")
+    lk = np.linspace(math.log(tr.kmin), math.log(tr.kmax), n)
+    k = np.exp(lk)
+    x = 8.0 * k
+    w = np.where(x < 1e-3, 1 - 0.1 * x * x, 3 * (np.sin(x) - x * np.cos(x)) / np.maximum(x, 1e-300) ** 3)
+    g = k ** 3 * w * w * k ** ns * tr(k) ** 2
+    sig2 = 4 * math.pi * float(np.sum(0.5 * (g[1:] + g[:-1]) * np.diff(lk)))
+    D, f = lcdm_growth(a, om)
+    H = 100.0 * h * math.sqrt(om * a ** -3 + (1 - om))
+    return {"pnorm": s8 * s8 / sig2 * D * D, "vfact": f * a * H / h, "D_start": D, "f_start": f}
+
+
+def check_normalization(table, log, conf_text, rtol=1e-5):
+    """MUSIC's pnorm and vfact (its log) against expected_normalization from the configuration
+    written, so a wrong echo cannot make check (b) pass by itself."""
+    exp = expected_normalization(table, declared_config(conf_text))
+    got = {"pnorm": float(log["cosmology/pnorm"]), "vfact": float(log["cosmology/vfact"])}
+    rel = {k: abs(got[k] / exp[k] - 1) for k in got}
+    ok = all(v <= rtol for v in rel.values())
+    return {"verdict": ok, "why": "pnorm and vfact agree with the declared cosmology" if ok else
+            "MUSIC's pnorm or vfact differs from the declared cosmology", "log": got,
+            "expected": exp, "rel": rel}
 
 
 def second_order_share(fields_2lpt, fields_linear, offsets=None):

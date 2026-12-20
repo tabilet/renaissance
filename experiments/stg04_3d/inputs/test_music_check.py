@@ -42,44 +42,96 @@ def write_table(t):
 def music_log():
     return {"setup/boxlength": str(BOX), "setup/zstart": str(Z0), "cosmology/pnorm": "3.7e3",
             "cosmology/vfact": "1.23456789e1", "cosmology/nspec": "0.965",
-            "cosmology/Omega_m": str(OM), "cosmology/Omega_b": str(OB)}
+            "cosmology/Omega_m": str(OM), "cosmology/Omega_b": str(OB), "poisson/grad_order": "6"}
 
 
-def forward(noise, table, log, kind_type, what, comp=0):
-    """An independent forward model: complex FFT of the noise, the kernel, DC removed, and for
-    gradients i n_dir / (2 pi n^2) directly, with the Nyquist modes dropped (not gated)."""
+def _freq(n):
+    i = np.fft.fftfreq(n, 1.0 / n)
+    return np.meshgrid(i, i, i, indexing="ij")
+
+
+def _poisson(f):
+    """An inverse Laplacian with full complex transforms: f_k / (2 pi n)^2, k = 0 removed."""
+    nx, ny, nz = _freq(f.shape[0])
+    k2 = (2 * math.pi) ** 2 * (nx ** 2 + ny ** 2 + nz ** 2)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.fft.ifftn(np.where(k2 > 0, np.fft.fftn(f) / k2, 0)).real
+
+
+def _grad(u, comp):
+    n = u.shape[0]
+    nd = _freq(n)[comp]
+    gk = np.where(np.abs(nd) == n // 2, 0, 2j * math.pi * nd * np.fft.fftn(u))
+    return np.fft.ifftn(gk).real
+
+
+def _source_2lpt(u):
+    """MUSIC's order-4/6 stencil written out on a periodically padded array, by slicing."""
+    n = u.shape[0]
+    P = np.pad(u, 4, mode="wrap")
+
+    def at(dx=0, dy=0, dz=0):
+        return P[4 + dx:4 + dx + n, 4 + dy:4 + dy + n, 4 + dz:4 + dz + n]
+    h = n * n / 144.0
+
+    def axis(d):
+        v = lambda m: at(**{("dx", "dy", "dz")[d]: m})
+        return (v(-4) + v(4) - 16 * (v(-3) + v(3)) + 64 * (v(-2) + v(2)) + 16 * (v(-1) + v(1))
+                - 130 * v(0)) * h
+
+    def mixed(a, b):
+        def q(x, y):
+            kw = {("dx", "dy", "dz")[a]: x, ("dx", "dy", "dz")[b]: y}
+            return at(**kw)
+        c11 = q(-1, -1) - q(-1, 1) - q(1, -1) + q(1, 1)
+        c21 = q(-2, -1) - q(2, -1) - q(-2, 1) + q(2, 1) + q(-1, -2) - q(-1, 2) - q(1, -2) + q(1, 2)
+        c22 = q(-2, -2) - q(-2, 2) - q(2, -2) + q(2, 2)
+        return (64 * c11 - 8 * c21 + c22) * h
+    d00, d11, d22 = axis(0), axis(1), axis(2)
+    d01, d02, d12 = mixed(0, 1), mixed(0, 2), mixed(1, 2)
+    s = d00 * d11 - d01 ** 2 + d00 * d22 - d02 ** 2 + d11 * d22 - d12 ** 2
+    return s - s.mean()
+
+
+def forward(noise, table, log, kind_type, what, comp=0, lpt2=False):
+    """An independent forward model: complex FFT of the noise, the kernel, DC removed; for
+    gradients the potential and its gradient by full complex transforms, the Nyquist index
+    along the gradient dropped; with lpt2 the 2LPT term added to the potential."""
     n = noise.shape[0]
     box, pnorm = float(log["setup/boxlength"]), float(log["cosmology/pnorm"])
     nspec = float(log["cosmology/nspec"])
     tr = mc.MusicTransfer(table, kind_type)
-    i = np.fft.fftfreq(n, 1.0 / n)
-    nx, ny, nz = np.meshgrid(i, i, i, indexing="ij")
+    nx, ny, nz = _freq(n)
     nn = np.sqrt(nx ** 2 + ny ** 2 + nz ** 2)
     k = 2 * math.pi / box * np.where(nn > 0, nn, 1.0)
     K = math.sqrt(pnorm) * k ** (nspec / 2) * tr(k)
     dk = np.fft.fftn(noise) * K * (2 * math.pi) ** 1.5 / box ** 1.5 / n ** 1.5 * n ** 3
     dk[0, 0, 0] = 0
+    f = np.fft.ifftn(dk).real
     if what == "density":
-        return np.fft.ifftn(dk).real
-    nyq = (np.abs(nx) == n // 2) | (np.abs(ny) == n // 2) | (np.abs(nz) == n // 2)
-    nd = (nx, ny, nz)[comp]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        g = np.where((nn > 0) & ~nyq, 1j * nd * dk / (2 * math.pi * nn ** 2), 0)
-    f = np.fft.ifftn(g).real
+        return f
+    u = _poisson(f)
+    if lpt2:
+        u = u + (6 / 7 if what == "velocity" else 3 / 7) * _poisson(_source_2lpt(u))
+    g = _grad(u, comp)
     if what == "velocity":
-        f = f * float(log["cosmology/vfact"])
-    return f
+        g = g * float(log["cosmology/vfact"])
+    return g
 
 
-def enzo_fields(noise, table, log, boost=0.0):
+def enzo_fields(noise, table, log, boost=0.0, lpt2=False):
     """MUSIC's Enzo files as the forward model gives them, in Enzo's (z, y, x) layout."""
     a = 1 / (1 + float(log["setup/zstart"]))
-    vunit = 1 / (122.5 * math.sqrt(OM / a))
-    out = {"GridDensity": (1 + forward(noise, table, log, "baryon", "density")) * OB / OM}
+    om, ob = float(log["cosmology/Omega_m"]), float(log["cosmology/Omega_b"])
+    vunit = 1 / (122.5 * math.sqrt(om / a))
+    out = {"GridDensity": (1 + forward(noise, table, log, "baryon", "density")) * ob / om}
     for c, ax in enumerate("xyz"):
-        out[f"GridVelocities_{ax}"] = forward(noise, table, log, "v_baryon", "velocity", c) * vunit
-        out[f"ParticleVelocities_{ax}"] = forward(noise, table, log, "v_cdm", "velocity", c) * vunit
-        out[f"ParticleDisplacements_{ax}"] = forward(noise, table, log, "cdm", "displacement", c)
+        out[f"GridVelocities_{ax}"] = forward(noise, table, log, "v_baryon", "velocity", c,
+                                              lpt2) * vunit
+        out[f"ParticleVelocities_{ax}"] = forward(noise, table, log, "v_cdm", "velocity", c,
+                                                  lpt2) * vunit
+        out[f"ParticleDisplacements_{ax}"] = forward(noise, table, log, "cdm", "displacement", c,
+                                                     lpt2)
     out["GridVelocities_x"] = out["GridVelocities_x"] + boost
     return {k: v.transpose(2, 1, 0).copy() for k, v in out.items()}
 
@@ -228,23 +280,59 @@ class CheckB(unittest.TestCase):
         self.assertTrue(r["fields"]["GridDensity"]["ok"])
         self.assertFalse(r["fields"]["GridVelocities_y"]["ok"])
 
-    def test_the_boost_offset_is_removed_only_when_given(self):
+    def test_means_are_gated(self):
         a = 1 / (1 + Z0)
         boost = 30.0 / (122.5 * math.sqrt(OM / a))   # a uniform v_bc in Enzo's units
         boosted = enzo_fields(self.noise, self.t, self.log, boost=boost)
-        # a uniform offset is the k = 0 mode, which the comparison leaves out, so it passes
-        # either way; the offset matters for what the run's own check reads, not here
-        r = mc.check_b(self.noise, self.t, self.log, boosted,
-                       offsets={"GridVelocities_x": boost})
-        self.assertTrue(r["verdict"])
+        r = mc.check_b(self.noise, self.t, self.log, boosted)
+        self.assertFalse(r["fields"]["GridVelocities_x"]["mean_ok"])
+        self.assertTrue(mc.check_b(self.noise, self.t, self.log, boosted,
+                                   offsets={"GridVelocities_x": boost})["verdict"])
+        # a gas density whose mean is off, read with matching factors, fails on its mean
+        f = dict(self.fields, GridDensity=self.fields["GridDensity"] * 1.001)
+        r = mc.check_b(self.noise, self.t, self.log, f)
+        self.assertFalse(r["fields"]["GridDensity"]["mean_ok"])
+        # and the mean is held to the declared cosmology, not to the log's echo
+        r = mc.check_b(self.noise, self.t, self.log, self.fields,
+                       declared={"Omega_m": OM, "Omega_b": OB * 1.001})
+        self.assertFalse(r["fields"]["GridDensity"]["ok"])
+        self.assertTrue(mc.check_b(self.noise, self.t, self.log, self.fields,
+                                   declared={"Omega_m": OM, "Omega_b": OB})["verdict"])
 
-    def test_2lpt_run_gates_only_the_gas_density(self):
-        f = dict(self.fields)
-        f["ParticleDisplacements_x"] = f["ParticleDisplacements_x"] * 1.01
-        r = mc.check_b(self.noise, self.t, self.log, f, linear=False)
-        self.assertTrue(r["verdict"])
-        self.assertEqual(list(r["fields"]), ["GridDensity"])
-        self.assertFalse(mc.check_b(self.noise, self.t, self.log, f)["verdict"])
+    def test_the_2lpt_branch_is_gated_field_by_field(self):
+        f2 = enzo_fields(self.noise, self.t, self.log, lpt2=True)
+        r = mc.check_b(self.noise, self.t, self.log, f2, linear=False)
+        self.assertTrue(r["verdict"], r)
+        self.assertEqual(len(r["fields"]), 10)
+        # the 2LPT fields are not the linear ones, and each branch fails on the other's fields
+        share = mc.second_order_share(f2, self.fields)
+        self.assertTrue(all(v > 1e-6 for v in share.values()), share)
+        self.assertFalse(mc.check_b(self.noise, self.t, self.log, f2, linear=True)["verdict"])
+        r = mc.check_b(self.noise, self.t, self.log, self.fields, linear=False)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(r["fields"]["GridDensity"]["ok"])      # written before the 2LPT term
+        # a 2LPT term with the wrong coefficient fails
+        bad = dict(f2)
+        lin = self.fields["ParticleVelocities_y"]
+        bad["ParticleVelocities_y"] = lin + (f2["ParticleVelocities_y"] - lin) * 0.5
+        self.assertFalse(mc.check_b(self.noise, self.t, self.log, bad,
+                                    linear=False)["fields"]["ParticleVelocities_y"]["ok"])
+
+    def test_the_2lpt_source_by_hand(self):
+        # u = cos(2 pi x) cos(2 pi y): with exact derivatives the source is
+        # (2pi)^4 [cos^2 x cos^2 y - sin^2 x sin^2 y], mean removed; the stencil is 8th order
+        n = 32
+        x = (np.arange(n) + 0.5) / n
+        X, Y, Z = np.meshgrid(x, x, x, indexing="ij")
+        u = np.cos(2 * math.pi * X) * np.cos(2 * math.pi * Y)
+        exact = (2 * math.pi) ** 4 * (np.cos(2 * math.pi * X) ** 2 * np.cos(2 * math.pi * Y) ** 2
+                                      - np.sin(2 * math.pi * X) ** 2 * np.sin(2 * math.pi * Y) ** 2)
+        exact -= exact.mean()
+        s = mc.music_2lpt_source(u, 6)
+        np.testing.assert_allclose(s, _source_2lpt(u), rtol=0, atol=1e-9 * np.abs(s).max())
+        self.assertLess(float(np.abs(s - exact).max() / np.abs(exact).max()), 1e-3)
+        with self.assertRaises(ValueError):
+            mc.music_2lpt_source(u, 3)
 
     def test_unknown_field_is_an_error(self):
         with self.assertRaises(ValueError):
@@ -257,6 +345,50 @@ class CheckB(unittest.TestCase):
         for v in s.values():
             self.assertGreater(v, 0.04)
             self.assertLess(v, 0.06)
+
+
+class Declared(unittest.TestCase):
+    CONF = "[setup]\nboxlength = 0.5\nzstart = 200\nuse_2LPT = yes\n[cosmology]\nOmega_m = 0.315000\n" \
+           "Omega_b = 0.049300\nH0 = 67.4000\nsigma_8 = 0.810000\nnspec = 0.965\n" \
+           "transfer = camb_file\n[poisson]\ngrad_order = 6\n"
+
+    def test_log_against_the_configuration(self):
+        log = {"setup/boxlength": "0.5", "setup/zstart": "200", "setup/use_2LPT": "yes",
+               "cosmology/Omega_m": "0.315", "cosmology/Omega_b": "0.0493", "cosmology/H0": "67.4",
+               "cosmology/sigma_8": "0.81", "cosmology/nspec": "0.965",
+               "cosmology/transfer": "camb_file", "poisson/grad_order": "6"}
+        self.assertTrue(mc.check_declared(log, self.CONF)["verdict"])
+        r = mc.check_declared(dict(log, **{"setup/use_2LPT": "no"}), self.CONF)
+        self.assertFalse(r["verdict"])
+        self.assertEqual(list(r["differs"]), ["setup/use_2LPT"])
+        log.pop("cosmology/sigma_8")
+        self.assertFalse(mc.check_declared(log, self.CONF)["verdict"])
+
+    def test_growth_by_hand(self):
+        D, f = mc.lcdm_growth(0.25, 1.0)              # Einstein-de Sitter: D = a, f = 1
+        self.assertAlmostEqual(D, 0.25, places=12)
+        self.assertAlmostEqual(f, 1.0, places=10)
+        D, f = mc.lcdm_growth(1.0, 0.3)
+        self.assertAlmostEqual(D, 1.0, places=12)
+        self.assertAlmostEqual(f, 0.3 ** 0.55, delta=0.01)     # Linder's f ~ Omega_m^0.55
+        D, _ = mc.lcdm_growth(1 / 201, 0.3)
+        self.assertAlmostEqual(D * 0.779 * 201, 1.0, delta=0.01)   # Carroll et al.'s g(0)
+
+    def test_normalization_against_the_log(self):
+        t = synthetic_table()
+        exp = mc.expected_normalization(t, mc.declared_config(self.CONF))
+        # sigma_8 enters squared, the growth factor squared
+        exp2 = mc.expected_normalization(t, mc.declared_config(self.CONF.replace("0.810000", "1.620000")))
+        self.assertAlmostEqual(exp2["pnorm"] / exp["pnorm"], 4.0, places=10)
+        log = {"cosmology/pnorm": repr(exp["pnorm"]), "cosmology/vfact": repr(exp["vfact"])}
+        self.assertTrue(mc.check_normalization(t, log, self.CONF)["verdict"])
+        for key, factor in (("cosmology/pnorm", 1.001), ("cosmology/vfact", 0.999)):
+            bad = dict(log, **{key: repr(float(log[key]) * factor)})
+            self.assertFalse(mc.check_normalization(t, bad, self.CONF)["verdict"])
+        # vfact = f a H(a) / h at a = 1/201
+        a = 1 / 201
+        D, f = mc.lcdm_growth(a, 0.315)
+        self.assertAlmostEqual(exp["vfact"], f * a * 100 * math.sqrt(0.315 / a ** 3 + 0.685), places=8)
 
 
 class Log(unittest.TestCase):

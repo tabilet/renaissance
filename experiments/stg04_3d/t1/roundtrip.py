@@ -5,8 +5,8 @@ per grid: Grid = n, GridDimension, GridStartIndex, GridEndIndex, GridLeftEdge, G
 BaryonFileName, NumberOfParticles; New_Grid_WriteGrid.C:165-240 and the Pointer lines of the
 hierarchy writer at 7409c9a) and each grid's group /Grid%08d in its HDF5 file
 (New_Grid_WriteGrid.C:114, 148-150, 252), with h5py. Per grid: the level (from the cell width,
-RefineBy 2), edges, every baryon field's sum over the active cells, the particle count, the sum
-of particle IDs and of positions; and the leaf-cell mass of the whole dump, each cell weighed by
+RefineBy 2), edges, every baryon field's sum over the active cells, and its particles' IDs and
+positions, sorted by ID; and the leaf-cell mass of the whole dump, each cell weighed by
 its volume and left out where a grid one level finer holds its centre. The same numbers through
 yt (`collect.grids`, yt's per-grid particle fields, `collect.leaf_cells`) must match to
 round-off. On the pancake (a periodic uniform grid) the last dump's leaf mass must also equal the
@@ -67,6 +67,14 @@ def _active(a, g):
     return np.asarray(a, float).transpose(2, 1, 0)
 
 
+def _particles(ids, pos):
+    """A grid's particles as (IDs, positions) sorted by ID, for an exact comparison."""
+    ids = np.asarray(ids, np.int64)
+    pos = np.stack([np.asarray(p, float) for p in pos], axis=1)
+    order = np.argsort(ids, kind="stable")
+    return ids[order], pos[order]
+
+
 def raw_totals(param_path, h5py, fields):
     """Enzo's own per-grid numbers and the leaf mass, read without yt."""
     base = os.path.dirname(param_path)
@@ -91,10 +99,9 @@ def raw_totals(param_path, h5py, fields):
                         arrays[(g["id"], name)] = a
                         rec["fields"][name] = float(a.sum())
                 if rec["n_particles"]:
-                    ids = np.asarray(grp["particle_index"][...], np.int64)
-                    rec["id_sum"] = int(ids.sum())
-                    rec["pos_sum"] = [float(np.asarray(grp[f"particle_position_{a}"][...]).sum())
-                                      for a in "xyz"]
+                    rec["particles"] = _particles(
+                        grp["particle_index"][...],
+                        [grp[f"particle_position_{a}"][...] for a in "xyz"])
         out[g["id"]] = rec
     out_leaf = 0.0
     for gid, rec in out.items():
@@ -122,9 +129,9 @@ def yt_totals(ds, fields):
                "fields": {k: float(np.asarray(v).sum()) for k, v in g["fields"].items()},
                "n_particles": int(yg.NumberOfParticles)}
         if rec["n_particles"]:
-            rec["id_sum"] = int(np.asarray(yg[("all", "particle_index")].d, np.int64).sum())
-            rec["pos_sum"] = [float(np.asarray(yg[("all", f"particle_position_{a}")]
-                                               .in_units("code_length").d).sum()) for a in "xyz"]
+            rec["particles"] = _particles(
+                yg[("all", "particle_index")].d,
+                [yg[("all", f"particle_position_{a}")].in_units("code_length").d for a in "xyz"])
         out[g["id"]] = rec
     lv = collect.leaf_cells(gl)
     return {"grids": out, "leaf_mass": float(lv["mass"].sum()) if "mass" in lv else 0.0}
@@ -140,8 +147,9 @@ def _by_box(grids):
             for r in grids.values()}
 
 
-def compare(raw, through_yt, expected_mass=None, rtol=RTOL):
-    """Every grid's numbers equal to round-off, the same grids, and the leaf mass; with
+def compare(raw, through_yt, expected_mass=None, rtol=RTOL, required=()):
+    """Every grid's numbers equal to round-off, the same grids, each grid's particles the same
+    IDs at the same positions, every required field on both paths, and the leaf mass; with
     expected_mass, the leaf mass against it too."""
     a, b = _by_box(raw["grids"]), _by_box(through_yt["grids"])
     if len(a) != len(raw["grids"]) or len(b) != len(through_yt["grids"]):
@@ -157,14 +165,19 @@ def compare(raw, through_yt, expected_mass=None, rtol=RTOL):
         if set(x["fields"]) != set(y["fields"]):
             return {"verdict": False, "why": f"grid {gid} has other fields through yt",
                     "raw": sorted(x["fields"]), "yt": sorted(y["fields"])}
+        missing = [k for k in required if k not in x["fields"]]
+        if missing:
+            return {"verdict": False, "why": f"grid {gid} lacks required fields", "missing": missing}
         for k in x["fields"]:
             if not _close(x["fields"][k], y["fields"][k], rtol):
                 return {"verdict": False, "why": f"grid {gid}'s {k} differs", "raw": x["fields"][k],
                         "yt": y["fields"][k]}
             worst = max(worst, abs(x["fields"][k] - y["fields"][k]) / max(1.0, abs(x["fields"][k])))
-        if x["n_particles"] and (x["id_sum"] != y["id_sum"] or not all(
-                _close(p, q, rtol) for p, q in zip(x["pos_sum"], y["pos_sum"]))):
-            return {"verdict": False, "why": f"grid {gid}'s particles differ"}
+        if x["n_particles"]:
+            (ia, pa), (ib, pb) = x["particles"], y["particles"]
+            if not (np.array_equal(ia, ib) and pa.shape == pb.shape
+                    and np.all(np.abs(pa - pb) <= rtol * np.maximum(1.0, np.abs(pa)))):
+                return {"verdict": False, "why": f"grid {gid}'s particles differ in ID or position"}
     if not _close(raw["leaf_mass"], through_yt["leaf_mass"], rtol):
         return {"verdict": False, "why": "the leaf mass differs", "raw": raw["leaf_mass"],
                 "yt": through_yt["leaf_mass"]}
@@ -176,9 +189,9 @@ def compare(raw, through_yt, expected_mass=None, rtol=RTOL):
     return rec
 
 
-def round_trip(param_path, h5py, ds=None, fields=None, expected_mass=None):
+def round_trip(param_path, h5py, ds=None, fields=None, expected_mass=None, required=()):
     from experiments.stg04_3d.t1 import collect
     fields = fields or collect.FIELDS
     ds = ds if ds is not None else collect.load(param_path)
     return compare(raw_totals(param_path, h5py, fields), yt_totals(ds, fields),
-                   expected_mass=expected_mass)
+                   expected_mass=expected_mass, required=required)

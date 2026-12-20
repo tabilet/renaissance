@@ -141,6 +141,17 @@ class RoundTrip(unittest.TestCase):
             ds.index.grids[0]._p["particle_index"] = ds.index.grids[0]._p["particle_index"] + 1
             self.assertIn("particles", rt.round_trip(p, FakeH5, ds=ds, fields=FIELDS)["why"])
         with tempfile.TemporaryDirectory() as d:
+            # the same ID and position sums with IDs swapped between two particles
+            p, ds = build(d)
+            ids = ds.index.grids[1]._p["particle_index"].copy()
+            ids[[0, 1]] = ids[[1, 0]]
+            ds.index.grids[1]._p["particle_index"] = ids
+            self.assertIn("particles", rt.round_trip(p, FakeH5, ds=ds, fields=FIELDS)["why"])
+        with tempfile.TemporaryDirectory() as d:
+            p, ds = build(d)
+            r = rt.round_trip(p, FakeH5, ds=ds, fields=FIELDS, required=FIELDS + ("GasEnergy",))
+            self.assertIn("required", r["why"])
+        with tempfile.TemporaryDirectory() as d:
             p, ds = build(d)
             ds.index.grids.pop()
             self.assertFalse(rt.round_trip(p, FakeH5, ds=ds, fields=FIELDS)["verdict"])
