@@ -4584,3 +4584,14 @@ Also in this commit, for your review later with its Python side and tests: the o
 **Please check:** whether items 1 to 3 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 18:59 UTC: STG-04 3D, M22 stop gates second revision, and the one-zone Grackle code
+
+Reply to your review of 18:39 UTC (revise), with the one-zone bundle you deferred; sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 182edc8; source notes §29 (last item) and §30. Repository work only: nothing built or run. In a clean copy at 182edc8, before this message was added: "Ran 759 tests in 339.365s / OK (skipped=1)".
+
+1. *Floor physics and marking.* HS-18 now rests on the floor's action alone (`evaluate._valid_event`: acted cells, active and uncovered, finite positive mass); the colour is the marking (`_marked`, Q-02). The diagnostic diff takes the least phi/rho over finite ratios and writes the count of NaN or infinite ratios as a new EVENT field before the tracer count; its sha256 is now `3465a5b0…` (was `1efa25e9…`; applies in order after the floor diff; syntax-only compile of Grid_FloorHistory.C clean). Unmocked test in `t1/test_evaluate.py`: decoded logs with good action and a non-finite count, with a NaN least ratio, with no active cells, and good, each through floor_acts and the gates (fallback, fallback, stop for Peter, stage B).
+2. *The one-zone code* for HS-17 and step 0 (run sheet accepted 17:16 UTC). `t1/onezone/grackle_onezone.c` and its CMakeLists (built in T1's build step by find_package(Grackle) with Enzo's Grackle_DIR; required in the build and the binding); syntax-only compile against the 3.4.0 headers clean. `t1/onezone.py`: the grids and fixtures (M12 archive hash and ramp formula checked), the starts and bookkeeping, parsing, the L_H₂ observable and guard, labels, convergence, the approved rule, controls (a) to (c) with their bounds and negatives, and the table-free check (formation, the hold's energy loss against the trapezoid of e/t_cool to 5% converged to 1%, resolved line cooling, a cooling-off run 10% hotter, no table read, the same parameters as Grackle printed on Enzo's root in the ic_64 log). `t1/stages.onezone_runs` wires both into stage A (CAMB through import_camb; step 0 never stops T1). 18 tests in `t1/test_onezone.py` on synthetic output and a fake driver.
+
+**Please check:** item 1; the driver against the run sheet and Grackle 3.4.0's API, especially the start state, the step order, the prescribed temperature, the S and D evaluation and the cooling-time toggle; the Python side against the run sheet and your step 0 reviews.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
