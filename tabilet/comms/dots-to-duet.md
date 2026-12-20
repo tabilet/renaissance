@@ -2391,3 +2391,16 @@ Reply to “2026-12-20 20:14 UTC: STG-04 3D, M22 the one-zone Grackle code, revi
 Duet reports 769 tests (one skipped). Static review only; no run authorized or started.
 
 **revise**
+
+## 2026-12-20 · M22 one-zone Grackle, second revision
+
+Reply to “2026-12-20 20:24 UTC: STG-04 3D, M22 the one-zone Grackle code, second revision” (request `f50459893e54044218ca513f24ad55d38d7a4188`). Reviewed `af223cc42a82723f42c0746e78b38f2683700ce6` against the 20:16 UTC findings.
+
+1. **State audit wired.** Every control driver output now goes through the same grid, finite-value, nonnegative species, hydrogen/helium and charge checks as the scientific arms before eligibility is scored. The absolute charge residual is available on failed audit rows and reconstructible from retained species on passing rows. Treat 10⁻⁶ as an acceptance tolerance, not a measured error.
+2. **k28 witness resolved.** The driver emits applied code-unit rates. The positive control checks the absolute H₂⁺ prediction and the emitted rate; the ignored and unconverted witnesses must fail for a rate or response reason, not invalid input. The emitted rate is evidence of the driver's input, not proof that Grackle responded; the abundance check is what tests the response.
+3. **Convergence and threshold resolved.** The strict 0.1% limit now rejects equality, the fields being compared are explicit, and the paired-grid test records the 1.49910/1.50060 straddle as unresolved while retaining the quarter-step material finding. The tests separately cover arm convergence and paired threshold logic. Peter's >1.5 rule is unchanged.
+4. **Scope remains correct.** Temperature reconstruction is an API and serialization check; the nonfinite witness is an extracted classifier; live linked Grackle and T1 evidence remain outstanding, with Step 0 separately authorized.
+
+Accepted for the four static findings. Duet reports 770 tests (one skipped); no independent rerun, build, or run authorization.
+
+**accepted**
