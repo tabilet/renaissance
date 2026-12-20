@@ -3,16 +3,23 @@
    install, with that install's own compiler; written here, not compiled here.
 
    Usage: grackle_onezone PARAMS TABLE OUT
+          grackle_onezone PARAMS --temperature OUT RESULT
+   The second form rebuilds each recorded row of OUT from its columns alone (fractions, n_H and
+   the specific energy) and writes Grackle's calculate_temperature of it, "row T", to RESULT:
+   check c2 of the run sheet (the recorded T against the recorded composition, to 1e-10).
 
    PARAMS, one "key value" per line ('#' starts a comment):
      grackle.<name> <value>   any Grackle int or double parameter, by its own name
      units.density|length|time <value>   proper units (comoving_coordinates = 0, a_units = 1)
      init.nH init.T init.z init.x_HII init.x_HM init.x_H2 init.x_H2II   the start state
+     init.x_HeII init.x_HeIII   optional (0): helium ions per H nucleus, for an inherited start
      driver.gamma_work <value>   the constant gamma of the work term (5/3)
      driver.rate_conversion 1|0  multiply the table's k27 and k28 (s^-1) by time_units
      driver.rate_check 1|0       also write the algebraic H2+ source S and sink D
    TABLE, one step per line: t_end_s nH z T_K(-1 = responds) k27_s k28_s
-   OUT: a header line, then one line per state (the start, then after each step).
+   OUT: a header line, then one line per state (the start, then after each step); T_pre is
+   Grackle's temperature just before solve_chemistry (after the work term and any prescribed
+   temperature), T the temperature after it.
    OUT.params: every Grackle parameter as the driver set it, "type name value".
 
    One step (right-point): scale every species, the total density and the specific energy by
@@ -35,7 +42,7 @@ static void die(const char *msg, const char *what) {
 }
 
 typedef struct {
-  double nH, T, z, x_HII, x_HM, x_H2, x_H2II;
+  double nH, T, z, x_HII, x_HM, x_H2, x_H2II, x_HeII, x_HeIII;
   double gamma_work;
   int rate_conversion, rate_check;
   double density_units, length_units, time_units;
@@ -80,6 +87,8 @@ static void read_params(const char *path, chemistry_data *c, driver_input *d) {
     else if (!strcmp(key, "init.x_HM")) { d->x_HM = num(key, value); d->have[7] = 1; }
     else if (!strcmp(key, "init.x_H2")) { d->x_H2 = num(key, value); d->have[8] = 1; }
     else if (!strcmp(key, "init.x_H2II")) { d->x_H2II = num(key, value); d->have[9] = 1; }
+    else if (!strcmp(key, "init.x_HeII")) d->x_HeII = num(key, value);
+    else if (!strcmp(key, "init.x_HeIII")) d->x_HeIII = num(key, value);
     else if (!strcmp(key, "driver.gamma_work")) d->gamma_work = num(key, value);
     else if (!strcmp(key, "driver.rate_conversion")) d->rate_conversion = (int) num(key, value);
     else if (!strcmp(key, "driver.rate_check")) d->rate_check = (int) num(key, value);
@@ -168,7 +177,7 @@ static void cooling_times(chemistry_data *c, chemistry_data_storage *r, code_uni
 }
 
 static void write_row(FILE *f, int row, double t, double z, double nH, double Ttarget,
-                      chemistry_data *c, chemistry_data_storage *r, code_units *u,
+                      double Tpre, chemistry_data *c, chemistry_data_storage *r, code_units *u,
                       grackle_field_data *g, int rate_check) {
   double T = temperature(c, r, u, g), on, off, S = NAN, D = NAN;
   cooling_times(c, r, u, g, &on, &off);
@@ -178,7 +187,7 @@ static void write_row(FILE *f, int row, double t, double z, double nH, double Tt
     D = rate(r->k10, c, T) * HI + rate(r->k18, c, T) * de + rate(r->k19, c, T) * HM
         + r->k28 + r->k30;
   }
-  fprintf(f, "%d %.17g %.17g %.17g %.17g %.17g", row, t, z, nH, Ttarget, T);
+  fprintf(f, "%d %.17g %.17g %.17g %.17g %.17g %.17g", row, t, z, nH, Ttarget, Tpre, T);
   double n = nH;   /* fractions per hydrogen nucleus */
   fprintf(f, " %.17g %.17g %.17g %.17g %.17g %.17g", HI / n, HII / n, HM / n, H2I / (2 * n),
           H2II / (2 * n), de / n);
@@ -186,8 +195,47 @@ static void write_row(FILE *f, int row, double t, double z, double nH, double Tt
           HeII / (4 * n), HeIII / (4 * n), (double) eint, on, off, S, D);
 }
 
+#define NCOL 21
+static const char *HEADER = "row t_s z nH T_target T_pre T x_HI x_HII x_HM x_H2 x_H2II x_e "
+                            "x_HeI x_HeII x_HeIII e_code tcool_on_code tcool_off_code S D";
+
+/* check c2: each recorded row rebuilt from its own columns, and Grackle's temperature of it */
+static int recompute_temperatures(chemistry_data *c, chemistry_data_storage *r, code_units *u,
+                                  const char *in, const char *res) {
+  FILE *f = fopen(in, "r"), *o = fopen(res, "w");
+  if (!f) die("cannot open", in);
+  if (!o) die("cannot write", res);
+  static char line[8192];
+  if (!fgets(line, sizeof line, f)) die("an empty output", in);
+  line[strcspn(line, "\n")] = '\0';
+  if (strcmp(line, HEADER)) die("not this driver's output", in);
+  int dim = 1, start = 0, end = 0;
+  grackle_field_data g;
+  bind_fields(&g, &dim, &start, &end);
+  double X = c->HydrogenFractionByMass;
+  while (fgets(line, sizeof line, f)) {
+    double v[NCOL];
+    char *p = line, *q;
+    int k;
+    for (k = 0; k < NCOL; k++) { v[k] = strtod(p, &q); if (q == p) break; p = q; }
+    if (k != NCOL) die("a malformed output row", line);
+    double n = v[3];
+    HI = v[7] * n; HII = v[8] * n; HM = v[9] * n; H2I = 2 * n * v[10]; H2II = 2 * n * v[11];
+    de = v[12] * n; HeI = 4 * n * v[13]; HeII = 4 * n * v[14]; HeIII = 4 * n * v[15];
+    rho = n / X; eint = v[16];
+    DI = c->DeuteriumToHydrogenRatio * HI; DII = c->DeuteriumToHydrogenRatio * HII; HDI = 0;
+    vx = vy = vz = 0; metal = 0; dust = 0;
+    u->a_value = 1.0 / (1.0 + v[2]);
+    fprintf(o, "%d %.17g\n", (int) v[0], temperature(c, r, u, &g));
+  }
+  fclose(f);
+  if (fclose(o)) die("cannot write", res);
+  return 0;
+}
+
 int main(int argc, char **argv) {
-  if (argc != 4) die("usage: grackle_onezone PARAMS TABLE OUT", NULL);
+  int tmode = argc == 5 && !strcmp(argv[2], "--temperature");
+  if (argc != 4 && !tmode) die("usage: grackle_onezone PARAMS TABLE OUT | PARAMS --temperature OUT RESULT", NULL);
   chemistry_data c;
   chemistry_data_storage r;
   driver_input d;
@@ -201,6 +249,11 @@ int main(int argc, char **argv) {
   u.a_units = 1.0; u.a_value = 1.0 / (1.0 + d.z);
   grackle_verbose = 1;     /* Grackle prints its own parameter listing at initialization */
   if (local_initialize_chemistry_data(&c, &r, &u) != GR_SUCCESS) die("initialization", NULL);
+  if (tmode) {
+    int rc = recompute_temperatures(&c, &r, &u, argv[3], argv[4]);
+    local_free_chemistry_data(&c, &r);
+    return rc;
+  }
   char pp[MAXLINE];
   snprintf(pp, sizeof pp, "%s.params", argv[3]);
   write_params(pp, &c);
@@ -212,10 +265,11 @@ int main(int argc, char **argv) {
   rho = nH / X;
   HII = nH * d.x_HII; HM = nH * d.x_HM; H2I = 2 * nH * d.x_H2; H2II = 2 * nH * d.x_H2II;
   HI = X * rho - HII - HM - H2I - H2II;
-  HeI = (1 - X) * rho; HeII = HeIII = 0;
+  HeII = 4 * nH * d.x_HeII; HeIII = 4 * nH * d.x_HeIII;
+  HeI = (1 - X) * rho - HeII - HeIII;
   DI = c.DeuteriumToHydrogenRatio * HI; DII = c.DeuteriumToHydrogenRatio * HII; HDI = 0;
   de = HII - HM + H2II / 2.0 + HeII / 4.0 + HeIII / 2.0;
-  if (!(HI >= 0) || !(de >= 0)) die("the start state has negative HI or free electrons", NULL);
+  if (!(HI >= 0) || !(de >= 0) || !(HeI >= 0) || !(HeII >= 0) || !(HeIII >= 0)) die("the start state has negative HI or free electrons", NULL);
   double charge = HII + H2II / 2.0 + HeII / 4.0 + 2 * HeIII / 4.0 - HM - de;
   if (fabs(charge) > 1e-12 * nH) die("the start state is not neutral", NULL);
   vx = vy = vz = 0; metal = 0; dust = 0;
@@ -225,10 +279,9 @@ int main(int argc, char **argv) {
   FILE *tab = fopen(argv[2], "r"), *out = fopen(argv[3], "w");
   if (!tab) die("cannot open", argv[2]);
   if (!out) die("cannot write", argv[3]);
-  fprintf(out, "row t_s z nH T_target T x_HI x_HII x_HM x_H2 x_H2II x_e x_HeI x_HeII x_HeIII "
-               "e_code tcool_on_code tcool_off_code S D\n");
+  fprintf(out, "%s\n", HEADER);
   double t = 0, z = d.z;
-  write_row(out, 0, t, z, nH, d.T, &c, &r, &u, &g, d.rate_check);
+  write_row(out, 0, t, z, nH, d.T, temperature(&c, &r, &u, &g), &c, &r, &u, &g, d.rate_check);
   char line[MAXLINE];
   int row = 0;
   while (fgets(line, sizeof line, tab)) {
@@ -249,10 +302,11 @@ int main(int argc, char **argv) {
     double conv = d.rate_conversion ? u.time_units : 1.0;
     r.k27 = k27 * conv; r.k28 = k28 * conv;
     if (T1 > 0) set_temperature(&c, &r, &u, &g, T1);
+    double Tpre = temperature(&c, &r, &u, &g);
     if (local_solve_chemistry(&c, &r, &u, &g, (t1 - t) / u.time_units) != GR_SUCCESS)
       die("solve_chemistry failed", line);
     t = t1;
-    write_row(out, ++row, t, z, nH, T1, &c, &r, &u, &g, d.rate_check);
+    write_row(out, ++row, t, z, nH, T1, Tpre, &c, &r, &u, &g, d.rate_check);
   }
   fclose(tab);
   if (fclose(out)) die("cannot write", argv[3]);

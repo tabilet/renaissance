@@ -98,12 +98,16 @@ def onezone_runs(args, out):
         hist = runmod.cap().bounded("CAMB's recombination history", h2.camb_history, camb)
     except (Exception, SystemExit) as e:
         why = f"no CAMB history: {type(e).__name__}: {e}"
-        return {"verdict": False, "why": why}, {"measured": False, "why": why}
+        return {"verdict": False, "why": why}, {"measured": False, "why": why,
+                                                "requested": getattr(args, "step0", False) is True}
     enzo_log = os.path.join(runmod.run_dir("ic_64", "patched", 8, ""), "enzo.log")
     check = runmod.cap().bounded("Grackle's table-free check", onezone.run_grackle_check,
                                  f"{wd}/check", runmod.execute, runmod.ONEZONE_BINARY, hist, enzo_log)
+    # step 0 runs only when this invocation asks for it (--step0); otherwise an explicit skip
+    # (Dots' 19:00 UTC review of 182edc8, item 3: the design approval is not a run approval)
     step0 = runmod.cap().bounded("x_H2 step 0", onezone.step0, hist, f"{wd}/step0",
-                                 runmod.execute, runmod.ONEZONE_BINARY)
+                                 runmod.execute, runmod.ONEZONE_BINARY, enzo_log,
+                                 getattr(args, "step0", False) is True)
     return check, step0
 
 

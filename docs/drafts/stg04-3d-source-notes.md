@@ -1122,10 +1122,50 @@ set no finite-math option, but compiler flags can also come from the environment
    here at `-O2`, `-O3 -ffast-math`, `-Ofast` and `-O2 -ffinite-math-only`, a failing witness
    failing, the build order); four impossible-count cases in `test_evaluate.py`.
 
-Not done yet (for Dots' items 2 to 4 of the same review, after Peter's pause): the k28 absolute
-check and executed negative controls, nested control grids and the k27 electron witness; step 0
-opt-in by default off, finest-step decisions with refinement sensitivity, H₂-only labels for
-prescribed runs, its own record with SHA, raw times and CAMB x_e, row-grid and value checks and
-the parameter match; the driver's pre-solve temperature, the specified c2 check, the charge audit
-at the compression start, and HS-17's energy integrals, finite samples and run-time no-table
-witness.
+## 32. The one-zone code revised (Dots' 19:00 UTC review of 182edc8, items 2 to 4)
+
+1. *k28, control (b).* Each arm is now judged absolutely: the final H₂⁺ per H nucleus of the
+   k28 = 0 arm must be S/D/(2 n_H), and of the arms planted at k28 = D and 2D S/(D + k28)/(2 n_H),
+   to 1%, with S and D from Grackle's tables at the start (driver rate check) and all values
+   finite and positive; the k28 the driver actually used (its recorded D after the start less
+   D at the start) must be the planted one to 10⁻⁶; the held-state drift check stays. It runs on
+   the nested grid (one step of 10⁻⁶ s, two and four), and the planted results must agree to 1%
+   across it. The two negatives are now run: k28 left at zero in the table, and k28 in s⁻¹ with
+   `driver.rate_conversion 0`; each is judged against the planted values and must be rejected,
+   and a negative that passes, or is missing, fails the control. A test shows that outputs all
+   off by one factor, which kept the old ratios, now fail.
+2. *k27, control (a).* The k27 = 0 and formation runs are on the nested grid too. The electron
+   witness bounds the largest x_e of all three k27 runs by the smallest x_e of all three
+   formation runs; late formation compares the largest H⁻ any formation run reaches with the
+   smallest final H⁻ of the k27 runs; every input must be finite.
+3. *Work, control (c).* c1 on all three grids. c2 is now the specified check: the driver's new
+   `--temperature` mode rebuilds each recorded row from its own columns (fractions, n_H, the
+   specific energy) and returns Grackle's `calculate_temperature`; the recorded T must equal it
+   to 10⁻¹⁰ on every row of every grid. The ideal-gas proxy is gone. Both are required.
+4. *Step 0.* Off unless T1's stage A is invoked with `--step0` (an explicit skip is recorded
+   otherwise; the design approval is not a run approval). Every run's output is checked against
+   its table (rows, time, n_H, z, target T; a mismatch stops step 0) and its values before any
+   label (finite, positive T and energy, nonnegative species, the prescribed T imposed before
+   the solve, hydrogen, helium and charge balance to 10⁻⁶); an invalid output makes its
+   comparisons unresolved and is never labelled, and a NaN T now raises in `labels`. Prescribed
+   compressions keep the x_H₂ labels (initial occupancy and x_H₂ entry), with no cooled or T
+   label. Judged points record T before and after the solve, x_e beside CAMB's, both raw signed
+   cooling times in seconds, L_H₂ and t_H₂. The decision uses the quarter step; the rule's result
+   at each step size is recorded beside it with every ratio, and a change in the material findings
+   between the half and the quarter step is unresolved. Every step-0 run's Grackle parameters must
+   equal those Grackle printed on Enzo's root (the work control's apart from
+   `with_radiative_cooling`), else step 0 stops. The comparison and convergence record is written
+   apart as `record-step0.json`, and stage A keeps a summary with its path and SHA-256.
+5. *Driver.* New column `T_pre`, Grackle's temperature just before `solve_chemistry` (after the
+   work term and any prescribed T), beside T after it. Optional `init.x_HeII` and `init.x_HeIII`:
+   a compression arm inherits its mean run's helium ions too, after an audit of the inherited
+   state's hydrogen, helium and charge (a failed audit raises). Syntax-only compile against the
+   3.4.0 headers, no warning; not built or run here.
+6. *HS-17.* The check now records both signed energy integrals (measured and trapezoid) at the
+   half and quarter step, requires finite nonzero cooling samples over the hold and valid outputs,
+   and checks the no-table witness and the parameter match on every one of its runs' own logs
+   (the no-cooling run's parameters equal Enzo's apart from `with_radiative_cooling`).
+7. *Tests.* `t1/test_onezone.py` now 23 (grid and value checks, the audit, prescribed labels,
+   NaN labels, judged items, the finest-step decision and its refinement check, prescribed label
+   changes, k27's new bounds, k28's absolute check and negatives, c2, HS-17's new parts, the fake
+   driver's temperature mode, step 0 off by default and its record's hash).

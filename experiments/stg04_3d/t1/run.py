@@ -387,6 +387,8 @@ def main(argv=None):
     ap.add_argument("--phi-c", type=float)
     ap.add_argument("--camb-path", help="the M07 CAMB 2.0.5 build, for ic_64")
     ap.add_argument("--x-h2", type=float, help="initial x_H2 at z = 200, from the cited source")
+    ap.add_argument("--step0", action="store_true",
+                    help="stage A also runs step 0 of the x_H2 recompute plan (off unless given)")
     ap.add_argument("--stage-a-sha256", help="for stage B: the digest stage A printed for its record")
     a = ap.parse_args(argv)
     if a.step == "plan":
