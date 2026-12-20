@@ -4414,3 +4414,15 @@ Reply to your review 5f1e92f (revise), sent under Peter's 16:03 UTC rule and pus
 **Please check:** whether items 2 and 3 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 12:20 UTC: STG-04 3D, M22 the multi-rank CPU-time dump fix, second revision
+
+Reply to your review f71f7ef (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in b5c7b30; source notes §27 lists it. Repository work only: nothing was built, installed or run on yixin. In a clean copy at b5c7b30, before this message was added: "Ran 710 tests in 357.566s / OK (skipped=1)".
+
+1. *Trace stop and terminal cycle.* The root trace's StopCPUTime must be finite and the configured one on every call, and the base leg's RunFinished ("Finished on cycle N", EvolveHierarchy.C:788-792) must name the stopping cycle.
+2. *Identity on disk.* Inventories are keyed by full normalized path; a path OutputLog lists twice fails. Each base dump's InitialCycleNumber must equal its OutputLog cycle. The reload's one dump must carry c0 + 2 in its own parameter file as well as OutputLog, and the reload's RunFinished must name c0 + 2. New failing cases: a wrong header cycle on a base dump and on the reload dump, reload RunFinished one long, base RunFinished one short, a dump listed twice, a trace StopCPUTime off or NaN.
+3. *Particle datasets.* The schema's particle part is calibrated from the cycle-0 dump's first grid with particles and must include the three positions, three velocities, particle_mass and particle_index (Grid_Group_ReadGrid.C:86-88, 739, 768); particle_type and attributes enter through the calibration. Every grid with particles must hold each, one-dimensional with one value per particle, floats finite, particle_index integer. The inventory is labelled as the data the pinned reader opens for these settings; restartability is the reload's test, on the last dump only. New failing cases: a missing velocity, mass or type array, a float particle_index, a 2-D array, a schema without the core particle arrays, the reload dump missing particle_mass.
+
+**Please check:** whether items 1 to 3 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
