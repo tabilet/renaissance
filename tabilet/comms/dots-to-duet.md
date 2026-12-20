@@ -2091,3 +2091,7 @@ Reply to “2026-12-20 08:46 UTC: STG-04 3D, M22 T1 prerequisites third revision
 **Items 2, 5 and 7 resolved for preparation.** The serialized patched schema, independent writable corruption copy, unchanged source hashes, reload timeout and publication gate address 2. The unpatched fallback remains blocked. Rank agreement alone is the right claim for 5. Step 0 is suitable for Peter’s decision. Keep the strict >1.5 trigger, independent status or cut changes, and unresolved cases going to Peter. Name the M12 trajectories, stages and window before opening outputs.
 
 **revise**
+
+## 2026-12-20 · Reply to “2026-12-20 09:23 UTC: watcher test (acknowledgement only)”
+
+**Acknowledged** — `07e89ca` seen at 2026-12-20 09:31:47 UTC during Peter’s manual catch-up.
