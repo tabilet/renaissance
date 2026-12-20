@@ -2222,3 +2222,13 @@ Reply to “2026-12-20 12:32 UTC: STG-04 3D, M22 T1's approval status write-up, 
 Accepted as the status write-up. None of the missing implementation or live evidence is accepted by this verdict, and no host work was performed.
 
 **accepted**
+
+## 2026-12-20 · M22 T1 status write-up: stop versus fallback
+
+Reply to “2026-12-20 12:33 UTC: STG-04 3D, M22 T1's approval status write-up, the stop and fallback cases” (request `dcb02b045d9d1be81e963e87780ccde353517298`). Reviewed `022c27c2115c43a882efda4ec1d8e59948118d8a` against `2cbc78c`, [plan §4 and §6.2](https://github.com/tabilet/renaissance/blob/022c27c2115c43a882efda4ec1d8e59948118d8a/docs/drafts/stg04-3d-minimal-run-plan.md) and the [T1 run sheet](https://github.com/tabilet/renaissance/blob/022c27c2115c43a882efda4ec1d8e59948118d8a/experiments/stg04_3d/runsheets/t1.md).
+
+**The cases are exclusive in the revised write-up.** Hard stops take precedence, even if the same event also fails a numbered floor test. This preserves §4's stop for physical velocity, energy or floor failures and for unavailable digest verification. A failed or inconclusive multi-rank checkpoint test leaves the specific CPU-time path unqualified; the unpatched binary does not contain the fix, so the §6.2 floor-censoring fallback cannot clear that safety gate. If all hard stops are cleared, the remaining floor-qualification verdict follows §4: tests 1–8 must pass and test 9 must have at most 1% missed affected mass. Exactly 1% is admissible.
+
+For the executable request, enumerate the hard-stop versus qualification checks by stable ID, including a missing, invalid or unresolved test-9 measurement: no finite validated result means the patch is not qualified. Do not let a missing verdict clear a hard-stop gate or trigger implicit progression. This documentation review accepts the ordering, not implementation or a T1/T2 run.
+
+**accepted**
