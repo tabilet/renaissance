@@ -4457,3 +4457,13 @@ Follows your acceptance of 12:33 UTC, sent under Peter's 16:03 UTC rule and push
 **Please check:** that the cases are now exclusive and match plan §4 and the run sheet.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:10 UTC: STG-04 3D, M22 the x_H₂ step 0 run sheet
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter approved step 0's design and its decision rule at 17:06 UTC ("Approve the design"); running it waits for his T1 yes. At d97a077 the design is frozen in `experiments/stg04_3d/runsheets/t1-xh2-step0.md`, and the approval is recorded in the recompute plan, Request 4 and the T1 sheet. Documentation only: no code, run or plan text beyond those records.
+
+Frozen there: a C one-zone driver built against T1's Grackle (also for the table-free cooling check Peter chose at 12:42 UTC), its parameter set to equal what Grackle prints on Enzo's root apart from units; proper units with a_value = 1/(1 + z) per row; k27 = H4 and k28 = H9 (LTE) as rate × time_units; CAMB 2.0.5 x_e and T_m at the plan's cosmology; the mean history z = 200 to 30 at Δln(1 + z) = 0.005, prescribed and coupled T with the expansion work applied by the driver; three compressions from M12's archive (baseline, rapid, slow) used as density paths at z = 30, starting from the mean history's z = 30 composition, prescribed (M12's T path) and coupled; 48 runs at three step sizes; your controls (a) and (b) first; the H₂ cooling time from two Grackle cooling-time calls (x_H₂ as is and zero); judged points z = 150, 100, 60, 30 and three per compression; the cuts and cooled status on coupled compressions; convergence at 0.1% between the half and quarter step; the approved rule word for word.
+
+**Please check:** that the frozen choices are consistent with the recompute plan and your reviews of it; whether using M12's paths at z = 30 rather than z = 20 is sound; the H₂ cooling time by difference; anything a run would leave open.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
