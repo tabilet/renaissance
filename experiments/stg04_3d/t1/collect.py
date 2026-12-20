@@ -257,6 +257,29 @@ def enzo_cycles(log_path):
     return {"cycles": cycles, "z_before": z_before, "stopped_on_cpu": stopped_cpu}
 
 
+def cpu_decisions(run_dir, ranks):
+    """The diagnostic build's T1CPUDecisionLog (CheckForOutput.C): for each rank 0 to ranks - 1,
+    its lines "CPUDUMP cycle own decided cpu last stop", in order. A rank with no file raises."""
+    out = {}
+    for r in range(ranks):
+        path = os.path.join(run_dir, f"t1cpu.{r:04d}.txt")
+        rows = []
+        with open(path) as f:
+            for line in f:
+                w = line.split()
+                if len(w) != 7 or w[0] != "CPUDUMP":
+                    raise ValueError(f"{path}: malformed line {line.strip()!r}")
+                rows.append({"cycle": int(w[1]), "own": int(w[2]), "decided": int(w[3]),
+                             "cpu": float(w[4]), "last": float(w[5]), "stop": float(w[6])})
+        out[r] = rows
+    return out
+
+
+def log_says(log_path, text):
+    with open(log_path, errors="replace") as f:
+        return any(text in line for line in f)
+
+
 def param_value(param_path, key):
     """One key's value from an Enzo parameter file, as text (the last line that sets it)."""
     out = None

@@ -33,7 +33,7 @@ class Problems(unittest.TestCase):
                  "periodic_flow": "8", "pancake": "20", "tracer_restart": "20",
                  "streaming_decay": "22", "ic_64": "30", "tracer_leaf_static": "8",
                  "tracer_leaf_moving": "8", "dump_model_stop": "22",
-                 "dump_model_coincident": "22"}
+                 "dump_model_coincident": "22", "cpu_dump_split": "22"}
         seen = set()
         for name, b, p in _all():
             self.assertEqual(p["ProblemType"], types[name], name)

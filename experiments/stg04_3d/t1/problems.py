@@ -211,11 +211,12 @@ REGISTRY = {
     "tracer_leaf_moving": ("compiled tracer cases (step 6)", ("diag",), (1, 2, 8), "A"),
     "dump_model_stop":   ("dump model (step 7)", ("patched",), 1, "A"),
     "dump_model_coincident": ("dump model (step 7)", ("patched",), 1, "A"),
+    "cpu_dump_split":    ("CPU-time decision across ranks", ("diag",), 8, "A"),
 }
 
 EXTRA_PROBLEMS = {"diag_equivalence", "diag_equivalence_kh", "two_rank_clamp",
                   "tracer_leaf_static", "tracer_leaf_moving", "dump_model_stop",
-                  "dump_model_coincident"}
+                  "dump_model_coincident", "cpu_dump_split"}
 assert set(REGISTRY) == set(g.T1_PROBLEMS) | EXTRA_PROBLEMS
 EVENT_LOG = {"T1FloorEventLog": "1"}
 # the restart tests' first halves (run.plan_runs), and each half's intended end
@@ -266,10 +267,21 @@ TRACER_LEAF = {"StaticHierarchy": "1", "MaximumRefinementLevel": "2",
 # which brings near-limit CPU-time dumps before the stopping cycle; dump_model_coincident stops
 # on its first cycle with a target redshift that cycle reaches (199.99, below z = 200 after one
 # step of at most 1% in a), so the stopping cycle's CPU-time dump and a redshift dump coincide.
-# One rank: Enzo takes the CPU-time decision on each rank from that rank's own clock
-# (EvolveHierarchy.C:562-564, CheckForOutput.C:136-138) while Stop is broadcast from the root
-# (EvolveHierarchy.C:594), which is reported to Dots separately; this check is of the rule.
+# One rank: this check is of the rule's arithmetic. Unpatched Enzo takes the CPU-time decision on
+# each rank from that rank's own clock (EvolveHierarchy.C:562-564, CheckForOutput.C:136-138); the
+# floor patch now broadcasts the root's (source notes §25), which cpu_dump_split tests on 8 ranks.
 ENZO_DEBUG = {"dump_model_stop", "dump_model_coincident"}
+
+# The multi-rank CPU-time regression (Peter, 2026-12-20 11:42 UTC: "Write the fix"; source notes
+# §25): dump_model_stop's box on 8 ranks on the diagnostic build, whose non-root ranks read a CPU
+# time skewed by +-2 s (T1CPUTimeSkew, + on odd ranks, - on even), so their own predicates fire
+# about 2 s early or not at the root's dump cycles: without the broadcast they would split. Every
+# rank logs its own predicate and the decision it applied (T1CPUDecisionLog). A second leg reloads
+# the last dump and runs two more cycles. Each leg is held to TIMEOUT_S, a bounded exit.
+CPU_SPLIT = {"StopCPUTime": "20", "CosmologyMaxExpansionRate": "1e-4",
+             "CosmologyFinalRedshift": "10", "T1CPUTimeSkew": "2", "T1CPUDecisionLog": "1"}
+RELOAD = {"StopCPUTime": "3600"}          # with StopCycle two cycles past the reloaded dump
+TIMEOUT_S = {"cpu_dump_split": 900}
 DUMP_MODEL = {
     "dump_model_stop": {"StopCPUTime": "20", "CosmologyMaxExpansionRate": "1e-4",
                         "CosmologyFinalRedshift": "10"},
@@ -341,12 +353,12 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
         p.update(_kh(shear=False, max_level=0, stop_time="1.5", dump_dt="0.25"))
     elif problem == "streaming_decay":
         p.update(_streaming())
-    elif problem in DUMP_MODEL:
+    elif problem in DUMP_MODEL or problem == "cpu_dump_split":
         q = _streaming()
         for k in [k for k in q if k.startswith("CosmologyOutputRedshift[")]:
             del q[k]
         p.update(q)
-        p.update(DUMP_MODEL[problem])
+        p.update(DUMP_MODEL.get(problem) or CPU_SPLIT)
     elif problem == "ic_64":
         q, _ = _cosmology_64(gas_state)
         p.update(q)

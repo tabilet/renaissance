@@ -31,8 +31,8 @@ OUT = f"{ROOT}/t1"
 UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build step
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
-PATCH_SHA256 = "af9793dce8f551803b3026e295644aceadafd1047cb0a0ef530b09a2b8ca8013"
-DIAG_SHA256 = "7b3c62e82323807d439d055e9fff534782aec0c68eabd25b05eeab5642e17645"
+PATCH_SHA256 = "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f"
+DIAG_SHA256 = "1efa25e9d1c88ff4a1565a2be733e4441f25da35d98ab5ba9a733fe106a46e77"
 JOBS = "8"
 
 ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}
@@ -164,6 +164,8 @@ def plan_runs(stage, phi_c=None, pulse=None, gas_state=None):
                     continue
                 p = problems.enzo_params(name, build, **kw)
                 runs.append((name, build, r, "", p, None))
+                if name == "cpu_dump_split":
+                    runs.append((name, build, r, "-reload", None, "reload"))
                 if name in ("restart", "tracer_restart"):
                     half = problems.HALF[name]
                     runs.append((name, build, r, "-half", problems.enzo_params(name, build, stop=half, **kw),

@@ -21,7 +21,7 @@ import re
 import numpy as np
 
 GRID_KEYS = ("GridDimension", "GridStartIndex", "GridEndIndex", "GridLeftEdge", "GridRightEdge",
-             "BaryonFileName", "NumberOfParticles")
+             "BaryonFileName", "NumberOfParticles", "Task")
 RTOL = 1e-12
 
 
@@ -41,7 +41,7 @@ def read_hierarchy(param_path):
             if k in GRID_KEYS:
                 cur[k] = v
     for g in grids:
-        missing = [k for k in GRID_KEYS if k not in g and k != "BaryonFileName"]
+        missing = [k for k in GRID_KEYS if k not in g and k not in ("BaryonFileName", "Task")]
         if missing:
             raise ValueError(f"grid {g['id']} lacks {missing}")
         for k in ("GridDimension", "GridStartIndex", "GridEndIndex"):
@@ -49,6 +49,7 @@ def read_hierarchy(param_path):
         for k in ("GridLeftEdge", "GridRightEdge"):
             g[k] = [float(x) for x in g[k].split()]
         g["NumberOfParticles"] = int(g["NumberOfParticles"])
+        g["Task"] = int(g["Task"]) if "Task" in g else -1
     if not grids:
         raise ValueError(f"{param_path}.hierarchy lists no grid")
     return grids
@@ -187,6 +188,33 @@ def compare(raw, through_yt, expected_mass=None, rtol=RTOL, required=()):
         rec.update(verdict=False, why="the dump's leaf mass is not the mass the run started with",
                    expected=expected_mass)
     return rec
+
+
+def dump_inventory(param_path, h5py, ranks):
+    """Every rank's part of one dump: each grid of the hierarchy names its Task, its data file is
+    `<dump>.cpu<Task>` and exists, and holds the grid's group /Grid%08d; and every rank 0 to
+    ranks - 1 wrote at least one grid."""
+    base = os.path.dirname(param_path)
+    grids = read_hierarchy(param_path)
+    tasks, bad = set(), []
+    for g in grids:
+        t = g["Task"]
+        tasks.add(t)
+        name = os.path.basename(g.get("BaryonFileName", ""))
+        if not (0 <= t < ranks) or not name.endswith(f".cpu{t:04d}"):
+            bad.append(f"grid {g['id']}: Task {t}, file {name or 'none'}")
+            continue
+        path = os.path.join(base, name)
+        try:
+            with h5py.File(path, "r") as f:
+                f[f"Grid{g['id']:08d}"]
+        except Exception as e:
+            bad.append(f"grid {g['id']}: {type(e).__name__} in {name}")
+    missing = sorted(set(range(ranks)) - tasks)
+    ok = not bad and not missing
+    return {"verdict": ok, "why": "every rank's grids are in its own file" if ok else
+            "a grid or a rank's part of the dump is missing", "bad": bad[:20],
+            "ranks_missing": missing, "n_grids": len(grids)}
 
 
 def round_trip(param_path, h5py, ds=None, fields=None, expected_mass=None, required=()):

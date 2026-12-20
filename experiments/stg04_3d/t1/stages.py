@@ -166,8 +166,9 @@ def ic_checks(d, out, cfg, h5py, execute=None):
 def run_one(name, build, ranks, tag, params, restart, args, out):
     d = _fresh(runmod.run_dir(name, build, ranks, tag))
     rec = {"problem": name, "build": build, "ranks": ranks, "tag": tag, "dir": d}
+    timeout = problems.TIMEOUT_S.get(name, RUN_TIMEOUT_S)
     if restart:
-        half = runmod.run_dir(name, build, ranks, "-half")
+        half = runmod.run_dir(name, build, ranks, "" if restart == "reload" else "-half")
         try:
             samples = collect.dump_paths(half)
         except (OSError, ValueError) as e:
@@ -181,12 +182,19 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
         dest = os.path.join(d, os.path.basename(os.path.dirname(last)))
         shutil.copytree(os.path.dirname(last), dest)
         resumed = os.path.join(dest, os.path.basename(last))
-        full = problems.enzo_params(name, build, **_kw(name, args))
-        for key in ("StopTime", "CosmologyFinalRedshift"):
-            if key in full:
-                set_param(resumed, key, full[key])
+        if restart == "reload":
+            # two cycles past the reloaded dump, with no CPU-time stop in reach
+            cycle = int(collect.param_value(resumed, "InitialCycleNumber"))
+            rec["reload_cycle"] = cycle
+            for key, value in dict(problems.RELOAD, StopCycle=str(cycle + 2)).items():
+                set_param(resumed, key, value)
+        else:
+            full = problems.enzo_params(name, build, **_kw(name, args))
+            for key in ("StopTime", "CosmologyFinalRedshift"):
+                if key in full:
+                    set_param(resumed, key, full[key])
         rec["run"] = runmod.execute(runmod.run_commands(name, build, ranks, restart_from=resumed), d,
-                                    f"{d}/enzo.log", RUN_TIMEOUT_S)
+                                    f"{d}/enzo.log", timeout)
         return rec
     if name == "ic_64":
         ic, gas = ic_inputs(d, args)
@@ -199,7 +207,7 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
                 params[k] = f"ics/{v}"
     runmod.write_params(f"{d}/t1.enzo", params)
     rec["run"] = runmod.execute(runmod.run_commands(name, build, ranks), d, f"{d}/enzo.log",
-                                RUN_TIMEOUT_S)
+                                timeout)
     return rec
 
 
@@ -508,6 +516,10 @@ def judge_stage_a(runs):
         key = (name, "patched", 1, "")
         legs[key] = leg_ok(runs, key)
         R[name] = judged(lambda: judge_dump_model(name, case, runs), [(key, legs[key])])
+    key, rkey = ("cpu_dump_split", "diag", 8, ""), ("cpu_dump_split", "diag", 8, "-reload")
+    legs[key], legs[rkey] = leg_ok(runs, key), leg_ok(runs, rkey)
+    R["cpu_dump_split"] = judged(lambda: judge_cpu_split(runs), [(key, legs[key]),
+                                                                (rkey, legs[rkey])])
     R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
     R["_round_trip_samples"] = samples
     return R
@@ -562,6 +574,39 @@ def reducer_tests(execute, out):
     rec = execute([sys.executable, "-m", "unittest", *REDUCER_TESTS], repo,
                   f"{out}/reducer-tests.log", 3600)
     rec["verdict"] = rec.get("returncode") == 0 and not rec.get("timed_out")
+    return rec
+
+
+def judge_cpu_split(runs, h5py=None):
+    """The multi-rank CPU-time regression (source notes §25): the decision logs of all 8 ranks
+    against each other and against OutputLog (evaluate.cpu_dump_split); a clean exit on the CPU
+    time limit within the leg's bound (leg_ok, with TIMEOUT_S); every logged dump complete, every
+    rank's grids in its own file (roundtrip.dump_inventory); and the reload of the last dump
+    running two more cycles and writing its final dump there."""
+    if h5py is None:
+        import h5py
+    from experiments.stg04_3d.t1 import roundtrip
+    d = runmod.run_dir("cpu_dump_split", "diag", 8, "")
+    logged = collect.output_log(d)
+    rec = evaluate.cpu_dump_split(collect.cpu_decisions(d, 8),
+                                  [(os.path.basename(p), c) for p, c, _ in logged], 8)
+    rec["stopped_on_cpu"] = collect.log_says(os.path.join(d, "enzo.log"),
+                                             "Stopping on CPU time limit.")
+    inv = {os.path.basename(p): roundtrip.dump_inventory(p, h5py, 8) for p, _, _ in logged}
+    rec["inventory_ok"] = bool(inv) and all(v["verdict"] for v in inv.values())
+    rec["inventory"] = {k: v for k, v in inv.items() if not v["verdict"]}
+    rd = runmod.run_dir("cpu_dump_split", "diag", 8, "-reload")
+    reload_rec = next((r for r in runs if (r["problem"], r["tag"]) == ("cpu_dump_split", "-reload")), {})
+    c0 = reload_rec.get("reload_cycle")
+    reloaded = [c for _, c, _ in collect.output_log(rd)]
+    rec["reload"] = {"from_cycle": c0, "logged": reloaded,
+                     "ok": c0 is not None and bool(logged) and c0 == logged[-1][1]
+                     and (c0 + 2) in reloaded}
+    ok = bool(rec["verdict"] and rec["stopped_on_cpu"] and rec["inventory_ok"] and rec["reload"]["ok"])
+    if rec["verdict"] and not ok:
+        rec["why"] = ("the run did not stop on its CPU time limit, a dump is incomplete, or the "
+                      "reload failed")
+    rec["verdict"] = ok
     return rec
 
 

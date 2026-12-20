@@ -853,3 +853,38 @@ Repository work only; nothing runs on yixin until Peter approves T1.
    records each rank's own would-write result and requires a real split, with a root-write and a
    root-no-write boundary case, a bounded clean exit, the expected rank and grid contents and a
    reload); step 7 stays a one-rank replay; the dark matter check stays a density-derived proxy.
+
+## 25. The CPU-time decision fix (Peter, 2026-12-20 11:42 UTC: "Write the fix")
+
+Repository work only; nothing built or run. The floor patch's sha256 changes from `af9793dc…`
+(the one named when the installs were approved) to `16c606c1…`, and the diagnostic diff's from
+`7b3c62e8…` to `1efa25e9…` (`t1/run.PATCH_SHA256`, `DIAG_SHA256`); Peter approves the patch
+with T1.
+
+1. **The fix** (`stg04-floor-history.diff`, CheckForOutput.C). Each rank evaluates the
+   CPU-time output predicate from its own CPUTime and LastCycleCPUTime as before, into
+   `CPUTimeDump`; the root's value is then broadcast (`CommunicationBroadcastValue`, both
+   integer overloads declared as EvolveHierarchy.C declares them) and every rank takes the same
+   branch: the same CycleLastDataDump, CPUTime save and restore, Group_WriteAllData and
+   WroteData. Every rank reaches the broadcast on every call that gets past the restart branch,
+   which returns on every rank alike (Restart is itself broadcast in EvolveHierarchy.C), and
+   CheckForOutput is called at the same two points on every rank (EvolveHierarchy.C:258, 621).
+   On one rank nothing changes. The fix is unconditional, not tied to FloorHistory; the
+   unpatched build of the §6.2 fallback would not carry it.
+2. **The regression** (`stg04-t1-diagnostics.diff`, CheckForOutput.C; `t1/problems.CPU_SPLIT`).
+   `T1CPUTimeSkew` adds +δ on odd non-root ranks and −δ on even ones to the CPU time their own
+   predicate reads; `T1CPUDecisionLog` makes every rank append `CPUDUMP cycle own decided cpu
+   last stop` on every call. `cpu_dump_split` runs dump_model_stop's box on 8 ranks with δ = 2 s
+   and StopCPUTime 20 s, so odd ranks' own predicates fire about 2 s before the root's and even
+   ranks' do not fire at the root's dump cycles. Judged (`evaluate.cpu_dump_split`,
+   `stages.judge_cpu_split`): all 8 logs with the same calls and decisions, each the root's own
+   predicate; real splits both ways (a call where the root wrote and some rank alone would not,
+   and one where the root did not and some rank alone would); exactly one DD per decided call;
+   a clean exit on the CPU time limit within 900 s; every logged dump complete, each grid in
+   `<dump>.cpu<Task>` holding its group and every rank owning a grid; and a reload of the last
+   dump that runs two more cycles and writes its final dump there.
+3. **Checked here:** the new floor diff and the diagnostic diff each regenerate from a tree and
+   apply cleanly in order on the pinned commit; the changed files (CheckForOutput.C,
+   ReadParameterFile.C, WriteParameterFile.C, SetDefaultGlobalValues.C) pass a syntax-only
+   compile with Enzo's 64-bit definitions against stub HDF5 headers, with no error in the
+   changed files themselves, as the unchanged upstream files do. Not built against MPI or HDF5.

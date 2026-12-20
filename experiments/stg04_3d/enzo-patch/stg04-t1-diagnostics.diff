@@ -1,3 +1,41 @@
+diff --git a/src/enzo/CheckForOutput.C b/src/enzo/CheckForOutput.C
+index 82826f6..afb900a 100644
+--- a/src/enzo/CheckForOutput.C
++++ b/src/enzo/CheckForOutput.C
+@@ -146,12 +146,33 @@ int CheckForOutput(HierarchyEntry *TopGrid, TopGridData &MetaData,
+      rank alike), and every rank then takes the same branch below. */
+ 
+   double LocalCPUTime = MetaData.CPUTime;
++
++  /* STG-04 T1 diagnostic build: skew the non-root ranks' own predicate on
++     purpose, so that without the broadcast they would split. */
++  if (MyProcessorNumber != ROOT_PROCESSOR)
++    LocalCPUTime += ((MyProcessorNumber % 2) ? 1.0 : -1.0) * T1CPUTimeSkew;
++
+   int CPUTimeDump = (LocalCPUTime + MetaData.LastCycleCPUTime >
+ 		     FractionalCPUTime*MetaData.StopCPUTime &&
+ 		     MetaData.StartCPUTime > 0 &&
+ 		     MetaData.WroteData == FALSE) ? TRUE : FALSE;
++  int T1LocalCPUTimeDump = CPUTimeDump;
+   CommunicationBroadcastValue(&CPUTimeDump, ROOT_PROCESSOR);
+ 
++  /* STG-04 T1 diagnostic build: every rank records its own predicate and
++     the decision it applies, on every call. */
++  if (T1CPUDecisionLog) {
++    char t1cpu[64];
++    snprintf(t1cpu, 64, "t1cpu.%04"ISYM".txt", MyProcessorNumber);
++    FILE *t1cpup = fopen(t1cpu, "a");
++    if (t1cpup == NULL ||
++	fprintf(t1cpup, "CPUDUMP %"ISYM" %"ISYM" %"ISYM" %.17g %.17g %.17g\n",
++		MetaData.CycleNumber, T1LocalCPUTimeDump, CPUTimeDump, LocalCPUTime,
++		MetaData.LastCycleCPUTime, double(MetaData.StopCPUTime)) < 0 ||
++	fclose(t1cpup) != 0)
++      ENZO_FAIL("T1CPUDecisionLog: cannot write the decision line.\n");
++  }
++
+   if (CPUTimeDump) {
+     MetaData.CycleLastDataDump = MetaData.CycleNumber;
+     SavedCPUTime = MetaData.CPUTime;
 diff --git a/src/enzo/EvolveLevel.C b/src/enzo/EvolveLevel.C
 index 291f1ea..8b2192c 100644
 --- a/src/enzo/EvolveLevel.C
@@ -733,10 +771,10 @@ index 83c547e..9b22490 100644
   
    if (MyProcessorNumber == ROOT_PROCESSOR) {
 diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
-index a55b642..1d13d2d 100644
+index a55b642..f8d864f 100644
 --- a/src/enzo/ReadParameterFile.C
 +++ b/src/enzo/ReadParameterFile.C
-@@ -700,6 +700,34 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+@@ -700,6 +700,36 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
  		  &FloorHistoryTracerAttribute);
      ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
      ret += sscanf(line, "WriteDatasetDigests = %"ISYM, &WriteDatasetDigests);
@@ -760,6 +798,8 @@ index a55b642..1d13d2d 100644
 +    ret += sscanf(line, "T1FloorEventLog = %"ISYM, &T1FloorEventLog);
 +    ret += sscanf(line, "T1FloorPulseStart = %"PSYM, &T1FloorPulseStart);
 +    ret += sscanf(line, "T1FloorPulseEnd = %"PSYM, &T1FloorPulseEnd);
++    ret += sscanf(line, "T1CPUTimeSkew = %lf", &T1CPUTimeSkew);
++    ret += sscanf(line, "T1CPUDecisionLog = %"ISYM, &T1CPUDecisionLog);
 +    ret += sscanf(line, "T1ClipEuler = %lf", &T1ClipEuler);
 +    ret += sscanf(line, "T1ClipFluxCorrection = %lf", &T1ClipFluxCorrection);
 +    ret += sscanf(line, "T1ClipFaceStates = %lf", &T1ClipFaceStates);
@@ -771,7 +811,7 @@ index a55b642..1d13d2d 100644
      ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
  		  &RefineByJeansLengthSafetyFactor);
      ret += sscanf(line, "JeansRefinementColdTemperature = %"FSYM,
-@@ -2179,6 +2207,14 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+@@ -2179,6 +2209,14 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
      }
    } // if(StarFeedbackThermalEfficiencyRamp > 0)
  
@@ -787,10 +827,10 @@ index a55b642..1d13d2d 100644
  
  }
 diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
-index 675bd7a..528280f 100644
+index 675bd7a..5dafbe2 100644
 --- a/src/enzo/SetDefaultGlobalValues.C
 +++ b/src/enzo/SetDefaultGlobalValues.C
-@@ -565,6 +565,27 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+@@ -565,6 +565,29 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
    FloorHistoryTracerAttribute      = -1;
    WriteFletcher32                  = FALSE;
    WriteDatasetDigests              = FALSE;
@@ -807,6 +847,8 @@ index 675bd7a..528280f 100644
 +  }
 +  T1FloorPulseStart                = 0;
 +  T1FloorPulseEnd                  = 0;
++  T1CPUTimeSkew                    = 0;
++  T1CPUDecisionLog                 = FALSE;
 +  T1ClipEuler                      = 0;
 +  T1ClipFluxCorrection             = 0;
 +  T1ClipFaceStates                 = 0;
@@ -819,10 +861,10 @@ index 675bd7a..528280f 100644
    //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
    MinimumShearForRefinement        = 1.0;          //AK
 diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
-index b7b28fe..39e92ea 100644
+index b7b28fe..eebc47e 100644
 --- a/src/enzo/WriteParameterFile.C
 +++ b/src/enzo/WriteParameterFile.C
-@@ -662,6 +662,35 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+@@ -662,6 +662,37 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
  	  WriteFletcher32);
    fprintf(fptr, "WriteDatasetDigests              = %"ISYM"\n",
  	  WriteDatasetDigests);
@@ -847,6 +889,8 @@ index b7b28fe..39e92ea 100644
 +  fprintf(fptr, "T1FloorEventLog                  = %"ISYM"\n", T1FloorEventLog);
 +  fprintf(fptr, "T1FloorPulseStart                = %"GOUTSYM"\n", T1FloorPulseStart);
 +  fprintf(fptr, "T1FloorPulseEnd                  = %"GOUTSYM"\n", T1FloorPulseEnd);
++  fprintf(fptr, "T1CPUTimeSkew                    = %.17g\n", T1CPUTimeSkew);
++  fprintf(fptr, "T1CPUDecisionLog                 = %"ISYM"\n", T1CPUDecisionLog);
 +  fprintf(fptr, "T1ClipEuler                      = %.17g\n", T1DiagTotals[0]);
 +  fprintf(fptr, "T1ClipFluxCorrection             = %.17g\n", T1DiagTotals[1]);
 +  fprintf(fptr, "T1ClipFaceStates                 = %.17g\n", T1DiagTotals[2]);
@@ -914,10 +958,10 @@ index aa2b288..9addbcc 100644
 -		int *nfloorcol);
 +		int *nfloorcol, float *colclip);
 diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
-index 6a7142b..e0c1cc5 100644
+index 6a7142b..b96ab6b 100644
 --- a/src/enzo/global_data.h
 +++ b/src/enzo/global_data.h
-@@ -541,6 +541,52 @@ EXTERN int FloorHistoryTracerAttribute;
+@@ -541,6 +541,59 @@ EXTERN int FloorHistoryTracerAttribute;
  EXTERN int WriteFletcher32;
  EXTERN int WriteDatasetDigests;
  
@@ -948,6 +992,13 @@ index 6a7142b..e0c1cc5 100644
 +EXTERN int   T1FloorEventLog;
 +EXTERN FLOAT T1FloorPulseStart;
 +EXTERN FLOAT T1FloorPulseEnd;
++/* T1CPUTimeSkew: seconds added to the CPU time that the CPU-time output
++   predicate reads (CheckForOutput.C) on the non-root ranks, + on odd ranks
++   and - on even ones, so that their own predicates disagree with the
++   root's; T1CPUDecisionLog: each rank appends its own predicate and the
++   broadcast decision to t1cpu.<rank>.txt on every call. */
++EXTERN double T1CPUTimeSkew;
++EXTERN int    T1CPUDecisionLog;
 +EXTERN double T1ClipEuler;
 +EXTERN double T1ClipFluxCorrection;
 +EXTERN double T1ClipFaceStates;

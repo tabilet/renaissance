@@ -44,6 +44,10 @@ Revised after Dots' reviews b3ca2cb, 5521021 and 2acd7d6; source notes §7, §9 
 |---|---|
 | `FloorHistoryLeaves.C` | The leaf lookup wraps a copy of the position as particle transfer does, with the right face mapped to the left; a tracer with no root grid at the level-0 rebuild is an error. |
 
+| File (sixth revision, Peter 2026-12-20 11:42 UTC: "Write the fix") | Change |
+|---|---|
+| `CheckForOutput.C` | One CPU-time output decision for every rank: each rank evaluates the predicate from its own clock, the root's value is broadcast (`CommunicationBroadcastValue`, as `EvolveHierarchy.C` broadcasts Stop) before the output branch, and every rank takes the same branch. Without it, ranks on either side of the threshold could disagree before `Group_WriteAllData`'s barriers. Not compiled; the changed files pass a syntax-only compile against stub HDF5 headers. Source notes §25. |
+
 Run settings that go with it: `FloorHistory = 1`, `FloorHistoryThreshold = 1e-3` until T1 freezes
 φ_c, `NumberOfParticleAttributes = 1` (in the unpatched build too), `FloorHistoryTracerAttribute = 0`,
 one write check, `WriteFletcher32 = 1` unless T1 chooses the digest, and
@@ -57,7 +61,10 @@ of 7409c9a) and is built only as T1's third, test-only binary; the run builds ne
 Not compiled. Source notes §15 item 2 gives what it adds: the clipping counters (Euler update,
 flux correction, and the face states apart), a second passive scalar `T1Colour` (field type 105),
 start boxes for φ and that colour, a floor pulse window, and `<dump>.t1diag` with the running
-totals. sha256: see `t1/run.DIAG_SHA256`.
+totals. sha256: see `t1/run.DIAG_SHA256`. For the multi-rank CPU-time regression it adds
+`T1CPUTimeSkew` (seconds added to the CPU time the predicate reads on the non-root ranks, + on odd
+ranks and − on even ones) and `T1CPUDecisionLog` (each rank appends `CPUDUMP cycle own decided
+cpu last stop` to `t1cpu.<rank>.txt` on every call), both in `CheckForOutput.C`.
 
 The diagnostic diff also carries a floor event log (Dots 739e160 item 4): with
 `T1FloorEventLog = 1`, each `FloorHistoryMark` call that acts appends to

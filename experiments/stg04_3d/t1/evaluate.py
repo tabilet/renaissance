@@ -910,3 +910,41 @@ def phase_times(trace, ev, logged, run_wall_s):
             "rebuild_max_s": max((e["rebuild_s"] for e in ev), default=None),
             "loop_max_s": max((e["loop_s"] for e in ev), default=None),
             "write_cycle_extra_max_s": max(writes, default=None), "run_wall_s": run_wall_s}
+
+
+# -------------------------------------- the CPU-time decision across ranks (source notes §25)
+
+def cpu_dump_split(decisions, logged, ranks):
+    """The regression on 8 ranks with deliberately skewed clocks. `decisions`: collect.
+    cpu_decisions; `logged`: [(name, cycle)] from OutputLog. Every rank must have logged the same
+    calls (cycles in the same order) and applied the same decision on each, the root's own
+    predicate; the ranks' own predicates must really have split, both where the root wrote and
+    some rank alone would not have, and where the root did not write and some rank alone would
+    have; and the data dumps after cycle 0 must be exactly one per decided call."""
+    rs = sorted(decisions)
+    if rs != list(range(ranks)):
+        return _rec(False, "a rank's decision log is missing", ranks_logged=rs)
+    root = decisions[0]
+    for r in rs[1:]:
+        rows = decisions[r]
+        if [(x["cycle"], x["decided"]) for x in rows] != [(x["cycle"], x["decided"]) for x in root]:
+            return _rec(False, f"rank {r} reached other calls or applied other decisions than the root")
+    if any(x["decided"] != x["own"] for x in root):
+        return _rec(False, "a decision is not the root's own predicate")
+    root_write = root_no_write = 0
+    for i, x in enumerate(root):
+        own = [decisions[r][i]["own"] for r in rs]
+        if x["own"] and not all(own):
+            root_write += 1
+        if not x["own"] and any(own):
+            root_no_write += 1
+    decided = sorted(x["cycle"] for x in root if x["decided"])
+    dd = sorted(c for n, c in logged if n.startswith("DD") and c > 0)
+    values = {"calls": len(root), "decided_cycles": decided, "logged_dd": dd,
+              "split_root_writes": root_write, "split_root_does_not": root_no_write}
+    if dd != decided:
+        return _rec(False, "the data dumps are not one per decided call", **values)
+    if not (root_write and root_no_write):
+        return _rec(False, "the ranks' own predicates did not split both ways", **values)
+    return _rec(True, "every rank applied the root's decision through real splits both ways",
+                **values)

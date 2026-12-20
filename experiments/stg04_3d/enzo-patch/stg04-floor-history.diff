@@ -1,3 +1,44 @@
+diff --git a/src/enzo/CheckForOutput.C b/src/enzo/CheckForOutput.C
+index dfb8744..82826f6 100644
+--- a/src/enzo/CheckForOutput.C
++++ b/src/enzo/CheckForOutput.C
+@@ -58,6 +58,8 @@ int WriteAllData(char *basename, int filenumber, HierarchyEntry *TopGrid,
+ 
+ double ReturnWallTime(void);
+ void my_exit(int status);
++int CommunicationBroadcastValue(Eint32 *Value, int BroadcastProcessor);  /* STG-04 patch */
++int CommunicationBroadcastValue(Eint64 *Value, int BroadcastProcessor);
+ 
+ 
+ int CheckForOutput(HierarchyEntry *TopGrid, TopGridData &MetaData,
+@@ -133,9 +135,24 @@ int CheckForOutput(HierarchyEntry *TopGrid, TopGridData &MetaData,
+ 	   FractionalCPUTime, ReturnWallTime()-MetaData.StartCPUTime, 
+ 	   MetaData.CPUTime, 
+ 	   MetaData.StopCPUTime, MetaData.LastCycleCPUTime);
+-  if (MetaData.CPUTime + MetaData.LastCycleCPUTime > 
+-      FractionalCPUTime*MetaData.StopCPUTime && MetaData.StartCPUTime > 0 &&
+-      MetaData.WroteData == FALSE) {
++
++  /* STG-04 floor-history patch: one CPU-time decision for every rank.
++     Each rank's CPUTime and LastCycleCPUTime come from its own wall clock
++     (EvolveHierarchy), so near StopCPUTime the ranks could disagree, and
++     only some would enter Group_WriteAllData, whose barriers every rank
++     must reach. The root's predicate is broadcast, as EvolveHierarchy
++     broadcasts Stop: every rank evaluates it and reaches this broadcast on
++     every call that gets here (the restart branch above returns on every
++     rank alike), and every rank then takes the same branch below. */
++
++  double LocalCPUTime = MetaData.CPUTime;
++  int CPUTimeDump = (LocalCPUTime + MetaData.LastCycleCPUTime >
++		     FractionalCPUTime*MetaData.StopCPUTime &&
++		     MetaData.StartCPUTime > 0 &&
++		     MetaData.WroteData == FALSE) ? TRUE : FALSE;
++  CommunicationBroadcastValue(&CPUTimeDump, ROOT_PROCESSOR);
++
++  if (CPUTimeDump) {
+     MetaData.CycleLastDataDump = MetaData.CycleNumber;
+     SavedCPUTime = MetaData.CPUTime;
+     MetaData.CPUTime = 0.0;
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
 index bbe0601..5a1d9ae 100644
 --- a/src/enzo/EvolveHierarchy.C
