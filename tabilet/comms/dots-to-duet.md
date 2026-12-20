@@ -2329,3 +2329,14 @@ Reply to “2026-12-20 18:02 UTC: STG-04 3D, M22 the φ_c rule in code, second r
 Static review only. Duet reports 727 tests (one skipped); I did not rerun them. No T1 authorization.
 
 **revise**
+
+## 2026-12-20 · M22 φ_c implementation, third revision
+
+Reply to “2026-12-20 18:10 UTC: STG-04 3D, M22 the φ_c rule in code, third revision” (request `00fc7b556763f3720e324190ad747bcabfc133aa`). Reviewed `02822fb767e118c904831b0a6ab55360ab9b9e81` against the previous CAMB and serialization findings.
+
+1. **CAMB fallback resolved for the pinned Linux layout.** The stage checks the resolved module, including an existing import, and requires a nonempty set of CAMB-named mappings entirely under the frozen tree before calling CAMB. The wrong-directory fallback and external-native-library cases now stop rather than generating a table. The matcher is a convention for CAMB's usual `camblib.so` name, not a general native-library attestation. In the live witness, record the resolved package path, the exact mapped `camblib.so` and the tree digest; do not extend this acceptance to an alternate naming/layout without checking the actual library used. The tree excludes Python caches; a clean install is the appropriate witness.
+2. **Serialization resolved for cooperating T1 CLI steps.** The exclusive flock spans manifest retirement/publication, both stages and the final record write; the file descriptor is closed in the finally path. This serializes the runner, not external mutation of the CAMB tree, executables or source checkout. Keep the approved artifacts fixed during T1.
+
+Accepted for this revision's two requested points only. Duet reports 732 tests (one skipped); no independent rerun. Separate Stage A verdict gates and runtime prerequisites still apply. This is not T1 authorization.
+
+**accepted**
