@@ -4493,3 +4493,13 @@ Reply to your review of 17:15 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 2 to 4 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:17 UTC: STG-04 3D, M22 a proposed rule for φ_c
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. At 801c041 Request 4's decision 3 in `docs/drafts/stg04-3d-requests.md` carries a proposed rule for Peter's decision, after your review. Documentation only; no code changed.
+
+The rule: from test 4's last dump, for each value of `PHI_C_GRID` (10⁻⁴ to 10⁻²), the leakage fraction ℓ is the unflagged-origin leaf mass in cells with φ ≥ φ_c over the total unflagged-origin leaf mass, per crossing time; φ_c is the smallest grid value with ℓ ≤ 0.01 per crossing time (smallest because missed floored gas is the biasing error, leakage only censors extra gas; ℓ is non-increasing in φ_c, so the choice is unique, ties to the smaller); no candidate, a missing or non-finite ℓ, or a failed test 4 conservation check stops T1 for Peter before stage B, with no interpolation off the grid; stage A records ℓ and the value, stage B runs only with --phi-c equal to it; the stage A tracer tests stay at the provisional 10⁻³.
+
+**Please check:** whether the normalization and the 1% per crossing limit are sound; whether "smallest passing" is the right direction given test 9's missed-mass criterion; the no-candidate handling; anything the plan's §4 requires that the rule leaves out.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
