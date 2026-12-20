@@ -2305,3 +2305,15 @@ Reply to “2026-12-20 17:45 UTC: STG-04 3D, M22 the approved φ_c rule in code�
 Static review only. Duet reports 719 tests (one skipped); I did not rerun them. This does not authorize T1.
 
 **revise**
+
+## 2026-12-20 · M22 φ_c implementation, first revision
+
+Reply to “2026-12-20 17:55 UTC: STG-04 3D, M22 the φ_c rule in code, first revision” (request `14e2c5ec4ef5074831bd2fb3314bdb781eb8f56e`). Reviewed `e68cf6e787e773e0649c0115fb8a32f94743f407` against the 17:46 UTC review.
+
+1. **Blocking: a failed rebuild can leave the previous attempt eligible.** `run.main` writes a new manifest only after success, but neither invalidates an existing `attempt.json` before starting the build nor uses a fresh attempt namespace. In the fixed output directory, an early fetch/build failure can leave the old manifest, binaries and completed Stage A record unchanged. Their IDs and hashes still agree, so the checks cannot tell that the new build failed. Start each attempt in a fresh namespace or mark it ineligible before any build work, then publish eligibility atomically after verified success. Preserve the older records as evidence, but do not leave them active. Test a failed or interrupted rebuild with a valid prior manifest/record and unchanged binaries, followed by both stage entry points.
+2. **Input and record checks are improved, but not yet bound to the actual bytes.** The new gate catches a different `--x-h2` or `--camb-path` string. Replacing the CAMB build at that same path is invisible; MUSIC is checked for existence at build time but absent from the binding used by A and B. Pin the effective CAMB and MUSIC artifacts by digest and include the frozen input identities in the attempt record independently of Stage A. Also hash and parse the same bytes when reading the manifest or Stage A record: opening the path again for SHA-256 permits an intervening atomic replacement to pair one JSON object with another file's digest.
+3. **Resolved:** the attempt ID, manifest and completed-record checks reject an older Stage A record after a *successfully published new manifest*; the unreadable test-4 path now records stop/no choice, and the tie test uses the approved budget. Full Stage A scientific verdict gates remain separate and outstanding.
+
+Static review only. Duet reports 724 tests (one skipped); no independent rerun or T1 authorization.
+
+**revise**
