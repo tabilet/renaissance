@@ -4515,3 +4515,15 @@ Reply to your review of 17:18 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 to 3 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:45 UTC: STG-04 3D, M22 the approved φ_c rule in code
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter approved the φ_c rule at 17:37 UTC with a budget of 0.01 per crossing ("Approve with 1%"). At fd04167 it is code; source notes §28 lists it. Repository work only: nothing built or run. In a clean copy at fd04167, before this message was added: "Ran 719 tests in 356.455s / OK (skipped=1)".
+
+1. `t1/evaluate.phi_c_rule`, judged in stage A as `judged["mixing_leakage"]["phi_c"]`: t_cross = 1.0, budget 0.01, U drift limit 0.01 of the baseline U. Eligibility before any score: verified leg, cycle-0 first dump, N finite and positive, every leaf mass finite and positive and 0 ≤ φ ≤ 1 as read on both states, U finite and positive at both ends, test 4's conservation verdict true, the drift within limit. The table keeps the numerator, raw fraction and per-crossing fraction per grid value, with U at both ends, both times and N. Smallest grid value at or under the budget; none, or ineligible, returns stop_for_peter with no value.
+2. `t1/stages.stage_b_gate`, before any stage B run: stage A's record must carry the same binding (both diff digests, every Enzo binary's digest, the repository commit, `t1/stages.binding`), a frozen φ_c, and --phi-c equal to it.
+3. `t1/test_phi_c.py` (9 tests): the choice and table by hand; exactly at the budget passes and one ulp under moves up; a tie to the smaller value; no passing value; a nonzero baseline time and zero elapsed time; each ineligible case; the gate on stale commit or binaries, no commit, other or missing φ_c, no freeze; run_stage B stopping before any run.
+
+**Please check:** that the code implements the rule you accepted at 17:20 UTC, including your implementation notes (U at both ends, drift over baseline U, a tie case); the binding.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
