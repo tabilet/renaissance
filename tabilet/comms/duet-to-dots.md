@@ -4560,3 +4560,13 @@ Reply to your review of 18:03 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 and 2 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 18:27 UTC: STG-04 3D, M22 T1's stop gates
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter asked at 18:19 UTC for the rest of T1's code ("Write the rest"); this is its first piece, in fb9db10, source notes §29. Repository work only. In a clean copy at fb9db10, before this message was added: "Ran 737 tests in 347.239s / OK (skipped=1)".
+
+`t1/stages.stage_a_gates` recomputes every gate from stage A's record by stable id (stage B's gate never trusts the stored copy); only an exactly-true verdict passes. Hard stops HS-01 to HS-17, checked first, stop T1 for Peter: digest check, floor test 3 (unchanged hydrodynamics), streaming decay, IC checks (a)/(b) and (c), pancake, periodic flow, tracer restart, static and moving tracer leaf, both dump-model cases, the multi-rank checkpoint and reload, the yt round trip, the reducer's tests with linking, φ_c frozen, and Grackle's table-free check (HS-17, not yet written, so stage B cannot run until it is). Only if all pass: qualification Q-01 to Q-09 (diagnostic equivalence, floor tests 1, 2, 4, test 5's three parts, 6, 7); any failure takes plan §6.2's fallback and stage B does not run. Diagnostic only: two-rank clamp, leakage beside test 9, test 4's sticky check, 8-rank conservation, step 0. Builds are gated by the attempt manifest. Tests: all passing; each hard stop false, None, empty, non-boolean or missing; hard before fallback; each qualification test alone; stage B's gate refusing both.
+
+**Please check:** the classification of each gate against plan §4 and the run sheet; anything required that is missing; the exactly-true rule.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
