@@ -698,6 +698,8 @@ def binding():
     import subprocess
     bins = {b: runmod.sha256(runmod.enzo_binary(b)) for b in runmod.ENZO_BUILDS
             if os.path.exists(runmod.enzo_binary(b))}
+    if os.path.exists(runmod.MUSIC_BINARY):
+        bins["music"] = runmod.sha256(runmod.MUSIC_BINARY)
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                                 cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip() or None
@@ -723,10 +725,10 @@ def stage_b_gate(a, args, now, record_sha):
     if a.get("completed") is not True:
         return "the stage A record is incomplete"
     if not now.get("commit") or a.get("binding") != now or manifest.get("binding") != now \
-            or sorted(now.get("binaries", {})) != sorted(runmod.ENZO_BUILDS):
+            or sorted(now.get("binaries", {})) != sorted(list(runmod.ENZO_BUILDS) + ["music"]):
         return "the stage A record is from another build, patch or commit, or a build is missing"
-    if a.get("inputs") != {"x_h2": getattr(args, "x_h2", None),
-                           "camb_path": getattr(args, "camb_path", None)}:
+    given = runmod.input_identity(args)
+    if a.get("inputs") != given or manifest.get("inputs") != given:
         return "stage A ran with other inputs"
     phi_c = getattr(args, "phi_c", None)
     rule = (a.get("judged", {}).get("mixing_leakage") or {}).get("phi_c") or {}
@@ -740,10 +742,8 @@ def stage_b_gate(a, args, now, record_sha):
 def run_stage(stage, args, execute, out):
     rec = {"runs": [], "binding": binding()}
     if stage == "B":
-        path = f"{out}/record-stageA.json"
-        with open(path) as f:
-            a = json.load(f)
-        why = stage_b_gate(a, args, rec["binding"], runmod.sha256(path))
+        a, record_sha = runmod.read_json_bytes(f"{out}/record-stageA.json")
+        why = stage_b_gate(a, args, rec["binding"], record_sha)
         if why:
             raise SystemExit(f"stage B stops: {why}")
         if not a["judged"].get("diag_counts"):

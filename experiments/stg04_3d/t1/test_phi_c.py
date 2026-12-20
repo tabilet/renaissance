@@ -1,6 +1,7 @@
 """The approved phi_c rule (Peter, 2026-12-20 17:37 UTC: "Approve with 1%"; requests draft,
 Request 4, decision 3) on synthetic test-4 dumps, and stage B's binding to stage A's record."""
 import math
+import os
 import unittest
 from unittest import mock
 
@@ -85,13 +86,15 @@ class Rule(unittest.TestCase):
 
 
 class StageBGate(unittest.TestCase):
-    NOW = {"patches": {"a.diff": "1"}, "binaries": {"diag": "2", "patched": "3", "unpatched": "4"},
+    NOW = {"patches": {"a.diff": "1"},
+           "binaries": {"diag": "2", "patched": "3", "unpatched": "4", "music": "5"},
            "commit": "abc"}
-    MANIFEST = {"attempt_id": "att1", "binding": NOW}
+    INPUTS = {"x_h2": 4e-10, "camb_path": "/camb", "camb_sha256": None}
+    MANIFEST = {"attempt_id": "att1", "binding": NOW, "inputs": INPUTS}
 
     def record(self, chosen=1e-3, verdict=True, **over):
         r = {"binding": dict(self.NOW), "attempt_id": "att1", "attempt_sha256": "msha",
-             "completed": True, "inputs": {"x_h2": 4e-10, "camb_path": "/camb"},
+             "completed": True, "inputs": dict(self.INPUTS),
              "judged": {"mixing_leakage": {"phi_c": {"verdict": verdict, "chosen": chosen,
                                                       "why": "x"}}}}
         r.update(over)
@@ -123,10 +126,12 @@ class StageBGate(unittest.TestCase):
         stale = dict(self.NOW, commit="def")
         self.assertIn("another build", self.gate(record=self.record(binding=stale)))
         self.assertIn("another build", self.gate(now=dict(self.NOW, commit=None)))
-        partial = dict(self.NOW, binaries={"diag": "2", "patched": "3"})
-        self.assertIn("missing", self.gate(record=self.record(binding=partial), now=partial,
-                                           args=self.args(attempt=({"attempt_id": "att1",
-                                                                   "binding": partial}, "msha"))))
+        for gone in ("unpatched", "music"):
+            partial = dict(self.NOW, binaries={k: v for k, v in self.NOW["binaries"].items()
+                                               if k != gone})
+            m = dict(self.MANIFEST, binding=partial)
+            self.assertIn("missing", self.gate(record=self.record(binding=partial), now=partial,
+                                               args=self.args(attempt=(m, "msha"))), gone)
         self.assertIn("other inputs", self.gate(args=self.args(x_h2=4e-9)))
         self.assertIn("other inputs", self.gate(args=self.args(camb_path="/other")))
 
@@ -141,7 +146,8 @@ class StageBGate(unittest.TestCase):
             with open(os.path.join(out, "record-stageA.json"), "w") as f:
                 json.dump(self.record(), f)
             args = self.args(phi_c=3e-3)
-            args.stage_a_sha256 = stages.runmod.sha256(os.path.join(out, "record-stageA.json"))
+            args.stage_a_sha256 = stages.runmod.read_json_bytes(
+                os.path.join(out, "record-stageA.json"))[1]
             with mock.patch.object(stages, "binding", lambda: dict(self.NOW)), \
                     mock.patch.object(stages, "run_one") as run_one:
                 with self.assertRaises(SystemExit) as cm:
@@ -151,25 +157,91 @@ class StageBGate(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
-    def test_a_failed_build_exits_without_a_manifest_and_stages_need_one(self):
-        import os, tempfile
+    def setUp(self):
+        import tempfile
         from experiments.stg04_3d.t1 import run as runmod
-        with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out), \
-                mock.patch.object(runmod, "cap") as cap, \
-                mock.patch.object(runmod, "fetch_commands", lambda: []), \
-                mock.patch.object(runmod, "verify_sources", lambda: {}), \
-                mock.patch.object(runmod, "build_commands", lambda: [("enzo", ["false"], out)]), \
-                mock.patch.object(runmod, "execute", lambda *a: {"returncode": 2}), \
-                mock.patch("sys.stdout"):
-            cap.return_value.remaining_s.return_value = 100
+        self.runmod = runmod
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = os.path.join(self.tmp.name, "out")
+        self.camb = os.path.join(self.tmp.name, "camb")
+        os.makedirs(os.path.join(self.camb, "camb"))
+        os.makedirs(self.out)
+        with open(os.path.join(self.camb, "camb", "cambdll.so"), "wb") as f:
+            f.write(b"lib v1")
+        self.patches = [mock.patch.object(runmod, "OUT", self.out),
+                        mock.patch.object(runmod, "cap"), mock.patch("sys.stdout"),
+                        mock.patch.object(stages, "binding", lambda: {"b": 1})]
+        for p in self.patches:
+            m = p.start()
+            if p.attribute == "cap":
+                m.return_value.remaining_s.return_value = 100
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def main(self, *argv, build_rc=0):
+        with mock.patch.object(self.runmod, "fetch_commands", lambda: []), \
+                mock.patch.object(self.runmod, "verify_sources", lambda: {}), \
+                mock.patch.object(self.runmod, "build_commands",
+                                  lambda: [("enzo", ["false"], self.out)]), \
+                mock.patch.object(self.runmod, "execute", lambda *a: {"returncode": build_rc}), \
+                mock.patch.object(stages, "run_stage", lambda *a: {"stage": "x"}):
+            return self.runmod.main(list(argv))
+
+    def args(self):
+        return ["--execute", "--x-h2", "4e-10", "--camb-path", self.camb]
+
+    def test_a_failed_build_exits_without_a_manifest_and_stages_need_one(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.main("build", *self.args(), build_rc=2)
+        self.assertIn("build failed", str(cm.exception))
+        self.assertFalse(os.path.exists(self.runmod.attempt_path()))
+        self.assertTrue(os.path.exists(os.path.join(self.out, "record-build.json")))
+        with self.assertRaises(SystemExit) as cm:
+            self.main("stageA", *self.args())
+        self.assertIn("no attempt manifest", str(cm.exception))
+
+    def test_a_failed_rebuild_retires_a_valid_prior_attempt(self):
+        old, _ = self.runmod.write_attempt({"b": 1}, self.runmod.input_identity(
+            mock.Mock(x_h2=4e-10, camb_path=self.camb)))
+        with open(os.path.join(self.out, "record-stageA.json"), "w") as f:
+            f.write('{"attempt_id": "%s", "completed": true}' % old["attempt_id"])
+        with self.assertRaises(SystemExit):
+            self.main("build", *self.args(), build_rc=2)
+        self.assertFalse(os.path.exists(self.runmod.attempt_path()))
+        self.assertTrue(os.path.exists(os.path.join(
+            self.out, f"attempt-{old['attempt_id']}.retired.json")))
+        for step in ("stageA", "stageB"):
             with self.assertRaises(SystemExit) as cm:
-                runmod.main(["build", "--execute"])
-            self.assertIn("build failed", str(cm.exception))
-            self.assertFalse(os.path.exists(runmod.attempt_path()))
-            self.assertTrue(os.path.exists(os.path.join(out, "record-build.json")))
-            with self.assertRaises(SystemExit) as cm:
-                runmod.main(["stageA", "--execute"])
-            self.assertIn("no attempt manifest", str(cm.exception))
+                self.main(step, *self.args(), "--phi-c", "1e-3")
+            self.assertIn("no attempt manifest", str(cm.exception), step)
+
+    def test_build_needs_the_inputs_and_stages_need_the_same_bytes(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.main("build", "--execute", build_rc=0)
+        self.assertIn("needs --x-h2", str(cm.exception))
+        with mock.patch.object(self.runmod, "ENZO_BUILDS", {}), \
+                mock.patch.object(self.runmod, "MUSIC_BINARY", self.camb):
+            self.main("build", *self.args(), build_rc=0)
+        m, _ = self.runmod.read_attempt()
+        self.assertEqual(m["inputs"]["x_h2"], 4e-10)
+        self.assertIsNotNone(m["inputs"]["camb_sha256"])
+        self.main("stageA", *self.args())                    # the same inputs: it starts
+        with open(os.path.join(self.camb, "camb", "cambdll.so"), "wb") as f:
+            f.write(b"lib v2")                               # the same path, other bytes
+        with self.assertRaises(SystemExit) as cm:
+            self.main("stageA", *self.args())
+        self.assertIn("CAMB build's files", str(cm.exception))
+
+    def test_a_record_is_parsed_from_the_bytes_it_is_hashed_from(self):
+        p = os.path.join(self.out, "r.json")
+        with open(p, "wb") as f:
+            f.write(b'{"a": 1}')
+        obj, sha = self.runmod.read_json_bytes(p)
+        self.assertEqual(obj, {"a": 1})
+        self.assertEqual(sha, self.runmod.sha256(p))
 
 
 class Disposition(unittest.TestCase):

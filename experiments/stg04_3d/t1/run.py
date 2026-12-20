@@ -131,24 +131,73 @@ def attempt_path():
     return f"{OUT}/attempt.json"
 
 
-def write_attempt(binding):
-    """The attempt manifest, written once by a `build` step that built and found every required
-    binary: a fresh attempt id and the build's binding. Stages A and B run only under it."""
+def tree_sha256(path):
+    """One digest of a directory's files (relative path and content, sorted), caches left out;
+    None if the path is not a directory or holds no file."""
+    if not path or not os.path.isdir(path):
+        return None
+    h, n = hashlib.sha256(), 0
+    for root, dirs, files in os.walk(path):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for name in sorted(files):
+            if name.endswith(".pyc"):
+                continue
+            p = os.path.join(root, name)
+            h.update(os.path.relpath(p, path).encode() + b"\0" + sha256(p).encode() + b"\0")
+            n += 1
+    return h.hexdigest() if n else None
+
+
+def input_identity(args):
+    """The inputs frozen for an attempt: the seed, the CAMB build's path and the digest of its
+    files as they are now."""
+    camb = getattr(args, "camb_path", None)
+    return {"x_h2": getattr(args, "x_h2", None), "camb_path": camb,
+            "camb_sha256": tree_sha256(camb)}
+
+
+def read_json_bytes(path):
+    """A JSON file parsed from the same bytes that are hashed, so the object and its digest
+    cannot come from two versions of the file."""
+    with open(path, "rb") as f:
+        b = f.read()
+    return json.loads(b), hashlib.sha256(b).hexdigest()
+
+
+def retire_attempt():
+    """Before any build work, the current manifest is moved aside (kept as evidence), so a
+    failed or interrupted rebuild leaves no attempt eligible."""
+    p = attempt_path()
+    if os.path.isfile(p):
+        old, _ = read_json_bytes(p)
+        os.replace(p, f"{OUT}/attempt-{old.get('attempt_id', 'unknown')}.retired.json")
+
+
+def write_attempt(binding, inputs):
+    """The attempt manifest, published atomically by a `build` step that built and found every
+    required binary: a fresh attempt id, the build's binding and the frozen inputs. Stages A
+    and B run only under it."""
     import uuid
     m = {"attempt_id": uuid.uuid4().hex, "created_utc":
-         time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "binding": binding}
-    with open(attempt_path(), "w") as f:
-        json.dump(m, f, indent=1, sort_keys=True)
-    return m, sha256(attempt_path())
+         time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "binding": binding,
+         "inputs": inputs}
+    data = json.dumps(m, indent=1, sort_keys=True).encode()
+    tmp = attempt_path() + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, attempt_path())
+    return m, hashlib.sha256(data).hexdigest()
 
 
 def read_attempt():
-    """The current attempt manifest and its digest; a missing one stops the stage."""
+    """The current attempt manifest and the digest of the same bytes; a missing one stops the
+    stage."""
     p = attempt_path()
     if not os.path.isfile(p):
         raise SystemExit("no attempt manifest: run the build step first")
-    with open(p) as f:
-        return json.load(f), sha256(p)
+    return read_json_bytes(p)
 
 
 def run_dir(problem, build, ranks, tag=""):
@@ -338,6 +387,11 @@ def main(argv=None):
     if record["cap_remaining_s_at_start"] <= 0:
         sys.exit("T1's six-hour cap is used up; nothing more starts")
     if a.step == "build":
+        retire_attempt()
+        inputs = input_identity(a)
+        if inputs["x_h2"] is None or inputs["camb_sha256"] is None:
+            sys.exit("the build step needs --x-h2 and --camb-path naming the CAMB build; "
+                     "no attempt manifest is written")
         record["commands"] = []
         for label, cmd, cwd in fetch_commands():
             r = execute(cmd, cwd, f"{OUT}/fetch-{label.replace(' ', '_')}.log", 3600)  # within the cap
@@ -370,7 +424,7 @@ def main(argv=None):
             sys.exit(f"the build failed ({failed or 'missing ' + ', '.join(missing)}); "
                      "no attempt manifest is written and nothing more runs")
         from experiments.stg04_3d.t1 import stages
-        record["attempt"], record["attempt_sha256"] = write_attempt(stages.binding())
+        record["attempt"], record["attempt_sha256"] = write_attempt(stages.binding(), inputs)
     else:
         if a.step == "stageB" and a.phi_c is None:
             sys.exit("stage B needs --phi-c, frozen from stage A's leakage table")
@@ -378,8 +432,12 @@ def main(argv=None):
         manifest, manifest_sha = read_attempt()
         if stages.binding() != manifest["binding"]:
             sys.exit("the patches, binaries or commit differ from the attempt manifest")
+        inputs = input_identity(a)
+        if inputs != manifest.get("inputs"):
+            sys.exit("the seed, the CAMB path or the CAMB build's files differ from the attempt "
+                     "manifest")
         record.update(attempt_id=manifest["attempt_id"], attempt_sha256=manifest_sha,
-                      inputs={"x_h2": a.x_h2, "camb_path": a.camb_path}, completed=False)
+                      inputs=inputs, completed=False)
         a.attempt = (manifest, manifest_sha)
         record.update(stages.run_stage(a.step[-1], a, execute, OUT))
         record["completed"] = True

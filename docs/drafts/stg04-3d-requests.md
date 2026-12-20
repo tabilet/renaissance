@@ -148,7 +148,8 @@ first, and three decisions below are Peter's. Nothing has been built or run for 
 was done on yixin for this write-up.
 
 **What T1 does once approved** (plan §4, run sheet steps 0 to 7). From the repository root on
-yixin, Peter's local Claude Code runs `python -m experiments.stg04_3d.t1.run` with `build`, then
+yixin, Peter's local Claude Code runs `python -m experiments.stg04_3d.t1.run` with `build
+--camb-path <the M07 CAMB 2.0.5 build> --x-h2 4e-10`, then
 `stageA --camb-path <the M07 CAMB 2.0.5 build> --x-h2 4e-10`, then `stageB` with the same two
 arguments, `--phi-c <the value stage A froze>` and `--stage-a-sha256 <the digest stage A
 printed>`, each with `--execute`, inside one six-hour cap kept on disk. A successful build writes

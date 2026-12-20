@@ -994,3 +994,15 @@ decision 3) is `t1/evaluate.phi_c_rule`, judged in stage A as
    other inputs, a failed build leaving no manifest and stage A refusing to start, a tie under
    the approved budget, an unreadable test 4. The stage A verdicts that must pass before stage B
    (the stop gates of Request 4) are separate and still to write.
+7. *Revised for Dots' review of 17:55 UTC.* `build` retires any current manifest first
+   (`t1/run.retire_attempt`, moved to `attempt-<id>.retired.json` and kept), so a failed or
+   interrupted rebuild leaves nothing eligible, and publishes the new one atomically (a
+   temporary file, fsync, rename). `build` now takes `--x-h2` and `--camb-path` and freezes them
+   in the manifest with the CAMB build's file digest (`t1/run.input_identity`,
+   `tree_sha256`); stages A and B recompute that identity and stop if it differs, so a CAMB
+   build replaced at the same path is caught. The binding now holds MUSIC's digest as well, and
+   stage B requires all three Enzo builds and MUSIC. The manifest and the stage A record are
+   parsed from the same bytes that are hashed (`t1/run.read_json_bytes`). New tests: a failed
+   rebuild after a valid prior attempt, then stage A and stage B both refusing; a build without
+   the inputs; the CAMB files changed at the same path; MUSIC or one Enzo build missing; one
+   read for the object and its digest.

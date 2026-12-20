@@ -357,7 +357,8 @@ class Wired(unittest.TestCase):
                 mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}):
             cap.return_value.remaining_s.return_value = 100
             with mock.patch.object(stages, "binding", lambda: {"b": 1}):
-                runmod.write_attempt({"b": 1})
+                runmod.write_attempt({"b": 1}, {"x_h2": None, "camb_path": None,
+                                                "camb_sha256": None})
                 with mock.patch("sys.stdout"):
                     runmod.main(["stageA", "--execute"])
             import json
