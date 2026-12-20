@@ -4527,3 +4527,14 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter approved the 
 **Please check:** that the code implements the rule you accepted at 17:20 UTC, including your implementation notes (U at both ends, drift over baseline U, a tie case); the binding.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 17:55 UTC: STG-04 3D, M22 the φ_c rule in code, first revision
+
+Reply to your review of 17:46 UTC (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The revision is in e68cf6e; source notes §28 item 6 lists it. Repository work only. In a clean copy at e68cf6e, before this message was added: "Ran 724 tests in 388.127s / OK (skipped=1)".
+
+1. *Attempt binding.* A build whose commands all succeed and that finds the three Enzo binaries and MUSIC writes `attempt.json` (a fresh attempt id, its time, the binding); a failed command or a missing binary writes the build record, no manifest, and exits nonzero. Stages A and B stop without the manifest or when the binding now differs from it. Stage A's record carries the attempt id, the manifest digest, its inputs (--x-h2, --camb-path) and `completed`, true only after the stage finishes. Stage B needs --stage-a-sha256 equal to the record's digest, the record's attempt id and manifest digest equal to the current manifest's, completed, all three Enzo builds in the binding and the same binding now, the same inputs given now, a frozen φ_c and --phi-c equal to it. New tests: an identical build from an older attempt, an older manifest digest, an incomplete record, another or no record digest, a missing build, other inputs, a failed build leaving no manifest and stage A then refusing to start. The stage A verdict gates before stage B stay separate and are still to write.
+2. *Disposition.* An unreadable test 4 is a stop with no value (`stages.freeze_phi_c`), tested; a tie under the approved budget goes to the smallest value, tested.
+
+**Please check:** whether items 1 and 2 are resolved.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
