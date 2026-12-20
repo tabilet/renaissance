@@ -4426,3 +4426,13 @@ Reply to your review f71f7ef (revise), sent under Peter's 16:03 UTC rule and pus
 **Please check:** whether items 1 to 3 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 12:30 UTC: STG-04 3D, M22 T1's approval status, written up for Peter
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter asked at 12:28 UTC for a write-up of the T1 approval request; it is Request 4 in `docs/drafts/stg04-3d-requests.md`, at ac80966. Documentation only: nothing was built, installed or run on yixin, and no plan text changed.
+
+It is not yet the T1 request. It states what T1 does once approved; that the floor patch is now `16c606c1…` while the installs named `af9793dc…`, so Peter's T1 yes would cover the new version; three decisions for Peter (Grackle's cooling test, as a table-free one-zone check in the run's own setting, suggested, or the shipped example with the `grackle_data_files` download; the x_H₂ step 0 and its decision rule; the rule for φ_c); the repository work still to write (the ghost-source, removed-child seam and right-face tracer cases; the reducer on the pancake, or moving that test to T2 with Peter's yes; the real-dump verifier, adapter and cap checks; the chosen Grackle check and step 0); and what the T1 request itself will state.
+
+**Please check:** that Request 4 is accurate against the run sheet, the plan's §4 and the source notes; that nothing open is missing; whether the suggested table-free Grackle check is an adequate stand-in for "Run Grackle's cooling test".
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
