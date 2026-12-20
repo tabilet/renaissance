@@ -8,6 +8,7 @@ conservation sums use (`judge.shared_face_conservation`). Tracers are particles 
 patch's flag is attribute 0, written as creation_time (readers/hdf5.py). Each tracer is placed
 in the leaf cell that holds it, found from the finest grid containing it."""
 import os
+import re
 
 import numpy as np
 
@@ -176,4 +177,65 @@ def read_dump(param_path, names=FIELDS, diag=False):
            "redshift": float(getattr(ds, "current_redshift", float("nan")))}
     if diag:
         out["t1diag"] = read_t1diag(param_path)
+    return out
+
+
+# ------------------------------------------------------------------ step 7: the dump model's inputs
+
+_CPU_LINE = re.compile(r"CPUTime-output: Frac = (\S+), Current = (\S+) \((\S+)\), "
+                       r"Stop = (\S+), Last = (\S+)")
+_TOPGRID = re.compile(r"TopGrid dt = (\S+)\s+time = (\S+)\s+cycle = (\d+)(?:\s+z = (\S+))?")
+
+
+def enzo_cycles(log_path):
+    """Each root cycle's CPUTime and LastCycleCPUTime as CheckForOutput used them, from the -d
+    lines it prints after the cycle's sample (CheckForOutput.C:130-135, stdout), the first being
+    the call before the loop (cycle 0, EvolveHierarchy.C:258); and each cycle's redshift before
+    its step, from EvolveHierarchy's line at the top of the cycle (463-471, stderr). Each stream is
+    in order on its own, so they are not interleaved: line k of the first is cycle k, and the
+    line "cycle = n" of the second gives the redshift before cycle n + 1. Also whether Enzo said
+    it stopped on the CPU time limit (580)."""
+    cpu, z_before, stopped_cpu = [], {}, False
+    with open(log_path, errors="replace") as f:
+        for line in f:
+            m = _CPU_LINE.search(line)
+            if m:
+                cpu.append({"cpu": float(m.group(3)), "last": float(m.group(5)),
+                            "stop": float(m.group(4))})
+            m = _TOPGRID.search(line)
+            if m and m.group(4) is not None:
+                z_before[int(m.group(3)) + 1] = float(m.group(4))
+            if "Stopping on CPU time limit." in line:
+                stopped_cpu = True
+    if not cpu:
+        raise ValueError(f"{log_path}: no CheckForOutput lines (was Enzo run with -d?)")
+    cycles = [dict(c, cycle=k) for k, c in enumerate(cpu)]
+    return {"cycles": cycles, "z_before": z_before, "stopped_on_cpu": stopped_cpu}
+
+
+def param_value(param_path, key):
+    """One key's value from an Enzo parameter file, as text (the last line that sets it)."""
+    out = None
+    with open(param_path) as f:
+        for line in f:
+            if "=" in line and line.split("=", 1)[0].strip() == key:
+                out = line.split("=", 1)[1].strip()
+    if out is None:
+        raise ValueError(f"{param_path} does not set {key}")
+    return out
+
+
+def evtime(run_dir):
+    """Enzo's Evtime file (EvolveHierarchy.C:696-702): per root cycle the time in EvolveLevel,
+    in the rebuild and in the whole loop iteration (output included), seconds."""
+    out = []
+    path = os.path.join(run_dir, "Evtime")
+    if not os.path.exists(path):
+        return out
+    with open(path) as f:
+        for line in f:
+            w = line.split()
+            if len(w) == 4:
+                out.append({"cycle": int(w[0]), "level_s": float(w[1]), "rebuild_s": float(w[2]),
+                            "loop_s": float(w[3])})
     return out

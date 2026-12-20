@@ -720,3 +720,69 @@ reading and by `git apply --check`, and is first compiled in T1.
    baseline (resumed legs excepted); a pulse leg needs that baseline, its own end and an output
    at or after the pulse's end, and its whole evaluation (samples, event log, window, judge) is
    one guarded call that returns a failure record on any error.
+
+## 22. T1's held checks, written (Peter, 2026-12-20 09:59 UTC: "Write the checks")
+
+Repository work only; nothing runs on yixin until Peter approves T1.
+
+1. **IC check (a)** (`inputs/music_check.check_a`). The written CAMB table is read back with
+   NumPy alone; its total-matter column gives P(k) = 2π²/k³ · A_s (k/k_p)^(n_s−1) · (k²T)² (CAMB's
+   transfer convention, k in 1/Mpc, times h³) and σ₈ at z = 200, compared with CAMB's own σ₈ at
+   that redshift and its linear matter power there (`ic_pipeline.camb_outputs` now records both,
+   `res.get_sigma8()` and `get_matter_power_interpolator(nonlinear=False)`), to 0.5%. If the
+   convention is wrong the check fails on yixin and is reported, not tuned.
+2. **IC check (b)** (`inputs/music_check.check_b`, `t1/stages.ic_checks`). MUSIC at e66441e on a
+   unigrid box is replicated from its source: the stored noise `wnoise_%04d.bin` (x slowest,
+   random_music.cc:365-396), the kernel √pnorm · k^(n_s/2) · T(k) with fftnorm and FFTW's
+   unnormalized transforms (convolution_kernel.cc), the k = 0 mode removed, T(k) as the camb_file
+   plugin interpolates it (natural cubic spline in log-log, constant below the table, linear in
+   log-log above, linear for baryons if any is negative), the spectral Poisson and gradient that
+   unigrid uses (main.cc:575-588, poisson.cc), vfact and pnorm from MUSIC's own log, and Enzo's
+   output factors (output_enzo.cc:191-263, 551-598: (z, y, x) order, (1 + δ_b) Ω_b/Ω_m, the
+   1/(122.5 √(Ω_m/a)) velocity unit). Unigrid sets `setup/no_shift = yes` (main.cc:448); a log
+   that reports a shift is refused. Compared mode by mode to 10⁻⁹; gradients leave out the Nyquist
+   planes, whose k-space data are not Hermitian. In the 2LPT branch the gas density is the linear
+   field (main.cc:1240-1255), so the run's own ICs gate only that; a second MUSIC run of the same
+   box and seed with use_2LPT = no, whose noise file must be byte-identical, gates all ten
+   fields. The 2LPT term (2LPT fields minus linear ones) is reported per field, not gated. Both
+   checks run before the streaming boost changes the gas x-velocity file.
+3. **Step 6, compiled tracer cases** (`t1/problems.TRACER_LEAF`, `evaluate.tracer_leaf_static`,
+   `tracer_leaf_moving`). A uniform periodic box (ProblemType 8, no shear, equal densities) on a
+   16³ root with static levels 1 and 2, the diagnostic build's φ box set by cell centre on every
+   grid at the start with its tracers not flagged by it, tracers on a 1/64 lattice at odd
+   multiples of 1/128 (never on a cell edge). The box's x edges, 0.41 and 0.6, put covered root
+   centres inside the box where their leaf cells are outside and the reverse; below y = 0.25 the
+   root is the leaf. Static (no flow, 8 ranks): φ/ρ stays 0 or 1, so after cycle 0 each tracer's
+   flag must equal its leaf cell's Floor_Colour ≥ φ_c · Density exactly, with flagged and
+   unflagged tracers on every level and some tracers whose covered root cell passes while their
+   leaf does not. Moving (bulk velocity 1 along x, on 1, 2 and 8 ranks): no tracer in a passing
+   leaf cell is unflagged at any judged dump, flags are kept, some are flagged after the first
+   judged dump and some flagged tracers cross x = 0.5; the flags by ID are the same on every rank
+   count.
+4. **Step 7, the dump model** (`t1/problems.DUMP_MODEL`, `collect.enzo_cycles`,
+   `evaluate.dump_model`). Two short runs of the streaming problem's box on one rank with Enzo's
+   `-d`, whose CheckForOutput lines give each cycle's CPUTime and LastCycleCPUTime as Enzo used
+   them (CheckForOutput.C:130-135). `dumps_written` is replayed on those cycles, with the run's
+   redshift dumps as its input, and must predict every data dump after cycle 0 and the stopping
+   cycle; a cycle whose margin is within the printed precision is reported, not counted. Each
+   redshift dump must be on the first cycle past its target (the redshift before that cycle,
+   from EvolveHierarchy.C:463-471, above the target; the dump's own at or below). The slow run
+   (CosmologyMaxExpansionRate 10⁻⁴, StopCPUTime 20 s) must show a CPU-time dump before the
+   stopping cycle; the other (StopCPUTime 10⁻³ s, a target at z = 199.99) a CPU-time and a
+   redshift dump on its stopping cycle. Evtime's per-cycle level, rebuild and loop times are
+   recorded for T2's budget, not judged; the driver's verification time is T2's.
+   **Found, for Dots:** Enzo takes the CPU-time dump decision on each rank from that rank's own
+   clock (EvolveHierarchy.C:562-564; CheckForOutput.C:136-138), while Stop is decided on the root
+   and broadcast (594). Group_WriteAllData has barriers (473, 626, 979-991), so on a cycle where
+   ranks fall on either side of the threshold the ranks would disagree on writing. This check
+   runs on one rank and does not test that.
+5. **The yt round trip** (`t1/roundtrip.py`). Enzo's own numbers read without yt (the text
+   hierarchy and each grid's HDF5 group, ghost zones cut where present) against yt's, grid by
+   grid matched by level and edges: every baryon field's sum, the particle count, the sum of IDs
+   and positions, and the dump's leaf mass, to 10⁻¹²; on the pancake the last dump's leaf mass
+   also against the first dump's to 10⁻¹⁰. Run on the pancake's last dump and on the static
+   tracer case's last dump (three levels).
+6. **The reducer and linking tests** (`t1/stages.reducer_tests`) run in the approved venv on yixin
+   as they run here. Running the reducer on the pancake needs the Enzo snapshot reader that T2's
+   run sheet still lists; until it is written, that part of the plan's T1 reducer test is not
+   covered.

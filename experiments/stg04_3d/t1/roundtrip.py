@@ -1,0 +1,184 @@
+"""The yt round trip (plan section 4, T1: "read a test dump with yt; totals match Enzo's own to
+round-off"; Peter, 2026-12-20 09:59 UTC: "Write the checks"). Enzo's own numbers are read here
+straight from what it wrote, without yt: the text hierarchy file (`<dump>.hierarchy`, one block
+per grid: Grid = n, GridDimension, GridStartIndex, GridEndIndex, GridLeftEdge, GridRightEdge,
+BaryonFileName, NumberOfParticles; New_Grid_WriteGrid.C:165-240 and the Pointer lines of the
+hierarchy writer at 7409c9a) and each grid's group /Grid%08d in its HDF5 file
+(New_Grid_WriteGrid.C:114, 148-150, 252), with h5py. Per grid: the level (from the cell width,
+RefineBy 2), edges, every baryon field's sum over the active cells, the particle count, the sum
+of particle IDs and of positions; and the leaf-cell mass of the whole dump, each cell weighed by
+its volume and left out where a grid one level finer holds its centre. The same numbers through
+yt (`collect.grids`, yt's per-grid particle fields, `collect.leaf_cells`) must match to
+round-off. On the pancake (a periodic uniform grid) the last dump's leaf mass must also equal the
+first dump's, read the same way, to 1e-10: what Enzo started with, conserved.
+
+A dataset holding the whole grid with its ghost zones is cut to the active region; one holding
+the active region is used as it is; any other shape is an error."""
+import math
+import os
+import re
+
+import numpy as np
+
+GRID_KEYS = ("GridDimension", "GridStartIndex", "GridEndIndex", "GridLeftEdge", "GridRightEdge",
+             "BaryonFileName", "NumberOfParticles")
+RTOL = 1e-12
+
+
+def read_hierarchy(param_path):
+    """The grids of `<param_path>.hierarchy`, in file order, each a dict of GRID_KEYS and id."""
+    grids, cur = [], None
+    with open(param_path + ".hierarchy") as f:
+        for line in f:
+            m = re.match(r"\s*Grid\s*=\s*(\d+)\s*$", line)
+            if m:
+                cur = {"id": int(m.group(1))}
+                grids.append(cur)
+                continue
+            if cur is None or "=" not in line or line.startswith("Pointer"):
+                continue
+            k, v = (s.strip() for s in line.split("=", 1))
+            if k in GRID_KEYS:
+                cur[k] = v
+    for g in grids:
+        missing = [k for k in GRID_KEYS if k not in g and k != "BaryonFileName"]
+        if missing:
+            raise ValueError(f"grid {g['id']} lacks {missing}")
+        for k in ("GridDimension", "GridStartIndex", "GridEndIndex"):
+            g[k] = [int(x) for x in g[k].split()]
+        for k in ("GridLeftEdge", "GridRightEdge"):
+            g[k] = [float(x) for x in g[k].split()]
+        g["NumberOfParticles"] = int(g["NumberOfParticles"])
+    if not grids:
+        raise ValueError(f"{param_path}.hierarchy lists no grid")
+    return grids
+
+
+def _active(a, g):
+    """A grid dataset (z, y, x) as its active cells, (x, y, z)."""
+    a = np.asarray(a)
+    full = tuple(reversed(g["GridDimension"]))
+    act = tuple(e - s + 1 for s, e in zip(reversed(g["GridStartIndex"]), reversed(g["GridEndIndex"])))
+    if a.shape == full:
+        s = [slice(i, j + 1) for i, j in zip(reversed(g["GridStartIndex"]), reversed(g["GridEndIndex"]))]
+        a = a[tuple(s)]
+    elif a.shape != act:
+        raise ValueError(f"grid {g['id']}: dataset shape {a.shape}, expected {full} or {act}")
+    return np.asarray(a, float).transpose(2, 1, 0)
+
+
+def raw_totals(param_path, h5py, fields):
+    """Enzo's own per-grid numbers and the leaf mass, read without yt."""
+    base = os.path.dirname(param_path)
+    grids = read_hierarchy(param_path)
+    root_dx = None
+    out, arrays = {}, {}
+    for g in grids:
+        left, right = np.array(g["GridLeftEdge"]), np.array(g["GridRightEdge"])
+        n = np.array([e - s + 1 for s, e in zip(g["GridStartIndex"], g["GridEndIndex"])])
+        dx = (right - left) / n
+        root_dx = dx[0] if root_dx is None else root_dx
+        rec = {"left": left, "right": right, "dims": n, "dx": dx,
+               "level": int(round(math.log2(root_dx / dx[0]))), "fields": {},
+               "n_particles": g["NumberOfParticles"]}
+        if "BaryonFileName" in g:
+            path = os.path.join(base, os.path.basename(g["BaryonFileName"]))
+            with h5py.File(path, "r") as f:
+                grp = f[f"Grid{g['id']:08d}"]
+                for name in fields:
+                    if name in grp:
+                        a = _active(grp[name][...], g)
+                        arrays[(g["id"], name)] = a
+                        rec["fields"][name] = float(a.sum())
+                if rec["n_particles"]:
+                    ids = np.asarray(grp["particle_index"][...], np.int64)
+                    rec["id_sum"] = int(ids.sum())
+                    rec["pos_sum"] = [float(np.asarray(grp[f"particle_position_{a}"][...]).sum())
+                                      for a in "xyz"]
+        out[g["id"]] = rec
+    out_leaf = 0.0
+    for gid, rec in out.items():
+        rho = arrays.get((gid, "Density"))
+        if rho is None:
+            continue
+        c = [rec["left"][d] + (np.arange(rec["dims"][d]) + 0.5) * rec["dx"][d] for d in range(3)]
+        X, Y, Z = np.meshgrid(*c, indexing="ij")
+        covered = np.zeros(rho.shape, bool)
+        for other in out.values():
+            if other["level"] == rec["level"] + 1:
+                covered |= ((X >= other["left"][0]) & (X < other["right"][0]) & (Y >= other["left"][1])
+                            & (Y < other["right"][1]) & (Z >= other["left"][2]) & (Z < other["right"][2]))
+        out_leaf += float((rho[~covered] * np.prod(rec["dx"])).sum())
+    return {"grids": out, "leaf_mass": out_leaf}
+
+
+def yt_totals(ds, fields):
+    """The same numbers through yt."""
+    from experiments.stg04_3d.t1 import collect
+    gl = collect.grids(ds, fields)
+    out = {}
+    for g, yg in zip(gl, ds.index.grids):
+        rec = {"left": g["left"], "right": g["right"], "level": g["level"],
+               "fields": {k: float(np.asarray(v).sum()) for k, v in g["fields"].items()},
+               "n_particles": int(yg.NumberOfParticles)}
+        if rec["n_particles"]:
+            rec["id_sum"] = int(np.asarray(yg[("all", "particle_index")].d, np.int64).sum())
+            rec["pos_sum"] = [float(np.asarray(yg[("all", f"particle_position_{a}")]
+                                               .in_units("code_length").d).sum()) for a in "xyz"]
+        out[g["id"]] = rec
+    lv = collect.leaf_cells(gl)
+    return {"grids": out, "leaf_mass": float(lv["mass"].sum()) if "mass" in lv else 0.0}
+
+
+def _close(a, b, rtol):
+    return abs(a - b) <= rtol * max(1.0, abs(a), abs(b))
+
+
+def _by_box(grids):
+    """Grids keyed by level and edges, so that the two readers' grid numbering need not agree."""
+    return {(r["level"], tuple(np.round(r["left"], 12)), tuple(np.round(r["right"], 12))): r
+            for r in grids.values()}
+
+
+def compare(raw, through_yt, expected_mass=None, rtol=RTOL):
+    """Every grid's numbers equal to round-off, the same grids, and the leaf mass; with
+    expected_mass, the leaf mass against it too."""
+    a, b = _by_box(raw["grids"]), _by_box(through_yt["grids"])
+    if len(a) != len(raw["grids"]) or len(b) != len(through_yt["grids"]):
+        return {"verdict": False, "why": "two grids share a level and edges"}
+    if set(a) != set(b):
+        return {"verdict": False, "why": "yt and the hierarchy file list different grids",
+                "only_raw": sorted(set(a) - set(b))[:20], "only_yt": sorted(set(b) - set(a))[:20]}
+    worst = 0.0
+    for gid in sorted(a):
+        x, y = a[gid], b[gid]
+        if x["n_particles"] != y["n_particles"]:
+            return {"verdict": False, "why": f"grid {gid}'s particle count differs"}
+        if set(x["fields"]) != set(y["fields"]):
+            return {"verdict": False, "why": f"grid {gid} has other fields through yt",
+                    "raw": sorted(x["fields"]), "yt": sorted(y["fields"])}
+        for k in x["fields"]:
+            if not _close(x["fields"][k], y["fields"][k], rtol):
+                return {"verdict": False, "why": f"grid {gid}'s {k} differs", "raw": x["fields"][k],
+                        "yt": y["fields"][k]}
+            worst = max(worst, abs(x["fields"][k] - y["fields"][k]) / max(1.0, abs(x["fields"][k])))
+        if x["n_particles"] and (x["id_sum"] != y["id_sum"] or not all(
+                _close(p, q, rtol) for p, q in zip(x["pos_sum"], y["pos_sum"]))):
+            return {"verdict": False, "why": f"grid {gid}'s particles differ"}
+    if not _close(raw["leaf_mass"], through_yt["leaf_mass"], rtol):
+        return {"verdict": False, "why": "the leaf mass differs", "raw": raw["leaf_mass"],
+                "yt": through_yt["leaf_mass"]}
+    rec = {"verdict": True, "why": "yt's numbers equal Enzo's own to round-off", "worst": worst,
+           "n_grids": len(a), "leaf_mass": raw["leaf_mass"]}
+    if expected_mass is not None and not _close(raw["leaf_mass"], expected_mass, 1e-10):
+        rec.update(verdict=False, why="the dump's leaf mass is not the mass the run started with",
+                   expected=expected_mass)
+    return rec
+
+
+def round_trip(param_path, h5py, ds=None, fields=None, expected_mass=None):
+    from experiments.stg04_3d.t1 import collect
+    fields = fields or collect.FIELDS
+    ds = ds if ds is not None else collect.load(param_path)
+    return compare(raw_totals(param_path, h5py, fields), yt_totals(ds, fields),
+                   expected_mass=expected_mass)

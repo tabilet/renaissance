@@ -136,7 +136,8 @@ def run_commands(problem, build, ranks, param_name="t1.enzo", restart_from=None)
     parameter file (or -r and the dump to restart from), in the run's own directory."""
     exe = enzo_binary(build)
     args = ["-r", restart_from] if restart_from else [param_name]
-    return ["mpirun", "-np", str(ranks), exe, *args]
+    debug = ["-d"] if problem in problems.ENZO_DEBUG else []   # step 7 reads -d's cycle lines
+    return ["mpirun", "-np", str(ranks), exe, *debug, *args]
 
 
 def write_params(path, params):

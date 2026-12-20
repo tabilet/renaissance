@@ -628,3 +628,196 @@ def ic_energy(dump):
     mean_vx = float(np.mean(lf["x-velocity"]))
     return _rec(ok, "total = internal + kinetic in every cell" if ok else "energy inconsistent",
                 mean_vx_code=mean_vx)
+
+
+# ------------------------------------------------- step 6: the compiled tracer cases on the build
+
+def leaf_affected(d, phi_c, level=None):
+    """Per tracer of a dump: the patch's test on the cell that decides it, Floor_Colour >=
+    phi_c * Density (FloorHistoryAffectedAt), on its leaf cell (collect.tracer_cells), or with
+    `level` on the cell of the grid at that level holding it. Returns (affected, held, leaf
+    level); held is False where no grid holds the tracer."""
+    tr = d["tracers"]
+    pos = np.asarray(tr["pos"], float).reshape(-1, 3)
+    n = len(pos)
+    aff, held, lev = np.zeros(n, bool), np.zeros(n, bool), np.full(n, -1)
+    for g in sorted(d["grids"], key=lambda g: g["level"]):
+        if level is not None and g["level"] != level:
+            continue
+        inside = np.all((pos >= g["left"]) & (pos < g["right"]), axis=1) & (g["level"] > lev)
+        if not inside.any():
+            continue
+        shape = np.asarray(g["leaf"].shape)
+        ijk = np.clip(np.floor((pos[inside] - g["left"]) / g["dx"]).astype(int), 0, shape - 1)
+        flat = np.ravel_multi_index(ijk.T, tuple(shape))
+        fc = np.asarray(g["fields"]["Floor_Colour"]).ravel()[flat]
+        rho = np.asarray(g["fields"]["Density"]).ravel()[flat]
+        w = np.nonzero(inside)[0]
+        aff[w], held[w], lev[w] = fc >= phi_c * rho, True, g["level"]
+    return aff, held, lev
+
+
+def _judged_dumps(dumps):
+    return [d for d in dumps if d["cycle"] > 0]
+
+
+def tracer_leaf_static(dumps, phi_c):
+    """The static case: with no flow phi / rho stays 0 or 1, so after the first cycle every
+    tracer's flag equals its leaf cell's verdict, at every judged dump. The case must have
+    tested something: on every level some tracers flagged and some not, and some tracers whose
+    covered root cell passes the test while their leaf cell does not."""
+    judged = _judged_dumps(dumps)
+    if not judged:
+        return _rec(False, "no dump after cycle 0")
+    per = []
+    for d in judged:
+        aff, held, lev = leaf_affected(d, phi_c)
+        flag = np.asarray(d["tracers"]["flag"], bool)
+        if not held.all():
+            return _rec(False, "a tracer lies in no grid", cycle=d["cycle"],
+                        ids=d["tracers"]["id"][~held][:20].tolist())
+        bad = flag != aff
+        if bad.any():
+            ids = d["tracers"]["id"]
+            return _rec(False, "a tracer's flag differs from its leaf cell's verdict",
+                        cycle=d["cycle"], wrongly_flagged=ids[bad & flag][:20].tolist(),
+                        missed=ids[bad & ~flag][:20].tolist(), n_bad=int(bad.sum()))
+        root, _, _ = leaf_affected(d, phi_c, level=0)
+        per.append({"cycle": d["cycle"], "n": int(flag.size), "flagged": int(flag.sum()),
+                    "levels": {int(L): [int((flag & (lev == L)).sum()), int((~flag & (lev == L)).sum())]
+                               for L in np.unique(lev)},
+                    "root_in_leaf_out": int((root & ~aff & (lev > 0)).sum()),
+                    "root_out_leaf_in": int((~root & aff & (lev > 0)).sum())})
+    last = per[-1]
+    tested = (len(last["levels"]) >= 3 and all(a > 0 and b > 0 for a, b in last["levels"].values())
+              and last["root_in_leaf_out"] > 0)
+    if not tested:
+        return _rec(False, "the case did not test leaf decisions on every level", samples=per)
+    return _rec(True, "every tracer's flag equals its leaf cell's verdict at every judged dump",
+                samples=per)
+
+
+def tracer_leaf_moving(by_ranks, phi_c, oks=None, end=None, velocity=1.0):
+    """The moving case on several rank counts: on each, no tracer misses (every tracer whose
+    leaf cell passes the test is flagged at each judged dump), flags are kept, and some tracers
+    are flagged after the first judged dump and some flagged tracers cross x = 0.5 (the level-2
+    and rank boundary); across rank counts the same samples and the same flags by tracer ID."""
+    oks = oks or {r: True for r in by_ranks}
+    out = {}
+    for r, dumps in sorted(by_ranks.items()):
+        if not oks.get(r, False):
+            return _rec(False, f"the run on {r} ranks did not finish successfully")
+        if end is not None and not reaches(dumps, **end):
+            return _rec(False, f"the run on {r} ranks stopped before its end")
+        judged = _judged_dumps(dumps)
+        if len(judged) < 2:
+            return _rec(False, f"fewer than two dumps after cycle 0 on {r} ranks")
+        for d in judged:
+            aff, held, _ = leaf_affected(d, phi_c)
+            flag = np.asarray(d["tracers"]["flag"], bool)
+            if not held.all():
+                return _rec(False, "a tracer lies in no grid", ranks=r, cycle=d["cycle"])
+            if (aff & ~flag).any():
+                return _rec(False, "a tracer in a cell that passes the test is not flagged",
+                            ranks=r, cycle=d["cycle"],
+                            missed=d["tracers"]["id"][aff & ~flag][:20].tolist())
+        s = sticky(judged)
+        if not s["verdict"]:
+            return dict(s, ranks=r)
+        first, last = judged[0]["tracers"], judged[-1]["tracers"]
+        if not np.array_equal(first["id"], last["id"]):
+            return _rec(False, "the tracers changed between dumps", ranks=r)
+        new = int((last["flag"] & ~first["flag"]).sum())
+        x0 = np.asarray(first["pos"])[:, 0]
+        x1 = x0 + velocity * (judged[-1]["time"] - judged[0]["time"])
+        crossed = int((last["flag"] & (x0 < 0.5) & (x1 >= 0.5)).sum())
+        out[r] = {"flagged": int(last["flag"].sum()), "new_after_first": new,
+                  "crossed_half": crossed}
+        if new == 0 or crossed == 0:
+            return _rec(False, "the case did not move flagged tracers across boundaries or "
+                        "flag any after the first judged dump", ranks=r, values=out[r])
+    rs = sorted(by_ranks)
+    base = _judged_dumps(by_ranks[rs[0]])
+    for r in rs[1:]:
+        other = _judged_dumps(by_ranks[r])
+        if [d["cycle"] for d in other] != [d["cycle"] for d in base]:
+            return _rec(False, f"{r} ranks wrote other samples than {rs[0]}")
+        for a, b in zip(base, other):
+            if not (np.array_equal(a["tracers"]["id"], b["tracers"]["id"])
+                    and np.array_equal(a["tracers"]["flag"], b["tracers"]["flag"])):
+                return _rec(False, f"flags differ between {rs[0]} and {r} ranks",
+                            cycle=a["cycle"])
+    return _rec(True, "no tracer missed, flags kept, and the same flags on every rank count",
+                per_ranks=out)
+
+
+# ------------------------------------------------------- step 7: the dump model against the build
+
+def dump_model(trace, logged, stop_cpu, targets=(), case="stop", print_rtol=1e-5):
+    """Replays driver/enzo_output.dumps_written on the run's own cycles and compares it with
+    the dumps Enzo logged. `trace` is collect.enzo_cycles; `logged` is [(name, cycle,
+    redshift)] from OutputLog with each dump's own redshift; `targets` the listed output
+    redshifts by RD number. The redshift dumps are an input to the replay (cycle by cycle, as
+    the run logged them); each is checked separately to be on the first cycle past its target.
+    What the replay predicts is every data dump after cycle 0 (CPU-time or final) and the
+    stopping cycle. A cycle where the rule's margin, CPUTime + 2 Last - StopCPUTime, is within
+    the printed precision cannot be decided from the log and is reported, not counted.
+    case "stop" needs a CPU-time dump before the stopping cycle and one on it; "coincident"
+    needs a CPU-time dump and a redshift dump on the stopping cycle."""
+    from experiments.stg04_3d.driver import enzo_output as eo
+    cyc = [c for c in trace["cycles"] if c["cycle"] > 0]
+    if not cyc:
+        return _rec(False, "no cycle after the start")
+    rd = {}
+    for name, cycle, _ in logged:
+        if name.startswith("RD"):
+            rd[cycle] = rd.get(cycle, 0) + 1
+    model = [eo.Cycle(cpu_after=c["cpu"], last=c["last"], redshift_targets=rd.get(c["cycle"], 0))
+             for c in cyc]
+    pred, stop_k = eo.dumps_written(model, stop_cpu)
+    pred_dd = sorted(cyc[k]["cycle"] for k, kind in pred if kind in ("cpu", "final"))
+    got_dd = sorted(c for n, c, _ in logged if n.startswith("DD") and c > 0)
+    close = {c["cycle"] for c in cyc
+             if abs(c["cpu"] + 2 * c["last"] - stop_cpu) <= print_rtol * max(stop_cpu, c["cpu"])}
+    disagree = sorted(set(pred_dd) ^ set(got_dd))
+    undecided = [c for c in disagree if c in close]
+    wrong = [c for c in disagree if c not in close]
+    last_cycle = cyc[-1]["cycle"]
+    values = {"predicted_dd": pred_dd, "logged_dd": got_dd, "redshift_cycles": sorted(rd),
+              "stop_cycle_predicted": None if stop_k is None else cyc[stop_k]["cycle"],
+              "last_cycle": last_cycle, "undecided": undecided}
+    if wrong:
+        return _rec(False, "the model's data dumps differ from Enzo's", wrong=wrong, **values)
+    if stop_k is None or cyc[stop_k]["cycle"] != last_cycle or not trace["stopped_on_cpu"]:
+        return _rec(False, "the model's stopping cycle differs from Enzo's", **values)
+    for name, cycle, z in logged:
+        if not name.startswith("RD"):
+            continue
+        i = int(name[2:])
+        zb = trace["z_before"].get(cycle)
+        if i >= len(targets) or zb is None or not (zb > targets[i] >= z):
+            return _rec(False, f"{name} is not on the first cycle past its target",
+                        target=None if i >= len(targets) else targets[i], z_before=zb, z=z,
+                        **values)
+    dd = set(got_dd)
+    if case == "stop":
+        covered = last_cycle in dd and any(c < last_cycle for c in dd)
+    else:
+        covered = last_cycle in dd and rd.get(last_cycle, 0) > 0
+    if not covered:
+        return _rec(False, f"the run did not produce the {case} case", **values)
+    return _rec(True, "the model's dumps and stopping cycle agree with Enzo's", **values)
+
+
+def phase_times(trace, ev, logged, run_wall_s):
+    """Measured, not judged: the largest cycle sample (Last), and from Evtime the largest level,
+    rebuild and loop times, the loop time less level and rebuild on cycles that wrote a dump
+    (the writes), and the run's whole wall time, for T2's segment-1 budget."""
+    lasts = [c["last"] for c in trace["cycles"] if c["cycle"] > 0]
+    wrote = {c for _, c, _ in logged}
+    writes = [e["loop_s"] - e["level_s"] - e["rebuild_s"] for e in ev if e["cycle"] in wrote]
+    return {"last_max_s": max(lasts, default=None),
+            "level_max_s": max((e["level_s"] for e in ev), default=None),
+            "rebuild_max_s": max((e["rebuild_s"] for e in ev), default=None),
+            "loop_max_s": max((e["loop_s"] for e in ev), default=None),
+            "write_cycle_extra_max_s": max(writes, default=None), "run_wall_s": run_wall_s}

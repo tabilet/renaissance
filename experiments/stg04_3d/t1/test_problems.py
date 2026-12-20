@@ -31,7 +31,9 @@ class Problems(unittest.TestCase):
                  "diag_equivalence_kh": "8", "two_rank_clamp": "8",
                  "mixing_leakage": "8", "refine_derefine": "8", "mpi_1_and_8": "8", "restart": "8",
                  "periodic_flow": "8", "pancake": "20", "tracer_restart": "20",
-                 "streaming_decay": "22", "ic_64": "30"}
+                 "streaming_decay": "22", "ic_64": "30", "tracer_leaf_static": "8",
+                 "tracer_leaf_moving": "8", "dump_model_stop": "22",
+                 "dump_model_coincident": "22"}
         seen = set()
         for name, b, p in _all():
             self.assertEqual(p["ProblemType"], types[name], name)
@@ -39,8 +41,26 @@ class Problems(unittest.TestCase):
             self.assertEqual(p["FileDirectedOutput"], "0")
             seen.add(name)
         self.assertEqual(seen, set(types))
-        self.assertEqual(set(P.REGISTRY) - {"diag_equivalence", "diag_equivalence_kh", "two_rank_clamp"},
-                         set(g.T1_PROBLEMS))
+        self.assertEqual(set(P.REGISTRY) - P.EXTRA_PROBLEMS, set(g.T1_PROBLEMS))
+
+    def test_tracer_leaf_cases(self):
+        s = P.enzo_params("tracer_leaf_static", "diag")
+        m = P.enzo_params("tracer_leaf_moving", "diag")
+        self.assertEqual((s["KHBulkVelocity"], m["KHBulkVelocity"]), ("0", "1.0"))
+        for p in (s, m):
+            self.assertEqual(p["T1FloorColourRegionFlagTracers"], "0")
+            self.assertEqual((p["StaticHierarchy"], p["MaximumRefinementLevel"]), ("1", "2"))
+            self.assertEqual((p["KHVelocityJump"], p["KHPerturbationAmplitude"]), ("0", "0"))
+            self.assertEqual(p["KHInnerDensity"], p["KHOuterDensity"])
+            self.assertEqual(p["UseMinimumPressureSupport"], "0")
+            # the tracer lattice: odd multiples of 1/128, never on an edge of a 1/64 cell
+            self.assertEqual(float(p["TracerParticleCreationSpacing"]), 1 / 64)
+        self.assertEqual(P.ranks("tracer_leaf_moving"), (1, 2, 8))
+        # the box's x edges against the cell centres at each level (the comment in problems)
+        lo, hi = 0.41, 0.6
+        inside = lambda c: lo <= c < hi
+        self.assertTrue(inside(0.59375) and not inside(0.609375))
+        self.assertTrue(not inside(0.40625) and inside(0.4140625))
 
     def test_unequal_dimensions_and_event_log(self):
         for name in ("mixing_leakage", "refine_derefine", "mpi_1_and_8", "restart",

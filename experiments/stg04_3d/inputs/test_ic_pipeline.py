@@ -46,6 +46,15 @@ def fake_camb(version="2.0.5", kmax=1300.0):
         def get_sigma8_0(self):
             return 0.8102
 
+        transfer_redshifts = np.array([200.0, 0.0])
+
+        def get_sigma8(self):
+            return np.array([0.0041, 0.8102])
+
+        def get_matter_power_interpolator(self, **kw):
+            calls["pk_interp"] = kw
+            return types.SimpleNamespace(P=lambda z, k: np.full_like(np.asarray(k, float), 1e-3))
+
         def get_background_redshift_evolution(self, z, names, format):
             return {"x_e": np.array([0.01]), "T_b": np.array([520.0])}
 
@@ -64,6 +73,9 @@ class Camb(unittest.TestCase):
         self.assertGreaterEqual(calls["power"][1], 1200 * 0.674)
         self.assertEqual(out["table"].shape, (50, 13))
         self.assertEqual((out["sigma8"], out["x_e"], out["T_gas"]), (0.8102, 0.01, 520.0))
+        self.assertEqual(out["check_a"]["sigma8_z"], 0.0041)              # CAMB's, at z = 200
+        self.assertEqual(calls["pk_interp"]["nonlinear"], False)
+        self.assertEqual(len(out["check_a"]["pk"]), 50)
 
     def test_refusals(self):
         with self.assertRaises(ValueError):

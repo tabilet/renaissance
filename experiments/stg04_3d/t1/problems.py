@@ -207,10 +207,16 @@ REGISTRY = {
     "tracer_restart":    ("tracer known flow", ("patched",), 8, "A"),
     "ic_64":             ("IC check (c)", ("patched",), 8, "A"),
     "streaming_decay":   ("streaming decay", ("patched",), 1, "A"),
+    "tracer_leaf_static": ("compiled tracer cases (step 6)", ("diag",), 8, "A"),
+    "tracer_leaf_moving": ("compiled tracer cases (step 6)", ("diag",), (1, 2, 8), "A"),
+    "dump_model_stop":   ("dump model (step 7)", ("patched",), 1, "A"),
+    "dump_model_coincident": ("dump model (step 7)", ("patched",), 1, "A"),
 }
 
-assert set(REGISTRY) == set(g.T1_PROBLEMS) | {"diag_equivalence", "diag_equivalence_kh",
-                                              "two_rank_clamp"}
+EXTRA_PROBLEMS = {"diag_equivalence", "diag_equivalence_kh", "two_rank_clamp",
+                  "tracer_leaf_static", "tracer_leaf_moving", "dump_model_stop",
+                  "dump_model_coincident"}
+assert set(REGISTRY) == set(g.T1_PROBLEMS) | EXTRA_PROBLEMS
 EVENT_LOG = {"T1FloorEventLog": "1"}
 # the restart tests' first halves (run.plan_runs), and each half's intended end
 HALF = {"restart": {"StopTime": "1.0"}, "tracer_restart": {"CosmologyFinalRedshift": "5"}}
@@ -225,6 +231,51 @@ TWO_RANK_CLAMP = {"StaticHierarchy": "1", "MaximumRefinementLevel": "1",
                   "T1FloorColourRegionLeft": "0.1875 0 0",
                   "T1FloorColourRegionRight": "0.21875 0.75 0.5",
                   "T1FloorColourRegionFlagTracers": "1"}
+
+
+# Step 6, the compiled tracer cases (Peter, 2026-12-20 09:59 UTC: "Write the checks"): a
+# uniform periodic box on a 16^3 root with two static levels, a phi box set by cell centre at
+# the start on every grid (T1FloorColourRegion, its tracers not flagged by it), and tracers on a
+# 1/64 lattice, at odd multiples of 1/128, so no tracer sits on a cell edge at any level. The
+# box's x edges put a covered root cell's centre inside the box where its leaf cells lie
+# outside (x = 0.6: root centre 0.59375 in, level-1 centre 0.609375 out) and the reverse
+# (x = 0.41: root centre 0.40625 out, level-2 centres 0.4140625 and 0.4296875 in); below
+# y = 0.25 the root is the leaf. The static case has no flow, so phi / rho stays 0 or 1 and each
+# tracer's flag must equal its leaf cell's verdict exactly. The moving case carries everything
+# along x at the bulk velocity across the level-2, level-1 and rank boundaries at x = 0.5 and
+# 0.75 and the periodic seam, on 1, 2 and 8 ranks.
+TRACER_LEAF = {"StaticHierarchy": "1", "MaximumRefinementLevel": "2",
+               "StaticRefineRegionLevel[0]": "0",
+               "StaticRefineRegionLeftEdge[0]": "0.25 0.25 0.25",
+               "StaticRefineRegionRightEdge[0]": "0.75 0.75 0.75",
+               "StaticRefineRegionLevel[1]": "1",
+               "StaticRefineRegionLeftEdge[1]": "0.375 0.375 0.375",
+               "StaticRefineRegionRightEdge[1]": "0.5 0.625 0.625",
+               "TopGridDimensions": "16 16 16",
+               "TracerParticleCreationSpacing": "0.015625",
+               "TracerParticleCreationLeftEdge": "0 0 0",
+               "TracerParticleCreationRightEdge": "1 1 1",
+               "T1FloorColourRegionOn": "1", "T1FloorColourRegionLeft": "0.41 0 0",
+               "T1FloorColourRegionRight": "0.6 1 1", "T1FloorColourRegionFlagTracers": "0"}
+
+
+# Step 7, the StopCPUTime dump model (driver/enzo_output.dumps_written) against the real build:
+# the streaming problem's cheap cosmological box, run with Enzo's -d so that CheckForOutput
+# prints each cycle's CPUTime and LastCycleCPUTime (CheckForOutput.C:130-135). dump_model_stop
+# expands slowly enough (CosmologyMaxExpansionRate 1e-4) to stop on CPU time after many cycles,
+# which brings near-limit CPU-time dumps before the stopping cycle; dump_model_coincident stops
+# on its first cycle with a target redshift that cycle reaches (199.99, below z = 200 after one
+# step of at most 1% in a), so the stopping cycle's CPU-time dump and a redshift dump coincide.
+# One rank: Enzo takes the CPU-time decision on each rank from that rank's own clock
+# (EvolveHierarchy.C:562-564, CheckForOutput.C:136-138) while Stop is broadcast from the root
+# (EvolveHierarchy.C:594), which is reported to Dots separately; this check is of the rule.
+ENZO_DEBUG = {"dump_model_stop", "dump_model_coincident"}
+DUMP_MODEL = {
+    "dump_model_stop": {"StopCPUTime": "20", "CosmologyMaxExpansionRate": "1e-4",
+                        "CosmologyFinalRedshift": "10"},
+    "dump_model_coincident": {"StopCPUTime": "1e-3", "CosmologyFinalRedshift": "10",
+                              "CosmologyOutputRedshift[0]": "199.99"},
+}
 
 
 def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=None):
@@ -251,6 +302,12 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
         p.update(_kh(shear=False, max_level=0, stop_time="0.75", dump_dt="0.125"))
         p.update(UNEQUAL)
         p.update(TWO_RANK_CLAMP)
+    elif problem in ("tracer_leaf_static", "tracer_leaf_moving"):
+        moving = problem == "tracer_leaf_moving"
+        p.update(_kh(shear=False, max_level=0, stop_time="0.5" if moving else "0.25",
+                     dump_dt="0.0625"))
+        p.update(TRACER_LEAF)
+        p["KHBulkVelocity"] = "1.0" if moving else "0"
     elif problem == "no_floor_control":
         p.update(_collapse(floor=False))
     elif problem in ("mixing_leakage",):
@@ -284,6 +341,12 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
         p.update(_kh(shear=False, max_level=0, stop_time="1.5", dump_dt="0.25"))
     elif problem == "streaming_decay":
         p.update(_streaming())
+    elif problem in DUMP_MODEL:
+        q = _streaming()
+        for k in [k for k in q if k.startswith("CosmologyOutputRedshift[")]:
+            del q[k]
+        p.update(q)
+        p.update(DUMP_MODEL[problem])
     elif problem == "ic_64":
         q, _ = _cosmology_64(gas_state)
         p.update(q)

@@ -64,8 +64,20 @@ def camb_outputs(camb, cosmo=clock.PLAN, z=200.0):
         raise ValueError(f"CAMB table stops at k = {table[-1, 0]:g} h/Mpc")
     sigma8 = float(np.atleast_1d(res.get_sigma8_0())[0])
     ev = res.get_background_redshift_evolution([z], ["x_e", "T_b"], format="dict")
+    # CAMB's own sigma_8 and linear matter power at z, for IC check (a) against the table
+    # (inputs/music_check.check_a), which reads the written table back independently
+    zs = np.asarray(res.transfer_redshifts, float)
+    s8 = np.atleast_1d(res.get_sigma8())
+    jz = int(np.argmin(np.abs(zs - z)))
+    if abs(zs[jz] - z) > 1e-6 or len(s8) != len(zs):
+        raise ValueError(f"no CAMB sigma_8 at z = {z}")
+    interp = res.get_matter_power_interpolator(nonlinear=False, hubble_units=True, k_hunit=True,
+                                               var1="delta_tot", var2="delta_tot")
+    kh = table[:, 0]
+    pk = np.asarray(interp.P(z, kh), float).ravel()
     return {"table": table, "sigma8": sigma8, "x_e": float(np.atleast_1d(ev["x_e"])[0]),
-            "T_gas": float(np.atleast_1d(ev["T_b"])[0]), "z": float(z), "camb": version}
+            "T_gas": float(np.atleast_1d(ev["T_b"])[0]), "z": float(z), "camb": version,
+            "check_a": {"sigma8_z": float(s8[jz]), "k_h": kh, "pk": pk}}
 
 
 def write_camb_table(path, table):
@@ -80,11 +92,12 @@ def write_camb_table(path, table):
             f.write(" ".join(f"{v:.10e}" for v in row) + "\n")
 
 
-def music_config(cfg, transfer_file, sigma8, out_dir, cosmo=clock.PLAN):
+def music_config(cfg, transfer_file, sigma8, out_dir, cosmo=clock.PLAN, lpt2=True):
     """MUSIC v2's configuration for a unigrid box from the run config (generator.ic_settings):
     the plan's cosmology, CAMB's table and sigma_8, baryons with separate velocities, 2LPT, the
     run's seed at the root level, Enzo output, and the white noise kept on disk (disk_cached),
-    which the mode-by-mode check reads."""
+    which the mode-by-mode check reads. lpt2=False is IC check (b)'s second, linear run of the
+    same box and seed (inputs/music_check)."""
     if not (isinstance(sigma8, float) and 0.5 < sigma8 < 1.2):
         raise ValueError("sigma_8 from CAMB is required")
     h = cosmo.H0 / 100.0
@@ -100,7 +113,8 @@ def music_config(cfg, transfer_file, sigma8, out_dir, cosmo=clock.PLAN):
         f"levelmin = {lmin}", f"levelmin_TF = {lmin}", f"levelmax = {lmin}",
         "padding = 8", "overlap = 4",
         "ref_center = 0.5, 0.5, 0.5", "ref_extent = 1.0, 1.0, 1.0",
-        "align_top = yes", "baryons = yes", "use_2LPT = yes", "use_LLA = no",
+        "align_top = yes", "baryons = yes", f"use_2LPT = {'yes' if lpt2 else 'no'}",
+        "use_LLA = no",
         "periodic_TF = yes",
         "[cosmology]",
         f"Omega_m = {om:.6f}", f"Omega_L = {1 - om:.6f}", f"Omega_b = {ob:.6f}",
