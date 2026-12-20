@@ -85,6 +85,17 @@ class Rule(unittest.TestCase):
         self.assertIn("cycle-0", not_zero["why"])
 
 
+def passing_stage_a():
+    """A stage A record in which every gate's verdict is true."""
+    rec = {}
+    for _, _, path in stages.HARD_STOPS + stages.QUALIFICATION:
+        x = rec
+        for k in path[:-1]:
+            x = x.setdefault(k, {})
+        x[path[-1]] = True if path[-1] == "diag_counts" else {"verdict": True}
+    return rec
+
+
 class StageBGate(unittest.TestCase):
     NOW = {"patches": {"a.diff": "1"},
            "binaries": {"diag": "2", "patched": "3", "unpatched": "4", "music": "5"},
@@ -94,9 +105,9 @@ class StageBGate(unittest.TestCase):
 
     def record(self, chosen=1e-3, verdict=True, **over):
         r = {"binding": dict(self.NOW), "attempt_id": "att1", "attempt_sha256": "msha",
-             "completed": True, "inputs": dict(self.INPUTS),
-             "judged": {"mixing_leakage": {"phi_c": {"verdict": verdict, "chosen": chosen,
-                                                      "why": "x"}}}}
+             "completed": True, "inputs": dict(self.INPUTS)}
+        r.update(passing_stage_a())
+        r["judged"]["mixing_leakage"]["phi_c"] = {"verdict": verdict, "chosen": chosen, "why": "x"}
         r.update(over)
         return r
 
@@ -138,7 +149,7 @@ class StageBGate(unittest.TestCase):
     def test_the_frozen_value_must_be_given(self):
         self.assertIn("not the frozen", self.gate(args=self.args(phi_c=3e-3)))
         self.assertIn("not the frozen", self.gate(args=self.args(phi_c=None)))
-        self.assertIn("froze no phi_c", self.gate(record=self.record(None, False)))
+        self.assertIn("HS-16", self.gate(record=self.record(None, False)))
 
     def test_run_stage_b_stops_before_any_run(self):
         import json, os, tempfile
@@ -353,6 +364,55 @@ class Lock(unittest.TestCase):
                 self.assertIn("attempt lock", str(cm.exception))
             finally:
                 held.close()
+
+
+class Gates(unittest.TestCase):
+    def set(self, rec, path, value):
+        x = rec
+        for k in path[:-1]:
+            x = x[k]
+        x[path[-1]] = value
+
+    def test_every_gate_passing_lets_stage_b_run(self):
+        g = stages.stage_a_gates(passing_stage_a())
+        self.assertEqual(g["outcome"], "stage_b")
+        self.assertEqual(g["failed"], [])
+
+    def test_a_failed_missing_or_unverified_hard_stop_goes_to_peter(self):
+        for gid, _, path in stages.HARD_STOPS:
+            for bad in ({"verdict": False}, {"verdict": None}, {}, "yes"):
+                rec = passing_stage_a()
+                self.set(rec, path, bad)
+                g = stages.stage_a_gates(rec)
+                self.assertEqual(g["outcome"], "stop_for_peter", (gid, bad))
+                self.assertIn(gid, g["failed"])
+        rec = passing_stage_a()
+        del rec["judged"]["cpu_dump_split"]
+        self.assertEqual(stages.stage_a_gates(rec)["outcome"], "stop_for_peter")
+
+    def test_a_hard_stop_comes_before_the_fallback(self):
+        rec = passing_stage_a()
+        self.set(rec, ("judged", "floor_acts"), {"verdict": False})
+        self.assertEqual(stages.stage_a_gates(rec)["outcome"], "fallback")
+        self.set(rec, ("judged", "unchanged_hydro"), {"verdict": False})
+        self.assertEqual(stages.stage_a_gates(rec)["outcome"], "stop_for_peter")
+
+    def test_each_failed_qualification_test_takes_the_fallback(self):
+        for gid, _, path in stages.QUALIFICATION:
+            rec = passing_stage_a()
+            self.set(rec, path, False if path[-1] == "diag_counts" else {"verdict": None})
+            g = stages.stage_a_gates(rec)
+            self.assertEqual(g["outcome"], "fallback", gid)
+            self.assertEqual(g["failed"], [gid])
+
+    def test_the_stage_b_gate_refuses_both(self):
+        sb = StageBGate()
+        rec = sb.record()
+        self.set(rec, ("judged", "restart"), {"verdict": False})
+        self.assertIn("fallback", sb.gate(record=rec))
+        rec = sb.record()
+        self.set(rec, ("judged", "write_check"), {"verdict": False})
+        self.assertIn("stop for Peter", sb.gate(record=rec))
 
 
 if __name__ == "__main__":

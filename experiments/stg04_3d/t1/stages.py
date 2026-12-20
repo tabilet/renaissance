@@ -749,6 +749,72 @@ def binding():
             "binaries": bins, "commit": commit}
 
 
+# The stage A results that decide whether stage B runs (requests draft, Request 4; Dots' reviews
+# of 12:31 and 12:34 UTC), each by a stable id and the path to its verdict in stage A's record.
+# A hard stop goes to Peter and nothing more runs; a failed qualification test means the patch
+# is not qualified and plan §6.2's fallback applies, so stage B (tests 8 and 9) is not run. Only
+# a verdict that is exactly true passes: false, None (unverified) or missing all fail.
+HARD_STOPS = (
+    ("HS-01", "the write-time digest check", ("judged", "write_check")),
+    ("HS-02", "unchanged hydrodynamics, patched against unpatched (floor test 3)",
+     ("judged", "unchanged_hydro")),
+    ("HS-03", "the streaming decay test", ("judged", "streaming_decay")),
+    ("HS-04", "IC checks (a) and (b)", ("judged", "ic_a_b")),
+    ("HS-05", "IC check (c), the 64^3 ICs in Enzo", ("judged", "ic_64")),
+    ("HS-06", "the Zel'dovich pancake", ("judged", "pancake")),
+    ("HS-07", "the periodic flow", ("judged", "periodic_flow")),
+    ("HS-08", "the tracer restart", ("judged", "tracer_restart")),
+    ("HS-09", "the static tracer leaf case", ("judged", "tracer_leaf_static")),
+    ("HS-10", "the moving tracer leaf case", ("judged", "tracer_leaf_moving")),
+    ("HS-11", "the dump model at the CPU-time stop", ("judged", "dump_model_stop")),
+    ("HS-12", "the dump model with a coincident redshift dump", ("judged", "dump_model_coincident")),
+    ("HS-13", "the multi-rank CPU-time checkpoint and reload", ("judged", "cpu_dump_split")),
+    ("HS-14", "the yt round trip", ("judged", "round_trip")),
+    ("HS-15", "the reducer's tests with the linking cases", ("reducer_tests",)),
+    ("HS-16", "phi_c frozen by the approved rule", ("judged", "mixing_leakage", "phi_c")),
+    ("HS-17", "Grackle's table-free cooling check", ("judged", "grackle_check")),
+)
+QUALIFICATION = (
+    ("Q-01", "the diagnostic build matches the patched build", ("judged", "diag_counts")),
+    ("Q-02", "floor test 1, the floor acts and marks", ("judged", "floor_acts")),
+    ("Q-03", "floor test 2, the no-floor control", ("judged", "no_floor_control")),
+    ("Q-04", "floor test 4, phi conserved in mixing", ("judged", "mixing_leakage", "conservation")),
+    ("Q-05", "floor test 5, refinement: conserved", ("judged", "refine_derefine", "conservation")),
+    ("Q-06", "floor test 5, refinement: flags kept", ("judged", "refine_derefine", "sticky")),
+    ("Q-07", "floor test 5, refinement: derefined", ("judged", "refine_derefine", "derefined")),
+    ("Q-08", "floor test 6, 1 and 8 ranks identical", ("judged", "mpi_1_and_8", "identical")),
+    ("Q-09", "floor test 7, restart identical", ("judged", "restart")),
+)
+
+
+def _verdict(rec, path):
+    x = rec
+    for k in path:
+        if not isinstance(x, dict) or k not in x:
+            return None
+        x = x[k]
+    if isinstance(x, dict):
+        x = x.get("verdict")
+    return x is True
+
+
+def stage_a_gates(a):
+    """Each gate's result from stage A's record, recomputed from its verdicts, and the outcome:
+    "stop_for_peter" if any hard stop failed (checked first), "fallback" if every hard stop
+    passed and a qualification test failed (plan §6.2; stage B does not run), "stage_b"
+    otherwise."""
+    hard = {i: {"what": w, "passed": _verdict(a, p)} for i, w, p in HARD_STOPS}
+    qual = {i: {"what": w, "passed": _verdict(a, p)} for i, w, p in QUALIFICATION}
+    if not all(v["passed"] for v in hard.values()):
+        outcome = "stop_for_peter"
+    elif not all(v["passed"] for v in qual.values()):
+        outcome = "fallback"
+    else:
+        outcome = "stage_b"
+    return {"hard_stops": hard, "qualification": qual, "outcome": outcome,
+            "failed": sorted(i for i, v in {**hard, **qual}.items() if not v["passed"])}
+
+
 def stage_b_gate(a, args, now, record_sha):
     """Stage B runs only on the completed stage A record of this attempt: its digest is the one
     stage A printed (`--stage-a-sha256`), its attempt id and manifest digest are the current
@@ -770,6 +836,13 @@ def stage_b_gate(a, args, now, record_sha):
     given = runmod.input_identity(args)
     if a.get("inputs") != given or manifest.get("inputs") != given:
         return "stage A ran with other inputs"
+    g = stage_a_gates(a)
+    if g["outcome"] == "stop_for_peter":
+        return "a hard stop failed in stage A (" + ", ".join(
+            i for i in g["failed"] if i.startswith("HS")) + "); stop for Peter"
+    if g["outcome"] == "fallback":
+        return "the patch is not qualified (" + ", ".join(g["failed"]) + "); plan §6.2's " \
+               "fallback applies and stage B does not run"
     phi_c = getattr(args, "phi_c", None)
     rule = (a.get("judged", {}).get("mixing_leakage") or {}).get("phi_c") or {}
     if not rule.get("verdict") or rule.get("chosen") is None:
@@ -801,6 +874,7 @@ def run_stage(stage, args, execute, out):
         rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
         rec["judged"]["round_trip"] = runmod.cap().bounded(
             "the yt round trip", round_trips, rec["judged"].pop("_round_trip_samples", {}))
+        rec["gates"] = stage_a_gates(rec)
     else:
         rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args))
     return rec

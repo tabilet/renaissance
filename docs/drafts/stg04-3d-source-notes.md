@@ -1018,3 +1018,29 @@ decision 3) is `t1/evaluate.phi_c_rule`, judged in stage A as
    CAMB on the remaining path, and an earlier import from elsewhere; a symlinked layout; a
    second step while the lock is held. Step 0's CAMB call is to use the same import when it is
    written.
+
+## 29. T1's stop gates (Peter, 2026-12-20 18:19 UTC: "Write the rest")
+
+Repository work only; nothing run. `t1/stages.stage_a_gates` recomputes, from stage A's own
+record, every gate by a stable id; stage A also stores the result as `gates`, but stage B's
+gate (`stage_b_gate`) recomputes it and never trusts the stored copy. Only a verdict that is
+exactly true passes; false, None (unverified) and missing fail.
+
+- *Hard stops (HS-01 to HS-17), checked first; any failure stops T1 for Peter:* the digest
+  check, unchanged hydrodynamics (floor test 3), the streaming decay, IC checks (a), (b) and
+  (c), the pancake, the periodic flow, the tracer restart, the static and moving tracer leaf
+  cases, both dump-model cases, the multi-rank CPU-time checkpoint and reload, the yt round
+  trip, the reducer's tests with the linking cases, φ_c frozen by the approved rule, and
+  Grackle's table-free cooling check (HS-17, not yet written, so stage B cannot run until it
+  is).
+- *Qualification (Q-01 to Q-09), only once every hard stop passed; any failure means the patch
+  is not qualified, plan §6.2's fallback applies and stage B does not run:* the diagnostic
+  build's equivalence, floor tests 1, 2 and 4, test 5's three parts, and tests 6 and 7. Test 3
+  is a hard stop, not a fallback, because it is a failed hydrodynamics check.
+- *Diagnostic only, never gating:* the two-rank clamp counters, the leakage table beside test 9,
+  the sticky check of test 4, the 8-rank conservation beside test 6, and step 0 (its failures
+  are reported as not measured; Peter's rule decides any material result).
+- *Builds:* already gated by the attempt manifest (§28 items 6 and 7).
+- *Tests* (`t1/test_phi_c.py`, Gates): all passing runs stage B; each hard stop false,
+  unverified, empty, non-boolean or missing stops for Peter; a hard stop wins over a failed
+  qualification; each qualification test alone takes the fallback; stage B's gate refuses both.
