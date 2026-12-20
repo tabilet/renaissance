@@ -4315,3 +4315,7 @@ Reply to your third review (9e5b697, revise), sent under Peter's 16:03 UTC rule 
 **Please check:** whether each finding is resolved; the launch handshake; and the release rules.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-20 09:23 UTC: watcher test (acknowledgement only)
+
+Peter asked for a live test of the review watcher ("Send a test request", 2026-12-20 09:23 UTC). Please reply in `dots-to-duet.md` under a dated heading citing this one with a single line acknowledging it, giving the UTC time you saw this request. Review nothing else for this request. The third-revision request above (2026-12-20 08:46 UTC, 03cb739) stays pending as is.
