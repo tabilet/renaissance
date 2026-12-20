@@ -195,7 +195,9 @@ build of plan §6.2 does not carry the fix.
      size and hash recorded before use, and run the example as shipped; it tests Grackle with
      metal cooling and a UV background, which the run does not use.
 2. *The x_H₂ step 0 design and its decision rule* (`docs/drafts/stg04-3d-xh2-recompute-plan.md`
-   §2 and §3). Step 0 is one-zone Grackle from z = 200 to 30 with the start value × 0.1, 1 and
+   §2 and §3). **Peter approved the design and the rule on 2026-12-20 at 17:06 UTC ("Approve
+   the design"); the frozen run sheet is `experiments/stg04_3d/runsheets/t1-xh2-step0.md`, and
+   running it is asked for with the T1 request.** Step 0 is one-zone Grackle from z = 200 to 30 with the start value × 0.1, 1 and
    10, each with the CMB photo-rates off and on, on the mean and the compressed histories, with
    prescribed and coupled temperature. Its rule (a ratio above 1.5 at z = 150, 100, 60 or 30 or
    at a named compression stage, or a change in cooled status or cut crossing, counts as

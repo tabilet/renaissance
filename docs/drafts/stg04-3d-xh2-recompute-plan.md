@@ -52,8 +52,9 @@ or run, and the minimal-run plan does not change, until Peter approves it.
    - *Recorded:* x_H₂, T and the H₂ cooling time at z = 150, 100, 60 and 30 and at each
      compression stage; convergence at z = 200, through the fast rise and on the plateau; and,
      reported separately for each cut, whether a parcel crosses x_H₂ ≥ 10⁻⁴ or T ≤ 400 K.
-   - *Decision rule (Dots accepted it as a screening rule in its third review, 2026-12-20; it
-     still needs Peter's approval):* rates are compared at fixed seed, and seeds at fixed rates.
+   - *Decision rule (Dots accepted it as a screening rule in its third review, 2026-12-20;
+     Peter approved step 0's design and this rule on 2026-12-20 at 17:06 UTC, "Approve the
+     design"; running it waits for T1's approval):* rates are compared at fixed seed, and seeds at fixed rates.
      The effect is material if, on any history, the larger to smaller ratio of x_H₂ or of the H₂
      cooling time is strictly above 1.5 at any of z = 150, 100, 60 or 30 or at any named
      compression stage (a ratio of exactly 1.5 is not), or if the cooled status changes, or
@@ -64,8 +65,8 @@ or run, and the minimal-run plan does not change, until Peter approves it.
      every patch.
    - *Frozen before any output is opened:* the M12 one-zone trajectories used as compressed
      histories, the compression stages sampled on them, and the time window for the cut
-     crossings, each named in the step 0 run sheet. None is named yet; that run sheet is written
-     only with T1's approval.
+     crossings, each named in the step 0 run sheet, `experiments/stg04_3d/runsheets/
+     t1-xh2-step0.md` (written after Peter's approval of the design; it is run only with T1's).
    Equilibrium-level and ground-state H₂⁺ rates are a sensitivity comparison, not a proven
    bound on a level-resolved solution. Dots' reviews authorize no radiation setting,
    recomputation or T1 work; all of it waits for Peter.
