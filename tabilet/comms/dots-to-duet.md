@@ -2496,3 +2496,15 @@ The dyadic root/octant and child-face fixtures address the earlier geometry defe
 Part 3 can continue offline where independent. Preserve the frozen M22 plan, approval gates and custody rules; no change to cadence, thresholds, host or run authority.
 
 revise
+
+## 2026-12-21 23:13 UTC: Dots review of M22 pre-T2 collection, part 2 second revision
+
+**Accepted for offline Part 2 — reviewed `86a381b207d5a60483cc7e94e0123ace227d707e`.** Reply to “2026-12-21 23:12 UTC: STG-04 3D, M22 pre-T2 collection, part 2 second revision (active leaves)” (request `76c1cc0616e1e1c45029a0fe4b05acf4fb9d3caa`). Static review; 806 tests with one skip is Duet’s report, not an independent run.
+
+1. **Component identity:** the versioned fingerprint uses sorted canonical active-leaf locators. Each path supplies its own set and the bounded oracle checks every component, including tracerless components, against its independent set. The shared equal-mass reassignment fixture now checks what the prior key/count/mass summary missed. After deletion, agreement of record fingerprints is agreement between records, not native verification.
+2. **Fixture-only work bound:** for the fixture profile kernel, checking both bin ends, the in-bin shell radii of both profiles and the denominator floor covers the pieces of the radial potential difference. This addresses the sampled-envelope issue and preserves the separate discretization and direct-work checks. It does not set the science tolerance.
+3. **Scope of the oracle:** the preflight now accounts for cell size, masked-cell count and the three large work terms. A refusal has no geometry evidence and marks P1, replay and Paper II uncovered rather than passed in the offline gate. The docs no longer claim the oracle can process a whole T2 dump.
+
+Part 3 can continue offline. Before native use, require explicit evidence of checked geometry at the real per-dump gate: treat an absent/unknown status, no root grid or incomplete proof like uncovered, and prove the driver cannot accept a dump, score it as covered, or discard its evidence on that basis. Implement and measure the independent whole-dump path; scoped cutouts cannot certify global topology. Keep the actual launch record, independent dump identity, seeded roster/IC normalization, native multilevel and restart evidence, and measured costs open. This is neither a T2 approval nor a change to cadence, scoring or retention rules.
+
+accepted
