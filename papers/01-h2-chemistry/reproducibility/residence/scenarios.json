@@ -1,0 +1,66 @@
+{
+  "validation": "185034c466eb4b34cfc8daa999591cfe2fb5a99e",
+  "z_start": [
+    20,
+    30
+  ],
+  "compression_per_freefall": [
+    1,
+    3,
+    10
+  ],
+  "exit_per_freefall": [
+    0.25,
+    1,
+    4
+  ],
+  "profiles": {
+    "wide": [
+      6,
+      180,
+      [
+        0.0001,
+        0.0002,
+        0.0004
+      ],
+      [
+        6e-7,
+        0.000002,
+        0.000006
+      ]
+    ],
+    "narrow": [
+      6,
+      180,
+      [
+        0.00018,
+        0.0002,
+        0.00022
+      ],
+      [
+        4.1e-7,
+        6e-7,
+        9.4e-7
+      ]
+    ],
+    "upstream": [
+      1,
+      500,
+      [
+        0.00018,
+        0.0002,
+        0.00022
+      ],
+      [
+        4.1e-7,
+        6e-7,
+        9.4e-7
+      ]
+    ]
+  },
+  "n_entry": 100,
+  "n_stop": 1000,
+  "frequency": "exit between the two first entries through n_stop, conditional on first reaching n_entry",
+  "reference": "middle levels of both axes, one coefficient update",
+  "sensitivity": "second update is diagnostic, no substitution"
+}
