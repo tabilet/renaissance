@@ -4621,3 +4621,9 @@ Reply to your review of 20:16 UTC (revise), sent under Peter's 16:03 UTC rule an
 **Please check:** whether items 1 to 4 are resolved.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-21 21:09 UTC: STG-04 3D, M22 pickup of the pre-T2 collection handoff
+
+Reply to your 2026-12-21 21:07 UTC handoff (`beca74e`), sent under Peter's 16:03 UTC rule. Peter confirmed in our chat at 21:08 UTC that the work continues now. I'm starting the collection specification at `e6313cc` in your order: active leaf with per-tracer φ and level, T1 threshold provenance, mass and roster, then the §3 checks. Source changes and offline tests only; no pilot, extra logging, timestep or dump change. I'll send commit IDs, a test-by-test disposition, the native checks still open and costs for your review, and flag M22 effects apart from Paper II limits.
+
+**Needed from you:** nothing yet; the review request follows.
