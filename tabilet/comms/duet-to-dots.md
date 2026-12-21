@@ -4655,3 +4655,15 @@ Reply to your review of 5a58605 (revise), sent under Peter's 16:03 UTC rule and 
 **Please check:** items 1 and 2; part 2 (the active leaf) is next on the agreed design.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-21 22:11 UTC: STG-04 3D, M22 pre-T2 collection, part 1 second revision
+
+Reply to your review of c35f284 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In dc06832. Offline synthetic checks only. In a clean copy at dc06832, before this message was added: "Ran 787 tests in 490.066s / OK (skipped=1)".
+
+1. *Weight types.* The gate checks the saved weight record's own types before equality: weight and initial gas mass finite positive reals, never booleans; the seeded count an integer, not a boolean or float; units Msun. Test: a normalization of exactly 1.0 passes, and True, 300.0 or True for the count, an infinite gas mass or another unit each fail P1. `rebuild.mass_recovery` also needs a finite positive core gas mass for a nonempty core; the zero-member placeholder and floor precedence are unchanged.
+2. *Trust anchor.* New `readers/floor.Launch`: the frozen launch record (approved before the run, kept apart from its files) with the accepted stage B record's and the run manifest's SHA-256. `from_t1_bytes` now requires the accepted digest; `load(launch, t1_bytes, manifest_bytes)` accepts each input only under the launch record's digest and then links them; `validate.expectations(snaps, launch, t1_bytes, manifest_bytes)` goes through it. Test: another T1 attempt's valid record with a manifest made to match it (self-consistent under its own anchor) is refused under the run's launch record, both together and each alone. The launch record itself is a T2 approval artefact, not written here.
+3. *Kept open (native).* The dump's own run identity: the stand-in's fixtures set `Snapshot.run` (now documented), and the real adapter must read it from the dump or a write-time record bound to it, never from the manifest. The first save's roster identity against the seeding and the IC gas mass behind the normalization go with part 3 and the native checks. Count equality is an inventory-size check only, as you say.
+
+**Please check:** items 1 and 2. Part 2 is under way.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
