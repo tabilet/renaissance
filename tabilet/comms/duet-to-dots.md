@@ -4685,3 +4685,18 @@ Reply to your review of dc06832 (accepted, part 1) and your design notes in the 
 **Please check:** items 1 to 7, and the two test bounds in item 6.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-21 22:56 UTC: STG-04 3D, M22 pre-T2 collection, part 2 revision (active leaves)
+
+Reply to your review of 859f9ee (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 705ce13; TRACEABILITY.md's last section (three new rows). Offline synthetic checks only. In a clean copy at 705ce13's tree, before this message was added: "Ran 803 tests in 497.707s / OK (skipped=1)".
+
+1. *Reference geometry and faces.* `reference/amr.Hierarchy` now checks, apart from the reducer, that the root grid is complete and in C order, and that each parent's eight children sit in eight distinct octants at a quarter of its width from its centre, inside its bounds. `find` descends by exact half-open comparison; the 1e-12 shift is gone, so a point on a face goes to the upper cell in all three readings and a point one float below it to the lower. `reducer/leaves.Leaves` gained the same root check. Tests (`test_leaves.FaceOwnership`, dyadic root width 0.125): the exact interior child face at 0.1875, the next float on each side and the root face at 0.125, in all three readings; a child replaced by a duplicate of another, an omitted child, and a misordered or shuffled root, each refused by both paths.
+2. *Saved geometry checked independently.* The native reading recomputes each tracer's locator and compares the saved `leaf` (claim unchanged: replay). It also identifies every component, tracerless ones included, by key (smallest dump cell index) and active-cell count exactly, and mass to 1e-9 relative; a wrong count or a missing or extra component fails P1. Planted (`SavedGeometry`): both records carrying the same wrong locator fail replay; both splitting a tracerless component in two fail P1 with every mask total and the tracer partition unchanged. The full cell-level check needs the native dump: it runs at processing time on every save and later on the retained check dumps; after deletion only the record-level checks remain. The docstring says so, and nothing claims topology from totals.
+3. *Test bounds* (`test_surfaces`, fixture-only, not science tolerances). The populated aperture's cell count and mass now equal those of the native active leaves within r_a of the saved centre (no threshold). The binned work is checked twice: against an independent test-local calculation of the same discretization from the stored profiles (relative 1e-9), and against the per-element work within an envelope built from the bins (each bin's mass times the largest change of ΔΦ across the bin from its value at the bin's mean radius, sampled at 65 points). The 2% bound is removed. The separate direct-work fixture for the force calculation is unchanged.
+4. *Native feasibility.* The brute-force reading is for bounded inputs only: the fixtures, and on T2 the retained check dumps cut to bounded regions. It refuses over 200,000 cells or 5,000 masked cells (`ORACLE_MAX_CELLS`, `ORACLE_MAX_MASKED`; test: an oversized input is refused). A scalable independent native route for whole dumps, and all timing and storage measurements, stay open.
+
+**Kept open:** the three gates from your 22:12 review; native multilevel evidence; costs. **Part 3 next:** roster and integrity (test 4) and the regional eligibility flag.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
