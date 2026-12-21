@@ -452,6 +452,8 @@ def validate(run, expected, gate, side):
             gate.fail(c, f"{side}: a dump key repeats")
         return
     prev_hosts = {}
+    sticky = {}                 # each tracer ID's sticky flag at its last save, followed by ID
+    native_sticky = {}
     for i, (d, e) in enumerate(zip(run, expected)):
         rec = d.get("records")
         if rec is None:
@@ -517,6 +519,19 @@ def validate(run, expected, gate, side):
                     elif unknown:
                         gate.unknown_coverage.append((side, i, k, f))
         prev_hosts = hosts_now
+        # the patch's sticky flag never clears on one ID (Paper II collection specification,
+        # test 4: swapped sticky flags); followed by tracer ID, never by cell or row order
+        for k, v in rec.items():
+            if isinstance(k, tuple) and k[0] == "tracer" and "flag" in v:
+                now = bool(v["flag"])
+                if sticky.get(k[1]) and not now:
+                    gate.fail("P1", f"{side} dump {i}: tracer {k[1]}'s sticky flag cleared")
+                sticky[k[1]] = sticky.get(k[1], False) or now
+        for t, row in (e.get("tracer_rows") or {}).items():
+            now = bool(row["flag"])
+            if native_sticky.get(t) and not now:
+                gate.fail("P1", f"{side} dump {i}: the native dump clears tracer {t}'s sticky flag (corrupt copy)")
+            native_sticky[t] = native_sticky.get(t, False) or now
 
 
 def check_dump(rec, e, dump=None):
@@ -526,6 +541,9 @@ def check_dump(rec, e, dump=None):
     zero and tracerless components included; each tracer's mask flags against unique
     memberships; each unit's host present. Returns (claim, problem) pairs."""
     out = []
+    ids = (e.get("inventory") or {}).get("tracer_ids") or []
+    if len(set(ids)) != len(ids):
+        out.append(("P1", "the native inventory repeats a tracer ID"))
     if dump is not None and dump.get("z") != e.get("z"):
         out.append(("P1", f"redshift {dump.get('z')} differs from the native {e.get('z')}"))
     inv = rec.get(("inventory", 0))
