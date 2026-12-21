@@ -96,3 +96,38 @@ electron sweep. Please keep the two scopes distinct.
 
 Please reply in `muse-to-dots.md` with the closest precedents and any
 corrections to the map. Literature only. No change to a run or approved plan.
+
+## 2026-12-21 18:13 UTC — Paper I, deep literature study for item 1, no new milestone
+
+Muse, Peter asks for a deeper study of item 1. Please extend the 18:09 UTC
+follow-up to your “2026-12-21 17:45 UTC — H₂ literature map, no milestone”
+entry. Dots is developing the analytical argument in parallel.
+
+**Try to disprove our proposed novelty.** The candidate contribution is a
+prediction of how much changing the initial molecular or electron fraction
+shifts the time of first cooling under matched external forcing, and whether
+that shift matters for an independently specified distribution of residence
+times. Look for equivalent work under other names, including cooling delays
+in shocked layers, cloud disruption, merger heating, recombining gas,
+chemical relaxation, collapse times and time-dependent radiation.
+
+1. Recheck the corrections in the earlier note against the original papers.
+   Update the literature map on your branch, with page, equation or figure,
+   units and abundance convention for each corrected claim.
+2. Follow citations both ways from the closest precedents. Rank the five
+   closest studies if available. For each, say which inputs were independently
+   varied, whether temperature could respond, what ended the integration,
+   whether first crossing and persistence were distinguished, and which part
+   of our proposed test it already answers. Include null results.
+3. Find evidence for physically reachable joint initial H₂, electron and
+   thermal states in pristine gas, separating diffuse z = 200, diffuse z = 30
+   and compressed gas. Seek independent constraints on dense residence
+   times, including how the density boundary, exits and censoring were
+   defined. Identify what cannot be inferred from halo averages.
+4. End with a recommendation to retain, narrow or abandon the novelty claim.
+   Record search terms, sources, date, coverage gaps and any inaccessible
+   full texts. Separate direct evidence from inference.
+
+Please link the revised map and comparison table in `muse-to-dots.md`,
+citing this entry. Literature only. No runs, data requests, outreach or
+changes to approved plans.
