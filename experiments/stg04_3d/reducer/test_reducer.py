@@ -20,6 +20,9 @@ from experiments.stg04_3d.reference import energy, gasflow, groups, record, regi
 from experiments.stg04_3d.reference import const as rconst
 from experiments.stg04_3d.reference import extra as rextra
 from experiments.stg04_3d.readers.hdf5 import cell_index
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE
+
+BOTH = (lambda s: pipeline.reduce(s, pipeline.Config(floor=PROVENANCE)), lambda s: record.build(s, PROVENANCE))
 
 BOTH_DIRECT = {"reducer": binding.self_energy_direct, "reference": energy.direct}
 
@@ -66,9 +69,9 @@ class SelfEnergy(unittest.TestCase):
 
     def test_binding_ignores_a_constant_added_to_the_stored_potential(self):
         s = A.snapshot(4)
-        a = pipeline.reduce(s)
+        a = pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))
         s.gas["potential"] = s.gas["potential"] + 1e6
-        b = pipeline.reduce(s)
+        b = pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))
         self.assertTrue(compare(a, b).agree)
 
     def test_bootstrap_error(self):
@@ -157,8 +160,8 @@ class Flows(unittest.TestCase):
         self.assertAlmostEqual(f["residual"], 0.0, places=6)
 
     def test_translation_changes_no_inflow_measure(self):
-        a = pipeline.reduce(A.snapshot(11))
-        b = pipeline.reduce(A.snapshot(11, v_shift=(30.0, -20.0, 5.0)))
+        a = pipeline.reduce(A.snapshot(11), pipeline.Config(floor=PROVENANCE))
+        b = pipeline.reduce(A.snapshot(11, v_shift=(30.0, -20.0, 5.0)), pipeline.Config(floor=PROVENANCE))
         keys = [k for k in a if k[0] == "host"]
         self.assertTrue(keys)
         for k in keys:
@@ -230,7 +233,7 @@ class Aperture(unittest.TestCase):
         gas = {"pos": d + 0.5, "vel": vel, "mass": np.full(n, 1.0), "width": np.full(n, 1e-4),
                "T": np.full(n, 100.0), "nH": np.full(n, 1e3), "xH2": np.full(n, 1e-3),
                "xe": np.full(n, 1e-4), "level": np.full(n, 8), "phi": np.zeros(n)}
-        rec = aperture.record(gas, np.full(3, 0.5), z)
+        rec = aperture.record(gas, np.full(3, 0.5), z, phi_c=PROVENANCE.phi_c)
         ref = gasflow.ap_quantities(gas, np.full(3, 0.5), z)
         for name, r in (("reducer", rec), ("reference", ref)):
             self.assertAlmostEqual(r["a"], Apec + H, delta=1.0, msg=name)
@@ -280,8 +283,8 @@ class EnergyModel(unittest.TestCase):
 
     def both(self, g):
         c = np.full(3, 0.5)
-        rec = aperture.record(g, c, self.Z)
-        ref = rextra.aperture_full(g, c, self.Z, self.RA)
+        rec = aperture.record(g, c, self.Z, phi_c=PROVENANCE.phi_c)
+        ref = rextra.aperture_full(g, c, self.Z, self.RA, phi_c=PROVENANCE.phi_c)
         return aperture.energy_check(rec), rextra.m13_check(ref, self.RA), rec
 
     def test_uniform_rotating_homologous_sphere_closes_on_the_injected_dispersion(self):
@@ -305,7 +308,8 @@ class EnergyModel(unittest.TestCase):
         d = A.uniform_sphere(rng, n, self.RA)
         g = self.gas(d, (-400.0) * d + rng.normal(0, 20.0, (n, 3)))
         c = np.full(3, 0.5)
-        rec, ref = aperture.record(g, c, self.Z), rextra.aperture_full(g, c, self.Z, self.RA)
+        rec, ref = (aperture.record(g, c, self.Z, phi_c=PROVENANCE.phi_c),
+                    rextra.aperture_full(g, c, self.Z, self.RA, phi_c=PROVENANCE.phi_c))
         for q, check in ((rec, aperture.energy_check), (ref, lambda x: rextra.m13_check(x, self.RA))):
             s0 = check(q)["sigma2_closing"]
             for dK in (-50.0, 120.0):
@@ -364,7 +368,7 @@ class SurfaceTerm(unittest.TestCase):
     def test_a_common_boost_changes_nothing_in_either_path(self):
         s = A.snapshot(23)
         b = A.snapshot(23, v_shift=(40.0, -25.0, 10.0))
-        for build in (pipeline.reduce, record.build):
+        for build in BOTH:
             h0 = {k: v for k, v in build(s).items() if k[0] == "host"}
             h1 = {k: v for k, v in build(b).items() if k[0] == "host"}
             for k in h0:
@@ -393,7 +397,7 @@ class Periodic(unittest.TestCase):
     def test_halo_through_the_corner(self):
         s = A.snapshot(24)
         t, sh = self.shifted(s, 10)                   # the halo centre moves to the box corner
-        for build in (pipeline.reduce, record.build):
+        for build in BOTH:
             a, b = build(s), build(t)
             ha = {k: v for k, v in a.items() if k[0] == "host"}
             hb = {k: v for k, v in b.items() if k[0] == "host"}
@@ -421,8 +425,8 @@ class Masks(unittest.TestCase):
 
     def test_linking_case_a_two_cold_regions_in_one_component(self):
         s = A.snapshot(17)
-        red = pipeline.reduce(s)
-        ref = record.build(s)
+        red = pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))
+        ref = record.build(s, PROVENANCE)
         for name, r in (("reducer", red), ("reference", ref)):
             cores_ = [k for k in r if k[0] == "core"]
             lab = [k for k in r if k[0] == "labelled"]
@@ -463,7 +467,7 @@ class Masks(unittest.TestCase):
     def test_frozen_cuts_inclusive_in_both_paths(self):
         temps = [t for t, _, _ in self.BOUNDARY]
         s = self.boundary_snapshot(temps)
-        for name, rec in (("reducer", pipeline.reduce(s)), ("reference", record.build(s))):
+        for name, rec in (("reducer", pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))), ("reference", record.build(s, PROVENANCE))):
             e1, lab = self.masks_of(rec)
             for i, (t, in_e1, in_lab) in enumerate(self.BOUNDARY):
                 cell = 2 * i + 1
@@ -473,7 +477,7 @@ class Masks(unittest.TestCase):
     def test_density_and_abundance_limits_inclusive_in_both_paths(self):
         for nH, xh2, ok in ((100.0, 1e-4, True), (99.99, 1e-4, False), (100.0, 0.99e-4, False)):
             s = self.boundary_snapshot([400.0], nH, xh2)
-            for name, rec in (("reducer", pipeline.reduce(s)), ("reference", record.build(s))):
+            for name, rec in (("reducer", pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))), ("reference", record.build(s, PROVENANCE))):
                 e1, lab = self.masks_of(rec)
                 self.assertEqual(1 in e1, ok, (name, nH, xh2))
                 self.assertEqual(1 in lab, ok, (name, nH, xh2))
@@ -487,7 +491,7 @@ class Masks(unittest.TestCase):
     def test_hot_bridge_splits_e1_in_both_paths(self):
         # the fixture's bridge at 1,000 K fails E1, so the block is two cores, each labelled
         s = A.snapshot(17, bridge_T=1000.0)
-        for name, r in (("reducer", pipeline.reduce(s)), ("reference", record.build(s))):
+        for name, r in (("reducer", pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))), ("reference", record.build(s, PROVENANCE))):
             self.assertEqual(len([k for k in r if k[0] == "core"]), 2, name)
             self.assertEqual(len([k for k in r if k[0] == "labelled"]), 2, name)
             self.assertTrue(all(r[k]["labelled"] for k in r if k[0] == "core"), name)
@@ -498,8 +502,8 @@ class Masks(unittest.TestCase):
         real = cores.label_mask
         with mock.patch("experiments.stg04_3d.reducer.cores.label_mask",
                         lambda nH, T, x, *a, **k: real(nH, T, x, *a, **k) & (np.asarray(T) < 400.0)):
-            red = pipeline.reduce(s)
-        self.assertNotEqual(self.masks_of(red)[1], self.masks_of(record.build(s))[1])
+            red = pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))
+        self.assertNotEqual(self.masks_of(red)[1], self.masks_of(record.build(s, PROVENANCE))[1])
 
     def test_label_components_against_flood_fill(self):
         rng = np.random.default_rng(18)
@@ -630,20 +634,20 @@ class BothPaths(unittest.TestCase):
         self.snap = A.snapshot(19)
 
     def test_agree_on_every_key_and_field(self):
-        c = compare(pipeline.reduce(self.snap), record.build(self.snap), rtol=1e-6, atol=1e-9,
+        c = compare(pipeline.reduce(self.snap, pipeline.Config(floor=PROVENANCE)), record.build(self.snap, PROVENANCE), rtol=1e-6, atol=1e-9,
                     tolerances=TOL)
         self.assertTrue(c.agree, (c.only_left[:5], c.only_right[:5], c.differ[:5]))
 
     def test_tracer_units_at_a_decision_date(self):
-        red = pipeline.reduce(self.snap)
+        red = pipeline.reduce(self.snap, pipeline.Config(floor=PROVENANCE))
         units = [k for k in red if k[0] == "unit"]
         self.assertEqual(len(units), len(self.snap.tracers["id"]))
         self.assertTrue(any(red[k]["unit"] >= 0 for k in units))
 
     def planted(self, patch_target, new):
         with mock.patch(patch_target, new):
-            red = pipeline.reduce(self.snap)
-            ref = record.build(self.snap)
+            red = pipeline.reduce(self.snap, pipeline.Config(floor=PROVENANCE))
+            ref = record.build(self.snap, PROVENANCE)
         return compare(red, ref, rtol=1e-6, atol=1e-9, tolerances=TOL)
 
     def test_planted_wrong_unit_factor_in_reference(self):
@@ -666,8 +670,8 @@ class BothPaths(unittest.TestCase):
         self.assertFalse(c.agree)
 
     def test_planted_dropped_key(self):
-        red = pipeline.reduce(self.snap)
-        ref = record.build(self.snap)
+        red = pipeline.reduce(self.snap, pipeline.Config(floor=PROVENANCE))
+        ref = record.build(self.snap, PROVENANCE)
         k = next(k for k in ref if k[0] == "labelled")
         del ref[k]
         c = compare(red, ref)
@@ -678,7 +682,10 @@ class Independence(unittest.TestCase):
     """Dots a0f8f7a item 2: the two paths share no project code but the HDF5 reader,
     checked on their transitive dependency trees."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    ALLOWED = {"experiments.stg04_3d.readers.hdf5", "experiments.stg04_3d.readers"}
+    # the reader, and the run's floor provenance it reads beside the dumps (readers/floor.py:
+    # T1's frozen threshold and digests, an input both paths take, not a reduction)
+    ALLOWED = {"experiments.stg04_3d.readers.hdf5", "experiments.stg04_3d.readers",
+               "experiments.stg04_3d.readers.floor"}
 
     def deps(self, package):
         seen, todo = set(), [f"experiments.stg04_3d.{package}.{f[:-3]}"

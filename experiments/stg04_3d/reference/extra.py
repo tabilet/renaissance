@@ -104,7 +104,9 @@ def incoming_full(g, c, vc, R, dr, z, phi):
             "inc_epot": float(np.dot(w, phi(r[s])))}
 
 
-def aperture_full(g, c, z, ra, prev_c=None, dt=None, phi_c=0.5, finest=8):
+def aperture_full(g, c, z, ra, prev_c=None, dt=None, phi_c=None, finest=8):
+    if phi_c is None:
+        raise ValueError("phi_c comes from T1's frozen record; there is no default")
     p = np.asarray(g["pos"], float)
     d = p - c
     r = np.linalg.norm(d, axis=1)
@@ -171,7 +173,9 @@ def m13_check(q, ra):
             "flag_singular_inertia": bool(q["inertia_singular"])}
 
 
-def core_full(sel, g, nH, T, xh2, xe, z, flagged, box, phi_c=0.5, finest=8):
+def core_full(sel, g, nH, T, xh2, xe, z, flagged, box, phi_c=None, finest=8):
+    if phi_c is None:
+        raise ValueError("phi_c comes from T1's frozen record; there is no default")
     idx = np.flatnonzero(sel)
     pk = idx[int(np.argmax(nH[idx]))]
     p = image_around(np.asarray(g["pos"], float)[idx], np.asarray(g["pos"], float)[pk], box)

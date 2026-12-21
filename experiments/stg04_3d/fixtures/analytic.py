@@ -67,6 +67,13 @@ def species(xH2, xe):
     return {k: out[k] for k in SPECIES}
 
 
+# The floor provenance the synthetic fixtures run under: an explicit threshold that is not the
+# old 0.5 placeholder, with synthetic digests (the real one comes from T1's stage B record,
+# readers/floor.from_t1)
+from experiments.stg04_3d.readers.floor import Floor as _Floor, PATCHED as _PATCHED
+PROVENANCE = _Floor(_PATCHED, 0.25, "a" * 64, "synthetic-fixture", "b" * 64)
+
+
 def fine_block(centre, side=0.04, n=8, nH=300.0, T=600.0, infall=5.0, m_per_nH=1.0):
     """A block of n^3 fine AMR cells of side `side` (proper kpc) around `centre`, resolving a
     20 pc aperture, with gas falling radially inward at `infall` km/s so the aperture's

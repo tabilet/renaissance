@@ -198,8 +198,12 @@ def gasflow_centre(gpos, gm, start):
     return gasflow.ap_centre(gpos, gm, start, ra=R_A)
 
 
-def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5, min_members=32,
+def build(snap: Snapshot, floor=None, radii=(0.05, 0.1, 0.2), dr=0.02, min_members=32,
           decision_z=(22.0, 18.0), prev=None):
+    """floor: the run's floor provenance (readers/floor.Floor), required: T1's frozen threshold,
+    never a default (Paper II collection specification, §2 and test 2)."""
+    from experiments.stg04_3d.readers import floor as floor_mod
+    phi_c = floor_mod.require(floor).phi_c
     dm, gas = snap.dm, snap.gas
     rec = {}
     for members in groups.fof_bfs(dm["pos"], snap.box, min_members=min_members):
@@ -210,6 +214,7 @@ def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5, min_member
            "n_dm": int(len(dm["mass"])), "n_grid": snap.n_grid, "n_fine": int(len(gas["mass"]) - snap.n_grid),
            "n_hosts": len(rec), "z": float(snap.z), "kept": bool(snap.kept)}
     rec[("inventory", 0)] = inv
+    rec[("floor", 0)] = floor.record()
     if snap.grid_shape is not None:
         shape = snap.grid_shape
         N = snap.n_grid
@@ -217,6 +222,8 @@ def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5, min_member
         T = np.asarray(gas["T"])[:N]
         xh2 = np.asarray(gas["xH2"])[:N]
         xe = np.asarray(gas["xe"])[:N]
+        phi = np.asarray(gas["phi"], float)[:N]
+        lev = np.asarray(gas["level"])[:N]
         grid = {k: (np.asarray(v)[:N] if k != "species" else v) for k, v in gas.items()}
         # plan 5.1, all cuts inclusive: E1 T <= 500 K, label T <= 400 K
         e1 = (nH >= const.N_MIN) & (T <= const.T_E1) & (xh2 >= const.X_MIN)
@@ -253,7 +260,10 @@ def build(snap: Snapshot, radii=(0.05, 0.1, 0.2), dr=0.02, phi_c=0.5, min_member
         for i, (t, cidx) in enumerate(zip(tid, tcell)):
             r = {"cell": cidx, "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
                  "pos": [float(x) for x in np.mod(np.asarray(tr["pos"][i], float), snap.box)],
-                 "nH": float(nH[cidx]), "T": float(T[cidx]), "xH2": float(xh2[cidx]), "xe": float(xe[cidx])}
+                 "nH": float(nH[cidx]), "T": float(T[cidx]), "xH2": float(xh2[cidx]), "xe": float(xe[cidx]),
+                 "phi": float(phi[cidx]), "level": int(lev[cidx])}
+            # floor-affected: the sticky flag, or phi at or above the frozen threshold
+            r["affected"] = bool(tflag[t] != 0 or (np.isfinite(r["phi"]) and r["phi"] >= phi_c))
             if masses is None:
                 r["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
             else:

@@ -38,7 +38,9 @@ def h2_fraction(rho_h2, rho):
     return np.asarray(rho_h2, float) / (2.0 * const.X_H * np.asarray(rho, float))
 
 
-def region_quantities(sel, gas, nH, T, z, flagged, phi_c=0.5, finest_level=8):
+def region_quantities(sel, gas, nH, T, z, flagged, phi_c=None, finest_level=8):
+    if phi_c is None:
+        raise ValueError("phi_c comes from T1's frozen record; there is no default")
     p = np.asarray(gas["pos"], float)[sel]
     v = np.asarray(gas["vel"], float)[sel]
     m = np.asarray(gas["mass"], float)[sel]

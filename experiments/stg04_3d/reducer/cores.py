@@ -85,8 +85,10 @@ def members(labels, tracer_cells, tracer_ids):
 
 
 def core_state(region, cell_pos, cell_vel, cell_mass, cell_width, nH, T, xh2, xe, level, phi,
-               z, labelled=None, flagged_members=False, phi_other=None, level_max=8, phi_c=0.5):
+               z, labelled=None, flagged_members=False, phi_other=None, level_max=8, phi_c=None):
     """The quantities of section 6.6 item 5 for one region (boolean mask over cells)."""
+    if phi_c is None:
+        raise ValueError("phi_c comes from T1's frozen record; there is no default")
     sel = np.asarray(region, bool).reshape(-1)
     p = np.asarray(cell_pos, float)[sel]
     v = np.asarray(cell_vel, float)[sel]

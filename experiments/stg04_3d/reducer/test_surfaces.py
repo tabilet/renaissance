@@ -8,6 +8,7 @@ import warnings
 import numpy as np
 
 from experiments.stg04_3d.fixtures import runs
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE
 from experiments.stg04_3d.reducer import aperture, constants as c, surfaces
 from experiments.stg04_3d.reference import extra, surf
 from experiments.stg04_3d.rebuild import rebuild as rb, validate as V
@@ -152,7 +153,7 @@ class Schemas(unittest.TestCase):
         g = V.Gate()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            V.validate(red, V.expectations(runs.sequence(30)), g, "reducer")
+            V.validate(red, V.expectations(runs.sequence(30), PROVENANCE), g, "reducer")
         self.assertTrue(any(k == ("host", B_KEY) for _, _, k, _ in g.unknown_coverage))
 
 

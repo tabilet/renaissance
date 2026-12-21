@@ -32,10 +32,12 @@ def iterate_centre(gas_pos, gas_mass, start, r_a=R_A_KPC):
 
 
 def record(gas, centre, z, r_a=R_A_KPC, phi_other=None, prev_centre=None, dt_myr=None,
-           level_max=8, phi_c=0.5):
+           level_max=8, phi_c=None):
     """The aperture quantities around a given centre. gas: dict with pos, vel, mass, width, T,
     nH, xH2, xe, level, phi (floor scalar). phi_other: callable potential of all other mass,
     (km/s)^2, for the external term."""
+    if phi_c is None:
+        raise ValueError("phi_c comes from T1's frozen record; there is no default")
     p, v, m = (np.asarray(gas[k], float) for k in ("pos", "vel", "mass"))
     d = p - centre
     r = np.sqrt((d ** 2).sum(1))

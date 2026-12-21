@@ -11,6 +11,7 @@ import numpy as np
 
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.fixtures import runs
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE
 from experiments.stg04_3d.rebuild import history as Hs, prefix, rebuild as rb, tracks as T, validate as V
 from experiments.stg04_3d.rebuild.test_history import BOX, core, dump, host as mk, ids
 from experiments.stg04_3d.rebuild.test_prefix import models
@@ -96,7 +97,7 @@ class Completeness(unittest.TestCase):
         self.assertFalse(any(g.passed.values()))
         snaps = [s for s in runs.sequence(30) if s.z != 16.0]
         with self.assertRaises(ValueError):
-            V.expectations(snaps)
+            V.expectations(snaps, PROVENANCE)
 
     def test_the_gate_needs_the_complete_rebuild_and_ledger(self):
         red, ref = fixture()

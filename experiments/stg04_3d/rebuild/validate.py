@@ -51,6 +51,7 @@ R4 = ("rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide")
 NEEDS_R200 = ("W", "K", "E", "proxy", "surface", "offset") + R4
 BACKWARD = ("v_s",) + tuple("R200_" + f for f in surface_fields()) + tuple(r + "_work" for r in RADII)
 INVENTORY = ("tracer_ids", "species", "n_dm", "n_grid", "n_fine", "n_hosts", "z", "kept")
+FLOOR_FIELDS = ("mode", "phi_c", "t1_record_sha256", "attempt_id", "build_sha256", "schema", "digest")
 
 
 def _ap_fields(tag):
@@ -87,16 +88,22 @@ SCHEMA = {
     "host": _host_schema(),
     "core": _core_schema(),
     "labelled": _core_schema(),
+    # phi and the floor-affected decision are P1 (plan section 6.6 keeps phi with each tracer;
+    # 6.2's censoring); the level is the Paper II resolution audit's, charged to that claim only
     "tracer": {"cell": "P1", "flag": "P1", "mass": "P1", "e1": "replay", "label": "replay", "pos": "replay",
-               "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay"},
+               "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay", "phi": "P1", "affected": "P1",
+               "level": "paper2"},
+    "floor": {f: "P1" for f in FLOOR_FIELDS},
     "unit": {"unit": "P1"},
     "p2": {"inputs": "P2"},
     "inventory": {f: "P1" for f in INVENTORY},
 }
 # a key present on one side only, or missing, is charged to its kind's claim
 KIND_CLAIM = {"host": "P1", "core": "P1", "labelled": "P1", "tracer": "P1", "unit": "P1", "p2": "P2",
-              "inventory": "P1"}
-CLAIMS = ("P1", "P1b", "replay", "P2")
+              "inventory": "P1", "floor": "P1"}
+# paper2: an additional Paper II diagnostic (Paper II collection specification, "If a check
+# fails"): its gap limits that measurement only and never fails P1, P1b, replay or P2
+CLAIMS = ("P1", "P1b", "replay", "P2", "paper2")
 REBUILD_CLAIM = {"outcome": "P1", "feature": "P1", "eligibility": "P1", "bracket": "P1",
                  "track_bracket": "P1", "core_track": "P1", "coverage": "P1", "backward": "replay",
                  "ledger": "P1"}
@@ -127,14 +134,21 @@ def mask_cells(snapshot):
     return {"core": int((base & (T <= T_E1)).sum()), "labelled": int((base & (T <= T_LABEL)).sum())}
 
 
-def expectations(snapshots, decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
+def expectations(snapshots, floor, decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
     """What the native dumps hold, read with the shared reader alone and independently of both
     paths: per dump its time, cycle, redshift, kept flag, inventory (zero populations
-    explicit) and the two masks' cell totals."""
+    explicit), the two masks' cell totals and each tracer's native mass (None where the dump
+    carries no tracer masses); and the run's floor provenance (readers/floor.Floor, required:
+    T1's frozen threshold, which every record set must carry unchanged)."""
+    from experiments.stg04_3d.readers import floor as floor_mod
+    prov = floor_mod.require(floor).record()
     out = []
     for s in snapshots:
+        tr = s.tracers
+        masses = ({int(t): float(m) for t, m in zip(tr["id"], tr["mass"])} if "mass" in tr else None)
         out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept),
-                    "inventory": s.inventory(), "mask_cells": mask_cells(s),
+                    "inventory": s.inventory(), "mask_cells": mask_cells(s), "floor": prov,
+                    "tracer_mass": masses,
                     "decision": float(s.z) in decisions, "horizon": float(s.z) in horizons})
     zs = {e["z"] for e in out}
     missing = [z for z in tuple(decisions) + tuple(horizons) if z not in zs]
@@ -321,10 +335,55 @@ def check_dump(rec, e, dump=None):
             n = member[kind].get(k[1], 0)
             if flag in v and n != (1 if v[flag] else 0):
                 out.append(("P1", f"tracer {k[1]}: {flag} {v[flag]} but in {n} {kind} components"))
+    out.extend(_floor_and_mass(rec, e))
     hosts = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "host"}
     for k, v in rec.items():
         if isinstance(k, tuple) and k[0] == "unit" and v.get("unit") != -1 and v.get("unit") not in hosts:
             out.append(("P1", f"tracer {k[1]} is assigned to host {v.get('unit')}, which has no record"))
+    return out
+
+
+def _floor_and_mass(rec, e):
+    """The floor provenance against the run's (exact, digest included: a missing, altered or
+    other provenance fails P1); each tracer's floor-affected decision recomputed from its saved
+    phi and flag at that threshold (inclusive); each tracer's mass against the native dump's,
+    exactly, and finite and positive (a missing native dataset, an estimate, a cell's mass or a
+    zero cannot pass) (Paper II collection specification, tests 2 and 3)."""
+    out = []
+    want = e.get("floor")
+    if want is None:
+        return [("P1", "no native floor provenance to check against")]
+    got = rec.get(("floor", 0))
+    if got is None:
+        out.append(("P1", "no floor provenance record"))
+    elif {k: got.get(k) for k in FLOOR_FIELDS} != {k: want.get(k) for k in FLOOR_FIELDS}:
+        out.append(("P1", "the floor provenance differs from the run's (threshold, T1 record, attempt, build "
+                          "or schema)"))
+    phi_c = want.get("phi_c")
+    native = e.get("tracer_mass")
+    for k, v in rec.items():
+        if not (isinstance(k, tuple) and k[0] == "tracer"):
+            continue
+        if "phi" in v and "flag" in v and "affected" in v:
+            phi = v["phi"]
+            if not (isinstance(phi, (int, float)) and np.isfinite(phi)):
+                out.append(("P1", f"tracer {k[1]}: phi {phi!r} is not finite"))
+            elif bool(v["affected"]) != (bool(v["flag"]) or phi >= phi_c):
+                out.append(("P1", f"tracer {k[1]}: affected {v['affected']} disagrees with phi {phi} and flag "
+                                  f"{v['flag']} at phi_c {phi_c}"))
+        if "level" in v and not (isinstance(v["level"], int) and not isinstance(v["level"], bool)
+                                 and v["level"] >= 0):
+            out.append(("paper2", f"tracer {k[1]}: level {v['level']!r} is not a refinement level"))
+        if native is None:
+            out.append(("P1", f"tracer {k[1]}: the native dump carries no tracer masses"))
+            continue
+        m = v.get("mass")
+        if m is None:
+            continue                            # missing: charged by the schema check
+        if not (isinstance(m, (int, float)) and np.isfinite(m) and m > 0):
+            out.append(("P1", f"tracer {k[1]}: mass {m!r} is not finite and positive"))
+        elif k[1] in native and m != native[k[1]]:
+            out.append(("P1", f"tracer {k[1]}: mass {m} is not the native dump's {native[k[1]]}"))
     return out
 
 

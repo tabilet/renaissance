@@ -348,3 +348,13 @@ exercised on synthetic records and histories, and nothing is tested on a real En
 | The 12-value coefficient grid, frozen before pilots in F and recorded in G | F, G |
 | V1's collapse rule (the harness uses a toy rule until the count design freezes one) | when frozen |
 | Run sheets for T1, T2, T2b, T3 and the main run | written after phase B (`runsheets/`, checked by `test_runsheets`); each sheet lists what is still to write before it goes to Peter |
+
+## Paper II collection before T2 (Dots' handoff of 2026-12-21 21:07 UTC; specification at e6313cc)
+
+| Rule | Reducer | Reference | Validator and tests |
+|---|---|---|---|
+| Floor provenance: patched mode, T1's frozen φ_c (from the completed stage B record with the patch accepted), its record's and the patched binary's SHA-256, the attempt and the schema; no default anywhere (Config, aperture, cores, reference functions refuse a missing φ_c); the unpatched fallback refused until its record mode is written | `readers/floor.require`, `Config.floor`, record ("floor", 0) | `build(snap, floor)`, record ("floor", 0) | `validate.expectations(snaps, floor)`, `_floor_and_mass`; `test_collection.Threshold.*`, `Provenance.*` |
+| Per-tracer φ (P1), floor-affected (φ ≥ φ_c inclusive or the sticky flag; P1) and level (the Paper II claim `paper2`, which never fails P1, P1b, replay or P2), from the tracer's cell; the validator recomputes the decision from the saved fields | `reduce` tracer rows | `build` tracer rows | `Threshold.test_phi_level_and_affected_in_both_paths`, `Provenance.test_omitted_phi_fails_p1_omitted_level_only_paper2`, `test_a_wrong_affected_decision_fails` |
+| Tracer mass: each row's mass equal to the native dump's, finite and positive; a dump without native masses fails P1; recovery rules and the empty-core placeholder | `reduce` | `build` | `_floor_and_mass`, `rebuild.mass_recovery`; `Mass.*` |
+| Frozen cuts on tracer rows at the boundaries | `reduce` | `build` | `Boundaries.*` |
+| Still on the uniform-grid stand-in: tracer state, masks and memberships come from the uniform grid (`[:ng]`); the active-leaf lookup with parent exclusion is the next piece | | | open |

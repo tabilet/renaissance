@@ -363,7 +363,7 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
                 continue
             tu = tuple(unit_of.get(t) if unit_of.get(t, -1) >= 0 else None for t in v["members"])
             tm = [mass_of.get(t) for t in v["members"]]
-            recovery = (sum(tm) / v["mass"]) if v["members"] and None not in tm else (None if v["members"] else 1.0)
+            recovery = mass_recovery(tm, v["mass"])
             desc = tuple(u for u in units if j in fwd[u][0] and
                          T.inside(T.hosts(run[j])[fwd[u][0][j]], v["centre"], box))
             cores.append(p1.LabelledCore(tu, float("nan") if recovery is None else recovery,
@@ -374,6 +374,19 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
     # (Dots, 22ffe5d item 4)
     lost = {u for u in lost | incomplete if res[u] != p1.POSITIVE}
     return {u: int(o) for u, o in res.items()}, sorted(lost), len(cores)
+
+
+def mass_recovery(member_masses, gas_mass):
+    """Section 6.3's mass recovery of one labelled core: its member tracers' represented masses
+    summed, against the core's AMR gas mass. None where any member's mass is missing (never an
+    estimate). An empty member list gives 1.0 as a placeholder only: such a core has fewer than
+    ten linked tracers, so p1.core_status classes it unassessable whatever the recovery, and the
+    1.0 is no evidence of recovery (Paper II collection specification, test 3)."""
+    if not member_masses:
+        return 1.0
+    if any(m is None for m in member_masses):
+        return None
+    return sum(member_masses) / gas_mass
 
 
 # ------------------------------------------------------------------------ cohort ledger

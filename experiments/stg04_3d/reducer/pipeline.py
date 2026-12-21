@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from experiments.stg04_3d.readers import floor as floor_mod
 from experiments.stg04_3d.readers.hdf5 import Snapshot
 from experiments.stg04_3d.reducer import aperture, binding, constants as c, cores, flows, halos, links
 from experiments.stg04_3d.reducer import surfaces
@@ -39,16 +40,20 @@ IN_FIELDS = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_
              "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw",
              "xe_peak", "finest", "floor")
 CORE_AP_KPC = 0.020           # the common core aperture, 20 pc around each core's density peak
-TRACER_STATE = ("nH", "T", "xH2", "xe")
+TRACER_STATE = ("nH", "T", "xH2", "xe", "phi")       # read from the tracer's cell
 
 
 @dataclass
 class Config:
     fixed_radii: tuple = (0.05, 0.1, 0.2)      # proper kpc, frozen from T2
     shell_dr: float = 0.02
-    phi_c: float = 0.5
+    floor: floor_mod.Floor = None     # T1's frozen threshold and its provenance; no default
     min_members: int = 32
     decision_z: tuple = (22.0, 18.0)
+
+    @property
+    def phi_c(self):
+        return floor_mod.require(self.floor).phi_c
 
 
 def minimum_image(d, box):
@@ -288,6 +293,7 @@ def _inventory(snap, out):
 def reduce(snap: Snapshot, cfg=None, prev=None):
     """prev: the previous sampled dump's reducer records (with "_t", its time), or None."""
     cfg = cfg or Config()
+    floor_mod.require(cfg.floor)       # a missing or incomplete provenance stops the reduction
     labels = halos.fof(snap.dm["pos"], snap.box, min_members=cfg.min_members)
     out = {}
     for gi in range(labels.max() + 1):
@@ -296,6 +302,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
         out[key] = _host(snap, mem, cfg, prev)
     g, tr = snap.gas, snap.tracers
     out[("inventory", 0)] = _inventory(snap, out)
+    out[("floor", 0)] = cfg.floor.record()
     if snap.grid_shape is not None:
         shape = snap.grid_shape
         ng = snap.n_grid
@@ -341,6 +348,8 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
                    "pos": np.mod(np.asarray(tr["pos"][i], float), snap.box).tolist()}
             for f in TRACER_STATE:
                 rec[f] = float(np.asarray(gg[f])[cell])
+            rec["level"] = int(np.asarray(gg["level"])[cell])
+            rec["affected"] = floor_mod.affected(rec["phi"], rec["flag"], cfg.phi_c)
             if "mass" in tr:
                 rec["mass"] = float(tr["mass"][i])
             else:

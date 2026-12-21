@@ -15,6 +15,7 @@ from experiments.stg04_3d.fixtures import runs
 from experiments.stg04_3d.rebuild import rebuild as rb, tracks as T, validate as V
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import record
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE
 
 DEC = ((18.0, 16.0), (22.0, 16.0))
 FLOOR = 1e3                       # Msun: below both fixture hosts
@@ -26,8 +27,8 @@ def fixture():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         snaps = runs.sequence(30)
-        red = runs.reduce_run(snaps, lambda s, prev: pipeline.reduce(s, prev=prev))
-        ref = runs.reduce_run(snaps, lambda s, prev: record.build(s, prev=prev))
+        red = runs.reduce_run(snaps, lambda s, prev: pipeline.reduce(s, pipeline.Config(floor=PROVENANCE), prev=prev))
+        ref = runs.reduce_run(snaps, lambda s, prev: record.build(s, PROVENANCE, prev=prev))
     return red, ref
 
 
@@ -39,7 +40,7 @@ def runs_copy():
 @functools.lru_cache(maxsize=1)
 def native():
     """The expectations read from the native dumps, independently of both paths."""
-    return V.expectations(runs.sequence(30))
+    return V.expectations(runs.sequence(30), PROVENANCE)
 
 
 def expected(run=None):
@@ -60,7 +61,7 @@ def check(red, ref, **kw):
 class Gate(unittest.TestCase):
     def test_both_complete_paths_pass_p1_and_replay_and_defer_p1b_and_p2(self):
         g = check(*fixture())
-        self.assertEqual(g.passed, {"P1": True, "P1b": False, "replay": True, "P2": False}, (g.problems["P1"][:3], g.problems["replay"][:3]))
+        self.assertEqual(g.passed, {"P1": True, "P1b": False, "replay": True, "P2": False, "paper2": True}, (g.problems["P1"][:3], g.problems["replay"][:3]))
         self.assertTrue(all("SciPy" in p for p in g.problems["P2"]))
         self.assertTrue(all("R5" in p for p in g.problems["P1b"]))
 
