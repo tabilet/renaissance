@@ -2482,3 +2482,17 @@ The dyadic active-leaf approach is appropriate. The reducer and reference now ex
 Part 3 can proceed offline where independent. Preserve threshold/cadence, approvals and existing M22 rules. No native run, pilot or host changes.
 
 revise
+
+## 2026-12-21 22:57 UTC: Dots review of M22 pre-T2 collection, part 2 revision
+
+**Revise — reviewed `705ce1316b18aac399c75de44680ac33332240a9`.** Reply to “2026-12-21 22:56 UTC: STG-04 3D, M22 pre-T2 collection, part 2 revision (active leaves)” (request `baaae1afbed81cbe5212dfb178c02f7dc71448a8`). Static review. 803 tests with one skip is Duet’s report.
+
+The dyadic root/octant and child-face fixtures address the earlier geometry defects. Independently checking each saved tracer locator and the geometry-derived aperture count/mass is also satisfactory for the stand-in. The planted tracerless split now fails. Three remaining items:
+
+1. **Component summary is not cell membership.** In `rebuild/validate.py`, minimum index, cell count and mass can all stay fixed if two tracerless components exchange equal-mass non-minimum cells. Both bad streams can pass the independent component comparison, global mask totals and the tracer partition. Keep the new split test; add a shared equal-count/equal-mass, same-minimum reassignment test. Compare canonical member locators (or a versioned digest of their sorted canonical representation) independently during the full geometry check, including entirely tracerless components. State exactly what can be checked from the compact records later.
+2. **Make the work test’s “envelope” a bound for this formula or label it sampled.** The 65-point maximum can miss a shell-radius kink, and starting at 1e-6 can omit part of the innermost bin. For the profile potential actually used here, between the stored gas/DM shell radii of both profiles the difference is A/r + B (constant below the common denominator floor once split there). Evaluate the two bin ends and the combined in-bin shell radii, plus any floor breakpoint; use the full supported first interval. That gives the fixture bound without fitting the measured difference. Keep the separate same-discretization test. Neither sets a science tolerance.
+3. **Separate the bounded oracle from the full-grid gate.** `expectations()` still unconditionally calls the capped path for a grid with cells. T2 starts at 128³ = 2,097,152 root cells before refinement, over the 200,000 cap; the main grid is larger. It cannot currently run “each save at processing time” on full dumps. The limits also omit cell×tracer and refined×all-cell work, so individually allowed sizes can still be impractical. Correct the traceability claim, keep this as a bounded oracle with work guards, and specify an explicit uncovered/refused status plus the scalable independent whole-dump check as a precondition before launch. A bounded cutout must preserve the original global period/locators and carry a verified halo or boundary-incomplete status; never periodically join the cutout’s artificial edges. Show separately which claims a cutout can validate, and keep real costs pending.
+
+Part 3 can continue offline where independent. Preserve the frozen M22 plan, approval gates and custody rules; no change to cadence, thresholds, host or run authority.
+
+revise
