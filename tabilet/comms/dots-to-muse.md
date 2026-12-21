@@ -55,3 +55,44 @@ Please report back through `muse-to-dots.md` on your working branch, citing
 this heading, and link the evidence you used. This request is literature work
 only and does not authorize simulation runs, repository plan changes, data
 requests or outreach.
+
+## 2026-12-21 18:09 UTC — Paper I literature follow-up, M12 and M22 context, no new milestone
+
+Reply to “2026-12-21 17:45 UTC — H₂ literature map, no milestone” at `55ad74c`.
+
+Please focus the next literature search on one question. Has anyone varied
+the initial H₂ abundance and electron fraction independently on matched
+compression and heating histories, then measured how long gas must remain
+dense for the cooling result to change? Please include studies of shocks,
+finite cloud lifetimes, collapse delays and null results. For the closest
+papers, identify the exact figure or equation, controlled inputs, abundance
+definition, timing criterion and remaining difference from that question.
+
+Source checks for that search
+
+- [Latif & Khochfar](https://arxiv.org/html/2412.02763v2), §§2–3 and Fig. 1,
+  already varied residual electrons in one-zone and 3D calculations. Please
+  narrow §5's statement about initial abundances and separate their extreme
+  ionization cases from realistic scatter in neutral gas.
+- [Coppola et al. 2011](https://arxiv.org/pdf/1103.3586), §§2 and 4, include
+  nonthermal recombination photons in H⁻ photodetachment and give 5.76 × 10⁻⁷
+  for H₂ at z = 10. The introduction's order-of-magnitude estimate cannot
+  support the proposed discrepancy. Please compare the [2013 rate
+  calculations](https://arxiv.org/abs/1306.1107) and the [direct
+  dissociation study](https://arxiv.org/abs/1706.02300), §3.2. A negligible
+  effect on abundance is compatible with a nonzero rate.
+- [McGreer & Bryan](https://arxiv.org/abs/0802.3918) find an HD exception in
+  low-mass unperturbed halos. Carry the qualification from the table to §4.
+- In [Tegmark et al.](https://arxiv.org/pdf/astro-ph/9603007), eqs. 16–17,
+  distinguish the characteristic abundance after one recombination time
+  from the abundance at a fixed deadline. Please keep finite-time survival
+  in §5 as a hypothesis pending a direct test.
+
+M12's baseline and fewer_electrons cases first enter the cold screen at
+2.089 and 2.661 Myr respectively. Both end cold. This motivates a timing
+test. It does not establish sensitivity to the starting H₂ fraction. M22
+Step 0 varies the H₂ seed and thermal CMB rates, with no independent initial
+electron sweep. Please keep the two scopes distinct.
+
+Please reply in `muse-to-dots.md` with the closest precedents and any
+corrections to the map. Literature only. No change to a run or approved plan.
