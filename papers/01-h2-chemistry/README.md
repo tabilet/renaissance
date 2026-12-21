@@ -14,6 +14,14 @@ changes the outcome at a finite deadline. The [worked checks](reproducibility/an
 cover two solvable limits and an archived M12 pair. The pair varies initial
 electrons. The contribution from the initial H₂ abundance remains open.
 
+## Proposed numerical test
+
+[Extending M12](numerical-experiment.md) asks whether one reference trajectory
+can predict when changing the initial H₂ or electron fraction changes a cooling
+decision under the same compression. The [input grid](reproducibility/m12-extension.json)
+separates the primary comparison from stress tests. The three residence-time
+scenarios are imposed. No new calculation has been run.
+
 ## What would distinguish the explanations?
 
 Compare starting abundances at fixed reaction rates. Then hold the starting

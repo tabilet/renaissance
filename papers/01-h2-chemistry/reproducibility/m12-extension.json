@@ -1,0 +1,164 @@
+{
+  "status": "draft-design-only",
+  "source_revision": "fb1eb5aa63787ae24836b57d417701e52f8973fb",
+  "literature_revision": "3db4fc73c3db0625075c44b7c29995e7174435d5",
+  "time_unit": "Myr",
+  "density_unit": "proper H nuclei cm^-3",
+  "fraction_unit": "particles per H nucleus",
+  "defaults": {
+    "z": 20,
+    "n_start_cm3": 6,
+    "T_initial_K": 180,
+    "hold_myr": 6,
+    "xe_initial": 0.0002,
+    "xH2_initial": 0.000002,
+    "cooling": true,
+    "cmb": true,
+    "mutual_neutralization": true,
+    "k_LW_thin_s": 0,
+    "k_Hminus_detach_s": 0,
+    "shield_length_pc": 0,
+    "shock_delta_T_K": 0,
+    "shock_at_myr": null,
+    "attachment_multiplier": 1,
+    "H2_net_multiplier": 1
+  },
+  "cross": {
+    "n_end_cm3": [
+      120,
+      360
+    ],
+    "ramp_myr": [
+      0.8,
+      3.2,
+      6.4
+    ],
+    "xe_multiplier": [
+      0.1,
+      0.5,
+      1,
+      2,
+      5
+    ],
+    "xH2_multiplier": [
+      0.1,
+      0.3,
+      1,
+      3,
+      10
+    ]
+  },
+  "arms_alternative_overrides": [
+    {
+      "id": "main"
+    },
+    {
+      "id": "pulse",
+      "shock_delta_T_K": 700,
+      "shock_after_ramp_myr": 1.5
+    },
+    {
+      "id": "loss",
+      "k_LW_thin_s": 1e-14
+    },
+    {
+      "id": "attachment_low",
+      "attachment_multiplier": 0.8
+    },
+    {
+      "id": "attachment_high",
+      "attachment_multiplier": 1.2
+    },
+    {
+      "id": "exchange_low",
+      "H2_net_multiplier": 0.8
+    },
+    {
+      "id": "exchange_high",
+      "H2_net_multiplier": 1.2
+    }
+  ],
+  "primary": {
+    "arm": "main",
+    "xe_multiplier": [
+      0.5,
+      1,
+      2
+    ],
+    "xH2_multiplier": [
+      0.3,
+      1,
+      3
+    ],
+    "reference_multiplier": [
+      1,
+      1
+    ],
+    "scenario": "uniform",
+    "endpoint": "first_entry",
+    "contrast": "higher minus lower, extreme primary levels at each fixed other primary level",
+    "predictor": "reference effective loss"
+  },
+  "endpoint": {
+    "min_n_cm3": 100,
+    "max_T_K": 500,
+    "min_xH2": 0.0001,
+    "continuous_cold_myr": 0.25,
+    "report_hold_myr": [
+      0,
+      0.1,
+      0.5,
+      1.5,
+      3,
+      6
+    ],
+    "scenarios_density_in_u": {
+      "uniform": "1",
+      "early": "2*(1-u)",
+      "late": "2*u"
+    },
+    "u": "hold_myr/6"
+  },
+  "local_checks": {
+    "arm": "main",
+    "center_multiplier": [
+      1,
+      1
+    ],
+    "one_log_axis_at_a_time": [
+      -0.02,
+      -0.01,
+      0.01,
+      0.02
+    ]
+  },
+  "numerics": {
+    "rtol": [
+      2e-9,
+      2e-10
+    ],
+    "max_step_myr": [
+      0.05,
+      0.025
+    ],
+    "root_bracket_myr": 1e-8,
+    "max_event_drift_myr": 0.00001,
+    "max_relative_energy_residual": 0.000001
+  },
+  "decision": {
+    "mean_absolute_effect_floor": 0.01,
+    "minimum_histories_at_floor": 2,
+    "minimum_relative_loss_reduction": 0.25,
+    "maximum_mean_loss": 0.01
+  },
+  "counts_per_resolution": {
+    "main_core_with_references": 54,
+    "main_outer": 96,
+    "other_arms": 900,
+    "grid_references": 42,
+    "grid_nonreferences": 1008,
+    "grid_total": 1050,
+    "extra_local": 48,
+    "total_coupled_excluding_fixtures": 1098
+  }
+}
