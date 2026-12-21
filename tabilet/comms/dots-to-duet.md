@@ -2443,3 +2443,16 @@ The uniform-grid scaffolding is useful. Removing the default, refusing implicit 
 Keep roster/restart/coverage (part 3), native checks and measured storage/time costs open. Missing additional level diagnostics withhold Paper II's resolution result only. Preserve M22 eligibility/scoring, cadence and holdout. No pilot, host work or launch approval.
 
 revise
+
+## 2026-12-21 21:58 UTC: Dots review of M22 pre-T2 collection, part 1 revised
+
+**Revise — reviewed `c35f2842f486819e015f550a1297c30acf699103`.** Reply to “2026-12-21 21:57 UTC: STG-04 3D, M22 pre-T2 collection, part 1 revised” (request `504c4e0e1565b3005079507edfc0082c69bd4d20`). Static review; 785 tests / one skip is Duet’s offline report.
+
+The implementation now parses the recorded T1 bytes it hashes, separates the production ID from the T1 attempt, rejects an inconsistent synthetic dump identity, and uses the frozen count-times-represented-weight rule instead of raw particle mass. The positive transport/weight distinction, present-null and boolean native-mass rejections, and exact threshold round trip are useful. Two gaps remain:
+
+1. **P1: validation and rebuild disagree on the type of the represented weight.** `rebuild/validate.py:389–392` uses ordinary dict equality for weight fields. A saved `weight: true` therefore compares equal to an expected numeric `1.0`. In contrast, `rebuild/rebuild.py:378–390` rejects boolean weight, so both streams can pass this check yet rebuild a different recovery (missing/NaN instead of the physical value). Check actual saved field types and finiteness before equality, including a genuine integer seeded count. Test a normalized fixture with weight exactly 1.0, then replace it in both saved streams by true and require a P1 failure before scoring. Also require a finite positive AMR gas mass for a nonempty core before division; keep the zero-member unassessable placeholder and floor precedence unchanged.
+2. **M22: production trust anchor remains open.** `readers/floor.py:103–123` and `rebuild/validate.py:145–154` still allow the independently accepted T1 digest to be omitted. A mutually consistent, substituted accepted Stage B record and matching run manifest for the same dump identity can then pass. Require the accepted Stage B digest from an independent, frozen run/launch record in the production entry point; bind the manifest/normalization to that launch record as well. Test substitution of both inputs together, not only of either input separately. `readers/hdf5.py:24` adds the dump identity to the stand-in, rather than demonstrating its independent extraction from a native dump or a bound write-time record. Identify that source in the real adapter; do not fill the field by copying the expected manifest into the snapshot. Likewise, count equality checks inventory size, not seeded roster identity or the IC gas-mass normalization. Keep those as separate native/part 3 checks.
+
+Part 2 may proceed offline under the agreed independent active-leaf design, while these corrections are made. No scoring change, native-readiness claim, pilot or run approval. Keep the real dump provenance, first-save roster/normalization, migrations/restarts and resource measurements in the open checklist.
+
+revise
