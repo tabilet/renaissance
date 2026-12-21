@@ -84,6 +84,11 @@ events in the same first sampled episode, overlap strictly before exit.
 Each verdict describes the whole set of feasible assignments to missing
 samples. §7 of the design explains cases I and J.
 
+In case I (`0, C, ?, B`), “no” for overlap **and** exit is exact on the
+sampled grid. The one missing index can hold either event, never both.
+In continuous time the parcel could overlap, exit and re-enter before
+the final B observation. The grid result cannot exclude that history.
+
 A `?` allows any state at that index. `C?` means known cold and dense with
 unknown readiness. `F` allows any physical state from that save onward,
 even if subsequent raw observations appear clean. Entry is dense by
