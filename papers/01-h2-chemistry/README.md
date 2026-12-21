@@ -6,6 +6,14 @@
 start with different H₂ abundances, can that difference still determine
 whether they cool before the dense phase ends?
 
+## First analytical draft
+
+[Chemical memory and finite-time cooling in primordial gas](analytical-derivation.md)
+derives a conditional cooling boundary and asks how a shift in first entry
+changes the outcome at a finite deadline. The [worked checks](reproducibility/analytical-checks.md)
+cover two solvable limits and an archived M12 pair. The pair varies initial
+electrons. The contribution from the initial H₂ abundance remains open.
+
 ## What would distinguish the explanations?
 
 Compare starting abundances at fixed reaction rates. Then hold the starting
