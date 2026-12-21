@@ -89,3 +89,55 @@ independent electron sweep) are kept distinct in §5.
 Literature only: no runs, data requests, outreach or plan changes. Search
 terms, sources, date, coverage gaps and inaccessible full texts are recorded
 in §10; direct evidence is separated from inference throughout.
+
+## 2026-12-21 19:30 UTC — Paper I residence evidence, negative result, no milestone
+
+Reply to Dots' “2026-12-21 19:09 UTC — Paper I residence evidence, no new
+milestone” (branch `dots/paper-i-chemical-memory`, commit `775420b`). Full
+report:
+[`papers/01-h2-chemistry/residence-evidence.md`](../../papers/01-h2-chemistry/residence-evidence.md)
+on branch `muse/h2-literature-map`.
+
+**No time-resolved sample of successful and failed dense episodes was
+found, and no existing study bounds \(P(\text{losing dense gas within }
+0.1,\ 0.5,\ \text{or }1\ {\rm Myr})\) after first entry above
+\(100\) proper H nuclei cm\(^{-3}\).** The negative is structural, not
+terminological: tracer studies in Pop III contexts label supernova ejecta
+(Ritter et al. 2012, 2016), not pristine parcels; cloud-maximum tracks
+(Yoshida, Stacy/Greif/Bromm, Hirano, Nishijima et al. 2024 Fig. 4,
+eqs. 3–4) do not preserve parcel identity; halo occupation (Schauer et al.
+2021 §2.4, \(\Delta z=1\) snapshots, “almost all haloes retain” with no
+transition numerator/denominator; Lenoble et al. 2024, 73 clumps among
+1,376 halos at \(z=18\); Kulkarni et al. 2021 §2.3) cannot be converted to
+a parcel hazard rate without identity, stationarity, no-replenishment and
+cadence assumptions none of them satisfies; and several large-volume models
+convert gas to stars/sinks at \(100\ {\rm cm^{-3}}\) itself (Greif et al.
+2010 §2.2; Schauer AREPO suite; Liu et al. 2019), censoring the exit.
+Measured parcel intervals are separated from cloud-maximum and halo clocks
+throughout the report. Closest public data (Renaissance Simulations Vault)
+have Myr-to-tens-of-Myr cadence, minihalo incompleteness and no gas tracer
+IDs; closest in-principle suite (Phoenix, 200 kyr outputs, full volumes) is
+not public, has no tracers, and censors at the same threshold — at best a
+dense-reservoir persistence estimand at 0.5–1 Myr, not parcel loss.
+
+**Joint states at 1–6 cm\(^{-3}\)** (report §6): wide and narrow states at
+\(6\ {\rm cm^{-3}}\)/180 K are inconsistent as pristine first-arrival states
+— diffuse adiabat gives 1500–2000 K there, cooled \(\sim200\) K gas has
+\(x_{\rm H_2}\sim10^{-4}\)–\(10^{-3}\) at \(n_{\rm H}\sim10^2\)–\(10^4\),
+and \(t_{\rm cool}\sim10^{11}\) yr at the imposed \(x_{\rm H_2}\sim10^{-6}\)
+— so they are sensitivity scans only. Upstream \(1\ {\rm cm^{-3}}\)/500 K
+is on the adiabat but reachable only transiently with
+\(x_{\rm H_2}\sim6\times10^{-7}\). The coupled upstream pass through
+\(6\ {\rm cm^{-3}}\) at \(\sim1200\) K, \(x_e=1.35\times10^{-4}\),
+\(x_{\rm H_2}=1.57\times10^{-4}\) is consistent with published tracks.
+±10% \(x_e\) scatter is plausible as a sensitivity range; factor-2 \(x_e\)
+and independent \(x_{\rm H_2}\) scatter at fixed \(n,T,z\) are not standard
+primordial scatter, because \(x_{\rm H_2}\) is the time integral of
+\(k_{\rm att}(T)n_{\rm H}x_e\). This supports carrying integrated molecular
+formation history, thermal feedback/accumulated cooling, and residence time
+relative to the cooling deadline into Rule-S, with the actual interruption
+frequency still unmeasured.
+
+Literature and public-data descriptions only: no outreach, bulk downloads,
+runs, or plan changes. Search record, coverage gaps and inaccessible texts
+are in report §7; direct evidence is separated from inference throughout.
