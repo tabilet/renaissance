@@ -1,0 +1,13 @@
+id,entry,t1,t2,t3,J_by_3,D_by_3,J_by_3_and_D_by_3
+I,0,C,?,B,unknown,unknown,no
+J,0,C,?,D,unknown,yes,unknown
+K,0,C?,B,D,unknown,yes,unknown
+L,0,B,C,D,no,yes,no
+M,0,J,F,?,yes,unknown,unknown
+N,0,D,J,J,no,yes,no
+O,B,C?,0,J,yes,no,no
+P,0,?,D,J,unknown,yes,unknown
+Q,0,?,J,D,unknown,yes,unknown
+R,0,C,J,D,yes,yes,yes
+S,C,0,B,0,no,no,no
+T,0,0,F,J,unknown,unknown,unknown

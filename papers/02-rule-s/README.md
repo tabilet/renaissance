@@ -18,7 +18,7 @@ frequency of these conditions in primordial gas is still unknown.
 
 ### How to measure the three times in 3D
 
-[Proposed joint measurement](joint-clock-design.md) · [Synthetic acceptance cases](reproducibility/joint-clock-fixture.csv)
+[Joint measurement, draft 2](joint-clock-design.md) · [Pre-T2 collection requirements](joint-clock-collection.md) · [Synthetic checks](reproducibility/README.md#proposed-3d-measurement--acceptance-cases)
 
 Follow the same gas from dense entry through cooling, contraction and loss.
 Measure gravity before cooling as well as afterward. Count an opportunity

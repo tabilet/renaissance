@@ -72,3 +72,22 @@ and exit separately by 1 Myr. Use “yes” for all paths, “no” for none and
 Sum the weights of yes rows, then of yes and unknown rows, for the two bounds.
 These hand-built cases specify a future analysis test. They contain no
 simulation measurements.
+
+### Draft 2 · test coupled outcomes
+
+Run `python3 -B check_joint_clocks.py` here with the Python standard library.
+The [enumerator](check_joint_clocks.py) checks the eight original paths,
+[12 additional paths](joint-clock-paths.csv) and 1,512 combinations of
+earlier cooling, later cooling, readiness and exit times. In the new file
+the times 0, 1, 2, 3 are sample indices. The final column requires **both**
+events in the same first sampled episode, overlap strictly before exit.
+Each verdict describes the whole set of feasible assignments to missing
+samples. §7 of the design explains cases I and J.
+
+A `?` allows any state at that index. `C?` means known cold and dense with
+unknown readiness. `F` allows any physical state from that save onward,
+even if subsequent raw observations appear clean. Entry is dense by
+construction. A first `D` ends the episode, so observations after it cannot
+change that episode's verdict. The reference enumeration is for short
+examples only. It neither reads native data nor certifies the
+[collection tests](../joint-clock-collection.md).
