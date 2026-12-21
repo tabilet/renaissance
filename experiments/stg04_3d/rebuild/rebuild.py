@@ -379,14 +379,15 @@ def mass_recovery(n_members, weight, gas_mass):
     """Section 6.3's mass recovery of one labelled core: its member count times the run's
     represented gas mass per tracer (readers/floor.Run.weight: initial gas over tracers seeded),
     against the core's AMR gas mass. A tracer's native particle mass never enters. None where
-    the weight is missing or not a finite positive number. No members gives 1.0 as a
+    the weight or the core's gas mass is missing or not a finite positive number. No members gives 1.0 as a
     placeholder only: such a core has fewer than ten linked tracers, so p1.core_status classes
     it unassessable whatever the recovery, and the 1.0 is no evidence of recovery (Paper II
     collection specification, test 3; Dots' review of 5a58605, item 2)."""
     if n_members == 0:
         return 1.0
-    if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not np.isfinite(weight) or weight <= 0:
-        return None
+    for v in (weight, gas_mass):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not np.isfinite(v) or v <= 0:
+            return None
     return n_members * weight / gas_mass
 
 

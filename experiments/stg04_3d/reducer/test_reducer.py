@@ -20,7 +20,7 @@ from experiments.stg04_3d.reference import energy, gasflow, groups, record, regi
 from experiments.stg04_3d.reference import const as rconst
 from experiments.stg04_3d.reference import extra as rextra
 from experiments.stg04_3d.readers.hdf5 import cell_index
-from experiments.stg04_3d.fixtures.analytic import PROVENANCE, RUN, RUN_BYTES, T1_BYTES
+from experiments.stg04_3d.fixtures.analytic import LAUNCH, PROVENANCE, RUN, RUN_BYTES, T1_BYTES
 
 BOTH = (lambda s: pipeline.reduce(s, pipeline.Config(floor=PROVENANCE, run=RUN)), lambda s: record.build(s, PROVENANCE, RUN))
 

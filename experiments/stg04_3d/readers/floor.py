@@ -100,13 +100,16 @@ def affected(phi, flag, phi_c):
     return bool(flag) or (math.isfinite(float(phi)) and float(phi) >= phi_c)
 
 
-def from_t1_bytes(raw, expected_sha256=None):
+def from_t1_bytes(raw, expected_sha256):
     """The provenance from the bytes of T1's stage B record (as t1/run.py writes it): parsed
     from the same bytes that are hashed. Refused unless the stage completed, the patch was
     accepted, the record carries its attempt, attempt-manifest digest, input identity and build
-    binding with a patched binary, and (when given) the bytes have the expected SHA-256."""
+    binding with a patched binary, and the bytes have the expected SHA-256, the accepted
+    record's digest from the frozen launch record (required: a mutually consistent but
+    substituted record must not pass)."""
+    _sha("the accepted T1 record's SHA-256", expected_sha256)
     sha = hashlib.sha256(raw).hexdigest()
-    if expected_sha256 is not None and sha != expected_sha256:
+    if sha != expected_sha256:
         raise ValueError("the T1 record's bytes are not the accepted record")
     rec = json.loads(raw)
     if rec.get("completed") is not True:
@@ -120,7 +123,7 @@ def from_t1_bytes(raw, expected_sha256=None):
                          digest(rec["inputs"]), digest(rec["binding"]), build))
 
 
-def from_t1(path, expected_sha256=None):
+def from_t1(path, expected_sha256):
     with open(path, "rb") as f:
         return from_t1_bytes(f.read(), expected_sha256)
 
@@ -181,3 +184,35 @@ def require_run(snap_run, run, floor):
     if snap_run is None or {k: snap_run.get(k) for k in RUN_FIELDS} != run.identity():
         raise ValueError("the dump was not written by this run (run id, build or ICs differ)")
     return run
+
+
+@dataclass(frozen=True)
+class Launch:
+    """The frozen launch record of a production run, written and approved before it starts and
+    kept apart from the run's own files: the digests of the accepted T1 stage B record and of the
+    run manifest (identity, T1 link, tracer normalization). It is the trust anchor; the two
+    inputs are accepted only when their bytes have these digests."""
+    t1_record_sha256: str
+    run_manifest_sha256: str
+
+    def check(self):
+        _sha("t1_record_sha256", self.t1_record_sha256)
+        _sha("run_manifest_sha256", self.run_manifest_sha256)
+        return self
+
+
+def launch_from_bytes(raw):
+    d = json.loads(raw)
+    return Launch(d.get("t1_record_sha256"), d.get("run_manifest_sha256")).check()
+
+
+def load(launch, t1_record_bytes, run_manifest_bytes):
+    """The floor provenance and the production run, each from its own bytes, accepted only under
+    the launch record's digests and linked to each other: substituting both inputs together, or
+    either alone, is refused."""
+    launch = launch.check()
+    fl = from_t1_bytes(t1_record_bytes, launch.t1_record_sha256)
+    if hashlib.sha256(run_manifest_bytes).hexdigest() != launch.run_manifest_sha256:
+        raise ValueError("the run manifest's bytes are not the launch record's")
+    run = run_from_manifest(run_manifest_bytes).check(fl)
+    return fl, run

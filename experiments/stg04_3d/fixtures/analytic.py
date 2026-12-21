@@ -82,7 +82,7 @@ T1_RECORD = {"step": "stageB", "attempt_id": "t1-synthetic-attempt", "attempt_sh
                                             "commit": "5" * 40},
              "phi_c": 0.25, "patch_accepted": True}
 T1_BYTES = _json.dumps(T1_RECORD, indent=1).encode()
-PROVENANCE = _F.from_t1_bytes(T1_BYTES)
+PROVENANCE = _F.from_t1_bytes(T1_BYTES, __import__("hashlib").sha256(T1_BYTES).hexdigest())
 RUN = None          # set below, once rho_mean is defined
 RUN_BYTES = None
 
@@ -169,3 +169,4 @@ def _run():
 
 RUN = _run().check(PROVENANCE)
 RUN_BYTES = _json.dumps({k: getattr(RUN, k) for k in RUN.__dataclass_fields__}).encode()
+LAUNCH = _F.Launch(PROVENANCE.t1_record_sha256, __import__("hashlib").sha256(RUN_BYTES).hexdigest())

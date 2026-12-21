@@ -21,7 +21,10 @@ class Snapshot:
     # the first prod(grid_shape) gas entries are the uniform grid (masks, tracer cells); any
     # entries after them are finer AMR cells, used by every other quantity but not the masks
     kept: bool = False                 # a kept dump (z = 22, 20, 18, 17, 16, 15) or a grid dump
-    run: dict = None                   # the identity of the run that wrote the dump (run id, build, ICs)
+    # the identity of the run that wrote the dump (run id, build, ICs). The stand-in's fixtures
+    # set it; the real adapter must read it from the dump or a write-time record bound to it,
+    # never copy it from the run manifest (an open native check)
+    run: dict = None
 
     @property
     def n_grid(self):

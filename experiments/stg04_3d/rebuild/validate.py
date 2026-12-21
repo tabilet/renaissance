@@ -139,19 +139,21 @@ def mask_cells(snapshot):
     return {"core": int((base & (T <= T_E1)).sum()), "labelled": int((base & (T <= T_LABEL)).sum())}
 
 
-def expectations(snapshots, t1_record_bytes, run_manifest_bytes, t1_record_sha256=None,
+def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
                  decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
     """What the native dumps hold, read with the shared reader alone and independently of both
     paths: per dump its time, cycle, redshift, kept flag, inventory (zero populations
     explicit), the two masks' cell totals, each tracer's native particle mass (None where the
     dump carries none) and the identity of the run that wrote it; and, read from their own
-    bytes rather than from any object a path was given, the floor provenance (T1's accepted
-    stage B record, its SHA-256 checked against t1_record_sha256 when given), the production
-    run's identity linked to that record, and section 6.3's tracer weight. A run manifest that
-    names another T1 record or attempt, or a binary T1 did not accept, is refused here."""
+    bytes rather than from any object a path was given and only under the frozen launch
+    record's digests (readers/floor.Launch, the trust anchor), the floor provenance (T1's
+    accepted stage B record), the production run's identity linked to that record, and section
+    6.3's tracer weight. A substituted record or manifest, alone or together, a manifest that
+    names another T1 record or attempt, or a binary T1 did not accept, is refused here. The
+    dump's own run identity (Snapshot.run) is the stand-in's; the real adapter must read it
+    from the dump or a write-time record bound to it, never from the manifest (open, native)."""
     from experiments.stg04_3d.readers import floor as floor_mod
-    fl = floor_mod.from_t1_bytes(t1_record_bytes, t1_record_sha256)
-    run = floor_mod.run_from_manifest(run_manifest_bytes).check(fl)
+    fl, run = floor_mod.load(launch, t1_record_bytes, run_manifest_bytes)
     prov, ident = fl.record(), run.identity()
     weight = {"initial_gas_mass": float(run.initial_gas_mass), "n_seeded": int(run.n_seeded),
               "weight": float(run.initial_gas_mass) / int(run.n_seeded), "units": "Msun"}
@@ -357,6 +359,19 @@ def check_dump(rec, e, dump=None):
     return out
 
 
+def _real(v, positive=True):
+    """A finite real number, never a boolean (True == 1.0 in Python)."""
+    return (not isinstance(v, bool) and isinstance(v, (int, float)) and bool(np.isfinite(v))
+            and (v > 0 if positive else True))
+
+
+def _typed_weight(w):
+    """The saved weight record's own types: finite positive reals, an integer count, a unit."""
+    n = w.get("n_seeded")
+    return (_real(w.get("weight")) and _real(w.get("initial_gas_mass")) and isinstance(n, int)
+            and not isinstance(n, bool) and n > 0 and w.get("units") == "Msun")
+
+
 def _floor_and_mass(rec, e):
     """The floor provenance against the run's (exact, digest included: a missing, altered or
     other provenance fails P1); the dump's own run identity and the records' against the run's;
@@ -387,8 +402,9 @@ def _floor_and_mass(rec, e):
             out.append(("P1", "the run identity record is missing or not this run's"))
     weight = e.get("weight")
     got_w = rec.get(("weight", 0))
-    if weight is None or got_w is None or {k: got_w.get(k) for k in WEIGHT_FIELDS} != weight:
-        out.append(("P1", "the tracer weight record is missing or not the run's normalization"))
+    if weight is None or got_w is None or not _typed_weight(got_w) \
+            or {k: got_w.get(k) for k in WEIGHT_FIELDS} != weight:
+        out.append(("P1", "the tracer weight record is missing, mistyped or not the run's normalization"))
     inv = e.get("inventory")
     if weight is not None and inv is not None and len(inv["tracer_ids"]) != weight["n_seeded"]:
         out.append(("P1", f"the dump holds {len(inv['tracer_ids'])} tracers, the run seeded {weight['n_seeded']}"))

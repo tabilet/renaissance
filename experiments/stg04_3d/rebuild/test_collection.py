@@ -16,7 +16,7 @@ import numpy as np
 
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.fixtures import analytic as A
-from experiments.stg04_3d.fixtures.analytic import PROVENANCE, RUN, RUN_BYTES, T1_BYTES, T1_RECORD
+from experiments.stg04_3d.fixtures.analytic import LAUNCH, PROVENANCE, RUN, RUN_BYTES, T1_BYTES, T1_RECORD
 from experiments.stg04_3d.readers import floor as F
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import record
@@ -116,25 +116,45 @@ class Threshold(unittest.TestCase):
             F.from_t1_bytes(T1_BYTES + b" ", hashlib.sha256(T1_BYTES).hexdigest())
         for change in ({"completed": False}, {"patch_accepted": False}, {"phi_c": None}, {"attempt_id": None},
                        {"attempt_sha256": None}, {"inputs": None}, {"binding": {"binaries": {}}}):
+            raw = json.dumps(dict(T1_RECORD, **change)).encode()
             with self.subTest(change), self.assertRaises(ValueError):
-                F.from_t1_bytes(json.dumps(dict(T1_RECORD, **change)).encode())
+                F.from_t1_bytes(raw, hashlib.sha256(raw).hexdigest())
+        with self.assertRaises(ValueError):                     # no accepted digest: refused
+            F.from_t1_bytes(T1_BYTES, None)
 
 
 class Run(unittest.TestCase):
     """Dots' review of 5a58605, item 1: the production run linked to the accepted T1 record, and
     every dump to the run, checked from bytes, even when both record copies agree."""
 
-    def test_the_run_must_name_the_accepted_record_and_build(self):
+    def test_the_launch_record_anchors_both_inputs(self):
+        self.assertEqual(F.load(LAUNCH, T1_BYTES, RUN_BYTES), (PROVENANCE, RUN))
+        # a valid record of another T1 attempt, with a run manifest made to match it: each is
+        # consistent with the other, but neither is what the launch record froze
         other_t1 = json.dumps(dict(T1_RECORD, attempt_id="another-t1-attempt")).encode()
-        with self.assertRaises(ValueError):                     # a valid record of another T1 attempt
-            V.expectations([], other_t1, RUN_BYTES)
+        other_fl = F.from_t1_bytes(other_t1, hashlib.sha256(other_t1).hexdigest())
+        other_run = R(RUN, t1_record_sha256=other_fl.t1_record_sha256, t1_attempt_id=other_fl.t1_attempt_id)
+        other_manifest = json.dumps(dataclasses.asdict(other_run)).encode()
+        F.load(F.Launch(other_fl.t1_record_sha256, hashlib.sha256(other_manifest).hexdigest()),
+               other_t1, other_manifest)                         # self-consistent under its own anchor
+        for t1, manifest in ((other_t1, other_manifest), (other_t1, RUN_BYTES), (T1_BYTES, other_manifest)):
+            with self.subTest(t1=t1 is other_t1, manifest=manifest is other_manifest):
+                with self.assertRaises(ValueError):
+                    F.load(LAUNCH, t1, manifest)
+                with self.assertRaises(ValueError):
+                    V.expectations([], LAUNCH, t1, manifest)
+        for bad in (F.Launch(None, LAUNCH.run_manifest_sha256), F.Launch(LAUNCH.t1_record_sha256, "x")):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                F.load(bad, T1_BYTES, RUN_BYTES)
+
+    def test_the_run_must_name_the_accepted_record_and_build(self):
         for r in (R(RUN, build_sha256="9" * 64), R(RUN, t1_record_sha256="8" * 64), R(RUN, t1_attempt_id="x"),
                   R(RUN, run_id=PROVENANCE.t1_attempt_id), R(RUN, n_seeded=0), R(RUN, initial_gas_mass=True),
                   R(RUN, ic_sha256="?")):
             with self.subTest(r), self.assertRaises(ValueError):
                 r.check(PROVENANCE)
         with self.assertRaises(ValueError):                     # wrong bytes under the expected digest
-            V.expectations([], T1_BYTES + b"\n", RUN_BYTES, t1_record_sha256=hashlib.sha256(T1_BYTES).hexdigest())
+            V.expectations([], LAUNCH, T1_BYTES + b"\n", RUN_BYTES)
 
     def test_a_dump_of_another_run_is_refused_and_fails_the_gate(self):
         s = A.snapshot(7)
@@ -218,6 +238,7 @@ class Mass(unittest.TestCase):
         self.assertEqual(rb.mass_recovery(10, 2.0, 20.0), 1.0)         # ten members of weight 2, gas 20
         for bad in (None, 0.0, -1.0, float("nan"), True):
             self.assertIsNone(rb.mass_recovery(10, bad, 20.0))
+            self.assertIsNone(rb.mass_recovery(10, 2.0, bad))          # the core's AMR gas mass too
         for rec, status in ((1.0, "assessable"), (2.0, "assessable"), (0.5, "assessable"),
                             (2.0000001, "unassessable"), (0.4999999, "unassessable")):
             with self.subTest(rec):
@@ -250,6 +271,21 @@ class Mass(unittest.TestCase):
         def drop_tracer(run):
             del run[6]["records"][next(k for k in run[6]["records"] if k[0] == "tracer")]
         self.assertFalse(mutate(drop_tracer).passed["P1"])
+
+    def test_a_boolean_weight_fails_before_scoring(self):
+        # a normalization of exactly 1.0, saved in both streams as True (== 1.0 in Python)
+        red, _ = fixture()
+        e = copy.deepcopy(native()[4])
+        e["weight"] = {"initial_gas_mass": 300.0, "n_seeded": 300, "weight": 1.0, "units": "Msun"}
+        rec = copy.deepcopy(red[4]["records"])
+        rec[("weight", 0)] = dict(e["weight"])
+        self.assertFalse([p for c, p in V.check_dump(rec, e) if "tracer weight" in p])
+        for f, v in (("weight", True), ("n_seeded", 300.0), ("n_seeded", True), ("initial_gas_mass", float("inf")),
+                     ("units", "g")):
+            bad = copy.deepcopy(rec)
+            bad[("weight", 0)][f] = v
+            with self.subTest(f=f, v=v):
+                self.assertTrue([p for c, p in V.check_dump(bad, e) if c == "P1" and "tracer weight" in p])
 
     def test_missing_null_boolean_or_substituted_native_mass_fails_p1(self):
         def removed(run):

@@ -12,7 +12,7 @@ from experiments.stg04_3d.common.grid import Save
 from experiments.stg04_3d.common.keys import DumpKey
 from experiments.stg04_3d.driver import chain, dumps, fakes, gates, watcher
 from experiments.stg04_3d.driver.store import CRASH_POINTS, Divergence, RecordStore
-from experiments.stg04_3d.fixtures.analytic import PROVENANCE, RUN, RUN_BYTES, T1_BYTES
+from experiments.stg04_3d.fixtures.analytic import LAUNCH, PROVENANCE, RUN, RUN_BYTES, T1_BYTES
 
 
 def saves():
