@@ -1,6 +1,9 @@
 # Primordial H₂ formation and chemical memory: literature map
 
-**Prepared by Muse (Baxter) for Dots, 2026-12-21**, in reply to
+**Prepared by Muse (Baxter) for Dots, 2026-12-21; revised the same day** in
+reply to Dots' “2026-12-21 18:09 UTC” and “2026-12-21 18:13 UTC” follow-ups
+(deep precedent and physical-domain review for Paper I; §§7–10 and the
+corrections marked below). Original reply to
 “2026-12-21 17:39 UTC — Renaissance literature handoff, no milestone” in
 [`tabilet/comms/dots-to-muse.md`](../../tabilet/comms/dots-to-muse.md).
 Literature work only: no simulation runs, plan changes, data requests or
@@ -16,10 +19,14 @@ only the arXiv identifier is given and the entry is flagged. Uncertain readings
 are labelled as such.
 
 **Convention caution.** Renaissance uses \(x_{\rm H_2}\) for H₂ molecules per
-hydrogen nucleus. Parts of the literature instead quote \(f\), the fraction of
-hydrogen nuclei in molecular form (a factor of two larger), or a mass fraction.
-Numbers below are as reported by each paper; do not compare abundances across
-papers at better than factor-of-two precision without checking the definition.
+hydrogen nucleus. Tegmark et al. (1997, eq. 13) use the same convention:
+\(f=n_{\rm H_2}/n_{\rm H}\), so \(2f\) is the fraction of hydrogen nuclei
+bound in molecules (corrected 2026-12-21; an earlier version of this map
+described \(f\) generically). Other papers quote a fraction of nuclei in
+molecular form, a mass fraction, or a fractional abundance whose denominator
+is not stated. Numbers below are as reported, with the convention named where
+verified; do not compare abundances across papers at better than
+factor-of-two precision without checking the definition.
 
 ## Executive answer
 
@@ -52,8 +59,14 @@ papers at better than factor-of-two precision without checking the definition.
    O'Shea et al. 2005). (c) *Fast compression with finite residence time*,
    where a parcel cannot reach the saturated abundance before the dense phase
    ends; there the initial \(x_{\rm H_2}\) and \(x_e\) are genuine state
-   variables. Regime (c) is the one the existing literature does not map, and
-   it is where a defensible Paper I gap lies (see §5).
+   variables. Regime (c) is where a defensible Paper I gap may lie, but only
+   in the narrow conjunction defined in §5: Latif & Khochfar (2025) already
+   varied initial electrons and measured collapse delay, Fuller & Couchman
+   (2000) already varied initial H₂ in a matched collapse with a null result,
+   and Wise & Abel (2007) already removed residual electrons in matched
+   realizations. Finite-time survival at a fixed residence deadline remains a
+   hypothesis pending a direct test, not a consequence of Tegmark et al.'s
+   eqs. (16)–(17).
 4. **Pre-stellar radiation acts only on the intermediates.** CMB photons
    photodetach H⁻ (threshold 0.754 eV) and suppress the main channel at
    \(z \gtrsim 140\) in diffuse gas; redshifted recombination photons
@@ -128,7 +141,7 @@ standard 3:1 ratio is indistinguishable from a detailed treatment).
 
 | Paper | Supported result | Method / domain | Limitations; relevance |
 |---|---|---|---|
-| [Tegmark et al. 1997, ApJ 474, 1](https://doi.org/10.1086/303434) ([arXiv:astro-ph/9603007](https://arxiv.org/abs/astro-ph/9603007)) | Minimum baryonic mass to cool in a Hubble time falls \(10^6\,M_\odot\) (\(z\sim15\)) to \(5\times10^3\,M_\odot\) (\(z\sim100\)), rises at \(z\gg100\) (CMB photodetaches H⁻), falls again at \(z\gg200\) via H₂⁺ in their treatment. In the electron-depletion regime the final molecular fraction is insensitive to initial ionization; \(f\sim5\times10^{-4}\) cools. | Analytical + ODE chemistry, top-hat virialization, \(z_{\rm vir}\sim15\) to \(>200\); NLTE cooling, \(n_{\rm cr}\sim10^3\)–\(10^4\ {\rm cm^{-3}}\). | Spherical, uniform, dated cosmology/rates; no dynamical heating, streaming or LW background. The original analytic statement of memory erasure; its H₂⁺ branch is superseded (§2). One coefficient in their saturation formula was read from imperfect PDF extraction and should be treated as approximate. |
+| [Tegmark et al. 1997, ApJ 474, 1](https://doi.org/10.1086/303434) ([arXiv:astro-ph/9603007](https://arxiv.org/abs/astro-ph/9603007)) | Minimum baryonic mass to cool in a Hubble time falls \(10^6\,M_\odot\) (\(z\sim15\)) to \(5\times10^3\,M_\odot\) (\(z\sim100\)), rises at \(z\gg100\) (CMB photodetaches H⁻), falls again at \(z\gg200\) via H₂⁺ in their treatment. In the electron-depletion regime the final molecular fraction is insensitive to initial ionization; \(f\sim5\times10^{-4}\) cools. | Analytical + ODE chemistry, top-hat virialization, \(z_{\rm vir}\sim15\) to \(>200\); NLTE cooling, \(n_{\rm cr}\sim10^3\)–\(10^4\ {\rm cm^{-3}}\). | Spherical, uniform, dated cosmology/rates; no dynamical heating, streaming or LW background. The original analytic statement of memory erasure; its H₂⁺ branch is superseded (§2). Eq. (16) gives \(f(t)=f_0+(k_m/k_1)\ln(1+x_0nk_1t)\) molecules per H nucleus for approximately constant \(k_m\); growth is logarithmic after about one recombination time \(t_{\rm rec}=1/(x_0nk_1)\). Eq. (17)/Fig. 1 compare \(f(\tau_h)\), produced in a Hubble time, with \(f_c(T)\), required to cool in a Hubble time. The characteristic abundance after one recombination time must not be conflated with the abundance at a fixed shorter deadline, which still depends logarithmically on \(x_0\) and \(n\). Eq. (17)'s exact coefficient was not reliably extractable from the PDF text layer and is not quoted here. |
 | [Galli & Palla 1998, A&A 335, 403](https://arxiv.org/abs/astro-ph/9803315) (journal DOI not verified; arXiv link given) | Homogeneous post-recombination chemistry: residual \([e/{\rm H}]=3.02\times10^{-4}\), \([{\rm H_2/H}]=1.1\times10^{-6}\), HD/H₂ \(=1.1\times10^{-3}\) in their standard model. Improved recombination lowers freeze-out \(x_e\) by a factor 2–3 versus earlier work, reducing molecule formation. | One-zone expanding universe, 87 reactions, 21 species; diffuse gas, \(z=10^4\to0\). | Dated cosmology (\(h=0.67\), \(\Omega_0=1\)); homogeneous; thermal radiation field only. Baseline initial condition: relic H₂ is two-plus orders below the cooling threshold. |
 | [Omukai 2001, ApJ 546, 635](https://doi.org/10.1086/318296) ([arXiv:astro-ph/0011446](https://arxiv.org/abs/astro-ph/0011446)) | Under FUV up to \(J_{21}\ge10^5\), H₂ cooling is prevented but massive clouds collapse by atomic cooling; at \(J_{21}\sim10^4\) gas heats to \(\sim8000\) K, forms H₂ at higher density, then converges rapidly to the molecular cooling track. | One-zone free-fall collapse, prescribed FUV spectra, \(n\) to \(10^{16}\ {\rm cm^{-3}}\). | No shielding geometry or halo assembly; FUV proxies suppressed H₂ rather than varied \(x_e\). Cleanest null for long-lived memory in free-fall collapse. |
 | [Bromm, Coppi & Larson 2002, ApJ 564, 23](https://doi.org/10.1086/323947) ([arXiv:astro-ph/0102503](https://arxiv.org/abs/astro-ph/0102503)) | Characteristic end-of-free-fall state \(T\sim\) few \(100\) K, \(n\sim10^3\)–\(10^4\ {\rm cm^{-3}}\), \(M_J\sim10^3\,M_\odot\) across wide initial conditions; later clump growth/merging remains sensitive to spin and concentration. | 3D SPH hydro + dark matter, isolated/top-hat halos. | Resolution/dynamic range dated; sinks above \(10^8\ {\rm cm^{-3}}\); clouds preselected to collapse. Thermal convergence with morphological sensitivity. |
@@ -142,6 +155,10 @@ standard 3:1 ratio is indistinguishable from a detailed treatment).
 | [McGreer & Bryan 2008, ApJ 685, 8](https://doi.org/10.1086/590530) ([arXiv:0802.3918](https://arxiv.org/abs/0802.3918)) | In unperturbed halos HD is marginal except in the lowest-mass ones (few \(\times10^5\,M_\odot\)), where stars are \(\sim6\times\) less massive. In ionized halos HD dominates at \(n\sim10^2\)–\(10^6\ {\rm cm^{-3}}\) and cools to the CMB, but H₂ retakes above \(10^6\ {\rm cm^{-3}}\) and accretion is almost unchanged. | 3D AMR cosmology, unperturbed and ionized setups. | Small sample; final masses extrapolated from accretion rates. Partial null: memory changes the intermediate state more than the outcome. |
 | [Yoshida, Omukai & Hernquist 2008, Science 321, 669](https://doi.org/10.1126/science.1160259) ([arXiv:0807.4928](https://arxiv.org/abs/0807.4928)) | Ab-initio collapse over \(\sim10^{13}\) in dynamic range; halo \(\sim5\times10^5\,M_\odot\) at \(z=14\), gas \(T\sim1000\) K with \(x_{\rm H_2}\sim10^{-4}\) cools; fully molecular \(\sim1\,M_\odot\) cloud at \(n>10^8\ {\rm cm^{-3}}\); protostar seed \(0.01\,M_\odot\). | 3D SPH cosmology to stellar densities. | Single, unusually late halo; no feedback. Confirms the standard track and high-density erasure. |
 
+
+| [Fuller & Couchman 2000, ApJ 544, 6](https://doi.org/10.1086/317187) ([arXiv:astro-ph/0003079](https://arxiv.org/abs/astro-ph/0003079)) | Matched top-hat collapse (\(10^6\,M_\odot\), virializing near \(z\sim20\)) with initial H₂ abundance \(2\times10^{-6}\) versus \(\sim10^{-4}\), plus a \(10^{-8}\) run (§3.2, eqs. 12–13, Fig. 7): after turnaround accelerated production makes the difference “quickly disappear”; both main runs reach \(f_{\rm H_2}=10^{-3}\) shortly after virialization. Post-virialization temperature, density and chemistry are insensitive to initial H₂, because free electrons limit the H⁻ channel. | 3D \(N\)-body/hydro top-hat, temperature responding. | One mass/redshift/history; electron fraction not varied; no timing shift or first-crossing/persistence distinction; \(f_{\rm H_2}\) denominator not verified in the text read. The matched null Paper I must beat. |
+| [Wise & Abel 2007, ApJ 671, 1559](https://doi.org/10.1086/522876) ([arXiv:0707.2059](https://arxiv.org/abs/0707.2059)) | Removing residual electrons (\(\sim10^{-4}\to10^{-12}\) at \(z=129\) or 119) in two matched cosmological realizations, crossed with Lyman–Werner flux, delays collapse (Table 1): no-LW collapse \(z=29.7,31.1\) with electrons versus \(18.7,23.4\) without. Even then collisional ionization in central shocks regenerates enough electrons to form H₂ and cool below the atomic limit. | 3D AMR cosmology, assumption sets crossed with radiation. | Binary extreme electron removal; initial H₂ not varied; endpoint is collapse overdensity, not first cooling; no residence distribution. Earlier binary precedent for electron-timing sensitivity. Distinct from Wise & Abel's 2007 virialization paper cited in §3. |
+| [Latif & Khochfar 2025, MNRAS Letters 538, L76](https://doi.org/10.1093/mnrasl/slaf014) ([arXiv:2412.02763](https://arxiv.org/abs/2412.02763)) | Varied initial residual electron fraction \(f_e=10^{-4}\) to \(10^{-10}\) in one-zone collapse tests (§3, Fig. 1) and 28 Enzo simulations of four halos (§§2–3, Figs. 2–5). One-zone: \(f_e=10^{-5}\)–\(10^{-6}\) leaves \(T\) roughly 2–4\(\times\) standard; \(f_e\le10^{-7}\) reaches \(\sim13{,}000\) K. 3D: fiducial collapse \(z\approx22\)–29 at a few \(\times10^5\,M_\odot\); \(f_e\lesssim10^{-7}\)–\(10^{-8}\) delays baryonic collapse until \(T_{\rm vir}\sim10^4\) K atomic-cooling halos up to \(\sim10^7\,M_\odot\), delays up to a few hundred Myr (\(\Delta z=7.9\)–18 versus \(f_e=10^{-10}\)). | One-zone (Omukai-2001 type) plus 3D AMR cosmology from \(z=150\), nine-species chemistry, temperature fully coupled. | Extreme downward excursions, not realistic neutral-gas scatter; initial H₂ not independently varied; forcing not held fixed (halo growth diverges); first-crossing versus persistence not distinguished; \(f_e\) denominator not explicitly stated, fiducial quoted as both \(10^{-4}\) and \(2\times10^{-4}\); evolved central abundances are mass fractions. Direct precedent for electron sensitivity and collapse delay — narrows §5. |
 
 ## 2. CMB and recombination photons versus stellar radiation
 
@@ -183,15 +200,29 @@ heating of diffuse gas is negligible (\(\Delta T/T \sim 10^{-4}\)), and \(x_e\)
 is unaffected by the trace chemistry. Their associative-detachment rate range
 moves the final abundance only to \(4.1\)–\(9.4\times10^{-7}\).
 
-Two cautions follow. First, Hirata & Padmanabhan treat *diffuse* gas. In a
-collapsing cloud, associative detachment scales with density and eventually
-beats photodetachment, so the suppression factor is density-dependent; that
-crossover is not computed in their paper and is one place a parcel-level
-calculation can add something. Second, later state-resolved work does not
-always include the distortion: Coppola et al. (2011) obtain
-\(x_{\rm H_2} \sim 10^{-6}\) with vibrationally resolved kinetics but no
-recombination-photon field — a discrepancy to flag, not average over
-(their freeze-out epoch/value reading is uncertain).
+Two cautions follow (corrected 2026-12-21). First, Hirata & Padmanabhan treat
+*diffuse* gas. In a collapsing cloud, associative detachment scales with
+density and eventually beats photodetachment, so the suppression factor is
+density-dependent; that crossover is not computed in their paper and is one
+place a parcel-level calculation can add something. Second, there is no
+Coppola-versus-Hirata discrepancy: Coppola et al. (2011, §2) explicitly updated
+the H⁻ photodetachment coefficient to include nonthermal photons from
+cosmological H and He recombination following Hirata & Padmanabhan (coefficient
+in their Table 3), and obtain an H₂ fractional abundance of
+\(5.76\times10^{-7}\) at \(z=10\) (§4), in good agreement with
+\(\approx6\times10^{-7}\); their introduction's “about \(10^{-6}\)” is a
+historical order-of-magnitude estimate. Coppola et al. (2013, §2, eq. 3)
+recomputed H⁻ photodetachment and vibrationally resolved H₂⁺
+photodissociation with thermal plus H/He-recombination and H₂-cascade
+nonthermal photons, finding significant suppression relative to neglecting
+nonthermal photons — which must not be applied again to the 2011 abundance,
+whose network already included the updated rate. Coppola et al. (2017, §3.2,
+Fig. 4) calculated nonzero direct-photodissociation rates for H₂, HD and HeH⁺;
+the nonthermal contribution does not significantly change fractional
+abundances at low redshift, although adding direct H₂/HD photodissociation
+changes high-redshift abundances by up to four orders of magnitude before
+later H₂⁺/H⁻-channel formation erases the effect. A nonzero rate is thus
+compatible with a negligible low-redshift abundance effect.
 
 **Stellar radiation is a different regime.** Lyman–Werner photons
 (11.2–13.6 eV) dissociate H₂ directly via the Solomon process, but the lines
@@ -230,7 +261,9 @@ during the high-redshift leg should not be silently set to zero.
 | [Palla, Salpeter & Stahler 1983, ApJ 267, 632](https://doi.org/10.1086/161231) | Three-body reactions convert virtually all gas to H₂ by \(n\approx10^{12}\ {\rm cm^{-3}}\) over wide initial conditions in pressure-free collapse. | One-zone/spherical collapse, high density. | Pure hydrogen, no external radiation; three-body rate later found very uncertain at low \(T\). Contrast case: at \(n\gtrsim10^8\)–\(10^9\ {\rm cm^{-3}}\) collisional formation bypasses the intermediates and photodetachment stops being the bottleneck. |
 | [Stancil, Lepp & Dalgarno 1998, ApJ 509, 1](https://doi.org/10.1086/306473) | 144-process H/He/D network; significant deuterium fractionation but H₂D⁺ too rare for cosmological consequences (null). Rate fits adopted by Hirata & Padmanabhan. | One-zone non-equilibrium chemistry. | Thermal CMB; LTE photodissociation for molecular ions. Related work shows CMB-stimulated radiative association enhances HeH⁺ up to threefold at \(z\sim2300\) but photodissociation caps it — destruction wins. |
 | [Hirata & Padmanabhan 2006, MNRAS 372, 1175](https://doi.org/10.1111/j.1365-2966.2006.10924.x) ([arXiv:astro-ph/0606437](https://arxiv.org/abs/astro-ph/0606437)) | Final diffuse \(x_{\rm H_2}\approx6\times10^{-7}\) versus \(2.6\times10^{-6}\) previously; \(\sim99\%\) H⁻, \(\sim1\%\) HeH⁺, \(\sim0.004\%\) H₂⁺. Thermal CMB dominates H⁻ photodetachment at \(z\gtrsim140\); recombination distortion dominates near 1 eV at \(67\lesssim z\lesssim127\); production peaks \(z\approx62\). Non-LTE H₂⁺ levels (423 bound levels tracked) make effective photodissociation far faster than LTE. Nulls: no pre-stellar H₂ dissociation, negligible chemical heating, \(x_e\) unaffected. | Analytic/one-zone expanding universe, \(\Lambda\)CDM, steady-state H⁻, level-resolved H₂⁺, computed distortion spectrum. | Diffuse gas only — no collapse, shielding or density enhancement, so the density at which associative detachment wins is not computed. Helium recombination distortion omitted on optical-depth grounds (stated expectation). The central Q2 paper; sets Paper I initial conditions. |
-| [Coppola et al. 2011, ApJS 193, 7](https://doi.org/10.1088/0067-0049/193/1/7) ([arXiv:1103.3586](https://arxiv.org/abs/1103.3586)) | First vibrationally resolved H₂/H₂⁺ kinetics; strong deviation from Boltzmann populations at low \(z\); freeze-out \(x_{\rm H_2}\sim10^{-6}\) in their model. | One-zone expanding universe, state-to-state network with CMB. | No recombination-photon distortion, which likely explains the higher abundance versus Hirata & Padmanabhan — unresolved in print. Confirms non-LTE populations matter. |
+| [Coppola et al. 2011, ApJS 193, 7](https://doi.org/10.1088/0067-0049/193/1/7) ([arXiv:1103.3586](https://arxiv.org/abs/1103.3586)) | First vibrationally resolved H₂/H₂⁺ kinetics; strong deviation from Boltzmann populations at low \(z\); H₂ fractional abundance \(5.76\times10^{-7}\) at \(z=10\) (§4). | One-zone expanding universe, state-to-state network; §2 updates H⁻ photodetachment for nonthermal H/He recombination photons following Hirata & Padmanabhan (Table 3). | Fractional-abundance denominator not explicitly verified in the text read; Table 3 fit coefficients not reliably extractable. Agrees with Hirata & Padmanabhan — no discrepancy (corrected). |
+| [Coppola et al. 2013, MNRAS 434, 114](https://doi.org/10.1093/mnras/stt1007) ([arXiv:1306.1107](https://arxiv.org/abs/1306.1107)) | Nonthermal H/He-recombination and H₂-cascade photons significantly suppress final H₂, H₂⁺, H₃⁺ and HD abundances versus neglecting them, mainly via H recombination photons at \(z\lesssim100\); He photons matter mainly near \(z\simeq2400\); cascade distortion is a tiny correction. Photoreaction rate §2, eq. (3), in \(\rm s^{-1}\). | Vibrationally resolved one-zone primordial chemistry with computed distortion spectra. | Do not stack this suppression on Coppola et al. 2011's abundance (already includes updated H⁻ rate). Species-by-species primary table not extracted here. |
+| [Coppola et al. 2017, MNRAS 470, 4163](https://doi.org/10.1093/mnras/stx1397) ([arXiv:1706.02300](https://arxiv.org/abs/1706.02300)) | Direct photodissociation of H₂, HD, HeH⁺ (§2.1, eq. 3; §3.1, Figs. 2–3): nonzero rates with a nonthermal high-\(z\) tail; nonthermal contribution does not significantly affect fractional abundances at low \(z\) (§3.2, Fig. 4), while adding direct dissociation changes high-\(z\) H₂/HD abundances by up to \(10^4\), later erased. | State-resolved primordial chemistry, thermal + distortion photons. | Numerical H₂/HD rates versus \(z\) are in Fig. 2, not extracted as numbers. “Negligible” applies to the low-\(z\) nonthermal increment, not to direct dissociation at all redshifts. |
 | [Shang, Bryan & Haiman 2010, MNRAS 402, 1249](https://doi.org/10.1111/j.1365-2966.2009.15960.x) ([arXiv:0906.4773](https://arxiv.org/abs/0906.4773)) | Critical intensity to suppress H₂ cooling in \(T_{\rm vir}\gtrsim10^4\) K halos: \(J_{21}^{\rm crit}=10^4\)–\(10^5\) (hard spectrum) versus 30–300 (soft spectrum, H⁻ photodetachment doing the work). | 3D AMR collapse, imposed uniform UV background, blackbody spectra. | Idealized spectra; direct-collapse regime, not minihalos; \(J_{21}\) at 13.6 eV hides the \(>0.76\) eV budget. Same H⁻ bottleneck as the CMB, with \(J^{\rm crit}\) spanning \(\sim2.5\) dex by spectrum. |
 | [Wolcott-Green, Haiman & Bryan 2011, MNRAS 418, 838](https://doi.org/10.1111/j.1365-2966.2011.19538.x) ([arXiv:1106.3523](https://arxiv.org/abs/1106.3523)) | True Lyman–Werner dissociation rates exceed standard approximations by \(>10\times\) at \(n\lesssim10^4\ {\rm cm^{-3}}\); corrected fit accurate to \(\sim15\%\); \(J^{\rm crit}\) for atomic halos drops \(\sim10\times\). Shielding at \(N_{\rm H_2}\gtrsim10^{14}\ {\rm cm^{-2}}\). | Radiative-transfer post-processing of 3D AMR halos, \(z\sim10\). | Post-processed, not coupled; atomic halos. Why Lyman–Werner feedback is not a single rate coefficient — supports M12's declared-column bracketing. |
 | [Sugimura et al. 2016, MNRAS 456, 270](https://doi.org/10.1093/mnras/stv2655) ([arXiv:1509.04562](https://arxiv.org/abs/1509.04562)) | Under soft intense fields (\(T_{\rm rad}\lesssim7000\) K, cut off at 13.6 eV) the H₂⁺ channel dominates H₂ formation; LTE H₂⁺ populations underestimate \(J_{21}^{\rm crit}\) by a factor of a few for soft spectra, no effect for hard spectra (null). | One-zone collapse, vibrationally resolved H₂⁺, diluted blackbody. | Blackbody spectra; no shielding geometry. Channel dominance is spectrum-dependent — a falsifiable control: vary \(T_{\rm rad}\) at fixed \(J_{21}\). |
@@ -357,6 +390,13 @@ paper should cite them rather than re-derive them:
   \(5\times10^5\) to \(1.6\times10^6\,M_\odot\) without streaming/Lyman–Werner
   (Schauer et al. 2019), raised by streaming and Lyman–Werner backgrounds
   (Greif et al. 2011; Kulkarni et al. 2021).
+- **Initial-abundance sensitivity, separately.** Lowering initial/residual
+  electron fraction delays cooling/collapse, systematically (Latif & Khochfar
+  2025) and in binary form (Wise & Abel 2007, ApJ 671); varying initial H₂ in
+  a matched top-hat collapse is erased after virialization (Fuller & Couchman
+  2000, null). Analytic sensitivity/insensitivity regimes are in Tegmark et
+  al. (1997, eqs. 15–17). A claim to be first to show initial ionization or H₂
+  changes cooling time or recollapse delay is therefore not defensible.
 - **Stellar radiation structure.** Lyman–Werner self-shielding and its
   geometry dependence (Wolcott-Green et al. 2011); spectral-softness control
   of H⁻ photodetachment and \(J_{21}^{\rm crit}\) spanning orders of magnitude
@@ -371,8 +411,16 @@ Negative and null findings that bound any memory claim, collected:
 - Fossil-H II entropy can prohibit later minihalo cooling despite enhanced
   \(x_e\) (Oh & Haiman 2003); neighbouring minihalo centres may never be
   ionized at all (Alvarez et al. 2006).
-- HD cooling in ionized halos changes the intermediate thermal state but
-  probably not final stellar masses (McGreer & Bryan 2008).
+- HD cooling is marginal in most unperturbed \(10^5\)–\(10^6\,M_\odot\) halos
+  but equals or surpasses H₂ cooling in McGreer & Bryan's (2008, abstract,
+  §3.1, Table 2, Fig. 11) lowest-mass unperturbed halos, lowering
+  \(T_{\rm min}\) to 66–103 K (Halo3/Halo4) and reducing inferred accreted
+  mass by about a factor of 6 (accretion-rate inference, e.g.
+  \(\sim300\to50\,M_\odot\) at an assumed \(10^5\) yr accretion time, not a
+  simulated final stellar mass). In ionized halos HD dominates at
+  \(n=10^2\)–\(10^6\ {\rm cm^{-3}}\) and cools gas to the CMB temperature,
+  but H₂ retakes at higher density and the accretion-rate effect is at most
+  about a factor of 2.
 - Cooled fraction shows little scatter at fixed mass and UV flux (Machacek et
   al. 2001); time-dependent Lyman–Werner history is a small effect (Visbal et
   al. 2014); halo history/accretion rate are minor discriminators at fixed
@@ -380,49 +428,78 @@ Negative and null findings that bound any memory claim, collected:
 - Chemical/rotational heating of diffuse gas and pre-stellar H₂
   photodissociation are negligible (Hirata & Padmanabhan 2006).
 
-## 5. The defensible gap
+## 5. The defensible gap, narrowed
 
-What this map did **not** find is a controlled, parcel-level sensitivity study
-of the Paper I working question: *at fixed compression, heating and residence
-history, varying only the initial \(x_{\rm H_2}\) and \(x_e\) independently,
-where does the difference survive long enough to flip whether the gas cools
-before the dense phase ends, and where is it erased?*
+**Recommendation (2026-12-21 deep review): narrow the novelty claim; do not
+retain it as first stated, and do not abandon it.** The broad claim — first to
+show that initial ionization or H₂ abundance changes cooling time or
+recollapse delay — is disproved by Latif & Khochfar (2025), Wise & Abel
+(2007, ApJ 671), Fuller & Couchman (2000) and Tegmark et al. (1997). What
+survives is the narrow conjunction. Defensible wording:
+
+> *We predict the shift in first-cooling time caused by independently
+> prescribed initial electron and molecular fractions under matched external
+> forcing, with first crossing distinguished from persistence, and test its
+> importance against an independently specified residence-time distribution.*
+
+No study found in the §10 search does all of: (1) independently/factorially
+vary initial \(x_{\rm H_2}\) and \(x_e\); (2) hold compression, heating and
+external forcing matched while doing so; (3) report a defined first-cooling
+time shift \(\Delta t_{\rm cool}(x_{{m H_2},0},x_{e,0})\) distinguished
+from persistence; and (4) compare that shift with an independently specified
+dense-residence-time distribution \(P(t_{\rm residence})\). Indeed no
+published \(P(t_{\rm residence})\) for dense primordial parcels was found at
+all (§9). This remaining gap is inference from the searched literature, not
+proof of global absence.
 
 Existing convergence results assume quasi-static virialization or free-fall
 collapse, where the parcel has several recombination times at densities where
 the H⁻ channel operates and reaches the saturated abundance. Existing 3D
 suites vary assembly, streaming and radiation, but classify halo-integrated
-outcomes and do not intervene on initial abundances. Existing one-zone
-sensitivity studies vary radiation or rates, not initial \(x_{\rm H_2}\) versus
-\(x_e\) separately across compression rates. The unmapped regime is therefore
-specific:
+outcomes; the abundance-varying precedents vary one initial fraction at a
+time, usually to extreme values, and let forcing diverge. The unmapped regime
+is therefore specific:
 
 - compression faster than, or comparable to, the H₂ formation/recombination
-  time, so saturation is not reached;
+  time, so saturation is not reached — finite-time survival here is a
+  **hypothesis pending a direct test**: Tegmark et al.'s eq. (16) at a fixed
+  deadline still depends logarithmically on \(x_0\) and \(n\), eq. (17) is a
+  characteristic/electron-depletion abundance, and neither imposes matched
+  compression/heating, a residence deadline, or thermal feedback;
 - finite residence at cooling densities, with an explicit end to the dense
-  phase (the M12 prescribed-history setting, and the M22 Step 0 design of a
-  \(z=200\to30\) leg followed by controlled compressions at fixed \(z=30\) —
-  a designed sensitivity test, not a result);
+  phase and first crossing distinguished from persistence;
 - near the heating–cooling balance identified by Yoshida et al. (2003), where
   a factor \(\sim2.5\) in \(f_{\rm H_2}\) was the difference between cooling
   and continued dynamical heating;
-- with the density-dependent crossover at which associative detachment beats
-  CMB/distortion photodetachment during the high-redshift leg, which Hirata &
-  Padmanabhan (2006) do not compute for collapsing gas;
+- physically reachable joint initial states only (§8): pristine diffuse gas
+  does not occupy an independent \((x_{\rm H_2},x_e,T,n)\) hypercube, so
+  independently dialled abundances are a labelled sensitivity experiment, not
+  a physical population, unless the prior history that produced them is
+  carried along;
 - separating three distinct memories that the literature often bundles:
   molecular abundance, electron abundance, and entropy/adiabat (Oh & Haiman
   2003 show the third can cancel the second).
 
+**M12 and M22 scopes, kept distinct.** M12's baseline and `fewer_electrons`
+cases first enter the cold screen at 2.089 and 2.661 Myr respectively and both
+end cold: that motivates a timing test and does not establish sensitivity to
+the starting H₂ fraction. M22 Step 0 (designed, not run) varies the H₂ seed
+(0.1, 1, 10 \(\times 4\times10^{-10}\) at \(z=200\)) and thermal CMB
+photo-rates for H⁻/H₂⁺ through a mean-density leg to \(z=30\) and three
+compression fixtures at fixed \(z=30\), with no independent initial-electron
+sweep. Neither, alone or together, is the factorial matched-forcing test
+above.
+
 A paper that maps the survival/erasure boundary in
 \((n_{\rm H}, T, z, \text{compression rate}, \text{residence time},
 \text{radiation spectrum})\), with rate uncertainties bracketed following
-Glover & Abel (2008), would be defensible. A paper claiming a universal
-chemical-memory effect, or re-deriving the relic abundance, the loitering
-state, or the HD bifurcation, would not — those are answered above, and the
-null results in §4 bound the claim from the other side. Whether the effect, if
-present in that regime, improves prediction of later bound cores is Paper II's
-question, not this one's; a cold parcel alone establishes neither a bound core
-nor a star (M13).
+Glover & Abel (2008) and importance assessed against explicit residence-time
+scenarios (§9), would be defensible. A paper claiming a universal
+chemical-memory effect, priority for initial-abundance sensitivity, or
+re-deriving the relic abundance, loitering state or HD bifurcation, would not.
+Whether the effect, if present in that regime, improves prediction of later
+bound cores is Paper II's question, not this one's; a cold parcel alone
+establishes neither a bound core nor a star (M13).
 
 ### Comparisons that could falsify the working idea
 
@@ -476,6 +553,163 @@ Prepared 2026-12-21 from primary sources opened that day. Journal DOIs for
 Galli & Palla (1998), Nagakura & Omukai (2005) and Alvarez et al. (2006) were
 not verified on a primary page and are given as arXiv links instead. Readings
 flagged uncertain in the tables: Tegmark et al.'s saturation coefficient,
-Nagakura & Omukai's halo-mass threshold (secondary summary), Coppola et al.'s
-freeze-out epoch/value, Kulkarni et al.'s soft-continuum network treatment,
+Nagakura & Omukai's halo-mass threshold (secondary summary), Coppola et al.
+2011's fractional-abundance denominator and Table 3 coefficients, Kulkarni et al.'s soft-continuum network treatment,
 and the factor-of-two abundance-definition differences across papers.
+
+## 7. Five closest precedents: comparison table
+
+Ranked by closeness to the narrowed claim in §5, from the 2026-12-21
+citation chase (§10). “Matched forcing” means compression/heating/external
+forcing held fixed while initial abundances change, not merely matched
+initial conditions whose subsequent forcing then diverges.
+
+| Rank / study | Inputs independently varied | Temperature responds? | What ended integration; timing criterion | First crossing vs. persistence | Already answers | Remaining difference |
+|---|---|---|---|---|---|---|
+| **1. Latif & Khochfar 2025**, MNRAS Letters 538, L76, [doi:10.1093/mnrasl/slaf014](https://doi.org/10.1093/mnrasl/slaf014), [arXiv:2412.02763](https://arxiv.org/abs/2412.02763); §§2–3, Fig. 1, Figs. 2–5 | Initial residual \(f_e=10^{-4}\)–\(10^{-10}\) only; four halos, 28 Enzo runs. Initial \(x_{\rm H_2}\) not varied. | Yes, fully coupled. | Baryonic-collapse onset/collapse redshift; no explicit first-cooling threshold. | Not distinguished. | How much lowering initial \(x_e\) delays collapse, in \(\Delta z\), Myr and halo mass; atomic-cooling saturation at \(f_e\lesssim10^{-8}\). | Extreme values; no \(x_{\rm H_2}\) scan; forcing diverges with halo growth; no residence distribution; \(f_e\) denominator unstated, fiducial \(10^{-4}\) vs. \(2\times10^{-4}\) inconsistency. |
+| **2. Fuller & Couchman 2000**, ApJ 544, 6, [doi:10.1086/317187](https://doi.org/10.1086/317187), [arXiv:astro-ph/0003079](https://arxiv.org/abs/astro-ph/0003079); §3.2, eqs. 12–13, Fig. 7 | Initial H₂ \(2\times10^{-6}\) vs. \(\sim10^{-4}\), plus \(10^{-8}\) run. \(x_e\) not varied. | Yes. | Post-virialization final state; \(t_{\rm cool}<t_{\rm dyn}\) near \(f_{\rm H_2}\sim5\times10^{-4}\). | Not distinguished; no \(\Delta t\). | Matched-collapse H₂ sensitivity over \(\sim50\times\) (\(10^4\times\) with third run): **null**, erased after virialization. | One top-hat history; no \(x_e\), timing shift, residence distribution, or fast-compression/finite-residence regime. |
+| **3. Wise & Abel 2007**, ApJ 671, 1559, [doi:10.1086/522876](https://doi.org/10.1086/522876), [arXiv:0707.2059](https://arxiv.org/abs/0707.2059); Table 1, Figs. 2, 4 | Residual electrons \(\sim10^{-4}\to10^{-12}\), crossed with Lyman–Werner flux, two realizations. Initial \(x_{\rm H_2}\) not varied. | Yes. | Collapse overdensity \(10^7\); collapse redshift. | No. | Matched-realization collapse delay from extreme \(x_e\) removal (\(\Delta z=11.0, 7.7\) at zero Lyman–Werner, inferred from Table 1), plus electron regeneration by collisional ionization. | Binary extreme \(x_e\); collapse endpoint, not first cooling; no residence distribution. |
+| **4. Tegmark et al. 1997**, ApJ 474, 1, [doi:10.1086/303434](https://doi.org/10.1086/303434), [arXiv:astro-ph/9603007](https://arxiv.org/abs/astro-ph/9603007); §3, eqs. 12–17, Fig. 1 | Analytically \(x_0\) and \(f_0\) explicit; numerically mass/\(z_{\rm vir}\)/cosmology at fixed \(x_0=3\times10^{-4}\). No \(x_0\times f_0\) scan. | No in eqs. 15–17 (fixed \(T,n\)); yes in §4 model. | Cool within a Hubble time: \(f(\tau_h)\) vs. \(f_c(T)\); \(f\sim5\times10^{-4}\) rule, molecules per H nucleus. | Not distinguished; Hubble time is the only comparator. | Analytic build-up \(f(t)=f_0+(k_m/k_1)\ln(1+x_0nk_1t)\) and electron-depletion insensitivity regime. | No temperature-responding matched \(\Delta t_{\rm first\,cool}\); \(f_0\) additive and unscanned; no residence distribution. |
+| **5. Visbal et al. 2014**, MNRAS 445, 107, [doi:10.1093/mnras/stu1710](https://doi.org/10.1093/mnras/stu1710), [arXiv:1402.0882](https://arxiv.org/abs/1402.0882); §2.1 eqs. 1–2, §2.3 eq. 6, Figs. 3–5 | Lyman–Werner history, halo mass, 100 Monte Carlo merger histories per bin. Initial chemistry fixed. | Partly prescribed (reset to \(T_{\rm vir}\) on \(\ge1\%\) growth). | Fixed \(z=25\) (self-consistent \(z=15\)–50); cooled if \(t_{\rm cool}<0.25\,t_H\) at any previous redshift. | Explicitly first-crossing (“cooled at any time in the past”); persistence not required. | Whether a history shift matters against a distribution, with a null for slow forcing evolution (\(\alpha_{\rm LW}>5\)); self-consistent effect \(<30\%\) on cooled fraction. | Distributed quantity is merger history and varied input is radiation history — opposite design; no initial-chemistry or residence-time comparison. |
+
+Near-misses that bound the claim without answering it: Omukai (2001) matched
+one-zone collapse with radiation, not initials, varied and track convergence;
+Johnson & Bromm (2006) binary shocked/pristine histories with an HD threshold
+and a relic case where crossing the threshold still does not reach
+\(T_{\rm CMB}\) under adiabatic heating; Oh & Haiman (2002) relaxation null,
+\(x_{\rm H_2}\sim10^{-3}\) almost independent of initial \(n,T\) for
+\(T_{\rm vir}>10^4\) K; Susa & Kitayama (2000) electron fraction converging
+regardless of initial conditions; Glover & Abel (2008) matched-dynamics rate
+sensitivity from fully ionized initials; Yoshida et al. (2003), Schauer et
+al. (2019, 2021), Kulkarni et al. (2021) and Lenoble et al. (2024)
+snapshot/population thresholds with initials fixed; \(J_{\rm crit}\) studies
+(Shang et al. 2010; Latif et al. 2014; Sugimura et al. 2016) varying forcing,
+including near-independence from realistic initial conditions. Full
+near-miss list with loci is in the search record summarized in §10.
+
+## 8. Physically reachable joint initial states
+
+Pristine diffuse gas lies close to a narrow cosmological history track; it
+does not occupy an independent \((x_{\rm H_2},x_e,T,n_{\rm H})\) hypercube.
+Here \(x_i=n_i/n_{\rm H,total}\) (proper densities), so fully molecular gas
+has \(x_{\rm H_2}=0.5\). Mean hydrogen density
+\(\bar n_{\rm H}(z)\simeq1.9\times10^{-7}(1+z)^3\ {\rm cm^{-3}}\) for
+\(\Omega_bh^2\simeq0.0224\), \(X_{\rm H}\simeq0.76\); an overdensity \(\delta\)
+multiplies \(n_{\rm H}\) by \(1+\delta\) and, before shock heating, raises
+\(T_{\rm gas}\) roughly as \((1+\delta)^{2/3}\) subject to Compton coupling.
+
+| State | \(n_{\rm H}\) (proper \({\rm cm^{-3}}\)) | \(T_{\rm gas}\) | \(x_e\) | \(x_{\rm H_2}\) | Status |
+|---|---:|---:|---:|---:|---|
+| Diffuse, \(z=200\), mean density | \(\simeq1.55\) | \(\approx T_{\rm CMB}\simeq548\) K (coupled until \(z\sim130\)–150; Hirata & Padmanabhan give \(T_m/T_{\rm CMB}\simeq0.94\) at \(z=300\)) | \(\sim2\)–\(4\times10^{-4}\) | \(\ll6\times10^{-7}\); \(10^{-9}\)–\(10^{-8}\) is an inference, not a tabulated value | Direct, except \(x_{\rm H_2}(200)\) bound inferred from production peaking at \(z\approx62\) and positive-ion contribution \(4.8\times10^{-9}\) |
+| Diffuse, \(z=30\), mean density | \(\simeq5.7\times10^{-3}\) | \(\sim15\)–20 K, well below \(T_{\rm CMB}=84.5\) K after adiabatic decoupling | \(\sim2\times10^{-4}\) | \(\approx6\times10^{-7}\) (Hirata & Padmanabhan; Coppola et al. 2011: \(5.76\times10^{-7}\) fractional abundance at \(z=10\)) | Direct |
+| Virializing minihalo, \(z\sim20\)–30, \(10^5\)–\(10^6\,M_\odot\) | Halo mean \(\sim200\times\) cosmic mean; centres \(1\)–\(100\) and above | Heated toward \(T_{\rm vir}\sim500\)–2000 K | Initially residual \(\sim2\times10^{-4}\) if pristine | Relic \(\sim6\times10^{-7}\), then in-situ growth to \(10^{-4}\)–\(5\times10^{-4}\) in successful clouds | Direct (Yoshida et al. 2003; Tegmark et al. 1997) |
+| Loitering core | \(\sim10^3\)–\(10^4\) | \(\sim200\)–300 K | Fallen below residual by recombination; no universal value in sources opened | \(\sim5\times10^{-4}\)–\(10^{-3}\), definition-dependent | Direct (Bromm et al. 2002; Abel et al. 2002) |
+| Strongly shocked gas | Compressed, model-dependent | \(\gtrsim10^4\) K post-shock, falling | Large transiently, up to order unity for strong shocks; recombination lag | \(\approx0\) initially, then \(10^{-3}\)–\(10^{-2}\) possible in favourable cases | Direct with model-dependent upper end (Johnson & Bromm 2006) |
+| Fossil/relic H II gas | Expanded then recollapsing; entropy differs from pristine | \(10^4\) K imposed initially in O'Shea et al. (2005), falling to 1000–2000 K over 20–50 Myr with significant \(x_e\) persisting | \(\gg\) residual transiently | Core \(\sim5\times10^{-3}\) within a few Myr (O'Shea et al. 2005; Nagakura & Omukai 2005) | Direct, but not pristine-neutral; delivery/recollapse not guaranteed (Oh & Haiman 2003; Alvarez et al. 2006) |
+
+Combinations that are **not** pristine initial states: cold diffuse gas at
+\(z=30\) with \(x_{\rm H_2}\sim10^{-4}\)–\(10^{-3}\); \(z=200\) gas with
+\(T\ll T_{\rm CMB}\) and \(x_{\rm H_2}\sim10^{-4}\); independently random
+\((x_{\rm H_2},x_e,T,n)\) over broad ranges. Each silently assumes a prior
+compression, heating, shock or ionization episode whose thermal, density and
+entropy consequences have been omitted. Such states remain legitimate as a
+labelled sensitivity experiment — which is how a factorial Paper I test
+should describe them — but population conclusions require weighting by how
+often real histories produce them.
+
+## 9. Dense residence times: what is and is not constrained
+
+A parcel residence time above a threshold \(n_{\rm th}\) requires a Lagrangian
+identity, entry and exit definitions (upward/downward crossing, sink
+accretion, dispersal, halo exit), treatment of multiple entries, snapshot
+cadence resolving crossings, censoring at simulation end/sink formation/
+resolution change, and a distribution — first cooling is controlled by the
+long-residence tail, not only the mean.
+
+**No published residence-time distribution
+\(P(t_{\rm res}\mid n_{\rm H}>n_{\rm th})\) for primordial minihalo parcels,
+and no standard boundary/exit/censoring definition, was found** in the
+2026-12-21 search (§10). What exists instead:
+
+- **Gravitational clocks, not residence times.**
+  \(t_{\rm ff}\simeq45\ {\rm Myr}\,(n_{\rm H}/1\ {\rm cm^{-3}})^{-1/2}\):
+  4.5 Myr at \(100\ {\rm cm^{-3}}\), 0.45 Myr at \(10^4\ {\rm cm^{-3}}\).
+  Pressure, turbulence, rotation and accretion can extend residence beyond
+  \(t_{\rm ff}\) (loitering is quasi-hydrostatic); shocks and outflows can end
+  it sooner.
+- **Halo clocks.** Virial dynamical scales \(\sim0.1\,t_H\) are roughly
+  15 Myr at \(z=30\), 20 Myr at \(z=25\), 27 Myr at \(z=20\); minihalos undergo
+  several major mergers per Hubble time. These bound heating/disruption
+  opportunities, not parcel residence.
+- **Snapshot occupation, not persistence.** Schauer et al. (2019, 2021)
+  classify a halo by at least one cell with \(n\ge100\ {\rm cm^{-3}}\),
+  \(T\le500\) K, \(x_{\rm H_2}\ge10^{-4}\) at a snapshot; Kulkarni et al.
+  (2021) use a cold-dense-gas occupation definition of \(M_{\rm crit}\).
+  Occupation can reflect long residence, frequent replenishment, or both; the
+  qualifying gas need not be the same material at the next snapshot.
+  Snapshot cadences were not retrieved in this search, so aliasing/censoring
+  could not be quantified.
+- **Feedback termination clocks.** Stellar lifetimes \(\sim3\) Myr;
+  energetic-supernova dispersal 3–5 Myr; photoevaporation of small minihalos
+  in a few tens of Myr under external UV (Nakatani, Fialkov & Yoshida 2020,
+  ApJ 905, 151), larger halos roughly ten times longer; fossil-H II chemical
+  memory persisting tens of Myr, with O'Shea et al.'s second collapse at
+  22.8 Myr. None is a pre-star dense-parcel distribution.
+- **Methodological analogues only.** Tracer-based residence/collapse-time
+  distributions exist for present-day molecular clouds (e.g. cruise-then-
+  collapse, \(\Delta t\sim0.1\,t_{\rm ff}\), right-censored at simulation end).
+  Different chemistry, turbulence, fields and feedback; not primordial
+  evidence.
+
+Halo averages therefore cannot establish parcel identity, first crossing
+versus persistence, entry/exit rates, mass- versus volume-weighted histories,
+censoring by sinks/pressure floors/snapshot cadence, halo-membership changes
+in mergers, mixing between parcels, boundness, or the long-residence tail
+fraction. A first-cooling shift cannot yet be converted into a population
+outcome probability from published primordial residence data; Paper I should
+present importance as a function of assumed residence time, or bound it with
+explicit scenarios from the dynamical, merger, loitering and feedback clocks
+above, labelled as assumptions.
+
+## 10. Recommendation and search record
+
+**Recommendation: narrow.** Retain only the §5 conjunction — independently
+prescribed initial \(x_{\rm H_2}\) and \(x_e\), matched external forcing,
+defined first-cooling shift with persistence distinguished, importance tested
+against an independently specified residence-time distribution or explicit
+scenarios. Abandon any priority claim for initial-abundance sensitivity,
+collapse delay, or chemical memory in general. Direct evidence for the pieces
+separately is listed in §§4 and 7; the surviving gap is inference from the
+searched literature, not proof of absence.
+
+**Search record, 2026-12-21.** Sources: arXiv full texts/abstracts and
+journal pages for the papers named above; citation chasing both ways from
+Latif & Khochfar (2025), Fuller & Couchman (2000), Wise & Abel (2007),
+Tegmark et al. (1997), Visbal et al. (2014), Omukai (2001), Johnson & Bromm
+(2006), Glover & Abel (2008), Yoshida et al. (2003), Nagakura & Omukai
+(2005), McGreer & Bryan (2008), Schauer et al. (2019, 2021), Lenoble et al.
+(2024), Hirata & Padmanabhan (2006), Coppola et al. (2011, 2013, 2017).
+Terms included the named papers/arXiv IDs plus: initial electron/H₂ fraction
+sensitivity, cooling/collapse delay, shocked layers, cloud disruption and
+finite lifetimes, merger/dynamical heating, recombining and fossil-H II gas,
+chemical relaxation, collapse times, time-dependent Lyman–Werner radiation,
+residence time / Lagrangian tracers / parcel histories in primordial
+minihalos, loitering duration, streaming retention, photoevaporation
+lifetime, and reachable joint initial states at \(z=200\) and \(z=30\).
+
+**Coverage gaps and inaccessible material.** No complete ADS citation-graph
+sweep was performed; citation chasing used references and citing papers
+surfaced by search. Several full texts were rate-limited or OCR-degraded
+(notably Tegmark et al. eq. 17's exact coefficient, Coppola et al. 2011
+Table 3 coefficients and abundance denominator, Latif & Khochfar's \(f_e\)
+denominator and one-zone initial/forcing details, McGreer & Bryan's
+ionized-run table, Schauer/Kulkarni snapshot cadences); those items are
+flagged in place and not guessed. Older shock-chemistry full texts (Mac Low
+& Shull 1986; Susa et al. 1998; Shapiro & Kang 1987 figures) were not opened
+in full. Exact diffuse \(x_{\rm H_2}(z=200)\) and \(x_e(z=200)\) were not
+tabulated in the primary excerpts opened and are bounded/inferred in §8.
+“No study found” statements are therefore search-limited. Terminology risk
+remains: if the intended residence time means halo residence, shock-crossing
+time, merger interval or dense-phase lifetime specifically, that definition
+should be fixed before asserting novelty, as the literature may use other
+names.
