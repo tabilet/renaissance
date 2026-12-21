@@ -6,6 +6,14 @@
 start with different H₂ abundances, can that difference still determine
 whether they cool before the dense phase ends?
 
+## Thermal feedback
+
+[Revised analytical treatment](thermal-feedback.md) explains how changing
+temperature weakens an earlier cooling difference. One coefficient update
+reduced the electron interval error to 0.041% on the original development
+grid. [Reproduce the comparison](reproducibility/feedback.md). An independent
+test is still needed.
+
 ## Primary result
 
 [The primary experiment](primary-results.md) found a small effect of the initial

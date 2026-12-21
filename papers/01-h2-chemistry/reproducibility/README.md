@@ -2,6 +2,7 @@
 
 [Paper overview](../README.md)
 
+- [Thermal feedback](feedback.md) documents the revised calculation and comparison against the original primary cases.
 - [Analytical checks](analytical-checks.md) give the worked limits, numerical checks and source of the M12 timing example.
 - [Numerical experiment](../numerical-experiment.md) and [draft inputs](m12-extension.json) specify the matched histories, forecast, score and convergence checks. The primary results are linked below.
 - [M12 reproduction instructions](../../../experiments/m12/README.md) describe the archived cooling calculations.
