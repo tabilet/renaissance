@@ -1,0 +1,9 @@
+id,weight,entry,at_0.5,at_1.0,expected_first_overlap_by_1,expected_exit_by_1
+A,2,B,J,D,yes,yes
+B,1,C,0,B,no,no
+C,3,0,D,-,no,yes
+D,1,0,?,J,unknown,unknown
+E,2,0,C,F,unknown,unknown
+F,1,J,J,J,yes,no
+G,1,0,C?,D,unknown,yes
+H,1,0,B,C,no,no

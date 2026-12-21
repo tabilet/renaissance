@@ -59,3 +59,16 @@ eventual conversion. `delta_q1` is their signed high-minus-low difference
 before rounding. `advance_Myr` is the mean low-minus-high release time on
 uninterrupted paths. Table 1 selects `coupled`, `alpha=3`, `lambda=1` and
 multiplies the difference by 100 and the advance by 1,000.
+
+## Proposed 3D measurement · acceptance cases
+
+[Design and expected results, §7](../joint-clock-design.md) · [Synthetic input and expected classifications](joint-clock-fixture.csv)
+
+For each row enumerate the states compatible with each observation until
+first exit. A missing or floor-censored sample admits any state. A cold
+sample with unknown gravity admits cold alone or both. Evaluate overlap
+and exit separately by 1 Myr. Use “yes” for all paths, “no” for none and
+“unknown” otherwise. Compare each classification with the last two columns.
+Sum the weights of yes rows, then of yes and unknown rows, for the two bounds.
+These hand-built cases specify a future analysis test. They contain no
+simulation measurements.

@@ -16,6 +16,15 @@ survive to release, or leave both outcomes unchanged. The worked comparison
 uses Paper I histories and imposed binding and interruption times. The
 frequency of these conditions in primordial gas is still unknown.
 
+### How to measure the three times in 3D
+
+[Proposed joint measurement](joint-clock-design.md) · [Synthetic acceptance cases](reproducibility/joint-clock-fixture.csv)
+
+Follow the same gas from dense entry through cooling, contraction and loss.
+Measure gravity before cooling as well as afterward. Count an opportunity
+only when both conditions hold together. The design separates what the
+planned outputs can show from what would require finer time sampling.
+
 ## Two comparisons
 
 1. Compare the halo threshold with Rule-S using gas properties and history
