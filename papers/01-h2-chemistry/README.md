@@ -6,6 +6,15 @@
 start with different H₂ abundances, can that difference still determine
 whether they cool before the dense phase ends?
 
+## Applicability to primordial gas
+
+[Dense residence and cooling windows](residence-results.md) follows the gas
+from lower density, allows the CMB to evolve and estimates conditional
+interruption probabilities. The results depend strongly on prior chemistry
+and compression speed. Rapid compression exposes marginal crossings missed by
+one update. A cosmological frequency still requires measured parcel histories.
+[Reproduce the study](reproducibility/residence.md).
+
 ## Prospective validation
 
 [Sixteen new compression histories](validation-results.md) tested the one-update

@@ -2,6 +2,7 @@
 
 [Paper overview](../README.md)
 
+- [Dense residence](residence.md) records the evolving-redshift scenarios, fast extension, refinement checks and [conditional results](../residence-results.md).
 - [Validation](validation.md) fixes the unseen histories and decision rules. See the [report](../validation-results.md), [interval check](check_validation.py) and [output checksums](validation/SHA256SUMS).
 - [Thermal feedback](feedback.md) documents the revised calculation and comparison against the original primary cases.
 - [Analytical checks](analytical-checks.md) give the worked limits, numerical checks and source of the M12 timing example.
