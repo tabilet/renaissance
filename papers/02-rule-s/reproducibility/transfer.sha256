@@ -1,0 +1,13 @@
+4f4efee4e70102e45179c92cdb3e44f21e42bee996f7f3e4ada3c97d0f0aa90d  cooling_rule.py
+f45366263b82c0e40cab190a623f9a3abcf2aa243e34d5dbfbea47ceac862292  test_cooling_rule.py
+2989edffd2a90f687434a6c35b01725026c38c3466f3f05de7cb8f3b2ade05a6  transfer_demo.py
+1d35dfb3ec418448e2e3b80c2b439c3535f1cd34d84bd4aadeec0ff4b596fee3  transfer.csv
+74943c1938f52fa3de0ccf919740018b8d8ab574fa4920c0d07bdb767b9462b9  ../../01-h2-chemistry/reproducibility/residence/base/by_speed.csv
+19ecf6e4863d3dee456c520305fb326b8fe36c302e282379fb347dd0623abef0  ../../01-h2-chemistry/reproducibility/residence/base/narrow-20-1-1.json
+40210886a1a53aff6c1cb6be5d56ce03469c879228cc058df21ad97e046dfced  ../../01-h2-chemistry/reproducibility/residence/base/narrow-20-3-1.json
+1b1c0a0e2824b4a7b9b40c8fa83bf9e965a0bbbd5301d43555f2b39e4758627c  ../../01-h2-chemistry/reproducibility/residence/base/narrow-30-1-1.json
+be284a49051190a7bb126dc5009ad41034fc39326f5c094cbfcd69a66889e69e  ../../01-h2-chemistry/reproducibility/residence/base/narrow-30-3-1.json
+1c15d785255f7885d872bbba849f6b10f486813f951129477d70eaa72a26301f  ../../01-h2-chemistry/reproducibility/residence/base/upstream-20-1-1.json
+cfdb7cc243810374a289e887a994d14c73b82b75db216c82d4b4ae76840ab02e  ../../01-h2-chemistry/reproducibility/residence/base/upstream-20-3-1.json
+51e1ac22fcd365f5b0a1fac9c9f98f09732ddb200f6b9dc2428fafe3afdedcf5  ../../01-h2-chemistry/reproducibility/residence/base/upstream-30-1-1.json
+369bb51b1eeb508bbbaaeb66de228c51477522c04301570e87d9345232a0f7b5  ../../01-h2-chemistry/reproducibility/residence/base/upstream-30-3-1.json

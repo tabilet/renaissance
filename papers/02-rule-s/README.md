@@ -5,6 +5,17 @@
 **Working question.** Can the history of a gas reservoir predict the first
 stellar event more accurately than a calibrated halo mass threshold?
 
+## From molecular formation to first birth
+
+[Rule-S cooling extension and worked prediction](rule-s-cooling.md) · [Scenario table](reproducibility/transfer.csv)
+
+The proposed rule carries forward surviving H₂ production, accumulated
+cooling with thermal feedback, and the time available for the gas to become
+self-gravitating. Earlier cooling can advance a birth, allow a cloud to
+survive to release, or leave both outcomes unchanged. The worked comparison
+uses Paper I histories and imposed binding and interruption times. The
+frequency of these conditions in primordial gas is still unknown.
+
 ## Two comparisons
 
 1. Compare the halo threshold with Rule-S using gas properties and history

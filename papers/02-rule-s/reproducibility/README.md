@@ -11,3 +11,51 @@ and show the comparison with those hosts excluded as well.
 
 When a figure or table is added, link its identifier to the generating command,
 code revision, input manifest and output checksum.
+
+## Paper II · Table 1 and the conditional release calculation
+
+[Derivation](../rule-s-cooling.md) · [Output](transfer.csv) · [Input dictionary](../../01-h2-chemistry/reproducibility/residence.md)
+
+Run in this directory with Python 3.10 or later and its standard library.
+Use the three Python files at the same revision as the table. The manifest
+below pins the generating code and output by SHA-256. From the repository root
+the directory is `papers/02-rule-s/reproducibility`.
+
+```sh
+python3 -B test_cooling_rule.py
+python3 -B transfer_demo.py | cmp - transfer.csv
+sha256sum -c transfer.sha256
+```
+
+Inputs are the eight refined (`level=1`) JSON records for the upstream and
+narrow starts, two redshifts and two speeds, plus `by_speed.csv` for the
+independent regression check, from [Paper I at 775420b](https://github.com/tabilet/renaissance/tree/775420bb71eafff745ce441278aae91780fbb56b/papers/01-h2-chemistry/reproducibility/residence/base).
+No installs, simulation outputs outside the repository or downloads are required.
+
+- [cooling_rule.py](cooling_rule.py) implements the parcel bookkeeping and
+  equation (6) with a constant hazard and a supplied conversion probability.
+  The caller supplies rates and weighted thermal integrals. The parcel class
+  is an interface example for a closed parcel. It supplies no new rate fits,
+  mechanical solver or birth delay model.
+- [transfer_demo.py](transfer_demo.py) uses the saved Paper I crossing records
+  directly, without reintegrating the chemistry. Each selected trajectory must
+  have a resolved crossing with a single cold spell lasting to the end.
+  It checks the stored exposure against the crossing density. For a later imposed
+  readiness time it converts exposure to elapsed proper time using
+  $[t(U)-t_{100}]/[t_{1000}-t_{100}]=(1-e^{-\alpha U/2})/(1-10^{-1/2})$.
+  This follows from the imposed compression law and $t_{\rm ff}\propto n^{-1/2}$.
+- [test_cooling_rule.py](test_cooling_rule.py) checks the seed and production
+  split, thermal cuts, compression and reheating, coverage, probability limits,
+  agreement with Paper I at zero binding delay, and the stored table.
+
+The 288 rows reuse histories. They are not independent clouds. Within each
+profile and speed, `axis=x` varies the initial electron fraction and `axis=f`
+the initial H₂ abundance, comparing grid index 2 to 0 at every fixed index of
+the other variable. Each row averages six pairs. `coupled`, `one`, `two` are
+the coupled reference and the two thermal updates. `B` is the assumed earliest
+mechanical readiness in free-fall exposure, `lambda` the imposed exit rate per
+exposure. `low_q1` and `high_q1` are conditional birth probabilities at unit
+eventual conversion. `delta_q1` is their signed high-minus-low difference
+before rounding. `advance_Myr` is the mean low-minus-high release time on
+uninterrupted paths. Table 1 selects `coupled`, `alpha=3`, `lambda=1` and
+multiplies the difference by 100 and the advance by 1,000.
