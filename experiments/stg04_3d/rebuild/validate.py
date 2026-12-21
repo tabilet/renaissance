@@ -45,7 +45,7 @@ IN_FIELDS = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_
              "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw",
              "xe_peak", "finest", "floor")
 CORE = ("mass", "n_cells", "centre", "r_mw", "r_half", "contraction", "E_thermal", "E_kinetic",
-        "W_gas", "E_external", "e2", "finest", "floor", "labelled", "members", "nH_mw", "nH_peak",
+        "W_gas", "E_external", "e2", "finest", "floor", "labelled", "members", "cells", "nH_mw", "nH_peak",
         "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak")
 R4 = ("rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide")
 NEEDS_R200 = ("W", "K", "E", "proxy", "surface", "offset") + R4
@@ -82,7 +82,7 @@ def _host_schema():
 
 
 def _core_schema():
-    s = {f: ("P1" if f in ("members", "mass", "floor", "centre") else "replay") for f in CORE}
+    s = {f: ("P1" if f in ("members", "cells", "mass", "floor", "centre") else "replay") for f in CORE}
     s.update({"cap_" + f: "replay" for f in IN_FIELDS})
     return s
 
@@ -128,17 +128,50 @@ DEFERRED = ("R5 needs S4", "P2's candidates and scores need S4")   # SciPy: gaps
 N_MIN, X_MIN, T_E1, T_LABEL = 1e2, 1e-4, 500.0, 400.0
 
 
-# The third, brute-force reading is an oracle for bounded inputs: the synthetic fixtures, and on
-# T2 the retained native check dumps cut to bounded regions. Its cost grows with the product of
-# cell and tracer counts and the square of masked cells, so it refuses anything larger than this;
-# a scalable independent native route for whole T2 dumps is open (Dots' review of 859f9ee, item 4).
+# The third, brute-force reading is an oracle for bounded inputs only. Today that means the
+# synthetic fixtures. It does not run on whole T2 dumps: T2's root grid alone is 128^3 =
+# 2,097,152 cells, over the cell cap. Its work grows with refined cells x all cells (finding
+# covered parents), tracers x active cells (finding each tracer's leaf) and masked cells squared
+# (the face test), so it checks each of those as well as the sizes, and expectations() records a
+# dump it will not read as "refused" with the reason, which the gate reports as uncovered, never
+# as passed. A scalable independent whole-dump check is a precondition before launch (open;
+# Dots' reviews of 859f9ee item 4 and 705ce13 item 3). No cutout route exists yet; one must keep
+# the original periodic grid's locators, never join the cutout's own edges periodically, and
+# carry a verified halo or a boundary-incomplete status (TRACEABILITY.md).
 ORACLE_MAX_CELLS = 200_000
 ORACLE_MAX_MASKED = 5_000
+ORACLE_MAX_WORK = 50_000_000      # elementwise comparisons in any one of the three terms
 
 
 def _bounded(n, limit, what):
     if n > limit:
         raise ValueError(f"the brute-force native reading is for bounded inputs: {n} {what} > {limit}")
+
+
+def oracle_work(snapshot):
+    """The bounded oracle's sizes and work terms for a dump, before it reads anything else."""
+    g = snapshot.gas
+    w = np.asarray(g["width"], float)
+    n = len(w)
+    n_ref = int((w < w.max() * (1 - 1e-9)).sum()) if n else 0
+    n_tr = len(snapshot.tracers.get("id", []))
+    nH, T, x = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
+    n_mask = int(((nH >= N_MIN) & (x >= X_MIN) & (T <= T_E1)).sum())   # an upper bound on either mask
+    return {"cells": n, "masked": n_mask, "covering": n_ref * n, "tracer_lookup": n_tr * n,
+            "face_test": n_mask * n_mask}
+
+
+def oracle_refusal(snapshot):
+    """None when the bounded oracle may read this dump, otherwise the reason it will not."""
+    wk = oracle_work(snapshot)
+    if wk["cells"] > ORACLE_MAX_CELLS:
+        return f"{wk['cells']} cells > {ORACLE_MAX_CELLS}"
+    if wk["masked"] > ORACLE_MAX_MASKED:
+        return f"{wk['masked']} masked cells > {ORACLE_MAX_MASKED}"
+    for term in ("covering", "tracer_lookup", "face_test"):
+        if wk[term] > ORACLE_MAX_WORK:
+            return f"{term} work {wk[term]} > {ORACLE_MAX_WORK}"
+    return None
 
 
 def native_leaves(snapshot):
@@ -255,8 +288,13 @@ def native_tracers(snapshot, active):
 
 def native_component_ids(snapshot, active):
     """Every component of each mask, tracerless ones included, by its identity: its smallest
-    cell index (the records' key), its active-cell count and its gas mass."""
+    cell index (the records' key), its active-cell count, its gas mass and its cell membership
+    (readers/floor.cells_digest over each member's locator, derived here from the cell's own
+    width and centre on the original periodic grid)."""
+    from experiments.stg04_3d.readers import floor as floor_mod
     g = snapshot.gas
+    w0 = snapshot.box / snapshot.grid_shape[0]
+    pos, wid = np.asarray(g["pos"], float), np.asarray(g["width"], float)
     nH, T, x = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
     base = (nH >= N_MIN) & (x >= X_MIN) & active
     out = {}
@@ -265,7 +303,9 @@ def native_component_ids(snapshot, active):
         ids = []
         for k in sorted(set(lab[lab > 0].tolist())):
             cells = np.flatnonzero(lab == k)
-            ids.append((int(cells.min()), int(len(cells)), float(np.asarray(g["mass"], float)[cells].sum())))
+            locs = ([int(round(np.log2(w0 / wid[c])))] + [int(round(x / wid[c] - 0.5)) for x in pos[c]] for c in cells)
+            ids.append((int(cells.min()), int(len(cells)), float(np.asarray(g["mass"], float)[cells].sum()),
+                        floor_mod.cells_digest(locs)))
         out[kind] = sorted(ids)
     return out
 
@@ -292,11 +332,20 @@ def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
     for s in snapshots:
         tr = s.tracers
         masses = ({int(t): m for t, m in zip(tr["id"], np.asarray(tr["mass"]).tolist())} if "mass" in tr else None)
-        active = native_leaves(s) if s.grid_shape is not None else None
-        rows, parts = native_tracers(s, active) if active is not None else ({}, {"core": [], "labelled": []})
-        comps = native_component_ids(s, active) if active is not None else {"core": [], "labelled": []}
-        out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept),
-                    "inventory": s.inventory(), "mask_cells": mask_cells(s, active), "floor": prov,
+        refused = oracle_refusal(s) if s.grid_shape is not None else None
+        if refused is not None:
+            # uncovered: no mask totals, tracer rows, partition or component identities, so the
+            # gate cannot pass the claims they carry
+            geometry = {"status": "refused", "reason": refused}
+            cells, rows, parts, comps = None, None, None, None
+        else:
+            geometry = {"status": "checked"}
+            active = native_leaves(s) if s.grid_shape is not None else None
+            rows, parts = native_tracers(s, active) if active is not None else ({}, {"core": [], "labelled": []})
+            comps = native_component_ids(s, active) if active is not None else {"core": [], "labelled": []}
+            cells = mask_cells(s, active)
+        out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept), "geometry": geometry,
+                    "inventory": s.inventory(), "mask_cells": cells, "floor": prov,
                     "tracer_rows": rows, "partition": parts, "components": comps,
                     "run": ident, "native_run": dict(s.run) if s.run is not None else None,
                     "weight": weight, "tracer_mass": masses,
@@ -313,6 +362,9 @@ class Gate:
     schedule_ok: bool = True
     problems: dict = field(default_factory=lambda: {c: [] for c in CLAIMS})
     unknown_coverage: list = field(default_factory=list)
+    # claims the native geometry check could not cover (the bounded oracle refused the dump):
+    # neither passed nor failed, and never reported as passed
+    uncovered: dict = field(default_factory=lambda: {c: [] for c in CLAIMS})
     v1_pass: str = "not run: the two-mode V1 pass is later and separate"
 
     def fail(self, claim, what):
@@ -320,7 +372,11 @@ class Gate:
 
     @property
     def passed(self):
-        return {c: not v for c, v in self.problems.items()}
+        return {c: not v and not self.uncovered[c] for c, v in self.problems.items()}
+
+    @property
+    def status(self):
+        return {c: "fail" if self.problems[c] else "uncovered" if self.uncovered[c] else "pass" for c in CLAIMS}
 
 
 def _share(a_ids, b_ids):
@@ -415,6 +471,10 @@ def validate(run, expected, gate, side):
                     gate.fail("P1", f"{side} dump {i}: unit records do not cover every expected tracer")
         if ("p2", 0) not in rec:
             gate.fail("P2", f"{side} dump {i}: no P2 row")
+        geo = e.get("geometry") or {}
+        if geo.get("status") == "refused":
+            for c in GEOMETRY_CLAIMS:
+                gate.uncovered[c].append(f"{side} dump {i}: native geometry check refused ({geo['reason']})")
         for claim, problem in check_dump(rec, e, d):
             gate.fail(claim, f"{side} dump {i}: {problem}")
         hosts_now = {}
@@ -495,6 +555,8 @@ def check_dump(rec, e, dump=None):
     return out
 
 
+GEOMETRY_CLAIMS = ("P1", "replay", "paper2")   # the claims the native geometry check carries
+
 TRACER_NATIVE = {"cell": "P1", "e1": "P1", "label": "P1", "flag": "P1", "phi": "P1",
                  "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay", "level": "paper2",
                  "leaf": "replay"}
@@ -503,11 +565,18 @@ TRACER_NATIVE = {"cell": "P1", "e1": "P1", "label": "P1", "flag": "P1", "phi": "
 def _native_rows(rec, e):
     """Each tracer row against the native expectation read from position alone (its active leaf
     and locator, that leaf's state, phi, level and mask flags, the sticky flag); every component,
-    tracerless ones included, by key, active-cell count and mass; and the records' memberships
-    against the native partition of tracers. Two paths that copy the same wrong leaf, flag or
-    component split fail even when every mask total is unchanged. This needs the native dump:
-    it runs wherever the dump is still present (each save at processing time, and the retained
-    check dumps later), and after deletion only the record-level checks remain."""
+    tracerless ones included, by key, active-cell count, mass and cell membership (the digest of
+    its members' locators); and the records' memberships against the native partition of
+    tracers. Two paths that copy the same wrong leaf, flag, split or reassignment of cells fail
+    even when every mask total is unchanged.
+
+    This is the full cell-level check and needs the native dump and the bounded oracle: on the
+    synthetic fixtures, and on bounded inputs only (see ORACLE_MAX_CELLS); it does not yet run on
+    whole T2 dumps (open: a scalable independent whole-dump check). From the compact records
+    alone, after a dump is deleted, only these remain: the two paths' records agree field by
+    field (the membership digests included), the tracer memberships agree with the tracer rows'
+    flags, and the digests and locators can be checked against a retained check dump later. They
+    do not show that the leaves, masks or topology are right."""
     out = []
     rows = e.get("tracer_rows")
     if rows is None:
@@ -523,11 +592,15 @@ def _native_rows(rec, e):
     if comps is not None:
         for kind in ("core", "labelled"):
             got = sorted((k[1], v.get("n_cells")) for k, v in rec.items() if isinstance(k, tuple) and k[0] == kind)
-            want = [(c, n) for c, n, _ in comps[kind]]
+            want = [(c, n) for c, n, _, _ in comps[kind]]
             if got != want:
                 out.append(("P1", f"the {kind} components (key and active cells) are not the native ones"))
             else:
-                mass = {c: m for c, _, m in comps[kind]}
+                mass = {c: m for c, _, m, _ in comps[kind]}
+                cells = {c: d for c, _, _, d in comps[kind]}
+                for k, v in rec.items():
+                    if isinstance(k, tuple) and k[0] == kind and v.get("cells") != cells[k[1]]:
+                        out.append(("P1", f"{kind} {k[1]}: its cell membership is not the native one"))
                 for k, v in rec.items():
                     if isinstance(k, tuple) and k[0] == kind and not np.isclose(v.get("mass", np.nan), mass[k[1]],
                                                                                  rtol=1e-9, atol=0):

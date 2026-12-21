@@ -36,6 +36,17 @@ def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+CELLS_SCHEMA = "stg04-3d-cells-1"
+
+
+def cells_digest(locators):
+    """A component's cell membership as a versioned SHA-256 of its sorted canonical leaf
+    locators, each (depth, i, j, k) on that depth's lattice of the original periodic grid. Only
+    the format is shared: each reader computes the locators itself."""
+    cells = sorted([int(x) for x in loc] for loc in locators)
+    return digest({"schema": CELLS_SCHEMA, "cells": cells})
+
+
 def _sha(name, v):
     if not (isinstance(v, str) and _SHA.match(v)):
         raise ValueError(f"{name} is not a SHA-256")

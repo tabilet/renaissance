@@ -10,6 +10,7 @@ import numpy as np
 from experiments.stg04_3d.common.compare import compare
 from experiments.stg04_3d.fixtures import analytic as A
 from experiments.stg04_3d.fixtures.analytic import LAUNCH, PROVENANCE, RUN, RUN_BYTES, T1_BYTES
+from experiments.stg04_3d.readers import floor as floor_mod
 from experiments.stg04_3d.readers.hdf5 import Snapshot
 from experiments.stg04_3d.reducer import aperture, leaves, pipeline
 from experiments.stg04_3d.reference import amr, record
@@ -317,6 +318,61 @@ class SavedGeometry(unittest.TestCase):
             self.assertFalse([p for c, p in probs if "components hold" in p])
             self.assertFalse([p for c, p in probs if "partition" in p])
             self.assertTrue([p for c, p in probs if c == "P1" and "components (key and active cells)" in p], probs)
+
+    def test_both_paths_save_the_native_cell_membership(self):
+        for rec in (self.red, self.ref):
+            v = rec[("core", root(3, 0, 0))]
+            self.assertEqual(v["cells"], floor_mod.cells_digest([(0, 3, 0, 0), (0, 3, 0, 1)]))
+
+    def test_a_shared_same_key_count_and_mass_reassignment_fails(self):
+        # Dots' review of 705ce13, item 1: two tracerless two-cell components, one across the
+        # periodic seam (cells 0 and 48), one at cells 30 and 31, all cells of one mass; both
+        # records exchange the non-minimum cells (48 and 31), so each component keeps its key,
+        # count and mass, the mask totals and the tracer partition are unchanged
+        b = Builder()
+        b.set(root(1, 1, 1), CHILD)
+        for c in (root(0, 0, 0), root(3, 0, 0), root(1, 3, 2), root(1, 3, 3)):
+            b.set(c, CHILD)
+        s = b.snapshot([b.cells[root(1, 1, 1)]["pos"]])
+        e = V.expectations([s], LAUNCH, T1_BYTES, RUN_BYTES, decisions=(), horizons=())[0]
+        red, ref = both(s)
+        self.assertEqual(sorted(k[1] for k in red if k[0] == "core"), [0, 21, 30])
+        wrong = {0: [(0, 0, 0, 0), (0, 1, 3, 3)], 30: [(0, 1, 3, 2), (0, 3, 0, 0)]}
+        for rec in (red, ref):
+            self.assertFalse([p for c, p in V.check_dump(rec, e) if c in ("P1", "replay")
+                              and "the run seeded" not in p])
+            for key, locs in wrong.items():
+                rec[("core", key)]["cells"] = floor_mod.cells_digest(locs)
+            probs = V.check_dump(rec, e)
+            self.assertFalse([p for c, p in probs if "components hold" in p or "partition" in p
+                              or "key and active cells" in p or "mass" in p], probs)
+            self.assertEqual(sorted(p for c, p in probs if c == "P1" and "cell membership" in p),
+                             ["core 0: its cell membership is not the native one",
+                              "core 30: its cell membership is not the native one"])
+        # the two copies agree with each other, so only the native reading catches it
+        self.assertEqual(red[("core", 0)]["cells"], ref[("core", 0)]["cells"])
+
+    def test_a_dump_too_large_for_the_oracle_is_uncovered_not_passed(self):
+        # Dots' review of 705ce13, item 3: the bounded oracle records the refusal and the gate
+        # reports the geometry claims as uncovered
+        old = V.ORACLE_MAX_WORK
+        try:
+            V.ORACLE_MAX_WORK = 10
+            self.assertIn("work", V.oracle_refusal(self.s))
+            e = V.expectations([self.s], LAUNCH, T1_BYTES, RUN_BYTES, decisions=(), horizons=())[0]
+        finally:
+            V.ORACLE_MAX_WORK = old
+        self.assertEqual(e["geometry"]["status"], "refused")
+        self.assertIsNone(e["mask_cells"])
+        self.assertIsNone(e["tracer_rows"])
+        g = V.Gate()
+        V.validate([{"t": e["t"], "cycle": e["cycle"], "records": self.red}], [e], g, "reducer")
+        for c in V.GEOMETRY_CLAIMS:
+            self.assertEqual(g.status[c], "fail" if g.problems[c] else "uncovered", c)
+            self.assertFalse(g.passed[c], c)
+        self.assertTrue(g.uncovered["P1"])
+        # T2's root grid alone is over the cell cap
+        self.assertGreater(128 ** 3, V.ORACLE_MAX_CELLS)
 
     def test_the_oracle_refuses_unbounded_inputs(self):
         old = V.ORACLE_MAX_CELLS

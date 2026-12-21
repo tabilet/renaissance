@@ -5,6 +5,7 @@ prev: the previous sampled dump's reference records ("_t" its time), for backwar
 differences; a host's previous state is its main progenitor by DM share."""
 import numpy as np
 
+from experiments.stg04_3d.readers import floor as floor_mod
 from experiments.stg04_3d.readers.hdf5 import Snapshot
 from experiments.stg04_3d.reference import const, energy, extra as X, groups, regions, surf
 
@@ -256,6 +257,11 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
                                any(tflag[t] for t in mem), snap.box, phi_c)
             q["labelled"] = bool(kind == "core" and (lab_cooled[sel_full] > 0).any())
             q["members"] = mem
+            # the cell membership: each active cell's locator, from its own width and centre
+            fw, fp = np.asarray(full["width"], float), np.asarray(full["pos"], float)
+            q["cells"] = floor_mod.cells_digest(
+                [int(round(np.log2(hier.w0 / fw[c])))] + [int(round(x / fw[c] - 0.5)) for x in fp[c]]
+                for c in np.flatnonzero(sel_full))
             q["E_external"] = X.external_term(sel, gas, dm, snap.box)
             q["e2"] = bool(q["E_thermal"] + q["E_kinetic"] + q["W_gas"] < 0 and q["contraction"] < 0)
             idx = np.flatnonzero(sel)

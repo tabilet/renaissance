@@ -193,14 +193,20 @@ class Rebuilt(unittest.TestCase):
                 dphi = lambda x: surfaces.phi_from_profile(now, x) - surfaces.phi_from_profile(before, x)
                 same = float(np.dot(gm[sel], dphi(gr[sel]))) / dt
                 self.assertAlmostEqual(b[r + "_work"], same, delta=1e-9 * abs(same))
-                # (b) against the per-element work, within an envelope derived from the bins: each
-                # bin's mass times the largest change of the potential difference across that
-                # bin from its value at the bin's mean radius (a fixture-only check, not a
-                # frozen science tolerance)
+                # (b) against the per-element work, within a bound for this formula (Dots' review
+                # of 705ce13, item 2): between consecutive shell radii of the two profiles the
+                # potential difference is -G (A / max(x, 1e-30) + B), monotone in x, so over a
+                # bin its largest departure from its value at the bin's mean radius is at the
+                # bin's ends, the shell radii inside it, or the 1e-30 floor. Each bin's mass
+                # times that departure, summed, bounds the per-element minus the binned work.
+                # A fixture-only check, not a science tolerance.
+                shells = np.concatenate([np.asarray(p[f + "_r"], float)[np.asarray(p[f + "_m"], float) > 0]
+                                         for p in (now, before) for f in ("gas", "dm")])
                 env = 0.0
                 for lo, hi, m, rm in zip(e[:-1][sel], e[1:][sel], gm[sel], gr[sel]):
-                    xs = np.linspace(max(lo, 1e-6), hi, 65)
-                    env += m * float(np.max(np.abs(dphi(xs) - dphi(np.array([rm]))[0])))
+                    pts = np.concatenate([[lo, hi], shells[(shells >= lo) & (shells <= hi)],
+                                          [1e-30] if lo <= 1e-30 <= hi else []])
+                    env += m * float(np.max(np.abs(dphi(pts) - dphi(np.array([rm]))[0])))
                 env /= dt
                 self.assertLessEqual(abs(b[r + "_work"] - h[r + "_work"]), env, (j, r))
 

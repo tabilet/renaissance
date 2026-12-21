@@ -348,6 +348,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
             st.pop("bulk_v", None)
             st["centre"] = np.mod(st["centre"], snap.box).tolist()
             st["members"] = mem.get(k, [])
+            st["cells"] = floor_mod.cells_digest(lv.locator(i) for i in np.flatnonzero(region))
             st["E_external"] = _external(ra, ga, snap.dm, snap.box)
             st["e2"] = bool(st["E_thermal"] + st["E_kinetic"] + st["W_gas"] < 0 and st["contraction"] < 0)
             # the common core aperture around the peak, over the active leaves
