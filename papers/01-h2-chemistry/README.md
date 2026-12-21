@@ -6,21 +6,30 @@
 start with different H₂ abundances, can that difference still determine
 whether they cool before the dense phase ends?
 
+## Primary result
+
+[The primary experiment](primary-results.md) found a small effect of the initial
+H₂ seed on cooling deadlines. Changing the initial electron fraction produced a
+larger effect. All 12 local derivative checks passed, but transferring the
+reference cooling power across electron fractions failed. See the
+[comparison figure](reproducibility/primary/windows.svg) and
+[reproduction guide](reproducibility/README.md).
+
 ## First analytical draft
 
 [Chemical memory and finite-time cooling in primordial gas](analytical-derivation.md)
 derives a conditional cooling boundary and asks how a shift in first entry
 changes the outcome at a finite deadline. The [worked checks](reproducibility/analytical-checks.md)
 cover two solvable limits and an archived M12 pair. The pair varies initial
-electrons. The contribution from the initial H₂ abundance remains open.
+electrons. The new experiment varies both inputs independently.
 
-## Proposed numerical test
+## Numerical test
 
 [Extending M12](numerical-experiment.md) asks whether one reference trajectory
 can predict when changing the initial H₂ or electron fraction changes a cooling
 decision under the same compression. The [input grid](reproducibility/m12-extension.json)
 separates the primary comparison from stress tests. The three residence-time
-scenarios are imposed. No new calculation has been run.
+scenarios are imposed. The outer grid and additional physics arms remain unrun.
 
 ## What would distinguish the explanations?
 
