@@ -58,6 +58,10 @@ class Leaves:
             n_children[p] += 1
         if (n_children[covered] != 8).any():
             raise ValueError("a refined cell does not have all eight children")
+        # the root grid complete and in C order (the adapter's cell indices assume it)
+        root_ijk = ijk[:self.n_root]
+        if not np.array_equal(root_ijk, np.indices(tuple(self.shape)).reshape(3, -1).T):
+            raise ValueError("the root grid is incomplete or not in C order")
         self.active = ~covered
         self.max_depth = int(depth.max()) if len(depth) else 0
         self.w0 = w0

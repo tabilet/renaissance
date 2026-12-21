@@ -27,6 +27,11 @@ class Hierarchy:
         self.w0 = self.box / self.shape[0]
         self.period = np.array(self.shape, float) * self.w0    # periodic length per axis
         tol = 1e-9 * self.w0
+        # the root grid, complete and in C order, checked here on its own
+        lattice = (np.indices(self.shape).reshape(3, -1).T + 0.5) * self.w0
+        if len(self.w) < self.n_root or not np.allclose(self.w[:self.n_root], self.w0, rtol=0, atol=tol) \
+                or not np.allclose(self.pos[:self.n_root], lattice, rtol=0, atol=tol):
+            raise ValueError("the root grid is incomplete or not in C order")
         children = {i: [] for i in range(len(self.w))}
         for c in range(self.n_root, len(self.w)):
             cand = np.flatnonzero(np.abs(self.w - 2 * self.w[c]) <= tol)
@@ -35,14 +40,21 @@ class Hierarchy:
                 raise ValueError(f"cell {c} has {len(inside)} parents")
             children[int(inside[0])].append(c)
         for p, ch in children.items():
-            if ch and len(ch) != 8:
+            if not ch:
+                continue
+            if len(ch) != 8:
                 raise ValueError(f"cell {p} is refined into {len(ch)} children, not 8")
+            # eight distinct octants, each exactly the child's cube: no duplicate, no hole
+            off = self.pos[ch] - self.pos[p]
+            if not np.allclose(np.abs(off), self.w[p] / 4, rtol=0, atol=tol) \
+                    or len({tuple(np.sign(o).astype(int)) for o in off}) != 8:
+                raise ValueError(f"cell {p}'s children are not its eight octants")
         self.children = children
         self.leaf = np.array([not children[i] for i in range(len(self.w))])
 
     def find(self, point):
         """The active leaf whose cube holds the point, by descent from the root; a point on a
-        face goes to the upper cell (half-open cubes [lo, hi))."""
+        face goes to the upper cell (half-open cubes [lo, hi), compared exactly)."""
         p = np.mod(np.asarray(point, float), self.period)
         n0, n1, n2 = self.shape
         ijk = np.minimum(np.floor(p / self.w0).astype(int), np.array(self.shape) - 1)
@@ -51,7 +63,7 @@ class Hierarchy:
             nxt = None
             for ch in self.children[cell]:
                 lo = self.pos[ch] - self.w[ch] / 2
-                if np.all((p >= lo - 1e-12 * self.w0) & (p < lo + self.w[ch] - 1e-12 * self.w0)):
+                if np.all((p >= lo) & (p < lo + self.w[ch])):
                     nxt = ch
                     break
             if nxt is None:

@@ -120,7 +120,16 @@ class Schemas(unittest.TestCase):
         red, _ = fixture()
         h = host(red, 12, A_KEY)
         self.assertTrue(h["ap_converged"])
-        self.assertGreater(h["ap_n_cells"], 50)            # active leaves of the nested refinement
+        # the count and mass derived from the native active leaves within r_a of the saved centre
+        # (Dots' review of 859f9ee, item 3), not a threshold
+        snap = runs.sequence(30)[12]
+        act = V.native_leaves(snap)
+        d = np.asarray(snap.gas["pos"], float)[act] - np.asarray(h["ap_centre"], float)
+        d -= snap.box * np.floor(d / snap.box + 0.5)
+        inside = np.sqrt((d ** 2).sum(1)) <= aperture.R_A_KPC
+        self.assertEqual(h["ap_n_cells"], int(inside.sum()))
+        self.assertAlmostEqual(h["ap_mass"], float(np.asarray(snap.gas["mass"], float)[act][inside].sum()),
+                               delta=1e-9 * h["ap_mass"])
         self.assertGreater(h["ap_gas_in"], 0.0)
         self.assertTrue(h["ap_finest"])
         self.assertEqual(h["ap_shell"]["dr"], 0.005)
@@ -171,11 +180,29 @@ class Rebuilt(unittest.TestCase):
             b, h = res[("backward", red[j]["t"], A_KEY)], host(red, j, A_KEY)
             for f in ("ap_gas_in", "ap_gas_out", "ap_dm_in", "R200_gas_in", "R200_dm_out"):
                 self.assertAlmostEqual(b[f], h[f], delta=1e-9 * max(1.0, abs(h[f])), msg=(j, f))
+            prev = host(red, j - 1, A_KEY)
+            dt = red[j]["t"] - red[j - 1]["t"]
             for r in ("r0.05", "r0.1", "r0.2"):
-                # the binned rebuild against the per-element work, to the bins' width: 2%, as
-                # the nested active leaves at the centre put more of the mass inside each bin's
-                # spread than the old overlapping block did (largest seen 1.5%)
-                self.assertAlmostEqual(b[r + "_work"], h[r + "_work"], delta=0.02 * abs(h[r + "_work"]))
+                R = float(r[1:])
+                # (a) the binned formula against an independent calculation of the same
+                # discretization, from the reducer's own potential of a profile
+                now, before = h["profile"], prev["profile"]
+                e = np.asarray(now["edges"], float)
+                gm, gr = np.asarray(now["gas_m"], float), np.asarray(now["gas_r"], float)
+                sel = (e[1:] <= R * (1 + 1e-12)) & (gm > 0)
+                dphi = lambda x: surfaces.phi_from_profile(now, x) - surfaces.phi_from_profile(before, x)
+                same = float(np.dot(gm[sel], dphi(gr[sel]))) / dt
+                self.assertAlmostEqual(b[r + "_work"], same, delta=1e-9 * abs(same))
+                # (b) against the per-element work, within an envelope derived from the bins: each
+                # bin's mass times the largest change of the potential difference across that
+                # bin from its value at the bin's mean radius (a fixture-only check, not a
+                # frozen science tolerance)
+                env = 0.0
+                for lo, hi, m, rm in zip(e[:-1][sel], e[1:][sel], gm[sel], gr[sel]):
+                    xs = np.linspace(max(lo, 1e-6), hi, 65)
+                    env += m * float(np.max(np.abs(dphi(xs) - dphi(np.array([rm]))[0])))
+                env /= dt
+                self.assertLessEqual(abs(b[r + "_work"] - h[r + "_work"]), env, (j, r))
 
     def test_work_and_aperture_supply_rebuilt_after_subsampling(self):
         keep = sorted(set(range(0, 30, 4)) | {6, 19, 26, 29})

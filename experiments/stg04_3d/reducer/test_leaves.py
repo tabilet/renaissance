@@ -29,9 +29,10 @@ def root(i, j, k):
 class Builder:
     """A root grid of 4^3 cells (0.1 kpc, level 5) with refinements appended, Enzo-style."""
 
-    def __init__(self):
+    def __init__(self, w0=W0):
         idx = np.indices((N,) * 3).reshape(3, -1).T
-        self.cells = [dict(BG, pos=(ijk + 0.5) * W0, width=W0, level=ROOT_LEVEL) for ijk in idx]
+        self.w0 = w0
+        self.cells = [dict(BG, pos=(ijk + 0.5) * w0, width=w0, level=ROOT_LEVEL) for ijk in idx]
 
     def set(self, c, state):
         self.cells[c].update(state)
@@ -63,8 +64,8 @@ class Builder:
         tr = {"id": np.arange(len(tp)) + 10, "pos": tp, "flag": np.zeros(len(tp), int), "cell": cell,
               "mass": np.full(len(tp), 1.0)}
         dm = {"pos": np.array([[0.05, 0.05, 0.05]]), "vel": np.zeros((1, 3)), "mass": np.ones(1),
-              "id": np.array([1]), "width": np.full(1, W0)}
-        return Snapshot(20.0, 150.0, BOX, dm, g, tr, (N,) * 3, run=RUN.identity())
+              "id": np.array([1]), "width": np.full(1, self.w0)}
+        return Snapshot(20.0, 150.0, N * self.w0, dm, g, tr, (N,) * 3, run=RUN.identity())
 
 
 def both(snap):
@@ -231,6 +232,100 @@ class Sums(unittest.TestCase):
         inside = np.linalg.norm(pipeline.minimum_image(ga["pos"] - centre, BOX), axis=1) <= 0.06
         self.assertAlmostEqual(q["mass"], float(ga["mass"][inside].sum()), places=12)
         self.assertTrue(compare(red, ref, rtol=1e-9, atol=1e-12).agree)
+
+
+class FaceOwnership(unittest.TestCase):
+    """Dots' review of 859f9ee, item 1: one half-open rule in all three readings, on a dyadic
+    fixture where face coordinates are exact."""
+
+    def test_exact_faces_and_their_neighbouring_coordinates(self):
+        b = Builder(w0=0.125)
+        c = root(1, 1, 1)
+        kids = b.refine(c)
+        s = b.snapshot([])
+        g, box = s.gas, N * 0.125
+        lv, h = leaves.Leaves(g, box, s.grid_shape), amr.Hierarchy(g, box, s.grid_shape)
+        act = V.native_leaves(s)
+        face = 0.1875                                   # the interior x face between the children
+        lower = np.nextafter(face, 0.0)
+        for x, side in ((face, 1), (lower, 0), (np.nextafter(face, 1.0), 1), (0.125, 0),
+                        (np.nextafter(0.125, 0.0), None)):
+            p = np.array([x, 0.17, 0.17])
+            got = {int(lv.leaf_of(p)[0]), int(h.find(p)), V.native_leaf_of(p, s, act)[0]}
+            self.assertEqual(len(got), 1, (x, got))
+            cell = got.pop()
+            if side is None:
+                self.assertEqual(cell, root(0, 1, 1))   # below the parent's own lower face
+            else:
+                self.assertIn(cell, kids)
+                self.assertEqual(int(g["pos"][cell][0] > face), side, x)
+
+    def test_duplicate_omitted_or_misordered_cells_are_refused(self):
+        b = Builder()
+        kids = b.refine(root(1, 1, 1))
+        s = b.snapshot([])
+        dup = copy.deepcopy(s)
+        dup.gas["pos"][kids[1]] = dup.gas["pos"][kids[0]]            # eight entries, one octant twice
+        omit = copy.deepcopy(s)
+        keep = np.array([i for i in range(len(s.gas["mass"])) if i != kids[3]])
+        for k, v in s.gas.items():
+            omit.gas[k] = ({n: a[keep] for n, a in v.items()} if k == "species" else np.asarray(v)[keep])
+        order = copy.deepcopy(s)
+        order.gas["pos"][[2, 5]] = order.gas["pos"][[5, 2]]          # two root cells swapped
+        for name, bad in (("duplicate", dup), ("omitted", omit), ("order", order)):
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    leaves.Leaves(bad.gas, BOX, s.grid_shape)
+                with self.assertRaises(ValueError):
+                    amr.Hierarchy(bad.gas, BOX, s.grid_shape)
+
+
+class SavedGeometry(unittest.TestCase):
+    """Dots' review of 859f9ee, item 2: the saved locator and every component, tracerless ones
+    included, checked against the native reading, with both record copies wrong alike."""
+
+    def setUp(self):
+        b = Builder()
+        b.set(root(1, 1, 1), CHILD)                                  # a component with a tracer
+        for c in (root(3, 0, 0), root(3, 0, 1)):                     # a tracerless one, two cells
+            b.set(c, CHILD)
+        kids = b.refine(root(2, 2, 2), CHILD)
+        self.s = b.snapshot([b.cells[root(1, 1, 1)]["pos"], b.cells[kids[2]]["pos"]])
+        self.e = V.expectations([self.s], LAUNCH, T1_BYTES, RUN_BYTES, decisions=(), horizons=())[0]
+        self.red, self.ref = both(self.s)
+
+    def test_the_records_pass(self):
+        for rec in (self.red, self.ref):
+            # (this small fixture seeds 2 tracers, not the run's 300: that check is not this test's)
+            self.assertFalse([p for c, p in V.check_dump(rec, self.e) if c in ("P1", "replay")
+                              and "the run seeded" not in p])
+
+    def test_a_shared_wrong_locator_fails(self):
+        rec = copy.deepcopy(self.red)
+        rec[("tracer", 11)]["leaf"] = [0, 2, 2, 2]                   # the covered parent's locator
+        probs = V.check_dump(rec, self.e)
+        self.assertTrue([p for c, p in probs if c == "replay" and "leaf" in p], probs)
+
+    def test_a_shared_split_of_a_tracerless_component_fails(self):
+        for rec in (copy.deepcopy(self.red), copy.deepcopy(self.ref)):
+            key = next(k for k, v in rec.items() if k[0] == "core" and not v["members"])
+            v = rec.pop(key)
+            a, b = (dict(v, n_cells=1, mass=v["mass"] / 2) for _ in range(2))
+            rec[key], rec[("core", root(3, 0, 1))] = a, b
+            probs = V.check_dump(rec, self.e)
+            # the mask totals and the tracer partition still agree; the component identities do not
+            self.assertFalse([p for c, p in probs if "components hold" in p])
+            self.assertFalse([p for c, p in probs if "partition" in p])
+            self.assertTrue([p for c, p in probs if c == "P1" and "components (key and active cells)" in p], probs)
+
+    def test_the_oracle_refuses_unbounded_inputs(self):
+        old = V.ORACLE_MAX_CELLS
+        try:
+            V.ORACLE_MAX_CELLS = 10
+            with self.assertRaises(ValueError):
+                V.native_leaves(self.s)
+        finally:
+            V.ORACLE_MAX_CELLS = old
 
 
 class Malformed(unittest.TestCase):
