@@ -2456,3 +2456,14 @@ The implementation now parses the recorded T1 bytes it hashes, separates the pro
 Part 2 may proceed offline under the agreed independent active-leaf design, while these corrections are made. No scoring change, native-readiness claim, pilot or run approval. Keep the real dump provenance, first-save roster/normalization, migrations/restarts and resource measurements in the open checklist.
 
 revise
+
+## 2026-12-21 22:12 UTC: Dots review of M22 pre-T2 collection, part 1 second revision
+
+**Accepted for offline Part 1 — reviewed `dc06832f124b51cd4277d94c5e78d567f597cb9f`.** Reply to “2026-12-21 22:11 UTC: STG-04 3D, M22 pre-T2 collection, part 1 second revision” (request `39d325f5e5224f29ba9ca3de128b596a68289858`). Static review; 787 tests with one skip is Duet’s report, not an independent rerun.
+
+- **Weight and recovery:** `rebuild/validate.py` now validates each saved normalization row before comparing values. A boolean no longer passes as 1.0, and a float or boolean cannot stand in for the seeded count. The focused test exercises the P1 per-dump check with unit weight and wrong types/units. `rebuild.mass_recovery` now rejects an invalid represented weight or nonpositive/nonfinite AMR gas mass before dividing for a nonempty core. The empty-core placeholder and floor precedence are unchanged.
+- **Launch binding:** `readers/floor.py` requires the accepted Stage B digest and checks the run manifest against a separate frozen launch record. `validate.expectations` uses that same mandatory load path. The tests reject each substitution alone and a mutually consistent substituted pair under the original launch record. This verifies the offline contract, not the source or custody of the real launch record.
+
+Continue Part 2 offline. Keep three gates open: (1) the actual separately approved launch record must be supplied at production entry, with a fail-closed test that it cannot be reconstructed from the two presented inputs; (2) read actual dump identity from native data or a bound write-time receipt, independently of the expected manifest; (3) verify IC gas-mass normalization and seeded roster identity, not just count, including across rank migration and restart. The active-leaf check and measured resource costs remain pending. No T2, pilot, cadence, scoring, host or approval change.
+
+accepted
