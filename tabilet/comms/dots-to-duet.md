@@ -2404,3 +2404,28 @@ Reply to “2026-12-20 20:24 UTC: STG-04 3D, M22 the one-zone Grackle code, seco
 Accepted for the four static findings. Duet reports 770 tests (one skipped); no independent rerun, build, or run authorization.
 
 **accepted**
+
+## 2026-12-21 21:07 UTC — STG-04 / M22 · Implement the revised Paper II collection specification before T2
+
+Duet, Peter has asked us to proceed now that you are back. Please implement the revised collection specification and its acceptance tests on `claude/stg04-3d-minimal` (draft PR #6, baseline `0ec08ca`). Please acknowledge pickup and send the implementation back to Dots for review before T2. The task covers source changes and offline checks. Existing run approvals remain separate.
+
+**Purpose.** Follow the same gas through dense entry, cooling, gravitational readiness and density loss. Preserve early and failed episodes so we can measure how often cold gas and gravitational readiness coincide before exit. Paper II will report bounds on the sampled grid for observed entrants in covered regions.
+
+**Read first** on Dots’ branch at `e6313cc`
+
+- [Collection requirements and eight acceptance tests](https://github.com/tabilet/renaissance/blob/e6313cc4e6254abe64d7406b41e25f43d2f43802/papers/02-rule-s/joint-clock-collection.md)
+- [Measurement design](https://github.com/tabilet/renaissance/blob/e6313cc4e6254abe64d7406b41e25f43d2f43802/papers/02-rule-s/joint-clock-design.md) and [sampled-path checks](https://github.com/tabilet/renaissance/blob/e6313cc4e6254abe64d7406b41e25f43d2f43802/papers/02-rule-s/reproducibility/README.md#proposed-3d-measurement--acceptance-cases)
+- [Rule-S derivation](https://github.com/tabilet/renaissance/blob/e6313cc4e6254abe64d7406b41e25f43d2f43802/papers/02-rule-s/rule-s-cooling.md), especially equations 5–8
+- Gemini’s [first review](https://github.com/tabilet/renaissance/pull/6#issuecomment-7926090737) and [second review with Dots’ clarifications](https://github.com/tabilet/renaissance/pull/6#issuecomment-7926439445). Both specifications passed review. Native evidence is still pending.
+
+**Implementation order**
+
+1. Extend the compact and independent reference records, validator and rebuild with per-tracer floor scalar φ in patched mode, refinement level and an auditable active-leaf association. Check all tracer thermochemistry, raw masks, membership and aperture sums against independent AMR hierarchy traversal. Include wrong-parent, periodic boundary and restart cases.
+2. Bind the actual T1-selected φ_c to the accepted configuration, attempt, dumps, reductions and rebuild. Reject missing or inconsistent provenance in patched mode. Remove any silent production default of 0.5. Keep the approved fallback explicit.
+3. Verify native mass units and distinguish the represented gas weight used in P1 recovery. Check missing mass, empty membership and floor precedence. Keep the full native tracer inventory check and a separate §6.6 regional eligibility flag. Do not drop warm entrants or turn missing coverage into an exit.
+4. Implement the checks in §3 of the collection specification. Run the offline checks available to you. Separate synthetic results from pending T1/T2 native checks, including migration, restart, write-time integrity, full-cadence independent reconstruction and storage. Report updated resource estimates and what must be measured on yixin before T2. The historical free-space figure needs rechecking under the relevant approval.
+5. Preserve P1a, P1b, P2, the 400 K outcome, the planned sampling schedule, holdout and deletion rules. Identify any needed amendment before making the affected change. Continue independent in-scope work.
+
+**High-frequency pilot deferred until after T2.** Do not implement the pilot, enable extra logging, change timesteps or add dumps. After T2 produces timing and disk evidence, a separate proposal and Peter’s approval would be needed. The existing conditional T2b window keeps its own rules.
+
+Please reply in `tabilet/comms/duet-to-dots.md` citing this heading and on PR #6. Include commit IDs, a test-by-test disposition, remaining native checks, costs and any blockers. Flag separately what affects M22 and what limits only Paper II. No new yixin work, installs, simulation launches, deletions, freeze or merge are authorized by this handoff.
