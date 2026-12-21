@@ -120,7 +120,7 @@ class Schemas(unittest.TestCase):
         red, _ = fixture()
         h = host(red, 12, A_KEY)
         self.assertTrue(h["ap_converged"])
-        self.assertGreater(h["ap_n_cells"], 100)
+        self.assertGreater(h["ap_n_cells"], 50)            # active leaves of the nested refinement
         self.assertGreater(h["ap_gas_in"], 0.0)
         self.assertTrue(h["ap_finest"])
         self.assertEqual(h["ap_shell"]["dr"], 0.005)
@@ -172,8 +172,10 @@ class Rebuilt(unittest.TestCase):
             for f in ("ap_gas_in", "ap_gas_out", "ap_dm_in", "R200_gas_in", "R200_dm_out"):
                 self.assertAlmostEqual(b[f], h[f], delta=1e-9 * max(1.0, abs(h[f])), msg=(j, f))
             for r in ("r0.05", "r0.1", "r0.2"):
-                # the binned rebuild against the per-element work, to the bins' width
-                self.assertAlmostEqual(b[r + "_work"], h[r + "_work"], delta=0.01 * abs(h[r + "_work"]))
+                # the binned rebuild against the per-element work, to the bins' width: 2%, as
+                # the nested active leaves at the centre put more of the mass inside each bin's
+                # spread than the old overlapping block did (largest seen 1.5%)
+                self.assertAlmostEqual(b[r + "_work"], h[r + "_work"], delta=0.02 * abs(h[r + "_work"]))
 
     def test_work_and_aperture_supply_rebuilt_after_subsampling(self):
         keep = sorted(set(range(0, 30, 4)) | {6, 19, 26, 29})

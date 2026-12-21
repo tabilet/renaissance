@@ -95,7 +95,7 @@ SCHEMA = {
     # 6.2's censoring); the level is the Paper II resolution audit's, charged to that claim only
     "tracer": {"cell": "P1", "flag": "P1", "mass": "P1", "e1": "replay", "label": "replay", "pos": "replay",
                "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay", "phi": "P1", "affected": "P1",
-               "level": "paper2"},
+               "level": "paper2", "leaf": "replay"},
     "floor": {f: "P1" for f in FLOOR_FIELDS},
     "run": {f: "P1" for f in RUN_FIELDS},
     "weight": {f: "P1" for f in WEIGHT_FIELDS},
@@ -128,15 +128,110 @@ DEFERRED = ("R5 needs S4", "P2's candidates and scores need S4")   # SciPy: gaps
 N_MIN, X_MIN, T_E1, T_LABEL = 1e2, 1e-4, 500.0, 400.0
 
 
-def mask_cells(snapshot):
-    """The native cell totals of the two masks on the uniform grid, zero included."""
+def native_leaves(snapshot):
+    """The active leaves, read a third way from the native cells alone (by brute force): a cell
+    is covered when the centre of any smaller cell lies inside its cube."""
+    g = snapshot.gas
+    pos, w = np.asarray(g["pos"], float), np.asarray(g["width"], float)
+    active = np.ones(len(w), bool)
+    for j in np.flatnonzero(w < w.max() * (1 - 1e-9)):
+        inside = (w > w[j] * (1 + 1e-9)) & np.all(np.abs(pos - pos[j]) < w[:, None] / 2, axis=1)
+        active[inside] = False
+    return active
+
+
+def _period(snapshot):
+    return np.asarray(snapshot.grid_shape, float) * (snapshot.box / snapshot.grid_shape[0])
+
+
+def native_leaf_of(points, snapshot, active):
+    """The active leaf whose half-open cube holds each point (periodic), by brute force."""
+    g = snapshot.gas
+    pos, w = np.asarray(g["pos"], float)[active], np.asarray(g["width"], float)[active]
+    idx = np.flatnonzero(active)
+    per = _period(snapshot)
+    out = []
+    for p in np.atleast_2d(np.asarray(points, float)):
+        p = np.mod(p, per)
+        lo = pos - w[:, None] / 2
+        hit = np.flatnonzero(np.all((p >= lo) & (p < lo + w[:, None]), axis=1))
+        if len(hit) != 1:
+            raise ValueError(f"a point lies in {len(hit)} active leaves")
+        out.append(int(idx[hit[0]]))
+    return out
+
+
+def native_components(snapshot, active, mask):
+    """The face-connected components of masked active leaves, read a third way: union of every
+    pair whose periodic centre separation equals half their summed widths along exactly one
+    axis and is strictly less along the other two. Returns a label per cell (0 outside)."""
+    g = snapshot.gas
+    cells = np.flatnonzero(np.asarray(mask, bool) & active)
+    pos, w = np.asarray(g["pos"], float)[cells], np.asarray(g["width"], float)[cells]
+    per = _period(snapshot)
+    tol = 1e-9 * snapshot.box / snapshot.grid_shape[0]
+    root = list(range(len(cells)))
+
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+    for a in range(len(cells)):
+        d = pos - pos[a]
+        d = np.abs(d - per * np.floor(d / per + 0.5))
+        half = (w + w[a])[:, None] / 2
+        touch = (np.abs(d - half) <= tol).sum(1)
+        over = (d < half - tol).sum(1)
+        for b in np.flatnonzero((touch == 1) & (over == 2)):
+            ra, rb = find(a), find(int(b))
+            if ra != rb:
+                root[max(ra, rb)] = min(ra, rb)
+    lab = np.zeros(len(g["mass"]), int)
+    for k, c in enumerate(cells):
+        lab[c] = find(k) + 1
+    return lab
+
+
+def mask_cells(snapshot, active=None):
+    """The native cell totals of the two masks on the active leaves, zero included."""
     if snapshot.grid_shape is None:
         return {"core": 0, "labelled": 0}
-    n = snapshot.n_grid
+    if active is None:
+        active = native_leaves(snapshot)
     g = snapshot.gas
-    nH, T, x = (np.asarray(g[k], float)[:n] for k in ("nH", "T", "xH2"))
-    base = (nH >= N_MIN) & (x >= X_MIN)
+    nH, T, x = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
+    base = (nH >= N_MIN) & (x >= X_MIN) & active
     return {"core": int((base & (T <= T_E1)).sum()), "labelled": int((base & (T <= T_LABEL)).sum())}
+
+
+def native_tracers(snapshot, active):
+    """Each tracer's expected row from the native dump alone: its active leaf found from its
+    position, that leaf's raw state, phi, level and mask flags, its sticky flag, and the
+    partition of tracers into face-connected components of each mask (Paper II collection
+    specification, test 1; Dots' review of 5a58605, item 3)."""
+    tr, g = snapshot.tracers, snapshot.gas
+    ids = [int(t) for t in tr.get("id", [])]
+    if not ids:
+        return {}, {"core": [], "labelled": []}
+    cells = native_leaf_of(np.asarray(tr["pos"], float), snapshot, active)
+    nH, T, x = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
+    base = (nH >= N_MIN) & (x >= X_MIN) & active
+    masks = {"core": base & (T <= T_E1), "labelled": base & (T <= T_LABEL)}
+    rows = {}
+    for t, c, f in zip(ids, cells, np.asarray(tr["flag"]).tolist()):
+        rows[t] = {"cell": c, "nH": float(g["nH"][c]), "T": float(g["T"][c]), "xH2": float(g["xH2"][c]),
+                   "xe": float(g["xe"][c]), "phi": float(g["phi"][c]), "level": int(g["level"][c]),
+                   "e1": bool(masks["core"][c]), "label": bool(masks["labelled"][c]), "flag": int(bool(f))}
+    parts = {}
+    for kind, m in masks.items():
+        lab = native_components(snapshot, active, m)
+        groups = {}
+        for t, c in zip(ids, cells):
+            if lab[c]:
+                groups.setdefault(int(lab[c]), set()).add(t)
+        parts[kind] = sorted(sorted(v) for v in groups.values())
+    return rows, parts
 
 
 def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
@@ -161,8 +256,11 @@ def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
     for s in snapshots:
         tr = s.tracers
         masses = ({int(t): m for t, m in zip(tr["id"], np.asarray(tr["mass"]).tolist())} if "mass" in tr else None)
+        active = native_leaves(s) if s.grid_shape is not None else None
+        rows, parts = native_tracers(s, active) if active is not None else ({}, {"core": [], "labelled": []})
         out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept),
-                    "inventory": s.inventory(), "mask_cells": mask_cells(s), "floor": prov,
+                    "inventory": s.inventory(), "mask_cells": mask_cells(s, active), "floor": prov,
+                    "tracer_rows": rows, "partition": parts,
                     "run": ident, "native_run": dict(s.run) if s.run is not None else None,
                     "weight": weight, "tracer_mass": masses,
                     "decision": float(s.z) in decisions, "horizon": float(s.z) in horizons})
@@ -352,10 +450,41 @@ def check_dump(rec, e, dump=None):
             if flag in v and n != (1 if v[flag] else 0):
                 out.append(("P1", f"tracer {k[1]}: {flag} {v[flag]} but in {n} {kind} components"))
     out.extend(_floor_and_mass(rec, e))
+    out.extend(_native_rows(rec, e))
     hosts = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "host"}
     for k, v in rec.items():
         if isinstance(k, tuple) and k[0] == "unit" and v.get("unit") != -1 and v.get("unit") not in hosts:
             out.append(("P1", f"tracer {k[1]} is assigned to host {v.get('unit')}, which has no record"))
+    return out
+
+
+TRACER_NATIVE = {"cell": "P1", "e1": "P1", "label": "P1", "flag": "P1", "phi": "P1",
+                 "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay", "level": "paper2"}
+
+
+def _native_rows(rec, e):
+    """Each tracer row against the native expectation read from position alone (its active leaf,
+    that leaf's state, phi, level and mask flags, the sticky flag), and the records' component
+    memberships against the native partition of tracers, so two paths that copy the same wrong
+    leaf or flag fail even when every mask total is unchanged."""
+    out = []
+    rows = e.get("tracer_rows")
+    if rows is None:
+        return out
+    for k, v in rec.items():
+        if not (isinstance(k, tuple) and k[0] == "tracer") or k[1] not in rows:
+            continue
+        want = rows[k[1]]
+        for f, claim in TRACER_NATIVE.items():
+            if f in v and v[f] != want[f] and not (f == "flag" and bool(v[f]) == bool(want[f])):
+                out.append((claim, f"tracer {k[1]}: {f} {v[f]!r} is not the native leaf's {want[f]!r}"))
+    parts = e.get("partition")
+    if parts is not None:
+        for kind in ("core", "labelled"):
+            got = sorted(sorted(v.get("members", [])) for k, v in rec.items()
+                         if isinstance(k, tuple) and k[0] == kind and v.get("members"))
+            if got != parts[kind]:
+                out.append(("P1", f"the {kind} memberships are not the native partition of tracers"))
     return out
 
 

@@ -206,14 +206,26 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
     from experiments.stg04_3d.readers import floor as floor_mod
     phi_c = floor_mod.require(floor).phi_c
     floor_mod.require_run(snap.run, run, floor)
-    dm, gas = snap.dm, snap.gas
+    if snap.grid_shape is None:
+        raise ValueError("the dump has no root grid")
+    import dataclasses
+    from experiments.stg04_3d.reference import amr
+    hier = amr.Hierarchy(snap.gas, snap.box, snap.grid_shape)
+    leaf = hier.leaf
+    full = snap.gas
+    # every quantity over the active leaves alone: covered parents are dropped here
+    gas = {k: ({n: np.asarray(a)[leaf] for n, a in v.items()} if k == "species" else np.asarray(v)[leaf])
+           for k, v in full.items()}
+    orig = np.flatnonzero(leaf)                 # active index -> the dump's cell index
+    dm = snap.dm
+    snap_l = dataclasses.replace(snap, gas=gas)
     rec = {}
     for members in groups.fof_bfs(dm["pos"], snap.box, min_members=min_members):
         members = np.array(members)
-        rec[("host", int(np.min(dm["id"][members])))] = _host(snap, members, radii, dr, phi_c, prev)
+        rec[("host", int(np.min(dm["id"][members])))] = _host(snap_l, members, radii, dr, phi_c, prev)
     tr = snap.tracers
-    inv = {"tracer_ids": sorted(int(t) for t in tr.get("id", [])), "species": sorted(gas.get("species", {})),
-           "n_dm": int(len(dm["mass"])), "n_grid": snap.n_grid, "n_fine": int(len(gas["mass"]) - snap.n_grid),
+    inv = {"tracer_ids": sorted(int(t) for t in tr.get("id", [])), "species": sorted(full.get("species", {})),
+           "n_dm": int(len(dm["mass"])), "n_grid": snap.n_grid, "n_fine": int(len(full["mass"]) - snap.n_grid),
            "n_hosts": len(rec), "z": float(snap.z), "kept": bool(snap.kept)}
     rec[("inventory", 0)] = inv
     rec[("floor", 0)] = floor.record()
@@ -222,60 +234,58 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
     # section 6.3's count x mean tracer mass: the run's initial gas over the tracers seeded
     rec[("weight", 0)] = {"initial_gas_mass": float(run.initial_gas_mass), "n_seeded": int(run.n_seeded),
                           "weight": float(run.initial_gas_mass) / int(run.n_seeded), "units": "Msun"}
-    if snap.grid_shape is not None:
-        shape = snap.grid_shape
-        N = snap.n_grid
-        nH = np.asarray(gas["nH"])[:N]
-        T = np.asarray(gas["T"])[:N]
-        xh2 = np.asarray(gas["xH2"])[:N]
-        xe = np.asarray(gas["xe"])[:N]
-        phi = np.asarray(gas["phi"], float)[:N]
-        lev = np.asarray(gas["level"])[:N]
-        grid = {k: (np.asarray(v)[:N] if k != "species" else v) for k, v in gas.items()}
-        # plan 5.1, all cuts inclusive: E1 T <= 500 K, label T <= 400 K
-        e1 = (nH >= const.N_MIN) & (T <= const.T_E1) & (xh2 >= const.X_MIN)
-        cooled = (nH >= const.N_MIN) & (T <= const.T_LABEL) & (xh2 >= const.X_MIN)
-        lab_cooled = regions.flood(cooled.reshape(shape))[0].reshape(-1)
-        tid = [int(t) for t in tr.get("id", [])]
-        tcell = [int(x) for x in tr.get("cell", [])]
-        tflag = dict(zip(tid, (int(f) for f in tr.get("flag", []))))
-        for kind, mask in (("core", e1), ("labelled", cooled)):
-            lab, n = regions.flood(mask.reshape(shape))
-            flat = lab.reshape(-1)
-            for k in range(1, n + 1):
-                sel = flat == k
-                mem = sorted(t for t, cidx in zip(tid, tcell) if flat[cidx] == k)
-                q, _ = X.core_full(sel, grid, nH, T, xh2, xe, snap.z, any(tflag[t] for t in mem), snap.box, phi_c)
-                q["labelled"] = bool(kind == "core" and (lab_cooled[sel] > 0).any())
-                q["members"] = mem
-                whole = np.zeros(len(gas["mass"]), bool)
-                whole[:N] = sel
-                q["E_external"] = X.external_term(whole, gas, dm, snap.box)
-                q["e2"] = bool(q["E_thermal"] + q["E_kinetic"] + q["W_gas"] < 0 and q["contraction"] < 0)
-                idx = np.flatnonzero(sel)
-                pk = np.asarray(gas["pos"], float)[idx[int(np.argmax(nH[idx]))]]
-                cq = X.aperture_full(dict(gas, pos=X.image_around(gas["pos"], pk, snap.box)), pk, snap.z, CORE_RA,
-                                     None, None, phi_c)
-                q["unavailable"] = {}
-                if cq.get("empty"):
-                    q["cap_mass"], q["cap_n_cells"] = cq["mass"], cq["n_cells"]
-                    q["unavailable"].update({"cap_" + f: EMPTY for f in INQ if f not in ("mass", "n_cells")})
-                else:
-                    q.update({"cap_" + f: cq[f] for f in INQ})
-                rec[(kind, int(idx[0]))] = q
-        masses = tr.get("mass")
-        for i, (t, cidx) in enumerate(zip(tid, tcell)):
-            r = {"cell": cidx, "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
-                 "pos": [float(x) for x in np.mod(np.asarray(tr["pos"][i], float), snap.box)],
-                 "nH": float(nH[cidx]), "T": float(T[cidx]), "xH2": float(xh2[cidx]), "xe": float(xe[cidx]),
-                 "phi": float(phi[cidx]), "level": int(lev[cidx])}
-            # floor-affected: the sticky flag, or phi at or above the frozen threshold
-            r["affected"] = bool(tflag[t] != 0 or (np.isfinite(r["phi"]) and r["phi"] >= phi_c))
-            if masses is None:
-                r["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
+    nH, T, xh2, xe = (np.asarray(full[k], float) for k in ("nH", "T", "xH2", "xe"))
+    phi = np.asarray(full["phi"], float)
+    lev = np.asarray(full["level"])
+    # plan 5.1, all cuts inclusive: E1 T <= 500 K, label T <= 400 K, on active leaves only
+    e1 = (nH >= const.N_MIN) & (T <= const.T_E1) & (xh2 >= const.X_MIN) & leaf
+    cooled = (nH >= const.N_MIN) & (T <= const.T_LABEL) & (xh2 >= const.X_MIN) & leaf
+    lab_cooled = hier.regions(cooled)[0]
+    tid = [int(t) for t in tr.get("id", [])]
+    # each tracer's leaf, found from its position by descent from the root (never the
+    # adapter's cell index)
+    tcell = [hier.find(p) for p in np.asarray(tr.get("pos", np.zeros((0, 3))), float)]
+    tflag = dict(zip(tid, (int(f) for f in tr.get("flag", []))))
+    for kind, mask in (("core", e1), ("labelled", cooled)):
+        lab, n = hier.regions(mask)
+        for k in range(1, n + 1):
+            sel_full = lab == k
+            sel = sel_full[leaf]
+            mem = sorted(t for t, cidx in zip(tid, tcell) if lab[cidx] == k)
+            q, _ = X.core_full(sel, gas, gas["nH"], gas["T"], gas["xH2"], gas["xe"], snap.z,
+                               any(tflag[t] for t in mem), snap.box, phi_c)
+            q["labelled"] = bool(kind == "core" and (lab_cooled[sel_full] > 0).any())
+            q["members"] = mem
+            q["E_external"] = X.external_term(sel, gas, dm, snap.box)
+            q["e2"] = bool(q["E_thermal"] + q["E_kinetic"] + q["W_gas"] < 0 and q["contraction"] < 0)
+            idx = np.flatnonzero(sel)
+            pk = np.asarray(gas["pos"], float)[idx[int(np.argmax(gas["nH"][idx]))]]
+            cq = X.aperture_full(dict(gas, pos=X.image_around(gas["pos"], pk, snap.box)), pk, snap.z, CORE_RA,
+                                 None, None, phi_c)
+            q["unavailable"] = {}
+            if cq.get("empty"):
+                q["cap_mass"], q["cap_n_cells"] = cq["mass"], cq["n_cells"]
+                q["unavailable"].update({"cap_" + f: EMPTY for f in INQ if f not in ("mass", "n_cells")})
             else:
-                r["mass"] = float(masses[i])
-            rec[("tracer", t)] = r
+                q.update({"cap_" + f: cq[f] for f in INQ})
+            rec[(kind, int(orig[idx[0]]))] = q
+    masses = tr.get("mass")
+    for i, (t, cidx) in enumerate(zip(tid, tcell)):
+        w = float(np.asarray(full["width"], float)[cidx])
+        r = {"cell": int(cidx), "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
+             "pos": [float(x) for x in np.mod(np.asarray(tr["pos"][i], float), snap.box)],
+             "nH": float(nH[cidx]), "T": float(T[cidx]), "xH2": float(xh2[cidx]), "xe": float(xe[cidx]),
+             "phi": float(phi[cidx]), "level": int(lev[cidx])}
+        # the leaf's locator: its depth below the root and its index on that depth's lattice
+        depth = int(round(np.log2(hier.w0 / w)))
+        r["leaf"] = [depth] + [int(round(x / w - 0.5)) for x in np.asarray(full["pos"], float)[cidx]]
+        # floor-affected: the sticky flag, or phi at or above the frozen threshold
+        r["affected"] = bool(tflag[t] != 0 or (np.isfinite(r["phi"]) and r["phi"] >= phi_c))
+        if masses is None:
+            r["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
+        else:
+            r["mass"] = float(masses[i])
+        rec[("tracer", t)] = r
     if snap.z in decision_z and tr:
         hosts = [(k, v) for k, v in rec.items() if k[0] == "host" and np.isfinite(v["R200"])]
         for t, tp in zip(tr["id"], np.asarray(tr["pos"], float)):

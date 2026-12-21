@@ -105,6 +105,68 @@ def fine_block(centre, side=0.04, n=8, nH=300.0, T=600.0, infall=5.0, m_per_nH=1
             "phi": np.zeros(k), "potential": np.zeros(k), "species": species(xh2, xe)}
 
 
+def refine_at_vertex(gas, vertex, root_w, levels=4, infall=5.0):
+    """Nested factor-of-two refinement around a root-grid vertex, as Enzo's AMR would hold it:
+    at each depth the eight cells touching the vertex are refined into eight children each,
+    the parents kept (covered, holding the restriction of their children) and the children
+    appended after every existing cell. A child inherits its parent's thermochemistry and floor
+    scalar and an eighth of its mass, so masks and masses are unchanged by the refinement;
+    children fall radially toward the vertex at `infall` km/s, so an aperture there has supply.
+    Levels count up from the parent's level."""
+    out = {k: ({n: np.asarray(a, float).copy() for n, a in v.items()} if k == "species" else np.asarray(v).copy())
+           for k, v in gas.items()}
+    v0 = np.asarray(vertex, float)
+    w = root_w
+    for _ in range(levels):
+        pos = out["pos"]
+        parents = np.flatnonzero(np.all(np.isclose(np.abs(pos - v0), w / 2, rtol=0, atol=1e-9 * root_w), axis=1)
+                                 & np.isclose(out["width"], w, rtol=1e-9))
+        if len(parents) != 8:
+            raise ValueError(f"{len(parents)} cells touch the vertex at width {w}")
+        off = (np.indices((2, 2, 2)).reshape(3, -1).T - 0.5) * (w / 2)
+        new = {k: [] for k in out if k != "species"}
+        sp = {n: [] for n in out.get("species", {})}
+        for p in parents:
+            cp = out["pos"][p] + off
+            d = cp - v0
+            r = np.linalg.norm(d, axis=1)
+            for k in new:
+                a = out[k][p]
+                if k == "pos":
+                    new[k].append(cp)
+                elif k == "vel":
+                    new[k].append(-infall * d / r[:, None])
+                elif k == "mass":
+                    new[k].append(np.full(8, a / 8))
+                elif k == "width":
+                    new[k].append(np.full(8, w / 2))
+                elif k == "level":
+                    new[k].append(np.full(8, a + 1))
+                else:
+                    new[k].append(np.repeat(np.asarray(a)[None], 8, axis=0))
+            for n in sp:
+                sp[n].append(np.full(8, out["species"][n][p]))
+        for k in new:
+            out[k] = np.concatenate([out[k], np.concatenate(new[k])])
+        for n in sp:
+            out["species"][n] = np.concatenate([out["species"][n], np.concatenate(sp[n])])
+        w = w / 2
+    return out
+
+
+def deepest_cell(points, gas):
+    """The fixture's own leaf index for each point: the smallest cell whose cube holds it (the
+    adapter's lookup, here by brute force)."""
+    pos, wid = np.asarray(gas["pos"], float), np.asarray(gas["width"], float)
+    out = []
+    for p in np.atleast_2d(np.asarray(points, float)):
+        lo = pos - wid[:, None] / 2
+        inside = np.all((p >= lo) & (p < lo + wid[:, None]), axis=1)
+        idx = np.flatnonzero(inside)
+        out.append(int(idx[np.argmin(wid[idx])]))
+    return np.array(out, int)
+
+
 def append_cells(gas, extra):
     """The grid gas followed by extra (fine) cells, species included."""
     out = {}

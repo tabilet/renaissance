@@ -291,74 +291,90 @@ def _inventory(snap, out):
     return inv
 
 
+def _active_gas(g, act):
+    """The gas of the active leaves only, species included: covered parents removed."""
+    return {k: ({n: np.asarray(a)[act] for n, a in v.items()} if k == "species" else np.asarray(v)[act])
+            for k, v in g.items()}
+
+
 def reduce(snap: Snapshot, cfg=None, prev=None):
-    """prev: the previous sampled dump's reducer records (with "_t", its time), or None."""
+    """prev: the previous sampled dump's reducer records (with "_t", its time), or None.
+
+    Every gas quantity, masks, components, tracer states and gravity inputs included, is taken
+    over the active AMR leaves (reducer/leaves.py), never over a covered parent (Paper II
+    collection specification, test 1)."""
+    import dataclasses
+    from experiments.stg04_3d.reducer import leaves
     cfg = cfg or Config()
     floor_mod.require(cfg.floor)       # a missing or incomplete provenance stops the reduction
     floor_mod.require_run(snap.run, cfg.run, cfg.floor)   # and so does a dump of another run
+    if snap.grid_shape is None:
+        raise ValueError("the dump has no root grid")
+    lv = leaves.Leaves(snap.gas, snap.box, snap.grid_shape)
+    act = lv.active
+    g, tr = snap.gas, snap.tracers
+    ga = _active_gas(g, act)
+    snap_a = dataclasses.replace(snap, gas=ga)
     labels = halos.fof(snap.dm["pos"], snap.box, min_members=cfg.min_members)
     out = {}
     for gi in range(labels.max() + 1):
         mem = np.flatnonzero(labels == gi)
         key = ("host", int(snap.dm["id"][mem].min()))
-        out[key] = _host(snap, mem, cfg, prev)
-    g, tr = snap.gas, snap.tracers
+        out[key] = _host(snap_a, mem, cfg, prev)
     out[("inventory", 0)] = _inventory(snap, out)
     out[("floor", 0)] = cfg.floor.record()
     out[("run", 0)] = {k: snap.run[k] for k in floor_mod.RUN_FIELDS}
     out[("weight", 0)] = cfg.run.weight()
-    if snap.grid_shape is not None:
-        shape = snap.grid_shape
-        ng = snap.n_grid
-        gg = {k: (np.asarray(v)[:ng] if k != "species" else v) for k, v in g.items()}
-        nH, T, xh2 = (np.asarray(gg[k]).reshape(shape) for k in ("nH", "T", "xH2"))
-        core_lab, n_core, lab_lab, n_lab = cores.cores_and_labels(nH, T, xh2)   # plan 5.1's frozen cuts
-        e1 = core_lab.reshape(-1) > 0
-        lab = lab_lab.reshape(-1) > 0
-        for kind, lb, n in (("core", core_lab, n_core), ("labelled", lab_lab, n_lab)):
-            mem = cores.members(lb, tr.get("cell", []), tr.get("id", []))
-            for k in range(1, n + 1):
-                region = lb == k
-                key = (kind, int(np.flatnonzero(region.reshape(-1)).min()))
-                ms = set(mem.get(k, []))
-                flagged = any(f for t, f in zip(tr.get("id", []), tr.get("flag", [])) if t in ms)
-                flat = region.reshape(-1)
-                peak = np.flatnonzero(flat)[int(np.argmax(nH.reshape(-1)[flat]))]
-                cpos = around(gg["pos"], gg["pos"][peak], snap.box)
-                st = cores.core_state(region, cpos, gg["vel"], gg["mass"], gg["width"], nH, T, xh2,
-                                      gg["xe"], gg["level"], gg["phi"], snap.z,
-                                      labelled=lab_lab if kind == "core" else None,
-                                      flagged_members=flagged, phi_c=cfg.phi_c)
-                st.pop("bulk_v", None)
-                st["centre"] = np.mod(st["centre"], snap.box).tolist()
-                st["members"] = mem.get(k, [])
-                full = np.concatenate([flat, np.zeros(len(g["mass"]) - ng, bool)])
-                st["E_external"] = _external(full, g, snap.dm, snap.box)
-                st["e2"] = bool(st["E_thermal"] + st["E_kinetic"] + st["W_gas"] < 0 and st["contraction"] < 0)
-                # the common core aperture around the peak, over every gas element (fine cells too)
-                pk = gg["pos"][peak]
-                q = aperture.record(dict(g, pos=around(g["pos"], pk, snap.box)), pk, snap.z,
-                                    r_a=CORE_AP_KPC, phi_c=cfg.phi_c)
-                st["unavailable"] = {}
-                if q.get("empty"):
-                    st["unavailable"].update({"cap_" + f: "aperture empty" for f in IN_FIELDS if f not in ("mass", "n_cells")})
-                    st["cap_mass"], st["cap_n_cells"] = q["mass"], q["n_cells"]
-                else:
-                    st.update({"cap_" + f: q[f] for f in IN_FIELDS})
-                out[key] = st
-        for i, tid in enumerate(tr.get("id", [])):
-            cell = int(tr["cell"][i])
-            rec = {"cell": cell, "e1": bool(e1[cell]), "label": bool(lab[cell]), "flag": int(tr["flag"][i]),
-                   "pos": np.mod(np.asarray(tr["pos"][i], float), snap.box).tolist()}
-            for f in TRACER_STATE:
-                rec[f] = float(np.asarray(gg[f])[cell])
-            rec["level"] = int(np.asarray(gg["level"])[cell])
-            rec["affected"] = floor_mod.affected(rec["phi"], rec["flag"], cfg.phi_c)
-            if "mass" in tr:
-                rec["mass"] = float(tr["mass"][i])
+    nH, T, xh2 = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
+    e1 = cores.e1_mask(nH, T, xh2) & act          # plan 5.1's frozen cuts, on active leaves
+    lab = cores.label_mask(nH, T, xh2) & act
+    core_lab, n_core = lv.components(e1)
+    lab_lab, n_lab = lv.components(lab)
+    act_idx = np.flatnonzero(act)
+    for kind, lb, n in (("core", core_lab, n_core), ("labelled", lab_lab, n_lab)):
+        mem = cores.members(lb, tr.get("cell", []), tr.get("id", []))
+        for k in range(1, n + 1):
+            region = lb == k
+            key = (kind, int(np.flatnonzero(region).min()))
+            ms = set(mem.get(k, []))
+            flagged = any(f for t, f in zip(tr.get("id", []), tr.get("flag", [])) if t in ms)
+            ra = region[act]                           # the region over the active leaves
+            peak = act_idx[np.flatnonzero(ra)[int(np.argmax(ga["nH"][ra]))]]
+            cpos = around(ga["pos"], g["pos"][peak], snap.box)
+            st = cores.core_state(ra, cpos, ga["vel"], ga["mass"], ga["width"], ga["nH"], ga["T"], ga["xH2"],
+                                  ga["xe"], ga["level"], ga["phi"], snap.z,
+                                  labelled=(lab_lab[act] > 0) if kind == "core" else None,
+                                  flagged_members=flagged, phi_c=cfg.phi_c)
+            st.pop("bulk_v", None)
+            st["centre"] = np.mod(st["centre"], snap.box).tolist()
+            st["members"] = mem.get(k, [])
+            st["E_external"] = _external(ra, ga, snap.dm, snap.box)
+            st["e2"] = bool(st["E_thermal"] + st["E_kinetic"] + st["W_gas"] < 0 and st["contraction"] < 0)
+            # the common core aperture around the peak, over the active leaves
+            pk = g["pos"][peak]
+            q = aperture.record(dict(ga, pos=around(ga["pos"], pk, snap.box)), pk, snap.z,
+                                r_a=CORE_AP_KPC, phi_c=cfg.phi_c)
+            st["unavailable"] = {}
+            if q.get("empty"):
+                st["unavailable"].update({"cap_" + f: "aperture empty" for f in IN_FIELDS if f not in ("mass", "n_cells")})
+                st["cap_mass"], st["cap_n_cells"] = q["mass"], q["n_cells"]
             else:
-                rec["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
-            out[("tracer", int(tid))] = rec
+                st.update({"cap_" + f: q[f] for f in IN_FIELDS})
+            out[key] = st
+    for i, tid in enumerate(tr.get("id", [])):
+        # the adapter's leaf index for this tracer; the reference finds its own from position
+        cell = int(tr["cell"][i])
+        rec = {"cell": cell, "leaf": list(lv.locator(cell)), "e1": bool(e1[cell]), "label": bool(lab[cell]),
+               "flag": int(tr["flag"][i]), "pos": np.mod(np.asarray(tr["pos"][i], float), snap.box).tolist()}
+        for f in TRACER_STATE:
+            rec[f] = float(np.asarray(g[f])[cell])
+        rec["level"] = int(np.asarray(g["level"])[cell])
+        rec["affected"] = floor_mod.affected(rec["phi"], rec["flag"], cfg.phi_c)
+        if "mass" in tr:
+            rec["mass"] = float(tr["mass"][i])
+        else:
+            rec["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
+        out[("tracer", int(tid))] = rec
     if snap.z in cfg.decision_z and tr:
         hosts = [(k, v) for k, v in out.items() if k[0] == "host" and np.isfinite(v["R200"])]
         cs = [v["centre"] for _, v in hosts]

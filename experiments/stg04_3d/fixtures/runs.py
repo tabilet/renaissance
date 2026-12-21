@@ -82,11 +82,12 @@ def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=T
     gmass = np.full(ng, 1e-3 * m_p) * nH
     grng = np.random.default_rng([seed, 1])
     gas = {"pos": gpos, "vel": grng.normal(0, 1.0, (ng, 3)), "mass": gmass, "width": np.full(ng, w),
-           "T": T, "nH": nH, "xH2": xh2, "xe": np.full(ng, 1e-4), "level": np.where(blk | bblk, 8, 5),
+           "T": T, "nH": nH, "xH2": xh2, "xe": np.full(ng, 1e-4), "level": np.full(ng, 5),
            "phi": np.zeros(ng), "potential": np.zeros(ng), "species": A.species(xh2, np.full(ng, 1e-4))}
     if fine:
-        # host A's centre resolved by fine AMR cells: a populated 20 pc aperture with inflow
-        gas = A.append_cells(gas, A.fine_block(cA, m_per_nH=1e-3 * m_p * (0.005 / w) ** 3))
+        # host A's centre resolved by nested AMR refinement, four levels around the root-grid
+        # vertex at its centre: a populated 20 pc aperture with inflow, covered parents kept
+        gas = A.refine_at_vertex(gas, cA, w, levels=4)
     trng = np.random.default_rng([seed, 2])
     n_tr, n_blk, n_b = 300, 120, 40
     tp = trng.random((n_tr, 3)) * box
@@ -94,11 +95,12 @@ def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=T
     # B's tracers move with B, inside its central cells
     tp[n_blk:n_blk + n_b] = (gpos[bblk][trng.integers(0, bblk.sum(), n_b)] +
                              trng.uniform(-w / 3, w / 3, (n_b, 3))) % box
-    cells = cell_index(tp, box, (grid,) * 3)
+    root_cells = cell_index(tp, box, (grid,) * 3)
+    cells = A.deepest_cell(tp, gas)              # the adapter's leaf for each tracer
     # tracer masses: each group's labelled mass shared by its own tracers, so recovery is
     # near 1 once its gas is cold
     tm = np.full(n_tr, 1e-3 * m_p)
-    in_cold = np.isin(cells[:n_blk], np.flatnonzero(cold))
+    in_cold = np.isin(root_cells[:n_blk], np.flatnonzero(cold))
     tm[:n_blk] = 1e-3 * m_p * 300.0 * cold.sum() / max(in_cold.sum(), 1)
     tm[n_blk:n_blk + n_b] = 1e-3 * m_p * 300.0 * bblk.sum() / n_b
     trc = {"id": np.arange(n_tr) + 10**6, "pos": tp, "flag": np.zeros(n_tr, int), "cell": cells, "mass": tm}

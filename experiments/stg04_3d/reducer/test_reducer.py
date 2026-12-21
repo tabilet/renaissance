@@ -664,9 +664,10 @@ class BothPaths(unittest.TestCase):
         self.assertTrue(any(f == "centre" for _, f, _, _ in c.differ))
 
     def test_planted_off_by_one_mask_cut_in_reference(self):
-        real = regions.flood
-        c = self.planted("experiments.stg04_3d.reference.regions.flood",
-                         lambda m: real(np.roll(m, 1, axis=0)))
+        from experiments.stg04_3d.reference import amr
+        real = amr.Hierarchy.regions
+        c = self.planted("experiments.stg04_3d.reference.amr.Hierarchy.regions",
+                         lambda self, m: real(self, np.roll(np.asarray(m), 1)))
         self.assertFalse(c.agree)
 
     def test_planted_dropped_key(self):
