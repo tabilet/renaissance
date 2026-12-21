@@ -6,13 +6,20 @@
 start with different H₂ abundances, can that difference still determine
 whether they cool before the dense phase ends?
 
+## Prospective validation
+
+[Sixteen new compression histories](validation-results.md) tested the one-update
+model on 128 held-out chemical states. It passed the electron timing test.
+The initial H₂ effect stayed below the 1% reporting scale. See the
+[figure](reproducibility/validation/validation.svg) and
+[protocol](reproducibility/validation.md). Both calculations use M12 physics.
+
 ## Thermal feedback
 
 [Revised analytical treatment](thermal-feedback.md) explains how changing
 temperature weakens an earlier cooling difference. One coefficient update
 reduced the electron interval error to 0.041% on the original development
-grid. [Reproduce the comparison](reproducibility/feedback.md). An independent
-test is still needed.
+grid. [Reproduce the comparison](reproducibility/feedback.md).
 
 ## Primary result
 

@@ -2,6 +2,7 @@
 
 [Paper overview](../README.md)
 
+- [Validation](validation.md) fixes the unseen histories and decision rules. See the [report](../validation-results.md), [interval check](check_validation.py) and [output checksums](validation/SHA256SUMS).
 - [Thermal feedback](feedback.md) documents the revised calculation and comparison against the original primary cases.
 - [Analytical checks](analytical-checks.md) give the worked limits, numerical checks and source of the M12 timing example.
 - [Numerical experiment](../numerical-experiment.md) and [draft inputs](m12-extension.json) specify the matched histories, forecast, score and convergence checks. The primary results are linked below.
@@ -44,3 +45,11 @@ The first phase checks the M12 settings, rates, manufactured solutions, event ge
 - [Summary code](summarize.py) writes [cells](primary/cells.csv), [windows](primary/windows.csv), [derivatives](primary/derivatives.csv), [boundaries](primary/boundaries.csv) and the [figure](primary/windows.svg). Windows are hold coordinates clipped to [0,6], with 6 also marking no observed entry. Always consult the cell horizon. Tangent_upper is the larger of the two signed derivatives. The fd columns center the uncertainty intervals for log steps 0.02 and 0.01. Scores include all eligible comparisons. Boundary columns low, mid, high refer to the three inner seeds and p denotes forecast. Empty entries indicate unknown or censored quantities.
 
 [Output checksums](primary/SHA256SUMS) cover the two block indexes, inputs and summary files. Each block index covers its twelve JSON files.
+
+## Recheck the prospective validation
+
+Follow the [validation commands](validation.md) through scoring, then run
+`python3 -B papers/01-h2-chemistry/reproducibility/check_validation.py validation`
+from the same repository root. This writes intervals.csv and validation.svg in the fresh output folder. The independent check uses Python’s standard library and the saved event times. Each observed and predicted pair supplies a signed interval clipped to [0,6] Myr after compression. The loss is the sum of both lengths less twice their overlap when direction agrees, divided by six. Each of the two resolutions must fall inside the stored bounds.
+
+For existing results, run `sha256sum -c SHA256SUMS` inside the published validation directory. The two JSON indexes also contain SHA-256 digests of each prediction and target block. The scoring phase checks both indexes.
