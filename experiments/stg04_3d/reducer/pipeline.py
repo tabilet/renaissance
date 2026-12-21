@@ -41,6 +41,15 @@ IN_FIELDS = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_
              "xe_peak", "finest", "floor")
 CORE_AP_KPC = 0.020           # the common core aperture, 20 pc around each core's density peak
 TRACER_STATE = ("nH", "T", "xH2", "xe", "phi")       # read from the tracer's cell
+# Plan section 6.6's regional coverage, its union counted once per tracer: within 3 R_200 of a
+# recorded group, within a host's aperture or its DM-peak sphere, or within 20 pc of a core's
+# density peak. A host whose aperture centre did not converge (or was not computed) leaves its
+# aperture unknown; every centre iterate moves at most r_a, so that aperture lies within
+# (MAX_ITER + 1) r_a of the DM centre, and a tracer there and in no other term is "unknown".
+# The stand-in records no section 6.4 clumps, so the clump term is not recorded (open).
+COVERAGE = {"x_r200": 3.0, "r_a": aperture.R_A_KPC, "core_r": CORE_AP_KPC,
+            "unknown_r": (aperture.MAX_ITER + 1) * aperture.R_A_KPC,
+            "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"]}
 
 
 @dataclass
@@ -283,6 +292,34 @@ def _external(region, g, dm, box):
     return tot
 
 
+def _coverage(out, tp, box):
+    """Each tracer's section 6.6 coverage ("in", "unknown" or "out") and the terms it meets."""
+    n = len(tp)
+    hit = {t: np.zeros(n, bool) for t in COVERAGE["terms"]}
+    unknown = np.zeros(n, bool)
+
+    def dist(c):
+        return np.sqrt((minimum_image(tp - np.asarray(c, float), box) ** 2).sum(1))
+    for k, v in out.items():
+        if k[0] == "host":
+            d = dist(v["centre"])
+            if np.isfinite(v["R200"]):
+                hit["r200"] |= d <= COVERAGE["x_r200"] * v["R200"]
+            hit["dm_sphere"] |= d <= COVERAGE["r_a"]
+            if v.get("ap_converged"):
+                hit["aperture"] |= dist(v["ap_centre"]) <= COVERAGE["r_a"]
+            else:
+                unknown |= d <= COVERAGE["unknown_r"]
+        elif k[0] in ("core", "labelled"):
+            hit["core"] |= dist(v["peak"]) <= COVERAGE["core_r"]
+    anyhit = np.zeros(n, bool)
+    for h in hit.values():
+        anyhit |= h
+    region = np.where(anyhit, "in", np.where(unknown, "unknown", "out"))
+    terms = [[t for t in COVERAGE["terms"] if hit[t][i]] for i in range(n)]
+    return region, terms
+
+
 def _inventory(snap, out):
     """The dump's explicit populations, zeros included, so an empty record set cannot pass for
     a complete one (Dots, b31a858 item 1)."""
@@ -353,6 +390,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
             st["e2"] = bool(st["E_thermal"] + st["E_kinetic"] + st["W_gas"] < 0 and st["contraction"] < 0)
             # the common core aperture around the peak, over the active leaves
             pk = g["pos"][peak]
+            st["peak"] = np.mod(pk, snap.box).tolist()
             q = aperture.record(dict(ga, pos=around(ga["pos"], pk, snap.box)), pk, snap.z,
                                 r_a=CORE_AP_KPC, phi_c=cfg.phi_c)
             st["unavailable"] = {}
@@ -362,6 +400,12 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
             else:
                 st.update({"cap_" + f: q[f] for f in IN_FIELDS})
             out[key] = st
+    ids = [int(t) for t in tr.get("id", [])]
+    if len(set(ids)) != len(ids):
+        raise ValueError("the dump repeats a tracer ID")
+    region, terms = _coverage(out, np.asarray(tr.get("pos", np.zeros((0, 3))), float).reshape(-1, 3), snap.box)
+    out[("region", 0)] = dict(COVERAGE, n_in=int((region == "in").sum()), n_unknown=int((region == "unknown").sum()),
+                              n_out=int((region == "out").sum()))
     for i, tid in enumerate(tr.get("id", [])):
         # the adapter's leaf index for this tracer; the reference finds its own from position
         cell = int(tr["cell"][i])
@@ -371,6 +415,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
             rec[f] = float(np.asarray(g[f])[cell])
         rec["level"] = int(np.asarray(g["level"])[cell])
         rec["affected"] = floor_mod.affected(rec["phi"], rec["flag"], cfg.phi_c)
+        rec["region"], rec["region_terms"] = str(region[i]), terms[i]
         if "mass" in tr:
             rec["mass"] = float(tr["mass"][i])
         else:

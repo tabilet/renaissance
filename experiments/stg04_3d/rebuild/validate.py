@@ -45,7 +45,7 @@ IN_FIELDS = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_
              "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw",
              "xe_peak", "finest", "floor")
 CORE = ("mass", "n_cells", "centre", "r_mw", "r_half", "contraction", "E_thermal", "E_kinetic",
-        "W_gas", "E_external", "e2", "finest", "floor", "labelled", "members", "cells", "nH_mw", "nH_peak",
+        "W_gas", "E_external", "e2", "finest", "floor", "labelled", "members", "cells", "peak", "nH_mw", "nH_peak",
         "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak")
 R4 = ("rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide")
 NEEDS_R200 = ("W", "K", "E", "proxy", "surface", "offset") + R4
@@ -95,7 +95,11 @@ SCHEMA = {
     # 6.2's censoring); the level is the Paper II resolution audit's, charged to that claim only
     "tracer": {"cell": "P1", "flag": "P1", "mass": "P1", "e1": "replay", "label": "replay", "pos": "replay",
                "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay", "phi": "P1", "affected": "P1",
-               "level": "paper2", "leaf": "replay"},
+               "level": "paper2", "leaf": "replay", "region": "paper2", "region_terms": "paper2"},
+    # plan section 6.6's regional coverage, a Paper II membership flag kept apart from the full
+    # tracer roster (which stays complete and P1)
+    "region": {f: "paper2" for f in ("x_r200", "r_a", "core_r", "unknown_r", "terms", "not_recorded",
+                                     "n_in", "n_unknown", "n_out")},
     "floor": {f: "P1" for f in FLOOR_FIELDS},
     "run": {f: "P1" for f in RUN_FIELDS},
     "weight": {f: "P1" for f in WEIGHT_FIELDS},
@@ -105,7 +109,7 @@ SCHEMA = {
 }
 # a key present on one side only, or missing, is charged to its kind's claim
 KIND_CLAIM = {"host": "P1", "core": "P1", "labelled": "P1", "tracer": "P1", "unit": "P1", "p2": "P2",
-              "inventory": "P1", "floor": "P1", "run": "P1", "weight": "P1"}
+              "inventory": "P1", "floor": "P1", "run": "P1", "weight": "P1", "region": "paper2"}
 # paper2: an additional Paper II diagnostic (Paper II collection specification, "If a check
 # fails"): its gap limits that measurement only and never fails P1, P1b, replay or P2
 CLAIMS = ("P1", "P1b", "replay", "P2", "paper2")
@@ -126,6 +130,11 @@ DEFERRED = ("R5 needs S4", "P2's candidates and scores need S4")   # SciPy: gaps
 # plan section 5.1's frozen cuts, stated a third time here so the expected mask totals come
 # from neither path: E1 n_H >= 1e2, T <= 500 K, x_H2 >= 1e-4; the cooled label T <= 400 K
 N_MIN, X_MIN, T_E1, T_LABEL = 1e2, 1e-4, 500.0, 400.0
+# plan section 6.6's coverage terms, a third time: 3 R_200; the 20 pc aperture and DM-peak sphere;
+# 20 pc of a core's density peak; unknown within 21 aperture radii of an unconverged host's DM
+# centre; clumps not recorded by the stand-in
+COVERAGE = {"x_r200": 3.0, "r_a": 0.020, "core_r": 0.020, "unknown_r": 21 * 0.020,
+            "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"]}
 
 
 # The third, brute-force reading is an oracle for bounded inputs only. Today that means the
@@ -332,7 +341,7 @@ def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
     for s in snapshots:
         tr = s.tracers
         masses = ({int(t): m for t, m in zip(tr["id"], np.asarray(tr["mass"]).tolist())} if "mass" in tr else None)
-        refused = oracle_refusal(s) if s.grid_shape is not None else None
+        refused = oracle_refusal(s) if s.grid_shape is not None else "no root grid"
         if refused is not None:
             # uncovered: no mask totals, tracer rows, partition or component identities, so the
             # gate cannot pass the claims they carry
@@ -345,6 +354,7 @@ def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
             comps = native_component_ids(s, active) if active is not None else {"core": [], "labelled": []}
             cells = mask_cells(s, active)
         out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept), "geometry": geometry,
+                    "box": float(s.box),
                     "inventory": s.inventory(), "mask_cells": cells, "floor": prov,
                     "tracer_rows": rows, "partition": parts, "components": comps,
                     "run": ident, "native_run": dict(s.run) if s.run is not None else None,
@@ -472,9 +482,12 @@ def validate(run, expected, gate, side):
         if ("p2", 0) not in rec:
             gate.fail("P2", f"{side} dump {i}: no P2 row")
         geo = e.get("geometry") or {}
-        if geo.get("status") == "refused":
+        if geo.get("status") != "checked":
+            # refused, absent or unknown: no geometry evidence (Dots' review of 86a381b)
+            why = geo.get("reason", "no geometry status") if geo.get("status") == "refused" else \
+                f"geometry status {geo.get('status')!r}"
             for c in GEOMETRY_CLAIMS:
-                gate.uncovered[c].append(f"{side} dump {i}: native geometry check refused ({geo['reason']})")
+                gate.uncovered[c].append(f"{side} dump {i}: native geometry check not done ({why})")
         for claim, problem in check_dump(rec, e, d):
             gate.fail(claim, f"{side} dump {i}: {problem}")
         hosts_now = {}
@@ -548,10 +561,72 @@ def check_dump(rec, e, dump=None):
                 out.append(("P1", f"tracer {k[1]}: {flag} {v[flag]} but in {n} {kind} components"))
     out.extend(_floor_and_mass(rec, e))
     out.extend(_native_rows(rec, e))
+    out.extend(_coverage(rec, e))
     hosts = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "host"}
     for k, v in rec.items():
         if isinstance(k, tuple) and k[0] == "unit" and v.get("unit") != -1 and v.get("unit") not in hosts:
             out.append(("P1", f"tracer {k[1]} is assigned to host {v.get('unit')}, which has no record"))
+    return out
+
+
+def _coverage(rec, e):
+    """Plan section 6.6's coverage of each tracer row recomputed from the record's own saved
+    host centres, R_200, aperture centres and convergence flags, core peaks and the row's
+    position, with this module's constants (paper2). A missing region flag is a gap, never
+    "out"; the region record's counts must equal the rows'."""
+    out = []
+    box = e.get("box")
+    rows = {k[1]: v for k, v in rec.items() if isinstance(k, tuple) and k[0] == "tracer"}
+    if box is None or not rows:
+        return out
+    hosts = [v for k, v in rec.items() if isinstance(k, tuple) and k[0] == "host"]
+    peaks = [v.get("peak") for k, v in rec.items() if isinstance(k, tuple) and k[0] in ("core", "labelled")]
+
+    def dist(p, c):
+        d = np.asarray(p, float) - np.asarray(c, float)
+        d -= box * np.floor(d / box + 0.5)
+        return float(np.sqrt((d ** 2).sum()))
+    counts = {"in": 0, "unknown": 0, "out": 0}
+    for t, v in sorted(rows.items()):
+        if "region" not in v or "pos" not in v:
+            out.append(("paper2", f"tracer {t}: no region flag (a missing flag is not \"out\")"))
+            continue
+        met, unk = set(), False
+        for h in hosts:
+            d = dist(v["pos"], h["centre"])
+            if np.isfinite(h.get("R200", np.nan)) and d <= COVERAGE["x_r200"] * h["R200"]:
+                met.add("r200")
+            if d <= COVERAGE["r_a"]:
+                met.add("dm_sphere")
+            if h.get("ap_converged") is True:
+                if dist(v["pos"], h["ap_centre"]) <= COVERAGE["r_a"]:
+                    met.add("aperture")
+            elif d <= COVERAGE["unknown_r"]:
+                unk = True
+        for pk in peaks:
+            if pk is None:
+                out.append(("paper2", "a core record has no peak, so coverage cannot be recomputed"))
+                return out
+            if dist(v["pos"], pk) <= COVERAGE["core_r"]:
+                met.add("core")
+        want = "in" if met else "unknown" if unk else "out"
+        if v["region"] not in counts:
+            out.append(("paper2", f"tracer {t}: region {v['region']!r} is not in, unknown or out"))
+            continue
+        counts[v["region"]] += 1
+        if v["region"] != want or v.get("region_terms") != sorted(met):
+            out.append(("paper2", f"tracer {t}: region {v['region']} {v.get('region_terms')} is not the recomputed "
+                                  f"{want} {sorted(met)}"))
+    reg = rec.get(("region", 0))
+    if reg is None:
+        out.append(("paper2", "no region record"))
+    else:
+        for f, x in COVERAGE.items():
+            if reg.get(f) != x:
+                out.append(("paper2", f"region record {f} {reg.get(f)!r} is not {x!r}"))
+        for r in counts:
+            if reg.get("n_" + r) != counts[r]:
+                out.append(("paper2", f"region record n_{r} {reg.get('n_' + r)} is not the rows' {counts[r]}"))
     return out
 
 

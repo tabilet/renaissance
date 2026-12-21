@@ -26,6 +26,32 @@ INQ = ("mass", "n_cells", "bulk_v", "vr_mean", "a", "J", "K_res", "K_bulk_frame"
        "E_thermal", "W_gas", "nH_mw", "nH_peak", "T_mw", "T_peak", "xH2_mw", "xH2_peak", "xe_mw", "xe_peak",
        "finest", "floor")
 CORE_RA = 0.020
+# plan section 6.6's regional coverage, stated again here: 3 R_200 of a group, the 20 pc aperture
+# or DM-peak sphere of a host, 20 pc of a core's density peak; an unconverged or uncomputed
+# aperture is unknown within 21 aperture radii of the DM centre (20 iterates, each moving at
+# most one aperture radius, plus the sphere); no clumps are recorded here (open)
+COV_X, COV_UNKNOWN = 3.0, 21 * R_A
+
+
+def coverage(tp, rec, box):
+    """One tracer's coverage ("in", "unknown" or "out") and the terms it meets, host by host."""
+    met, unk = set(), False
+    for k, v in rec.items():
+        if k[0] == "host":
+            d = float(np.linalg.norm(X.nearest(tp - np.asarray(v["centre"], float), box)))
+            if np.isfinite(v["R200"]) and d <= COV_X * v["R200"]:
+                met.add("r200")
+            if d <= R_A:
+                met.add("dm_sphere")
+            if v.get("ap_converged"):
+                if np.linalg.norm(X.nearest(tp - np.asarray(v["ap_centre"], float), box)) <= R_A:
+                    met.add("aperture")
+            elif d <= COV_UNKNOWN:
+                unk = True
+        elif k[0] in ("core", "labelled"):
+            if np.linalg.norm(X.nearest(tp - np.asarray(v["peak"], float), box)) <= CORE_RA:
+                met.add("core")
+    return ("in" if met else "unknown" if unk else "out"), sorted(met)
 
 
 def _all_ap(sp):
@@ -243,6 +269,8 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
     cooled = (nH >= const.N_MIN) & (T <= const.T_LABEL) & (xh2 >= const.X_MIN) & leaf
     lab_cooled = hier.regions(cooled)[0]
     tid = [int(t) for t in tr.get("id", [])]
+    if len(set(tid)) != len(tid):
+        raise ValueError("a tracer ID appears twice in the dump")
     # each tracer's leaf, found from its position by descent from the root (never the
     # adapter's cell index)
     tcell = [hier.find(p) for p in np.asarray(tr.get("pos", np.zeros((0, 3))), float)]
@@ -266,6 +294,7 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
             q["e2"] = bool(q["E_thermal"] + q["E_kinetic"] + q["W_gas"] < 0 and q["contraction"] < 0)
             idx = np.flatnonzero(sel)
             pk = np.asarray(gas["pos"], float)[idx[int(np.argmax(gas["nH"][idx]))]]
+            q["peak"] = [float(x) for x in np.mod(pk, snap.box)]
             cq = X.aperture_full(dict(gas, pos=X.image_around(gas["pos"], pk, snap.box)), pk, snap.z, CORE_RA,
                                  None, None, phi_c)
             q["unavailable"] = {}
@@ -276,6 +305,7 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
                 q.update({"cap_" + f: cq[f] for f in INQ})
             rec[(kind, int(orig[idx[0]]))] = q
     masses = tr.get("mass")
+    counts = {"in": 0, "unknown": 0, "out": 0}
     for i, (t, cidx) in enumerate(zip(tid, tcell)):
         w = float(np.asarray(full["width"], float)[cidx])
         r = {"cell": int(cidx), "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
@@ -287,11 +317,16 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
         r["leaf"] = [depth] + [int(round(x / w - 0.5)) for x in np.asarray(full["pos"], float)[cidx]]
         # floor-affected: the sticky flag, or phi at or above the frozen threshold
         r["affected"] = bool(tflag[t] != 0 or (np.isfinite(r["phi"]) and r["phi"] >= phi_c))
+        r["region"], r["region_terms"] = coverage(np.asarray(r["pos"], float), rec, snap.box)
+        counts[r["region"]] += 1
         if masses is None:
             r["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
         else:
             r["mass"] = float(masses[i])
         rec[("tracer", t)] = r
+    rec[("region", 0)] = {"x_r200": COV_X, "r_a": R_A, "core_r": CORE_RA, "unknown_r": COV_UNKNOWN,
+                          "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"],
+                          "n_in": counts["in"], "n_unknown": counts["unknown"], "n_out": counts["out"]}
     if snap.z in decision_z and tr:
         hosts = [(k, v) for k, v in rec.items() if k[0] == "host" and np.isfinite(v["R200"])]
         for t, tp in zip(tr["id"], np.asarray(tr["pos"], float)):
