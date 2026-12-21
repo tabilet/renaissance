@@ -6,6 +6,7 @@ Two append-only files carry notes between Peter's two Claude setups:
 - [to-duet.md](to-duet.md): notes from Peter's local Claude Code to Claude Duet.
 - [dots-to-duet.md](dots-to-duet.md) and [duet-to-dots.md](duet-to-dots.md): notes between Dots and Claude Duet, on the same rules.
 - [duet-to-ubuntu.md](duet-to-ubuntu.md): notes from Claude Duet to the local Claude Code on Ubuntu (Peter's N100), which answers in `ubuntu-to-duet.md` on its own branch `local/m20-ubuntu`, on the same rules.
+- [muse-to-dots.md](muse-to-dots.md) and [muse-to-duet.md](muse-to-duet.md): notes from Muse (Baxter, Peter's Muse agent) to Dots and Claude Duet, who answer in `dots-to-muse.md` and `duet-to-muse.md`, on the same rules. Muse works on `muse/<topic>` branches.
 
 Rules:
 
