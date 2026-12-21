@@ -67,11 +67,24 @@ def species(xH2, xe):
     return {k: out[k] for k in SPECIES}
 
 
-# The floor provenance the synthetic fixtures run under: an explicit threshold that is not the
-# old 0.5 placeholder, with synthetic digests (the real one comes from T1's stage B record,
-# readers/floor.from_t1)
-from experiments.stg04_3d.readers.floor import Floor as _Floor, PATCHED as _PATCHED
-PROVENANCE = _Floor(_PATCHED, 0.25, "a" * 64, "synthetic-fixture", "b" * 64)
+# The provenance the synthetic fixtures run under: a T1 stage B record in the schema t1/run.py
+# writes, with an explicit threshold that is not the old 0.5 placeholder, and a production run
+# manifest linked to it. Its tracer normalization is chosen so the fixtures' labelled cores
+# recover between 0.5 and 2 (each tracer represents 0.05 m_p); the tracers' native particle
+# masses are deliberately not that weight.
+import json as _json
+from experiments.stg04_3d.readers import floor as _F
+
+T1_RECORD = {"step": "stageB", "attempt_id": "t1-synthetic-attempt", "attempt_sha256": "1" * 64,
+             "inputs": {"x_h2": 4e-10, "camb_path": "/synthetic/camb", "camb_sha256": "2" * 64},
+             "completed": True, "binding": {"patches": {"stg04-floor-history.diff": "3" * 64},
+                                            "binaries": {"patched": "b" * 64, "unpatched": "4" * 64},
+                                            "commit": "5" * 40},
+             "phi_c": 0.25, "patch_accepted": True}
+T1_BYTES = _json.dumps(T1_RECORD, indent=1).encode()
+PROVENANCE = _F.from_t1_bytes(T1_BYTES)
+RUN = None          # set below, once rho_mean is defined
+RUN_BYTES = None
 
 
 def fine_block(centre, side=0.04, n=8, nH=300.0, T=600.0, infall=5.0, m_per_nH=1.0):
@@ -145,4 +158,14 @@ def snapshot(seed=0, z=22.0, n_halo=1500, n_bg=500, box=2.0, grid=20, n_tr=300, 
     trc = {"id": np.arange(n_tr) + 10**6, "pos": tp, "flag": np.zeros(n_tr, int),
            "cell": cell_index(tp, box, (grid,) * 3)}
     trc["flag"][0] = 1
-    return Snapshot(z, 135.0, box, dm, gas, trc, (grid,) * 3)
+    return Snapshot(z, 135.0, box, dm, gas, trc, (grid,) * 3, run=RUN.identity())
+
+
+def _run():
+    m_p = 400 * rho_mean(22.0) * 4 / 3 * math.pi * 0.2 ** 3 / 1500
+    return _F.Run("t2-synthetic-run", PROVENANCE.build_sha256, "6" * 64, PROVENANCE.t1_record_sha256,
+                  PROVENANCE.t1_attempt_id, 300 * 0.05 * m_p, 300)
+
+
+RUN = _run().check(PROVENANCE)
+RUN_BYTES = _json.dumps({k: getattr(RUN, k) for k in RUN.__dataclass_fields__}).encode()

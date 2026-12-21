@@ -12,7 +12,7 @@ from experiments.stg04_3d.common.grid import Save
 from experiments.stg04_3d.common.keys import DumpKey
 from experiments.stg04_3d.driver import chain, dumps, fakes, gates, watcher
 from experiments.stg04_3d.driver.store import CRASH_POINTS, Divergence, RecordStore
-from experiments.stg04_3d.fixtures.analytic import PROVENANCE
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE, RUN, RUN_BYTES, T1_BYTES
 
 
 def saves():
@@ -575,7 +575,7 @@ class Resume(Base):
     def test_store_round_trip_is_lossless_for_real_records(self):
         from experiments.stg04_3d.fixtures import analytic as A
         from experiments.stg04_3d.reducer import pipeline
-        rec = pipeline.reduce(A.snapshot(3), pipeline.Config(floor=PROVENANCE))
+        rec = pipeline.reduce(A.snapshot(3), pipeline.Config(floor=PROVENANCE, run=RUN))
         rec[("extra", 1)] = {"nan": float("nan"), "inf": float("inf"), "np": np.float64(0.1),
                              "i": np.int64(7), "b": np.bool_(True), "t": (1, (2, 3)), "a": np.arange(3)}
         st = RecordStore(os.path.join(self.tmp, "s"))

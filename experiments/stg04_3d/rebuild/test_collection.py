@@ -1,9 +1,14 @@
 """The Paper II collection specification's checks before T2 (Dots' handoff of 2026-12-21 21:07
-UTC; specification at e6313cc, tests 2, 3 and 5, and the per-tracer fields of test 1): per-tracer
-phi and level in both paths, the floor-affected decision at T1's frozen threshold, the floor
-provenance, the native tracer mass and the recovery rules, and the frozen mask boundaries on
-tracers. Synthetic: none of this is a native result."""
+UTC; specification at e6313cc, tests 2, 3 and 5, and the per-tracer fields of test 1; Dots'
+review of 5a58605): per-tracer phi and level in both paths, the floor-affected decision at T1's
+frozen threshold, the floor provenance read from T1's record bytes, the production run's link to
+it and every dump's to the run, the native tracer mass kept apart from section 6.3's represented
+weight, the recovery rules, and the frozen mask boundaries on tracers. Synthetic: none of this
+is a native result."""
 import copy
+import dataclasses
+import hashlib
+import json
 import unittest
 import warnings
 
@@ -11,20 +16,21 @@ import numpy as np
 
 from experiments.stg04_3d.analysis import p1
 from experiments.stg04_3d.fixtures import analytic as A
-from experiments.stg04_3d.fixtures.analytic import PROVENANCE
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE, RUN, RUN_BYTES, T1_BYTES, T1_RECORD
 from experiments.stg04_3d.readers import floor as F
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import record
 from experiments.stg04_3d.rebuild import rebuild as rb, validate as V
-from experiments.stg04_3d.rebuild.test_rebuild import check, fixture
+from experiments.stg04_3d.rebuild.test_rebuild import check, fixture, native
 
-CFG = pipeline.Config(floor=PROVENANCE)
+CFG = pipeline.Config(floor=PROVENANCE, run=RUN)
+R = dataclasses.replace
 
 
 def both(snap):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return {"reducer": pipeline.reduce(snap, CFG), "reference": record.build(snap, PROVENANCE)}
+        return {"reducer": pipeline.reduce(snap, CFG), "reference": record.build(snap, PROVENANCE, RUN)}
 
 
 def tracer_cells(snap, n):
@@ -37,6 +43,18 @@ def tracer_cells(snap, n):
         if len(out) == n:
             break
     return out
+
+
+def tracers_of(run, j):
+    return {k: v for k, v in run[j]["records"].items() if k[0] == "tracer"}
+
+
+def mutate(fn):
+    """Apply fn to both record sets (two equally wrong reductions) and run the gate."""
+    red, ref = (copy.deepcopy(x) for x in fixture())
+    for run in (red, ref):
+        fn(run)
+    return check(red, ref)
 
 
 class Threshold(unittest.TestCase):
@@ -65,53 +83,80 @@ class Threshold(unittest.TestCase):
             r8 = rec[("tracer", int(s.tracers["id"][i8]))]
             self.assertEqual((r8["level"], r8["affected"]), (8, False), name)
             self.assertEqual(rec[("floor", 0)], PROVENANCE.record(), name)
+            self.assertEqual(rec[("run", 0)], RUN.identity(), name)
+            self.assertEqual(rec[("weight", 0)], RUN.weight(), name)
         self.assertEqual({k: v for k, v in out["reducer"].items() if k[0] == "tracer"},
                          {k: v for k, v in out["reference"].items() if k[0] == "tracer"})
 
     def test_no_threshold_no_reduction(self):
         s = A.snapshot(6)
-        bad = [None, F.Floor(F.PATCHED, None, "a" * 64, "x", "b" * 64),
-               F.Floor(F.PATCHED, 1.5, "a" * 64, "x", "b" * 64),
-               F.Floor(F.PATCHED, 0.25, "not a sha", "x", "b" * 64),
-               F.Floor(F.PATCHED, 0.25, "a" * 64, "", "b" * 64),
-               F.Floor(F.PATCHED, 0.25, "a" * 64, "x", "b" * 64, schema="old"),
-               F.Floor("floor-off", 0.25, "a" * 64, "x", "b" * 64),
-               F.Floor(F.UNPATCHED, None, None, None, None)]          # not written: explicit refusal
+        bad = [None, R(PROVENANCE, phi_c=None), R(PROVENANCE, phi_c=1.5), R(PROVENANCE, phi_c=True),
+               R(PROVENANCE, t1_record_sha256="not a sha"), R(PROVENANCE, t1_attempt_id=""),
+               R(PROVENANCE, t1_inputs_sha256=None), R(PROVENANCE, schema="old"), R(PROVENANCE, mode="floor-off"),
+               R(PROVENANCE, mode=F.UNPATCHED, phi_c=None)]               # not written: explicit refusal
         for f in bad:
             with self.subTest(f):
                 with self.assertRaises(ValueError):
-                    pipeline.reduce(s, pipeline.Config(floor=f))
+                    pipeline.reduce(s, pipeline.Config(floor=f, run=RUN))
                 with self.assertRaises(ValueError):
-                    record.build(s, f)
+                    record.build(s, f, RUN)
         with self.assertRaises(ValueError):
             pipeline.reduce(s)                                      # Config() carries none
+        with self.assertRaises(ValueError):
+            pipeline.reduce(s, pipeline.Config(floor=PROVENANCE))   # nor a run
         self.assertNotIn("phi_c", pipeline.Config.__dataclass_fields__)   # no stored default
         self.assertIsNone(pipeline.Config().floor)
 
-    def test_from_t1(self):
-        rec = {"completed": True, "patch_accepted": True, "phi_c": 0.003, "attempt_id": "abc",
-               "binding": {"binaries": {"patched": "c" * 64}}}
-        f = F.from_t1(rec, "d" * 64)
-        self.assertEqual((f.phi_c, f.attempt_id, f.build_sha256, f.t1_record_sha256), (0.003, "abc", "c" * 64, "d" * 64))
+    def test_from_t1_reads_the_accepted_record_bytes(self):
+        f = F.from_t1_bytes(T1_BYTES, hashlib.sha256(T1_BYTES).hexdigest())
+        self.assertEqual(f, PROVENANCE)
+        self.assertEqual((f.phi_c, f.t1_attempt_id, f.build_sha256), (0.25, "t1-synthetic-attempt", "b" * 64))
+        self.assertEqual(f.t1_inputs_sha256, F.digest(T1_RECORD["inputs"]))
+        with self.assertRaises(ValueError):                     # other bytes under the accepted digest
+            F.from_t1_bytes(T1_BYTES + b" ", hashlib.sha256(T1_BYTES).hexdigest())
         for change in ({"completed": False}, {"patch_accepted": False}, {"phi_c": None}, {"attempt_id": None},
-                       {"binding": {"binaries": {}}}):
+                       {"attempt_sha256": None}, {"inputs": None}, {"binding": {"binaries": {}}}):
             with self.subTest(change), self.assertRaises(ValueError):
-                F.from_t1(dict(rec, **change), "d" * 64)
+                F.from_t1_bytes(json.dumps(dict(T1_RECORD, **change)).encode())
 
 
-def tracers_of(run, j):
-    return {k: v for k, v in run[j]["records"].items() if k[0] == "tracer"}
+class Run(unittest.TestCase):
+    """Dots' review of 5a58605, item 1: the production run linked to the accepted T1 record, and
+    every dump to the run, checked from bytes, even when both record copies agree."""
+
+    def test_the_run_must_name_the_accepted_record_and_build(self):
+        other_t1 = json.dumps(dict(T1_RECORD, attempt_id="another-t1-attempt")).encode()
+        with self.assertRaises(ValueError):                     # a valid record of another T1 attempt
+            V.expectations([], other_t1, RUN_BYTES)
+        for r in (R(RUN, build_sha256="9" * 64), R(RUN, t1_record_sha256="8" * 64), R(RUN, t1_attempt_id="x"),
+                  R(RUN, run_id=PROVENANCE.t1_attempt_id), R(RUN, n_seeded=0), R(RUN, initial_gas_mass=True),
+                  R(RUN, ic_sha256="?")):
+            with self.subTest(r), self.assertRaises(ValueError):
+                r.check(PROVENANCE)
+        with self.assertRaises(ValueError):                     # wrong bytes under the expected digest
+            V.expectations([], T1_BYTES + b"\n", RUN_BYTES, t1_record_sha256=hashlib.sha256(T1_BYTES).hexdigest())
+
+    def test_a_dump_of_another_run_is_refused_and_fails_the_gate(self):
+        s = A.snapshot(7)
+        for change in ({"run_id": "other"}, {"build_sha256": "9" * 64}, {"ic_sha256": "8" * 64}):
+            t = copy.deepcopy(s)
+            t.run = dict(s.run, **change)
+            with self.subTest(change):
+                with self.assertRaises(ValueError):
+                    pipeline.reduce(t, CFG)
+                with self.assertRaises(ValueError):
+                    record.build(t, PROVENANCE, RUN)
+        # both record copies claim the run, but the native dump was written by another
+        red, _ = fixture()
+        e = copy.deepcopy(native()[4])
+        e["native_run"] = dict(e["native_run"], ic_sha256="7" * 64)
+        self.assertTrue(any("not written by this run" in p for _, p in V.check_dump(red[4]["records"], e)))
 
 
 class Provenance(unittest.TestCase):
-    """Test 2's rejections at the gate: a provenance that is missing or not the run's, an omitted
-    phi or level, an affected decision the saved fields do not give, applied to both sides."""
-
-    def mutate(self, fn):
-        red, ref = (copy.deepcopy(x) for x in fixture())
-        for run in (red, ref):
-            fn(run)
-        return check(red, ref)
+    """Test 2's rejections at the gate: a provenance or run identity that is missing or not the
+    run's, an omitted phi or level, an affected decision the saved fields do not give, applied
+    to both sides alike."""
 
     def test_the_fixture_passes(self):
         self.assertTrue(check(*fixture()).passed["P1"])
@@ -121,16 +166,19 @@ class Provenance(unittest.TestCase):
             del run[3]["records"][("floor", 0)]
 
         def other(run):
-            run[3]["records"][("floor", 0)] = F.Floor(F.PATCHED, 0.3, "a" * 64, "synthetic-fixture",
-                                                      "b" * 64).record()
+            run[3]["records"][("floor", 0)] = R(PROVENANCE, phi_c=0.3).record()
 
         def attempt(run):
-            run[0]["records"][("floor", 0)]["attempt_id"] = "another"
-        for fn in (drop, other, attempt):
+            run[0]["records"][("floor", 0)]["t1_attempt_id"] = "another"
+
+        def run_id(run):
+            run[2]["records"][("run", 0)]["run_id"] = "another-run"
+        for fn in (drop, other, attempt, run_id):
             with self.subTest(fn.__name__):
-                g = self.mutate(fn)
+                g = mutate(fn)
                 self.assertFalse(g.passed["P1"])
-                self.assertTrue(any("floor provenance" in p for p in g.problems["P1"]), g.problems["P1"][:3])
+                self.assertTrue(any("provenance" in p or "run identity" in p for p in g.problems["P1"]),
+                                g.problems["P1"][:3])
 
     def test_omitted_phi_fails_p1_omitted_level_only_paper2(self):
         def no_phi(run):
@@ -140,9 +188,9 @@ class Provenance(unittest.TestCase):
         def no_level(run):
             for v in tracers_of(run, 4).values():
                 del v["level"]
-        g = self.mutate(no_phi)
+        g = mutate(no_phi)
         self.assertFalse(g.passed["P1"])
-        g = self.mutate(no_level)
+        g = mutate(no_level)
         self.assertTrue(g.passed["P1"], g.problems["P1"][:3])          # P1a is not invalidated
         self.assertFalse(g.passed["paper2"])
 
@@ -157,17 +205,19 @@ class Provenance(unittest.TestCase):
             v["affected"] = False
         for fn in (flip, at_threshold):
             with self.subTest(fn.__name__):
-                g = self.mutate(fn)
+                g = mutate(fn)
                 self.assertTrue(any("affected" in p for p in g.problems["P1"]), g.problems["P1"][:3])
 
 
 class Mass(unittest.TestCase):
-    """Test 3: represented tracer mass against the native dataset, and the frozen P1 rules."""
+    """Test 3, with Dots' review of 5a58605 item 2: the represented weight is the run's
+    normalization; the native particle mass is a transport check only."""
 
     def test_recovery_and_classification(self):
         units = (7,) * 10
-        self.assertEqual(rb.mass_recovery([2.0] * 10, 20.0), 1.0)
-        self.assertEqual(rb.mass_recovery(list(reversed([1.5, 2.5] * 5)), 20.0), 1.0)
+        self.assertEqual(rb.mass_recovery(10, 2.0, 20.0), 1.0)         # ten members of weight 2, gas 20
+        for bad in (None, 0.0, -1.0, float("nan"), True):
+            self.assertIsNone(rb.mass_recovery(10, bad, 20.0))
         for rec, status in ((1.0, "assessable"), (2.0, "assessable"), (0.5, "assessable"),
                             (2.0000001, "unassessable"), (0.4999999, "unassessable")):
             with self.subTest(rec):
@@ -175,44 +225,89 @@ class Mass(unittest.TestCase):
         self.assertEqual(p1.core_status(p1.LabelledCore((7,) * 9, 1.0)), ("unassessable", None))
         self.assertEqual(p1.core_status(p1.LabelledCore((7,) * 5 + (8,) * 5, 1.0)), ("ambiguous", None))
         self.assertEqual(p1.core_status(p1.LabelledCore((7,) * 6 + (8,) * 4, 1.0)), ("assessable", 7))
+        self.assertEqual(p1.core_status(p1.LabelledCore((8,) * 4 + (7,) * 6, 1.0)), ("assessable", 7))
         # no members: the 1.0 placeholder gives no evidence; the core is unassessable
-        self.assertEqual(rb.mass_recovery([], 20.0), 1.0)
-        self.assertEqual(p1.core_status(p1.LabelledCore((), rb.mass_recovery([], 20.0))), ("unassessable", None))
+        self.assertEqual(rb.mass_recovery(0, 2.0, 20.0), 1.0)
+        self.assertEqual(p1.core_status(p1.LabelledCore((), rb.mass_recovery(0, 2.0, 20.0))), ("unassessable", None))
         # an unresolved floor crossing takes precedence
         self.assertEqual(p1.core_status(p1.LabelledCore(units, 1.0, unresolved_crossing=True)), ("unresolved", None))
         self.assertEqual(p1.core_status(p1.LabelledCore((), 1.0, unresolved_crossing=True)), ("unresolved", None))
-        self.assertIsNone(rb.mass_recovery([2.0, None], 20.0))
 
-    def mutate(self, fn):
-        red, ref = (copy.deepcopy(x) for x in fixture())
-        for run in (red, ref):
-            fn(run)
-        return check(red, ref)
+    def test_the_weight_is_the_runs_normalization_not_the_native_mass(self):
+        red, _ = fixture()
+        w = RUN.weight()["weight"]
+        self.assertEqual(w, RUN.initial_gas_mass / RUN.n_seeded)
+        native_masses = {v["mass"] for k, v in red[20]["records"].items() if k[0] == "tracer"}
+        self.assertNotIn(w, native_masses)                      # the fixture keeps them apart
+        self.assertEqual(red[20]["records"][("weight", 0)], RUN.weight())
 
-    def test_missing_zero_or_substituted_mass_fails_p1(self):
+        def wrong_weight(run):
+            for d in run:
+                d["records"][("weight", 0)]["weight"] *= 2       # both paths, the same wrong measure
+        g = mutate(wrong_weight)
+        self.assertTrue(any("tracer weight" in p for p in g.problems["P1"]), g.problems["P1"][:3])
+
+        def drop_tracer(run):
+            del run[6]["records"][next(k for k in run[6]["records"] if k[0] == "tracer")]
+        self.assertFalse(mutate(drop_tracer).passed["P1"])
+
+    def test_missing_null_boolean_or_substituted_native_mass_fails_p1(self):
         def removed(run):
             v = next(iter(tracers_of(run, 6).values()))
             del v["mass"]
             v.setdefault("unavailable", {})["mass"] = "the snapshot carries no tracer masses"
 
-        def zero(run):
-            next(iter(tracers_of(run, 6).values()))["mass"] = 0.0
+        def null(run):
+            next(iter(tracers_of(run, 6).values()))["mass"] = None
+
+        def boolean(run):
+            next(iter(tracers_of(run, 6).values()))["mass"] = True
 
         def cell_mass(run):
-            # two tracers in one cell given that cell's gas mass: finite, positive, not native
+            # two tracers given one cell's gas mass: finite and positive, but not the native value
             for v in list(tracers_of(run, 6).values())[:2]:
                 v["mass"] = 123.0
-        for fn in (removed, zero, cell_mass):
+        for fn in (removed, null, boolean, cell_mass):
             with self.subTest(fn.__name__):
-                g = self.mutate(fn)
-                self.assertFalse(g.passed["P1"], fn.__name__)
+                self.assertFalse(mutate(fn).passed["P1"], fn.__name__)
 
-    def test_a_dump_without_native_masses_fails(self):
+    def test_a_dump_without_native_masses_or_ids_fails(self):
         red, _ = fixture()
-        from experiments.stg04_3d.rebuild.test_rebuild import native
         e = copy.deepcopy(native()[4])
         e["tracer_mass"] = None
         self.assertTrue(any("no tracer masses" in p for _, p in V.check_dump(red[4]["records"], e)))
+        e = copy.deepcopy(native()[4])
+        e["tracer_mass"].pop(next(iter(e["tracer_mass"])))
+        self.assertTrue(any("no native mass for this ID" in p for _, p in V.check_dump(red[4]["records"], e)))
+        e = copy.deepcopy(native()[4])
+        e["weight"] = dict(e["weight"], n_seeded=e["weight"]["n_seeded"] + 1)
+        self.assertTrue(any("the run seeded" in p for _, p in V.check_dump(red[4]["records"], e)))
+
+
+class RoundTrip(unittest.TestCase):
+    """Dots' review of 5a58605, item 3: threshold equality survives the record store's own
+    serialization (driver/store.py), with the provenance and the weight."""
+
+    def test_equality_through_the_store(self):
+        import tempfile
+        from experiments.stg04_3d.driver.store import RecordStore
+        s = A.snapshot(9)
+        (i, c), = tracer_cells(s, 1)
+        s.gas["phi"] = np.zeros(len(s.gas["mass"]))
+        s.gas["phi"][c] = PROVENANCE.phi_c
+        rec = both(s)["reducer"]
+        with tempfile.TemporaryDirectory() as d:
+            st = RecordStore(d)
+            st.commit("dump", rec)
+            back = st.read("dump")
+        t = back[("tracer", int(s.tracers["id"][i]))]
+        self.assertEqual(t["phi"], PROVENANCE.phi_c)
+        self.assertIs(t["affected"], True)
+        self.assertEqual(back[("floor", 0)], PROVENANCE.record())
+        self.assertEqual(back[("weight", 0)], RUN.weight())
+        e = copy.deepcopy(native()[0])
+        self.assertFalse([p for p in V._floor_and_mass({k: v for k, v in back.items() if k[0] in ("floor",)}, e)
+                          if "floor provenance" in p[1]])
 
 
 class Boundaries(unittest.TestCase):

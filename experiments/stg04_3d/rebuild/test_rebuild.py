@@ -15,7 +15,7 @@ from experiments.stg04_3d.fixtures import runs
 from experiments.stg04_3d.rebuild import rebuild as rb, tracks as T, validate as V
 from experiments.stg04_3d.reducer import pipeline
 from experiments.stg04_3d.reference import record
-from experiments.stg04_3d.fixtures.analytic import PROVENANCE
+from experiments.stg04_3d.fixtures.analytic import PROVENANCE, RUN, RUN_BYTES, T1_BYTES
 
 DEC = ((18.0, 16.0), (22.0, 16.0))
 FLOOR = 1e3                       # Msun: below both fixture hosts
@@ -27,8 +27,8 @@ def fixture():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         snaps = runs.sequence(30)
-        red = runs.reduce_run(snaps, lambda s, prev: pipeline.reduce(s, pipeline.Config(floor=PROVENANCE), prev=prev))
-        ref = runs.reduce_run(snaps, lambda s, prev: record.build(s, PROVENANCE, prev=prev))
+        red = runs.reduce_run(snaps, lambda s, prev: pipeline.reduce(s, pipeline.Config(floor=PROVENANCE, run=RUN), prev=prev))
+        ref = runs.reduce_run(snaps, lambda s, prev: record.build(s, PROVENANCE, RUN, prev=prev))
     return red, ref
 
 
@@ -40,7 +40,7 @@ def runs_copy():
 @functools.lru_cache(maxsize=1)
 def native():
     """The expectations read from the native dumps, independently of both paths."""
-    return V.expectations(runs.sequence(30), PROVENANCE)
+    return V.expectations(runs.sequence(30), T1_BYTES, RUN_BYTES)
 
 
 def expected(run=None):

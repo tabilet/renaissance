@@ -198,12 +198,14 @@ def gasflow_centre(gpos, gm, start):
     return gasflow.ap_centre(gpos, gm, start, ra=R_A)
 
 
-def build(snap: Snapshot, floor=None, radii=(0.05, 0.1, 0.2), dr=0.02, min_members=32,
+def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02, min_members=32,
           decision_z=(22.0, 18.0), prev=None):
     """floor: the run's floor provenance (readers/floor.Floor), required: T1's frozen threshold,
-    never a default (Paper II collection specification, §2 and test 2)."""
+    never a default (Paper II collection specification, §2 and test 2). run: the production
+    run (readers/floor.Run), required; the dump must be one of its own."""
     from experiments.stg04_3d.readers import floor as floor_mod
     phi_c = floor_mod.require(floor).phi_c
+    floor_mod.require_run(snap.run, run, floor)
     dm, gas = snap.dm, snap.gas
     rec = {}
     for members in groups.fof_bfs(dm["pos"], snap.box, min_members=min_members):
@@ -215,6 +217,11 @@ def build(snap: Snapshot, floor=None, radii=(0.05, 0.1, 0.2), dr=0.02, min_membe
            "n_hosts": len(rec), "z": float(snap.z), "kept": bool(snap.kept)}
     rec[("inventory", 0)] = inv
     rec[("floor", 0)] = floor.record()
+    rec[("run", 0)] = {"run_id": snap.run["run_id"], "build_sha256": snap.run["build_sha256"],
+                       "ic_sha256": snap.run["ic_sha256"]}
+    # section 6.3's count x mean tracer mass: the run's initial gas over the tracers seeded
+    rec[("weight", 0)] = {"initial_gas_mass": float(run.initial_gas_mass), "n_seeded": int(run.n_seeded),
+                          "weight": float(run.initial_gas_mass) / int(run.n_seeded), "units": "Msun"}
     if snap.grid_shape is not None:
         shape = snap.grid_shape
         N = snap.n_grid

@@ -51,7 +51,10 @@ R4 = ("rho_dm_local", "rho_gas_local", "shape_ba", "shape_ca", "tide")
 NEEDS_R200 = ("W", "K", "E", "proxy", "surface", "offset") + R4
 BACKWARD = ("v_s",) + tuple("R200_" + f for f in surface_fields()) + tuple(r + "_work" for r in RADII)
 INVENTORY = ("tracer_ids", "species", "n_dm", "n_grid", "n_fine", "n_hosts", "z", "kept")
-FLOOR_FIELDS = ("mode", "phi_c", "t1_record_sha256", "attempt_id", "build_sha256", "schema", "digest")
+FLOOR_FIELDS = ("mode", "phi_c", "t1_record_sha256", "t1_attempt_id", "t1_attempt_sha256", "t1_inputs_sha256",
+                "t1_binding_sha256", "build_sha256", "schema", "digest")
+RUN_FIELDS = ("run_id", "build_sha256", "ic_sha256")
+WEIGHT_FIELDS = ("initial_gas_mass", "n_seeded", "weight", "units")
 
 
 def _ap_fields(tag):
@@ -94,13 +97,15 @@ SCHEMA = {
                "nH": "replay", "T": "replay", "xH2": "replay", "xe": "replay", "phi": "P1", "affected": "P1",
                "level": "paper2"},
     "floor": {f: "P1" for f in FLOOR_FIELDS},
+    "run": {f: "P1" for f in RUN_FIELDS},
+    "weight": {f: "P1" for f in WEIGHT_FIELDS},
     "unit": {"unit": "P1"},
     "p2": {"inputs": "P2"},
     "inventory": {f: "P1" for f in INVENTORY},
 }
 # a key present on one side only, or missing, is charged to its kind's claim
 KIND_CLAIM = {"host": "P1", "core": "P1", "labelled": "P1", "tracer": "P1", "unit": "P1", "p2": "P2",
-              "inventory": "P1", "floor": "P1"}
+              "inventory": "P1", "floor": "P1", "run": "P1", "weight": "P1"}
 # paper2: an additional Paper II diagnostic (Paper II collection specification, "If a check
 # fails"): its gap limits that measurement only and never fails P1, P1b, replay or P2
 CLAIMS = ("P1", "P1b", "replay", "P2", "paper2")
@@ -134,21 +139,30 @@ def mask_cells(snapshot):
     return {"core": int((base & (T <= T_E1)).sum()), "labelled": int((base & (T <= T_LABEL)).sum())}
 
 
-def expectations(snapshots, floor, decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
+def expectations(snapshots, t1_record_bytes, run_manifest_bytes, t1_record_sha256=None,
+                 decisions=(22.0, 18.0), horizons=(16.0, 15.0)):
     """What the native dumps hold, read with the shared reader alone and independently of both
     paths: per dump its time, cycle, redshift, kept flag, inventory (zero populations
-    explicit), the two masks' cell totals and each tracer's native mass (None where the dump
-    carries no tracer masses); and the run's floor provenance (readers/floor.Floor, required:
-    T1's frozen threshold, which every record set must carry unchanged)."""
+    explicit), the two masks' cell totals, each tracer's native particle mass (None where the
+    dump carries none) and the identity of the run that wrote it; and, read from their own
+    bytes rather than from any object a path was given, the floor provenance (T1's accepted
+    stage B record, its SHA-256 checked against t1_record_sha256 when given), the production
+    run's identity linked to that record, and section 6.3's tracer weight. A run manifest that
+    names another T1 record or attempt, or a binary T1 did not accept, is refused here."""
     from experiments.stg04_3d.readers import floor as floor_mod
-    prov = floor_mod.require(floor).record()
+    fl = floor_mod.from_t1_bytes(t1_record_bytes, t1_record_sha256)
+    run = floor_mod.run_from_manifest(run_manifest_bytes).check(fl)
+    prov, ident = fl.record(), run.identity()
+    weight = {"initial_gas_mass": float(run.initial_gas_mass), "n_seeded": int(run.n_seeded),
+              "weight": float(run.initial_gas_mass) / int(run.n_seeded), "units": "Msun"}
     out = []
     for s in snapshots:
         tr = s.tracers
-        masses = ({int(t): float(m) for t, m in zip(tr["id"], tr["mass"])} if "mass" in tr else None)
+        masses = ({int(t): m for t, m in zip(tr["id"], np.asarray(tr["mass"]).tolist())} if "mass" in tr else None)
         out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept),
                     "inventory": s.inventory(), "mask_cells": mask_cells(s), "floor": prov,
-                    "tracer_mass": masses,
+                    "run": ident, "native_run": dict(s.run) if s.run is not None else None,
+                    "weight": weight, "tracer_mass": masses,
                     "decision": float(s.z) in decisions, "horizon": float(s.z) in horizons})
     zs = {e["z"] for e in out}
     missing = [z for z in tuple(decisions) + tuple(horizons) if z not in zs]
@@ -345,10 +359,12 @@ def check_dump(rec, e, dump=None):
 
 def _floor_and_mass(rec, e):
     """The floor provenance against the run's (exact, digest included: a missing, altered or
-    other provenance fails P1); each tracer's floor-affected decision recomputed from its saved
-    phi and flag at that threshold (inclusive); each tracer's mass against the native dump's,
-    exactly, and finite and positive (a missing native dataset, an estimate, a cell's mass or a
-    zero cannot pass) (Paper II collection specification, tests 2 and 3)."""
+    other provenance fails P1); the dump's own run identity and the records' against the run's;
+    the tracer weight record against the run's normalization, and the dump's tracer count
+    against the seeded count; each tracer's floor-affected decision recomputed from its saved
+    phi and flag at that threshold (inclusive); each tracer's native mass against the native
+    dump's, exactly (Paper II collection specification, tests 2 and 3; Dots' review of 5a58605,
+    items 1 and 2)."""
     out = []
     want = e.get("floor")
     if want is None:
@@ -359,6 +375,23 @@ def _floor_and_mass(rec, e):
     elif {k: got.get(k) for k in FLOOR_FIELDS} != {k: want.get(k) for k in FLOOR_FIELDS}:
         out.append(("P1", "the floor provenance differs from the run's (threshold, T1 record, attempt, build "
                           "or schema)"))
+    run = e.get("run")
+    native_run = e.get("native_run")
+    if run is None:
+        out.append(("P1", "no native run identity to check against"))
+    else:
+        if native_run is None or {k: native_run.get(k) for k in RUN_FIELDS} != run:
+            out.append(("P1", "the dump was not written by this run (run id, build or ICs differ)"))
+        got_run = rec.get(("run", 0))
+        if got_run is None or {k: got_run.get(k) for k in RUN_FIELDS} != run:
+            out.append(("P1", "the run identity record is missing or not this run's"))
+    weight = e.get("weight")
+    got_w = rec.get(("weight", 0))
+    if weight is None or got_w is None or {k: got_w.get(k) for k in WEIGHT_FIELDS} != weight:
+        out.append(("P1", "the tracer weight record is missing or not the run's normalization"))
+    inv = e.get("inventory")
+    if weight is not None and inv is not None and len(inv["tracer_ids"]) != weight["n_seeded"]:
+        out.append(("P1", f"the dump holds {len(inv['tracer_ids'])} tracers, the run seeded {weight['n_seeded']}"))
     phi_c = want.get("phi_c")
     native = e.get("tracer_mass")
     for k, v in rec.items():
@@ -377,12 +410,17 @@ def _floor_and_mass(rec, e):
         if native is None:
             out.append(("P1", f"tracer {k[1]}: the native dump carries no tracer masses"))
             continue
-        m = v.get("mass")
-        if m is None:
+        if "mass" not in v:
             continue                            # missing: charged by the schema check
-        if not (isinstance(m, (int, float)) and np.isfinite(m) and m > 0):
-            out.append(("P1", f"tracer {k[1]}: mass {m!r} is not finite and positive"))
-        elif k[1] in native and m != native[k[1]]:
+        # the native particle mass, a transport check only (the represented weight is the
+        # run's normalization): a null, a boolean, a non-finite value, a value for a tracer the
+        # native dump does not hold, or any value but the native one fails
+        m = v["mass"]
+        if isinstance(m, bool) or not isinstance(m, (int, float)) or not np.isfinite(m):
+            out.append(("P1", f"tracer {k[1]}: native mass {m!r} is not a finite number"))
+        elif k[1] not in native:
+            out.append(("P1", f"tracer {k[1]}: no native mass for this ID"))
+        elif m != native[k[1]]:
             out.append(("P1", f"tracer {k[1]}: mass {m} is not the native dump's {native[k[1]]}"))
     return out
 

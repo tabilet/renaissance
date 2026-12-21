@@ -357,13 +357,12 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
     cores = []
     for j in window:
         r = run[j]["records"]
-        mass_of = {k[1]: _get(v, "mass") for k, v in r.items() if k[0] == "tracer"}
+        w = (r.get(("weight", 0)) or {}).get("weight")
         for k, v in r.items():
             if k[0] != "labelled":
                 continue
             tu = tuple(unit_of.get(t) if unit_of.get(t, -1) >= 0 else None for t in v["members"])
-            tm = [mass_of.get(t) for t in v["members"]]
-            recovery = mass_recovery(tm, v["mass"])
+            recovery = mass_recovery(len(v["members"]), w, v["mass"])
             desc = tuple(u for u in units if j in fwd[u][0] and
                          T.inside(T.hosts(run[j])[fwd[u][0][j]], v["centre"], box))
             cores.append(p1.LabelledCore(tu, float("nan") if recovery is None else recovery,
@@ -376,17 +375,19 @@ def outcomes(run, tracks, decision_z, horizon_z, mass_floor=None):
     return {u: int(o) for u, o in res.items()}, sorted(lost), len(cores)
 
 
-def mass_recovery(member_masses, gas_mass):
-    """Section 6.3's mass recovery of one labelled core: its member tracers' represented masses
-    summed, against the core's AMR gas mass. None where any member's mass is missing (never an
-    estimate). An empty member list gives 1.0 as a placeholder only: such a core has fewer than
-    ten linked tracers, so p1.core_status classes it unassessable whatever the recovery, and the
-    1.0 is no evidence of recovery (Paper II collection specification, test 3)."""
-    if not member_masses:
+def mass_recovery(n_members, weight, gas_mass):
+    """Section 6.3's mass recovery of one labelled core: its member count times the run's
+    represented gas mass per tracer (readers/floor.Run.weight: initial gas over tracers seeded),
+    against the core's AMR gas mass. A tracer's native particle mass never enters. None where
+    the weight is missing or not a finite positive number. No members gives 1.0 as a
+    placeholder only: such a core has fewer than ten linked tracers, so p1.core_status classes
+    it unassessable whatever the recovery, and the 1.0 is no evidence of recovery (Paper II
+    collection specification, test 3; Dots' review of 5a58605, item 2)."""
+    if n_members == 0:
         return 1.0
-    if any(m is None for m in member_masses):
+    if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not np.isfinite(weight) or weight <= 0:
         return None
-    return sum(member_masses) / gas_mass
+    return n_members * weight / gas_mass
 
 
 # ------------------------------------------------------------------------ cohort ledger

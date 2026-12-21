@@ -48,6 +48,7 @@ class Config:
     fixed_radii: tuple = (0.05, 0.1, 0.2)      # proper kpc, frozen from T2
     shell_dr: float = 0.02
     floor: floor_mod.Floor = None     # T1's frozen threshold and its provenance; no default
+    run: floor_mod.Run = None         # the production run: identity, T1 link, tracer weight
     min_members: int = 32
     decision_z: tuple = (22.0, 18.0)
 
@@ -294,6 +295,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
     """prev: the previous sampled dump's reducer records (with "_t", its time), or None."""
     cfg = cfg or Config()
     floor_mod.require(cfg.floor)       # a missing or incomplete provenance stops the reduction
+    floor_mod.require_run(snap.run, cfg.run, cfg.floor)   # and so does a dump of another run
     labels = halos.fof(snap.dm["pos"], snap.box, min_members=cfg.min_members)
     out = {}
     for gi in range(labels.max() + 1):
@@ -303,6 +305,8 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
     g, tr = snap.gas, snap.tracers
     out[("inventory", 0)] = _inventory(snap, out)
     out[("floor", 0)] = cfg.floor.record()
+    out[("run", 0)] = {k: snap.run[k] for k in floor_mod.RUN_FIELDS}
+    out[("weight", 0)] = cfg.run.weight()
     if snap.grid_shape is not None:
         shape = snap.grid_shape
         ng = snap.n_grid

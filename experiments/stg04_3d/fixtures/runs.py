@@ -102,7 +102,8 @@ def snapshot(i, z, t, seed=0, box=2.0, grid=20, e1_from=9, label_from=22, cool=T
     tm[:n_blk] = 1e-3 * m_p * 300.0 * cold.sum() / max(in_cold.sum(), 1)
     tm[n_blk:n_blk + n_b] = 1e-3 * m_p * 300.0 * bblk.sum() / n_b
     trc = {"id": np.arange(n_tr) + 10**6, "pos": tp, "flag": np.zeros(n_tr, int), "cell": cells, "mass": tm}
-    return Snapshot(z, t, box, dm, gas, trc, (grid,) * 3, cycle=1000 + i, kept=z in KEPT_Z)
+    return Snapshot(z, t, box, dm, gas, trc, (grid,) * 3, cycle=1000 + i, kept=z in KEPT_Z,
+                    run=A.RUN.identity())
 
 
 def sequence(n=30, seed=0, **kw):
