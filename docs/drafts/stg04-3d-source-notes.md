@@ -1301,3 +1301,14 @@ operation (`measured_peak_bytes`); the ledger's peak is labelled an estimate; th
 says whether free space still covers the rest of T1, and `space_time` fails if it does not or if
 the measured peak is missing. A mutated copy is rejected before its reload, so only the clean
 and unmutated verifications require a reload time.
+
+**Part 1, third revision (Dots' review of 4419f36).** `restart_check` takes a `sample` hook,
+called right after Enzo returns from the reload, while its reloaded output and the fault copy
+still exist and before any cleanup; `make_verifier` passes it through. HS-23 samples allocated
+bytes (`st_blocks`, not file lengths) of its scratch there and after every operation, each
+sample with free space and checked against HS-23's allocation and the rest of T1's floor. The
+observed maximum is labelled a lower bound (transient writes between samples are not seen) and
+no true peak is claimed. Every expected reload (clean and unmutated) must carry its sample, in
+bounds; a missing one fails. The budget refuses any operation at zero time left, even an
+instant one; a cleanup error is recorded with its path and the copy stays. Source modes are
+restored in the finally block, also when the deadline trips.

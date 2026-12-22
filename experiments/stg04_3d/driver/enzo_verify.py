@@ -464,7 +464,7 @@ def compare_dumps(h5py, a, b):
 
 
 def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_bytes=None,
-                  timeout_s=3600.0, deadline=None, clock=None):
+                  timeout_s=3600.0, deadline=None, clock=None, sample=None):
     """Enzo loads the dump and takes no step, within `timeout_s` and the attempt's deadline;
     what is left of the deadline is taken again just before Enzo starts, after the hashing and
     linking (Dots ebd2125 third review, item 4). Returns (ok, record)."""
@@ -515,6 +515,8 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
         t_reload = clock()
         rc = execute(["mpirun", "-np", str(ranks), binary, "-r", p], d, timeout=limit)
         rec["reload_s"] = clock() - t_reload
+        if sample is not None:            # while Enzo's reloaded output still exists (HS-23)
+            rec["sample"] = sample(d)
         rec["exit"] = rc
         if rc != 0:
             problems.append(f"Enzo exited with {rc} loading the dump")
@@ -567,7 +569,7 @@ def _keep_text(d):
 
 def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mode,
                   readback_approval=None, schema_kw=None, free_bytes=None, record=None,
-                  restart_timeout_s=3600.0, deadline=None, clock=None):
+                  restart_timeout_s=3600.0, deadline=None, clock=None, sample=None):
     """verify(param path) -> Verdict for Segment1Runner and the driver. `mode` has no default;
     "readback" needs `readback_approval`, the text of Peter's separate approval. `deadline`,
     when given, returns the attempt's one absolute deadline (clock seconds), which bounds every
@@ -618,7 +620,7 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
             return _done(v, record)
         ok, v.restart = restart_check(binary, ranks, param_path, scratch_root, execute, h5py,
                                       free_bytes, restart_timeout_s, deadline=deadline,
-                                      clock=clock)
+                                      clock=clock, sample=sample)
         if not ok:
             v.problems += v.restart.get("problems") or ["restart check failed"]
         v.ok = not v.problems

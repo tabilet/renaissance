@@ -62,9 +62,10 @@ class Fixture(unittest.TestCase):
         self.tmp.cleanup()
 
     def make_verify(self, restart=None, mode="fletcher32"):
-        def make(run_dir_of):
+        def make(run_dir_of, sample=None):
             return ev.make_verifier(tv.FAKE_H5PY, run_dir_of, "/enzo", 8, os.path.join(self.scratch, "ev"),
-                                    restart or tv.FakeRestart(), mode=mode, free_bytes=lambda p: 10 ** 12)
+                                    restart or tv.FakeRestart(), mode=mode, free_bytes=lambda p: 10 ** 12,
+                                    sample=sample)
         return make
 
     def budget(self, free=10 ** 12, deadline=1e9):
@@ -107,10 +108,10 @@ class Verifier(Fixture):
     def test_a_check_that_misses_a_corruption_fails(self):
         # a verifier that never reads payloads (read-back mode with nothing to compare against)
         # misses both flips, and HS-23 fails
-        def make(run_dir_of):
+        def make(run_dir_of, sample=None):
             return ev.make_verifier(tv.FAKE_H5PY, run_dir_of, "/enzo", 8, os.path.join(self.scratch, "ev"),
                                     tv.FakeRestart(), mode="readback", readback_approval="test",
-                                    free_bytes=lambda p: 10 ** 12)
+                                    free_bytes=lambda p: 10 ** 12, sample=sample)
         real = FakeBackend.flip
 
         def silent(self_, path, dataset, itemsize=None):
@@ -316,8 +317,8 @@ class ReviewE38c714(Fixture):
         verify_calls = [0]
         orig = self.make_verify()
 
-        def make(run_dir_of):
-            v = orig(run_dir_of)
+        def make(run_dir_of, sample=None):
+            v = orig(run_dir_of, sample)
 
             def wrapped(p):
                 verify_calls[0] += 1
@@ -439,7 +440,7 @@ class Review002d5cf(Fixture):
         reload_ = int(RD.dump_bytes(ec, self.src) * ev.SPACE_FACTOR)
         end = [r for r in b.records if r["what"] == "end"][0]
         self.assertGreaterEqual(end["peak_held_estimate"], copy + reload_)
-        self.assertGreater(rec["measured_peak_bytes"], 0)
+        self.assertGreater(rec["observed_allocated_bytes"], 0)
         self.assertEqual(end["held_at_end"], 0)                          # every deletion confirmed
 
     def test_a_failed_cleanup_is_not_credited(self):
@@ -456,8 +457,8 @@ class Review002d5cf(Fixture):
         calls = [0]
         orig = self.make_verify()
 
-        def make(run_dir_of):
-            v = orig(run_dir_of)
+        def make(run_dir_of, sample=None):
+            v = orig(run_dir_of, sample)
 
             def wrapped(p):
                 calls[0] += 1
@@ -472,3 +473,65 @@ class Review002d5cf(Fixture):
         self.assertIn("mutated", f["seconds"])
         self.assertTrue(rec["problems"][0].startswith("late:"))
         self.assertTrue(os.path.exists(f["copy"]))
+
+
+class Review4419f36(Fixture):
+    """Dots' review of 4419f36: the occupancy inside the reload."""
+
+    class BigReload(tv.FakeRestart):
+        """A reload whose temporary output is far larger than everything the step keeps, and
+        which restart_check deletes before it returns."""
+        size = 4 << 20
+
+        def __call__(self, argv, cwd, timeout=None, on_start=None):
+            rc = super().__call__(argv, cwd, timeout, on_start)
+            with open(os.path.join(cwd, "big-temporary-output"), "wb") as f:
+                f.write(os.urandom(self.size))
+            return rc
+
+    def test_a_large_temporary_reload_is_seen_inside_it(self):
+        b = RD.Budget({self.tmp.name: 10 ** 8}, {self.tmp.name: 10 ** 3}, 1e9, clock=lambda: self.t[0],
+                      free=lambda p: 10 ** 12)
+        rec = self.run_checks(make=self.make_verify(restart=self.BigReload()), budget=b)
+        self.assertTrue(rec["verdict"], rec["problems"])
+        self.assertGreaterEqual(rec["observed_allocated_bytes"], self.BigReload.size)
+        inside = rec["clean"][0]["clean"]["reload_sample"]
+        self.assertGreaterEqual(inside["allocated"], self.BigReload.size)
+        after = [s for s in rec["samples"] if s["where"] == "after an operation"]
+        self.assertTrue(all(s["allocated"] < self.BigReload.size for s in after))   # gone on return
+        self.assertIn("lower bound", rec["observed_is"])
+
+    def test_a_reload_over_the_allocation_fails(self):
+        b = RD.Budget({self.tmp.name: 10 ** 6}, {self.tmp.name: 10 ** 3}, 1e9, clock=lambda: self.t[0],
+                      free=lambda p: 10 ** 12)
+        rec = self.run_checks(make=self.make_verify(restart=self.BigReload()), budget=b)
+        self.assertFalse(rec["verdict"])
+        self.assertFalse(rec["clean"][0]["clean"]["reload_sample"]["within_allocation"])
+
+    def test_a_missing_sample_inside_a_reload_fails(self):
+        orig = self.make_verify()
+        rec = self.run_checks(make=lambda run_dir_of, sample=None: orig(run_dir_of, None))
+        self.assertFalse(rec["verdict"])
+        self.assertTrue([p for p in rec["problems"] if "no allocated-byte sample inside it" in p])
+
+    def test_zero_time_left_refuses_even_an_instant_operation(self):
+        t = [0.0]
+        b = RD.Budget({self.tmp.name: 10}, {self.tmp.name: 0}, 5.0, clock=lambda: t[0], free=lambda p: 10 ** 9)
+        t[0] = 5.0
+        with self.assertRaises(RD.Refused):
+            b.need("instant", self.scratch, 0, 0.0)
+
+    def test_a_cleanup_error_keeps_the_path_in_the_record(self):
+        real = RD._delete
+
+        def boom(d):
+            raise OSError("device busy")
+        RD._delete = boom
+        try:
+            rec = self.run_checks()
+        finally:
+            RD._delete = real
+        self.assertFalse(rec["verdict"])
+        bad = [p for p in rec["problems"] if p.startswith("deleting ") and "device busy" in p]
+        self.assertEqual(len(bad), len(RD.CORRUPTIONS))
+        self.assertTrue(all(os.path.exists(f["copy"]) for f in rec["faults"]))

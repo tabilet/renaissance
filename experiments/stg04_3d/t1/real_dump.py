@@ -182,6 +182,8 @@ class Budget:
         left = self.deadline - self.clock()
         self.records.append({"what": what, "path": key, "free": f, "need": nbytes, "held": self.held[key],
                              "time_left_s": left, "need_s": seconds})
+        if left <= 0:
+            raise Refused(f"{what}: no time left before T1's deadline")
         if self.held[key] + nbytes > self.reserve[key]:
             raise Refused(f"{what}: {self.held[key]} + {nbytes} bytes over HS-23's allocation of {self.reserve[key]}")
         if f - nbytes < self.rest.get(key, 0):
@@ -225,6 +227,18 @@ def dump_bytes(ec, param_path):
 
 def dir_bytes(d):
     return sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(d) for f in fs)
+
+
+def allocated_bytes(d):
+    """Bytes the filesystem has allocated to the files under d (st_blocks), not their lengths."""
+    total = 0
+    for r, _, fs in os.walk(d):
+        for f in fs:
+            try:
+                total += os.lstat(os.path.join(r, f)).st_blocks * 512
+            except FileNotFoundError:
+                pass
+    return total
 
 
 def fault_copy(src_param, scratch, tag, ev):
@@ -311,23 +325,46 @@ def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, cloc
     bytes on disk are measured after every operation and the peak kept. The sources' hashes and
     modes are taken before and again in a finally block, and their modes restored. The verdict
     is True only if all of it passed."""
-    rec = {"clean": [], "faults": [], "problems": [], "coverage": {}, "measured_peak_bytes": 0}
+    rec = {"clean": [], "faults": [], "problems": [], "coverage": {}, "observed_allocated_bytes": 0,
+           "observed_is": "a lower bound: allocated bytes sampled after each operation and once inside each "
+                          "reload, while its output and the copy coexist; transient writes between samples "
+                          "are not seen, so no true peak is claimed", "samples": []}
     before = _inventory(ec, sources)
     run_of = {}
-    verify = make_verify(lambda p: run_of.get(p, os.path.dirname(os.path.dirname(p))))
+    current = {}
+    key0 = budget._root(scratch)
+
+    def sample(where):
+        """One allocated-byte sample of the step's scratch, with free space, checked against
+        HS-23's allocation and the rest of T1's floor."""
+        a, f = allocated_bytes(scratch), budget.free(key0)
+        s = {"where": where, "allocated": a, "free": f, "within_allocation": a <= budget.reserve[key0],
+             "rest_of_t1_kept": f >= budget.rest.get(key0, 0)}
+        rec["samples"].append(s)
+        rec["observed_allocated_bytes"] = max(rec["observed_allocated_bytes"], a)
+        return s
+
+    def in_reload(d):
+        s = sample(f"inside the reload of {current.get('what')}")
+        current["sample"] = s
+        return s
+    verify = make_verify(lambda p: run_of.get(p, os.path.dirname(os.path.dirname(p))), in_reload)
 
     def measure():
-        rec["measured_peak_bytes"] = max(rec["measured_peak_bytes"], dir_bytes(scratch))
+        sample("after an operation")
 
     def timed(p, what, entry, field, key, reload_bytes):
         """One verification with its reload scratch held, its outcome and time recorded first."""
         budget.need(what, scratch, reload_bytes, reload_s)
         budget.hold(key, reload_bytes)
         t = clock()
+        current.clear()
+        current["what"] = what
         try:
             v = verify(p)
             entry[field] = {"ok": bool(v.ok), "problems": list(v.problems)[:10],
-                            "reload_s": (v.restart or {}).get("reload_s")}
+                            "reload_s": (v.restart or {}).get("reload_s"),
+                            "reload_sample": current.get("sample")}
             return v
         finally:
             entry.setdefault("seconds", {})[field] = clock() - t
@@ -343,6 +380,11 @@ def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, cloc
         finally:
             measure()
             budget.after(what)
+
+    def reload_sampled(e, field):
+        x = e.get(field) or {}
+        s = x.get("reload_sample")
+        return bool(s and s["within_allocation"] and s["rest_of_t1_kept"])
     copies = []
     try:
         for p in sources:
@@ -397,16 +439,29 @@ def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, cloc
                   for f in rec["faults"])
           and rec["sources_unchanged"] and rec["source_modes_restored"]
           and all(isinstance((c.get("clean") or {}).get("reload_s"), (int, float)) for c in rec["clean"])
-          and all(isinstance((f.get("unmutated") or {}).get("reload_s"), (int, float)) for f in rec["faults"]))
+          and all(isinstance((f.get("unmutated") or {}).get("reload_s"), (int, float)) for f in rec["faults"])
+          # an allocated-byte sample inside every expected reload, within the allocation and
+          # above the rest of T1's floor (Dots' review of 4419f36); a missing one fails
+          and all(reload_sampled(c, "clean") for c in rec["clean"])
+          and all(reload_sampled(f, "unmutated") for f in rec["faults"])
+          and all(s["within_allocation"] and s["rest_of_t1_kept"] for s in rec["samples"]))
+    if not all(reload_sampled(c, "clean") for c in rec["clean"]) or \
+            not all(reload_sampled(f, "unmutated") for f in rec["faults"] if f.get("unmutated")):
+        rec["problems"].append("an expected reload has no allocated-byte sample inside it, or its sample "
+                               "is over the allocation or under the rest of T1's floor")
     if ok:                                        # every check passed: only now may evidence go
         key = budget._root(scratch)
         for run, nbytes in copies:
             try:
                 op(f"delete {os.path.basename(run)}", key, 0, lambda: _delete(run))
             except (Refused, Late) as e:
-                rec["problems"].append(f"{type(e).__name__.lower()}: {e}")
+                rec["problems"].append(f"{type(e).__name__.lower()}: {e} ({run} kept)")
                 ok = False
                 break
+            except OSError as e:
+                rec["problems"].append(f"deleting {run} failed: {e}; it stays, its bytes held")
+                ok = False
+                continue
             if os.path.exists(run):
                 rec["problems"].append(f"{run}: deletion not confirmed; its bytes stay held")
                 ok = False
@@ -448,8 +503,11 @@ def space_time(budget, *records):
     times = []
     for rec in records:
         rec = rec or {}
-        if not (isinstance(rec.get("measured_peak_bytes"), int) and rec["measured_peak_bytes"] > 0):
-            problems.append("no measured peak of the step's bytes on disk")
+        if not (isinstance(rec.get("observed_allocated_bytes"), int) and rec["observed_allocated_bytes"] > 0):
+            problems.append("no observed allocated bytes of the step on disk")
+        for smp in rec.get("samples", []):
+            if not (smp["within_allocation"] and smp["rest_of_t1_kept"]):
+                problems.append(f"sample {smp['where']}: over the allocation or under the rest of T1's floor")
         for c in rec.get("clean", []):
             times += [("clean verify_s", (c.get("seconds") or {}).get("clean")),
                       ("clean reload_s", (c.get("clean") or {}).get("reload_s"))]
@@ -499,9 +557,9 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
         return combine({"verifier": {"verdict": False, "why": f"refused: {e}"}})
     os.makedirs(scratch)
 
-    def make(run_dir_of):
+    def make(run_dir_of, sample):
         return ev.make_verifier(h5py, run_dir_of, binary, 8, os.path.join(scratch, "ev"), execute, mode=mode,
-                                schema_kw=kw, deadline=lambda: deadline)
+                                schema_kw=kw, deadline=lambda: deadline, sample=sample)
     ver = verifier_checks(sources, make, H5Backend(h5py, ev), scratch, budget, ev, ec, frozen=frozen_schema,
                           h5py=h5py)
     budget.end()
