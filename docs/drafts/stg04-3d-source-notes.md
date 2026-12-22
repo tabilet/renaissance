@@ -1270,3 +1270,20 @@ lists a grid twice is refused; every file the hierarchy names must be this dump'
 (`<stem>.cpu*`); the reload comparison now matches every particle dataset's value by particle
 ID and refuses a repeated ID; the reload's own seconds are recorded. `t1/run.Cap.deadline_s`.
 Tests: `t1/test_real_dump.py`.
+
+**Part 1 revised (Dots' review of e38c714).** (1) After a copy's unmutated verification, whose
+reload links the copy's files read-only, only that copy's own files get owner write back
+(`_rewritable`); each copied file must be its own inode; a copy that fails unmutated is never
+mutated and stays as evidence; every mutation first checks owner write by mode, as a non-root
+user needs; the sources' hashes and modes are inventoried before and again in a finally block,
+and their modes restored. (2) `Budget` resolves a path to a reserved root by path components and
+the device of its nearest existing ancestor (a sibling with a shared prefix and a nested mount
+are refused), holds the step's own bytes against its allocation as well as the rest of T1's
+need, rechecks space and time before every copy and every verification, checks the clock after
+every verification (`Late`), and records peak holdings and free space at start and end. A fault
+copy is removed only when its corruption was rejected by its intended check in time; on a
+refusal, a late end or an exception it stays. `step` preflights on the existing parent before
+creating its directory. Copies are budgeted as their whole directory with the OutputLog. (3)
+Each intended rejection must name the mutated file, dataset or grid. The frozen schema must
+cover each source's role (`schema_covers`: item sizes equal, extras held) before the source
+gets credit. Outcomes are recorded as they happen, also on exceptions.

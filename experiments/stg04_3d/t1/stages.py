@@ -597,7 +597,7 @@ def judge_stage_a(runs):
     fz = (R.get("write_check") or {}).get("frozen_schema", {}).get("T3")
     R["real_dump_checks"] = judged(
         lambda: real_dump.step([ic[0]["path"]] + hydro_paths, fz, runmod.sha256(runmod.enzo_binary("patched")),
-                               runmod.enzo_binary("patched"), _fresh(f"{runmod.OUT}/real-dump-checks"),
+                               runmod.enzo_binary("patched"), f"{runmod.OUT}/real-dump-checks",
                                runmod.cap().deadline_s(), real_dump.RESERVE_BYTES, real_dump.REST_OF_T1_BYTES,
                                _execute_reload) if ic and fz else {"verdict": False, "why": "no ic_64 dump or no "
                                                                    "schema frozen by HS-01"},

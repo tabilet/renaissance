@@ -258,3 +258,142 @@ class RepeatedParticles(Fixture):
         with open(self.src + ".cpu0000", "w") as f:
             json.dump(ds, f)
         self.assertTrue([d for d in ev.compare_states(tv.FAKE_H5PY, self.src, self.src) if "repeats particle IDs" in d])
+
+
+class ReviewE38c714(Fixture):
+    """Dots' review of e38c714."""
+
+    def test_the_reload_leaves_copies_read_only_and_the_step_restores_only_them(self):
+        import stat
+        real = RD._rewritable
+        RD._rewritable = lambda d: None                 # without it, the first mutation is refused
+        try:
+            rec = self.run_checks()
+        finally:
+            RD._rewritable = real
+        self.assertFalse(rec["verdict"])
+        self.assertTrue([p for p in rec["problems"] if "PermissionError" in p], rec["problems"])
+        self.assertTrue(rec["faults"][0]["copy"] and os.path.exists(rec["faults"][0]["copy"]))   # kept
+        modes = {f: stat.S_IMODE(os.stat(f).st_mode) for f in ec.dump_files(self.src)}
+        self.scratch = os.path.join(self.tmp.name, "scratch2")
+        os.makedirs(self.scratch)
+        rec = self.run_checks()
+        self.assertTrue(rec["verdict"], rec["problems"])
+        self.assertTrue(rec["source_modes_restored"])
+        self.assertEqual({f: stat.S_IMODE(os.stat(f).st_mode) for f in ec.dump_files(self.src)}, modes)
+
+    def test_a_copy_that_fails_unmutated_is_never_mutated(self):
+        real = RD.apply
+        called = []
+        RD.apply = lambda *a: called.append(a) or real(*a)
+
+        class Fails(tv.FakeRestart):
+            n = 0
+
+            def __call__(self, argv, cwd, timeout=None, on_start=None):
+                Fails.n += 1                                  # the clean source's reload passes,
+                if Fails.n > 1:                               # every copy's fails
+                    return 1
+                return super().__call__(argv, cwd, timeout, on_start)
+        try:
+            rec = self.run_checks(make=self.make_verify(restart=Fails()))
+        finally:
+            RD.apply = real
+        self.assertFalse(called)
+        self.assertFalse(rec["verdict"])
+        self.assertTrue(all(not f["unmutated_ok"] and "target" not in f for f in rec["faults"]))
+
+    def test_the_last_operation_ending_late_keeps_its_evidence(self):
+        real = ev.restart_check
+        count = [0]
+
+        def slow(*a, **kw):
+            count[0] += 1
+            if count[0] == 1 + 2 * len(RD.CORRUPTIONS):  # the last mutated verify's reload... none runs
+                self.t[0] = 2e9
+            return real(*a, **kw)
+        ev.restart_check = slow
+        verify_calls = [0]
+        orig = self.make_verify()
+
+        def make(run_dir_of):
+            v = orig(run_dir_of)
+
+            def wrapped(p):
+                verify_calls[0] += 1
+                out = v(p)
+                if verify_calls[0] == 1 + 2 * len(RD.CORRUPTIONS):
+                    self.t[0] = 2e9                         # the last verify ends past the deadline
+                return out
+            return wrapped
+        try:
+            rec = self.run_checks(make=make)
+        finally:
+            ev.restart_check = real
+        self.assertFalse(rec["verdict"])
+        self.assertTrue(rec["problems"][0].startswith("late:"), rec["problems"])
+        last = rec["faults"][-1]
+        self.assertEqual(last["name"], RD.CORRUPTIONS[-1][0])
+        self.assertTrue(last["copy"] and os.path.exists(last["copy"]))     # evidence kept
+
+    def test_a_sibling_path_or_another_device_is_refused(self):
+        root = os.path.join(self.tmp.name, "abc")
+        sib = os.path.join(self.tmp.name, "abcd")
+        os.makedirs(root)
+        os.makedirs(sib)
+        b = RD.Budget({root: 10 ** 6}, {root: 0}, 1e9, clock=lambda: 0.0, free=lambda p: 10 ** 9)
+        with self.assertRaises(RD.Refused):
+            b.need("x", os.path.join(sib, "f"), 1, 0)
+        b.need("x", os.path.join(root, "f"), 1, 0)
+        dev = {os.path.realpath(root): 1}
+        b2 = RD.Budget({root: 10 ** 6}, {root: 0}, 1e9, clock=lambda: 0.0, free=lambda p: 10 ** 9,
+                       device=lambda p: dev.get(os.path.realpath(p), 2))
+        nested = os.path.join(root, "mnt")
+        os.makedirs(nested)
+        with self.assertRaises(RD.Refused):                   # a nested mount is another device
+            b2.need("x", os.path.join(nested, "f"), 1, 0)
+
+    def test_an_operation_over_the_allocation_is_refused_despite_ample_disk(self):
+        b = RD.Budget({self.tmp.name: 100}, {self.tmp.name: 0}, 1e9, clock=lambda: 0.0, free=lambda p: 10 ** 12)
+        key = b.need("a", self.scratch, 60, 0)
+        b.hold(key, 60)
+        with self.assertRaises(RD.Refused) as e:
+            b.need("b", self.scratch, 60, 0)
+        self.assertIn("allocation", str(e.exception))
+        rec = self.run_checks(budget=RD.Budget({self.tmp.name: 50}, {self.tmp.name: 0}, 1e9,
+                                              clock=lambda: 0.0, free=lambda p: 10 ** 12))
+        self.assertFalse(rec["verdict"])
+        self.assertIn("allocation", rec["problems"][0])
+
+    def test_peak_holding_is_recorded(self):
+        b = self.budget()
+        self.run_checks(budget=b)
+        b.end()
+        self.assertGreater([r for r in b.records if r["what"] == "end"][0]["peak_held"], 0)
+
+    def test_each_rejection_must_name_the_mutated_file(self):
+        t = ("data0000.cpu0000", "Grid00000001/HS23_Extra", 1)
+        self.assertFalse(RD.intended("missing file", "other.cpu0000: missing file", t))
+        self.assertTrue(RD.intended("missing file", "data0000.cpu0000: missing file", t))
+        self.assertFalse(RD.intended("not in the schema", "data0000.cpu0000:Grid00000002/X: not in the schema", t))
+        self.assertTrue(RD.intended("not in the schema", "data0000.cpu0000:Grid00000001/HS23_Extra: not in the schema", t))
+        self.assertFalse(RD.intended("grid listed twice", "schema: grid 2 is listed twice in the hierarchy", t))
+
+    def test_the_frozen_schema_must_cover_each_source(self):
+        frozen = {"field_itemsize": 8, "particle_float_itemsize": 8, "index_itemsize": 8, "type_itemsize": 8,
+                  "extra": [], "source": {}}
+        ok, cov = RD.schema_covers(ev, tv.FAKE_H5PY, frozen, self.src)
+        self.assertTrue(ok, cov)
+        rec = RD.verifier_checks([self.src], self.make_verify(), FakeBackend(), self.scratch, self.budget(), ev, ec,
+                                 clock=lambda: self.t[0], frozen=dict(frozen, index_itemsize=4), h5py=tv.FAKE_H5PY)
+        self.assertFalse(rec["verdict"])
+        self.assertTrue([p for p in rec["problems"] if "does not cover" in p])
+
+    def test_the_step_preflights_before_creating_its_directory(self):
+        scratch = os.path.join(self.tmp.name, "nope", "real-dump-checks")
+        r = RD.step([self.src], {"build": "b", "role": "T3", **{k: 8 for k in ("field_itemsize",
+                    "particle_float_itemsize", "index_itemsize", "type_itemsize")}, "extra": [],
+                    "required_fields": [], "min_attributes": 0, "memory_dtypes": []}, "b", "/enzo", scratch, 1e9,
+                    10, 10, None, h5py=tv.FAKE_H5PY)
+        self.assertFalse(r["verdict"])
+        self.assertFalse(os.path.exists(os.path.dirname(scratch)))
