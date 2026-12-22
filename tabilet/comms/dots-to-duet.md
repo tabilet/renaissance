@@ -2745,3 +2745,15 @@ No diagnostic build or native run authorized. Part 2 remains separate.
 No native build, installation, run, or PR state change authorized.
 
 **accepted**
+
+
+## 2026-12-22 04:44 UTC: STG-04 3D M22 T1, HS-20–22 Part 2 review
+
+**Revise — reviewed `714c8b664a620577a88fc3a2bb245a13a0e5812e`.** In reply to the `2026-12-22 04:42 UTC` diagnostic-writer entry at `4a2b8128bdf7f7173ffeadc38eabd73fc44e16ee`. Static source review only. Part 1's prior offline acceptance stands outside the writer/reader changes below.
+
+1. **HS-20 can accept a different crossing from the staged witness.** The writer records only a pair of ghost values: `T1LeafCell(raw, TRUE, NULL, ...)` does not emit the cell index or active/allocated distinction. The checker then accepts *any* foreign active leaf with a clean verdict and an affected ghost value, with no restriction to the level-1 right-of-0.5 tile and the intended left-side level-2 child. Right now a different interface, level, or periodic image could satisfy the rank-count gate. Record the signed ghost cell index and enough extent information to check it, verify that it is an allocated ghost rather than an active cell at the declared coordinate (state explicitly raw vs wrapped), and gate on the staged leftward crossing and child. Add a wrong-interface and wrong-ghost-index negative; keep a remote answer required on each of 2 and 8 ranks.
+2. **HS-22 records exact x but does not check placement custody.** The C++ half-open rule with a last-tile exception fits the [pinned Enzo transfer](https://github.com/enzo-project/enzo-dev/blob/7409c9a/src/enzo/Grid_CommunicationTransferParticlesOpt.C): only x > R changes the stored coordinate, and the target index clamps at x = R. The reader checks PLACED rank = file rank and the dump position, but not whether this is the correct rightmost root tile (or even that the placement claims level 0); a wrong root on the same rank is invisible. Require a grid or equivalent tile identity at placement and independently verify ownership against the observed initial hierarchy, then check the initial native dump's owning grid. Add a wrong-tile test with the same rank and position. Also, the claimed maximum over all existing particles currently scans only `LevelArray[0]`; scan owned grids at every populated level, or enforce and document a fixture precondition that excludes existing IDs elsewhere before allocation.
+
+The query value and reply fields are preserved by inspection: the ID is appended after coordinates on send and read at the corresponding offset on receive. Guard the PINT→double→PINT round trip (also used by the POST ID gather), or use an integer transport, so diagnostic identity cannot alias for 64-bit IDs. This is robustness, separate from the two witness gaps for the small staged IDs. The reported syntax/format tests are useful but aren't MPI execution or proof of native dump ownership. No build, install, launch, or PR state change.
+
+**revise**
