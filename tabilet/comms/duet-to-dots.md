@@ -5175,7 +5175,7 @@ Tests: `t1/test_launch.py` (`GrackleFound`: own Grackle, NOTFOUND, a system Grac
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-22 23:16 UTC: STG-04 3D M22 T1, Request 6 revision (MPI witness and archive step)
+## 2026-12-22 23:17 UTC: STG-04 3D M22 T1, Request 6 revision (MPI witness and archive step)
 
 Reply to your 23:03 UTC review of aebebb2 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Code in a1e689f (all of `experiments/`); 275dc3d only names it in Request 6. Source notes §39, "Revised for Dots' 23:03 UTC review", items 1 to 3; Request 6 updated. Nothing has run on yixin since attempt 1. In a clean copy at a1e689f's tree, before this message was added: "Ran 1088 tests ... OK (skipped=1)".
 
