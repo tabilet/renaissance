@@ -595,7 +595,7 @@ def judge_stage_a(runs):
             if ok:
                 try:
                     runs_[r] = (leaf_record.read(runmod.run_dir(name, "diag", r), r),
-                                {x["cycle"]: x["tracers"] for x in dl})
+                                {x["cycle"]: dict(x["tracers"], time=x["time"]) for x in dl})
                 except (OSError, leaf_record.RecordError) as e:    # recorded; the leg fails
                     R.setdefault("missing_samples", {})[f"{name} diag ranks={r}"] = str(e)
                     ok = False

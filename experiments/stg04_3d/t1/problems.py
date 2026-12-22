@@ -302,9 +302,11 @@ GHOST_SOURCE = dict(TRACER_LEAF, T1FloorColourRegionLeft="0.41 0 0",
                     TracerParticleCreationRightEdge="0.75 0.625 0.625")
 # HS-21: a must-refine level-1 child at the left face, kept until T_OFF and then released
 # (minimum level 0), so the first root cycle starting after T_OFF removes it at its level-0
-# rebuild, after that rebuild's leaf decision. T_OFF lies before the first root cycle can end
-# (dt >= 0.3 * (1/16) / (1 + 1.87) at this sound speed), so the removal comes at the end of
-# cycle 1, before the flow (+1) has carried the colour box out of the child's first cells.
+# rebuild, after that rebuild's leaf decision. T_OFF is a pinned staging estimate, below the
+# uniform state's CFL step 0.3 * (1/16) / (1 + 1.87), so the removal should come at the end of
+# cycle 1, before the flow (+1) has carried the colour box out of the child's first cells; it
+# is not a bound on Enzo's step. The judge reads the removal call and the root times from the
+# record and requires the witnesses there; nothing is retuned after a run.
 # Tracers only near the right face, at 1/256, below a root cycle's displacement, so tracers
 # cross x = 1 in the removal cycle.
 SEAM_T_OFF = 0.004

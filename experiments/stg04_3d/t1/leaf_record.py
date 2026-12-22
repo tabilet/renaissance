@@ -5,11 +5,13 @@ With T1LeafDecisionLog = 1 the diagnostic build appends to t1leaf.<rank>.txt, in
 things happen on that rank. Every float is a C99 hexadecimal float (%a), read here with
 float.fromhex, so nothing is rounded. Lines:
 
-  CALL seq level cycle time nranks fsize tsize psize threshold dl0 dl1 dl2 dr0 dr1 dr2
+  CALL seq phase level cycle time nranks fsize tsize psize threshold dl0 dl1 dl2 dr0 dr1 dr2
       one per FloorHistoryDecideAtLeaves call; seq counts calls on the rank from 1, and every
-      rank makes the same calls in the same order; fsize, tsize and psize are the byte sizes of
-      the field type, of FloorHistoryThreshold and of particle positions; then the threshold and
-      the domain's edges.
+      rank makes the same calls in the same order; phase is "rebuild" (at the start of
+      RebuildHierarchy(level)) or "output" (EvolveHierarchy's decision after the level-0
+      rebuild, before output); fsize, tsize and psize are the byte sizes of the field type, of
+      FloorHistoryThreshold and of particle positions; then the threshold and the domain's
+      edges.
   GRID seq idx level rank parent l0 l1 l2 r0 r1 r2 dx
       the call's own enumeration of the grids at levels >= its level, active edges as stored,
       parent index or -1 (a parent below the call's level is not enumerated).
@@ -27,14 +29,19 @@ float.fromhex, so nothing is rounded. Lines:
       and the parent cell's stored pair when the leaf's parent is on this rank (else nan nan).
   WAIT seq id own rx ry rz wx wy wz
       no grid at the call's levels holds the wrapped position (never at level 0).
-  FLAGSET seq id l0 l1 l2 dx i j k colour density
-      the local check before transport (FloorHistoryFlagTracersOnGrid) set a clear flag; seq
-      is the rank's last call before it.
+  FLAGSET seq id x y z level l0 l1 l2 r0 r1 r2 dx i j k colour density covers
+      the local check before transport (FloorHistoryFlagTracersOnGrid) set a clear flag: the
+      tracer's position, its grid's level and active region, the active cell and its stored
+      pair, and the number of COVER lines that follow (the grid's subgrids it checked); seq is
+      the rank's last call before it.
+  COVER l0 l1 l2 r0 r1 r2
+      one subgrid of the FLAGSET's grid.
   POSTGRID seq idx level rank parent l0 l1 l2 r0 r1 r2 dx
       the hierarchy at the end of RebuildHierarchy(level) for the call seq at its start.
-  POST seq id x y z flag rank
+  POST seq id x y z flag rank grid
       at the end of that rebuild, for every tracer whose DECIDE in call seq had a raw position
-      outside the domain: its stored position after the transfer, flag and owning rank.
+      outside the domain: its stored position after the transfer, flag, owning rank and the
+      POSTGRID index of the grid that stores it.
   PLACED id x y z rank level
       a tracer that T1TracerPosition created at initialization (HS-22).
   CHECK cycle time seq lines
@@ -54,7 +61,7 @@ import numpy as np
 from experiments.stg04_3d.t1 import tracer_leaf
 
 FIELDS = {
-    "CALL": ("seq", "level", "cycle", "time", "nranks", "fsize", "tsize", "psize", "threshold",
+    "CALL": ("seq", "phase", "level", "cycle", "time", "nranks", "fsize", "tsize", "psize", "threshold",
              "dl0", "dl1", "dl2", "dr0", "dr1", "dr2"),
     "GRID": ("seq", "idx", "level", "rank", "parent", "l0", "l1", "l2", "r0", "r1", "r2", "dx"),
     "ROSTER": ("seq", "grid", "id", "flag"),
@@ -62,16 +69,19 @@ FIELDS = {
                "gc", "gd", "flag"),
     "ANSWER": ("seq", "id", "leaf", "i", "j", "k", "colour", "density", "value", "pc", "pd"),
     "WAIT": ("seq", "id", "own", "rx", "ry", "rz", "wx", "wy", "wz"),
-    "FLAGSET": ("seq", "id", "l0", "l1", "l2", "dx", "i", "j", "k", "colour", "density"),
+    "FLAGSET": ("seq", "id", "x", "y", "z", "level", "l0", "l1", "l2", "r0", "r1", "r2", "dx", "i", "j", "k",
+                "colour", "density", "covers"),
+    "COVER": ("l0", "l1", "l2", "r0", "r1", "r2"),
     "POSTGRID": ("seq", "idx", "level", "rank", "parent", "l0", "l1", "l2", "r0", "r1", "r2", "dx"),
-    "POST": ("seq", "id", "x", "y", "z", "flag", "rank"),
+    "POST": ("seq", "id", "x", "y", "z", "flag", "rank", "grid"),
     "PLACED": ("id", "x", "y", "z", "rank", "level"),
     "CHECK": ("cycle", "time", "seq", "lines"),
 }
 INTS = {"seq", "level", "cycle", "nranks", "fsize", "tsize", "psize", "idx", "rank", "parent",
-        "grid", "id", "flag", "own", "leaf", "query", "i", "j", "k", "value", "lines"}
-STRS = {"how"}
+        "grid", "id", "flag", "own", "leaf", "query", "i", "j", "k", "value", "lines", "covers"}
+STRS = {"how", "phase"}
 HOW = ("own", "ancestor", "search")
+PHASES = ("rebuild", "output")
 NAN_OK = {"gc", "gd", "pc", "pd"}
 
 
@@ -112,7 +122,7 @@ def parse_lines(lines, rank):
         names = FIELDS[kind]
         if len(parts) - 1 != len(names):
             raise RecordError(f"rank {rank} line {n}: {kind} has {len(parts) - 1} fields, not {len(names)}")
-        rec = {"kind": kind, "rank": rank, "line": n}
+        rec = {"kind": kind, "rank": rank, "file_rank": rank, "line": n}   # a rank field overrides "rank"
         try:
             for name, text in zip(names, parts[1:]):
                 rec[name] = _value(name, text)
@@ -120,6 +130,8 @@ def parse_lines(lines, rank):
             raise RecordError(f"rank {rank} line {n}: {e}")
         if kind == "DECIDE" and rec["how"] not in HOW:
             raise RecordError(f"rank {rank} line {n}: how {rec['how']!r}")
+        if kind == "CALL" and rec["phase"] not in PHASES:
+            raise RecordError(f"rank {rank} line {n}: phase {rec['phase']!r}")
         out.append(rec)
     return out
 
@@ -260,11 +272,27 @@ def assemble(by_rank):
     p = []
     nranks = len(by_rank)
     calls, flagsets, placed, checks = {}, {}, [], {}
+    pending = None
     for r, lines in sorted(by_rank.items()):
+        if pending is not None:
+            p.append("COVER lines missing at the end of a record")
+            pending = None
         p += _counts(lines)
-        last = 0
+        last, nchecks = 0, 0
         for rec in lines:
             k = rec["kind"]
+            if pending is not None:
+                if k == "COVER":
+                    pending["cover_list"].append(((rec["l0"], rec["l1"], rec["l2"]), (rec["r0"], rec["r1"], rec["r2"])))
+                    if len(pending["cover_list"]) == pending["covers"]:
+                        pending = None
+                    continue
+                p.append(f"rank {r} line {rec['line']}: {pending['covers'] - len(pending['cover_list'])} COVER "
+                         f"lines missing after a FLAGSET")
+                pending = None
+            if k == "COVER":
+                p.append(f"rank {r} line {rec['line']}: a COVER line outside a FLAGSET")
+                continue
             if k == "CALL":
                 if rec["seq"] != last + 1:
                     p.append(f"rank {r} line {rec['line']}: call {rec['seq']} after call {last}")
@@ -276,11 +304,18 @@ def assemble(by_rank):
                 placed.append(rec)
             elif k == "CHECK":
                 checks.setdefault(r, []).append(rec)
+                nchecks += 1
                 if rec["seq"] != last:
                     p.append(f"rank {r} line {rec['line']}: CHECK names call {rec['seq']}, last was {last}")
             elif k == "FLAGSET":
                 if rec["seq"] != last:
                     p.append(f"rank {r} line {rec['line']}: FLAGSET names call {rec['seq']}, last was {last}")
+                rec["after_checks"] = nchecks           # how many of this rank's CHECKs precede it
+                rec["cover_list"] = []
+                if rec["covers"] < 0:
+                    p.append(f"rank {r} line {rec['line']}: a negative cover count")
+                elif rec["covers"]:
+                    pending = rec
                 flagsets.setdefault(rec["seq"], []).append(rec)
             else:
                 if rec["seq"] != last:
@@ -295,10 +330,14 @@ def assemble(by_rank):
         if sorted(c["call"]) != list(range(nranks)):
             p.append(f"call {seq}: CALL lines from ranks {sorted(c['call'])}, not all {nranks}")
             continue
-        heads = [{k: v for k, v in rec.items() if k not in ("rank", "line", "kind")} for rec in c["call"].values()]
+        heads = [{k: v for k, v in rec.items() if k not in ("rank", "file_rank", "line", "kind")}
+                 for rec in c["call"].values()]
         if any(h != heads[0] for h in heads):
             p.append(f"call {seq}: the ranks' CALL lines disagree")
         c["head"] = heads[0]
+        ids = [x["id"] for x in c["post"]]
+        if len(ids) != len(set(ids)):
+            p.append(f"call {seq}: a tracer has two POST lines")
         if heads[0]["nranks"] != nranks:
             p.append(f"call {seq}: CALL says {heads[0]['nranks']} ranks, {nranks} records")
         for key in ("grid", "postgrid"):
@@ -308,6 +347,15 @@ def assemble(by_rank):
             if any(t != tabs[0] for t in tabs):
                 p.append(f"call {seq}: the ranks' {key.upper()} tables disagree")
             c[key] = tabs[0]
+        if heads[0]["phase"] == "rebuild" and c["postgrid"] is None:
+            p.append(f"call {seq}: a rebuild call without its POSTGRID table")
+        if heads[0]["phase"] == "output" and (c["postgrid"] is not None or c["post"]):
+            p.append(f"call {seq}: an output call with a POSTGRID table or POST lines")
+        if c["postgrid"] is not None:
+            dom = ((heads[0]["dl0"], heads[0]["dl1"], heads[0]["dl2"]), (heads[0]["dr0"], heads[0]["dr1"], heads[0]["dr2"]))
+            p += [f"call {seq}: POSTGRID: {x}" for x in table_problems(c["postgrid"], dom)]
+    if pending is not None:
+        p.append("COVER lines missing at the end of a record")
     ranks_checks = [[(x["cycle"], x["time"], x["seq"]) for x in checks.get(r, [])] for r in range(nranks)]
     if any(rc != ranks_checks[0] for rc in ranks_checks):
         p.append("the ranks' CHECK lines disagree on the dumps")
@@ -416,73 +464,138 @@ def decisions(record):
     return p, rows
 
 
-def replay(record, rows, dumps):
-    """Flags from the cycle-0 dump, at its CHECK, through every later call and FLAGSET in
-    physical order (calls by their common sequence; a FLAGSET after the call its rank made
-    last), checked against each roster on entry and each later dump at its CHECK: the dump's
-    tracer IDs are those of the cycle-0 dump and of the rosters of the last call before it, and
-    its flags the replayed ones. Calls made before the cycle-0 dump (the initial rebuilds) are
-    checked by the oracle but not replayed. `dumps` maps cycle to {"id": [...], "flag": [...]}.
-    Returns problems."""
+def _dump_flags(cyc, d):
+    """A dump's tracers as {id: flag}, refusing unequal vectors and repeated IDs."""
+    ids, flags = list(d["id"]), list(d["flag"])
+    if len(ids) != len(flags):
+        return None, f"dump at cycle {cyc}: {len(ids)} IDs and {len(flags)} flags"
+    ids = [int(i) for i in ids]
+    if len(set(ids)) != len(ids):
+        return None, f"dump at cycle {cyc}: a tracer ID is repeated"
+    return {i: bool(f) for i, f in zip(ids, flags)}, None
+
+
+def flagset_problems(record, seq, fs, state):
+    """One FLAGSET against the hierarchy it was taken on: the next call at or above its grid's
+    level (which is the first that could have changed that grid or its subgrids) holds a grid
+    with its level and region, whose subgrids there are exactly its COVER lines; the tracer
+    lies in that grid's active region and in none of its subgrids, in the recorded active cell,
+    whose stored pair passes the predicate; the tracer was clear before it."""
     p = []
-    if 0 not in dumps:
-        return ["no cycle-0 dump to start the replay from"]
-    first = [seq for cyc, t, seq in record["checks"] if cyc == 0]
-    if len(first) != 1:
-        return [f"{len(first)} CHECK lines for the cycle-0 dump, not one"]
-    s0 = first[0]
-    ids0 = [int(i) for i in dumps[0]["id"]]
-    if len(set(ids0)) != len(ids0):
-        return ["the cycle-0 dump repeats a tracer ID"]
-    state = {i: bool(f) for i, f in zip(ids0, dumps[0]["flag"])}
-    verdicts = {}
-    for r in rows:
-        verdicts.setdefault(r["seq"], {})[r["id"]] = r["verdict"]
-    checks = {}
-    for cyc, t, seq in record["checks"]:
-        if cyc != 0:
-            checks.setdefault(seq, []).append(cyc)
-    for fs in record["flagsets"].get(s0, []):
-        if fs["id"] in state:
-            state[fs["id"]] = True
-    for seq in sorted(q for q in record["calls"] if q > s0):
-        c = record["calls"][seq]
-        for x in c["roster"]:
-            if x["id"] not in state:
-                p.append(f"call {seq}: tracer {x['id']} is not in the cycle-0 dump")
-            elif bool(x["flag"]) != state[x["id"]]:
-                p.append(f"call {seq}: tracer {x['id']} enters with flag {x['flag']}, replay gives {int(state[x['id']])}")
-        for i, v in verdicts.get(seq, {}).items():
-            if v and i in state:
-                state[i] = True
-        for fs in record["flagsets"].get(seq, []):
-            if fs["id"] not in state:
-                p.append(f"FLAGSET after call {seq}: tracer {fs['id']} is not in the cycle-0 dump")
-                continue
-            h = c.get("head") or {}
-            g = {"left": (fs["l0"], fs["l1"], fs["l2"]), "dx": fs["dx"]}
-            if state[fs["id"]]:
-                p.append(f"FLAGSET after call {seq}: tracer {fs['id']} was already flagged")
-            if h and not affected(fs["colour"], fs["density"], h["threshold"], h["fsize"], h["tsize"]):
-                p.append(f"FLAGSET after call {seq}: tracer {fs['id']}: the predicate is false there")
-            state[fs["id"]] = True
-        for cyc in checks.get(seq, []):
-            ros = {x["id"] for x in c["roster"]}
-            if c.get("head", {}).get("level") != 0 or ros != set(state):
-                p.append(f"dump at cycle {cyc}: the last call before it is not a level-0 decision over every tracer")
-            p += _against(cyc, dumps, state)
+    tag = f"FLAGSET after call {seq}: tracer {fs['id']}"
+    if fs["id"] not in state:
+        return [f"{tag} is not in the cycle-0 dump"]
+    if state[fs["id"]]:
+        p.append(f"{tag} was already flagged")
+    nxt = next((record["calls"][q] for q in sorted(record["calls"]) if q > seq
+                and (record["calls"][q].get("head") or {}).get("level", 99) <= fs["level"]), None)
+    if nxt is None or nxt.get("grid") is None:
+        return p + [f"{tag}: no later call shows the grid it was taken on"]
+    left, right = (fs["l0"], fs["l1"], fs["l2"]), (fs["r0"], fs["r1"], fs["r2"])
+    g = next((x for x in nxt["grid"] if x["level"] == fs["level"] and x["left"] == left
+              and x["right"] == right and x["dx"] == fs["dx"]), None)
+    if g is None:
+        return p + [f"{tag}: its grid is not in the next call's table"]
+    kids = sorted((x["left"], x["right"]) for x in nxt["grid"] if x["parent"] == g["idx"])
+    if kids != sorted(fs["cover_list"]):
+        p.append(f"{tag}: its covers are not the grid's subgrids")
+    pos = (fs["x"], fs["y"], fs["z"])
+    if not holds(g, pos) or any(holds({"left": l, "right": r}, pos) for l, r in kids):
+        p.append(f"{tag}: not in an active, uncovered cell of its grid")
+    elif cell_index(g, pos) != (fs["i"], fs["j"], fs["k"]):
+        p.append(f"{tag}: cell {(fs['i'], fs['j'], fs['k'])} is not the cell holding it")
+    h = nxt["head"]
+    if not affected(fs["colour"], fs["density"], h["threshold"], h["fsize"], h["tsize"]):
+        p.append(f"{tag}: the predicate is false there")
     return p
 
 
-def _against(cyc, dumps, state):
-    d = dumps.get(cyc)
-    if d is None:
-        return [f"no dump read for cycle {cyc}"]
-    got = {int(i): bool(f) for i, f in zip(d["id"], d["flag"])}
-    if set(got) != set(state):
-        return [f"dump at cycle {cyc}: tracer IDs differ from the cycle-0 inventory"]
-    bad = sorted(i for i in got if got[i] != state[i])
-    return [f"dump at cycle {cyc}: flags differ from the replay for {bad[:10]}"] if bad else []
+def replay(record, rows, dumps, time_rtol=1e-12):
+    """Flags from the cycle-0 dump through every later call and FLAGSET in physical order,
+    against every dump. Each dump read has exactly one CHECK (same cycle, time within
+    time_rtol) and each CHECK one dump; cycle 0 comes first, and each later CHECK follows a
+    fresh output-phase level-0 decision over every tracer (a CHECK sequence strictly above the
+    previous one). Calls before the cycle-0 CHECK (the initial rebuilds) are checked by the
+    oracle but not replayed. Within a call's slot, events keep their place relative to the
+    CHECKs: a FLAGSET that its rank wrote after the k-th CHECK applies after that dump. Every
+    roster is checked on entry; every FLAGSET by `flagset_problems`. `dumps` maps cycle to
+    {"id", "flag", "time"}. Returns problems."""
+    checks = record["checks"]
+    cycles = [c for c, _, _ in checks]
+    if not checks or cycles[0] != 0:
+        return ["the first CHECK is not the cycle-0 dump's"]
+    if len(set(cycles)) != len(cycles):
+        return ["two CHECK lines for one dump cycle"]
+    if set(dumps) != set(cycles):
+        return [f"dumps without a CHECK {sorted(set(dumps) - set(cycles))} or CHECKs without a dump "
+                f"{sorted(set(cycles) - set(dumps))}"]
+    p = []
+    for cyc, t, seq in checks:
+        dt = dumps[cyc].get("time")
+        if dt is None or abs(dt - t) > time_rtol * max(1.0, abs(t)):
+            p.append(f"dump at cycle {cyc}: time {dt} is not its CHECK's {t}")
+    for (c1, _, s1), (c2, _, s2) in zip(checks, checks[1:]):
+        if s2 <= s1:
+            p.append(f"dump at cycle {c2}: no decision since the dump at cycle {c1}")
+    state, why = _dump_flags(0, dumps[0])
+    if why:
+        return p + [why]
+    s0 = checks[0][2]
+    verdicts = {}
+    for r in rows:
+        verdicts.setdefault(r["seq"], {})[r["id"]] = r["verdict"]
+    order = sorted(set([s0] + [q for q in record["calls"] if q > s0]))
+    for seq in order:
+        c = record["calls"].get(seq)
+        if seq > s0:
+            for x in c["roster"]:
+                if x["id"] not in state:
+                    p.append(f"call {seq}: tracer {x['id']} is not in the cycle-0 dump")
+                elif bool(x["flag"]) != state[x["id"]]:
+                    p.append(f"call {seq}: tracer {x['id']} enters with flag {x['flag']}, replay gives "
+                             f"{int(state[x['id']])}")
+            for i, v in verdicts.get(seq, {}).items():
+                if v and i in state:
+                    state[i] = True
+        here = [g for g, (_, _, q) in enumerate(checks) if q == seq]
+        fsets = sorted(record["flagsets"].get(seq, []), key=lambda f: f["after_checks"])
+        done = set()
+
+        def apply_upto(limit):
+            for k, fs in enumerate(fsets):
+                if k not in done and fs["after_checks"] <= limit:
+                    done.add(k)
+                    p.extend(flagset_problems(record, seq, fs, state))
+                    if fs["id"] in state:
+                        state[fs["id"]] = True
+        for g in here:
+            cyc = checks[g][0]
+            if cyc == 0:
+                # events before the cycle-0 dump are already in it
+                for k, fs in enumerate(fsets):
+                    if fs["after_checks"] <= g:
+                        done.add(k)
+                        if not state.get(fs["id"]):
+                            p.append(f"FLAGSET before the cycle-0 dump: tracer {fs['id']} is clear in it")
+                        p.extend(flagset_problems(record, seq, fs, {**state, fs["id"]: False}))
+                continue
+            apply_upto(g)
+            h = (c or {}).get("head") or {}
+            if h.get("phase") != "output" or h.get("level") != 0 or {x["id"] for x in c["roster"]} != set(state):
+                p.append(f"dump at cycle {cyc}: the last call before it is not the output-phase level-0 "
+                         "decision over every tracer")
+            got, why = _dump_flags(cyc, dumps[cyc])
+            if why:
+                p.append(why)
+                continue
+            if set(got) != set(state):
+                p.append(f"dump at cycle {cyc}: tracer IDs differ from the cycle-0 inventory")
+                continue
+            bad = sorted(i for i in got if got[i] != state[i])
+            if bad:
+                p.append(f"dump at cycle {cyc}: flags differ from the replay for {bad[:10]}")
+        apply_upto(len(checks))
+    return p
 
 
 def common(by_rank, dumps):
@@ -549,19 +662,25 @@ def removed_child_seam(runs, child, ranks=(1, 8)):
         by_rank, dumps = runs[n]
         record, rows, p = common(by_rank, dumps)
         problems += [f"{n} ranks: {x}" for x in p[:20]]
-        rem = [s for s, c in sorted(record["calls"].items()) if c.get("grid") and c.get("postgrid") is not None
+        rebuilds = [(q, c) for q, c in sorted(record["calls"].items())
+                    if (c.get("head") or {}).get("phase") == "rebuild"]
+        rem = [q for q, c in rebuilds if c.get("grid") and c.get("postgrid") is not None
                and any(_is_child(g, child) for g in c["grid"]) and not any(_is_child(g, child) for g in c["postgrid"])]
         if len(rem) != 1:
             problems.append(f"{n} ranks: {len(rem)} calls remove the child, not one")
             out[n] = {"removal_calls": rem}
             continue
         s = rem[0]
-        earlier = [c for q, c in record["calls"].items() if q < s and c.get("postgrid") is not None]
-        if not earlier or not all(any(_is_child(g, child) for g in c["postgrid"]) for c in earlier):
-            problems.append(f"{n} ranks: the child is not present after every rebuild before call {s}")
+        made = [q for q, c in rebuilds if q < s and any(_is_child(g, child) for g in c["postgrid"] or [])]
+        between = [c for q, c in rebuilds if made and made[0] <= q < s]
+        if not made or not all(any(_is_child(g, child) for g in c["postgrid"] or []) for c in between):
+            problems.append(f"{n} ranks: the child is not present after every rebuild from its creation to "
+                            f"call {s}")
         c = record["calls"][s]
         if c["head"]["level"] != 0:
             problems.append(f"{n} ranks: the child is removed at a level-{c['head']['level']} rebuild")
+        roots = sorted({(x["head"]["cycle"], x["head"]["time"]) for x in record["calls"].values()
+                        if (x.get("head") or {}).get("phase") == "output"})
         right = c["head"]["dr0"]
         width = right - c["head"]["dl0"]
         cg = next(g for g in c["grid"] if _is_child(g, child))
@@ -570,14 +689,23 @@ def removed_child_seam(runs, child, ranks=(1, 8)):
         clean = [r for r in cross if r["verdict"] is False and (r["parent"] is True or r["ghost"] is True)
                  and not r["after"]]
         hit = [r for r in cross if r["verdict"] is True and r["after"]]
+        pg = {g["idx"]: g for g in c["postgrid"]}
         for r in clean + hit:
             x = post.get(r["id"])
             if x is None:
                 problems.append(f"{n} ranks: crossing tracer {r['id']} has no POST line")
-            elif x["x"] != r["raw"][0] - width or not (c["head"]["dl0"] <= x["x"] < right) \
+                continue
+            pos = (x["x"], x["y"], x["z"])
+            if x["x"] != r["raw"][0] - width or not (c["head"]["dl0"] <= x["x"] < right) \
                     or (x["y"], x["z"]) != r["raw"][1:] or bool(x["flag"]) != r["after"]:
-                problems.append(f"{n} ranks: crossing tracer {r['id']}: after the transfer at {(x['x'], x['y'], x['z'])} "
+                problems.append(f"{n} ranks: crossing tracer {r['id']}: after the transfer at {pos} "
                                 f"with flag {x['flag']}")
+            g = pg.get(x["grid"])
+            finest = max((q for q in c["postgrid"] if holds(q, pos)), key=lambda q: q["level"], default=None)
+            if g is None or x["rank"] != x["file_rank"] or g["rank"] != x["rank"] or finest is None \
+                    or finest["idx"] != g["idx"]:
+                problems.append(f"{n} ranks: crossing tracer {r['id']}: stored on grid {x['grid']} by rank "
+                                f"{x['rank']}, not the finest rebuilt grid holding it")
         if not clean or not hit:
             problems.append(f"{n} ranks: not tested: {len(clean)} clean-under-affected and {len(hit)} affected "
                             "crossings in the removal call")
@@ -586,7 +714,8 @@ def removed_child_seam(runs, child, ranks=(1, 8)):
             problems.append(f"{n} ranks: not tested: no crossing decision went out as a query")
         if n == 1 and q:
             problems.append("1 rank: a crossing decision went out as a query")
-        out[n] = {"removal_call": s, "clean_under_affected": len(clean), "affected": len(hit), "queries": q}
+        out[n] = {"removal_call": s, "removal_cycle": c["head"]["cycle"], "removal_time": c["head"]["time"],
+                  "root_times": roots[:4], "clean_under_affected": len(clean), "affected": len(hit), "queries": q}
     return _rec(not problems, "; ".join(problems[:5]) or "crossings were decided on the child before the rebuild "
                 "that removed it", per_ranks=out, problems=problems[:40])
 
@@ -621,6 +750,8 @@ def right_face(runs, positions, expect, ranks=(1, 2, 8)):
                 ids[tuple(pos)] = got[0]["id"]
         if len(set(ids.values())) != len(ids) or len(record["placed"]) != len(positions):
             problems.append(f"{n} ranks: placed tracer IDs are not distinct, or extra tracers were placed")
+        if any(x["rank"] != x["file_rank"] for x in record["placed"]):
+            problems.append(f"{n} ranks: a PLACED line names another rank than the one that wrote it")
         heads = [c["head"] for c in record["calls"].values() if c.get("head")]
         if not heads:
             problems.append(f"{n} ranks: no call recorded")

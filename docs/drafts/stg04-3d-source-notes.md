@@ -1568,3 +1568,34 @@ each case's untested and wrong variants); `test_problems` checks the stagings' n
 the floor-history diff carries neither parameter nor the record. Part 2 is the diagnostic
 patch that writes the record and places the tracers.
 
+**Part 1 revised (Dots' review of 434cac9).** (1) *Dumps and CHECKs.* `replay` now requires a
+bijection between the dumps read and the CHECK lines (one CHECK per dump cycle, no dump without
+a CHECK and no CHECK without a dump), the dump's time equal to its CHECK's, cycle 0 first, and
+each later CHECK after a fresh decision (its sequence strictly above the previous CHECK's).
+The call it follows must be the output-phase level-0 decision over every tracer. A dump with
+repeated IDs or unequal ID and flag vectors is refused before any map is built. (2) *Order and
+FLAGSET evidence.* Each CALL line now names its phase, "rebuild" (at the start of
+`RebuildHierarchy(level)`) or "output" (EvolveHierarchy's decision after the level-0 rebuild,
+before output). A rebuild call must carry its POSTGRID table and an output call none. Within a
+call's slot, a FLAGSET keeps its place relative to the CHECKs: it applies after the dumps its
+rank wrote before it, and before the others. A FLAGSET now records the tracer's position, its
+grid's level and active region, the cell and its stored pair, and one COVER line per subgrid
+the local check tested. It is checked against the next call at or above that level, the first
+that could change the grid or its subgrids: the grid must be in that table with exactly those
+subgrids, and the tracer must be in an active cell of it under none of them, in the recorded
+cell, whose pair passes the predicate. The tracer must have been clear before. FLAGSETs before
+the cycle-0 dump get the same check, and their tracers must be flagged in it. (3) *HS-21's POST
+lines.* A POST line now names the POSTGRID grid that stores the tracer. Duplicate POST lines
+fail. Each POSTGRID table must be a valid hierarchy, and the POST's grid must be the finest
+rebuilt grid holding the stored position, owned by the rank named, which must be the rank that
+wrote the line. The child must be present in every rebuild's POSTGRID from its creation to the
+removal call, and a missing POSTGRID fails rather than being skipped. The judge records the
+removal call's cycle and time and the first root times read from the output calls. t_off =
+0.004 is now stated as a pinned staging estimate: below the uniform state's CFL step, but not
+a bound on Enzo's step. The witnesses must be observed; nothing is retuned after a run. New
+tests: a FLAGSET on each side of a dump, with the dump flipped; a FLAGSET whose covers are
+wrong, which lies under a subgrid, or whose cell is clean; an unchecked dump with wrong flags;
+repeated IDs and unequal vectors; a dump time off its CHECK; two CHECKs without a decision
+between them; a dump after a rebuild decision only; a duplicate POST; a POST that changes only
+its rank; and a missing earlier POSTGRID.
+

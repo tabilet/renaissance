@@ -49,9 +49,11 @@ class Writer:
     def placed(self, i, pos, rank, level=0):
         self.put(rank, "PLACED", i, *(h(x) for x in pos), rank, level)
 
-    def flagset(self, rank, i, grid, idx, colour=1.0, density=1.0):
-        self.put(rank, "FLAGSET", self.seq, i, *(h(x) for x in grid["left"]), h(grid["dx"]), *idx,
-                 h(colour), h(density))
+    def flagset(self, rank, i, pos, grid, idx, covers=(), colour=1.0, density=1.0):
+        self.put(rank, "FLAGSET", self.seq, i, *(h(x) for x in pos), grid["level"], *(h(x) for x in grid["left"]),
+                 *(h(x) for x in grid["right"]), h(grid["dx"]), *idx, h(colour), h(density), len(covers))
+        for c in covers:
+            self.put(rank, "COVER", *(h(x) for x in c["left"]), *(h(x) for x in c["right"]))
         self.flags[i] = True
 
     def call(self, level, cycle, grids, tracers, cell, ghost=None, parent=None, post_grids=None,
@@ -59,8 +61,9 @@ class Writer:
         self.seq += 1
         s = self.seq
         by = {g["idx"]: g for g in grids}
+        phase = "rebuild" if post_grids is not None else "output"
         for r in range(self.n):
-            self.put(r, "CALL", s, level, cycle, h(time), self.n, 8, 8, 8, h(THR), *(h(x) for x in DOMAIN[0]),
+            self.put(r, "CALL", s, phase, level, cycle, h(time), self.n, 8, 8, 8, h(THR), *(h(x) for x in DOMAIN[0]),
                      *(h(x) for x in DOMAIN[1]))
             for g in grids:
                 self.put(r, "GRID", s, g["idx"], g["level"], g["rank"], g["parent"], *(h(x) for x in g["left"]),
@@ -94,15 +97,16 @@ class Writer:
                 for g in post_grids:
                     self.put(r, "POSTGRID", s, g["idx"], g["level"], g["rank"], g["parent"],
                              *(h(x) for x in g["left"]), *(h(x) for x in g["right"]), h(g["dx"]))
-        for i, pos, rank in posts or []:
-            self.put(rank, "POST", s, i, *(h(x) for x in pos), int(self.flags.get(i, False)), rank)
+        for i, pos, rank, grid in posts or []:
+            self.put(rank, "POST", s, i, *(h(x) for x in pos), int(self.flags.get(i, False)), rank, grid)
 
     def parsed(self):
         return {r: LR.parse_lines(self.lines[r], r) for r in range(self.n)}
 
 
-def dump(ids, flags, pos=None):
-    return {"id": list(ids), "flag": list(flags), "pos": pos if pos is not None else [(0.5, 0.5, 0.5)] * len(ids)}
+def dump(ids, flags, pos=None, time=0.0):
+    return {"id": list(ids), "flag": list(flags), "pos": pos if pos is not None else [(0.5, 0.5, 0.5)] * len(ids),
+            "time": time}
 
 
 # -- the HS-20 geometry on 2 ranks: root tiles split at x = 0.5, level-1 grids too, level 2 on the left
@@ -131,11 +135,11 @@ def ghost_run(w=None, ghost_pair=(0.5, 1.0), tracer_raw=(0.495, 0.5, 0.5)):
     w = w or Writer(2)
     w.check(0, 0.0)
     w.call(1, 0, ghost_tables(1), {7: (1, tracer_raw), 8: (0, (0.3, 0.5, 0.5))}, clean,
-           ghost=lambda i: ghost_pair if i == 7 else (float("nan"), float("nan")))
+           ghost=lambda i: ghost_pair if i == 7 else (float("nan"), float("nan")), post_grids=ghost_tables(1))
     t0 = ghost_tables(0)
     w.call(0, 0, t0, {7: (4, tracer_raw), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (0.9, 0.5, 0.5))}, clean)
     w.check(1, 0.1)
-    return w, {0: dump([7, 8, 9], [False] * 3), 1: dump([7, 8, 9], [False] * 3)}
+    return w, {0: dump([7, 8, 9], [False] * 3), 1: dump([7, 8, 9], [False] * 3, time=0.1)}
 
 
 class Reader(unittest.TestCase):
@@ -244,7 +248,7 @@ class Common(unittest.TestCase):
         w.check(0, 0.0)
         t0 = ghost_tables(0)
         w.call(0, 0, t0, {7: (4, (0.495, 0.5, 0.5)), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (1.01, 0.5, 0.5))}, clean)
-        w.check(1, 0.1)
+        w.check(1, 0.0)
         L = w.lines
         L[1] = [(x.replace((0.01 + 0 * 1.01).hex(), (1.01 - 1.0).hex() + "0", 1) if x.startswith("DECIDE 1 9 ") else x)
                 for x in L[1]]
@@ -266,17 +270,84 @@ class Common(unittest.TestCase):
         p = self.broken(lambda L: None, lambda d: d[1]["flag"].__setitem__(0, True))
         self.assertTrue(any("flags differ" in x for x in p), p)
 
-    def test_a_flagset_is_replayed(self):
+    def flagset_run(self, after_check=False, covers=None, pos=(0.9, 0.5, 0.5), colour=1.0, extra_dump=False):
+        """A FLAGSET on the right root tile (rank 1) between two output decisions, before or after
+        the CHECK that follows the first."""
         w = Writer(2)
-        w.check(0, 0.0)
         t0 = ghost_tables(0)
-        w.flagset(1, 9, t0[1], (6, 8, 8))
-        w.call(0, 0, t0, {7: (4, (0.495, 0.5, 0.5)), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (0.9, 0.5, 0.5))}, clean)
+        tr = {7: (4, (0.495, 0.5, 0.5)), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (0.9, 0.5, 0.5))}
+        w.check(0, 0.0)
+        w.call(0, 0, t0, tr, clean)
+        kids = [g for g in t0 if g["parent"] == 1]
+        g = t0[1]
+        idx = LR.cell_index(g, pos)
+        if after_check:
+            w.check(1, 0.1)
+        w.flagset(1, 9, pos, g, idx, covers=kids if covers is None else covers, colour=colour)
+        if not after_check:
+            w.check(1, 0.1)
+        w.call(0, 1, t0, tr, clean)
+        w.check(2, 0.2)
+        dumps = {0: dump([7, 8, 9], [False] * 3),
+                 1: dump([7, 8, 9], [False, False, not after_check], time=0.1),
+                 2: dump([7, 8, 9], [False, False, True], time=0.2)}
+        if extra_dump:
+            dumps[3] = dump([7, 8, 9], [True, True, True], time=0.3)
+        return w, dumps
+
+    def test_a_flagset_is_replayed_on_its_side_of_the_dump(self):
+        for after in (False, True):
+            w, dumps = self.flagset_run(after_check=after)
+            self.assertEqual(LR.common(w.parsed(), dumps)[2], [], after)
+            dumps[1]["flag"][2] = not dumps[1]["flag"][2]          # the wrong side of the dump
+            self.assertTrue(LR.common(w.parsed(), dumps)[2], after)
+
+    def test_a_flagset_off_its_grid_or_under_a_cover_or_clean_fails(self):
+        for kw, text in (({"covers": []}, "covers"), ({"pos": (0.7, 0.5, 0.5)}, "uncovered"),
+                         ({"colour": 0.0}, "predicate")):
+            w, dumps = self.flagset_run(**kw)
+            p = LR.common(w.parsed(), dumps)[2]
+            self.assertTrue(any(text in x for x in p), (kw, p))
+
+    def test_an_unchecked_dump_fails(self):
+        w, dumps = self.flagset_run(extra_dump=True)
+        p = LR.common(w.parsed(), dumps)[2]
+        self.assertTrue(any("without a CHECK" in x for x in p), p)
+
+    def test_repeated_ids_or_unequal_vectors_in_a_dump_fail(self):
+        for bad in ({"id": [7, 8, 9, 9], "flag": [False, False, False, False]},
+                    {"id": [7, 8, 9], "flag": [False, False]}):
+            w, dumps = self.flagset_run()
+            dumps[2] = dict(bad, time=0.2)
+            p = LR.common(w.parsed(), dumps)[2]
+            self.assertTrue(any("repeated" in x or "flags" in x for x in p), p)
+
+    def test_a_dump_time_other_than_its_check_fails(self):
+        w, dumps = self.flagset_run()
+        dumps[2]["time"] = 0.25
+        self.assertTrue(any("is not its CHECK" in x for x in LR.common(w.parsed(), dumps)[2]))
+
+    def test_a_check_without_a_fresh_decision_fails(self):
+        w = Writer(2)
+        t0 = ghost_tables(0)
+        tr = {7: (4, (0.495, 0.5, 0.5)), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (0.9, 0.5, 0.5))}
+        w.check(0, 0.0)
+        w.call(0, 0, t0, tr, clean)
         w.check(1, 0.1)
-        dumps = {0: dump([7, 8, 9], [False] * 3), 1: dump([7, 8, 9], [False, False, True])}
-        self.assertEqual(LR.common(w.parsed(), dumps)[2], [])
-        dumps[1]["flag"][2] = False
-        self.assertTrue(LR.common(w.parsed(), dumps)[2])
+        w.check(2, 0.2)                                   # no decision between the two dumps
+        dumps = {0: dump([7, 8, 9], [False] * 3), 1: dump([7, 8, 9], [False] * 3, time=0.1),
+                 2: dump([7, 8, 9], [False] * 3, time=0.2)}
+        self.assertTrue(any("no decision since" in x for x in LR.common(w.parsed(), dumps)[2]))
+
+    def test_a_dump_after_a_rebuild_decision_only_fails(self):
+        w = Writer(2)
+        t0 = ghost_tables(0)
+        tr = {7: (4, (0.495, 0.5, 0.5)), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (0.9, 0.5, 0.5))}
+        w.check(0, 0.0)
+        w.call(0, 0, t0, tr, clean, post_grids=t0)        # a rebuild call, no output decision after it
+        w.check(1, 0.1)
+        dumps = {0: dump([7, 8, 9], [False] * 3), 1: dump([7, 8, 9], [False] * 3, time=0.1)}
+        self.assertTrue(any("output-phase" in x for x in LR.common(w.parsed(), dumps)[2]))
 
     def test_a_bad_table_fails(self):
         def overlap(L):
@@ -348,33 +419,34 @@ def seam_cell(g, idx):
     return 0.0, 1.0
 
 
-def seam_run(n, remove_at=2, crossings=True, parent_pair=(0.5, 1.0)):
+def seam_run(n, crossings=True, parent_pair=(0.5, 1.0)):
+    """Cycle 0: the child made by the first rebuild; cycle 1: tracers cross x = 1 and the
+    child is removed by that cycle's level-0 rebuild; cycle 2: after it. Each cycle ends with
+    the output decision and a dump."""
     roots, full = seam_tables(n)
     w = Writer(n)
-    w.check(0, 0.0)
     own = len(roots) - 1                     # the right tile (or the one root grid)
-    tr = {1: (own, (1.004, 0.25, 0.5)), 2: (own, (1.004, 0.546875, 0.5)), 3: (own, (0.7, 0.5, 0.5))}
-    if not crossings:
-        tr = {1: (own, (0.99, 0.25, 0.5)), 2: (own, (0.99, 0.546875, 0.5)), 3: (own, (0.7, 0.5, 0.5))}
-    flags = {}
-    for s in (1, 2, 3):
-        post = roots if s == remove_at else full
-        posts = None
-        if s == remove_at and crossings:
-            rank = 0
-            posts = [(1, (1.004 - 1.0, 0.25, 0.5), rank), (2, (1.004 - 1.0, 0.546875, 0.5), rank)]
-        tables = full if s <= remove_at else roots
-        trs = tr if s == remove_at else {1: (own if s < remove_at or not crossings else 0, (0.99, 0.25, 0.5)),
-                                        2: (own, (0.99, 0.546875, 0.5)), 3: (own, (0.7, 0.5, 0.5))}
-        if s > remove_at and crossings:
-            trs = {1: (0, (0.004, 0.25, 0.5)), 2: (0, (0.004, 0.546875, 0.5)), 3: (own, (0.7, 0.5, 0.5))}
-        w.call(0, s - 1, tables, trs, seam_cell, parent=lambda i: parent_pair if n == 1 else (float("nan"),) * 2,
-               ghost=lambda i: parent_pair, post_grids=post if s <= remove_at + 1 else roots, posts=posts)
-        w.check(s, 0.01 * s)
-        flags = dict(w.flags)
-    dumps = {c: dump([1, 2, 3], [False] * 3) for c in range(0, 4)}
-    for c in range(remove_at, 4):
-        dumps[c] = dump([1, 2, 3], [True, False, False])
+    before = {1: (own, (0.99, 0.25, 0.5)), 2: (own, (0.99, 0.546875, 0.5)), 3: (own, (0.7, 0.5, 0.5))}
+    raw = {1: (1.004, 0.25, 0.5), 2: (1.004, 0.546875, 0.5)}
+    after_pos = {i: (x - 1.0, y, z) for i, (x, y, z) in raw.items()}
+    pp = lambda i: parent_pair if n == 1 else (float("nan"),) * 2
+    w.call(0, 0, roots, before, seam_cell, post_grids=full)              # the initial rebuild makes the child
+    w.call(0, 0, full, before, seam_cell)
+    w.check(0, 0.0)
+    if crossings:
+        cross = {1: (own, raw[1]), 2: (own, raw[2]), 3: (own, (0.7, 0.5, 0.5))}
+        posts = [(i, after_pos[i], 0, 0) for i in (1, 2)]
+        moved = {1: (0, after_pos[1]), 2: (0, after_pos[2]), 3: (own, (0.7, 0.5, 0.5))}
+    else:
+        cross, posts, moved = before, None, before
+    w.call(0, 0, full, before, seam_cell, post_grids=full)                # cycle 0's rebuild keeps it
+    w.call(0, 0, full, before, seam_cell)
+    w.check(1, 0.01)
+    w.call(0, 1, full, cross, seam_cell, parent=pp, ghost=lambda i: parent_pair, post_grids=roots, posts=posts)
+    w.call(0, 1, roots, moved, seam_cell)
+    w.check(2, 0.02)
+    dumps = {0: dump([1, 2, 3], [False] * 3), 1: dump([1, 2, 3], [False] * 3, time=0.01),
+             2: dump([1, 2, 3], [crossings, False, False], time=0.02)}
     return w, dumps
 
 
@@ -386,38 +458,63 @@ class Seam(unittest.TestCase):
             out[n] = (w.parsed(), d)
         return out
 
+    def judge(self, w1=None, w2=None):
+        runs = {}
+        for n, w in ((1, w1), (2, w2)):
+            ww, d = seam_run(n)
+            runs[n] = ((w or ww).parsed(), d)
+        return LR.removed_child_seam(runs, CHILD, ranks=(1, 2))
+
     def test_crossings_decided_on_the_child_before_its_removal_pass(self):
         r = LR.removed_child_seam(self.runs(), CHILD, ranks=(1, 2))
         self.assertTrue(r["verdict"], r["problems"])
         self.assertEqual(r["per_ranks"][1]["queries"], 0)
         self.assertGreater(r["per_ranks"][2]["queries"], 0)
+        self.assertEqual(r["per_ranks"][2]["removal_cycle"], 1)
+        self.assertEqual(r["per_ranks"][2]["root_times"][0], (0, 0.0))
 
     def test_a_removal_without_crossings_is_not_tested(self):
         r = LR.removed_child_seam(self.runs(crossings=False), CHILD, ranks=(1, 2))
         self.assertFalse(r["verdict"])
-        self.assertTrue(any("not tested" in x or "POST" in x for x in r["problems"]), r["problems"])
+        self.assertTrue(any("not tested" in x for x in r["problems"]), r["problems"])
 
     def test_a_child_removed_at_another_rebuild_fails(self):
-        w, d = seam_run(1)
-        L = w.lines
-        # the child also vanishes after call 1: two removal calls, or one without the crossings
-        for r in L:
-            out, seen = [], False
-            for x in L[r]:
-                if x.startswith("POSTGRID 1 1 1 "):
-                    continue
-                out.append(x)
-            L[r] = _recount(out)
-        r = LR.removed_child_seam({1: (w.parsed(), d), 2: (seam_run(2)[0].parsed(), seam_run(2)[1])}, CHILD,
-                                  ranks=(1, 2))
+        w, _ = seam_run(1)
+        for r in w.lines:                       # cycle 0's rebuild (call 3) now drops the child
+            w.lines[r] = _recount([x for x in w.lines[r] if not (x.startswith("POSTGRID 3 1 1 "))])
+        r = self.judge(w1=w)
         self.assertFalse(r["verdict"])
+        self.assertTrue(any("calls remove the child" in x for x in r["problems"]), r["problems"])
+
+    def test_an_omitted_prior_postgrid_fails(self):
+        w, _ = seam_run(1)
+        for r in w.lines:
+            w.lines[r] = _recount([x for x in w.lines[r] if not x.startswith("POSTGRID 3 ")])
+        r = self.judge(w1=w)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("without its POSTGRID" in x for x in r["problems"]), r["problems"])
+
+    def test_a_duplicate_post_fails(self):
+        w, _ = seam_run(2)
+        k = next(n for n, x in enumerate(w.lines[0]) if x.startswith("POST 5 1 "))
+        w.lines[0].insert(k, w.lines[0][k])
+        w.lines[0] = _recount(w.lines[0])
+        r = self.judge(w2=w)
+        self.assertTrue(any("two POST lines" in x for x in r["problems"]), r["problems"])
+
+    def test_a_post_that_alters_only_its_rank_fails(self):
+        w, _ = seam_run(2)
+        w.lines[0] = [(" ".join(x.split()[:7] + ["1"] + x.split()[8:]) if x.startswith("POST 5 1 ") else x)
+                      for x in w.lines[0]]
+        r = self.judge(w2=w)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("not the finest rebuilt grid" in x for x in r["problems"]), r["problems"])
 
     def test_a_wrong_post_position_fails(self):
-        w, d = seam_run(2)
-        L = w.lines
-        L[0] = [(x.replace((1.004 - 1.0).hex(), (0.004).hex()) if x.startswith("POST 2 1 ") else x) for x in L[0]]
-        r = LR.removed_child_seam({1: (seam_run(1)[0].parsed(), seam_run(1)[1]), 2: (w.parsed(), d)}, CHILD,
-                                  ranks=(1, 2))
+        w, _ = seam_run(2)
+        w.lines[0] = [(x.replace((1.004 - 1.0).hex(), (0.004).hex()) if x.startswith("POST 5 1 ") else x)
+                      for x in w.lines[0]]
+        r = self.judge(w2=w)
         self.assertFalse(r["verdict"])
         self.assertTrue(any("after the transfer" in x for x in r["problems"]), r["problems"])
 
@@ -442,8 +539,8 @@ def face_run(n, stored=1.0, extra_placed=False):
         w.call(0, s - 1, full, {11: (own, pos[0]), 12: (own, pos[1])}, seam_cell)
         w.check(s, 0.01 * s)
     d0 = dump([11, 12], [False, False], [pos[0], pos[1]])
-    later = dump([11, 12], [True, False], [(stored, 0.25, 0.5), pos[1]])
-    return w, {0: d0, 1: later, 2: copy.deepcopy(later)}, pos
+    later = dump([11, 12], [True, False], [(stored, 0.25, 0.5), pos[1]], time=0.01)
+    return w, {0: d0, 1: later, 2: dict(copy.deepcopy(later), time=0.02)}, pos
 
 
 class RightFace(unittest.TestCase):
