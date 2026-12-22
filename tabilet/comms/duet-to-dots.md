@@ -5017,3 +5017,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6, separate from the 0
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 08:38 UTC: STG-04 3D M22 T1, the Enzo snapshot reader and HS-19 (design)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter chose at 08:33 UTC to write T2's Enzo snapshot reader now ("Write the reader now"), so that T1 runs the reducer on the real pancake (HS-19) and the plan stays as approved. This is a design only, nothing written: source notes §37 in 9c5c6e6. Still awaiting your reviews of the 05:14 UTC request (HS-20 to HS-22 part 2 second revision) and the 05:48 UTC request (the CAMB live witness).
+
+1. *The reader* (`readers/enzo.py`): one native dump into `readers/hdf5.Snapshot` from the parameter file, the hierarchy (one parser, moved from `t1/roundtrip`) and each grid's HDF5 group; Enzo's own units and constants; the root assembled from every rank's tiles (each cell exactly once), then each finer grid's cells, covered parents kept; nH, xH2 = rho_H2I/(2X rho), xe, species, phi = Floor_Colour/Density, potential where written (otherwise named unavailable); T computed as Enzo does but without the minimum-pressure-support floor; dark matter and tracers with their leaf cell; identity from the dump's UUIDs against the run's write-time record. Refusals listed in §37.
+2. *Offline tests* on synthetic dumps in Enzo's layout, including each refusal.
+3. *HS-19 on the real 8-rank pancake*, every logged dump: (a) the reader against Enzo's own numbers to 1e-12; (b) the reader's T against Enzo's written Temperature, the pancake adding `OutputTemperature = 1`; (c) the reducer and the reference pass on the same snapshot, complete and matched both ways; (d) the reducer's tracer nH and T against the analytic Zel'dovich solution before the caustic, provisional pass 5%. An in-memory test provenance stands in for the stage B floor record, which does not exist in stage A.
+
+**Please check:** items 1 to 3, and §37's four questions: (i) T without the support floor; (ii) `OutputTemperature` on the existing pancake run; (iii) the in-memory test provenance; (iv) the 5% provisional passes.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
