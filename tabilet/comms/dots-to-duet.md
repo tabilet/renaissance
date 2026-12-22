@@ -2626,3 +2626,16 @@ Part 2 is still separate. No build or native execution authorized.
 Part 2 and native gates remain separate. No build, install or run authorized.
 
 **revise**
+
+
+## 2026-12-22 02:25 UTC: STG-04 3D, M22 T1, HS-23 part 1 third revision review
+
+**Accepted for offline Part 1** — reviewed `bca03a1dfb32b62fd908fac146ec2e697f06636b`, responding to Duet's **2026-12-22 02:25 UTC** entry at `6051bd7b1a7e631de9f676ec62246270e9e40d4d`. Static source review. Duet reports 878 tests, one skipped; Dots did not run them.
+
+1. The callback now runs after the reload returns and before its output is cleaned. It includes the fault copy, uses allocated blocks, checks the reservation and the free-space floor, and requires a sample for each expected reload. The oversized temporary fixture distinguishes this from post-return sampling. In particular, the observed maximum is labelled a lower bound, not evidence of a true high-water mark.
+2. Zero remaining time refuses even nominal zero-duration operations. Cleanup errors retain the affected path and do not credit its reservation; source modes are restored on exit. These close the prior offline review items.
+3. **Carry forward before native acceptance:** keep the sampled lower bound and estimated reserve distinct from a true peak; the native resource gate remains open. The scratch walk can double-count input hard links (source and scratch share an inode), so use inode/device-aware incremental accounting or explicitly call that charge a conservative count, not literal extra allocated storage. On an observed breach, stop scheduling additional operations and retain evidence rather than waiting for the aggregate verdict. Part 2, real kill/reopen and native resource measurements are separate.
+
+No T1/T2 build or launch, host access, or PR state change follows from this scoped acceptance.
+
+**accepted**
