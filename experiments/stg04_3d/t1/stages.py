@@ -757,7 +757,7 @@ def reducer_pancake(leg_ok, args, runs, h5py=None):
         cfg = problems.enzo_params("pancake", "patched")
         mode = E.Mode(int(cfg.get("MultiSpecies", "0")), int(cfg["DualEnergyFormalism"]),
                       cfg.get("FloorHistory") == "1", production=False)
-        return RP.judge(collect.strict_dump_paths(d), h5py, float(used["FloorHistoryThreshold"]),
+        return RP.judge(d, h5py, float(used["FloorHistoryThreshold"]),
                         args.attempt, param, record, mode, used, problems.PANCAKE_Z_COLLAPSE)
     except Exception as e:
         return {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}

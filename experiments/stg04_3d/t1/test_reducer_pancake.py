@@ -50,6 +50,7 @@ def pancake_dump(z, cycle, i, t_scale=1.0, rho_scale=1.0, written_unclamped=Fals
     d.params.update({"CosmologyCurrentRedshift": f"{z:.6f}", "TopGridDimensions": f"{N} {N} {N}",
                      "MultiSpecies": "0", "InitialCycleNumber": str(cycle), "Gamma": str(GAMMA),
                      "Mu": str(MU), "HydrogenFractionByMass": f"{X:f}", "OutputTemperature": "1",
+                     "InitialTime": repr(1.0 + 0.25 * cycle),
                      "MetaDataDatasetUUID": dataset or f"dset-{i}"})
     if drop_output_temperature:
         d.params.pop("OutputTemperature")
@@ -100,15 +101,14 @@ class Series:
             p, h5 = d.write(os.path.join(tmp, f"d{i}"))
             self.files.update(h5.files)
             self.paths.append(p)
-            rows.append((os.path.relpath(p, tmp), int(d.params["InitialCycleNumber"])))
+            rows.append((os.path.relpath(p, tmp), int(d.params["InitialCycleNumber"]), d.params["InitialTime"]))
         with open(os.path.join(tmp, "OutputLog"), "w") as f:
-            for rel, c in rows:
-                f.write(f"DATASET WRITTEN {rel} {c} 1.0 0\n")
+            for rel, c, t in rows:
+                f.write(f"DATASET WRITTEN {rel} {c} {t} 0\n")
         self.record = RP.output_record(tmp, ATTEMPT, "a" * 64, self.param)
 
     def judge(self, record=None, attempt=ATTEMPT):
-        from experiments.stg04_3d.t1 import collect
-        return RP.judge(collect.strict_dump_paths(self.dir), TR.FakeH5(self.files), 1e-3, attempt, self.param,
+        return RP.judge(self.dir, TR.FakeH5(self.files), 1e-3, attempt, self.param,
                         self.record if record is None else record, MODE, E.read_params(self.param), ZC)
 
 
@@ -181,6 +181,63 @@ class HS19(unittest.TestCase):
         self.assertFalse(r["verdict"])
         self.assertFalse(r["dumps"][0]["native"]["verdict"])
 
+    def corrupt(self, fn):
+        s = Series(self.run_dir(), series())
+        real = E.read_snapshot
+
+        def wrapped(*a, **k):
+            snap = real(*a, **k)
+            fn(snap)
+            return snap
+        with mock.patch.object(E, "read_snapshot", wrapped):
+            return s.judge()
+
+    def test_a_flipped_sticky_flag_fails(self):
+        def flip(snap):
+            snap.tracers["flag"][:] = 1 - snap.tracers["flag"]
+        r = self.corrupt(flip)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("sticky flag" in p for p in r["dumps"][0]["native"]["problems"]))
+
+    def test_a_substituted_phi_fails(self):
+        def phi(snap):
+            snap.gas["phi"][:] = 2e-4                  # valid-looking, both paths would agree
+        r = self.corrupt(phi)
+        self.assertFalse(r["verdict"])
+        self.assertFalse(r["dumps"][0]["native"]["verdict"])
+
+    def test_a_tracer_native_mass_or_the_box_wrong_fails(self):
+        def mass(snap):
+            snap.tracers["mass"] = snap.tracers["mass"] * 1.5
+        self.assertTrue(any("native mass" in p for p in self.corrupt(mass)["dumps"][1]["native"]["problems"]))
+
+        def box(snap):
+            snap.box *= 1.001
+        self.assertTrue(any("physical" in p for p in self.corrupt(box)["dumps"][0]["native"]["problems"]))
+
+    def test_a_measured_field_missing_on_both_paths_fails(self):
+        def drop(snap):
+            snap.tracers.pop("mass")                   # both paths then name mass unavailable alike
+        r = self.corrupt(drop)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("lacks the measured mass" in p for p in r["dumps"][0]["paths"]["problems"]))
+        self.assertTrue(r["dumps"][0]["paths"]["n_problems"] > 0)
+
+    def test_a_measured_value_of_the_wrong_kind(self):
+        from experiments.stg04_3d.t1.reducer_pancake import schema_problems
+        s = Series(self.run_dir(), series())
+        snap = E.read_snapshot(s.paths[0], TR.FakeH5(s.files), dict(TR.IDENT, simulation_uuid=TR.UUID), MODE)
+        rec = {(k, 0): {} for k in RP.SINGLE_KEYS}
+        rec[("chemistry", 0)] = {"available": False}
+        rec[("inventory", 0)] = {"n_dm": 0}
+        for t in snap.tracers["id"]:
+            rec[("tracer", int(t))] = {"cell": 1, "leaf": [0, 1, 2, 3], "flag": 0, "pos": [1.0, 2.0, 3.0], "nH": 1.0,
+                                       "T": float("nan"), "phi": 0.0, "level": 0, "affected": False, "region": "out",
+                                       "region_terms": [], "mass": 1.0,
+                                       "unavailable": {f: "x" for f in RP.CHEM_FIELDS}}
+        bad = schema_problems(rec, snap, "x")
+        self.assertTrue(bad and all(" T " in p for p in bad) and any("T = nan" in p for p in bad), bad[:3])
+
     def test_a_missing_intermediate_output(self):
         r = Series(self.run_dir(), [d for i, d in enumerate(series()) if i != 2]).judge()
         self.assertFalse(r["verdict"])
@@ -203,7 +260,25 @@ class HS19(unittest.TestCase):
                     g.write(f.read())
         r = s.judge()
         self.assertFalse(r["verdict"])
-        self.assertIn("is not the file recorded", r["series"]["why"])
+        self.assertIn("not the bytes recorded", r["series"]["why"])
+
+    def test_a_rank_payload_changed_under_the_same_headers(self):
+        s = Series(self.run_dir(), series())
+        grp = s.files[os.path.join(os.path.dirname(s.paths[2]), "data0001.cpu0000")]["Grid00000001"]
+        grp["Density"] = grp["Density"] * 1.01                    # one rank file's cells, headers untouched
+        fp = os.path.join(os.path.dirname(s.paths[2]), "data0001.cpu0000")
+        with open(fp, "a") as f:
+            f.write("changed")
+        r = s.judge()
+        self.assertFalse(r["verdict"])
+        self.assertIn("data0001", r["series"]["why"])
+        self.assertIn("not the bytes recorded", r["series"]["why"])
+
+    def test_a_log_cycle_or_time_not_the_dumps_own(self):
+        s = Series(self.run_dir(), series())
+        rec = copy.deepcopy(s.record)
+        rec["outputs"][1]["log_time"] += 0.5
+        self.assertIn("not the dump's own", s.judge(record=rec)["series"]["why"])
 
     def test_another_attempt_or_no_record(self):
         s = Series(self.run_dir(), series())

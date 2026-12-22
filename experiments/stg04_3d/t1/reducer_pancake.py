@@ -74,8 +74,35 @@ MPC_CM = 3.0856775814913673e24
 M_P = 1.67262192369e-24
 MSUN_ENZO = 1.9891e33          # the unit the snapshot's masses are in (phys_constants.h)
 
-TRACER_REQUIRED = ("cell", "leaf", "flag", "pos", "nH", "T", "phi", "level", "affected", "region",
-                   "region_terms", "mass")
+# the measured fields every tracer record must hold in HS-19's patched gas-only dumps: present
+# (never only named unavailable) and of the right kind; chemistry and its masks stay unavailable
+TRACER_REQUIRED = {"cell": "int", "leaf": "locator", "flag": "flag", "pos": "vec3", "nH": "pos", "T": "pos",
+                   "phi": "finite", "level": "int", "affected": "bool", "region": "region",
+                   "region_terms": "list", "mass": "pos"}
+REGIONS = ("in", "unknown", "outside_partial", "out")
+
+
+def _kind_ok(kind, v):
+    num = isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, (bool, np.bool_))
+    if kind == "int":
+        return isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_))
+    if kind == "flag":
+        return isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_)) and v in (0, 1)
+    if kind == "bool":
+        return isinstance(v, (bool, np.bool_))
+    if kind == "pos":
+        return num and math.isfinite(float(v)) and float(v) > 0
+    if kind == "finite":
+        return num and math.isfinite(float(v))
+    if kind == "vec3":
+        return isinstance(v, (list, tuple)) and len(v) == 3 and all(_kind_ok("finite", x) for x in v)
+    if kind == "locator":
+        return isinstance(v, (list, tuple)) and len(v) == 4 and all(_kind_ok("int", x) for x in v)
+    if kind == "region":
+        return v in REGIONS
+    if kind == "list":
+        return isinstance(v, (list, tuple))
+    return False
 CHEM_FIELDS = ("e1", "label", "xH2", "xe")
 SINGLE_KEYS = ("inventory", "floor", "run", "weight", "region", "chemistry", "p2")
 
@@ -95,19 +122,30 @@ def _params(path):
     return out
 
 
+def payload_files(param_path):
+    """Every file of one dump: the parameter file, its hierarchy and every data file beside it
+    named for it (`<dump>.cpu*`), each with its byte count and SHA-256."""
+    base, stem = os.path.dirname(param_path), os.path.basename(param_path)
+    names = [stem, stem + ".hierarchy"] + sorted(n for n in os.listdir(base)
+                                                 if re.fullmatch(re.escape(stem) + r"\.cpu\d+", n))
+    return [{"name": n, "bytes": os.path.getsize(os.path.join(base, n)), "sha256": sha_file(os.path.join(base, n))}
+            for n in names]
+
+
 def output_record(run_dir, attempt, build_sha256, param_path):
     """The leg's outputs as the runner sees them when Enzo exits, written into the stage record
-    before any judging."""
+    before any judging: for each OutputLog row its path, the log's cycle and time, the dump's own
+    cycle, time, redshift and UUIDs, and every file of the dump (payload_files)."""
     from experiments.stg04_3d.t1 import collect
     manifest, manifest_sha = attempt
     rows = []
-    for p, cycle, _ in collect.output_log(run_dir):
+    for p, cycle, time in collect.output_log(run_dir):
         pp = _params(p)
-        rows.append({"path": os.path.normpath(p), "cycle": int(cycle), "param_sha256": sha_file(p),
-                     "hierarchy_sha256": sha_file(p + ".hierarchy"),
+        rows.append({"path": os.path.normpath(p), "cycle": int(cycle), "log_time": float(time),
+                     "native_cycle": int(pp["InitialCycleNumber"]), "native_time": float(pp["InitialTime"]),
                      "dataset_uuid": pp.get("MetaDataDatasetUUID"),
                      "simulation_uuid": pp.get("MetaDataSimulationUUID"),
-                     "redshift": float(pp["CosmologyCurrentRedshift"])})
+                     "redshift": float(pp["CosmologyCurrentRedshift"]), "files": payload_files(p)})
     return {"attempt_id": manifest["attempt_id"], "attempt_sha256": manifest_sha,
             "build_sha256": build_sha256, "param_sha256": sha_file(param_path), "outputs": rows}
 
@@ -124,7 +162,7 @@ def _after(z, x):
     return z - STEP * (1 + z) <= x <= z * (1 + 1e-9) + 1e-9
 
 
-def check_series(record, paths, attempt, build_sha256, param_path, sched):
+def check_series(record, run_dir, paths, attempt, build_sha256, param_path, sched):
     """(i): the dumps against the write-time record and the intended schedule."""
     if not record:
         return {"verdict": False, "why": "no write-time output record"}
@@ -139,11 +177,31 @@ def check_series(record, paths, attempt, build_sha256, param_path, sched):
     rows = record.get("outputs", [])
     if [r["path"] for r in rows] != [os.path.normpath(p) for p in paths]:
         why.append("OutputLog does not list the recorded outputs")
+    from experiments.stg04_3d.t1 import collect
+    try:
+        log = {os.path.normpath(p): (c, t) for p, c, t in collect.output_log(run_dir)}
+    except (OSError, ValueError):
+        log = {}
     for r in rows:
-        if not (os.path.exists(r["path"]) and os.path.exists(r["path"] + ".hierarchy")) \
-                or sha_file(r["path"]) != r["param_sha256"] \
-                or sha_file(r["path"] + ".hierarchy") != r["hierarchy_sha256"]:
-            why.append(f"{r['path']} is not the file recorded")
+        try:
+            now = payload_files(r["path"])
+        except OSError:
+            now = None
+        if now != r.get("files"):
+            why.append(f"{r['path']}: its files are not the bytes recorded")
+            continue
+        pp = _params(r["path"])
+        native = (int(pp["InitialCycleNumber"]), float(pp["InitialTime"]), float(pp["CosmologyCurrentRedshift"]),
+                  pp.get("MetaDataDatasetUUID"), pp.get("MetaDataSimulationUUID"))
+        if native != (r["native_cycle"], r["native_time"], r["redshift"], r["dataset_uuid"], r["simulation_uuid"]):
+            why.append(f"{r['path']}: the dump's values are not those recorded")
+        if r["cycle"] != r["native_cycle"] or not math.isclose(r["log_time"], r["native_time"], rel_tol=1e-12, abs_tol=0):
+            why.append(f"{r['path']}: OutputLog's cycle or time is not the dump's own")
+        if log.get(r["path"]) is not None and (log[r["path"]][0] != r["cycle"]
+                                               or not math.isclose(log[r["path"]][1], r["log_time"], rel_tol=1e-15)):
+            why.append(f"{r['path']}: OutputLog now gives another cycle or time")
+        if not (math.isfinite(r["redshift"]) and math.isfinite(r["native_time"])):
+            why.append(f"{r['path']}: a redshift or time that is not finite")
     ds = [r["dataset_uuid"] for r in rows]
     if any(not d for d in ds) or len(set(ds)) != len(ds):
         why.append("a dataset UUID is missing or reused")
@@ -197,7 +255,10 @@ def native_grids(param_path, h5py):
     box_mpc = float(p["CosmologyComovingBoxSize"])
     zi = float(p["CosmologyInitialRedshift"])
     units = {"d": 1.8788e-29 * om * h * h * (1 + z) ** 3, "l": 3.0857e24 * box_mpc / h / (1 + z),
-             "v": 1.22475e7 * box_mpc * math.sqrt(om) * math.sqrt(1 + zi)}
+             "v": 1.22475e7 * box_mpc * math.sqrt(om) * math.sqrt(1 + zi),
+             # absolute, from CODATA: the proper box and the time unit 1 / (H0 sqrt(1.5 Omega_m) (1 + z_i)^1.5)
+             "box_kpc": box_mpc / h / (1 + z) * MPC_CM / (MPC_CM / 1000.0),
+             "t_s": float(p["InitialTime"]) / (100.0 * h * 1e5 / MPC_CM * math.sqrt(1.5 * om) * (1 + zi) ** 1.5)}
     with open(param_path + ".hierarchy") as f:
         text = f.read()
     grids = []
@@ -216,7 +277,7 @@ def native_grids(param_path, h5py):
             grp = f[f"Grid{gid:08d}"]
             n = np.array([e - s + 1 for s, e in zip(si, ei)])
             g = {"id": gid, "left": le, "dx": (rt - le) / n}
-            for k in ("Density", "x-velocity", "y-velocity", "z-velocity", "Temperature"):
+            for k in ("Density", "x-velocity", "y-velocity", "z-velocity", "Temperature", "Floor_Colour"):
                 a = np.asarray(grp[k][...], float)
                 if a.shape == tuple(reversed(dims)) and tuple(dims) != tuple(n):
                     a = a[si[2]:ei[2] + 1, si[1]:ei[1] + 1, si[0]:ei[0] + 1]
@@ -224,6 +285,8 @@ def native_grids(param_path, h5py):
             if npart:
                 g["particles"] = {"id": np.asarray(grp["particle_index"][...], np.int64),
                                   "type": np.asarray(grp["particle_type"][...], np.int64),
+                                  "mass": np.asarray(grp["particle_mass"][...], float),
+                                  "creation_time": np.asarray(grp["creation_time"][...], float),
                                   "pos": np.stack([np.asarray(grp[f"particle_position_{a}"][...], float)
                                                    for a in "xyz"], 1)}
             grids.append(g)
@@ -233,8 +296,16 @@ def native_grids(param_path, h5py):
 
 
 def check_native(param_path, h5py, snap):
-    """(a): every native cell and particle against the snapshot."""
+    """(a): every native cell (mass, velocities, written T, phi) and particle (ID, type, position,
+    native mass on its storage grid, sticky flag) against the snapshot, and the absolute box and
+    time. The tracer's native mass is its particle mass, a transport quantity; its represented gas
+    weight is the run's (readers/floor.Run.weight) and is not compared here."""
     grids, u = native_grids(param_path, h5py)
+    bad = []
+    if abs(snap.box / u["box_kpc"] - 1) > 1e-4:
+        bad.append(f"the box {snap.box} kpc is not the physical {u['box_kpc']} kpc")
+    if abs(snap.t_myr * 3.15576e13 / u["t_s"] - 1) > 1e-4:
+        bad.append(f"the time {snap.t_myr} Myr is not the physical {u['t_s'] / 3.15576e13} Myr")
     root_w = max(g["dx"][0] for g in grids)
     pos = np.asarray(snap.gas["pos"], float) / snap.box
     width = np.asarray(snap.gas["width"], float) / snap.box
@@ -242,7 +313,8 @@ def check_native(param_path, h5py, snap):
     ijk = np.rint(pos / width[:, None] - 0.5).astype(np.int64)
     where = {key: i for i, key in enumerate(zip(depth.tolist(), *ijk.T.tolist()))}
     seen = np.zeros(len(depth), bool)
-    worst, bad = 0.0, []
+    worst = 0.0
+    phi = np.asarray(snap.gas["phi"], float)
     for g in grids:
         d = int(round(math.log2(root_w / g["dx"][0])))
         start = np.rint(g["left"] / g["dx"]).astype(np.int64)
@@ -257,31 +329,41 @@ def check_native(param_path, h5py, snap):
             v = np.array([g[f"{a}-velocity"][kz, jy, ix] for a in "xyz"]) * u["v"] / 1e5
             e = max(abs(float(snap.gas["mass"][c]) / m - 1),
                     float(np.max(np.abs(np.asarray(snap.gas["vel"][c]) - v))) / max(float(np.max(np.abs(v))), 1e-30),
-                    abs(float(snap.gas["T_written"][c]) / g["Temperature"][kz, jy, ix] - 1))
+                    abs(float(snap.gas["T_written"][c]) / g["Temperature"][kz, jy, ix] - 1),
+                    abs(phi[c] - g["Floor_Colour"][kz, jy, ix] / r))
             worst = max(worst, e)
-            if e > TOL_NATIVE:
+            if not e <= TOL_NATIVE:
                 bad.append(f"grid {g['id']} cell {key} differs by {e:.3g}")
     if not seen.all():
         bad.append(f"{int((~seen).sum())} snapshot cells match no native cell")
     snap_p = {}
     for kind, s in (("dm", snap.dm), ("tracer", snap.tracers)):
         for i, pid in enumerate(np.asarray(s.get("id", []), np.int64).tolist()):
-            snap_p[pid] = (kind, np.asarray(s["pos"][i], float) / snap.box)
+            snap_p[pid] = (kind, np.asarray(s["pos"][i], float) / snap.box,
+                           float(s["mass"][i]) if "mass" in s else math.nan,
+                           int(s["flag"][i]) if kind == "tracer" else None)
     native_p = {}
     for g in grids:
         if "particles" in g:
             pp = g["particles"]
-            for pid, t, xyz in zip(pp["id"].tolist(), pp["type"].tolist(), pp["pos"]):
+            for j, pid in enumerate(pp["id"].tolist()):
                 if pid in native_p:
                     bad.append(f"particle {pid} twice in the native data")
-                native_p[pid] = ({1: "dm", 3: "tracer"}.get(t, "other"), xyz)
+                kind = {1: "dm", 3: "tracer"}.get(int(pp["type"][j]), "other")
+                native_p[pid] = (kind, pp["pos"][j],
+                                 pp["mass"][j] * u["d"] * (g["dx"][0] * u["l"]) ** 3 / MSUN_ENZO,
+                                 int(pp["creation_time"][j] >= 0.5) if kind == "tracer" else None)
     if set(native_p) != set(snap_p):
         bad.append("the particle IDs differ")
     else:
-        for pid, (kind, xyz) in native_p.items():
-            k2, x2 = snap_p[pid]
+        for pid, (kind, xyz, m, flag) in native_p.items():
+            k2, x2, m2, f2 = snap_p[pid]
             if kind != k2 or float(np.max(np.abs(np.asarray(xyz) - x2))) > TOL_NATIVE:
                 bad.append(f"particle {pid} differs in type or position")
+            if not abs(m2 / m - 1) <= TOL_NATIVE:
+                bad.append(f"particle {pid}: native mass {m}, snapshot {m2}")
+            if flag != f2:
+                bad.append(f"tracer {pid}: native sticky flag {flag}, snapshot {f2}")
     return {"verdict": not bad, "worst_rel": worst, "n_cells": int(seen.sum()), "n_particles": len(native_p),
             "problems": bad[:10], "n_problems": len(bad)}
 
@@ -320,9 +402,11 @@ def schema_problems(out, snap, name):
     for t in ids:
         r = out.get(("tracer", t), {})
         un = r.get("unavailable", {})
-        for f in TRACER_REQUIRED:
-            if f not in r and f not in un:
-                bad.append(f"{name}: tracer {t} lacks {f}")
+        for f, kind in TRACER_REQUIRED.items():
+            if f not in r:
+                bad.append(f"{name}: tracer {t} lacks the measured {f}" + (" (named unavailable)" if f in un else ""))
+            elif not _kind_ok(kind, r[f]):
+                bad.append(f"{name}: tracer {t} {f} = {r[f]!r} is not a valid {kind}")
         for f in CHEM_FIELDS:
             if no_chem and (f in r or f not in un):
                 bad.append(f"{name}: tracer {t} {f} not unavailable")
@@ -385,6 +469,8 @@ def check_analytic(records, run_params, z_collapse, gamma, mu, X, tol=TOL_ANALYT
         return n_zones * np.asarray(x, float) - 0.5 * n_zones
 
     a0 = (1 + z_collapse) / (1 + first.z)
+    if any(("tracer", i) not in first_red for i in ids):
+        return {"verdict": False, "why": "no reducer tracer records on the first dump"}
     q_t = lagrangian(zone([first_red[("tracer", i)]["pos"][0] / first.box for i in ids]), a0, n_zones)
     worst = {n: (0.0, None) for n in ("mean", "density", "centre", "sampling", "temperature", "position")}
     counts = {"cells": 0, "unclamped": 0, "clamped": 0, "excluded": 0}
@@ -404,6 +490,8 @@ def check_analytic(records, run_params, z_collapse, gamma, mu, X, tol=TOL_ANALYT
         w = np.asarray(snap.gas["width"], float) ** 3
         measured = float((np.asarray(snap.gas["nH"]) * w).sum() / w.sum())
         keep("mean", abs(measured / nbar - 1), {"z": snap.z})
+        if any(("tracer", i) not in red for i in ids):
+            return {"verdict": False, "why": f"no reducer tracer records at cycle {snap.cycle}"}
         rec_t = [red[("tracer", i)] for i in ids]
         cells = np.array([r["cell"] for r in rec_t])
         xc = zone(np.asarray(snap.gas["pos"])[cells, 0] / snap.box)
@@ -442,14 +530,16 @@ def check_analytic(records, run_params, z_collapse, gamma, mu, X, tol=TOL_ANALYT
             "centre_within_tolerance": bool(worst["centre"][0] <= tol)}
 
 
-def judge(paths, h5py, phi_c, attempt, param_path, record, mode, run_params, z_collapse):
-    """HS-19 over every logged dump (paths, in OutputLog order). record: the write-time output
-    record from the stage's own run record; mode: the run's configured readers/enzo.Mode;
-    run_params: the run's own parameters (its parameter file)."""
+def judge(run_dir, h5py, phi_c, attempt, param_path, record, mode, run_params, z_collapse):
+    """HS-19 over every dump the run's OutputLog lists (the strict route, in order). record: the
+    write-time output record from the stage's own run record; mode: the run's configured
+    readers/enzo.Mode; run_params: the run's own parameters (its parameter file)."""
     from experiments.stg04_3d.readers import enzo as E, floor as F
+    from experiments.stg04_3d.t1 import collect
+    paths = collect.strict_dump_paths(run_dir)
     manifest, _ = attempt
     build = manifest["binding"]["binaries"]["patched"]
-    series = check_series(record, paths, attempt, build, param_path, schedule(run_params))
+    series = check_series(record, run_dir, paths, attempt, build, param_path, schedule(run_params))
     out = {"series": series}
     if not series["verdict"]:
         return dict(out, verdict=False, why=f"the dump series: {series['why']}")
@@ -463,7 +553,11 @@ def judge(paths, h5py, phi_c, attempt, param_path, record, mode, run_params, z_c
     for p, s in zip(paths, snaps):
         a = check_native(p, h5py, s)
         b = check_temperature(s, p)
-        red, c = check_paths(s, floor, run)
+        try:
+            red, c = check_paths(s, floor, run)
+        except (ValueError, KeyError, IndexError) as e:   # a path refusing the snapshot: recorded
+            red, c = {}, {"verdict": False, "problems": [f"a path refused the dump: {type(e).__name__}: {e}"],
+                          "n_problems": 1, "chemistry": None}
         records.append((s, red))
         out["dumps"].append({"dump": p, "cycle": s.cycle, "z": s.z, "native": a, "temperature": b, "paths": c})
         ok = ok and a["verdict"] and b["verdict"] and c["verdict"]

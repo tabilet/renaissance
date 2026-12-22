@@ -333,15 +333,20 @@ def _files_match(param_path, grids, h5py):
     on_disk = {os.path.join(base, n) for n in os.listdir(base) if re.fullmatch(re.escape(stem) + r"\.cpu\d+", n)}
     if on_disk - named:
         raise ValueError(f"data files no grid names: {sorted(os.path.basename(x) for x in on_disk - named)}")
-    listed = {f"Grid{g['id']:08d}" for g in grids}
+    # per file, both ways: exactly the groups of the grids that name that file
+    want = {}
+    for g in grids:
+        if "BaryonFileName" in g:
+            want.setdefault(os.path.join(base, os.path.basename(g["BaryonFileName"])), set()).add(f"Grid{g['id']:08d}")
     for path in sorted(named):
         f = h5py.File(path, "r")
         try:
-            extra = {k for k in f.keys() if k.startswith("Grid")} - listed
+            have = {k for k in f.keys() if k.startswith("Grid")}
         finally:
             f.close()
-        if extra:
-            raise ValueError(f"{os.path.basename(path)} holds groups the hierarchy does not list: {sorted(extra)}")
+        if have != want[path]:
+            raise ValueError(f"{os.path.basename(path)} holds groups {sorted(have - want[path])} the hierarchy "
+                             f"does not place there and lacks {sorted(want[path] - have)}")
 
 
 def _required(names, ms, dual, mode, g):
@@ -390,6 +395,8 @@ def _cells(x, f, u, X, gamma, mu, ms, dual, box_kpc, vkm):
     sp = {k: f[v] for k, v in SPECIES.items() if v in f}
     if ms and len(sp) < (9 if ms > 1 else 6):
         raise ValueError(f"MultiSpecies {ms} but species fields {sorted(sp)}")
+    if any((v < 0).any() for v in sp.values()):
+        raise ValueError(f"grid {x['g']['id']} has a negative species density")
     pc = _pressure(e, rho, gamma, sp, ms, u["temperature"])
     T = temperature(pc, rho, sp, ms, mu, u["temperature"])
     w = x["width"]
@@ -478,8 +485,15 @@ def _particle_sets(grp, g, x, u, box_kpc, vkm):
     pos = np.stack([np.asarray(grp[f"particle_position_{a}"][...], float) for a in "xyz"], 1)
     vel = np.stack([np.asarray(grp[f"particle_velocity_{a}"][...], float) for a in "xyz"], 1)
     mass = np.asarray(grp["particle_mass"][...], float)
-    if not (np.isfinite(pos).all() and np.isfinite(vel).all() and np.isfinite(mass).all()):
+    ct = np.asarray(grp["creation_time"][...], float) if "creation_time" in grp else None
+    if not (np.isfinite(pos).all() and np.isfinite(vel).all() and np.isfinite(mass).all()
+            and (ct is None or np.isfinite(ct).all())):
         raise ValueError(f"grid {g['id']} holds a particle value that is not finite")
+    if (mass <= 0).any():
+        raise ValueError(f"grid {g['id']} holds a particle mass that is not positive")
+    ids = np.asarray(grp["particle_index"][...])
+    if ids.dtype.itemsize not in (4, 8) or (ids < 0).any() or (ids > 2 ** 53).any():
+        raise ValueError(f"grid {g['id']}: particle IDs outside the native range")
     left, right = np.array(g["GridLeftEdge"]), np.array(g["GridRightEdge"])
     if ((pos < left) | (pos > right)).any():
         raise ValueError(f"grid {g['id']} holds a particle outside its edges")
@@ -488,7 +502,7 @@ def _particle_sets(grp, g, x, u, box_kpc, vkm):
            "id": np.asarray(grp["particle_index"][...], np.int64),
            "type": np.asarray(grp["particle_type"][...], np.int64),
            "width": np.full(n, w * box_kpc)}
-    out["creation_time"] = np.asarray(grp["creation_time"][...], float) if "creation_time" in grp else None
+    out["creation_time"] = ct
     out["pos"] = out["pos_box"] * box_kpc
     return out
 

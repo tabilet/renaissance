@@ -1887,3 +1887,35 @@ pancake writes none); that is open for T2's halos.
 7. *Scope* (design item 5): HS-19 checks root tiling, the tracer path and the two programs on a
    gas-only root grid. It establishes nothing about AMR refinement, dark matter or chemistry, which
    keep their own native tests.
+
+**Second revision (Dots' 15:40 UTC review of 15c2b7c).** The 5% exploratory gate, the 0.1-cell
+position gate and the gas-only scope stay as they are.
+1. *Output identity down to the bytes.* The write-time record now pins every file of each dump
+   (`reducer_pancake.payload_files`: the parameter file, its hierarchy and every `<dump>.cpu*` data
+   file, each with its byte count and SHA-256) at the same post-run boundary, and keeps OutputLog's
+   cycle and time beside the dump's own cycle, time, redshift and UUIDs. The judge, before reading
+   anything, requires the complete file set to be the bytes recorded, the dump's values to be those
+   recorded, OutputLog's cycle and time to be the dump's own (time to 1e-12) and OutputLog to still
+   give them, and redshift and time to be finite. Tests: a rank data file changed under unchanged
+   parameter and hierarchy files, and a log time that is not the dump's.
+2. *Native inventory by file.* Groups are reconciled per data file, both ways: each file must hold
+   exactly the groups of the grids the hierarchy places there, so a group copied into a second named
+   file is refused (tested). The reader also refuses a tracer flag (`creation_time`) that is not
+   finite (+inf, -inf and NaN tested), a particle mass that is not positive, particle IDs outside
+   0 to 2^53 or not 4- or 8-byte integers, and a negative species density; the floor colour, like
+   every field, must be finite. HS-19's root-only leg says nothing about native AMR: there the
+   reducer's complete-parent proof (`reducer/leaves`) is still required.
+3. *The scientific values, independently.* `check_native` now also compares each cell's phi with
+   the native Floor_Colour / Density, each particle's mass with its native `particle_mass` on its
+   storage grid, each tracer's sticky flag with its native `creation_time`, and the snapshot's box
+   and time with the physical values from CODATA (1e-4). A tracer's native mass is a transport
+   quantity; its represented gas weight is the run's (`readers/floor.Run.weight`) and is not
+   compared. Tests: every sticky flag flipped, a valid-looking phi substituted, a tracer mass
+   scaled, the box scaled by 1.001. The potential stays unavailable.
+4. *Record completeness.* In HS-19's patched gas-only dumps every tracer record must hold its
+   measured cell, locator, flag, position, nH, T, phi, level, affected, region, region terms and
+   native mass, present and of the right kind (positive nH, T and mass, a finite phi, a flag of 0 or
+   1, an integer cell and level, a four-integer locator, a known region); a field both paths name
+   unavailable alike fails. Chemistry and its masks stay unavailable, never negatives. Tests:
+   tracer masses missing from both paths, and a non-finite T. A path that refuses a dump is
+   recorded as a failure of that dump rather than stopping the judge.

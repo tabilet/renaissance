@@ -114,20 +114,32 @@ class Dump:
         return {"id": gid, "level": level, "left": left, "right": right, "dims": np.asarray(dims), "ghost": g,
                 "fields": f}
 
-    def write(self, d, drop_group=None, extra_hier="", extra_group=None, extra_file=False, payload_on=None):
+    def write(self, d, drop_group=None, extra_hier="", extra_group=None, extra_file=False, payload_on=None,
+              dup_into_second=False):
         self.path = os.path.join(d, "DD0001", "data0001")
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         with open(self.path, "w") as f:
             for k, v in self.params.items():
                 f.write(f"{k} = {v}\n")
-        files = {os.path.join(os.path.dirname(self.path), "data0001.cpu0000"): {}}
-        h5 = files[os.path.join(os.path.dirname(self.path), "data0001.cpu0000")]
+        here = os.path.dirname(self.path)
+        files = {os.path.join(here, "data0001.cpu0000"): {}}
+        for g in self.grids:
+            files.setdefault(os.path.join(here, g.get("file", "data0001.cpu0000")), {})
+        h5 = files[os.path.join(here, "data0001.cpu0000")]
         if extra_group:
             h5[extra_group] = {}
         if extra_file:
             files[os.path.join(os.path.dirname(self.path), "data0001.cpu0007")] = {}
-        for fp in files:
-            open(fp, "w").close()         # the data file on disk; its groups are in the fake
+        for fp, content in files.items():
+            # the data file on disk stands for its groups, which the fake h5py serves: its bytes are
+            # a digest of every array, so any change to the data changes the file
+            import hashlib
+            h = hashlib.sha256()
+            for gname in sorted(content):
+                for k in sorted(content[gname]):
+                    h.update(gname.encode() + k.encode() + np.ascontiguousarray(content[gname][k]).tobytes())
+            with open(fp, "w") as f:
+                f.write(h.hexdigest())
         with open(self.path + ".hierarchy", "w") as f:
             for g in self.grids:
                 p = self.particles.get(g["id"])
@@ -141,7 +153,7 @@ class Dump:
                         f"GridEndIndex = {' '.join(map(str, ei))}\n"
                         f"GridLeftEdge = {' '.join(repr(float(x)) for x in g['left'])}\n"
                         f"GridRightEdge = {' '.join(repr(float(x)) for x in g['right'])}\n"
-                        f"BaryonFileName = ./data0001.cpu0000\nNumberOfParticles = {npart}\n"
+                        f"BaryonFileName = ./{g.get('file', 'data0001.cpu0000')}\nNumberOfParticles = {npart}\n"
                         "Pointer: Grid[1]->NextGridThisLevel = 0\n")
                 if g["id"] == drop_group:
                     continue
@@ -150,14 +162,17 @@ class Dump:
                     for i, a in enumerate("xyz"):
                         grp[f"particle_position_{a}"] = np.asarray(p["pos"], float)[:, i]
                         grp[f"particle_velocity_{a}"] = np.full(npart, 0.1 * (i + 1))
-                    grp["particle_mass"] = np.full(npart, 2.0)
+                    grp["particle_mass"] = np.full(npart, p.get("mass", 2.0))
                     grp["particle_index"] = np.asarray(p["id"], np.int64)
                     grp["particle_type"] = np.asarray(p["type"], int)
                     grp["creation_time"] = np.asarray(p["ct"], float)
                 if g["id"] == payload_on and not p:      # a payload under a zero count
                     grp["particle_index"] = np.array([5], np.int64)
-                h5[f"Grid{g['id']:08d}"] = grp
+                files[os.path.join(here, g.get("file", "data0001.cpu0000"))][f"Grid{g['id']:08d}"] = grp
             f.write(extra_hier)
+        if dup_into_second:                                     # grid 1's group copied into the second file
+            files[os.path.join(here, "data0001.cpu0001")]["Grid00000001"] = \
+                files[os.path.join(here, "data0001.cpu0000")]["Grid00000001"]
         return self.path, FakeH5(files)
 
     def active(self, g, name):
@@ -359,7 +374,7 @@ class Refusals(unittest.TestCase):
         self.refuse(d, "power of two")
 
     def test_a_missing_group_or_a_wrong_shape(self):
-        self.refuse(Dump(), "has no group", drop_group=3)
+        self.refuse(Dump(), "lacks ['Grid00000003']", drop_group=3)
         d = Dump()
         d.grids[-1]["fields"]["Density"] = d.grids[-1]["fields"]["Density"][:3]
         self.refuse(d, "dataset shape")
@@ -398,8 +413,20 @@ class Refusals(unittest.TestCase):
         self.refuse(d, "HydrogenFractionByMass")
 
     def test_groups_and_files_reconciled_both_ways(self):
-        self.refuse(Dump(), "does not list", extra_group="Grid00000099")
+        self.refuse(Dump(), "does not place there", extra_group="Grid00000099")
         self.refuse(Dump(), "no grid names", extra_file=True)
+
+    def test_a_group_copied_into_a_second_named_file(self):
+        d = Dump()
+        d.grids[1]["file"] = "data0001.cpu0001"           # grid 2 lives in a second rank file
+        with tempfile.TemporaryDirectory() as t:
+            path, h5 = d.write(t, dup_into_second=True)
+            with self.assertRaises(ValueError) as cm:
+                E.read_snapshot(path, h5, IDENT, mode_of(d))
+        self.assertIn("does not place there", str(cm.exception))
+        with tempfile.TemporaryDirectory() as t:          # the same layout without the copy reads
+            path, h5 = d.write(t)
+            E.read_snapshot(path, h5, IDENT, mode_of(d))
 
     def test_a_zero_count_with_particle_data(self):
         d = Dump(tiles=8)
@@ -423,6 +450,20 @@ class Refusals(unittest.TestCase):
         first = next(iter(d.particles))
         d.particles[first]["pos"][0, 0] = np.inf
         self.refuse(d, "not finite")
+        for bad in (np.inf, -np.inf, np.nan):                # a sticky flag that is not finite
+            d = Dump()
+            k = next(g for g, p in d.particles.items() if 3 in p["type"])
+            d.particles[k]["ct"][d.particles[k]["type"].index(3)] = bad
+            self.refuse(d, "not finite")
+        d = Dump()
+        d.grids[0]["fields"]["HII_Density"][4, 4, 4] = -1e-9
+        self.refuse(d, "negative species")
+        d = Dump()
+        d.particles[first]["mass"] = 0.0
+        self.refuse(d, "mass that is not positive")
+        d = Dump()
+        d.particles[first]["id"] = [-3] + list(d.particles[first]["id"][1:])
+        self.refuse(d, "native range")
 
     def test_overlapping_children(self):
         d = Dump()
