@@ -1717,3 +1717,89 @@ In `onezone_runs` a stop reports the check and step 0 as not measured, as any CA
 Tests: the witness's fields on the frozen layout; a library changed after the manifest; no
 manifest; a library named for another layout only; a library from elsewhere; `ic_inputs`
 stopping before CAMB runs when the witness fails; the one-zone wiring carrying the witness.
+
+## 37. The Enzo snapshot reader and HS-19, the reducer on the real pancake (design; Peter, 2026-12-22 08:33 UTC: "Write the reader now")
+
+Peter chose to write T2's Enzo snapshot reader now, so that T1 runs the reducer on a real
+pancake dump (HS-19) and the plan stays as approved. Not written yet: this is the design for
+Dots' review. All Enzo references are at 7409c9a.
+
+**The reader** (`readers/enzo.py`, `read_snapshot(param_path, h5py, identity)`) turns one native
+dump into `readers/hdf5.Snapshot`, the only code the reducer and the reference pass share.
+1. *What it reads.* The parameter file (redshift, time, cycle, box, cosmology, `TopGridDimensions`,
+   `HydrogenFractionByMass`, `Gamma`, `Mu`, `MultiSpecies`, `DualEnergyFormalism`,
+   `MetaDataSimulationUUID` and `MetaDataDatasetUUID`, WriteParameterFile.C:1327-1332), the text
+   hierarchy (`t1/roundtrip.read_hierarchy`, moved into the reader so both use one parser), and each
+   grid's HDF5 group, ghost zones cut as `roundtrip._active` does. It refuses: a non-comoving run,
+   RefineBy other than 2, a missing, extra or repeated grid group, a dataset of another shape,
+   a field named twice, a particle type other than 1 (dark matter) or 3 (tracer)
+   (macros_and_parameters.h:530-534), and a particle ID seen twice.
+2. *Units*, Enzo's own (CosmologyGetUnits.C, its constants verbatim; phys_constants.h's Mpc_cm =
+   3.0857e24, mh = 1.67262171e-24, SolarMass = 1.9891e33): positions and widths times the box in
+   proper kpc, ComovingBoxSize / h / (1 + z) Mpc; velocities times VelocityUnits (peculiar, km/s);
+   cell mass = density x DensityUnits x (width in cm)^3 in Msun; a particle's mass is its
+   `particle_mass` (stored as a density) times its own grid's cell volume, the same way; time in Myr
+   from TimeUnits.
+3. *Gas order*, as `reducer/leaves.Leaves` requires: the root grid first, one C-order array (x
+   slowest, as `readers/hdf5.cell_index`) assembled from the root tiles of every rank, each tile's
+   start index taken from its left edge and dimensions and checked to be an integer; the tiles must
+   cover every root cell exactly once. Then each finer grid's active cells, grid by grid in
+   hierarchy order, C order within a grid. Every cell is kept, covered parents included; the reducer
+   and the reference each find the active leaves themselves.
+4. *Gas fields.* pos, vel, mass, width, level; nH = X rho / m_H with X the run's
+   `HydrogenFractionByMass`; xH2 = rho_H2I / (2 X rho) (plan section 1); xe = rho_e / (X rho), Enzo's
+   electron field being n_e m_H; the species as mass fractions of rho; phi = Floor_Colour / Density
+   (the floor patch's colour, stored as rho phi), required in a patched run and absent otherwise;
+   potential = Grav_Potential where the run writes it (`WritePotential`, the main run's setting),
+   otherwise named under the snapshot's `unavailable` (a new field), never zero. T is the thermal
+   temperature as Enzo computes it (Grid_ComputePressure.C and Grid_ComputeTemperatureField.C):
+   pressure from GasEnergy with dual energy, or from TotalEnergy less the kinetic energy without it,
+   the H2 gamma correction where MultiSpecies > 1, then TemperatureUnits x p / n, with n from the
+   species (or rho / Mu with MultiSpecies 0). Unlike Enzo's written Temperature, it leaves out the
+   minimum-pressure-support floor (Grid_ComputePressure.C:154-158), which is what phi marks: the two
+   agree wherever the floor does not act.
+5. *Particles.* Dark matter: pos, vel, mass, id and width (its grid's cell width). Tracers: id, pos,
+   flag (`creation_time` at least 0.5, `enzo_tracer_flags`), their native mass, and cell: the index
+   of the active leaf holding the tracer, found by the reader from the finest grid whose active
+   region holds it (half-open, periodic).
+6. *Identity.* `snap.run` comes from the dump, never the run manifest: its simulation and dataset
+   UUIDs, matched by the caller against the run's own write-time record (`identity`), which maps
+   the simulation UUID to the run id, binary and ICs. A dump whose UUID the record does not name is
+   refused. `kept` is the caller's (the schedule's), not the reader's.
+
+**Offline tests**: synthetic dumps in Enzo's layout written with h5py (two and eight root tiles,
+ghost zones and none, a refined grid, species, dark matter and tracers): assembly and order,
+units against hand values, T against a hand computation with and without H2, tracer cells, and
+each refusal (overlap, gap, a missing group, a wrong shape, a repeated ID, an unknown type, a
+foreign UUID).
+
+**HS-19 on the real pancake** (the 8-rank pancake run T1 already makes, so the root is tiled). On
+every logged dump through the strict OutputLog route:
+- (a) the reader's leaf mass, field sums and particle IDs against Enzo's own numbers
+  (`roundtrip.raw_totals`) to 1e-12;
+- (b) the reader's T against Enzo's written Temperature to 1e-6 relative (single-precision
+  storage) in every cell, for which the pancake run adds `OutputTemperature = 1`, an output-only
+  setting; the pancake has no minimum pressure support, so the two must agree everywhere;
+- (c) the reducer (`reducer/pipeline.reduce`) and the reference pass (`reference/record.build`) on
+  the same snapshot: both complete, every record holding its fields or naming them unavailable,
+  their keys matched in both directions and the matched values within the frozen comparison
+  tolerances;
+- (d) the reducer's tracer records against the analytic Zel'dovich solution before the caustic
+  (z = 10, 5, 3, 2; z_c = 1), each tracer at its Lagrangian coordinate q from the first dump
+  (`evaluate.pancake_positions`' convention): nH / mean nH against 1 / (1 - A cos kq), and T /
+  (1 + z)^2 against the same ratio to the power gamma - 1, normalized on the first dump. Provisional
+  pass: within 5% for both, like HS-06's provisional position pass, to be confirmed or changed from
+  T1's numbers before T2.
+The floor provenance the reducer requires does not exist in stage A (phi_c is frozen in stage B),
+so HS-19 builds the in-memory test provenance the fixtures use from the pancake run's own
+`FloorHistoryThreshold`, labelled as a T1 test and never written as a stage B record; likewise
+the run identity from the pancake run's own record. The pancake has no dark matter, species or
+potential, so hosts, cores and the binding measure are empty or named unavailable: HS-19 tests
+the reader, the leaf gas, the tracer path and the two programs on a real dump, not the halo
+quantities, which stay with the synthetic halos.
+
+**Questions for Dots.** (i) Is excluding the minimum-support floor from T right for the reducer's
+masks, or should T follow Enzo's written Temperature? (ii) Is adding `OutputTemperature` to the
+pancake acceptable, or should (b) use a separate run? (iii) Is the in-memory test provenance
+acceptable for HS-19? (iv) Are the 5% provisional passes in (d) reasonable for a 32^3 pancake at
+z = 2?
