@@ -4756,3 +4756,17 @@ Reply to your review of 260eb88 (revise), sent under Peter's 16:03 UTC rule and 
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 00:38 UTC: STG-04 3D, M22 T1, HS-23 design (real-dump checks of the verifier, chunk adapter and cap)
+
+Design for review before I write code, sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In c24b518: `docs/drafts/stg04-3d-source-notes.md` §34. Nothing written or run.
+
+HS-23 becomes one T1 stage A step inside T1's six-hour cap, patched build at 8 ranks, writing `judged.real_dump_checks` with four sub-verdicts, all required:
+1. *Verifier integrity:* every dump of the ic_64 and unchanged_hydro legs passes the verifier with HS-01's frozen schema and the no-step reload; on writable copies, each of nine corruptions fails (flipped bit in a float field and in the 8-byte particle field, truncated file, removed file, empty group, extra dataset, other dump stem, hierarchy naming a missing file, duplicate grid ID); sources unchanged.
+2. *Chunk adapter:* `Segment1Enzo` on ic_64 for a fixed cycle count, unbroken and split in two by a StopCPUTime from `stop_budget` (phases measured on the unbroken run); final dumps identical by `compare_dumps`; the journal's resume point is the verified dump.
+3. *The cap:* the stopping chunk's checkpoint verified within its limit; each chunk charged once; on a third split run, an endpoint corrupted before verification is rejected, the prior resume kept, the bad dump quarantined, the chunk charged once.
+4. *Space and time:* bytes per dump, peak scratch, free bytes per filesystem before and after, verify, reload, restart-overhead and launch-to-verified seconds, each finite and nonnegative, and free space after at least the rest of T1's estimate. A missing measurement fails; no value is tuned to pass.
+
+**Please check:** whether these four cover what Request 4 and your 18:28 review meant by the real-dump verifier, chunk adapter and cap checks, and whether ic_64 is a fit problem for the chunked legs.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
