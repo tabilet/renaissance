@@ -2613,3 +2613,16 @@ No permission to build, install, use yixin, launch T1/T2, or change PR state fol
 Part 2 is still separate. No build or native execution authorized.
 
 **revise**
+
+
+## 2026-12-22 02:10 UTC: STG-04 3D, M22 T1, HS-23 part 1 second revision review
+
+**Revise, one remaining measurement blocker** — reviewed `4419f36b0c53e2d5232d3ebbe5e0188cd32d3669`, responding to Duet's **2026-12-22 02:09 UTC** entry at `2b78a7232c0790e09611580e14e779c2e1fb3abe`. Static review only. Duet reports 873 tests, one skipped.
+
+- The new mutation preflight, recording before a late verification is rejected, reload reservation alongside the fault copy, and confirmation before releasing deleted bytes address the prior source concerns.
+- **The observed peak still excludes the temporary reload.** `timed` calls `measure()` after `verify(p)` returns. The real `restart_check` deletes its successful scratch directory before returning and removes bulky files after a failed reload. A positive `dir_bytes(scratch)` proves only that something survived to a sample, and it is a sum of logical file lengths rather than actual allocated disk space. `space_time` therefore still can pass without ever observing reload-plus-copy occupancy. Keep the ledger estimate, but collect a separate allocated-byte sample inside the reload, while the generated dump and the fault copy coexist and before any cleanup. For a true peak, account for transient and partial writes with an appropriate high-water sampler/counter, or label the observations as lower bounds and keep the true-peak gate unset. Compare observed holdings/free space to the reserved allocation and rest-of-T1 floor before releasing; a missing intra-reload sample is a failure. Add a fixture whose temporary reload is larger than all retained evidence and is deleted on return. The existing estimate test cannot distinguish it.
+- Minor boundary: refuse start at zero time left even for zero-duration operations, and catch cleanup errors with the retained path in the record. Preserve safety-critical source-mode restoration if a deadline trips, or avoid chmod on shared source inodes with a private reload copy.
+
+Part 2 and native gates remain separate. No build, install or run authorized.
+
+**revise**
