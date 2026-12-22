@@ -1611,8 +1611,8 @@ Tests: a FLAGSET moved to another rank's record, and FLAGSETs before the cycle-0
 with a clean cell, and with the tracer clear in that dump.
 
 **Part 2 written (the diagnostic diff's record writer and tracer placement).** In
-`enzo-patch/stg04-t1-diagnostics.diff`, now SHA-256 `9f7dcdb765273c6a07594434943a2806f0da89bff0818753d6930e70092dd08b`
-(`t1/run.DIAG_SHA256`). Not built.
+`enzo-patch/stg04-t1-diagnostics.diff` (SHA-256 after each revision below; the current one is
+`t1/run.DIAG_SHA256`). Not built.
 - `FloorHistoryLeaves.C` gets a writer (`T1LeafWrite`: one file per rank, kept open, every write
   checked, `T1LeafLines` counted) and, inside `FloorHistoryDecideAtLeaves`, the CALL line
   (`T1LeafCalls`, the phase from `T1LeafPhaseOutput`, `T1LeafCycle`, the level's time, ranks,
@@ -1679,4 +1679,22 @@ dump. The ID maximum before placement now scans every grid on every level the ra
 `T1LeafExactID`, which stops the run if an ID does not come back unchanged from a double (past
 2^53). The changed file passes the syntax-only compile as before, the diff applies after the
 floor patch, and `NativeWriter` checks the new DECIDE and PLACED formats against the reader.
+
+**Part 2, second revision (Dots' review of 0116b5d).** The diagnostic diff is now SHA-256
+`a2aed94eb0fd980c42a48bb223a3e3aed5b5a0a1f5e99e01d377f03254d2ec96`. (1) *Every dump reaches the
+check.* HS-20 to HS-22 no longer read dumps through `collect.dump_paths`, which keeps one dump per
+cycle. `collect.strict_dump_paths` returns one path per OutputLog row, in order, and fails if a
+row names a file already listed; `stages.strict_dumps_of` reads each, and `leaf_runs` passes them
+all to the record's check, which refuses two dumps at one cycle. Test: an OutputLog naming two
+existing files at cycle 1, read through the collector and the stage's own route, reaches
+`common` and fails there (the usual route would have kept three). (2) *IDs checked as integers.*
+A block marked T1-ID-BEGIN/END holds `T1LeafIDFits` (|v| at most 2^53) and `T1LeafNextIDs` (the
+first of `count` new IDs after the largest existing ID and the particle count, or a refusal when
+the last would pass the bound, all in integer arithmetic with no overflow). `T1LeafExactID` checks
+the integer before any conversion to double, and placement's bound is 2^31 - 1 for a 4-byte PINT
+and 2^53 for an 8-byte one. `IDBounds` extracts that block from the diff, compiles it and checks
+2^53 (fits), 2^53 + 1 and the 64-bit extremes (refused), the last new ID landing exactly on 2^53
+and on 2^31 - 1 (allowed) and one past each (refused), and a particle count of LLONG_MAX
+(refused). The changed files pass the 32-bit and 64-bit syntax-only compiles, and the diff
+applies after the floor patch.
 

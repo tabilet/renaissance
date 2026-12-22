@@ -151,7 +151,7 @@ index c2a891a..e9bb9b8 100644
      fprintf(stdout, "FloorHistoryInitialize: added Floor_Colour as field %"ISYM
  	    " (threshold %"GSYM", tracer attribute %"ISYM")\n",
 diff --git a/src/enzo/FloorHistoryLeaves.C b/src/enzo/FloorHistoryLeaves.C
-index 845abaa..dfc7076 100644
+index 845abaa..928533d 100644
 --- a/src/enzo/FloorHistoryLeaves.C
 +++ b/src/enzo/FloorHistoryLeaves.C
 @@ -32,6 +32,8 @@
@@ -163,7 +163,7 @@ index 845abaa..dfc7076 100644
  #include <map>
  #include <vector>
  #include "ErrorExceptions.h"
-@@ -88,18 +90,104 @@ static void FloorHistoryWrap(FLOAT pos[])
+@@ -88,18 +90,131 @@ static void FloorHistoryWrap(FLOAT pos[])
     RootLevel) that holds pos, then descend through the children. If no
     ancestor holds it, search the grids at RootLevel. */
  
@@ -238,15 +238,42 @@ index 845abaa..dfc7076 100644
 +
 +static std::vector<double> T1LeafOutside;
 +
-+/* An ID carried as a double (a query, the POST gather) must come back
-+   unchanged; an ID past 2^53 would not, so it stops the run. */
++/* IDs carried as doubles (a query, the POST gather) and new IDs (the placed
++   tracers). Checked in integers before any conversion: a double holds every
++   integer of magnitude at most 2^53 exactly; a new ID must also fit PINT.
++   The two functions between the markers are compiled and run on their
++   boundaries by t1/test_leaf_record.py. */
++
++/* T1-ID-BEGIN */
++static int T1LeafIDFits(long long v)
++{
++  return v >= -9007199254740992LL && v <= 9007199254740992LL;
++}
++
++/* The first of count new IDs after every existing one (top, the largest
++   existing ID, and nparticles, the particle count), or 0 when the last of
++   them would pass bound (the largest ID allowed) or the inputs are invalid. */
++static int T1LeafNextIDs(long long top, long long nparticles, long long count,
++			 long long bound, long long *next)
++{
++  if (count < 0 || nparticles < 0 || top < -1 || bound < 0 || count > bound)
++    return 0;
++  if (top > bound - count || nparticles > bound - count + 1)
++    return 0;
++  long long n = top + 1;
++  if (nparticles > n)
++    n = nparticles;
++  *next = n;
++  return 1;
++}
++/* T1-ID-END */
 +
 +static double T1LeafExactID(PINT id)
 +{
-+  double x = double(id);
-+  if (PINT(x) != id)
-+    ENZO_FAIL("T1LeafDecisionLog: a particle ID does not survive a double.\n");
-+  return x;
++  long long v = (long long) id;
++  if (!T1LeafIDFits(v))
++    ENZO_FAIL("T1LeafDecisionLog: a particle ID past 2^53 cannot be carried as a double.\n");
++  return double(v);
 +}
 +
  static HierarchyEntry *FloorHistoryLeaf(HierarchyEntry *Own, int OwnLevel,
@@ -269,7 +296,7 @@ index 845abaa..dfc7076 100644
      for (LevelHierarchyEntry *t = LevelArray[RootLevel]; t; t = t->NextGridThisLevel)
        if (t->GridData->PointInGrid(pos)) { h = t->GridHierarchyEntry; break; }
      if (h == NULL)
-@@ -114,6 +202,136 @@ static HierarchyEntry *FloorHistoryLeaf(HierarchyEntry *Own, int OwnLevel,
+@@ -114,6 +229,140 @@ static HierarchyEntry *FloorHistoryLeaf(HierarchyEntry *Own, int OwnLevel,
    return h;
  }
  
@@ -367,7 +394,11 @@ index 845abaa..dfc7076 100644
 +#ifdef USE_MPI
 +  MPI_Allreduce(&top, &alltop, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD);
 +#endif
-+  long long next = max(alltop + 1, (long long) MetaData.NumberOfParticles);
++  /* the largest new ID must fit PINT and a double */
++  long long bound = (sizeof(PINT) == 4) ? 2147483647LL : 9007199254740992LL, next = 0;
++  if (!T1LeafNextIDs(alltop, (long long) MetaData.NumberOfParticles,
++		     (long long) T1NumTracerPositions, bound, &next))
++    ENZO_FAIL("T1PlaceTracers: the new particle IDs would not fit.\n");
 +  for (int k = 0; k < T1NumTracerPositions; k++) {
 +    FLOAT *p = T1TracerPosition[k];
 +    for (int dim = 0; dim < MAX_DIMENSION; dim++)
@@ -406,7 +437,7 @@ index 845abaa..dfc7076 100644
  int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
  {
    if (!FloorHistory || FloorHistoryTracerAttribute < 0)
-@@ -133,6 +351,34 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -133,6 +382,34 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
        levels.push_back(lev);
      }
  
@@ -441,7 +472,7 @@ index 845abaa..dfc7076 100644
    /* Local decisions, and queries for leaves owned elsewhere: per query,
       the leaf's index, the asking grid's index, the particle's index and
       its position. */
-@@ -147,8 +393,13 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -147,8 +424,13 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
        if (!G->FloorHistoryIsTracer(n))
  	continue;
        G->FloorHistoryGetPosition(n, pos);
@@ -456,7 +487,7 @@ index 845abaa..dfc7076 100644
        if (leaf == NULL) {
  	/* At level 0 every wrapped position lies on a root grid; a miss is an
  	   error, never a clean observation. Above level 0 the leaf is coarser
-@@ -157,11 +408,48 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -157,11 +439,48 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
  	  ENZO_VFAIL("FloorHistory: tracer %"ISYM" on a level-%"ISYM" grid has no "
  		     "root grid at (%"GOUTSYM", %"GOUTSYM", %"GOUTSYM").\n", n,
  		     levels[g], pos[0], pos[1], pos[2])
@@ -506,7 +537,7 @@ index 845abaa..dfc7076 100644
  	  G->FloorHistorySetFlag(n);
        } else {
  	std::vector<double> &q = send[owner];
-@@ -170,6 +458,7 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -170,6 +489,7 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
  	q.push_back(double(n));
  	for (int dim = 0; dim < MAX_DIMENSION; dim++)
  	  q.push_back(double(pos[dim]));
@@ -514,7 +545,7 @@ index 845abaa..dfc7076 100644
        }
      }
    }
-@@ -177,7 +466,7 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -177,7 +497,7 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
  #ifdef USE_MPI
    if (NumberOfProcessors > 1) {
  
@@ -523,7 +554,7 @@ index 845abaa..dfc7076 100644
      int p, k;
      std::vector<MPI_Arg> scount(NumberOfProcessors), rcount(NumberOfProcessors),
        sdisp(NumberOfProcessors), rdisp(NumberOfProcessors);
-@@ -205,7 +494,10 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -205,7 +525,10 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
  	int leafg = int(rbuf[k]);
  	for (int dim = 0; dim < MAX_DIMENSION; dim++)
  	  pos[dim] = FLOAT(rbuf[k + 3 + dim]);
@@ -535,7 +566,7 @@ index 845abaa..dfc7076 100644
  	  answer[p].push_back(rbuf[k + 1]);
  	  answer[p].push_back(rbuf[k + 2]);
  	}
-@@ -229,5 +521,8 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
+@@ -229,5 +552,8 @@ int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
    }
  #endif /* USE_MPI */
  

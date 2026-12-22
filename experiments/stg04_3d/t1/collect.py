@@ -195,6 +195,18 @@ def dump_paths(run_dir, redshift_prefix="RD"):
     return [by_cycle[c] for c in order]
 
 
+def strict_dump_paths(run_dir):
+    """Every parameter file OutputLog lists, one entry per logged row, in the order written, with
+    nothing merged: for HS-20 to HS-22, whose check refuses two dumps at one cycle itself
+    (t1/leaf_record.dumps_by_cycle). A row naming a file already listed fails here."""
+    out = []
+    for p, cycle, _ in output_log(run_dir):
+        if p in out:
+            raise ValueError(f"OutputLog lists {p} twice")
+        out.append(p)
+    return out
+
+
 def read_dump(param_path, names=FIELDS, diag=False):
     """One dump as plain arrays: grids, leaf cells, tracers with their leaf cells, the time and
     cycle, and for the diagnostic build its running totals."""

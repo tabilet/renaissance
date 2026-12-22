@@ -295,6 +295,13 @@ def leaf_dumps(dl):
             for x in dl]
 
 
+def strict_dumps_of(name, build, ranks, tag=""):
+    """HS-20 to HS-22's dumps: one per OutputLog row (collect.strict_dump_paths), so two
+    dumps at one cycle reach the check, which refuses them."""
+    return [collect.read_dump(p, diag=True)
+            for p in collect.strict_dump_paths(runmod.run_dir(name, build, ranks, tag))]
+
+
 def dumps_of(name, build, ranks, tag="", diag=False):
     return [collect.read_dump(p, diag=diag)
             for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
@@ -600,12 +607,13 @@ def judge_stage_a(runs):
     def leaf_runs(name):
         runs_, keys = {}, []
         for r in problems.ranks(name):
-            dl, ok, _ = leg(name, "diag", r, diag=True)
+            _, ok, _ = leg(name, "diag", r, diag=True)
             if ok:
                 try:
+                    # the record, and every dump OutputLog lists, none merged by cycle
                     runs_[r] = (leaf_record.read(runmod.run_dir(name, "diag", r), r),
-                                leaf_dumps(dl))
-                except (OSError, leaf_record.RecordError) as e:    # recorded; the leg fails
+                                leaf_dumps(strict_dumps_of(name, "diag", r)))
+                except (OSError, ValueError, leaf_record.RecordError) as e:    # recorded; the leg fails
                     R.setdefault("missing_samples", {})[f"{name} diag ranks={r}"] = str(e)
                     ok = False
             keys.append(((name, "diag", r, ""), ok))

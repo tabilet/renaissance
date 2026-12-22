@@ -677,6 +677,103 @@ class RightFace(unittest.TestCase):
         self.assertFalse(r["verdict"])
 
 
+class StrictDumpRoute(unittest.TestCase):
+    """HS-20 to HS-22's dumps from OutputLog through the collector and the stage's own route,
+    with two logged files at one cycle."""
+
+    def test_two_logged_dumps_at_one_cycle_reach_the_check(self):
+        from experiments.stg04_3d.t1 import collect, stages, run as runmod
+        w, dumps = Common().flagset_run()
+        with tempfile.TemporaryDirectory() as tmp:
+            run = os.path.join(tmp, "runs", "tracer_right_face", "diag-r2")
+            os.makedirs(run)
+            rows = [("DD0000/DD0000", 0, 0.0), ("DD0001/DD0001", 1, 0.1), ("RD0000/RD0000", 1, 0.1),
+                    ("DD0002/DD0002", 2, 0.2)]
+            for rel, _, _ in rows:
+                os.makedirs(os.path.join(run, os.path.dirname(rel)), exist_ok=True)
+                open(os.path.join(run, rel), "w").close()
+            with open(os.path.join(run, "OutputLog"), "w") as f:
+                for rel, c, t in rows:
+                    f.write(f"DATASET WRITTEN {rel} {c} {t!r} 0\n")
+            self.assertEqual(len(collect.dump_paths(run)), 3)          # the usual route merges cycle 1
+            self.assertEqual(len(collect.strict_dump_paths(run)), 4)
+            by_path = {os.path.normpath(os.path.join(run, rel)): c for rel, c, _ in rows}
+            real_read, real_out = collect.read_dump, runmod.OUT
+
+            def fake_read(p, diag=False):
+                c = by_path[p]
+                d = dumps[c]
+                return {"path": p, "cycle": c, "time": d["time"], "grids": [],
+                        "tracers": {k: d[k] for k in ("id", "flag", "pos")}}
+            collect.read_dump, runmod.OUT = fake_read, tmp
+            try:
+                got = stages.leaf_dumps(stages.strict_dumps_of("tracer_right_face", "diag", 2))
+            finally:
+                collect.read_dump, runmod.OUT = real_read, real_out
+        self.assertEqual([x["cycle"] for x in got], [0, 1, 1, 2])
+        p = LR.common(w.parsed(), got)[2]
+        self.assertTrue(any("two dumps read at cycle 1" in x for x in p), p)
+
+    def test_a_row_listed_twice_fails(self):
+        from experiments.stg04_3d.t1 import collect
+        with tempfile.TemporaryDirectory() as run:
+            os.makedirs(os.path.join(run, "DD0000"))
+            open(os.path.join(run, "DD0000", "DD0000"), "w").close()
+            with open(os.path.join(run, "OutputLog"), "w") as f:
+                f.write("DATASET WRITTEN DD0000/DD0000 0 0.0 0\n" * 2)
+            with self.assertRaises(ValueError):
+                collect.strict_dump_paths(run)
+
+
+class IDBounds(unittest.TestCase):
+    """The diagnostic diff's ID checks, extracted from the diff, compiled and run on their
+    boundaries (skipped where no C++ compiler is installed)."""
+
+    def test_boundaries(self):
+        import re
+        import shutil
+        import subprocess
+        cxx = shutil.which("g++") or shutil.which("c++")
+        if cxx is None:
+            self.skipTest("no C++ compiler here")
+        here = os.path.dirname(os.path.dirname(os.path.abspath(LR.__file__)))
+        with open(os.path.join(here, "enzo-patch", "stg04-t1-diagnostics.diff")) as f:
+            added = "\n".join(l[1:] for l in f.read().splitlines() if l.startswith("+") and not l.startswith("+++"))
+        body = re.search(r"/\* T1-ID-BEGIN \*/(.*?)/\* T1-ID-END \*/", added, re.S).group(1)
+        main = r"""
+#include <stdio.h>
+#include <limits.h>
+int main() {
+  long long two53 = 9007199254740992LL, next = -7;
+  printf("%d %d %d %d %d\n", T1LeafIDFits(two53), T1LeafIDFits(two53 + 1), T1LeafIDFits(-two53),
+         T1LeafIDFits(LLONG_MAX), T1LeafIDFits(LLONG_MIN));
+  int a = T1LeafNextIDs(two53 - 3, 0, 2, two53, &next); printf("%d %lld\n", a, next);
+  int b = T1LeafNextIDs(two53 - 2, 0, 2, two53, &next); printf("%d %lld ", b, next);
+  b = T1LeafNextIDs(two53 - 1, 0, 2, two53, &next); printf("%d\n", b);
+  int c = T1LeafNextIDs(LLONG_MAX, 0, 2, two53, &next); printf("%d\n", c);
+  int d = T1LeafNextIDs(2147483645LL, 0, 2, 2147483647LL, &next); printf("%d %lld\n", d, next);
+  int e = T1LeafNextIDs(2147483646LL, 0, 2, 2147483647LL, &next); printf("%d\n", e);
+  int f = T1LeafNextIDs(-1, 5, 2, two53, &next); printf("%d %lld\n", f, next);
+  int g = T1LeafNextIDs(-1, LLONG_MAX, 2, two53, &next); printf("%d\n", g);
+  return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as d:
+            src, exe = os.path.join(d, "ids.cc"), os.path.join(d, "ids")
+            with open(src, "w") as f:
+                f.write(body + main)
+            subprocess.run([cxx, "-O2", "-Wall", "-o", exe, src], check=True, capture_output=True)
+            out = subprocess.run([exe], check=True, capture_output=True, text=True).stdout.split("\n")
+        self.assertEqual(out[0], "1 0 1 0 0")                      # 2^53 fits, 2^53 + 1 and the extremes do not
+        self.assertEqual(out[1], f"1 {2**53 - 2}")                  # IDs 2^53 - 2 and 2^53 - 1: allowed
+        self.assertEqual(out[2], f"1 {2**53 - 1} 0")                # the last exactly 2^53: allowed; 2^53 + 1: refused
+        self.assertEqual(out[3], "0")                               # LLONG_MAX as the top: refused, no overflow
+        self.assertEqual(out[4], "1 2147483646")                    # a 32-bit PINT's maximum reached exactly
+        self.assertEqual(out[5], "0")
+        self.assertEqual(out[6], "1 5")                             # after the particle count
+        self.assertEqual(out[7], "0")
+
+
 class NativeWriter(unittest.TestCase):
     """The diagnostic diff's record writer against this reader: every line kind it writes,
     with the field count the reader expects, and glibc's %a output parsed exactly."""
