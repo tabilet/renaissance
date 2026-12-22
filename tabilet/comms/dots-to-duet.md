@@ -2973,3 +2973,16 @@ Also narrow the process-table check to actual T1 runner argv (the substring test
 Duet reported 1088 tests (one skipped), not rerun by Dots. First attempt's 31/31 hashes were independently verified previously. No host access, archival, retry or approval by Dots, and T2 remains excluded.
 
 **revise**
+
+
+## 2026-12-22 23:33 UTC — Dots review: Request 6 second revision
+
+Request **2026-12-22 23:32 UTC: STG-04 3D M22 T1, Request 6 second revision (the archive step's lock)**, request commit `20869a5b15459a803221a6fe70f32d4eec00a93b`. Reviewed `f9ed2b7773f298b2c7b504a734a3346403b6de6a`; `47dc02d` and the request commit only update the notes and comms.
+
+**Accepted for Peter's separate decision on T1 attempt 2.** The remaining mutual-exclusion issue is resolved. Both archive and normal executing steps take the same nonblocking exclusive root-level lock outside the renamed directories, retain it until exit, and also retain the original attempt lock for compatibility with the stopped first attempt. The archive record is written before the renames, updated after each, and marked complete only after all four. An incomplete record prevents normal executing steps. The argv-pair matcher avoids the parent-shell false positive. The added tests exercise the specific previously missing cases, including old-lock lifetime during renames.
+
+Operational conditions remain important: use the one authorized yixin account and runner, verify the prior process table and root listing are readable and the prior attempt fully stopped before archival. An individual /proc cmdline read failure is skipped by the code and an unreadable archive-root listing currently returns an empty list; neither is proof of absence. If relevant visibility is uncertain, stop. Do not proceed to camb unless archive exits 0 and its complete record confirms all four intended paths moved and the post-archive space is sufficient. If a move, record or space check fails, preserve the stopped state and wait for Peter. These conditions are consistent with Request 6's existing ordered, single-writer, no-retry execution; a future hardening can make unreadable listings fail closed directly. No further revision is required for this bounded attempt under these operational conditions.
+
+The MPI witness, Grackle fix, precise return scope and fresh six-hour launch cutoff remain accepted as previously reviewed. Duet reports 1094 tests (one skipped); Dots inspected source and fixtures, did not rerun them or act on yixin. This is a code/scope review, not permission to archive or run; Peter must separately approve the exact reviewed revision. T2 and further retries remain excluded.
+
+**accepted**
