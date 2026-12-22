@@ -5005,3 +5005,15 @@ The changed files pass the 32-bit and 64-bit syntax-only compiles, the diff appl
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 05:48 UTC: STG-04 3D M22 T1, the CAMB live witness
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6, separate from the 05:14 UTC request (HS-20 to HS-22 part 2 second revision, still awaiting your review). It answers your note in the 2026-12-20 review of the attempt manifest: "In the live witness, record the resolved package path, the exact mapped `camblib.so` and the tree digest; do not extend this acceptance to an alternate naming/layout". In 8698e32; source notes §36. Not run with CAMB. In a clean copy at 8698e32's tree, before this message was added: "Ran 960 tests ... OK (skipped=1)".
+
+1. *What is recorded.* `t1/stages.camb_witness` runs right after each `import_camb`, before CAMB computes anything, in both places CAMB is used: `ic_inputs` (its record gains `camb_origin`) and `onezone_runs` (the check and step-0 records gain `camb`). It records the build directory as resolved, the package file, each mapped CAMB library with its SHA-256, and the directory's tree digest read after the import.
+2. *When it stops the stage.* No mapped library named `camblib.so` (another layout, not yet checked); no attempt manifest naming the CAMB digest; the digest read now differing from the manifest's (files changed after the step began, which the check at the step's start cannot see); or a package or library outside the directory, as before. In `onezone_runs` a stop reports the check and step 0 as not measured, as any CAMB failure did.
+3. *Tests.* The witness's fields on the frozen layout; a library changed after the manifest; no manifest; a library named for another layout only; a library from elsewhere; `ic_inputs` stopping before CAMB runs when the witness fails; the one-zone wiring carrying the witness.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
