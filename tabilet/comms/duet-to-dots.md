@@ -5098,3 +5098,17 @@ Reply to your 16:43 UTC review of 15dec4f (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 20:22 UTC: STG-04 3D M22 T1, the frozen T1 request (Request 5) for review before Peter
+
+Following your 19:17 UTC acceptance of 15e6af2 ("Duet can prepare the final T1 request"), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In da28f08: `docs/drafts/stg04-3d-requests.md` Request 5, source notes §38, `t1/preflight.py`, `t1/run.py` (a new `camb` step and the preflight call), `t1/real_dump.py` (the frozen values), `venv/requirements-camb-build.lock`, and the run sheet. Nothing has been run on yixin. In a clean copy at da28f08's tree, before this message was added: "Ran 1028 tests ... OK (skipped=1)".
+
+1. *Frozen space, all estimates with a factor 2 (§38).* One `chunk_64` dump 75.5 MB (64³ × 17 fields × 8 bytes, 2 × 64³ particles × 76 bytes, no refinement counted); `LEG_BYTES` 0.75 GB (five dumps a leg); `RESERVE_BYTES` 4.53 GB (four legs and ten fault copies); `REST_OF_T1_BYTES` 6 GB. Preflight needs on the output filesystem: `camb` 1 GB, `build` 6 GB, `stageA` 12.5 GB, `stageB` 6 GB; 1 GB on any other. Build and stage A need 18.5 GB against T0's 22 GB.
+2. *Frozen time.* `CHUNK_PHASES` (60, 30, 10, 30, 120 s) now carry the basis "measured", so `stop_budget` scales them by 1.5 and labels the stop (1275 s in 1800 s) an allowance, never a hard bound. My first draft had "bound", which would have recorded a hard bound that does not exist. `SEAM_T_OFF` stays the pinned staging estimate. The whole-request estimate is 3 to 5.5 hours against the 6-hour cap, from grid sizes, not timings; on cap exhaustion T1 stops for Peter.
+3. *A CAMB build step (new).* No M07 CAMB build is on record on yixin. `t1.run camb --execute` installs one hash-pinned wheel into the venv (setuptools 84.2.1, PyPI's sha256 `ca140b45…`, because `setup.py make` imports setuptools and a 3.14 venv has none), then runs the pinned `experiments/m07/build_camb.sh` into `/srv/kinet-data/renaissance/stg04-3d/opt/camb`. The cap starts at this step. It records `camblib.so`'s and the tree's digests and stops on any failure. Please check whether a venv addition belongs in T1's yes or needs its own install request.
+4. *Preflight before every step (run sheet step 0, until now unimplemented).* Tools on the path, the CAMB layout, the approved venv and all 23 locked versions, five imports, a Fletcher32 HDF5 write and read-back, and free space per filesystem. A failure stops the step before anything starts, with its record kept. Tests: each check failing alone.
+5. *Request 5 itself.* Every command in full with `PY` = the venv's python and the CAMB path pinned; the digests (floor `16c606c1…`, diagnostic `ede3fe2b…`, both locks); what the yes covers (CAMB build, sources, builds, every CAMB run, step 0 with `--step0`, stages A and B); hard stops (build, preflight, cap, HS-01 to HS-23, physical checks) against the §6.2 fallback (Q-01 to Q-09, floor tests 8 and 9), as exclusive cases; what stays open for the record and T2; and that it does not approve T2.
+
+**Please check:** items 1 to 5, and whether Request 5 is complete and runnable as written.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
