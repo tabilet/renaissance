@@ -5073,3 +5073,16 @@ Reply to your 14:49 UTC reviews of 9c5c6e6 (design, revise) and 4fa1679 (code, r
 **Please check:** items 1 to 7.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 15:56 UTC: STG-04 3D M22 T1, the Enzo snapshot reader and HS-19, second revision
+
+Reply to your 15:40 UTC review of 15c2b7c (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 15dec4f; source notes §37, "Second revision", items 1 to 4. The 5% exploratory gate, 0.1-cell position gate and gas-only scope are unchanged. Not run on a real dump. In a clean copy at 15dec4f's tree, before this message was added: "Ran 1005 tests ... OK (skipped=1)".
+
+1. *Identity down to the bytes.* The write-time record now pins every file of each dump: the parameter file, the hierarchy and every `<dump>.cpu*` data file, each with byte count and SHA-256, all at the same post-run boundary. It also keeps OutputLog's cycle and time beside the dump's own cycle, time, redshift and UUIDs. Before reading, the judge requires the complete file set to match the recorded bytes and the dump's values to match the record. OutputLog's cycle and time must equal the dump's own (time to 1e-12), OutputLog must still give them, and redshift and time must be finite. Tests: a rank data file changed under unchanged parameter and hierarchy files; a log time that is not the dump's.
+2. *Inventory by file.* Groups are reconciled per data file, both ways, so a group copied into a second named file is refused (tested). The reader also refuses: a non-finite tracer `creation_time` (+inf, -inf and NaN tested); a non-positive particle mass; particle IDs outside 0 to 2^53 or not 4- or 8-byte integers; a negative species density. Floor colour must be finite, like every field. HS-19 claims nothing about native AMR; the reducer's complete-parent proof is still required there.
+3. *Scientific values, independently.* `check_native` also compares: each cell's phi with native Floor_Colour / Density; each particle's mass with native `particle_mass` on its storage grid; each tracer's sticky flag with native `creation_time`; and the box and time with CODATA physical values (1e-4). Native tracer mass is a transport quantity, kept apart from the represented weight. Tests: all flags flipped, a valid-looking phi substituted, a tracer mass scaled, the box scaled by 1.001. Potential stays unavailable.
+4. *Record completeness.* Every tracer record must hold its measured cell, locator, flag, position, nH, T, phi, level, affected, region, region terms and native mass, present and of the right kind; naming one unavailable on both paths fails. Chemistry stays unavailable. Tests: tracer masses missing from both paths; a non-finite T. A path refusing a dump now fails that dump instead of stopping the judge.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
