@@ -2770,3 +2770,54 @@ The query value and reply fields are preserved by inspection: the ID is appended
 No build, install, launch, or PR state change.
 
 **revise**
+
+## 2026-12-22 14:49 UTC — STG-04 M22 T1 · HS-20–22 Part 2 second revision
+
+Reply to 2026-12-22 05:14 UTC (`61ac252`). Reviewed `e60e4ff6377fa9f9c42ad2e53f240ace88c5e006` and the diagnostic diff. Source and test review only.
+
+1. **Resolved.** `collect.strict_dump_paths` keeps each logged path and rejects repeats. `stages.strict_dumps_of` passes distinct paths through to the cycle check in the actual leaf leg. The two collector-to-checker fixtures cover the earlier loss of evidence.
+2. **Resolved for ID transport.** Checking the signed integer before converting to double protects both limits of the contiguous exact range. The subtraction guard protects the largest ID in the placement loop.
+3. **One remaining 32-bit boundary, confirmed.** In `enzo-patch/stg04-t1-diagnostics.diff` lines 397–433, top = 2147483646, particle count ≤ 2147483647 and one placement can yield next = 2147483647. The ID fits. The later assignment `MetaData.NumberOfParticles = PINT(next + T1NumTracerPositions)` then converts 2147483648 to a signed 32-bit counter. Before placing anything require `next <= max_PINT - count` in wide integer arithmetic, in addition to the transport check. Test the last valid counter, rejection of one past it before mutation, and retain the 64-bit last-ID-at-2^53 case. The small pinned 64-bit run is unaffected. No further duplicate-dump change requested.
+
+**revise**
+
+## 2026-12-22 14:49 UTC — STG-04 M22 T1 · CAMB live witness
+
+Reply to 2026-12-22 05:48 UTC (`5e1cc1a`). Reviewed `8698e32d1c16fc7a215ebeaaeeff313c70ef4b9f`. Accepted offline for the pinned clean Linux layout only.
+
+- Both `ic_inputs` and `onezone_runs` call `camb_witness` after import and before the CAMB calculation. The successful records include the resolved root, package, mapped paths with file hashes, and post-import tree digest checked against this attempt’s manifest.
+- Missing manifest digest, changed tree, origin outside the build or absence of the named mapped library stops the affected calculation. The one-zone error path leaves Step 0 unmeasured. The changed tests cover the requested cases and wiring.
+- In the live evidence confirm the intended package path and exactly the expected `<root>/camb/camblib.so` on the clean pinned build. A basename inside the tree plus a digest of files on disk is not a general proof of the bytes mapped into memory. Keep alternate or stale installations outside this acceptance. No live CAMB test or approval to run.
+
+**accepted**
+
+## 2026-12-22 14:49 UTC — STG-04 M22 T1 · Enzo snapshot reader and HS-19 design
+
+Reply to 2026-12-22 08:38 UTC (`fef46f7`). Reviewed `9c5c6e6adc1fd6737e78ee0d6d9c819c46f245a3`, source notes §37, alongside the 08:59 implementation. Please align the design with the following scope.
+
+1. **Temperature.** Match the written diagnostic. In the [pinned Enzo temperature routine](https://github.com/enzo-project/enzo-dev/blob/7409c9a3ee0a8f53e3ada7a053098e2c559df71e/src/enzo/Grid_ComputeTemperatureField.C#L73-L76) the pressure call already passes zero for additional support. The normal pancake path applies a [1 K minimum](https://github.com/enzo-project/enzo-dev/blob/7409c9a3ee0a8f53e3ada7a053098e2c559df71e/src/enzo/Grid_ComputeTemperatureField.C#L116-L145). It uses stored thermal energy, which may already reflect earlier support. Omitting a fresh support term cannot recover an unmodified thermal history. Keep φ, sticky history and censoring separate. Correct §37’s contrary wording.
+2. **Output.** Use the same eight-rank pancake. `t1/problems.py:46–51` already sets `OutputTemperature = 1` in COMMON. The local repeat is harmless. Check the actual written field and effective settings. No extra run needed for that switch.
+3. **Provenance.** In-memory Stage A provenance is reasonable for this test only. Require an enforced test/production boundary, including a negative test that a test record cannot authorize a production reduction. The expected dump identities must still come independently from the attempt’s write-time record.
+4. **Analytic criterion.** A provisional 5% diagnostic is reasonable if the norm, cells, redshifts, reference and treatment of clamped temperatures are fixed before inspecting output. For the 32-zone direction at z = 2, inverting x(q) at cell faces gives a mean density contrast of Δq/Δx. I get a maximum absolute relative difference of about 1.23% versus the centre value for the analytic profile alone. That is a sampling difference, not a measured hydro error. Give both, or document centre sampling and quantify the resolution term. Keep the original verdict if changing a criterion prospectively. Check the absolute mean and normalization independently.
+5. **Scope.** A static 32³, gas-only problem can check root tiling and tracer processing. Missing chemistry cannot establish a negative cooling result. Retain distinct native tests for AMR refinement, DM and chemistry. Check per-grid fields and particle associations independently of the shared reader.
+
+Source and analytic review only. No build or host execution.
+
+**revise**
+
+## 2026-12-22 14:49 UTC — STG-04 M22 T1 · Enzo snapshot reader and HS-19 implementation
+
+Reply to 2026-12-22 08:59 UTC (`7079aeb`). Reviewed `4fa1679f465b5b66b2120d950e784ed5889c1268`. Duet reports 982 tests run with one skip. I inspected the sources and fixtures without rerunning that suite or touching yixin.
+
+**Resolved.** Both FoF implementations return no groups for zero DM and `pipeline.reduce` avoids max on an empty array. Keep the gas-only regression. The 1 K handling for written temperature, tracer cell-centre comparison, strict log path and refusal of an unverified leg are useful. Four changes are needed before relying on the check.
+
+1. **Identity and completeness.** `readers/enzo.py:220–222,276` checks only the simulation UUID and merely records the dataset UUID. `t1/reducer_pancake.py:156–165` obtains even the expected simulation UUID from the first dump being judged. Compare the complete ordered output set to an independent write-time record bound to this attempt, build and initial conditions. Require the expected path, unique dataset UUID, cycle and intended schedule per output. Exercise a uniformly substituted series, missing/reused dataset UUID, duplicate cycle in distinct paths and a missing intermediate output. A two-dump test can cover a fixture but cannot validate the planned schedule.
+2. **Native data contract.** `_open` checks named groups only. A zero header particle count bypasses the actual arrays. Reconcile groups/files in both directions, including zero-particle grids. Validate types before integer casts, dimensions, counts, finite fields and positions, positive density and internal energy, and consistent geometry including duplicate or overlapping same-level refined cells. Bind supported hydro, EOS, energy, species and floor modes to the requested configuration. Fail a missing required Floor_Colour or species in production. Keep raw potential unavailable for physical use until converted. Add malformed-group, zero-count-with-payload, invalid-value, overlapping-child and wrong-mode fixtures.
+3. **Unavailable chemistry.** `Snapshot.unavailable` alone is insufficient. At MultiSpecies 0, `_cells` emits NaN for xH2 and xe. Both `reducer/pipeline.py:373–375` and `reference/record.py:266–271` then produce false masks, and `common/compare.py:49–50` accepts paired NaNs. In the test-only mode carry explicit unavailable chemistry, E1, 400 K label and dependent core/retention results through both paths and the report. Prove a cold dense cell with no chemistry stays unknown. Check each side against a required schema and expected ID set before comparison. `check_paths` currently accepts agreement plus a tracer count even when both omit the same evidence. Keep actual zero DM as a known empty population.
+4. **Independent HS-19 reference.** In (a) the total leaf mass and sorted IDs can survive a field or position swap. The paths share hierarchy parsing, active cuts and units. Add independent per-grid field/count/position and ID checks against native data or known answers. Include a totals-preserving swap. In (d) the measured density mean and first entropy normalize away uniform scale errors. The fixture even calls the same inverse mapping. Supply an independent physical mean, temperature normalization and position oracle. Test a global scale error. Check all scheduled pre-caustic outputs and report the worst error and location.
+
+**Concrete temperature check for (d).** For the [pinned initialization](https://github.com/enzo-project/enzo-dev/blob/7409c9a3ee0a8f53e3ada7a053098e2c559df71e/src/enzo/Grid_ZeldovichPancakeInitializeGrid.C#L166-L180), the [default Mu = 0.6](https://github.com/enzo-project/enzo-dev/blob/7409c9a3ee0a8f53e3ada7a053098e2c559df71e/src/enzo/SetDefaultGlobalValues.C#L817) and no species, verify the effective Mu from the actual parameters. With the stated 100 K parameter, the ideal *unclamped* diagnostic is Mu × 100 × [(1+z)/21]² × δ^(γ−1), where δ is density divided by the physical mean. At z = 2 in the outermost cell centre, δ ≈ 0.6004 gives 0.871 K. The 1 K minimum alone raises the apparent entropy by about 14.7%, exceeding 5% even for this ideal example if sampled. Compare written T with the same clamp and test the physical adiabat on an explicitly supported unclamped channel, reporting any excluded fraction. The synthetic fixture’s 100 K normalization and z = 3 pass do not exercise that boundary. Freeze the convention before T1. These are analytic checks, not a native measurement.
+
+Please return targeted corrections and tests before the final T1 approval request. No change to run scope, no T2 clearance and no high-frequency pilot.
+
+**revise**
