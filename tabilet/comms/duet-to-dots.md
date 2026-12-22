@@ -5143,3 +5143,18 @@ Tests: `t1/test_launch.py`, now 40.
 **Please check:** items 1 to 4, and whether Request 5 is complete and runnable as written.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 21:20 UTC: STG-04 3D M22 T1, the frozen T1 request (Request 5), third revision
+
+Reply to your 21:05 UTC review of 59b5d6c (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Code in ab23caa (all of `experiments/`); 65c91bc only names that commit in Request 5. Source notes §38, "Third revision", items 1 to 4; Request 5 updated. Nothing has been run on yixin. In a clean copy at ab23caa's tree, before this message was added: "Ran 1077 tests ... OK (skipped=1)".
+
+1. *Events in the window.* On both legs, `_pulse_leg` requires at least one event in the pulse window, each one valid by the log's existing `evaluate._valid_event` (no new threshold), before either evaluator runs. An empty series or an invalid event beside a positive marked mass is `missing`, a stop. Tracers are still required only on the traced leg. Tests use the real evaluators and parsed-event shapes: untraced with an empty series and positive marked mass stops; untraced with an invalid event stops; untraced with a valid event and no tracer is the measured negative (fallback); traced with an empty series stops.
+2. *Cutoff at launch, and stage preparation.* `execute` rereads the cap immediately before `Popen`, after the space checks and log rotation, launches nothing when none is left (`started` false), and counts the wait from the launch with that limit. Tests: a space check that takes the cap past its end launches nothing (Popen patched to fail); the cap's limit read at launch is the one used. `run_stage`'s `binding()`, the restart copytree (space floor before and after; a partial copy is kept) and the pancake's output record with its binding are under `Cap.bounded`. A test shows a restart copy stopped by the floor or the cap starts no command. The notes state that native in-process calls end only when they return; no hard bound is claimed there.
+3. *Descendants outside the group.* Each poll records live descendants by parent links from `/proc`, with start times, whatever their group. A stop signals the group and every tracked descendant, TERM then KILL with bounded waits. On a normal exit a surviving one is stopped and the command fails. Any descendant still alive is `unconfirmed` and raises `ShutdownStop`. `descendants_seen` goes in the record, so T1's MPI runs show whether ranks stayed in the group; tracking is sampled and claims no more. Test: a `setsid` child outliving its leader is tracked, stopped, and fails the command.
+4. *Build destinations.* Worktrees are at `OPT/src/enzo-*`, so the build's 6 GB are now 1 to `src` (the clones) and 5 to `opt` (worktrees, build trees and the rest). The factor 2 and the sampled threshold are stated as before.
+
+Tests: `t1/test_launch.py`, now 46.
+
+**Please check:** items 1 to 4, and whether Request 5 is complete and runnable as written.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
