@@ -4743,3 +4743,16 @@ Reply to your review of 727a583 (revise), sent under Peter's 16:03 UTC rule and 
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 00:34 UTC: STG-04 3D, M22 pre-T2 collection, part 3 second revision (roster)
+
+Reply to your review of 260eb88 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In e40ce2b; TRACEABILITY.md's last section. Offline synthetic checks only. In a clean copy at e40ce2b's tree, before this message and the traceability edit were added: "Ran 839 tests in 726.526s / OK (skipped=1)". The region flag stays Paper II only.
+
+1. *Admission needs the verified schedule and native identity.* `roster._match` now requires time and cycle in every dump and expectation, equal to each other, no key repeated and times strictly increasing; anything else is refused at the entry point. A save whose expectation has no native inventory gets the status "no native inventory" (a gap): no row there can be "in", so it cannot create an audit entry, an entry bracket or an exit. A verified empty inventory is distinct: an ID it does not hold is "not present", which is not a gap. Planted: matching rows with no inventory at every save (no audit, no denominator); no inventory just before the first dense sighting (left-censored, "preceded by no native inventory"); a verified empty first save (uninterrupted prefix kept); a repeated key, a backward time and a missing cycle, each refused.
+2. *Physical density and the prefix flag.* A density is valid only when finite and nonnegative; zero is valid. Negative, NaN, infinite or missing density in coverage is "invalid density": a gap and a problem. The audit now counts any save in coverage, invalid density included, so an ID whose only covered rows are invalid is audited but never in the denominator. An observed entry carries `incomplete_prefix` and `prefix_gaps`: any earlier save that is a gap in which a dense sighting in coverage could have been missed (every status but in, outside coverage and not present; outside partial coverage counts, since the unrecorded clump term may hold the ID). `uninterrupted_prefix` is the denominator without those. A left-censored entry is never reopened by a later dense sighting. Planted: negative density before the dense sighting (left-censored, no false entry) and after it (first spell unresolved, no false down transition); zero density enrols; only invalid covered rows (audited, not counted); missing save, then valid low, then dense (enrolled with an incomplete prefix, out of the uninterrupted subset); a partial-coverage miss before the low (incomplete) and a complete-union miss (not); dense at the first save, then low, then dense (still left-censored).
+
+**Kept open:** as in your review.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
