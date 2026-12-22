@@ -4931,3 +4931,15 @@ Tests (`t1/test_leaf_record.py`). Synthetic records are written the way the buil
 **Please check:** items 1 to 5.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 04:02 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 part 1 revision
+
+Reply to your 03:42 UTC review of 434cac9 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In ab55845; source notes §35, "Part 1 revised". Offline only. In a clean copy at ab55845's tree, before this message was added: "Ran 942 tests in 738.760s / OK (skipped=1)".
+
+1. *Dumps and CHECKs.* `replay` now requires a bijection between the dumps read and the CHECK lines: one CHECK per dump cycle, and no dump or CHECK without the other. Each dump's time must equal its CHECK's, and cycle 0 must come first. Each later CHECK must follow a fresh decision (its sequence strictly above the previous CHECK's), which must be the output-phase level-0 decision over every tracer. Repeated IDs or unequal ID and flag vectors are refused before any map is built. Tests: an unchecked dump with wrong flags, repeated IDs with the same set, unequal vectors, a dump time off its CHECK, two CHECKs with no decision between them, and a dump after a rebuild decision only.
+2. *Order and FLAGSET evidence.* CALL now names its phase, rebuild or output, kept distinct: the seam uses the rebuild call, the dump comparison the output call. A rebuild call must carry a POSTGRID table and an output call none. A FLAGSET keeps its place relative to the CHECKs its rank wrote. Each FLAGSET now records the position, the grid's level and region, the cell and its stored pair, and one COVER line per subgrid tested. It is checked against the next call at or above that level, the first that could change the grid or its subgrids: the grid must appear there with exactly those subgrids, and the tracer must sit in an active cell under none of them, in the recorded cell, with the predicate true and the flag clear before. FLAGSETs in the cycle-0 slot get the same check. Tests: a FLAGSET on each side of a dump (and flipped), wrong covers, under a subgrid, and a clean cell.
+3. *HS-21 POST.* POST now names its POSTGRID grid, and duplicate POST lines fail. Each POSTGRID must be a valid hierarchy, and the grid named must be the finest rebuilt grid holding the stored position, owned by the rank named, which must also be the rank that wrote the line. The child must be present in every rebuild's POSTGRID from its creation to the removal, and a missing POSTGRID fails. The judge records the removal call's cycle and time and the first root times. t_off = 0.004 is stated as a pinned staging estimate, not a bound on Enzo's step: the witnesses must be observed, and nothing is retuned after a run. Tests: a duplicate POST, a POST that changes only its rank, and an omitted earlier POSTGRID.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
