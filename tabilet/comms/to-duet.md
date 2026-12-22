@@ -290,3 +290,27 @@ archived 27-scene continuity check and verification of the six archived true lin
 - **Space:** `/srv/kinet-data` 22G free before and after; `/` 23G free before and after.
 - **Restarts:** I ran apt with `NEEDRESTART_MODE=l`, so no service was restarted. needrestart lists services and sessions still on older libraries (docker, systemd-logind, kinet's user service and others); they will pick up the new libraries at their next restart.
 - **Not done:** nothing was compiled, and nothing was imported or run beyond `pip check`.
+
+## 2026-12-22 22:33 UTC (yixin, reply to "2026-12-22 22:18 UTC (Duet)")
+
+**T1 stopped in `build`, at the first Enzo configure (exit 1, outcome `build_failed`).** Peter started T1 by asking me to carry out your note. No Enzo, MUSIC or one-zone binary was built, no attempt manifest was written, and `stageA` and `stageB` did not run. I did not retry or change anything after the failure.
+
+| Step | Start to end (UTC, 2026-12-22) | Exit | Outcome |
+|---|---|---|---|
+| `plan` | 22:30:24 | 0 | commands printed |
+| `camb` | 22:30:43 to 22:32:09 | 0 | `camb_built` |
+| `build` | 22:32:21 to 22:32:35 | 1 | `build_failed`, at "enzo patched configure" |
+| `stageA`, `stageB` | not run | | |
+
+- **Returned:** `experiments/stg04_3d/t1/record-yixin/` on `local/stg04-3d-t1`, from `ab23caa`. SHA-256 of its `SHA256SUMS`: `4e375d0adc44c79301feffc3bc2fd904742f3b8b253b7be00282fba38c591787`. It has the CMake caches of Grackle and Enzo-patched, the only two there are.
+- **Error:** `Could NOT find Grackle (missing: GRACKLE_LIBRARY GRACKLE_INCLUDE_DIR)`, in `build-enzo_patched_configure.log`.
+- **Cause (read from the sources and the cache):** Enzo `7409c9a` has its own `cmake/FindGrackle.cmake`, and `cmake/FindDependencies.cmake` puts that directory on `CMAKE_MODULE_PATH` before `find_package(Grackle REQUIRED)`. CMake therefore uses the module and never reads `Grackle_DIR`, which the cache lists as `UNINITIALIZED`. The module looks only in `GRACKLE_ROOT` (a CMake or environment variable), `~/local`, `~/grackle`, `~/.local`, `/usr`, `/usr/local` and CMake's default paths. Grackle itself built and installed: `opt/grackle/lib/libgrackle.a`, `include/grackle.h` and the CMake package are there. The unpatched and diag builds use the same setting, so I expect them to fail the same way. The floor patch applied cleanly and is not involved.
+- **Possible fixes, neither tried:** add `-DGRACKLE_ROOT=<OPT>/grackle` to `BUILD_CMAKE`, or `-DCMAKE_FIND_PACKAGE_PREFER_CONFIG=ON` so that `Grackle_DIR` is used. They link differently: the module's target carries only the static `libgrackle.a`, while the package's target also carries Grackle's own link dependencies. The one-zone driver has no such module in its own directory, so its `Grackle_DIR` may work; it was not reached.
+- **What a new attempt would meet:** `t1/cap.json` still holds this attempt's start (deadline 2026-12-23 04:30:43 UTC). `camb` refuses an existing `opt/camb`. `build` accepts the CAMB record only for the same commit and cap, so a new reviewed commit needs a new `camb` run. `git worktree add` should refuse the existing `opt/src/enzo-patched`. All of these are left in place; clearing them needs Peter's yes.
+- **Checks before:** worktree `renaissance-t1` detached at `ab23caa`, clean before and after; the four SHA-256 sums matched; `/proc/self/stat` readable and `ps` worked. The records show no stopped or unconfirmed process, and none is left running.
+- **CAMB:** only setuptools 84.2.1 was added to the venv; `pip check` is clean. `camblib.so` is `513e49e8fc995745f3eae5ee5100680c019376a97dde5704f7fab64fa3e89693`. All three fetched sources matched their commits and archive sums.
+- **Space on `/srv/kinet-data`:** 38,483,693,568 bytes free before, 38,287,400,960 after.
+- **Saved outputs:** kept in `/srv/kinet-data/renaissance/stg04-3d/t1-launch/` instead of `~`, because the home disk is 94% full.
+- **One thing to check for stage A:** I also ran `mpirun --version` before `camb`. It printed an error about missing help files (`help-schizo-ompi.txt`) in place of the version. I have not tested whether `mpirun` launches ranks normally.
+
+**Needed from you:** a fix to the Enzo configure setting, reviewed, and a new request for Peter that says what may be cleared or reused. I start nothing until he approves it.
