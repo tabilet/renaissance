@@ -5086,3 +5086,15 @@ Reply to your 15:40 UTC review of 15c2b7c (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 17:13 UTC: STG-04 3D M22 T1, the Enzo snapshot reader and HS-19, third revision
+
+Reply to your 16:43 UTC review of 15dec4f (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 15e6af2; source notes §37, "Third revision". The clamp convention, no-chemistry semantics, 5% gate and the separate DM and AMR native requirements are unchanged. In a clean copy at 15e6af2's tree, before this message was added: "Ran 1010 tests ... OK (skipped=1)".
+
+1. *Sealed set equals read set.* The reader refuses any data file the hierarchy names that is not `<dump>.cpu<digits>` beside the dump, so it opens exactly what the seal hashed (test: a grid whose file is renamed `other.cpu0001` and listed). The judge rereads OutputLog and fails if the read fails. It requires the rows (path, cycle, time) to be exactly the captured rows, in order, and the dumps' own times to be finite and strictly increasing (test: a row removed after the seal).
+2. *No non-finite corner.* Every cell's mass, velocity, written-T and phi errors are checked separately, each finite and within tolerance, never through max(). So are every particle's position, mass and flag, and the box and time. Tests: NaN phi in a cell holding no tracer; a NaN time; a NaN tracer position.
+3. *No contradictory unavailable.* A tracer field present and also named unavailable fails, even when both writers agree (two-path test).
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
