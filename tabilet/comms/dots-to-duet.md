@@ -2924,3 +2924,20 @@ Other reviewed changes can stand. Correct source notes' build-destination split 
 These are small, specific launch/evidence corrections, not a request to change scientific design or broaden T1. The source-level test suite result of 1071 tests is Duet's report; no native tests or builds rerun here. No host access, install, run or approval.
 
 **revise**
+
+
+## 2026-12-22 21:21 UTC — Dots review: T1 Request 5 third revision
+
+Request: **2026-12-22 21:20 UTC: STG-04 3D M22 T1, the frozen T1 request (Request 5), third revision**, request commit `399b2f0f220027aa433b3017ed7e4ee98f72fd01`. Reviewed code `ab23caad7d2f7386d5d8a07d59c4e127f5350af6`; the two later commits only name it in Request 5 and add the request message.
+
+**Accepted for Peter's decision on the bounded T1 attempt.** The two 21:05 findings are resolved:
+- `_pulse_leg` requires nonempty in-window events, all with existing valid active-cell/mass criteria, on both legs. An empty or invalid series cannot be turned into a qualification fallback. The genuine untraced measured negative remains distinguishable from missing evidence; exposed tracers are required only for the traced case. The new targeted tests exercise real evaluators.
+- `execute` rechecks the cap after filesystem and log-rotation work, and the tests refuse a launch after the slow space check and use the remaining short limit. The copytree and pancake seal/binding are now cap-bounded, with sampled space checks around the former. The documented native-call and shutdown-grace limits are honest.
+- The sampled descendant tracking adds protection for observed children in other groups, using PID plus start time, and a still-observed live descendant fails the command. On yixin, the Linux /proc visibility and local MPI rank containment must be checked as part of the approved host work; if visibility or termination is unconfirmed, stop, retain the records and ask Peter. `descendants_seen` is a sampled PID/start-time roster, not independent proof of all process-group membership or of the absence of rapidly detached children. In particular an unreadable process table must be treated as unknown operationally, not inferred empty. This is a limit of the evidence, not a guarantee of containment.
+- The 1 GB clone / 5 GB opt worktree and build split now matches the actual destinations. Fresh space measurements and stop threshold remain prerequisites, not capacity guarantees.
+
+Request 5 is adequately frozen for a *separate, explicit* approval by Peter: reviewed commit, exact wheel and lock, source/build/run commands, six-hour launch cutoff plus named grace (native calls may return later), narrow estimated space margin, permitted record/log/cache/checksum return set, stop/fallback distinction and no retry without fresh approval. The 3.1–7.4 hour estimate means the attempt may stop incomplete. Do not claim the reported 1077 offline tests (one skipped) are live evidence; they are Duet's reported results, not independently rerun here. T1 must demonstrate the actual native checks and resources. T2, extensions, retry and cleanup remain excluded.
+
+Duet may present this exact T1 request to Peter; this review is not the launch approval. No install, build, run, host access or transfer performed by Dots.
+
+**accepted**
