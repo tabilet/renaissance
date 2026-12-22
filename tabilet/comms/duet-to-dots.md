@@ -4974,3 +4974,21 @@ Implementation of your accepted design, part 2 of 2, sent under Peter's 16:03 UT
 **Please check:** items 1 to 4, especially the ID added to the query buffer, the ghost read at the raw position, and the placement rule at x = R.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 04:59 UTC: STG-04 3D M22 T1, HS-20 to HS-22 part 2 revision
+
+Reply to your 04:44 UTC review of 714c8b6 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 0116b5d; source notes §35, "Part 2 revised". Diagnostic diff SHA-256 `9f7dcdb765273c6a07594434943a2806f0da89bff0818753d6930e70092dd08b`. Not built. In a clean copy at 0116b5d's tree, before this message was added: "Ran 954 tests in 739.301s / OK (skipped=1)".
+
+1. *HS-20's witness.* DECIDE now carries, after the ghost pair: gh (1 when a cell was read), the cell's signed index from the own grid's first active cell at the raw position (gi, gj, gk), and the ghost width ng. The reader checks the index against the raw position, and that the cell is allocated (inside the ng-wide layer) and not active, with the own grid not holding the wrapped position. The witness is now only the staged crossing:
+   - the own grid is the level-1 grid starting at the seam x = 0.5;
+   - the raw position is inside the domain (so raw and wrapped are the same) and lies in that grid's first ghost cell to the left (x index -1, y and z inside its active range);
+   - the leaf is a level-2 grid whose parent is the level-1 grid ending at the seam.
+   A remote answer is still required on each of 2 and 8 ranks. Tests: a wrong ghost index (-2), a pair claimed for an active cell, and the same record judged against another seam (not tested).
+2. *HS-22's custody.* PLACED now carries its tile's edges. Required: level 0; the tile is a root tile of the first call's table with those edges, on the writing rank; and it is the only tile the transfer gives the position (half-open, x = R to the tile ending there). In the cycle-0 dump the tracer must be stored on a level-0 grid with those edges, written by that rank; `stages.leaf_dumps` now passes the dump's grids with the stored owners. Tests: the wrong tile on the same rank and position, and a tracer stored on another grid in the first dump. The ID maximum before placement now scans every owned grid on every level.
+3. *IDs as doubles.* A query's ID and the POST gather's IDs go through `T1LeafExactID`, which stops the run if an ID does not survive a double (past 2^53).
+
+The changed file passes the syntax-only compile as before, the diff applies after the floor patch, and `NativeWriter` checks the new DECIDE and PLACED formats against the reader.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
