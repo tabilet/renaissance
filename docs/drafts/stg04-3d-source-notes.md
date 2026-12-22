@@ -1985,7 +1985,7 @@ The whole request against the six-hour cap, as an estimate (no T1 step has been 
 | Part | Estimate | What bounds it in the code |
 |---|---|---|
 | preflight, each step | under 1 min | the cap |
-| `camb`: setuptools wheel, CAMB 2.0.5 and forutils fetched, hash-checked, built | 5 to 15 min | 30 min, inside the cap |
+| `camb`: setuptools wheel, CAMB 2.0.5 and forutils fetched, hash-checked, built | 5 to 30 min | 30 min for both commands together, inside the cap |
 | `build`: three sources fetched and verified, Grackle, Enzo three times, MUSIC, the one-zone driver, on 8 cores | 40 to 70 min | 1 h per fetch and 3 h per build command, inside the cap |
 | stage A, floor tests 1 to 3 and the diagnostic checks (16³ to level 8, up to 600 cycles, about 6 runs) | 30 to 90 min | 2 h per run, inside the cap |
 | stage A, the Kelvin-Helmholtz tests 4 to 7 and the clipping case (32 × 24 × 16, about 11 legs) | 20 to 45 min | the same |
@@ -1993,7 +1993,7 @@ The whole request against the six-hour cap, as an estimate (no T1 step has been 
 | stage A, `ic_64` (CAMB, two MUSIC runs, the 64³ load), round trips, reducer tests, HS-19, the Grackle check and step 0 | 25 to 45 min | the cap (in-process work held by its alarm) |
 | stage A, HS-23: the verifier's fault copies and four `chunk_64` legs | 30 to 90 min | 30 min per leg, inside the cap |
 | stage B: floor tests 8 and 9 and the patch decision | 10 to 30 min | 2 h per run, inside the cap |
-| **total** | **about 3 to 5.5 hours** | **6 hours, kept on disk from the `camb` step** |
+| **total** | **about 3.1 to 7.4 hours (185 to 445 min, see the revision below)** | **6 hours, kept on disk from the `camb` step** |
 
 The upper end is close to the cap. If the cap runs out, nothing more starts, the running command's
 process group is stopped, its record says `cap_reached`, and T1 stops for Peter with every record
@@ -2028,3 +2028,79 @@ one byte short and exactly enough, a second filesystem short); the `camb` step's
 lock; the frozen byte values; build and stage A fitting in T0's space; the phases giving an
 allowance of 1275 s, never a hard bound; and in `t1/test_phi_c.py`, a failed preflight
 stopping `camb`, `build` and `stageA` before any command or stage runs, with its record kept.
+
+### Revised for Dots' 20:23 UTC review of da28f08
+
+1. *Time.* The table's own sums are 185 minutes at the low end and 445 minutes at the high end,
+   with five preflights and the CAMB step at its full 30 minutes. That is **about 3.1 to 7.4
+   hours**, not 3 to 5.5. The earlier figure did not follow from the table. T1 is therefore asked
+   for as a six-hour *bounded attempt* that may well stop incomplete, with no extension and no
+   retry: a stop at the cap is a stop for Peter, and running again needs his new yes. The two
+   `camb` commands now share one 30-minute bound (the second gets what the first left).
+   `CHUNK_PHASES` carry a new basis, "estimated": `stop_budget` applies the same 1.5 headroom as
+   for "measured" and labels the result "estimated allowance", so the record never calls an
+   unmeasured input measured (tests in `driver/test_enzo_output.py` and `t1/test_preflight.py`).
+2. *Durable stops.* `t1/run._main_locked` writes `record-<step>.json` atomically (temporary file,
+   fsync, rename) when the step starts, after the preflight, after every command, after each
+   stage run and judged part (`stages.run_stage`'s new `progress`), and on every exit. A stop by
+   the cap, the space floor, a failed command, a refused check or an interrupt keeps the commands
+   and runs done so far, with `completed` false, the `outcome` (`cap_reached`, `space_stop`,
+   `interrupted`, `preflight_failed`, `camb_failed`, `build_failed` or `stopped`) and the cause.
+   An earlier record of the same step is moved aside as `record-<step>.prior-<time>-<pid>.json`,
+   never overwritten. The preflight, the source hashing, the CAMB record check and the attempt
+   manifest are held to the same cap (`Cap.bounded`). After a cutoff, nothing new starts; the
+   running command's process group gets SIGTERM, then SIGKILL after 60 s (`GRACE_S`), then the
+   final record is written, so shutdown takes at most about two minutes past the cap.
+3. *Stage outcomes.* Stage A's record carries `outcome` from its gates; `t1.run stageA` prints
+   the record's path and digest, the outcome and the chosen φ_c, and exits 0 only for
+   `stage_b`, 3 for `stop_for_peter` and 4 for `fallback` (a record without an outcome counts as
+   a stop). Stage B's gate now also requires the stored stage A `outcome` and `gates.outcome`
+   to be `stage_b`, besides recomputing them. In stage B, a pulse leg with missing or
+   unjudgeable evidence, or the floor acting outside the pulse window, gives `stop_for_peter`
+   with its cause kept (`stop_causes`), never a fallback; only complete evidence that fails
+   qualification gives `fallback` (exit 4), and acceptance gives `patch_accepted` (exit 0).
+   No outcome authorizes T2 or a CPU-time run with the unpatched binary.
+4. *The CAMB build bound to later steps.* `camb` records both lock files' SHA-256, the venv's
+   `pip freeze --all` before and after, `pip check`, the installed setuptools version, the
+   library's and tree's digests, and the reviewed commit. Before changing anything it refuses an
+   existing `opt/camb`, any setuptools other than 84.2.1 already in the venv, and an `opt`
+   outside the approved root, and it makes `opt` inside that root. pip runs with
+   `--no-cache-dir`. `build` and both stages then require (`run.camb_record_check`) the pinned
+   path, a completed `record-camb.json` for the same commit, and the library and tree still
+   equal to the recorded bytes; a substituted tree or a missing tree digest stops them.
+5. *The reviewed commit.* Every executed step takes `--commit <40 hex>`; the preflight refuses
+   a dirty working tree (untracked files included), a commit that is not HEAD or its ancestor,
+   and any difference under `experiments/` between the commit and HEAD (`run.repo_check`; tests
+   with a real temporary repository). A later commit may change only notes outside the code.
+6. *Space.* The `chunk_64` dump has 18 fields, not 17: Enzo writes `Dark_Matter_Density` for a
+   self-gravitating grid with particles (`Grid_WriteGrid.C:792–839`); the chunk file sets no
+   `OutputTemperature`, `OutputCoolingTime` or `OutputDustTemperature`. One dump is 77.6 MB
+   (77,594,624 bytes), `LEG_BYTES` 775,946,240, `RESERVE_BYTES` 4,655,677,440. The preflight now
+   budgets each destination where it actually is (the venv, `out`, `opt`, the temporary
+   directory): each device needs the sum of what the step writes to the destinations on it plus
+   the 2 GB floor, and no two devices are treated as one. In GB of 10⁹ bytes: `camb` writes 1 to
+   `opt`, 0.1 to the venv, 0.1 to `out` and 0.5 to the temporary directory; `build` 6 to `opt`,
+   0.2 to `out`, 1 to the temporary directory; `stageA` 12.66 to `out` and 1 to the temporary
+   directory; `stageB` 6 to `out` and 1 to the temporary directory. Kept on
+   `/srv/kinet-data` across `camb`, `build` and stage A: 20.06 GB, plus the 2 GB floor, 22.06 GB.
+   T0 and the install record saw `22G` there from `df -h`, which means GiB, rounded (about 21.5
+   to 22.5 GiB, 23.1 to 24.2 GB): the plan fits by roughly 1 to 2 GB if nothing else writes
+   there. That is a narrow margin; the exact bytes are recorded at each preflight, and the
+   Dec 19 figure is not treated as current. The temporary directory is `/` on yixin, another
+   device. Space is checked before the HDF5 probe writes; the probe uses a new, uniquely named
+   file (`mkstemp`) and removes only that file. Every command, not only HS-23's, now runs under
+   a space floor (`run.execute`): it does not start, and a running one is stopped (SIGTERM, then
+   SIGKILL), when the free space on any filesystem it may write (its directory, `out`, `opt`)
+   is below 2 GB, checked every 5 s; the record says `space_stop`. The factor 2 does not
+   establish that the level-8 collapse dumps fit their share; the floor stops a run that would
+   not fit, and nothing is cleaned up.
+7. *Tests:* `t1/test_launch.py` (20): a cap stop part-way through `build` keeps the commands so
+   far and no manifest; a failed fetch is recorded; an interrupted stage keeps its partial runs
+   and is not complete; an earlier record is kept; stage A's exit codes 0, 3 and 4 and a missing
+   outcome as 3; stage B's missing evidence and floor outside the window as stops, complete
+   evidence as fallback or acceptance; the CAMB record check passing and refusing a substituted
+   library, another commit, an incomplete step, another path and a missing tree digest; the
+   `camb` step refusing an existing directory and another setuptools before any command, and
+   sharing one bound; `--no-cache-dir`; the commit check on a real repository; the space floor
+   before and during a real command. `t1/test_preflight.py` gains per-device budgets, the probe's
+   own file, and the narrow-margin total.

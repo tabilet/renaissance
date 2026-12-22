@@ -109,8 +109,17 @@ class StageBGate(unittest.TestCase):
              "completed": True, "inputs": dict(self.INPUTS)}
         r.update(passing_stage_a())
         r["judged"]["mixing_leakage"]["phi_c"] = {"verdict": verdict, "chosen": chosen, "why": "x"}
+        r["gates"] = stages.stage_a_gates(r)
+        r["outcome"] = r["gates"]["outcome"]
         r.update(over)
         return r
+
+    def test_the_stored_outcome_must_be_stage_b(self):
+        for bad in ("fallback", "stop_for_peter", None):
+            self.assertIn("own outcome", self.gate(record=self.record(outcome=bad)))
+        rec = self.record()
+        rec["gates"] = dict(rec["gates"], outcome="fallback")
+        self.assertIn("own outcome", self.gate(record=rec))
 
     def args(self, **over):
         a = mock.Mock(phi_c=1e-3, x_h2=4e-10, camb_path="/camb", stage_a_sha256="rsha",
@@ -184,11 +193,13 @@ class Main(unittest.TestCase):
                         mock.patch.object(runmod, "cap"), mock.patch("sys.stdout"),
                         mock.patch.object(stages, "binding", lambda: {"b": 1}),
                         mock.patch.object(runmod, "preflight_check",
-                                          lambda step, camb: {"ok": True, "problems": []})]
+                                          lambda step, a: {"ok": True, "problems": []}),
+                        mock.patch.object(runmod, "camb_record_check", lambda path, commit: [])]
         for p in self.patches:
             m = p.start()
             if p.attribute == "cap":
                 m.return_value.remaining_s.return_value = 100
+                m.return_value.bounded.side_effect = lambda what, fn, *a, **k: fn(*a, **k)
 
     def tearDown(self):
         for p in self.patches:
@@ -198,7 +209,7 @@ class Main(unittest.TestCase):
     def test_a_failed_preflight_stops_the_step_before_anything(self):
         calls = []
         with mock.patch.object(self.runmod, "preflight_check",
-                               lambda step, camb: {"ok": False, "problems": ["mpirun is not on the path"]}), \
+                               lambda step, a: {"ok": False, "problems": ["mpirun is not on the path"]}), \
                 mock.patch.object(self.runmod, "execute", lambda *a, **k: calls.append(a)), \
                 mock.patch.object(stages, "run_stage", lambda *a: calls.append("stage")):
             for argv in (["camb", "--execute"],
@@ -208,6 +219,8 @@ class Main(unittest.TestCase):
                     self.runmod.main(argv)
                 self.assertIn("preflight failed", str(cm.exception))
                 self.assertTrue(os.path.exists(os.path.join(self.out, f"record-{argv[0]}-preflight.json")))
+                rec, _ = self.runmod.read_json_bytes(os.path.join(self.out, f"record-{argv[0]}.json"))
+                self.assertEqual((rec["outcome"], rec["completed"]), ("preflight_failed", False))
         self.assertEqual(calls, [])
 
     def main(self, *argv, build_rc=0):

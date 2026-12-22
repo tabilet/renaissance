@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -305,7 +306,8 @@ def pulse_window(stage_a_record, steps=3):
 # first step makes one with the pinned M07 script at a pinned path, inside the cap.
 CAMB_ROOT = f"{ROOT}/opt/camb"
 CAMB_PATH = f"{CAMB_ROOT}/CAMB-2.0.5"
-CAMB_BUILD_S = 1800.0
+CAMB_BUILD_S = 1800.0          # one bound for both camb commands together
+CAMB_SETUPTOOLS = "84.2.1"
 CAMB_BUILD_LOCK = os.path.join(REPO_ROOT, "experiments", "stg04_3d", "venv",
                                "requirements-camb-build.lock")
 
@@ -316,8 +318,8 @@ def camb_commands(python=None):
     python = python or sys.executable
     vbin = os.path.dirname(python)
     return [("setuptools for the CAMB build",
-             [python, "-m", "pip", "install", "--require-hashes", "--only-binary=:all:",
-              "--no-deps", "-r", CAMB_BUILD_LOCK]),
+             [python, "-m", "pip", "install", "--no-cache-dir", "--require-hashes",
+              "--only-binary=:all:", "--no-deps", "-r", CAMB_BUILD_LOCK]),
             ("CAMB 2.0.5 (M07 script)",
              ["env", f"PATH={vbin}:{os.environ.get('PATH', '/usr/bin:/bin')}", "bash",
               os.path.join(REPO_ROOT, "experiments", "m07", "build_camb.sh"), CAMB_ROOT])]
@@ -393,25 +395,71 @@ def cap():
     return _CAP
 
 
-def execute(argv, cwd, log, timeout, the_cap=None):
-    """One command in its own process group, held to min(its limit, what is left of T1's cap);
-    past it the group is terminated and the record says timed_out (and cap_reached when the cap
-    was the limit)."""
+# Space kept free during every command (source notes §38, Dots' 20:23 UTC review item 4): a
+# command does not start, and a running one is stopped, when the filesystem it writes has less
+# free than this. It preserves room for the records and for the other users of the volume.
+MIN_FREE_BYTES = 2_000_000_000
+SPACE_POLL_S = 5.0
+GRACE_S = 60.0           # after a cutoff: SIGTERM, up to GRACE_S, then SIGKILL, up to GRACE_S
+
+
+def _free_at(path):
+    import shutil
+    p = path or OUT
+    while p and not os.path.exists(p):
+        p = os.path.dirname(p)
+    return shutil.disk_usage(p or "/").free
+
+
+class SpaceStop(SystemExit):
+    pass
+
+
+def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, poll_s=None):
+    """One command in its own process group, held to min(its limit, what is left of T1's cap)
+    and to the space floor: it does not start with less than min_free free on any filesystem it
+    may write (its cwd, OUT and OPT), and it is stopped if free space there falls below min_free
+    while it runs, checked every poll_s. Past
+    a limit the group gets SIGTERM, then SIGKILL after GRACE_S; the record says timed_out (and
+    cap_reached when the cap was the limit) or space_stop."""
     c = the_cap or cap()
     limit = c.timeout(timeout)
+    min_free = MIN_FREE_BYTES if min_free is None else min_free
+    free = free or _free_at
+    poll_s = SPACE_POLL_S if poll_s is None else poll_s
+    watched = sorted({cwd or OUT, OUT, OPT})        # where it runs, the records and the builds
+
+    def low():
+        return min(free(w) for w in watched)
+    if low() < min_free:
+        rec = {"argv": argv, "cwd": cwd, "returncode": None, "wall_s": 0.0, "log": log,
+               "limit_s": limit, "timed_out": False, "space_stop": True,
+               "free_bytes": low(), "min_free_bytes": min_free, "watched": watched}
+        raise SpaceStop(json.dumps(rec))
+    space_stop = False
     with open(log, "w") as f:
         t0 = time.time()
         p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, shell=False,
                              start_new_session=True)
         timed_out = False
         try:
-            rc = p.wait(timeout=limit)
-        except BaseException as e:                 # the limit, or the cap's alarm (bounded)
-            timed_out = True
+            while True:
+                left = limit - (time.time() - t0)
+                if left <= 0:
+                    raise subprocess.TimeoutExpired(argv, limit)
+                try:
+                    rc = p.wait(timeout=min(poll_s, left))
+                    break
+                except subprocess.TimeoutExpired:
+                    if low() < min_free:
+                        space_stop = True
+                        raise
+        except BaseException as e:                 # the limit, the space floor or the cap's alarm
+            timed_out = not space_stop
             for sig in (15, 9):
                 try:
                     os.killpg(p.pid, sig)
-                    p.wait(timeout=60)
+                    p.wait(timeout=GRACE_S)
                     break
                 except subprocess.TimeoutExpired:
                     continue
@@ -422,18 +470,25 @@ def execute(argv, cwd, log, timeout, the_cap=None):
                 raise                              # its group is stopped first
     rec = {"argv": argv, "cwd": cwd, "returncode": rc, "wall_s": time.time() - t0, "log": log,
            "limit_s": limit, "timed_out": timed_out}
+    if space_stop:
+        rec.update(space_stop=True, free_bytes=low(), min_free_bytes=min_free, watched=watched)
+        raise SpaceStop(json.dumps(rec))
     if timed_out and limit < timeout:
         rec["cap_reached"] = True
         raise CapReached(json.dumps(rec))
     return rec
 
 
+EXIT_CODES = {"stage_b": 0, "patch_accepted": 0, "stop_for_peter": 3, "fallback": 4}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="t1.run")
     ap.add_argument("step", choices=("plan", "camb", "build", "stageA", "stageB"))
     ap.add_argument("--execute", action="store_true")
+    ap.add_argument("--commit", help="the reviewed commit: the code must equal it and the tree be clean")
     ap.add_argument("--phi-c", type=float)
-    ap.add_argument("--camb-path", help="the M07 CAMB 2.0.5 build, for ic_64")
+    ap.add_argument("--camb-path", help="the CAMB 2.0.5 build that the camb step made")
     ap.add_argument("--x-h2", type=float, help="initial x_H2 at z = 200, from the cited source")
     ap.add_argument("--step0", action="store_true",
                     help="stage A also runs step 0 of the x_H2 recompute plan (off unless given)")
@@ -463,111 +518,275 @@ def main(argv=None):
         lock.close()
 
 
-def preflight_check(step, camb_path):
-    """Run sheet step 0 before every executed step (t1/preflight.py, source notes §38)."""
+def repo_check(commit, repo=REPO_ROOT, run=subprocess.run):
+    """The code being run is the reviewed commit's: the working tree is clean (untracked files
+    included), the commit is HEAD or an ancestor of it, and nothing under experiments/ differs
+    between them (a later commit may add only notes and records outside the code)."""
+    def git(*args):
+        return run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=60)
+    out = {"commit": commit, "problems": []}
+    if not commit or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        out["problems"].append("no --commit naming the reviewed commit in full")
+        return out
+    st = git("status", "--porcelain", "--untracked-files=all")
+    if st.returncode != 0 or st.stdout.strip():
+        out["problems"].append("the working tree is not clean")
+    head = git("rev-parse", "HEAD")
+    out["head"] = head.stdout.strip() if head.returncode == 0 else None
+    if git("merge-base", "--is-ancestor", commit, "HEAD").returncode != 0:
+        out["problems"].append("the reviewed commit is not HEAD or an ancestor of it")
+    elif git("diff", "--quiet", commit, "HEAD", "--", "experiments").returncode != 0:
+        out["problems"].append("the code differs from the reviewed commit")
+    return out
+
+
+def preflight_check(step, a):
+    """Run sheet step 0 before every executed step (t1/preflight.py, source notes §38), with the
+    commit and clean-tree check."""
     import tempfile
     from experiments.stg04_3d.t1 import preflight
-    return preflight.check(step, camb_path, ROOT, OUT, OPT, tempfile.gettempdir())
+    rec = preflight.check(step, a.camb_path, ROOT, OUT, OPT, tempfile.gettempdir())
+    rec["repo"] = repo_check(a.commit)
+    if rec["repo"]["problems"]:
+        rec["problems"] = list(rec["problems"]) + rec["repo"]["problems"]
+        rec["ok"] = False
+    return rec
+
+
+def camb_record_check(camb_path, commit):
+    """Before `build` and each stage: the CAMB build is the pinned one that the camb step made
+    and recorded for this reviewed commit, and its library and tree are still those bytes."""
+    problems = []
+    if camb_path != CAMB_PATH:
+        problems.append(f"--camb-path is not the pinned {CAMB_PATH}")
+    p = f"{OUT}/record-camb.json"
+    if not os.path.isfile(p):
+        return problems + ["no record of the camb step"]
+    rec, _ = read_json_bytes(p)
+    if rec.get("completed") is not True or rec.get("outcome") != "camb_built":
+        problems.append("the camb step did not complete")
+    if rec.get("commit") != commit:
+        problems.append("the camb step ran for another commit")
+    lib = os.path.join(CAMB_PATH, "camb", "camblib.so")
+    now_lib = sha256(lib) if os.path.isfile(lib) else None
+    now_tree = tree_sha256(CAMB_PATH) if os.path.isdir(CAMB_PATH) else None
+    if not now_lib or now_lib != rec.get("camblib_sha256"):
+        problems.append("camb/camblib.so is missing or not the recorded bytes")
+    if not now_tree or now_tree != rec.get("camb_sha256"):
+        problems.append("the CAMB tree is missing or not the recorded bytes")
+    return problems
+
+
+def persist(record):
+    """record-<step>.json written atomically (temporary file, fsync, rename), so a stop at any
+    point leaves the last complete version; returns its path and the digest of its bytes."""
+    path = f"{OUT}/record-{record['step']}.json"
+    data = json.dumps(record, indent=1, default=str).encode()
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    return path, hashlib.sha256(data).hexdigest()
+
+
+def _keep_prior(step):
+    """An earlier record of this step is kept beside the new one, never overwritten."""
+    p = f"{OUT}/record-{step}.json"
+    if os.path.isfile(p):
+        os.replace(p, f"{OUT}/record-{step}.prior-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
+                      f"-{os.getpid()}.json")
+
+
+def _capture(argv, own_s=300):
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=cap().timeout(own_s))
+    return {"argv": argv, "returncode": r.returncode, "stdout": r.stdout[-20000:],
+            "stderr": r.stderr[-4000:]}
 
 
 def _main_locked(a, patches):
     record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-              "cap_remaining_s_at_start": cap().remaining_s(),
-              "patch_sha256": {os.path.basename(p): h for p, h in patches.items()}}
+              "cap_remaining_s_at_start": cap().remaining_s(), "commit": a.commit,
+              "patch_sha256": {os.path.basename(p): h for p, h in patches.items()},
+              "completed": False, "outcome": "running"}
     if record["cap_remaining_s_at_start"] <= 0:
         sys.exit("T1's six-hour cap is used up; nothing more starts")
-    record["preflight"] = preflight_check(a.step, a.camb_path)
-    if not record["preflight"]["ok"]:
-        with open(f"{OUT}/record-{a.step}-preflight.json", "w") as f:
-            json.dump(record, f, indent=1, default=str)
-        sys.exit("the preflight failed; nothing in this step starts: "
-                 + "; ".join(record["preflight"]["problems"]))
-    if a.step == "camb":
-        if os.path.exists(CAMB_ROOT):
-            sys.exit(f"{CAMB_ROOT} exists; the CAMB step builds only into a new directory")
-        record["commands"] = []
-        for label, cmd in camb_commands():
-            r = execute(cmd, REPO_ROOT, f"{OUT}/camb-{len(record['commands'])}.log", CAMB_BUILD_S)
-            r["label"] = label
-            record["commands"].append(r)
-            if r["returncode"] != 0:
-                break
-        lib = os.path.join(CAMB_PATH, "camb", "camblib.so")
-        record["camb_path"] = CAMB_PATH
-        record["camblib_sha256"] = sha256(lib) if os.path.isfile(lib) else None
-        record["camb_sha256"] = tree_sha256(CAMB_PATH) if os.path.isdir(CAMB_PATH) else None
-        bad = [r["label"] for r in record["commands"] if r["returncode"] != 0]
-        if bad or record["camblib_sha256"] is None:
-            with open(f"{OUT}/record-camb.json", "w") as f:
+    _keep_prior(a.step)
+    try:
+        persist(record)
+        record["preflight"] = cap().bounded("the preflight", preflight_check, a.step, a)
+        if not record["preflight"]["ok"]:
+            record["outcome"] = "preflight_failed"
+            with open(f"{OUT}/record-{a.step}-preflight.json", "w") as f:
                 json.dump(record, f, indent=1, default=str)
-            sys.exit(f"the CAMB build failed ({', '.join(bad) or 'no camb/camblib.so'}); "
-                     "nothing more runs")
-    elif a.step == "build":
-        retire_attempt()
-        inputs = input_identity(a)
-        if inputs["x_h2"] is None or inputs["camb_sha256"] is None:
-            sys.exit("the build step needs --x-h2 and --camb-path naming the CAMB build; "
-                     "no attempt manifest is written")
-        record["commands"] = []
-        for label, cmd, cwd in fetch_commands():
-            r = execute(cmd, cwd, f"{OUT}/fetch-{label.replace(' ', '_')}.log", 3600)  # within the cap
-            r["label"] = label
-            record["commands"].append(r)
-            if r["returncode"] != 0:
-                sys.exit(f"fetch failed: {label}")
-        record["sources"] = verify_sources()
-        if not all(v["ok"] for v in record["sources"].values()):
-            with open(f"{OUT}/record-build.json", "w") as f:
-                json.dump(record, f, indent=1)
-            sys.exit("a source does not match source notes §1; nothing is built")
-        failed = None
-        for label, cmd, cwd in build_commands():
-            r = execute(cmd, cwd, f"{OUT}/build-{label.replace(' ', '_')}.log", 3 * 3600)
-            r["label"] = label
-            record["commands"].append(r)
-            if r["returncode"] != 0:
-                failed = label
-                break
-        record["binaries"] = {b: sha256(enzo_binary(b)) for b in ENZO_BUILDS
-                              if os.path.exists(enzo_binary(b))}
-        missing = [b for b in ENZO_BUILDS if b not in record["binaries"]]
-        if not os.path.exists(MUSIC_BINARY):
-            missing.append("music")
-        if not os.path.exists(ONEZONE_BINARY):
-            missing.append("onezone")
-        if not failed and not missing:
-            record["diag_only"] = diag_only_check(ENZO_BUILDS)
-            if not record["diag_only"]["ok"]:
-                failed = "diagnostic-only names in the binaries: " + "; ".join(record["diag_only"]["problems"])
-        if failed or missing:
-            record["failed"] = {"command": failed, "missing_binaries": missing}
-            with open(f"{OUT}/record-build.json", "w") as f:
-                json.dump(record, f, indent=1, default=str)
-            sys.exit(f"the build failed ({failed or 'missing ' + ', '.join(missing)}); "
-                     "no attempt manifest is written and nothing more runs")
-        from experiments.stg04_3d.t1 import stages
-        record["attempt"], record["attempt_sha256"] = write_attempt(stages.binding(), inputs)
-    else:
-        if a.step == "stageB" and a.phi_c is None:
-            sys.exit("stage B needs --phi-c, frozen from stage A's leakage table")
-        from experiments.stg04_3d.t1 import stages
-        manifest, manifest_sha = read_attempt()
-        if stages.binding() != manifest["binding"]:
-            sys.exit("the patches, binaries or commit differ from the attempt manifest")
-        inputs = input_identity(a)
-        if inputs != manifest.get("inputs"):
-            sys.exit("the seed, the CAMB path or the CAMB build's files differ from the attempt "
-                     "manifest")
-        record.update(attempt_id=manifest["attempt_id"], attempt_sha256=manifest_sha,
-                      inputs=inputs, completed=False)
-        a.attempt = (manifest, manifest_sha)
-        record.update(stages.run_stage(a.step[-1], a, execute, OUT))
-        record["completed"] = True
-    path = f"{OUT}/record-{a.step}.json"
-    with open(path, "w") as f:
-        json.dump(record, f, indent=1, default=str)
-    print(path, sha256(path))
-    return 0
+            sys.exit("the preflight failed; nothing in this step starts: "
+                     + "; ".join(record["preflight"]["problems"]))
+        persist(record)
+        if a.step == "camb":
+            _camb_step(a, record)
+        elif a.step == "build":
+            _build_step(a, record)
+        else:
+            _stage_step(a, record)
+    except BaseException as e:
+        if record.get("outcome") == "running":
+            record["outcome"] = ("cap_reached" if isinstance(e, CapReached) else
+                                 "space_stop" if isinstance(e, SpaceStop) else
+                                 "interrupted" if isinstance(e, KeyboardInterrupt) else "stopped")
+        record["stopped_because"] = f"{type(e).__name__}: {e}"[:8000]
+        record["completed"] = False
+        record["stopped_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        persist(record)
+        raise
+    record["completed"] = True
+    path, digest = persist(record)
+    print(path, digest)
+    print("outcome:", record["outcome"])
+    if a.step == "stageA":
+        rule = ((record.get("judged") or {}).get("mixing_leakage") or {}).get("phi_c") or {}
+        print("phi_c:", rule.get("chosen"))
+    return EXIT_CODES.get(record["outcome"], 0) if a.step.startswith("stage") else 0
+
+
+def _camb_step(a, record):
+    python = sys.executable
+    record["locks"] = {os.path.basename(p): sha256(p) for p in
+                       (os.path.join(REPO_ROOT, "experiments", "stg04_3d", "venv",
+                                     "requirements-yixin.lock"), CAMB_BUILD_LOCK)}
+    if os.path.exists(CAMB_ROOT):
+        sys.exit(f"{CAMB_ROOT} exists; the CAMB step builds only into a new directory")
+    import importlib.metadata
+    try:
+        have = importlib.metadata.version("setuptools")
+    except importlib.metadata.PackageNotFoundError:
+        have = None
+    record["setuptools_before"] = have
+    if have not in (None, CAMB_SETUPTOOLS):
+        sys.exit(f"setuptools {have} is already in the venv; the CAMB step installs only "
+                 f"{CAMB_SETUPTOOLS}, and changes nothing")
+    if os.path.commonpath([os.path.realpath(OPT), os.path.realpath(ROOT)]) != os.path.realpath(ROOT):
+        sys.exit("the build directory is outside the approved root")
+    os.makedirs(OPT, exist_ok=True)
+    record["venv_before"] = _capture([python, "-m", "pip", "freeze", "--all"])
+    record["commands"] = []
+    start = time.time()
+    for label, cmd in camb_commands(python):
+        left = CAMB_BUILD_S - (time.time() - start)          # one bound for both commands
+        if left <= 0:
+            record["outcome"] = "camb_failed"
+            sys.exit("the CAMB step's 30 minutes are used up")
+        r = execute(cmd, REPO_ROOT, f"{OUT}/camb-{len(record['commands'])}.log", left)
+        r["label"] = label
+        record["commands"].append(r)
+        persist(record)
+        if r["returncode"] != 0:
+            break
+    record["venv_after"] = _capture([python, "-m", "pip", "freeze", "--all"])
+    record["pip_check"] = _capture([python, "-m", "pip", "check"])
+    v = _capture([python, "-c", "import importlib.metadata as m; print(m.version('setuptools'))"])
+    record["setuptools_after"] = v["stdout"].strip() if v["returncode"] == 0 else None
+    lib = os.path.join(CAMB_PATH, "camb", "camblib.so")
+    record["camb_path"] = CAMB_PATH
+    record["camblib_sha256"] = sha256(lib) if os.path.isfile(lib) else None
+    record["camb_sha256"] = tree_sha256(CAMB_PATH) if os.path.isdir(CAMB_PATH) else None
+    bad = [r["label"] for r in record["commands"] if r["returncode"] != 0]
+    if len(record["commands"]) < 2:
+        bad.append("not every command ran")
+    if record["setuptools_after"] != CAMB_SETUPTOOLS:
+        bad.append(f"setuptools is {record['setuptools_after']}")
+    if record["pip_check"]["returncode"] != 0:
+        bad.append("pip check failed")
+    if record["camblib_sha256"] is None or record["camb_sha256"] is None:
+        bad.append("no camb/camblib.so or no tree digest")
+    if bad:
+        record["outcome"] = "camb_failed"
+        sys.exit(f"the CAMB build failed ({'; '.join(bad)}); nothing more runs")
+    record["outcome"] = "camb_built"
+
+
+def _build_step(a, record):
+    retire_attempt()
+    inputs = input_identity(a)
+    if inputs["x_h2"] is None or inputs["camb_sha256"] is None:
+        record["outcome"] = "build_failed"
+        sys.exit("the build step needs --x-h2 and --camb-path naming the CAMB build; "
+                 "no attempt manifest is written")
+    why = cap().bounded("the CAMB record check", camb_record_check, a.camb_path, a.commit)
+    if why:
+        record["outcome"] = "build_failed"
+        sys.exit("the CAMB build is not the recorded one: " + "; ".join(why))
+    record["inputs"] = inputs
+    record["commands"] = []
+    for label, cmd, cwd in fetch_commands():
+        r = execute(cmd, cwd, f"{OUT}/fetch-{label.replace(' ', '_')}.log", 3600)  # within the cap
+        r["label"] = label
+        record["commands"].append(r)
+        persist(record)
+        if r["returncode"] != 0:
+            record["outcome"] = "build_failed"
+            sys.exit(f"fetch failed: {label}")
+    record["sources"] = cap().bounded("the source check", verify_sources)
+    if not all(v["ok"] for v in record["sources"].values()):
+        record["outcome"] = "build_failed"
+        sys.exit("a source does not match source notes §1; nothing is built")
+    persist(record)
+    failed = None
+    for label, cmd, cwd in build_commands():
+        r = execute(cmd, cwd, f"{OUT}/build-{label.replace(' ', '_')}.log", 3 * 3600)
+        r["label"] = label
+        record["commands"].append(r)
+        persist(record)
+        if r["returncode"] != 0:
+            failed = label
+            break
+    record["binaries"] = {b: sha256(enzo_binary(b)) for b in ENZO_BUILDS
+                          if os.path.exists(enzo_binary(b))}
+    missing = [b for b in ENZO_BUILDS if b not in record["binaries"]]
+    if not os.path.exists(MUSIC_BINARY):
+        missing.append("music")
+    if not os.path.exists(ONEZONE_BINARY):
+        missing.append("onezone")
+    if not failed and not missing:
+        record["diag_only"] = diag_only_check(ENZO_BUILDS)
+        if not record["diag_only"]["ok"]:
+            failed = "diagnostic-only names in the binaries: " + "; ".join(record["diag_only"]["problems"])
+    if failed or missing:
+        record["failed"] = {"command": failed, "missing_binaries": missing}
+        record["outcome"] = "build_failed"
+        sys.exit(f"the build failed ({failed or 'missing ' + ', '.join(missing)}); "
+                 "no attempt manifest is written and nothing more runs")
+    from experiments.stg04_3d.t1 import stages
+    record["attempt"], record["attempt_sha256"] = cap().bounded(
+        "the attempt manifest", write_attempt, stages.binding(), inputs)
+    record["outcome"] = "built"
+
+
+def _stage_step(a, record):
+    if a.step == "stageB" and a.phi_c is None:
+        sys.exit("stage B needs --phi-c, frozen from stage A's leakage table")
+    from experiments.stg04_3d.t1 import stages
+    manifest, manifest_sha = read_attempt()
+    if stages.binding() != manifest["binding"]:
+        sys.exit("the patches, binaries or commit differ from the attempt manifest")
+    inputs = input_identity(a)
+    if inputs != manifest.get("inputs"):
+        sys.exit("the seed, the CAMB path or the CAMB build's files differ from the attempt "
+                 "manifest")
+    why = cap().bounded("the CAMB record check", camb_record_check, a.camb_path, a.commit)
+    if why:
+        sys.exit("the CAMB build is not the recorded one: " + "; ".join(why))
+    record.update(attempt_id=manifest["attempt_id"], attempt_sha256=manifest_sha, inputs=inputs)
+    a.attempt = (manifest, manifest_sha)
+
+    def progress(partial):
+        record["partial"] = partial
+        persist(record)
+    result = stages.run_stage(a.step[-1], a, execute, OUT, progress)
+    record.pop("partial", None)
+    record.update(result)
+    record["outcome"] = ((result.get("gates") or {}).get("outcome") if a.step == "stageA"
+                         else result.get("outcome")) or "stop_for_peter"
 
 
 if __name__ == "__main__":

@@ -20,20 +20,28 @@ IMPORTS = ("numpy", "scipy", "h5py", "yt", "yt_astro_analysis")
 TOOLS = {"camb": ("bash", "curl", "gfortran", "make"), "build": ("git", "cmake", "make", "mpicc", "mpicxx", "gfortran"),
          "stageA": ("mpirun",), "stageB": ("mpirun",)}
 GB = 1_000_000_000
-# What a step may still write on the output filesystem (the one holding ROOT), measured free
-# before it starts:
+# What each step may still write, by destination (source notes §38). Each figure is an estimate
+# with a factor 2 margin, in GB of 10^9 bytes, not a measurement:
+# - camb: CAMB 2.0.5 and forutils with their build, about 0.3 GB, into opt; the setuptools wheel
+#   into the venv; the records into out; pip's and the build's temporary files;
 # - build: the clone and three Enzo worktrees (about 0.3 GB each), three Enzo build trees (about
-#   0.5 GB each), Grackle, MUSIC and the one-zone driver, about 3 GB, with a factor 2;
-# - stage A: HS-23's whole allocation and what the rest of T1 needs after it (both in
-#   real_dump), and the other stage A runs (16^3 to 32^3 grids and the 64^3 ICs, about 1 GB) with
-#   a factor 2;
-# - stage B: the rest of T1 (real_dump.REST_OF_T1_BYTES, the two pulse runs and the records).
-# - camb: CAMB 2.0.5 and forutils, their build and the setuptools wheel, about 0.3 GB, with
-#   margin;
-NEED_BYTES = {"camb": 1 * GB, "build": 6 * GB,
-              "stageA": real_dump.RESERVE_BYTES + real_dump.REST_OF_T1_BYTES + 2 * GB,
-              "stageB": real_dump.REST_OF_T1_BYTES}
-OTHER_FS_BYTES = 1 * GB      # any other filesystem the step writes (the temporary directory)
+#   0.5 GB each), Grackle, MUSIC and the one-zone driver, about 3 GB, into opt;
+# - stage A, into out: HS-23's whole allocation and what the rest of T1 needs after it (both in
+#   real_dump), and the other stage A runs (16^3 to 32^3 grids and the 64^3 ICs, about 1 GB),
+#   doubled;
+# - stage B, into out: the rest of T1 (real_dump.REST_OF_T1_BYTES).
+NEEDS = {"camb": {"opt": 1 * GB, "venv": GB // 10, "out": GB // 10, "tmp": GB // 2},
+         "build": {"opt": 6 * GB, "out": GB // 5, "tmp": 1 * GB},
+         "stageA": {"out": real_dump.RESERVE_BYTES + real_dump.REST_OF_T1_BYTES + 2 * GB,
+                    "tmp": 1 * GB},
+         "stageB": {"out": real_dump.REST_OF_T1_BYTES, "tmp": 1 * GB}}
+NEED_BYTES = {step: sum(v.values()) for step, v in NEEDS.items()}
+
+
+def min_free_bytes():
+    """The floor every command keeps free while it runs (t1/run.MIN_FREE_BYTES)."""
+    from experiments.stg04_3d.t1 import run
+    return run.MIN_FREE_BYTES
 
 
 def locked_versions(path=LOCK):
@@ -53,23 +61,32 @@ def _existing(p):
     return p or "/"
 
 
-def free_space(paths, free=lambda p: shutil.disk_usage(p).free, device=lambda p: os.stat(p).st_dev):
-    """{device: {"paths": [...], "free_bytes": n}} for the filesystems holding `paths` (a path
-    not yet made is measured at its nearest existing parent)."""
+def free_space(dests, needs, floor, free=lambda p: shutil.disk_usage(p).free,
+               device=lambda p: os.stat(p).st_dev):
+    """{device: {"paths", "roles", "free_bytes", "needed_bytes"}} for the filesystems holding the
+    step's destinations ({role: path}; a path not yet made is measured at its nearest existing
+    parent). A device needs the sum of what the step writes to every destination on it, plus
+    the floor kept free during commands; no two devices are treated as one."""
     fs = {}
-    for p in paths:
+    for role, p in dests.items():
         e = _existing(p)
-        d = device(e)
-        rec = fs.setdefault(str(d), {"paths": [], "free_bytes": free(e)})
+        d = str(device(e))
+        rec = fs.setdefault(d, {"paths": [], "roles": [], "free_bytes": int(free(e)),
+                                "needed_bytes": floor})
         rec["paths"].append(p)
+        rec["roles"].append(role)
+        rec["needed_bytes"] += needs.get(role, 0)
     return fs
 
 
 def h5_roundtrip(h5py, directory):
-    """Writes a small dataset with Fletcher32 and reads it back; True when the bytes agree."""
+    """Writes a small dataset with Fletcher32 to a new file of its own (a unique name, created
+    exclusively), reads it back, and removes that one file; True when the values agree."""
+    import tempfile
     import numpy as np
     os.makedirs(directory, exist_ok=True)
-    p = os.path.join(directory, "preflight.h5")
+    fd, p = tempfile.mkstemp(prefix="preflight-", suffix=".h5", dir=directory)
+    os.close(fd)
     data = np.arange(4096, dtype="f8").reshape(16, 16, 16)
     try:
         with h5py.File(p, "w") as f:
@@ -78,8 +95,7 @@ def h5_roundtrip(h5py, directory):
             back = f["x"][...]
         return bool(back.shape == data.shape and (back == data).all())
     finally:
-        if os.path.exists(p):
-            os.remove(p)
+        os.remove(p)                    # only the file this probe made
 
 
 def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
@@ -112,13 +128,23 @@ def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
         rec["packages"][name] = have
         if have != want:
             problems.append(f"{name} is {have}, locked at {want}")
+    dests = {"root": root, "venv": os.path.join(root, "venv"), "out": out, "opt": opt, "tmp": tmp}
+    fs = free_space(dests, NEEDS[step], min_free_bytes(), free, device)
+    rec["filesystems"] = fs
+    rec["needed_bytes"] = NEED_BYTES[step]
+    short = False
+    for d, f in fs.items():
+        if f["free_bytes"] < f["needed_bytes"]:
+            short = True
+            problems.append(f"{', '.join(f['paths'])}: {f['free_bytes']} bytes free, "
+                            f"{f['needed_bytes']} needed")
     mods = {}
     for m in IMPORTS:
         try:
             mods[m] = importer(m)
         except Exception as e:          # an import that fails for any reason stops T1
             problems.append(f"import {m} failed: {type(e).__name__}")
-    if "h5py" in mods:
+    if "h5py" in mods and not short:    # space is checked before the probe writes anything
         try:
             rec["h5_roundtrip"] = roundtrip(mods["h5py"], os.path.join(out, "preflight"))
         except Exception as e:
@@ -126,14 +152,8 @@ def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
             problems.append(f"the HDF5 write and read failed: {type(e).__name__}")
         if rec["h5_roundtrip"] is False and not any("HDF5" in p for p in problems):
             problems.append("the HDF5 file read back differs from what was written")
-    fs = free_space([root, out, opt, tmp], free, device)
-    rec["filesystems"] = fs
-    rec["needed_bytes"] = NEED_BYTES[step]
-    root_dev = str(device(_existing(root)))
-    for d, f in fs.items():
-        need = NEED_BYTES[step] if d == root_dev else OTHER_FS_BYTES
-        if f["free_bytes"] < need:
-            problems.append(f"{', '.join(f['paths'])}: {f['free_bytes']} bytes free, {need} needed")
+    elif short:
+        rec["h5_roundtrip"] = None
     rec["problems"] = problems
     rec["ok"] = not problems
     return rec

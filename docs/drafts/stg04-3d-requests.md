@@ -291,119 +291,146 @@ plan §6.2's fallback applies. And that T2 is not approved by it.
 ## Request 5: T1, the frozen request to build and run the correctness checks on yixin
 
 **Approval it needs:** Peter's yes (plan §4; prep plan §6 item 6). This is the request Request 4
-said would follow. Every item there is now written and reviewed by Dots: the stop gates
-(HS-01 to HS-23, Q-01 to Q-09), the compiled tracer cases HS-20 to HS-22 (accepted 15:40 UTC),
-the CAMB live witness (accepted 14:49 UTC), the reader and HS-19 (accepted 19:17 UTC), the
-real-dump checks HS-23, the table-free Grackle check and step 0, and the φ_c rule. The frozen
-space and time values, the preflight and the CAMB build step are new here (source notes §38) and
-go to Dots with this request. Nothing has been built or run for T1, and nothing was done on yixin
-for this write-up.
+said would follow. Every item there is written and reviewed by Dots: the stop gates (HS-01 to
+HS-23, Q-01 to Q-09), the compiled tracer cases HS-20 to HS-22, the CAMB live witness, the reader
+and HS-19, the real-dump checks HS-23, the table-free Grackle check and step 0, and the φ_c rule.
+The launch procedure (the preflight, the CAMB step, the durable records, the space floor and the
+frozen values) is in source notes §38, revised for Dots' 2026-12-22 20:23 UTC review. Nothing has
+been built or run for T1, and nothing was done on yixin for this write-up.
+
+**Reviewed commit:** the code is run at the commit named in full in Peter's approval and in the
+note to his local Claude Code; every step checks it (`--commit`).
 
 **What Peter's yes would cover, and nothing else:**
-- the CAMB 2.0.5 build on yixin with the pinned M07 script, and the one hash-pinned setuptools
-  wheel it needs in the approved venv;
+- adding one package to the approved venv, **setuptools 84.2.1**, a wheel pinned by its SHA-256
+  `ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2`
+  (`experiments/stg04_3d/venv/requirements-camb-build.lock`, digest
+  `029e898ef7994799ff7a9e0f25c1e09beab264c80f87f79bd94c28ebbd0adc5c`), needed because CAMB's
+  build imports it; the main lock `requirements-yixin.lock` (digest
+  `e18d7691ad043892db933431a145e685626067d0eb70f67ded09576a6c854cfb`) is unchanged;
+- building CAMB 2.0.5 on yixin with the pinned M07 script `experiments/m07/build_camb.sh`
+  (it fetches CAMB 2.0.5 and forutils `6741ac4f` and checks both tarballs' SHA-256);
 - fetching Enzo `7409c9a`, Grackle 3.4.0 `d70ea71` and MUSIC `e66441e` by commit, checked against
   source notes §1, and building Grackle, MUSIC, the one-zone driver and Enzo three times
   (unpatched; with the floor patch; and the test-only diagnostic build);
-- every CAMB run inside stage A (IC check (c), the Grackle check and step 0), which CAMB runs
-  otherwise need his separate yes for;
+- every CAMB run inside stage A (IC check (c), the Grackle check and step 0);
 - step 0 of the x_H₂ recompute plan (`runsheets/t1-xh2-step0.md`, design approved 2026-12-20
   17:06 UTC), run inside stage A;
-- stage A's runs and stage B's floor tests 8 and 9, up to 8 MPI ranks;
+- stage A's runs and, only if stage A's outcome is `stage_b`, stage B's floor tests 8 and 9, up to
+  8 MPI ranks;
 - this version of the floor patch, sha256
   `16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f` (the installs named
   `af9793dc…`; the change is the CPU-time checkpoint fix of source notes §25 to §27), and the
   test-only diagnostic diff, sha256
-  `ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`, never used in a run build.
-It does not approve T2, any further install, any clean-up or deletion, or any transfer off yixin.
+  `ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`, never used in a run build;
+- pushing the named result files below, and nothing else, to the branch `local/stg04-3d-t1`.
+It does not approve T2, any further install, any clean-up or deletion, any extension or retry
+past the cap, a CPU-time run with the unpatched binary, or anything leaving yixin beyond those
+files.
 
 **Who runs it:** Peter's local Claude Code on yixin, from a note in `tabilet/comms/to-local.md`,
-at this branch's commit named in the note (its tree must match the commit Dots reviews), from the
-repository root, with the approved venv's python
-`/srv/kinet-data/renaissance/stg04-3d/venv/bin/python` (below, `PY`). Each command runs only
-after the one before it exited 0. Steps hold the attempt lock, so two never run at once.
+from the repository root of a clean checkout whose code equals the reviewed commit, with the
+approved venv's python. Each command runs only after the one before it exited 0. Steps hold the
+attempt lock, so two never run at once.
 
 **The commands, in order, as written:**
 ```
 PY=/srv/kinet-data/renaissance/stg04-3d/venv/bin/python
 CAMB=/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5
+C=<the reviewed commit, 40 hex digits>
 $PY -m experiments.stg04_3d.t1.run plan
-$PY -m experiments.stg04_3d.t1.run camb --execute
-$PY -m experiments.stg04_3d.t1.run build --camb-path $CAMB --x-h2 4e-10 --execute
-$PY -m experiments.stg04_3d.t1.run stageA --camb-path $CAMB --x-h2 4e-10 --step0 --execute
-$PY -m experiments.stg04_3d.t1.run stageB --camb-path $CAMB --x-h2 4e-10 \
-    --phi-c <the value in record-stageA.json> --stage-a-sha256 <the digest stageA printed> --execute
+$PY -m experiments.stg04_3d.t1.run camb --commit $C --execute
+$PY -m experiments.stg04_3d.t1.run build --commit $C --camb-path $CAMB --x-h2 4e-10 --execute
+$PY -m experiments.stg04_3d.t1.run stageA --commit $C --camb-path $CAMB --x-h2 4e-10 --step0 --execute
+$PY -m experiments.stg04_3d.t1.run stageB --commit $C --camb-path $CAMB --x-h2 4e-10 \
+    --phi-c <the phi_c stageA printed> --stage-a-sha256 <the digest stageA printed> --execute
 ```
 - `plan` prints every command and changes nothing.
-- `camb` installs `experiments/stg04_3d/venv/requirements-camb-build.lock` (setuptools 84.2.1,
-  sha256 `ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2`) with
-  `--require-hashes --only-binary=:all: --no-deps`, then runs `experiments/m07/build_camb.sh
-  /srv/kinet-data/renaissance/stg04-3d/opt/camb` (it fetches CAMB 2.0.5 and forutils `6741ac4f`,
-  checks both tarballs' SHA-256, and refuses an existing directory). It records
-  `camb/camblib.so`'s SHA-256 and the tree digest.
-- `build` retires any earlier attempt manifest, fetches and verifies the three sources (a mismatch
-  stops with nothing built), builds with the flags of Request 3 and the run sheet, hashes each
-  binary, checks that only the diagnostic build carries the diagnostic names, and only then
-  publishes the attempt manifest, binding the commit, both patch digests, the binaries, `--x-h2`
-  and the CAMB build's digest.
-- `stageA` runs only under that manifest with the same inputs, and `stageB` only with `--phi-c`
-  equal to the value stage A froze and on the stage A record named by its digest.
+- `camb` refuses, before changing anything, an existing `opt/camb`, another setuptools version
+  already in the venv, or a build directory outside the approved root. It installs the wheel
+  with `--no-cache-dir --require-hashes --only-binary=:all: --no-deps`, runs the M07 script, and
+  records the venv's package list before and after, `pip check`, the installed version, both
+  lock digests, `camb/camblib.so`'s SHA-256 and the tree digest. Both commands share 30 minutes.
+- `build` and both stages run only if `record-camb.json` is complete for the same commit and the
+  CAMB library and tree are still those bytes. `build` retires any earlier attempt manifest,
+  fetches and verifies the sources, builds, hashes each binary, checks that only the diagnostic
+  build carries the diagnostic names, and only then publishes the attempt manifest.
+- `stageA` prints its record's path and digest, its outcome and the chosen φ_c, and exits **0**
+  only for `stage_b`, **3** for a stop for Peter and **4** for plan §6.2's fallback. Stage B is run
+  only after an exit of 0, with the printed φ_c and digest; its gate checks both against the
+  stored record. Stage B exits 0 when the patch is accepted, 4 for the fallback, 3 for a stop.
 - `--x-h2 4e-10` is the initial x_H₂ at z = 200, read from Galli & Palla 2013 Figure 2; step 0
   checks how much it matters and reports, without changing it.
 
-**The six-hour cap.** One cap, kept on disk from the `camb` step's start, covers every step and
-every pause between them. Each command's limit is the smaller of its own and what is left. The
-estimate (source notes §38) is about 3 to 5.5 hours, built from the dump layout and the grid sizes
-because no step has been timed; its upper end is close to the cap. If the cap runs out, nothing
-more starts, the running command's process group is stopped, and T1 stops for Peter with every
-record kept. Running again would need his new yes.
+**A six-hour bounded attempt.** One cap, kept on disk from the `camb` step's start, covers every
+step, check and pause. The estimate (source notes §38) is **about 3.1 to 7.4 hours**, from the
+dump layout and grid sizes, since nothing has been timed; there is a real chance that T1 stops at
+the cap before stage B. At the cap nothing new starts, the running command gets SIGTERM and after
+60 s SIGKILL, the step's record is written with `cap_reached`, and T1 stops for Peter. There is no
+extension and no automatic retry; running again needs his new yes.
 
-**Space.** Everything is written under `/srv/kinet-data/renaissance/stg04-3d/` (`opt/camb`,
+**Records at every stop.** Each step's record (`record-<step>.json`) is written atomically when
+the step starts and after every command, run and judged part, and on any exit: a stop by the cap,
+the space floor, a failed command or check, or an interrupt keeps what was done, marked
+incomplete, with the cause. An incomplete stage is never marked complete, and an earlier record
+is kept beside the new one.
+
+**Space.** Writes go only under `/srv/kinet-data/renaissance/stg04-3d/` (`venv`, `opt/camb`,
 `opt/build`, `opt/grackle`, `src`, `t1`) and the temporary directory. Before each step the
-preflight measures and records free space on each filesystem and stops the step if it is short:
-`camb` 1 GB, `build` 6 GB, `stageA` 12.5 GB, `stageB` 6 GB on the output filesystem, 1 GB on any
-other. Inside stage A, HS-23 measures again against its frozen allocation (`RESERVE_BYTES`
-4.53 GB, `REST_OF_T1_BYTES` 6 GB, `LEG_BYTES` 0.75 GB a leg) and stops on a breach. These are
-estimates with a factor 2 margin, not measurements. T0 saw 22 GB available, and the build and
-stage A together need about 18.5 GB.
+preflight measures each destination's own filesystem and stops if any is short of what the step
+writes there plus a 2 GB floor (in GB of 10⁹ bytes: `camb` about 1.7, `build` 7.2, `stageA` 13.7,
+`stageB` 7, spread over the destinations as source notes §38 gives). Every command also runs under
+that floor: it does not start, and is stopped, if free space where it may write falls below 2 GB.
+Inside stage A, HS-23 measures against its own allocation (`RESERVE_BYTES` 4,655,677,440,
+`REST_OF_T1_BYTES` 6,000,000,000, `LEG_BYTES` 775,946,240). These are estimates with a factor 2
+margin, not measurements. Kept on `/srv/kinet-data` through stage A: about 22.1 GB with the floor,
+against `22G` (GiB, rounded) seen there on Dec 19, a margin of roughly 1 to 2 GB that the
+preflight checks afresh. Nothing is cleaned up.
 
-**Frozen values that are estimates.** `CHUNK_PHASES` (60, 30, 10, 30 and 120 s) set only the
-unbroken `chunk_64` leg's stop, 1275 s of Enzo CPU time inside 1800 s, as an allowance and never
-as a hard bound; T1 records the measured phases for T2. `SEAM_T_OFF` = 0.004 is a pinned staging
-estimate for HS-21, judged only on the witnesses in the record. Neither is retuned after a run.
+**Frozen values that are estimates.** `CHUNK_PHASES` (60, 30, 10, 30 and 120 s), basis
+"estimated", set only the unbroken `chunk_64` leg's stop, 1275 s of Enzo CPU time inside 1800 s,
+recorded as an estimated allowance, never a hard bound or a measurement; T1 records the measured
+phases for T2. `SEAM_T_OFF` = 0.004 is a pinned staging estimate for HS-21, judged only on the
+witnesses in the record. Neither is retuned after a run.
 
-**Preflight before every step (run sheet step 0).** The step's tools are on the path; the CAMB
-path has `camb/camblib.so`; the process is the approved venv with all 23 locked packages at their
-versions; NumPy, SciPy, h5py, yt and yt_astro_analysis import; h5py writes a Fletcher32 dataset
-and reads it back equal; free space as above. A failure stops the step before it starts anything,
-with `record-<step>-preflight.json` kept.
+**Preflight before every step (run sheet step 0).** The reviewed commit and a clean tree; the
+step's tools on the path; the CAMB layout; the approved venv with all 23 locked packages at their
+versions; NumPy, SciPy, h5py, yt and yt_astro_analysis import; space as above, measured first;
+then h5py writes a Fletcher32 dataset to a new file of its own, reads it back equal, and removes
+only that file. A failure stops the step before it starts anything, with its record kept.
 
-**What stops for Peter, checked first (hard stops).** Any of these ends T1 for a decision with
-Peter and Dots, and stage B does not run:
-- the CAMB build, a source check, a build or a link fails, or a required binary is missing;
-- the preflight fails, or the cap runs out;
+**What stops for Peter (exit 3, or a nonzero exit of `camb` or `build`).** Any of these ends T1
+for a decision with Peter and Dots, and nothing after it runs:
+- the commit check, the preflight, the CAMB build, a source check, a build or a link fails, or a
+  required binary is missing; the cap runs out; the space floor stops a command;
 - any of HS-01 to HS-23 is not exactly true: among them the write-time digest check (no working
   digest mechanism), the unchanged hydrodynamics, the IC checks, the tracer flows and leaf
   cases, the dump model, the multi-rank CPU-time checkpoint and reload (a failed or inconclusive
   result never makes the unpatched CPU-time path safe or authorizes it), the yt round trip, the
-  reducer's tests and HS-19, φ_c frozen by the approved rule (no qualifying value, or an
-  unusable test 4, stops here), the Grackle check, floor test 1's floor physics, and HS-23;
+  reducer's tests and HS-19, φ_c frozen by the approved rule (no qualifying value, or an unusable
+  test 4, stops here), the Grackle check, floor test 1's floor physics, and HS-23;
+- in stage B, a pulse leg with missing or unjudgeable evidence, or the floor acting outside the
+  pulse window;
 - a failed velocity, energy or floor-physics check.
 
-**What takes plan §6.2's fallback instead.** Only once none of the hard stops occurred: if any of
-Q-01 to Q-09 fails (the diagnostic build's match and floor tests 1, 2 and 4 to 7), or in stage B
-floor test 8 fails or test 9's missed affected mass is above 1% of the floored mass, the patch is
-not used in the main run and §6.2's fallback censoring applies. The two lists are exclusive: a
-hard stop is never treated as a fallback, and a fallback is never reached past a hard stop. The
-fallback's unpatched build does not carry the CPU-time fix.
+**What takes plan §6.2's fallback instead (exit 4).** Only once none of the stops occurred: if any
+of Q-01 to Q-09 fails (the diagnostic build's match and floor tests 1, 2 and 4 to 7), or in stage B,
+with complete evidence, floor test 8 fails or test 9's missed affected mass is above 1% of the
+floored mass. The patch is then not used in the main run and §6.2's fallback censoring applies.
+The two lists are exclusive. A fallback authorizes nothing further: not T2, and not a CPU-time
+run with the unpatched binary, which lacks the CPU-time fix.
+
+**What comes back, and nothing else.** On `local/stg04-3d-t1`, with a `SHA256SUMS` file over them
+and a reply in `to-duet.md`: `record-camb.json`, `record-build.json`, `record-stageA.json`,
+`record-stageB.json` (those that exist), any `record-<step>-preflight.json` and
+`record-<step>.prior-*.json`, the command logs `camb-*.log`, `fetch-*.log` and `build-*.log`, and
+the `CMakeCache.txt` of each Grackle, Enzo and MUSIC build. The records carry each run's verdicts,
+paths, digests and measured times, not the data. No dump, run directory, Enzo run log, IC file or
+other file leaves yixin; if one is needed to read a result, I ask Peter first. I check every
+digest before reading a result.
 
 **What stays open after T1, for its record and T2** (none of these blocks T1): the live
 `camblib.so` path and digest; measured phase times and resources; MPI rank ownership as seen;
 the actual removal cycle in HS-21; interrupted-process evidence; and the native checks that only
 real dumps can give (dark matter, refinement and chemistry in a production-mode dump), which T2's
 sheet carries.
-
-**Returns on:** `local/stg04-3d-t1`, with `record-camb.json`, `record-build.json`,
-`record-stageA.json`, `record-stageB.json` (and any preflight record), the build logs and
-`CMakeCache.txt` files, each with its SHA-256, and a reply in `to-duet.md`. I check every digest
-before reading a result.

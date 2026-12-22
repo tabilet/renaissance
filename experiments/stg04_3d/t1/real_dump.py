@@ -529,21 +529,24 @@ def estimated_dump_bytes(cells, fields, particles, float_bytes=8, particle_bytes
     return int(cells * fields * float_bytes + particles * particle_bytes)
 
 
-# chunk_64 (ic_64's run file at 64^3, z = 200 to 150, source notes §34): 17 fields (density,
-# total and gas energy, 3 velocities, the nine species of primordial_chemistry 2, Floor_Colour and
-# Grav_Potential with WritePotential = 1), 64^3 dark-matter particles and 64^3 tracers
+# chunk_64 (ic_64's run file at 64^3, z = 200 to 150, source notes §34): 18 fields (density,
+# total and gas energy, 3 velocities, the nine species of primordial_chemistry 2, Floor_Colour,
+# Grav_Potential with WritePotential = 1, and Dark_Matter_Density, which Grid_WriteGrid.C:792-839
+# writes for a self-gravitating grid with particles; the chunk file sets no OutputTemperature,
+# OutputCoolingTime or OutputDustTemperature), 64^3 dark-matter particles and 64^3 tracers
 # (TracerParticleCreationSpacing 1/64), with no refinement counted (none is expected above
 # z = 150; a refined dump is covered by the factor 2 margin below).
-CHUNK64_DUMP_BYTES = estimated_dump_bytes(64 ** 3, 17, 2 * 64 ** 3)          # 75.5 MB
+CHUNK64_FIELDS = 18
+CHUNK64_DUMP_BYTES = estimated_dump_bytes(64 ** 3, CHUNK64_FIELDS, 2 * 64 ** 3)   # 77.6 MB
 CHUNK64_DUMPS_PER_LEG = 5        # the cycle-0 dump, a CPU-time stop dump, the z = 150 output, the
                                  # final dump, and one fault copy: the most any leg keeps at once
 # The frozen T1 request's values (source notes §38), each with a factor 2 margin; the gates
 # measure free space and allocated bytes themselves and stop on a breach, so a value too small
 # fails closed rather than overfilling the volume.
-LEG_BYTES = 2 * CHUNK64_DUMPS_PER_LEG * CHUNK64_DUMP_BYTES          # 0.76 GB a leg
+LEG_BYTES = 2 * CHUNK64_DUMPS_PER_LEG * CHUNK64_DUMP_BYTES          # 0.78 GB a leg
 # HS-23's whole allocation: the four chunk legs at once (the step keeps every leg's evidence) and
 # the verifier's fault copies (at most 10 ic_64-sized dumps at once).
-RESERVE_BYTES = 4 * LEG_BYTES + 2 * 10 * CHUNK64_DUMP_BYTES        # 4.5 GB
+RESERVE_BYTES = 4 * LEG_BYTES + 2 * 10 * CHUNK64_DUMP_BYTES        # 4.66 GB
 # The rest of T1 after HS-23 on the same volume: stage B's two pulse runs (16^3, up to level 8)
 # and the records, bounded at 1.5 GB each with a factor 2.
 REST_OF_T1_BYTES = 2 * 2 * 1_500_000_000                            # 6 GB
@@ -712,13 +715,14 @@ def _chunk_phases():
     # Estimates, not measurements (none exists before T1) and not true bounds, for one 64^3 chunk
     # on 8 ranks (source notes §38): startup 60 s (MPI start and reading 64^3 ICs), a root cycle
     # 30 s, the rebuild and leaf decision 10 s, one 75 MB dump 30 s, the driver's verification
-    # with its restart read-back 120 s. They are given the basis "measured", so stop_budget scales
-    # each by its headroom 1.5 and labels the result an allowance, never a hard bound; the leg's
+    # with its restart read-back 120 s. They carry the basis "estimated", so stop_budget scales
+    # each by its headroom 1.5 and labels the result an estimated allowance, never a hard bound or
+    # a measured one; the leg's
     # launch-to-verified time is still recorded against CHUNK_LEG_S. They only set the unbroken
     # leg's single stop (1275 s of Enzo CPU time within CHUNK_LEG_S); the split leg's stop is
     # pinned to half the unbroken leg's measured seconds. T1 records every measured phase, and T2
     # uses those, not these.
-    return Phases(60.0, 30.0, 10.0, 30.0, 120.0, "measured")
+    return Phases(60.0, 30.0, 10.0, 30.0, 120.0, "estimated")
 
 
 CHUNK_PHASES = _chunk_phases()

@@ -84,6 +84,12 @@ class StopDumps(unittest.TestCase):
         m = eo.Phases(900.0, 300.0, 60.0, 200.0, 400.0, basis="measured")
         a = eo.stop_budget(m, 1)
         self.assertEqual(a.basis, "measured allowance")
+        be = eo.stop_budget(eo.Phases(120.0, 30.0, 10.0, 60.0, 90.0, "estimated"), 1)
+        bm = eo.stop_budget(eo.Phases(120.0, 30.0, 10.0, 60.0, 90.0, "measured"), 1)
+        self.assertEqual(be.basis, "estimated allowance")       # labelled as what it is
+        self.assertEqual((be.stop_s, be.worst_wall_s), (bm.stop_s, bm.worst_wall_s))
+        with self.assertRaises(ValueError):
+            eo.stop_budget(eo.Phases(120.0, 30.0, 10.0, 60.0, 90.0, "guessed"), 1)
         self.assertLess(a.stop_s, eo.stop_budget(self.PH, 1).stop_s)
         with self.assertRaises(ValueError):
             eo.stop_budget(m, 1, headroom=0.9)

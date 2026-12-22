@@ -355,8 +355,10 @@ class Wired(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out), \
                 mock.patch.object(runmod, "cap") as cap, \
                 mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}), \
-                mock.patch.object(runmod, "preflight_check", lambda s, c: {"ok": True, "problems": []}):
+                mock.patch.object(runmod, "preflight_check", lambda s, c: {"ok": True, "problems": []}), \
+                mock.patch.object(runmod, "camb_record_check", lambda p, c: []):
             cap.return_value.remaining_s.return_value = 100
+            cap.return_value.bounded.side_effect = lambda what, fn, *a, **k: fn(*a, **k)
             with mock.patch.object(stages, "binding", lambda: {"b": 1}):
                 runmod.write_attempt({"b": 1}, {"x_h2": None, "camb_path": None,
                                                 "camb_sha256": None})

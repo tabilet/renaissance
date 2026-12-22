@@ -94,8 +94,9 @@ class Phases:
       required restart read-back.
     T0 and T1 time the whole interval between consecutive root samples and the whole stopping
     tail, so that no loop overhead falls outside these inputs (Dots' sixth review, item 2).
-    basis is "bound" when each value is a true upper bound and "measured" when it is the
-    largest value seen so far (T0's, then the run's)."""
+    basis is "bound" when each value is a true upper bound, "measured" when it is the
+    largest value seen so far (T0's, then the run's), and "estimated" when it is neither, an
+    estimate made before anything was timed (T1's chunk_64 legs, source notes §38)."""
     startup_s: float
     compute_s: float
     post_sample_s: float
@@ -107,7 +108,7 @@ class Phases:
 @dataclass(frozen=True)
 class Budget:
     stop_s: int
-    basis: str               # "hard bound" or "measured allowance"
+    basis: str               # "hard bound", "measured allowance" or "estimated allowance"
     worst_wall_s: float      # launch to verified checkpoint at this stop, on the inputs used
 
 
@@ -117,8 +118,8 @@ def stop_budget(ph, redshift_per_cycle_max=1, limit_s=DAY_S, headroom=1.5):
     all counted in the stopping cycle's sample, so that sample is at most
     compute + post + (1 + r) writes; the stop sample lands before StopCPUTime + that sample; then
     come the stopping cycle's rebuild and leaf decision, its CPU-time dump and coincident redshift
-    dumps (the full write path), and verification. With basis "measured" each phase is scaled by
-    headroom and the result is an allowance, not a guarantee: the driver still records each
+    dumps (the full write path), and verification. With basis "measured" or "estimated" each
+    phase is scaled by headroom and the result is an allowance, not a guarantee: the driver still records each
     chunk's launch-to-verified time against the limit (checkpoint_in_time)."""
     vals = (ph.startup_s, ph.compute_s, ph.post_sample_s, ph.write_s, ph.verify_s)
     if not all(v >= 0 for v in vals) or ph.compute_s <= 0:
@@ -127,12 +128,12 @@ def stop_budget(ph, redshift_per_cycle_max=1, limit_s=DAY_S, headroom=1.5):
         raise ValueError("redshift dumps per cycle must be a non-negative integer")
     if ph.basis == "bound":
         k, label = 1.0, "hard bound"
-    elif ph.basis == "measured":
+    elif ph.basis in ("measured", "estimated"):
         if headroom < 1.0:
             raise ValueError("headroom must be at least 1")
-        k, label = headroom, "measured allowance"
+        k, label = headroom, f"{ph.basis} allowance"
     else:
-        raise ValueError("basis is 'bound' or 'measured'")
+        raise ValueError("basis is 'bound', 'measured' or 'estimated'")
     st, c, post, w, v = (k * x for x in vals)
     writes = 1 + redshift_per_cycle_max
     sample_max = c + post + writes * w

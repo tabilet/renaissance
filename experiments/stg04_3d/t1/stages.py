@@ -1019,6 +1019,8 @@ def stage_b_gate(a, args, now, record_sha):
     if g["outcome"] == "fallback":
         return "the patch is not qualified (" + ", ".join(g["failed"]) + "); plan §6.2's " \
                "fallback applies and stage B does not run"
+    if (a.get("gates") or {}).get("outcome") != "stage_b" or a.get("outcome") != "stage_b":
+        return "the stage A record's own outcome is not stage_b (" + str(a.get("outcome")) + ")"
     phi_c = getattr(args, "phi_c", None)
     rule = (a.get("judged", {}).get("mixing_leakage") or {}).get("phi_c") or {}
     if not rule.get("verdict") or rule.get("chosen") is None:
@@ -1028,7 +1030,10 @@ def stage_b_gate(a, args, now, record_sha):
     return None
 
 
-def run_stage(stage, args, execute, out):
+def run_stage(stage, args, execute, out, progress=None):
+    """One stage's runs and judgement. `progress(rec)`, when given, is called with the record so
+    far after each run and each judged part, so a stop part-way leaves what was done on disk."""
+    progress = progress or (lambda rec: None)
     rec = {"runs": [], "binding": binding()}
     if stage == "B":
         a, record_sha = runmod.read_json_bytes(f"{out}/record-stageA.json")
@@ -1045,9 +1050,12 @@ def run_stage(stage, args, execute, out):
             stage, phi_c=args.phi_c if stage == "B" else None,
             pulse=getattr(args, "pulse", None)):
         rec["runs"].append(run_one(name, build, ranks, tag, params, restart, args, out))
+        progress(rec)
     if stage == "A":
         rec["reducer_tests"] = reducer_tests(execute, out)
+        progress(rec)
         check, rec["step0"] = onezone_runs(args, out)
+        progress(rec)
         rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
         rec["judged"]["grackle_check"] = check
         samples = rec["judged"].pop("_round_trip_samples", {})
@@ -1075,15 +1083,16 @@ def _pulse_leg(name, rec, args, kw):
     ok = (leg_ok(rec["runs"], key) and evaluate.reaches(d, **end)
           and covers(d, contract["required"]) and any(x["time"] >= t_end for x in d))
     if not ok:
-        return {"verdict": False, "why": "the leg failed, stopped early or lacks a required "
-                "sample (baseline, end or the output after the pulse)", "contract": contract}, d
+        return {"verdict": False, "evidence": "missing", "why": "the leg failed, stopped early or "
+                "lacks a required sample (baseline, end or the output after the pulse)",
+                "contract": contract}, d
     ev, _ = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
     if name == "pulse_traced":
         return evaluate.pulse_traced(d, t_end, events=ev, t_start=t0), d
     outside = evaluate.outside_window(ev, t0, t_end)
     if outside:
-        return {"verdict": False, "why": "the floor acted outside the pulse window",
-                "outside": outside[:10]}, d
+        return {"verdict": False, "evidence": "floor_outside_window",
+                "why": "the floor acted outside the pulse window", "outside": outside[:10]}, d
     return evaluate.pulse_untraced(d, t_end, args.phi_c), d
 
 
@@ -1095,12 +1104,27 @@ def _judge_stage_b(rec, a, args):
         try:
             b[name], d = _pulse_leg(name, rec, args, kw)
         except Exception as e:
-            b[name], d = {"verdict": False, "why": f"could not judge: {type(e).__name__}: {e}"}, None
+            b[name], d = {"verdict": False, "evidence": "missing",
+                          "why": f"could not judge: {type(e).__name__}: {e}"}, None
         if name == "pulse_untraced":
             b["leakage_beside"] = judged(lambda: evaluate.leakage(d), []) if d else None
     rec["judged"] = b
+    # Missing or inconclusive evidence, or the floor acting outside the window, is a stop for
+    # Peter with its cause kept, never a fallback (Dots' 20:23 UTC review item 2).
+    missing = {n: b[n].get("why") for n in ("pulse_traced", "pulse_untraced")
+               if b[n].get("evidence") in ("missing", "floor_outside_window")}
+    if missing:
+        rec["outcome"], rec["stop_causes"] = "stop_for_peter", missing
+        rec["patch_accepted"], rec["tests_1_to_8"] = None, None
+        return {k: rec[k] for k in ("judged", "patch_accepted", "tests_1_to_8", "outcome",
+                                    "stop_causes")}
     r18 = tests_1_to_8(a["judged"], b)
     t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))
     rec["patch_accepted"] = judge.patch_accepted(r18, t9)
     rec["tests_1_to_8"] = r18
-    return {k: rec[k] for k in ("judged", "patch_accepted", "tests_1_to_8")}
+    rec["outcome"] = "patch_accepted" if _accepted(rec["patch_accepted"]) else "fallback"
+    return {k: rec[k] for k in ("judged", "patch_accepted", "tests_1_to_8", "outcome")}
+
+
+def _accepted(v):
+    return (v.get("verdict") if isinstance(v, dict) else v) is True

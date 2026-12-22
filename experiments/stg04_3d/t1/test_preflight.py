@@ -98,25 +98,71 @@ class Preflight(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("HDF5", " ".join(r["problems"]))
 
-    def test_free_space_on_output_filesystem(self):
-        self.e.free[self.e.root] = pf.NEED_BYTES["stageA"] - 1
-        self.assertFalse(self.e.run("stageA")["ok"])
-        self.e.free[self.e.root] = pf.NEED_BYTES["stageA"]
+    def test_free_space_on_one_filesystem(self):
+        need = pf.NEED_BYTES["stageA"] + pf.min_free_bytes()
+        self.e.free[self.e.root] = need - 1
+        r = self.e.run("stageA")
+        self.assertFalse(r["ok"])
+        self.assertIsNone(r["h5_roundtrip"])         # nothing is written when space is short
+        self.e.free[self.e.root] = need
         self.assertTrue(self.e.run("stageA")["ok"])
 
-    def test_other_filesystem(self):
-        # the temporary directory on its own filesystem needs only OTHER_FS_BYTES
-        tmpdir = os.path.join(self.tmp, "scratch")
-        os.makedirs(tmpdir)
-        self.e.dev[tmpdir] = 2
-        self.e.free[tmpdir] = pf.OTHER_FS_BYTES - 1
-        r = pf.check("stageB", self.e.camb, self.e.root, self.e.root, self.e.root, tmpdir,
-                     which=lambda t: "/x", prefix=os.path.join(self.e.root, "venv"),
-                     version=lambda n: self.e.locked[n], importer=lambda m: object(),
-                     free=lambda p: self.e.free.get(p, 10 ** 12),
-                     device=lambda p: self.e.dev.get(p, 1), roundtrip=lambda h, d: True)
+    def test_each_destination_on_its_own_device(self):
+        out = self.e.root + "/t1"
+        os.makedirs(out)
+        self.e.dev[out] = 2
+        self.e.free[out] = pf.NEEDS["stageA"]["out"] + pf.min_free_bytes() - 1
+        r = self.e.run("stageA")
         self.assertFalse(r["ok"])
         self.assertEqual(len(r["filesystems"]), 2)
+        self.assertEqual(r["filesystems"]["2"]["roles"], ["out"])
+        self.e.free[out] += 1
+        self.e.free[self.e.root] = pf.NEEDS["stageA"]["tmp"] + pf.min_free_bytes()
+        self.assertTrue(self.e.run("stageA")["ok"])
+        self.e.free[self.e.root] -= 1                # the temporary directory's device short
+        self.assertFalse(self.e.run("stageA")["ok"])
+
+    def test_opt_is_budgeted_where_it_is(self):
+        opt = self.e.root + "/opt"
+        os.makedirs(opt)
+        self.e.dev[opt] = 3
+        self.e.free[opt] = pf.NEEDS["build"]["opt"] + pf.min_free_bytes() - 1
+        self.assertFalse(self.e.run("build")["ok"])
+
+
+class Probe(unittest.TestCase):
+    class FakeH5:
+        store = {}
+
+        class File:
+            def __init__(self, p, mode):
+                self.p, self.mode = p, mode
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def create_dataset(self, name, data, **kw):
+                Probe.FakeH5.store[self.p] = data.copy()
+                with open(self.p, "wb") as f:
+                    f.write(b"h5")
+
+            def __getitem__(self, name):
+                return Probe.FakeH5.store[self.p]
+
+    def test_a_unique_file_and_only_it_removed(self):
+        d = tempfile.mkdtemp()
+        keep = os.path.join(d, "preflight.h5")
+        with open(keep, "wb") as f:
+            f.write(b"someone else's")
+        self.assertTrue(pf.h5_roundtrip(self.FakeH5, d))
+        self.assertEqual(os.listdir(d), ["preflight.h5"])
+        with open(keep, "rb") as f:
+            self.assertEqual(f.read(), b"someone else's")
+        (path,) = self.FakeH5.store
+        self.assertTrue(os.path.basename(path).startswith("preflight-"))
 
 
 class CambStep(unittest.TestCase):
@@ -155,14 +201,20 @@ class FrozenValues(unittest.TestCase):
     def test_dump_and_leg_bytes(self):
         self.assertEqual(rd.estimated_dump_bytes(1, 1, 0), 8)
         self.assertEqual(rd.estimated_dump_bytes(0, 0, 1), 76)
-        self.assertEqual(rd.CHUNK64_DUMP_BYTES, 64 ** 3 * 17 * 8 + 2 * 64 ** 3 * 76)
-        self.assertEqual(rd.LEG_BYTES, 754974720)
-        self.assertEqual(rd.RESERVE_BYTES, 4529848320)
+        self.assertEqual(rd.CHUNK64_DUMP_BYTES, 64 ** 3 * 18 * 8 + 2 * 64 ** 3 * 76)
+        self.assertEqual(rd.CHUNK64_DUMP_BYTES, 77594624)
+        self.assertEqual(rd.LEG_BYTES, 775946240)
+        self.assertEqual(rd.RESERVE_BYTES, 4655677440)
         self.assertEqual(rd.REST_OF_T1_BYTES, 6_000_000_000)
 
     def test_needs_fit_t0_space(self):
-        # T0 saw about 22 GiB available on /srv/kinet-data; build then stage A must fit in it
-        self.assertLess(pf.NEED_BYTES["build"] + pf.NEED_BYTES["stageA"], 22 * 2 ** 30)
+        # T0 and the install record saw 22G (df -h, GiB) available on /srv/kinet-data; camb, build
+        # and stage A, with the floor kept free, must fit in it
+        # (the temporary directory is / on yixin, another device, and its use is transient)
+        kept = sum(b for step in ("camb", "build", "stageA")
+                   for role, b in pf.NEEDS[step].items() if role != "tmp")
+        self.assertLess(kept + pf.min_free_bytes(), 22 * 2 ** 30)
+        self.assertGreater(kept + pf.min_free_bytes(), 21e9)     # a narrow margin, stated as such
         self.assertGreaterEqual(pf.NEED_BYTES["stageA"], rd.RESERVE_BYTES + rd.REST_OF_T1_BYTES)
 
     def test_chunk_phases(self):
@@ -170,9 +222,9 @@ class FrozenValues(unittest.TestCase):
         p = rd.CHUNK_PHASES
         self.assertEqual((p.startup_s, p.compute_s, p.post_sample_s, p.write_s, p.verify_s),
                          (60.0, 30.0, 10.0, 30.0, 120.0))
-        self.assertEqual(p.basis, "measured")      # estimates: an allowance, never a hard bound
+        self.assertEqual(p.basis, "estimated")     # never a hard bound or a measurement
         b = eo.stop_budget(p, 1, rd.CHUNK_LEG_S)
-        self.assertEqual(b.basis, "measured allowance")
+        self.assertEqual(b.basis, "estimated allowance")
         self.assertEqual(b.stop_s, 1275)
         self.assertLessEqual(b.worst_wall_s, rd.CHUNK_LEG_S)
 
