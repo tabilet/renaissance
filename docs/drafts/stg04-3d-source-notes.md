@@ -1312,3 +1312,26 @@ no true peak is claimed. Every expected reload (clean and unmutated) must carry 
 bounds; a missing one fails. The budget refuses any operation at zero time left, even an
 instant one; a cleanup error is recorded with its path and the copy stays. Source modes are
 restored in the finally block, also when the deadline trips.
+
+**Part 2 written (sub-verdicts 2 and 3).** `t1/problems.py`: `Z_CHUNK_END = 150.0` (pinned) and
+`chunk64_text`, ic_64's own segment-1 file with its stop placeholder, CosmologyFinalRedshift and
+one CosmologyOutputRedshift at z_chunk_end and no StopCycle. `driver/enzo_chunk.Segment1Enzo`
+takes `stop_s_for` (invocation index to a pinned StopCPUTime, else the budget's own; used only by
+these legs). `t1/real_dump.chunk_checks` runs three legs through the real adapter and runner,
+each gated for space and time before it starts, sampled (allocated bytes, inode-aware) and
+checked against the deadline after it ends, an observed breach stopping the step with its
+evidence: unbroken; split with the first chunk's StopCPUTime pinned to half the unbroken leg's
+measured Enzo seconds; and the split with the terminal dump corrupted after Enzo writes it and
+before it is verified. Sub-verdict 2: the split's stop is interior (0 < split cycle < final
+cycle, two invocations, measured, never retuned), the finals compare equal (`compare_dumps`) at
+the same redshift, equal to z_chunk_end, and the journal reopens with that final. Sub-verdict 3:
+the fault leg's stop is interior too; its terminal dump is rejected, the resume point stays the
+verified first-chunk dump, the bad dump is kept as evidence, a reopen from the journal shows the
+same resume and no final; each leg is charged once per invocation; the split's pinned stops lie
+within their intervals. The step runs the legs only after sub-verdict 1 passes and only with
+their inputs (`CHUNK_PHASES`, `LEG_BYTES`, ic_64's gas state and ICs), set in the frozen T1
+request. Restart overhead is read as the split leg's Enzo seconds less the unbroken leg's; a
+per-cycle launch-to-first-cycle time is not printed by Enzo with timestamps, so it is not
+claimed. Found while wiring: the real HDF5 backend (`H5Backend`) had been lost from the module in
+the second revision of part 1 (4419f36), so the accepted bca03a1 would have failed HS-23 on
+yixin; it is restored, with a test that it exists.

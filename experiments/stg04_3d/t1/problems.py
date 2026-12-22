@@ -187,6 +187,29 @@ def _cosmology_64(gas_state):
     return out, cfg
 
 
+# HS-23's chunk_64 legs (source notes §34): ic_64's own ICs, seed, fields, binary, rank layout
+# and gas state, integrated from z_init to this pinned redshift with tracers, one redshift output
+# there and no other, through the real segment-1 adapter (driver/enzo_chunk.Segment1Enzo) with
+# its physical-redshift endpoint. Pinned before T1; the cycle count it gives is measured.
+Z_CHUNK_END = 150.0
+
+
+def chunk64_text(gas_state):
+    """The segment-1 parameter file for chunk_64, with the adapter's stop placeholder kept."""
+    if gas_state is None:
+        raise ValueError("chunk_64 needs the initial gas state (as ic_64)")
+    cfg = ic64_config()
+    text = g.enzo_file(g.segment1(cfg), cfg, build="patched", gas_state=gas_state)
+    out = []
+    for line in text.splitlines():
+        k = line.split("=", 1)[0].strip()
+        if k.startswith("CosmologyOutputRedshift[") or k in ("CosmologyFinalRedshift", "StopCycle"):
+            continue
+        out.append(line)
+    out += [f"CosmologyFinalRedshift = {Z_CHUNK_END!r}", f"CosmologyOutputRedshift[0] = {Z_CHUNK_END!r}"]
+    return "\n".join(out) + "\n"
+
+
 # name -> (plan test, build(s), ranks, stage). Stage A runs first and freezes phi_c (test 4);
 # stage B (the pulse tests) needs that phi_c and the pulse window measured in stage A.
 REGISTRY = {

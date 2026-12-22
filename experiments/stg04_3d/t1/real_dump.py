@@ -230,14 +230,20 @@ def dir_bytes(d):
 
 
 def allocated_bytes(d):
-    """Bytes the filesystem has allocated to the files under d (st_blocks), not their lengths."""
-    total = 0
+    """Bytes the filesystem has allocated to the files under d (st_blocks), not their lengths,
+    each inode counted once, so the reload's hard links to an input are not counted twice
+    (Dots' review of bca03a1, item 3)."""
+    total, seen = 0, set()
     for r, _, fs in os.walk(d):
         for f in fs:
             try:
-                total += os.lstat(os.path.join(r, f)).st_blocks * 512
+                st = os.lstat(os.path.join(r, f))
             except FileNotFoundError:
-                pass
+                continue
+            if (st.st_dev, st.st_ino) in seen:
+                continue
+            seen.add((st.st_dev, st.st_ino))
+            total += st.st_blocks * 512
     return total
 
 
@@ -474,6 +480,43 @@ def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, cloc
     return rec
 
 
+class H5Backend:
+    """The corruptions' HDF5 operations on a real copy (h5py)."""
+
+    def __init__(self, h5py, ev):
+        self.h5py, self.ev = h5py, ev
+
+    def float_fields(self, path, grp):
+        import numpy as np
+        out = []
+        with self.h5py.File(path, "r") as f:
+            for k in f[grp]:
+                if np.dtype(f[f"{grp}/{k}"].dtype).kind == "f" and len(f[f"{grp}/{k}"].shape) == 3:
+                    out.append(k)
+        return out
+
+    def flip(self, path, dataset, itemsize=None):
+        import numpy as np
+        if itemsize is not None:
+            with self.h5py.File(path, "r") as f:
+                if np.dtype(f[dataset].dtype).itemsize != itemsize:
+                    raise ValueError(f"{dataset} is not {itemsize}-byte")
+        self.ev.flip_one_bit(self.h5py, path, dataset)
+        with self.h5py.File(path, "r") as f:       # the container still opens and holds it
+            if dataset not in f:
+                raise ValueError(f"{dataset} no longer opens after the flip")
+
+    def empty_group(self, path, grp):
+        with self.h5py.File(path, "r+") as f:
+            for k in list(f[grp]):
+                del f[f"{grp}/{k}"]
+
+    def add_dataset(self, path, name):
+        with self.h5py.File(path, "r+") as f:
+            f.create_dataset(name, data=[0.0], fletcher32=True)
+
+
+
 SUB_VERDICTS = ("verifier", "chunk_adapter", "cap", "space_time")
 # The bytes this step may use on T1's output filesystem, and the bytes the rest of T1 needs there:
 # both are set in the frozen T1 request from its own estimate; unset, the step fails.
@@ -533,10 +576,12 @@ def combine(parts):
 
 
 def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_bytes, rest_of_t1_bytes,
-         execute, role="T3", mode="fletcher32", h5py=None):
-    """HS-23 in T1's stage A, as far as it is written: sub-verdict 1 on the real clean dumps,
-    sub-verdict 4's records for it; sub-verdicts 2 and 3 (the chunk_64 legs) not yet written,
-    so the step fails until they are."""
+         execute, role="T3", mode="fletcher32", h5py=None, chunk_text=None, ic_dir=None, phases=None,
+         leg_bytes=None, backend=None, clock=time.time):
+    """HS-23 in T1's stage A: sub-verdict 1 on the real clean dumps, sub-verdicts 2 and 3 on the
+    chunk_64 legs (`chunk_text`, the segment-1 file from problems.chunk64_text; `ic_dir`,
+    ic_64's MUSIC ICs), and sub-verdict 4's records over both. Without the chunk_64 inputs the
+    step fails."""
     from experiments.stg04_3d.driver import enzo_chunk as ec, enzo_verify as ev
     if h5py is None:
         import h5py
@@ -546,7 +591,7 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
     kw = ev.load_schema(frozen_schema, build_sha, role)
     parent = os.path.dirname(os.path.abspath(scratch))
     try:                                          # preflight on the existing parent, then create
-        budget = Budget({parent: reserve_bytes}, {parent: rest_of_t1_bytes}, deadline)
+        budget = Budget({parent: reserve_bytes}, {parent: rest_of_t1_bytes}, deadline, clock=clock)
     except Refused as e:
         return combine({"verifier": {"verdict": False, "why": f"refused: {e}"}})
     if os.path.exists(scratch):
@@ -559,8 +604,189 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
 
     def make(run_dir_of, sample):
         return ev.make_verifier(h5py, run_dir_of, binary, 8, os.path.join(scratch, "ev"), execute, mode=mode,
-                                schema_kw=kw, deadline=lambda: deadline, sample=sample)
-    ver = verifier_checks(sources, make, H5Backend(h5py, ev), scratch, budget, ev, ec, frozen=frozen_schema,
-                          h5py=h5py)
+                                schema_kw=kw, deadline=lambda: deadline, sample=sample, clock=clock)
+    backend = backend or H5Backend(h5py, ev)
+    ver = verifier_checks(sources, make, backend, scratch, budget, ev, ec, frozen=frozen_schema, h5py=h5py,
+                          clock=clock)
+    parts = {"verifier": ver}
+    ready = None not in (chunk_text, ic_dir, phases, leg_bytes)
+    if ready and ver.get("verdict"):
+        from experiments.stg04_3d.t1 import problems
+        verify = make(lambda p: os.path.dirname(os.path.dirname(p)), None)
+
+        def new_adapter(tag, stop_s_for):
+            secs = []
+
+            def timed_execute(argv, cwd, timeout=None, on_start=None):
+                t0 = clock()
+                try:
+                    return execute(argv, cwd, timeout=timeout, on_start=on_start)
+                finally:
+                    secs.append(clock() - t0)
+            a = ec.Segment1Enzo(os.path.join(scratch, f"chunk-{tag}"), binary, 8, chunk_text, phases,
+                                final_z=problems.Z_CHUNK_END, execute=timed_execute, ic_dir=ic_dir,
+                                deadline=lambda: deadline, stop_s_for=stop_s_for, clock=clock)
+            return a, secs
+
+        def state(n):
+            prm = ec.read_params(n)
+            return {"cycle": int(prm["InitialCycleNumber"]), "z": float(prm["CosmologyCurrentRedshift"])}
+        def corrupt(n):
+            g = ev.parse_hierarchy(n)[0]
+            grp = f"Grid{g['id']:08d}"
+            backend.flip(g["baryon_file"], f"{grp}/{sorted(backend.float_fields(g['baryon_file'], grp))[0]}")
+        ch = chunk_checks(new_adapter, lambda n: bool(verify(n).ok), lambda a, b: ev.compare_dumps(h5py, a, b),
+                          state, problems.Z_CHUNK_END, scratch, budget, clock=clock, corrupt=corrupt,
+                          leg_bytes=leg_bytes)
+        parts.update(chunk_adapter=ch["chunk_adapter"], cap=ch["cap"])
+    else:
+        why = {"verdict": False, "why": "not run: " + ("the verifier's checks did not pass" if ready else
+                                                       "the chunk_64 inputs (gas state, ICs, phase times or "
+                                                       "leg bytes) are not set")}
+        parts.update(chunk_adapter=why, cap=why)
     budget.end()
-    return combine({"verifier": ver, "space_time": dict(space_time(budget, ver), records=budget.records)})
+    parts["space_time"] = dict(space_time(budget, ver), records=budget.records)
+    return combine(parts)
+
+
+# -- sub-verdicts 2 and 3: the chunk_64 legs ---------------------------------------------------
+
+CHUNK_LEG_S = 1800.0           # the time allowed for one chunk_64 leg before its own is measured
+# The phase times the adapter's own stop uses for the unbroken leg's single chunk, and the bytes
+# one leg may write: set in the frozen T1 request from the T1 estimate; unset, no leg runs.
+CHUNK_PHASES = None
+LEG_BYTES = None
+
+
+class Breach(RuntimeError):
+    """An observed sample over HS-23's allocation or under the rest of T1's floor: nothing more
+    is scheduled, and the evidence stays."""
+
+
+def chunk_checks(new_adapter, verify, compare, state, z_end, scratch, budget, clock=time.time,
+                 corrupt=None, leg_bytes=0, journal_of=None, load_state=None):
+    """Sub-verdicts 2 and 3 (source notes §34). `new_adapter(tag, stop_s_for)` returns
+    (adapter, enzo_seconds): a driver/enzo_chunk.Segment1Enzo for one leg under scratch, and the
+    list its execute appends each Enzo run's seconds to. `verify(name)` is T1's verifier; `compare(a,
+    b)` lists differences between two dumps (driver/enzo_verify.compare_dumps); `state(name)`
+    gives a dump's {"cycle", "z"}; `corrupt(name)` damages a dump's payload in place.
+
+    Three legs: unbroken; split, its first chunk's StopCPUTime pinned before launch to half the
+    unbroken run's Enzo seconds; and the same split with the terminal dump corrupted after Enzo
+    writes it and before it is verified. Each leg is gated for space and time before it starts,
+    sampled and checked against the deadline after it ends; an observed breach stops the step.
+    Returns {"chunk_adapter": record, "cap": record}."""
+    from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+    from experiments.stg04_3d.driver.segment1 import Segment1Runner
+    journal_of = journal_of or ec.journal_writer
+    load_state = load_state or ec.load_state
+    legs, problems, samples = {}, [], []
+    key = budget._root(scratch)
+
+    def check_sample(where):
+        a, f = allocated_bytes(scratch), budget.free(key)
+        smp = {"where": where, "allocated": a, "free": f, "within_allocation": a <= budget.reserve[key],
+               "rest_of_t1_kept": f >= budget.rest.get(key, 0)}
+        samples.append(smp)
+        if not (smp["within_allocation"] and smp["rest_of_t1_kept"]):
+            raise Breach(f"{where}: {a} bytes allocated, {f} free")
+
+    def run_leg(tag, stop_s_for, check=verify):
+        budget.need(f"chunk_64 {tag} leg", scratch, leg_bytes, CHUNK_LEG_S)
+        budget.hold(key, leg_bytes)
+        adapter, enzo_s = new_adapter(tag, stop_s_for)
+        charges = []
+        runner = Segment1Runner(invoke=adapter.invoke, verify=check, delete=lambda n: False,
+                                gate=lambda: None, pause=lambda why: (_ for _ in ()).throw(chain.StopRun(why)),
+                                clock=clock, charge=charges.append, remaining_s=lambda: budget.deadline - clock(),
+                                scan=adapter.scan, journal=journal_of(adapter.root),
+                                select_endpoint=adapter.select_endpoint)
+        leg = {"tag": tag, "root": adapter.root, "enzo_s": enzo_s, "charges": charges}
+        legs[tag] = leg
+        t = clock()
+        try:
+            leg["final"] = runner.write()
+        except (chain.Failure, chain.StopRun) as e:
+            leg["stopped"] = f"{type(e).__name__}: {e}"
+        finally:
+            leg.update(seconds=clock() - t, invocations=runner.invocations, resume=runner.resume,
+                       lineage=list(runner.lineage), evidence=list(runner.evidence), held=list(runner.held),
+                       budgets=list(adapter.budgets), bytes=allocated_bytes(adapter.root))
+            check_sample(f"after the {tag} leg")
+            budget.after(f"chunk_64 {tag} leg")
+        return leg, runner
+
+    def qualify(leg):
+        """The first chunk stopped at a genuine interior cycle: start < split < final, a step on
+        each side, two invocations. Measured, never tuned after the fact."""
+        if leg["invocations"] != 2 or not leg["lineage"]:
+            return False, f"{leg['tag']}: {leg['invocations']} invocations, not two"
+        c_split = state(leg["lineage"][0])["cycle"]
+        c_end = state(leg["final"])["cycle"] if leg.get("final") else None
+        leg["cycles"] = {"start": 0, "split": c_split, "final": c_end}
+        if not (0 < c_split and (c_end is None or c_split < c_end)):
+            return False, f"{leg['tag']}: the stop at cycle {c_split} is not interior (final {c_end})"
+        return True, None
+    out = {"chunk_adapter": {"verdict": False}, "cap": {"verdict": False}}
+    try:
+        a, _ = run_leg("unbroken", None)
+        if "final" not in a:
+            raise chain.Failure(f"the unbroken leg did not finish: {a.get('stopped')}")
+        if len(a["enzo_s"]) != 1:
+            problems.append(f"the unbroken leg ran Enzo {len(a['enzo_s'])} times")
+        half = sum(a["enzo_s"]) / 2.0
+        pinned = (lambda k: half if k == 0 else None)
+        b, rb = run_leg("split", pinned)
+        ok_b, why_b = qualify(b) if "final" in b else (False, f"split leg did not finish: {b.get('stopped')}")
+        if not ok_b:
+            problems.append(why_b)
+        diffs = compare(a["final"], b["final"]) if "final" in b else ["no split final"]
+        za, zb = state(a["final"])["z"], (state(b["final"])["z"] if "final" in b else None)
+        same_end = za == zb and abs(za - z_end) <= 1e-9 * z_end
+        reopened = load_state(b["root"], Segment1Runner(*[None] * 8))
+        out["chunk_adapter"] = {
+            "unbroken": a, "split": b, "differences": diffs[:10], "same_end": same_end,
+            "split_resume_was_first_chunk": bool(b["lineage"]) and b["lineage"][0] != b.get("final"),
+            "journal_final": reopened.final,
+            # one restart's cost, as the split leg's Enzo seconds less the unbroken leg's: an
+            # estimate (Enzo prints no timestamped first cycle)
+            "restart_overhead_s_estimate": sum(b["enzo_s"]) - sum(a["enzo_s"]),
+            "verdict": bool(ok_b and not diffs and same_end and reopened.final == b.get("final")
+                            and not problems)}
+        # the fault leg: the terminal dump corrupted after Enzo writes it, before it is verified
+        damaged = set()
+
+        def corrupting(n):
+            if corrupt is not None and n not in damaged and abs(state(n)["z"] - z_end) <= 1e-9 * z_end:
+                damaged.add(n)                    # once: a second flip would undo the first
+                corrupt(n)
+            return verify(n)
+        c, rc = run_leg("fault", pinned, check=corrupting)
+        ok_c, why_c = qualify(dict(c, final=None))
+        first = c["lineage"][0] if c["lineage"] else None
+        reopened_c = load_state(c["root"], Segment1Runner(*[None] * 8))
+        terminal_kept = [n for n in c["evidence"] if abs(state(n)["z"] - z_end) <= 1e-9 * z_end]
+        in_time = all(x["stop_s"] <= x["interval_s"] for x in b["budgets"])
+        out["cap"] = {
+            "fault": c, "interior_stop": ok_c, "why": why_c,
+            "rejected_without_advance": "final" not in c and c["resume"] == first and first is not None,
+            "terminal_kept_as_evidence": bool(terminal_kept),
+            "reopen": {"resume": reopened_c.resume, "final": reopened_c.final},
+            "charged_once": all(len(x["charges"]) == x["invocations"] for x in (a, b, c)),
+            "split_checkpoints_in_time": in_time,
+        }
+        cap = out["cap"]
+        cap["verdict"] = bool(ok_c and cap["rejected_without_advance"] and cap["terminal_kept_as_evidence"]
+                              and reopened_c.resume == first and reopened_c.final is None
+                              and cap["charged_once"] and in_time)
+    except (Refused, Late, Breach, chain.Failure) as e:
+        problems.append(f"{type(e).__name__.lower()}: {e}")
+    except Exception as e:
+        problems.append(f"error: {type(e).__name__}: {e}")
+    for k in ("chunk_adapter", "cap"):
+        out[k]["problems"] = list(problems)
+        out[k]["samples"] = samples
+        if problems:
+            out[k]["verdict"] = False
+    out["legs"] = legs
+    return out

@@ -240,7 +240,7 @@ class Segment1Enzo:
     def __init__(self, root, binary, ranks, enzo_text, phases, final_z, execute=None,
                  redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
                  alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
-                 deadline=None):
+                 deadline=None, stop_s_for=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
@@ -253,6 +253,9 @@ class Segment1Enzo:
         self.file_time = file_time or (lambda d, default: _newest_mtime(d, default))
         self.group_alive, self.marked = group_alive, marked
         self.deadline = deadline      # () -> the attempt's absolute deadline, or None
+        # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
+        # T1's HS-23 split legs only (source notes §34)
+        self.stop_s_for = stop_s_for
         os.makedirs(root, exist_ok=True)
 
     # -- the in-flight record -------------------------------------------------------------
@@ -370,6 +373,14 @@ class Segment1Enzo:
         return d
 
     def _stop_values(self, interval):
+        pinned = self.stop_s_for(len(self.budgets)) if self.stop_s_for is not None else None
+        if pinned is not None:
+            import types
+            if self.enzo_text.count(eo.STOP_PLACEHOLDER) != 1:
+                raise ValueError("expected exactly one segment-1 stop placeholder")
+            b = types.SimpleNamespace(stop_s=float(pinned), basis="pinned")
+            self.budgets.append({"interval_s": interval, "stop_s": b.stop_s, "basis": b.basis})
+            return self.enzo_text.replace(eo.STOP_PLACEHOLDER, repr(float(pinned))), b
         text, b = eo.fill_segment1_stop(self.enzo_text, self.phases, self.r, limit_s=interval)
         self.budgets.append({"interval_s": interval, "stop_s": b.stop_s, "basis": b.basis})
         return text, b

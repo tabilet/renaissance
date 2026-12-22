@@ -535,3 +535,11 @@ class Review4419f36(Fixture):
         bad = [p for p in rec["problems"] if p.startswith("deleting ") and "device busy" in p]
         self.assertEqual(len(bad), len(RD.CORRUPTIONS))
         self.assertTrue(all(os.path.exists(f["copy"]) for f in rec["faults"]))
+
+
+class Backend(unittest.TestCase):
+    def test_the_real_backend_exists_with_every_operation(self):
+        # the HDF5 backend that step() builds (lost in one revision and restored; a test now)
+        b = RD.H5Backend(None, ev)
+        for name in ("float_fields", "flip", "empty_group", "add_dataset"):
+            self.assertTrue(callable(getattr(b, name)), name)

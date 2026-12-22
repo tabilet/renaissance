@@ -599,8 +599,12 @@ def judge_stage_a(runs):
         lambda: real_dump.step([ic[0]["path"]] + hydro_paths, fz, runmod.sha256(runmod.enzo_binary("patched")),
                                runmod.enzo_binary("patched"), f"{runmod.OUT}/real-dump-checks",
                                runmod.cap().deadline_s(), real_dump.RESERVE_BYTES, real_dump.REST_OF_T1_BYTES,
-                               _execute_reload) if ic and fz else {"verdict": False, "why": "no ic_64 dump or no "
-                                                                   "schema frozen by HS-01"},
+                               _execute_reload,
+                               chunk_text=problems.chunk64_text(ic_rec.get("gas_state")) if ic_rec.get("gas_state")
+                               else None,
+                               ic_dir=os.path.join(runmod.run_dir("ic_64", "patched", 8, ""), "ics"),
+                               phases=real_dump.CHUNK_PHASES, leg_bytes=real_dump.LEG_BYTES)
+        if ic and fz else {"verdict": False, "why": "no ic_64 dump or no schema frozen by HS-01"},
         [(("ic_64", "patched", 8, ""), ok_ic), (("unchanged_hydro", "patched", 8, ""), ok_src)])
     R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
     R["_round_trip_samples"] = samples
