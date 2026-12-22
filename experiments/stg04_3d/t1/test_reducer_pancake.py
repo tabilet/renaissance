@@ -192,6 +192,54 @@ class HS19(unittest.TestCase):
         with mock.patch.object(E, "read_snapshot", wrapped):
             return s.judge()
 
+    def test_a_nan_phi_in_a_cell_without_tracers_fails(self):
+        def nan_phi(snap):
+            held = set(int(c) for c in snap.tracers["cell"])
+            free = next(i for i in range(len(snap.gas["phi"])) if i not in held)
+            snap.gas["phi"][free] = np.nan
+        r = self.corrupt(nan_phi)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("phi differs by nan" in p for p in r["dumps"][0]["native"]["problems"]))
+
+    def test_a_nan_time_or_tracer_position_fails(self):
+        def nan_time(snap):
+            snap.t_myr = float("nan")
+        self.assertTrue(any("the time" in p for p in self.corrupt(nan_time)["dumps"][0]["native"]["problems"]))
+
+        def nan_pos(snap):
+            snap.tracers["pos"][0, 1] = np.nan
+        r = self.corrupt(nan_pos)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("type or position" in p for p in r["dumps"][0]["native"]["problems"]))
+
+    def test_a_measured_field_also_named_unavailable_on_both_paths_fails(self):
+        from experiments.stg04_3d.reducer import pipeline
+        from experiments.stg04_3d.reference import record
+        real_red, real_ref = pipeline.reduce, record.build
+
+        def tag(out):
+            for k, v in out.items():
+                if k[0] == "tracer":
+                    v.setdefault("unavailable", {})["nH"] = "both writers agree"
+            return out
+        s = Series(self.run_dir(), series())
+        with mock.patch.object(pipeline, "reduce", lambda *a, **k: tag(real_red(*a, **k))), \
+                mock.patch.object(record, "build", lambda *a, **k: tag(real_ref(*a, **k))):
+            r = s.judge()
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("also named unavailable" in p for p in r["dumps"][0]["paths"]["problems"]))
+
+    def test_an_output_log_row_gone_after_the_seal(self):
+        s = Series(self.run_dir(), series())
+        log = os.path.join(s.dir, "OutputLog")
+        with open(log) as f:
+            lines = f.readlines()
+        with open(log, "w") as f:
+            f.writelines(lines[:2] + lines[3:])
+        r = s.judge()
+        self.assertFalse(r["verdict"])
+        self.assertIn("not exactly the rows captured", r["series"]["why"])
+
     def test_a_flipped_sticky_flag_fails(self):
         def flip(snap):
             snap.tracers["flag"][:] = 1 - snap.tracers["flag"]

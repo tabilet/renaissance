@@ -1919,3 +1919,18 @@ position gate and the gas-only scope stay as they are.
    unavailable alike fails. Chemistry and its masks stay unavailable, never negatives. Tests:
    tracer masses missing from both paths, and a non-finite T. A path that refuses a dump is
    recorded as a failure of that dump rather than stopping the judge.
+
+**Third revision (Dots' 16:43 UTC review of 15dec4f).**
+1. *The sealed set is the read set.* The reader now also refuses a data file the hierarchy names
+   that is not `<dump>.cpu<digits>` beside the dump, so the files it opens are exactly those the
+   write-time seal hashes (test: a grid whose file is renamed `other.cpu0001` and listed). The
+   judge reads OutputLog once more, fails if that read fails, and requires its rows (path, cycle,
+   time), in order, to be exactly those captured, and the dumps' own times finite and strictly
+   increasing (test: a row removed after the seal).
+2. *No non-finite corner in the native check.* Each cell's mass, velocity, written T and phi error,
+   each particle's position, mass and flag, and the box and time are each required finite and
+   within tolerance separately, never through a max() that a NaN can pass. Tests: NaN phi in a
+   cell holding no tracer, a NaN time, a NaN tracer position.
+3. *No contradictory unavailable.* A tracer field present in a record and also named unavailable
+   there fails, even when both writers agree (two-path test). Chemistry fields stay unavailable
+   and absent, as before.

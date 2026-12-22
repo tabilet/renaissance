@@ -333,6 +333,11 @@ def _files_match(param_path, grids, h5py):
     on_disk = {os.path.join(base, n) for n in os.listdir(base) if re.fullmatch(re.escape(stem) + r"\.cpu\d+", n)}
     if on_disk - named:
         raise ValueError(f"data files no grid names: {sorted(os.path.basename(x) for x in on_disk - named)}")
+    if named - on_disk:
+        # the pinned layout: every data file a grid names is `<dump>.cpu<digits>` beside the dump,
+        # the same set the write-time seal hashes (t1/reducer_pancake.payload_files)
+        raise ValueError(f"the hierarchy names data files outside the pinned layout: "
+                         f"{sorted(os.path.basename(x) for x in named - on_disk)}")
     # per file, both ways: exactly the groups of the grids that name that file
     want = {}
     for g in grids:

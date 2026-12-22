@@ -179,9 +179,15 @@ def check_series(record, run_dir, paths, attempt, build_sha256, param_path, sche
         why.append("OutputLog does not list the recorded outputs")
     from experiments.stg04_3d.t1 import collect
     try:
-        log = {os.path.normpath(p): (c, t) for p, c, t in collect.output_log(run_dir)}
-    except (OSError, ValueError):
-        log = {}
+        log = [(os.path.normpath(p), int(c), float(t)) for p, c, t in collect.output_log(run_dir)]
+    except (OSError, ValueError) as e:
+        return {"verdict": False, "why": f"OutputLog cannot be read again: {e}"}
+    if log != [(r["path"], r["cycle"], r["log_time"]) for r in rows]:
+        why.append("OutputLog's rows now are not exactly the rows captured")
+    times = [r.get("native_time") for r in rows]
+    if not all(isinstance(t, float) and math.isfinite(t) for t in times) \
+            or any(b <= a for a, b in zip(times, times[1:])):
+        why.append("the dumps' own times are not finite and strictly increasing")
     for r in rows:
         try:
             now = payload_files(r["path"])
@@ -197,9 +203,6 @@ def check_series(record, run_dir, paths, attempt, build_sha256, param_path, sche
             why.append(f"{r['path']}: the dump's values are not those recorded")
         if r["cycle"] != r["native_cycle"] or not math.isclose(r["log_time"], r["native_time"], rel_tol=1e-12, abs_tol=0):
             why.append(f"{r['path']}: OutputLog's cycle or time is not the dump's own")
-        if log.get(r["path"]) is not None and (log[r["path"]][0] != r["cycle"]
-                                               or not math.isclose(log[r["path"]][1], r["log_time"], rel_tol=1e-15)):
-            why.append(f"{r['path']}: OutputLog now gives another cycle or time")
         if not (math.isfinite(r["redshift"]) and math.isfinite(r["native_time"])):
             why.append(f"{r['path']}: a redshift or time that is not finite")
     ds = [r["dataset_uuid"] for r in rows]
@@ -295,6 +298,11 @@ def native_grids(param_path, h5py):
     return grids, units
 
 
+def _within(e, tol):
+    """|e| <= tol with e finite: a NaN or an infinity is never within."""
+    return isinstance(e, (int, float, np.integer, np.floating)) and math.isfinite(float(e)) and abs(float(e)) <= tol
+
+
 def check_native(param_path, h5py, snap):
     """(a): every native cell (mass, velocities, written T, phi) and particle (ID, type, position,
     native mass on its storage grid, sticky flag) against the snapshot, and the absolute box and
@@ -302,9 +310,9 @@ def check_native(param_path, h5py, snap):
     weight is the run's (readers/floor.Run.weight) and is not compared here."""
     grids, u = native_grids(param_path, h5py)
     bad = []
-    if abs(snap.box / u["box_kpc"] - 1) > 1e-4:
+    if not _within(snap.box / u["box_kpc"] - 1, 1e-4):
         bad.append(f"the box {snap.box} kpc is not the physical {u['box_kpc']} kpc")
-    if abs(snap.t_myr * 3.15576e13 / u["t_s"] - 1) > 1e-4:
+    if not _within(snap.t_myr * 3.15576e13 / u["t_s"] - 1, 1e-4):
         bad.append(f"the time {snap.t_myr} Myr is not the physical {u['t_s'] / 3.15576e13} Myr")
     root_w = max(g["dx"][0] for g in grids)
     pos = np.asarray(snap.gas["pos"], float) / snap.box
@@ -327,13 +335,16 @@ def check_native(param_path, h5py, snap):
             seen[c] = True
             m = r * u["d"] * (g["dx"][0] * u["l"]) ** 3 / MSUN_ENZO
             v = np.array([g[f"{a}-velocity"][kz, jy, ix] for a in "xyz"]) * u["v"] / 1e5
-            e = max(abs(float(snap.gas["mass"][c]) / m - 1),
-                    float(np.max(np.abs(np.asarray(snap.gas["vel"][c]) - v))) / max(float(np.max(np.abs(v))), 1e-30),
-                    abs(float(snap.gas["T_written"][c]) / g["Temperature"][kz, jy, ix] - 1),
-                    abs(phi[c] - g["Floor_Colour"][kz, jy, ix] / r))
-            worst = max(worst, e)
-            if not e <= TOL_NATIVE:
-                bad.append(f"grid {g['id']} cell {key} differs by {e:.3g}")
+            errs = {"mass": float(snap.gas["mass"][c]) / m - 1,
+                    "velocity": float(np.max(np.abs(np.asarray(snap.gas["vel"][c], float) - v)))
+                    / max(float(np.max(np.abs(v))), 1e-30),
+                    "T_written": float(snap.gas["T_written"][c]) / g["Temperature"][kz, jy, ix] - 1,
+                    "phi": float(phi[c]) - g["Floor_Colour"][kz, jy, ix] / r}
+            for name, e in errs.items():          # each separately: a NaN never hides behind max()
+                if not _within(e, TOL_NATIVE):
+                    bad.append(f"grid {g['id']} cell {key}: {name} differs by {float(e)!r}")
+                elif abs(e) > worst:
+                    worst = abs(e)
     if not seen.all():
         bad.append(f"{int((~seen).sum())} snapshot cells match no native cell")
     snap_p = {}
@@ -358,9 +369,10 @@ def check_native(param_path, h5py, snap):
     else:
         for pid, (kind, xyz, m, flag) in native_p.items():
             k2, x2, m2, f2 = snap_p[pid]
-            if kind != k2 or float(np.max(np.abs(np.asarray(xyz) - x2))) > TOL_NATIVE:
+            dx = np.abs(np.asarray(xyz, float) - np.asarray(x2, float))
+            if kind != k2 or not all(_within(float(x), TOL_NATIVE) for x in dx):
                 bad.append(f"particle {pid} differs in type or position")
-            if not abs(m2 / m - 1) <= TOL_NATIVE:
+            if not _within(m2 / m - 1, TOL_NATIVE):
                 bad.append(f"particle {pid}: native mass {m}, snapshot {m2}")
             if flag != f2:
                 bad.append(f"tracer {pid}: native sticky flag {flag}, snapshot {f2}")
@@ -402,6 +414,8 @@ def schema_problems(out, snap, name):
     for t in ids:
         r = out.get(("tracer", t), {})
         un = r.get("unavailable", {})
+        for f in sorted(set(r) & set(un)):
+            bad.append(f"{name}: tracer {t} {f} is present and also named unavailable")
         for f, kind in TRACER_REQUIRED.items():
             if f not in r:
                 bad.append(f"{name}: tracer {t} lacks the measured {f}" + (" (named unavailable)" if f in un else ""))

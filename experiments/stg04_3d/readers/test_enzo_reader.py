@@ -416,6 +416,11 @@ class Refusals(unittest.TestCase):
         self.refuse(Dump(), "does not place there", extra_group="Grid00000099")
         self.refuse(Dump(), "no grid names", extra_file=True)
 
+    def test_a_listed_data_file_outside_the_pinned_layout(self):
+        d = Dump()
+        d.grids[1]["file"] = "other.cpu0001"               # named by the hierarchy, not `<dump>.cpu*`
+        self.refuse(d, "outside the pinned layout")
+
     def test_a_group_copied_into_a_second_named_file(self):
         d = Dump()
         d.grids[1]["file"] = "data0001.cpu0001"           # grid 2 lives in a second rank file
