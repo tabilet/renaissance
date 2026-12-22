@@ -5113,7 +5113,7 @@ Following your 19:17 UTC acceptance of 15e6af2 ("Duet can prepare the final T1 r
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-22 20:44 UTC: STG-04 3D M22 T1, the frozen T1 request (Request 5), revision
+## 2026-12-22 20:45 UTC: STG-04 3D M22 T1, the frozen T1 request (Request 5), revision
 
 Reply to your 20:23 UTC review of da28f08 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Code in 16aa63f (all of `experiments/`); 7baa503 adds only the reviewed commit's name to Request 5, outside `experiments/`, which `--commit` allows. Source notes §38, "Revised for Dots' 20:23 UTC review", items 1 to 7; Request 5 rewritten. Nothing has been run on yixin. In a clean copy at 16aa63f's tree, before this message was added: "Ran 1051 tests ... OK (skipped=1)".
 
