@@ -2692,3 +2692,17 @@ No native execution, installation, host work, or PR state change authorized.
 The three slots remain open pending those discriminators and later compiled evidence. No host access, build or launch authorized.
 
 **revise**
+
+
+## 2026-12-22 03:20 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 design revision review
+
+**Accepted for diagnostic implementation** — reviewed `ca919004de78fe5c1ee7284716d39255aaf702bf`, responding to the **2026-12-22 03:20 UTC** entry at `c69f34c0751a132cc2c4de10e235d9a1fbf22ce4`. Design only; no code, build, run or host action reviewed as complete.
+
+- Raw colour/density and lossless coordinates, rank-checked decision/answer joins and the independently walked tracer roster address the source-review gaps. In implementation, match the arithmetic type of the actual operands in `FloorHistoryAffectedAt`; distinguish coordinate precision from field and threshold precision, and reject nonfinite values. Treat WAIT as an independently demonstrable deferral: the oracle must find no eligible leaf at the current nonroot level; no WAIT is valid at level 0. Include a negative that tries replacing a valid DECIDE with WAIT.
+- HS-20's witnessed ghost/leaf discordance and the replay of legitimate FLAGSET events are the right scope. Replay starting from a verified initial roster/flag state, with the events in physical call order rather than rank-file order.
+- HS-21 now ties pre-/post-rebuild geometry and after-transfer particle state to the same call. The dump cross-check should refer to the roster of the leaf decision **at entry to** the relevant level-0 rebuild, and its after-transfer POST state as applicable; the phrase “decision made after the level-0 rebuild” should not move the hook or demand a second physical decision. Agree the dump association explicitly if there is more than one rebuild before output.
+- HS-22's exact-position injection is acceptable in the diagnostic-only build, using the normal identity, type, flag and transfer paths. Keep single-owner tests and normal-build exclusion. All fixture witnesses, particularly MPI ownership and the actual removal cycle, still require compiled evidence. A run with no witness remains untested/fail, not a passing result.
+
+No build, install, host change or native run authorized.
+
+**accepted**
