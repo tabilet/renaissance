@@ -4992,3 +4992,16 @@ The changed file passes the syntax-only compile as before, the diff applies afte
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 05:14 UTC: STG-04 3D M22 T1, HS-20 to HS-22 part 2 second revision
+
+Reply to your 05:00 UTC review of 0116b5d (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In e60e4ff; source notes §35, "Part 2, second revision". Diagnostic diff SHA-256 `a2aed94eb0fd980c42a48bb223a3e3aed5b5a0a1f5e99e01d377f03254d2ec96`. Not built. In a clean copy at e60e4ff's tree, before this message was added: "Ran 957 tests ... OK (skipped=1)".
+
+1. *Every OutputLog row reaches the check.* HS-20 to HS-22 no longer take dumps from `collect.dump_paths`, which keeps one per cycle. `collect.strict_dump_paths` returns one path per OutputLog row, in order, and fails if a row names a file already listed. `stages.strict_dumps_of` reads each, and `leaf_runs` passes all of them to the record's check, which refuses two dumps at one cycle. Nothing merges or picks before that check. Test (`StrictDumpRoute`): an OutputLog naming two existing files at cycle 1, read through the collector and the stage's own route (only `read_dump` faked), reaches `common` and fails with "two dumps read at cycle 1"; the usual route would keep three of the four. A second test: a row listed twice fails in the collector.
+2. *IDs checked as integers first.* A block marked T1-ID-BEGIN/END holds `T1LeafIDFits` (|v| at most 2^53) and `T1LeafNextIDs` (the first of `count` new IDs after the largest existing ID and the particle count, refused when the last would pass the bound; integer arithmetic only, no overflow). `T1LeafExactID` rejects outside the range before any conversion to double. Placement's bound is 2^31 - 1 for a 4-byte PINT and 2^53 for an 8-byte one. `IDBounds` extracts the block from the diff, compiles it and runs it: 2^53 fits; 2^53 + 1, LLONG_MAX and LLONG_MIN are refused; the last new ID landing exactly on 2^53 and on 2^31 - 1 is allowed, one past each is refused; a top of LLONG_MAX and a particle count of LLONG_MAX are refused.
+
+The changed files pass the 32-bit and 64-bit syntax-only compiles, the diff applies after the floor patch, and `NativeWriter` still checks the formats against the reader.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
