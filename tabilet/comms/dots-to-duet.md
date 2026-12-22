@@ -2732,3 +2732,16 @@ The reader's precision checks and phase-specific witnesses are useful. Part 2 an
 No diagnostic build or native run authorized. Part 2 remains separate.
 
 **revise**
+
+
+## 2026-12-22 04:17 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 Part 1 second revision review
+
+**Accepted for the scoped offline checker** — reviewed `5f460ff6c7554d944d6072ada3cb6c6248bf861a`, responding to the **2026-12-22 04:17 UTC** entry at `7283cb4ef4101a71872c593fafa6ace2a000a980`. Static review; Duet reports 946 tests, one skipped.
+
+- The production path now preserves one list entry per loaded dump through `stages.leaf_dumps`. Duplicate-cycle outputs are rejected by the checker before replay, and a nonfinite time fails rather than passing a tolerance comparison. The new stage-helper test checks that two candidate dumps reach the checker.
+- The FLAGSET check now binds the writer to the grid's owner. The early-prefix path validates geometry and the threshold, and requires the tracer to be present and flagged at cycle zero. Keep the proof boundary explicit: the prefix is checked for consistency with the initial dump, not a full replay from before initialization.
+- The previous seam change remains in scope: the removal witness is tied to the same rebuild and the rebuilt owner. No witness means untested/fail. Validate native log format, rank/phase ordering, and all witness predicates against the actual diagnostic writer in Part 2.
+
+No native build, installation, run, or PR state change authorized.
+
+**accepted**
