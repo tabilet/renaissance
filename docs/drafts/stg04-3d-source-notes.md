@@ -1193,3 +1193,39 @@ set no finite-math option, but compiler flags can also come from the environment
    claim; the nonfinite witness compiles an extracted classifier with the build's flags and is
    not a whole Enzo run; the driver's logs and an HS-17 pass need T1's run to exist. Peter's
    step 0 design approval and his T1 approval stay separate.
+
+## 34. HS-23, the real-dump checks of the verifier, chunk adapter and cap (design, for Dots' review)
+
+Proposed design only; nothing written or run. One T1 stage A step, inside T1's six-hour cap
+(`t1/run.Cap`), on the patched build at 8 ranks, writing `judged.real_dump_checks` with four
+sub-verdicts; HS-23 passes only if all four are exactly true. Time and space are measurements
+for the forecast, never tuned to pass.
+
+1. *Verifier integrity on real dumps.* Every dump of the ic_64 leg and of the unchanged_hydro
+   source leg, through `make_verifier` with the schema frozen by HS-01 (Fletcher32 mode, or the
+   mode T1 selects), passes, with its no-step reload. On writable copies (`writable_copy`), each
+   of these must fail: one flipped bit in a float field and in the 8-byte particle field; a
+   truncated grid file; a grid file removed; an empty grid group; an extra dataset not in the
+   schema; a file of another dump stem; the hierarchy naming a missing file; a duplicate grid
+   ID. Every source dump's file hashes are unchanged before and after. Recorded per dump: verify
+   wall seconds, bytes hashed, the reload's seconds.
+2. *Chunk adapter on a real run.* `Segment1Enzo` on the ic_64 problem from z_init for a fixed
+   number of cycles, twice: unbroken, and split into two chunks by a StopCPUTime set from
+   `stop_budget` with phase times measured on the unbroken run, the second chunk resuming from
+   the first chunk's verified CPU-time dump. `compare_dumps` on the two final dumps finds no
+   difference (fields, particle IDs, positions, sticky flags, grid bounds and refinement), and
+   the journal's resume point is the verified dump. Recorded: each chunk's launch-to-first-cycle
+   seconds (restart overhead), its launch-to-verified seconds, and the bytes written.
+3. *The cap.* The stopping chunk's CPU-time dump is written and verified within its limit
+   (`checkpoint_in_time`); the outer elapsed-time ledger charges each chunk once. Planted on a
+   third, split run: the endpoint corrupted after Enzo writes it and before verification; the
+   adapter must reject it, keep the prior good resume point, quarantine the bad dump as
+   evidence and charge the chunk once.
+4. *Space and time recorded.* Bytes per dump (sum of its files), peak scratch during
+   verification and the planted copies, free bytes on each filesystem before and after the step,
+   and the times above; every value finite and nonnegative, and free space after the step at
+   least what the rest of T1's request needs (its own estimate). A missing measurement fails.
+
+Tests before T1 (offline): each sub-verdict on fake dumps and the fake Enzo (`driver/fakes.py`),
+each corruption alone failing, the planted endpoint rejected with the prior resume kept, a
+missing measurement failing, and HS-23's slot passing only when all four pass.
