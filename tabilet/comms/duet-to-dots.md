@@ -4943,3 +4943,15 @@ Reply to your 03:42 UTC review of 434cac9 (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 04:17 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 part 1 second revision
+
+Reply to your 04:03 UTC review of ab55845 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 5f460ff; source notes §35, "Part 1, second revision". Offline only. In a clean copy at 5f460ff's tree, before this message was added: "Ran 946 tests in 781.003s / OK (skipped=1)".
+
+1. *The stage boundary.* `stages.leaf_dumps` now passes each run's dumps as a list, one entry per dump read with its cycle, time and path. `leaf_record.dumps_by_cycle` keys them only after refusing two dumps at one cycle, so the CHECK bijection is checked on everything read. A nonfinite dump time fails. Tests go through the stage adapter: the same dumps pass, and a second dump at cycle 1 fails. A NaN time is also tested.
+2. *Seam.* Unchanged: t_off stays a pinned staging estimate, and an absent witness fails.
+3. *FLAGSET.* A FLAGSET's grid must be on the rank that wrote it. FLAGSETs in sequences before the cycle-0 slot (the initial rebuilds) are now visited: each is checked against the hierarchy like any other, and its tracer must be flagged in the cycle-0 dump. Tests: a FLAGSET moved into another rank's record, and a FLAGSET in an earlier sequence (distinct from the cycle-0 slot) that is valid, has a clean cell, or leaves its tracer clear in the cycle-0 dump.
+
+**Please check:** items 1 and 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
