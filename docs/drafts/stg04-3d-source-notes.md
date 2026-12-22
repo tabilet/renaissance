@@ -1381,3 +1381,113 @@ by exactly its charge (the attempt's start to the reconciliation). A second reop
 completed state finds no open attempt, starts nothing and leaves keys, charge and the journaled
 reconciliation unchanged. Tests: a ledger that stores the reconciled charge under another key
 (same count) fails, and so does one that charges half the reconciled time.
+
+## 35. HS-20 to HS-22, the compiled tracer leaf cases (design)
+
+Repository design only; nothing built or run. These are the three compiled cases that the
+static and moving leaf cases (HS-09, HS-10) do not cover (Dots' reviews at 2129 and 2143 of the
+review file: "retain them explicitly as open or obtain a scoped change"). Each runs on the
+diagnostic build only, as T1 stage-A problems, and is judged against the patch's own decision,
+recorded where it is taken. Sources read at the pinned Enzo commit 7409c9a: `Grid.h:2776-2799`
+(`PointInGrid`, half-open), `Grid_CommunicationTransferParticlesOpt.C:84-115` (the wrap is
+strict, x > R only; a particle at exactly R goes to the last tile), `EvolveHierarchy.C:482-487`
+(`SetEvolveRefineRegion(MetaData.Time)` once per root cycle, before the levels evolve),
+`SetEvolveRefineRegion.C:150-212` (a time file row sets the must-refine box and
+`MustRefineRegionMinRefinementLevel`), `Grid_SetFlaggingField.C:208-214` and
+`Grid_FlagCellsToBeRefinedByMustRefineRegion.C:71` (method 12 flags only below that level),
+`Grid_TracerParticleCreateParticles.C:150-190` (creation at Left + Spacing·(i + ½), strictly
+inside the grid in x, so no tracer can be created on the right face), and the floor patch's
+`FloorHistoryLeaves.C` and `Grid::FloorHistoryAffectedAt` (an active cell only, else −1).
+
+**1. The decision record (diagnostic build, new).** With `T1LeafDecisionLog = 1`,
+`FloorHistoryDecideAtLeaves` appends to `t1leaf.<rank>.txt`:
+- per call: a CALL line (rebuild level, the level's time, the root cycle) and one GRID line per
+  grid at levels at or above it, in the call's own enumeration (index, level, rank, active left
+  and right edges, cell width, parent index), so the hierarchy as it stood at the decision is
+  recorded, before the rebuild changes it;
+- per tracer decided on this rank: a DECIDE line (call, tracer ID, own grid index, raw and
+  wrapped position as %.17g, how the leaf was found: own grid, an ancestor or the search of the
+  rebuild level, the leaf index, and whether it went out as a query) and, from the rank that owns
+  the leaf, an ANSWER line (call, tracer ID, leaf index, the leaf's active cell index (i, j, k),
+  phi there and the value `FloorHistoryAffectedAt` returned). For a tracer whose own grid does
+  not hold the wrapped position but whose ghost extent does, the asking rank also records the
+  own grid's colour and density in that ghost cell, read and never used;
+- each tracer's flag before and after the call; a CHECK line at each dump, as the event log
+  does, with the counts of lines since the last one, so a missing rank or a cut log fails.
+The record changes no field, flag or particle. `t1/collect.read_leaf_log` parses it; malformed,
+duplicated or missing lines, a DECIDE without its ANSWER (or the reverse), or a count that
+disagrees with its CHECK line fail the case.
+
+**2. The independent check (`t1/evaluate.leaf_decisions`).** For every DECIDE in a judged call:
+the wrapped position equals `tracer_leaf.wrap` of the raw one bit for bit; the leaf equals the
+model's `tracer_leaf.leaf` on that call's GRID table (climb, search, descent, half-open);
+the leaf cell index lies inside the leaf's active dimensions and its cell contains the wrapped
+position; the verdict equals phi ≥ FloorHistoryThreshold; the flag after equals the flag
+before or the verdict; and the next dump holds the same IDs with those flags (read from the
+per-grid particle records, as HS-10 now does). The GRID table must be a valid hierarchy
+(same-level active regions disjoint, children inside parents, root tiles covering the box).
+
+**3. HS-20, ghost-zone source** (`tracer_ghost_source`, 2 and 8 ranks). The static three-level
+geometry of HS-09 with the bulk flow reversed (`KHBulkVelocity = -1`) and its own colour box,
+x in [0.41, 0.484375]. At x = 0.5 the root tiles split (2 and 8 ranks) and so do the level-1
+grids. Level-1 tracers right of 0.5 flow left across it into the level-2 grid [0.375, 0.5) of
+the other level-1 grid. Their own grid's ghost cells there are copied from that sibling's
+active cells, which are covered and hold the projected average of two level-2 cells, one inside
+the colour box (centre 0.4765625) and one outside (centre 0.4921875); the leaf cell they land
+in is the outside one, upwind of the box under this flow, so it stays clean while the average
+stays above the threshold. A decision taken from the own grid's ghost zone would flag them;
+the leaf rule does not. Pass: every check of item 2; at least one decision per rank count
+where the own grid does not hold the tracer, its recorded ghost cell is affected and the leaf
+cell is clean, with the flag left clear; at least one such decision answered by another rank;
+no tracer starting right of 0.5 flagged in the next dump. A crossing in a level-1 subcycle is decided at
+`RebuildHierarchy(1)`, or, on the last subcycle, which skips it (`EvolveLevel.C:977-978`), at
+`RebuildHierarchy(0)`, where the search starts at the root tiles; both are judged. The reverse
+case (ghost clean, leaf affected) is recorded and not required. One rank has no split at 0.5 and is not run.
+
+**4. HS-21, removed-child periodic seam** (`tracer_removed_child_seam`, 1 and 8 ranks). The
+uniform box with bulk flow +1, no static refinement, `CellFlaggingMethod = 12` only, the
+must-refine box x in [0, 0.125) (all y and z) with minimum level 1 as static parameters (so the
+child exists from the start) and a time file (`MustRefineRegionTimeType = 0`) keeping it until
+t_off = 0.05 and setting the minimum level to 0 (no flags) from just after. The first root
+cycle starting after t_off keeps that child through its push and removes it at its level-0
+rebuild, whose leaf decision comes first. Tracers are created only in x in [0.875, 1),
+y in [0.40625, 0.5625), z in [0.4, 0.6) at spacing 1/256; the uniform state gives a constant
+root step whose displacement (about 0.0065 at this sound speed) exceeds that spacing, so tracers
+cross x = 1 in every root cycle, the removal cycle included, and land in [0, 0.03125). Colour
+box x in [0, 0.03125), y in [0, 0.53125). The level-1 cell they land in is affected for
+y < 0.5 and, for y in [0.53125, 0.5625), clean while its y-neighbour is affected, so the root
+cell above it holds their average, 0.5, and is affected. A decision taken from the parent, or
+from the root tile's own periodic ghost zone (a copy of that root cell), would flag those
+tracers; the leaf rule does not. The colour is fed from the clean side by the flow, so the leaf
+values only fall; t_off is early enough that the affected cells stay above the threshold, and
+the record checks it. Pass: every check of item 2; in the removal call, decisions with raw
+x > 1 whose leaf is the level-1 child, at least one with a clean leaf under an affected root
+cell (flag clear) and one with an affected leaf (flag set); the child absent from the next
+dump; no fatal miss; in the next dump those IDs present, x wrapped into [0, 1) by the transfer,
+flags as decided. On 8 ranks at least one such decision goes out as a query (the child's root
+tile is on another rank), and on 1 rank none does. A run where no call removes the child, or
+the removal call has no crossing tracer of either kind, fails as not tested.
+
+**5. HS-22, right face** (`tracer_right_face`, 1, 2 and 8 ranks). No flow (`KHBulkVelocity = 0`),
+a static level-1 box x in [0, 0.125) at the left face, the colour box of item 4, and tracers
+placed exactly on the right face by a new diagnostic parameter, `T1TracerPosition[k] = x y z`
+(at most 8, created once at initialization on the root tile Enzo's transfer would give them,
+the last one for x = R), here (1, 0.25, 0.5) and (1, 0.75, 0.5) beside the ordinary lattice.
+Wrapped, the first lies in a level-1 cell inside the colour box (affected), while the root cell
+at the right face beside its stored position is clean; the second lies in a clean level-1 cell. A lookup that kept x = 1 finds no grid and fails
+at level 0; one that decided at the right face would leave the first clear. Pass: every check of
+item 2; for the first tracer, the wrapped x is 0 and the leaf the level-1 child, flag set from
+the first decision on; for the second, leaf the child and flag clear; in every dump their stored
+x is exactly 1 (the transfer moves only x > R), IDs present and flags as decided; on 2 and 8
+ranks the decision goes out as a query.
+
+**6. Wiring and tests.** `t1/problems.py` gains the three problems (diagnostic build, the rank
+counts above, the time file written beside the parameter file); `t1/stages.py` runs them in
+stage A and fills HS-20 to HS-22, which stay unavailable until then. Offline tests feed
+synthetic decision records and dumps: each case passing; a decision from a ghost cell (the
+ANSWER's cell index outside the active dimensions, or the flag following the recorded ghost
+value), a leaf other than the model's, a wrap other than the model's, a missing ANSWER, a cut
+log, an untested case (no discordant ghost decision, no removal call, no query on 8 ranks) and
+a dump whose flags or positions differ, each failing. The patch additions (the record and
+`T1TracerPosition`) go in the diagnostic diff only; the run builds never carry them.
+
