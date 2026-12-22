@@ -286,6 +286,13 @@ def _kw(name, args):
     return {}
 
 
+def leaf_dumps(dl):
+    """The dumps of one HS-20 to HS-22 run as leaf_record takes them: a list, one entry per dump
+    read (never keyed here, so two dumps at one cycle reach the check and fail there), each with
+    its cycle, time and tracers."""
+    return [dict(x["tracers"], cycle=x["cycle"], time=x["time"], path=x.get("path")) for x in dl]
+
+
 def dumps_of(name, build, ranks, tag="", diag=False):
     return [collect.read_dump(p, diag=diag)
             for p in collect.dump_paths(runmod.run_dir(name, build, ranks, tag))]
@@ -595,7 +602,7 @@ def judge_stage_a(runs):
             if ok:
                 try:
                     runs_[r] = (leaf_record.read(runmod.run_dir(name, "diag", r), r),
-                                {x["cycle"]: dict(x["tracers"], time=x["time"]) for x in dl})
+                                leaf_dumps(dl))
                 except (OSError, leaf_record.RecordError) as e:    # recorded; the leg fails
                     R.setdefault("missing_samples", {})[f"{name} diag ranks={r}"] = str(e)
                     ok = False

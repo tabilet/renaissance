@@ -1599,3 +1599,14 @@ repeated IDs and unequal vectors; a dump time off its CHECK; two CHECKs without 
 between them; a dump after a rebuild decision only; a duplicate POST; a POST that changes only
 its rank; and a missing earlier POSTGRID.
 
+**Part 1, second revision (Dots' review of ab55845).** (1) The stage now passes the dumps of each
+run as a list (`stages.leaf_dumps`, one entry per dump read, with its cycle, time and path), and
+`leaf_record.dumps_by_cycle` keys them only after refusing two dumps at one cycle, so the
+CHECK bijection is checked on everything read. A nonfinite dump time fails. Tested through the
+stage adapter with a second dump at a cycle. (2) Unchanged: t_off a pinned staging estimate, the
+witnesses required. (3) A FLAGSET's grid must be on the rank that wrote the FLAGSET. FLAGSETs
+under sequences before the cycle-0 slot (during the initial rebuilds) are now visited: each is
+checked against the hierarchy as any other, and its tracer must be flagged in the cycle-0 dump.
+Tests: a FLAGSET moved to another rank's record, and FLAGSETs before the cycle-0 dump, valid,
+with a clean cell, and with the tracer clear in that dump.
+

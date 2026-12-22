@@ -496,6 +496,8 @@ def flagset_problems(record, seq, fs, state):
               and x["right"] == right and x["dx"] == fs["dx"]), None)
     if g is None:
         return p + [f"{tag}: its grid is not in the next call's table"]
+    if g["rank"] != fs["file_rank"]:
+        p.append(f"{tag}: written by rank {fs['file_rank']}, its grid is on rank {g['rank']}")
     kids = sorted((x["left"], x["right"]) for x in nxt["grid"] if x["parent"] == g["idx"])
     if kids != sorted(fs["cover_list"]):
         p.append(f"{tag}: its covers are not the grid's subgrids")
@@ -532,7 +534,7 @@ def replay(record, rows, dumps, time_rtol=1e-12):
     p = []
     for cyc, t, seq in checks:
         dt = dumps[cyc].get("time")
-        if dt is None or abs(dt - t) > time_rtol * max(1.0, abs(t)):
+        if not (isinstance(dt, (int, float)) and math.isfinite(dt)) or abs(dt - t) > time_rtol * max(1.0, abs(t)):
             p.append(f"dump at cycle {cyc}: time {dt} is not its CHECK's {t}")
     for (c1, _, s1), (c2, _, s2) in zip(checks, checks[1:]):
         if s2 <= s1:
@@ -541,6 +543,12 @@ def replay(record, rows, dumps, time_rtol=1e-12):
     if why:
         return p + [why]
     s0 = checks[0][2]
+    for seq in sorted(q for q in record["flagsets"] if q < s0):
+        # set during the initial rebuilds, before the cycle-0 dump: checked, and already in it
+        for fs in record["flagsets"][seq]:
+            if fs["id"] in state and not state[fs["id"]]:
+                p.append(f"FLAGSET after call {seq}, before the cycle-0 dump: tracer {fs['id']} is clear in it")
+            p.extend(flagset_problems(record, seq, fs, {**state, fs["id"]: False} if fs["id"] in state else state))
     verdicts = {}
     for r in rows:
         verdicts.setdefault(r["seq"], {})[r["id"]] = r["verdict"]
@@ -598,10 +606,26 @@ def replay(record, rows, dumps, time_rtol=1e-12):
     return p
 
 
+def dumps_by_cycle(dumps):
+    """The dumps read, in a list (as `stages` passes them), keyed by cycle: two dumps at one
+    cycle fail rather than one replacing the other. A mapping is taken as already keyed."""
+    if isinstance(dumps, dict):
+        return dumps, []
+    out, p = {}, []
+    for d in dumps:
+        c = d.get("cycle")
+        if c in out:
+            p.append(f"two dumps read at cycle {c}")
+        out[c] = d
+    return out, p
+
+
 def common(by_rank, dumps):
     """The parts every case needs: the record assembled and checked, every decision checked by
     the oracle, and the flags replayed against the dumps."""
+    dumps, p0 = dumps_by_cycle(dumps)
     record, p = assemble(by_rank)
+    p = p0 + p
     dp, rows = decisions(record)
     p += dp
     if not p:
@@ -773,7 +797,7 @@ def right_face(runs, positions, expect, ranks=(1, 2, 8)):
                 if (n > 1) != r["query"]:
                     problems.append(f"{n} ranks: tracer {i} at call {r['seq']}: query {r['query']} on {n} ranks")
             first = min((r["seq"] for r in ds), default=None)
-            for cyc, d in sorted(dumps.items()):
+            for cyc, d in sorted(dumps_by_cycle(dumps)[0].items()):
                 k = [j for j, x in enumerate(d["id"]) if int(x) == i]
                 if len(k) != 1:
                     problems.append(f"{n} ranks: dump {cyc} holds tracer {i} {len(k)} times")

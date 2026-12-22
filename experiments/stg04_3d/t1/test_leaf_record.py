@@ -322,6 +322,50 @@ class Common(unittest.TestCase):
             p = LR.common(w.parsed(), dumps)[2]
             self.assertTrue(any("repeated" in x or "flags" in x for x in p), p)
 
+    def test_two_dumps_at_one_cycle_fail_through_the_stage_adapter(self):
+        from experiments.stg04_3d.t1 import stages
+        w, dumps = self.flagset_run()
+        read = [{"cycle": c, "time": d["time"], "path": f"DD{c:04d}", "tracers": {k: d[k] for k in ("id", "flag", "pos")}}
+                for c, d in sorted(dumps.items())]
+        self.assertEqual(LR.common(w.parsed(), stages.leaf_dumps(read))[2], [])
+        twice = read + [dict(read[1], path="RD0000")]           # a second dump at cycle 1
+        p = LR.common(w.parsed(), stages.leaf_dumps(twice))[2]
+        self.assertTrue(any("two dumps read at cycle 1" in x for x in p), p)
+
+    def test_a_nonfinite_dump_time_fails(self):
+        w, dumps = self.flagset_run()
+        dumps[1]["time"] = float("nan")
+        self.assertTrue(any("is not its CHECK" in x for x in LR.common(w.parsed(), dumps)[2]))
+
+    def test_a_flagset_from_the_wrong_rank_fails(self):
+        w, dumps = self.flagset_run()
+        k = next(n for n, x in enumerate(w.lines[1]) if x.startswith("FLAGSET "))
+        moved = w.lines[1][k:k + 2]                       # the FLAGSET and its one COVER line
+        del w.lines[1][k:k + 2]
+        k0 = max(n for n, x in enumerate(w.lines[0]) if x.startswith("ANSWER 1 "))
+        w.lines[0][k0 + 1:k0 + 1] = moved
+        w.lines[0], w.lines[1] = _recount(w.lines[0]), _recount(w.lines[1])
+        p = LR.common(w.parsed(), dumps)[2]
+        self.assertTrue(any("written by rank 0" in x for x in p), p)
+
+    def test_flagsets_before_the_cycle_0_dump(self):
+        def run(colour, flagged):
+            w = Writer(2)
+            t0 = ghost_tables(0)
+            tr = {7: (4, (0.495, 0.5, 0.5)), 8: (2, (0.3, 0.5, 0.5)), 9: (1, (0.9, 0.5, 0.5))}
+            w.call(0, 0, t0, tr, clean)                        # an initial decision, sequence 1
+            w.flagset(1, 9, (0.9, 0.5, 0.5), t0[1], LR.cell_index(t0[1], (0.9, 0.5, 0.5)),
+                      covers=[g for g in t0 if g["parent"] == 1], colour=colour)
+            w.call(0, 0, t0, tr, clean)                        # sequence 2, then the cycle-0 dump
+            w.check(0, 0.0)
+            w.call(0, 0, t0, tr, clean)
+            w.check(1, 0.1)
+            dumps = {0: dump([7, 8, 9], [False, False, flagged]), 1: dump([7, 8, 9], [False, False, flagged], time=0.1)}
+            return LR.common(w.parsed(), dumps)[2]
+        self.assertEqual(run(1.0, True), [])
+        self.assertTrue(any("predicate is false" in x for x in run(0.0, True)))
+        self.assertTrue(any("before the cycle-0 dump" in x for x in run(1.0, False)))
+
     def test_a_dump_time_other_than_its_check_fails(self):
         w, dumps = self.flagset_run()
         dumps[2]["time"] = 0.25
