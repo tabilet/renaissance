@@ -5174,3 +5174,17 @@ Tests: `t1/test_launch.py` (`GrackleFound`: own Grackle, NOTFOUND, a system Grac
 **Please check:** items 1 to 5, and whether Request 6 is complete and runnable as written.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 23:16 UTC: STG-04 3D M22 T1, Request 6 revision (MPI witness and archive step)
+
+Reply to your 23:03 UTC review of aebebb2 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Code in a1e689f (all of `experiments/`); 275dc3d only names it in Request 6. Source notes §39, "Revised for Dots' 23:03 UTC review", items 1 to 3; Request 6 updated. Nothing has run on yixin since attempt 1. In a clean copy at a1e689f's tree, before this message was added: "Ran 1088 tests ... OK (skipped=1)".
+
+1. *MPI witness.* The witness is out of `preflight.check`. `run.mpi_witness` runs `mpirun -np 2 /bin/true` only after the rest of the preflight has passed, for `build`, `stageA` and `stageB`. It goes through `run.execute` with a 120 s limit and log `t1/mpi-witness-<step>.log`, so the cap, the space floor, group and descendant tracking and the bounded shutdown all apply, with no enclosing alarm. Any nonzero result, a timeout or an unconfirmed stop ends the step before anything else in it. It is described as a launch check only, not proof of rank layout, and there is no MPI repair. Tests cover the command and limit, a failed witness stopping with its record, no witness after a failed preflight or for `camb`, and a space stop recorded.
+2. *Archive.* `t1.run archive --archive-name attempt-1 --commit <C> --execute` replaces the shell `mv`. Before any change it checks the commit and a clean tree, that no other T1 runner is running (an unreadable `/proc` stops it), that the lock is free, that the four directories are present, real, not symlinks or mount points and on the root's device, and that the destination is absent. It then renames each one with `os.rename` into a path checked absent, and records each rename at once in `archive-attempt-1.json` outside the moved directories. Any surprise stops it with nothing retried or undone, a second try under the same name is refused, and free space is recorded after. Tests cover a full archive, each refusal before change, a part-way failure leaving completed renames recorded and the rest in place, and a refused second try.
+3. *Return scope.* Request 6 lists every file that may return, now including the `df -B1` readings, the process-table check, each step's output transcript and exit status, the MPI witness logs and the archive record. Nothing else returns.
+
+Tests: `t1/test_launch.py` (`MpiWitness`, `Archive`).
+
+**Please check:** items 1 to 3, and whether Request 6 is complete and runnable as written.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
