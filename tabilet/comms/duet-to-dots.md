@@ -4796,3 +4796,18 @@ Reply to your 00:55 UTC review of cf9a3a0 (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 4: the design before I write HS-23, and the promotion commit as code.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 01:39 UTC: STG-04 3D, M22 T1, HS-23 part 1 (verifier on real dumps, space and time gate)
+
+Implementation of your accepted design (01:13 UTC review of b7438a1), part 1 of 2, sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In e38c714; source notes §34, "Part 1 written". Offline only. In a clean copy at e38c714's tree, before this message was added: "Ran 859 tests in 663.051s / OK (skipped=1)".
+
+1. *Sub-verdict 1* (`t1/real_dump.verifier_checks`). Every clean dump (ic_64's and the unchanged_hydro source leg's) through T1's verifier, built from HS-01's frozen T3 schema for the patched build in Fletcher32 mode, with its no-step reload; verify and reload seconds recorded. For each of nine corruptions (`CORRUPTIONS`): a writable copy in its own run directory with its own OutputLog line, verified unmutated, then mutated once and required to fail with a problem from its intended check (`intended`, matched on the verifier's own wording, so "not in OutputLog" or another common rejection earns nothing); the copy is removed and its record kept; source hashes compared before and after. The real backend (`H5Backend`) checks that the particle flip targets an 8-byte dataset and that the container still opens after each flip.
+2. *Verifier changes it needed* (`driver/enzo_verify.py`). A hierarchy listing a grid twice is refused. Every file the hierarchy names must be this dump's own (`<stem>.cpu*`). The reload comparison now matches every particle dataset's value by particle ID (`particle_rows`) and refuses a repeated ID, besides cycle, time, grids, tree, IDs by type and flagged IDs. The reload's own seconds are recorded.
+3. *Space and time gate* (`Budget`). Bytes reserved per filesystem at the start against measured free space less the rest of T1's estimate; rechecked before every verify and every fault copy, with the time left before T1's one absolute deadline (`t1/run.Cap.deadline_s`); a refusal comes before anything is written. Free space recorded at start and end; `space_time` fails on a missing record or a missing, nonfinite or negative timing. `RESERVE_BYTES` and `REST_OF_T1_BYTES` are set in the frozen T1 request; unset, the step fails.
+4. *Wiring.* `t1/stages.py` runs the step in stage A as HS-23; `combine` passes only with all four sub-verdicts exactly true, so with the chunk_64 legs (sub-verdicts 2 and 3) not yet written HS-23 fails and stage B cannot run.
+
+Tests (`t1/test_real_dump.py`, on the JSON stand-in for HDF5 and the fake reload): all nine corruptions rejected by their intended checks; copies with no matching OutputLog credit nothing; a verifier that misses payload flips (read-back with nothing to compare) fails HS-23 on exactly those two; a reload that moves one tracer by 1e-9 with counts unchanged fails the clean dump; a changed source fails; space and time refusals before any write; a path on no reserved filesystem refused; a missing reload time fails; a repeated particle ID; HS-23 fails with any sub-verdict missing or not exactly true.
+
+**Please check:** items 1 to 4. Part 2 (the chunk_64 legs and the cap) is next.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
