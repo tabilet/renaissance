@@ -1491,3 +1491,47 @@ log, an untested case (no discordant ghost decision, no removal call, no query o
 a dump whose flags or positions differ, each failing. The patch additions (the record and
 `T1TracerPosition`) go in the diagnostic diff only; the run builds never carry them.
 
+**Design revised for Dots' review of ec42357.** (1) *The decision itself.* Every value goes in
+the record losslessly, as C99 hexadecimal floats (`%a`): positions, edges, cell widths, and for
+each cell read the stored Floor_Colour and Density separately, with the build's field size
+(`sizeof(float)`) and `FloorHistoryThreshold` in each CALL line. The judge recomputes the
+compiled predicate `colour >= threshold * density` in that precision (numpy float32 or float64
+by the recorded size), never from a ratio. The same raw pair is recorded, read only, for the own
+grid's ghost cell (HS-20) and for the covered parent cell above the leaf cell (HS-21; for a root
+tile, also its periodic ghost cell at the raw position). Lines join on (call sequence, tracer
+ID): every rank enters `FloorHistoryDecideAtLeaves` in the same order, so a per-rank call
+counter names the same call everywhere, and the CALL lines must agree on level, time and cycle
+across ranks. DECIDE comes from the rank of the tracer's own grid and ANSWER from the rank of
+the leaf grid, both checked against the GRID table's ranks. Each call also writes a ROSTER,
+from a separate loop over the rank's grids at levels at or above the call's level: every
+eligible tracer ID (normal tracer type, floor attribute on). The judge requires each roster ID
+to have exactly one DECIDE or one WAIT line (no leaf above level 0), and no DECIDE outside the
+roster; the union of the rosters of the decision made after the level-0 rebuild, before
+output, must equal the next dump's tracer IDs. (2) *HS-20.* The discordance (own grid not
+holding the point, ghost cell affected by the recomputed predicate, leaf cell clean) and the
+answering rank are witnessed per call at each configured rank count; none at a rank count fails
+as untested. The local check before transport (`FloorHistoryFlagTracersOnGrid`) may also set
+flags, so it writes a FLAGSET line (call interval, ID, grid, the cell's raw pair) whenever it
+sets one. A witness tracer's flag must be clear after the witnessed decision, and each dump's
+flags must equal the replay of every recorded decision and FLAGSET since the previous dump; no
+"still clear" claim is made beyond that. (3) *HS-21.* At the end of each `RebuildHierarchy(level)`
+the record writes a POSTGRID table of the rebuilt hierarchy, and, for each tracer whose DECIDE
+in that call had a raw position outside the domain, a POST line (ID, stored position and flag
+after the transfer, owning grid and rank). The removal call is the one whose GRID table holds
+the tracked level-1 child (identified by its edges and level) and whose POSTGRID table lacks
+it; that child must be present in every earlier call's POSTGRID, and no other call may remove
+it. The crossing witnesses (raw x > R, leaf the child, clean-under-affected and affected kinds)
+must be in that same call, and the after-transfer position and flag are read from its POST
+lines, not from a later dump. Queries on 8 ranks and their absence on 1 rank are read from the
+recorded owners. (4) *HS-22.* `T1TracerPosition` creates tracers through the normal path: the
+normal tracer type, the next IDs from Enzo's own particle numbering, the floor attribute set as
+for created tracers, then the normal transfer. A PLACED line at initialization records each
+one's ID, position and owning grid and rank; the judge requires exactly one PLACED per
+configured position, one owner across ranks, IDs unique in every dump, and the stored-right-face
+and query predicates read from the records. A repository test checks that neither parameter nor
+any record-writing call appears in the floor-history diff, which is all the run builds carry,
+and T1 checks that the run binaries' strings contain neither parameter name. New negative
+tests: an eligible tracer omitted from DECIDE and WAIT, an ANSWER from a rank other than the
+leaf's, a ghost or parent value whose recomputed predicate disagrees with the claim, and a
+child that disappears at a rebuild other than the one with the crossings.
+
