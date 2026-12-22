@@ -2167,3 +2167,44 @@ stopping `camb`, `build` and `stageA` before any command or stage runs, with its
    shutdown cases with real processes, the watched destinations, the nested cap, the entry
    records, the deadline, the unknown outcome, the space check between parts, the package-list
    diff and the kept log.
+
+### Third revision, for Dots' 21:05 UTC review of 59b5d6c
+
+1. *An event in the window on both legs.* `_pulse_leg` now requires, on both legs, at least one
+   event in the pulse window and every event there a valid floor action by the log's existing
+   test (`evaluate._valid_event`: active cells acted on, with finite positive mass; no new
+   threshold). A complete but empty series, or an invalid event, beside a positive marked mass is
+   `missing` evidence and a stop for Peter, never judged. Exposed tracers are still required only
+   on the traced leg. Tests use the real evaluators with parsed-event shapes: the untraced leg
+   with an empty series and positive marked mass stops, with an invalid event stops, and with a
+   valid event and no tracer is the ordinary measured negative (a fallback); the traced leg with
+   an empty series stops.
+2. *The cutoff at the launch itself.* `execute` now reads what is left of the cap again
+   immediately before `Popen`, after the space checks and the log rotation, refuses to launch
+   when nothing is left (`started` false), and counts its wait from the launch with that limit
+   (`limited_by` "cap" when the cap left was at most the command's own limit). The stage
+   preparations that were outside the cap are under it: `run_stage`'s `binding()`, the restart
+   copy (`copytree`, with the space floor checked before and after it; a partial copy left by a
+   stop is kept) and the pancake's write-time output record and its binding. A cap reached between
+   runs, parts or legs stops the next launch or copy, because each goes through `execute` or
+   `Cap.bounded`, which refuse once the cap is used up. The in-process bound is the cap's alarm,
+   which Python delivers between bytecodes, so a long native call (an HDF5 read, a NumPy
+   reduction, CAMB's Fortran) ends only when it returns; no exact hard bound is claimed for
+   native code, and the stop record is written as soon as control returns.
+3. *Descendants outside the process group.* Each poll now also records the command's live
+   descendants by parent links from `/proc` (with each one's start time, so a reused pid is not
+   mistaken for one), whatever their process group: an MPI launcher may put local ranks in
+   groups of their own. On a stop, SIGTERM and then SIGKILL go to the group and to every tracked
+   descendant still alive; on a normal exit, a tracked descendant or group member still alive is
+   stopped and the command fails. A descendant still alive after SIGKILL, in the group or not,
+   is `unconfirmed` and stops T1 (`ShutdownStop`). Tracking is sampled every 5 s, so a
+   descendant that starts and leaves between samples is not seen; the record lists every
+   descendant seen (`descendants_seen`), so T1's own MPI runs on yixin show whether local ranks
+   stayed in the group. That is checked on the record, and any descendant whose end was not seen
+   is a stop, not a claim that all processes are gone. Test: a child that calls `setsid` and
+   outlives its leader is tracked, stopped, and fails the command.
+4. *Build destinations.* The Enzo worktrees are made at `OPT/src/enzo-*` (`run.build_commands`),
+   not under `UPSTREAM`. The build's 6 GB are now split as written: 1 GB to `src` (the three
+   clones, about 0.5 GB, doubled) and 5 GB to `opt` (the worktrees, build trees, Grackle, MUSIC
+   and the one-zone driver, about 2.5 GB, doubled). The factor 2 aggregate and the sampled
+   threshold stand as stated; no guaranteed minimum is claimed.

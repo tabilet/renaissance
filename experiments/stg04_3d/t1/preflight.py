@@ -24,15 +24,15 @@ GB = 1_000_000_000
 # with a factor 2 margin, in GB of 10^9 bytes, not a measurement:
 # - camb: CAMB 2.0.5 and forutils with their build, about 0.3 GB, into opt; the setuptools wheel
 #   into the venv; the records into out; pip's and the build's temporary files;
-# - build: the three sources' clones and the three Enzo worktrees, about 0.75 GB, into src; three
-#   Enzo build trees (about 0.5 GB each), Grackle, MUSIC and the one-zone driver, about 2.25 GB,
-#   into opt; the compilers' temporary files;
+# - build: the three sources' clones, about 0.5 GB, into src (UPSTREAM); the three Enzo worktrees
+#   (OPT/src/enzo-*, about 0.3 GB each), three Enzo build trees (about 0.5 GB each), Grackle,
+#   MUSIC and the one-zone driver, about 2.5 GB, into opt; the compilers' temporary files;
 # - stage A, into out: HS-23's whole allocation and what the rest of T1 needs after it (both in
 #   real_dump), and the other stage A runs (16^3 to 32^3 grids and the 64^3 ICs, about 1 GB),
 #   doubled;
 # - stage B, into out: the rest of T1 (real_dump.REST_OF_T1_BYTES).
 NEEDS = {"camb": {"opt": 1 * GB, "venv": GB // 10, "out": GB // 10, "tmp": GB // 2},
-         "build": {"src": 3 * GB // 2, "opt": 9 * GB // 2, "out": GB // 5, "tmp": 1 * GB},
+         "build": {"src": 1 * GB, "opt": 5 * GB, "out": GB // 5, "tmp": 1 * GB},
          "stageA": {"out": real_dump.RESERVE_BYTES + real_dump.REST_OF_T1_BYTES + 2 * GB,
                     "tmp": 1 * GB},
          "stageB": {"out": real_dump.REST_OF_T1_BYTES, "tmp": 1 * GB}}

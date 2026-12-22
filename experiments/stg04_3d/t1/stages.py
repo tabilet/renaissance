@@ -275,7 +275,11 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
         last = samples[-1]
         rec["resumed_from"] = last
         dest = os.path.join(d, os.path.basename(os.path.dirname(last)))
-        shutil.copytree(os.path.dirname(last), dest)
+        # a heavy in-process copy: under the cap and the space floor before and after; a partial
+        # copy left by a stop is kept, not removed
+        runmod.space_floor(f"copying {last}")
+        runmod.cap().bounded("copying the restart dump", shutil.copytree, os.path.dirname(last), dest)
+        runmod.space_floor(f"after copying {last}")
         resumed = os.path.join(dest, os.path.basename(last))
         if restart == "reload":
             # two cycles past the reloaded dump, with no CPU-time stop in reach
@@ -310,8 +314,9 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
         # HS-19's write-time record of the outputs, taken as soon as Enzo exits (source notes §37)
         try:
             from experiments.stg04_3d.t1 import reducer_pancake as RP
-            rec["outputs"] = RP.output_record(d, args.attempt, binding()["binaries"]["patched"],
-                                              f"{d}/t1.enzo")
+            rec["outputs"] = runmod.cap().bounded(
+                "the pancake's output record", lambda: RP.output_record(
+                    d, args.attempt, binding()["binaries"]["patched"], f"{d}/t1.enzo"))
         except Exception as e:                 # recorded; HS-19 then fails for want of it
             rec["outputs"] = None
             rec["outputs_why"] = f"{type(e).__name__}: {e}"
@@ -1035,7 +1040,7 @@ def run_stage(stage, args, execute, out, progress=None):
     """One stage's runs and judgement. `progress(rec)`, when given, is called with the record so
     far after each run and each judged part, so a stop part-way leaves what was done on disk."""
     progress = progress or (lambda rec: None)
-    rec = {"runs": [], "binding": binding()}
+    rec = {"runs": [], "binding": runmod.cap().bounded("the binding", binding)}
     if stage == "B":
         a, record_sha = runmod.read_json_bytes(f"{out}/record-stageA.json")
         why = stage_b_gate(a, args, rec["binding"], record_sha)
@@ -1099,6 +1104,14 @@ def _pulse_leg(name, rec, args, kw):
     if outside:
         return {"verdict": False, "evidence": "floor_outside_window",
                 "why": "the floor acted outside the pulse window", "outside": outside[:10]}, d
+    # both legs: the floor must have acted in the window, by the log's own valid events (the
+    # existing evaluate._valid_event, no new threshold); an empty or invalid series beside a
+    # positive marked mass is contradictory evidence, never judged (Dots' 21:05 UTC review)
+    inside = [e for e in ev if t0 <= e["time"] < t_end]
+    if not inside or not all(evaluate._valid_event(e) for e in inside):
+        return {"verdict": None, "evidence": "missing", "events_in_window": len(inside),
+                "why": "no valid floor event in the pulse window" if not inside else
+                       "a floor event in the pulse window is not a valid action"}, d
     if name == "pulse_traced":
         res = evaluate.pulse_traced(d, t_end, events=ev, t_start=t0)
     else:

@@ -623,3 +623,128 @@ class Logs(unittest.TestCase):
         self.assertEqual(len(prior), 1)
         with open(os.path.join(d, prior[0])) as f:
             self.assertEqual(f.read(), "first")
+
+
+class EventsInWindow(unittest.TestCase):
+    """Dots' 21:05 UTC review item 1: a complete but empty event series, or no valid event in
+    the window, beside a positive marked mass, is a stop on either leg; the ordinary measured
+    negative stays a fallback. Real evaluators, real parsed-event shapes."""
+
+    def setUp(self):
+        import numpy as np
+        from experiments.stg04_3d.t1.test_evaluate import pulse_dump
+        c = np.zeros((2, 2, 2))
+        c[0, 0, 0] = 1
+        self.c, self.pd = c, pulse_dump
+        self.rec = {"runs": [{"problem": n, "build": "diag", "ranks": 8, "tag": "",
+                              "run": {"returncode": 0}} for n in ("pulse_traced", "pulse_untraced")]}
+        self.args = mock.Mock(phi_c=1e-3, pulse=(1.0, 1.2))
+
+    def event(self, t, tracers=(1,), n_active=1, mass=0.125):
+        return {"time": t, "dx": 0.5, "n_all": 1, "n_active": n_active, "mass_active": mass,
+                "phi_min": 1.0, "n_nonfinite": 0, "tracers": set(tracers), "rank": 0}
+
+    def leg(self, name, dumps, events):
+        with mock.patch.object(stages, "dumps_of", return_value=dumps), \
+                mock.patch.object(stages, "intended_end", return_value={}), \
+                mock.patch.object(stages.evaluate, "reaches", return_value=True), \
+                mock.patch.object(stages, "covers", return_value=True), \
+                mock.patch.object(stages, "required_samples", return_value={}), \
+                mock.patch.object(stages.evaluate, "read_floor_events", return_value=(events, 1.5)):
+            return stages._pulse_leg(name, self.rec, self.args, {})[0]
+
+    def test_untraced_empty_series_with_marked_mass_stops(self):
+        d = [self.pd(self.c, self.c * 1e-4, [False, False], 0.125, 0.0),
+             self.pd(self.c, self.c * 1e-4, [False, False], 0.125, 1.5)]
+        self.assertGreater(d[-1]["t1diag"]["T1ColourMarkedMass"], 0)
+        r = self.leg("pulse_untraced", d, [])
+        self.assertEqual(r["evidence"], "missing")
+        self.assertEqual(r["events_in_window"], 0)
+        r = self.leg("pulse_untraced", d, [self.event(1.1, n_active=0)])      # not a valid action
+        self.assertEqual(r["evidence"], "missing")
+        r = self.leg("pulse_untraced", d, [self.event(1.1, tracers=())])      # no tracer needed here
+        self.assertEqual((r["evidence"], r["verdict"]), ("complete", False))   # measured: fallback
+
+    def test_traced_empty_series_stops(self):
+        d = [self.pd(self.c, self.c, [True, False], 0.125, 0.0),
+             self.pd(self.c * 0.1, self.c, [True, False], 0.125, 1.5)]
+        self.assertEqual(self.leg("pulse_traced", d, [])["evidence"], "missing")
+        r = self.leg("pulse_traced", d, [self.event(1.1)])
+        self.assertEqual((r["evidence"], r["verdict"]), ("complete", True))
+
+
+class LaunchCutoff(unittest.TestCase):
+    def test_a_slow_space_check_past_the_cap_launches_nothing(self):
+        d = tempfile.mkdtemp()
+        state = {"checked": False}
+        c = mock.Mock()
+        c.remaining_s.side_effect = lambda: 0.0 if state["checked"] else 100.0
+        c.timeout.side_effect = lambda s: min(s, 100.0)
+
+        def free(p):
+            state["checked"] = True                     # the check takes the cap past its end
+            return 10 ** 12
+        with mock.patch.object(runmod.subprocess, "Popen", side_effect=AssertionError("launched")):
+            with self.assertRaises(runmod.CapReached) as cm:
+                runmod.execute(["true"], d, os.path.join(d, "l"), 10, the_cap=c, free=free)
+        self.assertFalse(json.loads(str(cm.exception))["started"])
+
+    def test_the_wait_counts_from_the_launch_with_the_caps_limit_then(self):
+        d = tempfile.mkdtemp()
+        left = iter([100.0, 0.4] + [0.4] * 10)
+        c = mock.Mock()
+        c.remaining_s.side_effect = lambda: next(left)
+        c.timeout.side_effect = lambda s: min(s, 100.0)
+        with self.assertRaises(runmod.CapReached) as cm:
+            runmod.execute([sys.executable, "-c", "import time; time.sleep(30)"], d,
+                           os.path.join(d, "l"), 10, the_cap=c, free=lambda p: 10 ** 12, poll_s=0.05,
+                           grace=0.5)
+        rec = json.loads(str(cm.exception))
+        self.assertEqual(rec["limited_by"], "cap")
+        self.assertLess(rec["limit_s"], 1)
+
+
+class EscapedGroup(unittest.TestCase):
+    def test_a_descendant_in_its_own_group_is_tracked_and_stopped(self):
+        d = tempfile.mkdtemp()
+        c = mock.Mock()
+        c.remaining_s.return_value = 10 ** 6
+        c.timeout.side_effect = lambda s: s
+        code = ("import os, subprocess, sys, time\n"
+                "subprocess.Popen([sys.executable, '-c', 'import os, time; os.setsid(); time.sleep(60)'])\n"
+                "time.sleep(1.0)\n")
+        r = runmod.execute([sys.executable, "-c", code], d, os.path.join(d, "l"), 30, the_cap=c,
+                           free=lambda p: 10 ** 12, poll_s=0.05, grace=1.0)
+        self.assertTrue(r["descendants_seen"])
+        self.assertTrue(r["descendants_outlived_leader"])
+        self.assertEqual(r["returncode"], 124)
+        self.assertEqual(r["stop"]["descendants_alive"], [])
+        self.assertFalse(r["stop"]["unconfirmed"])
+
+
+class StagePreparation(unittest.TestCase):
+    def test_a_restart_copy_waits_for_space_and_the_cap(self):
+        d = tempfile.mkdtemp()
+        src = os.path.join(d, "half", "DD0001")
+        os.makedirs(src)
+        with open(os.path.join(src, "DD0001"), "w") as f:
+            f.write("x")
+        calls = []
+        with mock.patch.object(runmod, "run_dir", lambda n, b, r, t="": os.path.join(d, n + b + str(r) + t)), \
+                mock.patch.object(stages.collect, "dump_paths", return_value=[os.path.join(src, "DD0001")]), \
+                mock.patch.object(runmod, "space_floor",
+                                  side_effect=runmod.SpaceStop('{"space_stop": "out"}')), \
+                mock.patch.object(runmod, "execute", lambda *a, **k: calls.append(a)):
+            with self.assertRaises(runmod.SpaceStop):
+                stages.run_one("restart", "diag", 8, "", {}, "full", mock.Mock(), d)
+        self.assertEqual(calls, [])
+        c = mock.Mock()
+        c.bounded.side_effect = runmod.CapReached("cap")
+        with mock.patch.object(runmod, "run_dir", lambda n, b, r, t="": os.path.join(d, "b" + n + b + str(r) + t)), \
+                mock.patch.object(stages.collect, "dump_paths", return_value=[os.path.join(src, "DD0001")]), \
+                mock.patch.object(runmod, "space_floor", lambda what, cwd=None: None), \
+                mock.patch.object(runmod, "cap", return_value=c), \
+                mock.patch.object(runmod, "execute", lambda *a, **k: calls.append(a)):
+            with self.assertRaises(runmod.CapReached):
+                stages.run_one("restart", "diag", 8, "", {}, "full", mock.Mock(), d)
+        self.assertEqual(calls, [])

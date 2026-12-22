@@ -451,8 +451,62 @@ class SpaceStop(SystemExit):
     pass
 
 
+def space_floor(what, cwd=None):
+    """Raises SpaceStop when a destination is below the floor, around in-process writes."""
+    low = space_low(cwd)
+    if low:
+        raise SpaceStop(json.dumps({"space_stop": low, "at": what}))
+
+
 class ShutdownStop(SystemExit):
     """A command's process group could not be shown stopped: nothing more starts."""
+
+
+def _proc_table():
+    """{pid: (ppid, pgid, state, start ticks)} from /proc, or None where it cannot be read."""
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return None
+    out = {}
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            with open(f"/proc/{n}/stat") as f:
+                st = f.read()
+        except OSError:
+            continue
+        fields = st[st.rindex(")") + 2:].split()
+        try:
+            out[int(n)] = (int(fields[1]), int(fields[2]), fields[0], int(fields[19]))
+        except (IndexError, ValueError):
+            continue
+    return out
+
+
+def _descendants(root, table):
+    """{pid: start ticks} of root's live descendants, by parent links, whatever their group."""
+    kids = {}
+    for pid, (ppid, _, state, start) in table.items():
+        kids.setdefault(ppid, []).append(pid)
+    out, todo = {}, [root]
+    while todo:
+        for c in kids.get(todo.pop(), []):
+            if c not in out and table[c][2] != "Z":
+                out[c] = table[c][3]
+                todo.append(c)
+    return out
+
+
+def _tracked_alive(tracked, table=None):
+    """The descendants seen during the run (pid and start time, so a reused pid is not taken
+    for one) that are still alive, in the command's group or not."""
+    table = _proc_table() if table is None else table
+    if table is None:
+        return []
+    return sorted(pid for pid, start in tracked.items()
+                  if pid in table and table[pid][3] == start and table[pid][2] != "Z")
 
 
 def _group_members(pgid):
@@ -490,25 +544,35 @@ def _group_alive(pgid):
         return True
 
 
-def _stop_group(p, grace=None):
-    """SIGTERM to the whole group, then SIGKILL if any member is left, each followed by a
-    bounded wait in which the leader is reaped and the group polled; never an unbounded wait.
-    Returns what was seen: the signal that emptied the group, and whether any member is left."""
+def _stop_group(p, grace=None, tracked=None):
+    """SIGTERM to the whole group and to every descendant seen during the run that left it (an
+    MPI launcher may put ranks in groups of their own), then SIGKILL to whatever is left, each
+    followed by a bounded wait in which the leader is reaped; never an unbounded wait. Returns
+    what was seen: the signals sent, the leader's status, whether any group member is left, and
+    which tracked descendants outside the group were signalled or are still alive."""
     grace = GRACE_S if grace is None else grace
-    seen = {"signals": []}
-    for sig in (15, 9):
+    tracked = tracked or {}
+    seen = {"signals": [], "escaped": sorted(tracked)}
+
+    def left():
         p.poll()
-        if not _group_alive(p.pid):
+        return _group_alive(p.pid) or bool(_tracked_alive(tracked))
+    for sig in (15, 9):
+        if not left():
             break
         try:
             os.killpg(p.pid, sig)
-            seen["signals"].append(sig)
         except ProcessLookupError:
-            break
+            pass
+        for pid in _tracked_alive(tracked):
+            try:
+                os.kill(pid, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        seen["signals"].append(sig)
         t = time.monotonic()
         while time.monotonic() - t < grace:
-            p.poll()
-            if not _group_alive(p.pid):
+            if not left():
                 break
             time.sleep(0.05)
     try:
@@ -517,6 +581,8 @@ def _stop_group(p, grace=None):
         pass
     seen["leader_returncode"] = p.poll()
     seen["group_alive"] = _group_alive(p.pid)
+    seen["descendants_alive"] = _tracked_alive(tracked)
+    seen["unconfirmed"] = seen["group_alive"] or bool(seen["descendants_alive"])
     return seen
 
 
@@ -530,9 +596,8 @@ def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, pol
     The cap's limit raises CapReached, the floor SpaceStop, and a group that cannot be shown
     stopped ShutdownStop, so no next command starts."""
     c = the_cap or cap()
-    cap_left = c.remaining_s()
-    limit = c.timeout(timeout)
-    by_cap = cap_left <= timeout                 # equality counts as the cap's limit
+    limit = c.timeout(timeout)                   # refuses at once when the cap is used up
+    by_cap = c.remaining_s() <= timeout          # equality counts as the cap's limit
     poll_s = SPACE_POLL_S if poll_s is None else poll_s
     low = space_low(cwd, min_free, free)
     if low:
@@ -542,6 +607,14 @@ def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, pol
     timed_out = False
     if os.path.exists(log):                        # an earlier log is kept, never overwritten
         os.replace(log, f"{log}.prior-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}")
+    # the absolute cutoff, checked again immediately before the launch (the space checks and
+    # the log above take time); the wait below counts from the launch with this limit
+    cap_left = c.remaining_s()
+    if cap_left <= 0:
+        raise CapReached(json.dumps({"argv": argv, "started": False, "cap_left_s": cap_left}))
+    limit = min(timeout, cap_left)
+    by_cap = cap_left <= timeout
+    tracked = {}
     with open(log, "w") as f:
         t0 = time.time()
         p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, shell=False,
@@ -556,17 +629,21 @@ def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, pol
                     p.wait(timeout=min(poll_s, left))
                     break
                 except subprocess.TimeoutExpired:
+                    table = _proc_table()
+                    if table is not None:
+                        tracked.update(_descendants(p.pid, table))
                     low = space_low(cwd, min_free, free)
                     if low:
                         break
         except BaseException:                       # the cap's alarm, an interrupt
-            stop = _stop_group(p, grace)
-            if stop["group_alive"]:
+            stop = _stop_group(p, grace, tracked)
+            if stop["unconfirmed"]:
                 raise ShutdownStop(json.dumps({"argv": argv, "stop": stop}))
             raise
         stop = None
-        if timed_out or low or _group_alive(p.pid) and p.poll() is not None:
-            stop = _stop_group(p, grace)
+        if timed_out or low or (p.poll() is not None
+                                and (_group_alive(p.pid) or _tracked_alive(tracked))):
+            stop = _stop_group(p, grace, tracked)
         rc = p.poll()
     rec = {"argv": argv, "cwd": cwd, "wall_s": time.time() - t0, "log": log, "limit_s": limit,
            "own_limit_s": timeout, "cap_left_s": cap_left, "limited_by": "cap" if by_cap else "own",
@@ -579,9 +656,10 @@ def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, pol
     outlived = bool(stop) and not timed_out and not low
     if outlived:
         rec["descendants_outlived_leader"] = True
-    failed = timed_out or bool(low) or outlived or (stop or {}).get("group_alive")
+    rec["descendants_seen"] = {str(k): v for k, v in sorted(tracked.items())}
+    failed = timed_out or bool(low) or outlived or (stop or {}).get("unconfirmed")
     rec["returncode"] = (124 if rc in (0, None) else rc) if failed else rc
-    if stop and stop["group_alive"]:
+    if stop and stop["unconfirmed"]:
         raise ShutdownStop(json.dumps(rec))
     if low:
         rec["space_stop"] = low

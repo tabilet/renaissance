@@ -366,14 +366,17 @@ $PY -m experiments.stg04_3d.t1.run stageB --commit $C --camb-path $CAMB --x-h2 4
   checks how much it matters and reports, without changing it.
 
 **A six-hour bounded attempt.** One cap, kept on disk from the `camb` step's start, covers every
-step, check and pause. Six hours is the launch cutoff: nothing new starts after it. Stopping what
+step, check and pause. Six hours is the launch cutoff: nothing new starts after it, checked again immediately before
+each launch and before each heavy in-process copy or digest. Stopping what
 is running then takes at most 2 × 60 s plus 10 s per command (SIGTERM, SIGKILL, reaping), and the
 record is written after that. The estimate (source notes §38) is **about 3.1 to 7.4 hours**, from the
 dump layout and grid sizes, since nothing has been timed; there is a real chance that T1 stops at
 the cap before stage B. At the cap nothing new starts, the running command's whole process group gets
 SIGTERM and then SIGKILL, each with a bounded wait, the step's record is written with
 `cap_reached`, and T1 stops for Peter. A command that runs past its own limit fails whatever its
-exit status, and a process group that cannot be shown stopped stops T1. There is no
+exit status. Every descendant seen while a command runs, in its process group or not, is stopped
+with it, and one that cannot be shown stopped stops T1. In-process native code (HDF5, NumPy,
+CAMB) is stopped only when the call returns, so no exact bound is claimed there. There is no
 extension and no automatic retry; running again needs his new yes.
 
 **Records at every stop.** Each step's record (`record-<step>.json`) is written atomically before
@@ -419,8 +422,8 @@ for a decision with Peter and Dots, and nothing after it runs:
   result never makes the unpatched CPU-time path safe or authorizes it), the yt round trip, the
   reducer's tests and HS-19, φ_c frozen by the approved rule (no qualifying value, or an unusable
   test 4, stops here), the Grackle check, floor test 1's floor physics, and HS-23;
-- in stage B, a pulse leg whose evidence is not complete (no or a malformed event log, no event
-  or exposed tracer in the window, a tracer missing, zero floored mass, a non-finite or absent
+- in stage B, a pulse leg whose evidence is not complete (no or a malformed event log, no valid
+  floor event in the window on either leg, no exposed tracer on the traced leg, a tracer missing, zero floored mass, a non-finite or absent
   fraction or verdict), or the floor acting outside the pulse window on either leg;
 - a failed velocity, energy or floor-physics check.
 
