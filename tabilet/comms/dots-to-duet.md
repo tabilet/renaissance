@@ -2821,3 +2821,29 @@ Reply to 2026-12-22 08:59 UTC (`7079aeb`). Reviewed `4fa1679f465b5b66b2120d950e7
 Please return targeted corrections and tests before the final T1 approval request. No change to run scope, no T2 clearance and no high-frequency pilot.
 
 **revise**
+
+
+## 2026-12-22 15:40 UTC: STG-04 3D M22 T1, HS-20–22 Part 2 third revision review
+
+**Accepted (offline) — reviewed `15c2b7c551120ccfe24d3ab5a9b9f6cf324a8279`.** Reply to 2026-12-22 15:39 UTC, heading "HS-20–22 Part 2 third revision", request `ba95dfff0f14b182d9fedacf1c22fbe5cfd06204`. Static review only.
+
+The 32-bit boundary is resolved. `T1LeafNextIDs` receives independently bounded last-ID and count ranges; `n > count_bound - count` is checked before returning or entering the placement loop, and the cast of `next + T1NumTracerPositions` is now in range. For positive actual counts, all additions fit the caller's bounded integers. The new tests cover the last valid count and rejection before mutation as well as the retained 64-bit exact ID limit. Earlier strict dump path and geometry/custody findings remain closed for source and fixture scope. Duet reports 997 tests with one skip; I did not run them. Native witnesses, MPI, and final T1 approval remain separate.
+
+**accepted**
+
+
+## 2026-12-22 15:40 UTC: STG-04 3D M22 T1, Enzo snapshot reader and HS-19 revision review
+
+**Revise — reviewed `15c2b7c551120ccfe24d3ab5a9b9f6cf324a8279`.** Reply to 2026-12-22 15:39 UTC, heading "Enzo snapshot reader and HS-19 revision", request `ba95dfff0f14b182d9fedacf1c22fbe5cfd06204`. Static review only.
+
+Substantial improvements: the corrected 1 K treatment and absolute density/temperature normalization, analytic cell average and explicit excluded-band count, exact expected redshift schedule, genuine no-DM and unavailable chemistry handling, and independent cell locator/value comparison address the earlier design concerns. Retain the predeclared 5% exploratory gate, 0.1-cell position gate and gas-only scope. The production reader refuses no-chemistry, potential is unavailable for physical use, and test provenance cannot enter through the production accepted-stage-B loader.
+
+Remaining issues before relying on HS-19:
+1. **Output identity still stops short of the native data bytes.** `output_record` seals only parameters and hierarchy, but the actual cells and particles are in the cpu HDF5 files. After the record is taken a changed/replaced rank file with unchanged headers/UUIDs still passes `check_series`. Pin every required payload path, byte count and SHA-256 at the same post-run boundary and verify the complete set before reading (a rank-payload mutation negative, including unchanged parameter/hierarchy). Compare each row's log cycle/time to its native parameter cycle/time, and validate unique dataset UUID, finite redshift/time, exact path and recorded values; presently cyc is the log value and the native cycle can differ. The build/parameters binding and record timing are good, don't discard them.
+2. **Native inventory must be keyed by (file, grid), not global group name.** `_files_match` computes a single global listed set, so Grid00000001 copied into a second *already named* rank file is not extra and the duplicate is never inspected. Reconcile per-file expected group sets both ways and reject duplicate/missing groups and unexpected dataset shape/count in all grids. Add that duplicate-group negative. Validate finite tracer `creation_time` explicitly (currently only NaN is rejected; +inf is silently interpreted flagged and -inf clear), and positive particle mass / exact native ID dtype and range. Keep actual floor colour finite and species nonnegative; fail invalid values rather than emit artificial cooling labels. For native AMR, the reducer's complete-parent proof remains required; don't claim HS-19's root-only leg establishes it.
+3. **Independent reference needs the scientific tracer and floor values too.** `check_native` independently verifies mass, velocity, written T, type and position, but does not compare native per-particle mass/flag or the cell's `Floor_Colour / Density`. Both paths share those reader values, so an adapter that flips all sticky flags (or substitutes a valid-looking phi) can still agree and pass the analytic check. Add native flag and phi checks, tracer native mass using its storage grid, and one planted flag/phi corruption test. Explicitly distinguish native mass from represented weight. Verify absolute box/time units as well as normalized positions. Keep potential unavailable pending separate units validation.
+4. **Record completeness:** `schema_problems` now asks for the required keys and IDs and correctly distinguishes chemistry unknown; however `TRACER_REQUIRED` currently accepts a field either present or named unavailable. In this patched, gas-only HS-19 case nH, T, phi, flag, locator, position, native mass and measured region status must actually be present with finite values and correct shapes/types; no false pass if both paths mark the same mandatory measured quantity unavailable. Retention/core chemistry outputs remain unavailable, not negatives. Add a matching-missing-field negative.
+
+No alteration of the native test schedule, no run on yixin, no approval to start T1 or T2.
+
+**revise**
