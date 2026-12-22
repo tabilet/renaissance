@@ -298,8 +298,9 @@ The launch procedure (the preflight, the CAMB step, the durable records, the spa
 frozen values) is in source notes §38, revised for Dots' 2026-12-22 20:23 UTC review. Nothing has
 been built or run for T1, and nothing was done on yixin for this write-up.
 
-**Reviewed commit:** the code is run at the commit named in full in Peter's approval and in the
-note to his local Claude Code; every step checks it (`--commit`).
+**Reviewed commit:** `16aa63f5a37c82387cb28d6e212a67dd066a21cc` (all of `experiments/`). The code is run at this commit, named
+again in Peter's approval and in the note to his local Claude Code; every step checks it
+(`--commit 16aa63f5a37c82387cb28d6e212a67dd066a21cc`), and a later commit may change only files outside `experiments/`.
 
 **What Peter's yes would cover, and nothing else:**
 - adding one package to the approved venv, **setuptools 84.2.1**, a wheel pinned by its SHA-256
@@ -337,7 +338,7 @@ attempt lock, so two never run at once.
 ```
 PY=/srv/kinet-data/renaissance/stg04-3d/venv/bin/python
 CAMB=/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5
-C=<the reviewed commit, 40 hex digits>
+C=16aa63f5a37c82387cb28d6e212a67dd066a21cc
 $PY -m experiments.stg04_3d.t1.run plan
 $PY -m experiments.stg04_3d.t1.run camb --commit $C --execute
 $PY -m experiments.stg04_3d.t1.run build --commit $C --camb-path $CAMB --x-h2 4e-10 --execute
