@@ -182,7 +182,9 @@ class Main(unittest.TestCase):
             f.write(b"lib v1")
         self.patches = [mock.patch.object(runmod, "OUT", self.out),
                         mock.patch.object(runmod, "cap"), mock.patch("sys.stdout"),
-                        mock.patch.object(stages, "binding", lambda: {"b": 1})]
+                        mock.patch.object(stages, "binding", lambda: {"b": 1}),
+                        mock.patch.object(runmod, "preflight_check",
+                                          lambda step, camb: {"ok": True, "problems": []})]
         for p in self.patches:
             m = p.start()
             if p.attribute == "cap":
@@ -192,6 +194,21 @@ class Main(unittest.TestCase):
         for p in self.patches:
             p.stop()
         self.tmp.cleanup()
+
+    def test_a_failed_preflight_stops_the_step_before_anything(self):
+        calls = []
+        with mock.patch.object(self.runmod, "preflight_check",
+                               lambda step, camb: {"ok": False, "problems": ["mpirun is not on the path"]}), \
+                mock.patch.object(self.runmod, "execute", lambda *a, **k: calls.append(a)), \
+                mock.patch.object(stages, "run_stage", lambda *a: calls.append("stage")):
+            for argv in (["camb", "--execute"],
+                         ["build", "--camb-path", self.camb, "--x-h2", "4e-10", "--execute"],
+                         ["stageA", "--camb-path", self.camb, "--x-h2", "4e-10", "--execute"]):
+                with self.assertRaises(SystemExit) as cm:
+                    self.runmod.main(argv)
+                self.assertIn("preflight failed", str(cm.exception))
+                self.assertTrue(os.path.exists(os.path.join(self.out, f"record-{argv[0]}-preflight.json")))
+        self.assertEqual(calls, [])
 
     def main(self, *argv, build_rc=0):
         with mock.patch.object(self.runmod, "fetch_commands", lambda: []), \

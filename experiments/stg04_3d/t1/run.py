@@ -301,6 +301,28 @@ def pulse_window(stage_a_record, steps=3):
     return times[0], times[0] + steps * dt
 
 
+# T1's CAMB 2.0.5 build (source notes §38): no M07 CAMB build is on record on yixin, so T1's
+# first step makes one with the pinned M07 script at a pinned path, inside the cap.
+CAMB_ROOT = f"{ROOT}/opt/camb"
+CAMB_PATH = f"{CAMB_ROOT}/CAMB-2.0.5"
+CAMB_BUILD_S = 1800.0
+CAMB_BUILD_LOCK = os.path.join(REPO_ROOT, "experiments", "stg04_3d", "venv",
+                               "requirements-camb-build.lock")
+
+
+def camb_commands(python=None):
+    """The `camb` step: the setuptools wheel into the approved venv (hash-pinned), then the M07
+    script with the venv's python first on the path."""
+    python = python or sys.executable
+    vbin = os.path.dirname(python)
+    return [("setuptools for the CAMB build",
+             [python, "-m", "pip", "install", "--require-hashes", "--only-binary=:all:",
+              "--no-deps", "-r", CAMB_BUILD_LOCK]),
+            ("CAMB 2.0.5 (M07 script)",
+             ["env", f"PATH={vbin}:{os.environ.get('PATH', '/usr/bin:/bin')}", "bash",
+              os.path.join(REPO_ROOT, "experiments", "m07", "build_camb.sh"), CAMB_ROOT])]
+
+
 CAP_S = 6 * 3600.0          # T1's one cap: build, stage A, stage B and every pause between
 
 
@@ -408,7 +430,7 @@ def execute(argv, cwd, log, timeout, the_cap=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="t1.run")
-    ap.add_argument("step", choices=("plan", "build", "stageA", "stageB"))
+    ap.add_argument("step", choices=("plan", "camb", "build", "stageA", "stageB"))
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--phi-c", type=float)
     ap.add_argument("--camb-path", help="the M07 CAMB 2.0.5 build, for ic_64")
@@ -418,6 +440,8 @@ def main(argv=None):
     ap.add_argument("--stage-a-sha256", help="for stage B: the digest stage A printed for its record")
     a = ap.parse_args(argv)
     if a.step == "plan":
+        for label, cmd in camb_commands():
+            print(label, ":", " ".join(cmd))
         for label, cmd, _ in fetch_commands() + build_commands():
             print(label, ":", " ".join(cmd))
         for r in plan_runs("A"):
@@ -439,13 +463,46 @@ def main(argv=None):
         lock.close()
 
 
+def preflight_check(step, camb_path):
+    """Run sheet step 0 before every executed step (t1/preflight.py, source notes §38)."""
+    import tempfile
+    from experiments.stg04_3d.t1 import preflight
+    return preflight.check(step, camb_path, ROOT, OUT, OPT, tempfile.gettempdir())
+
+
 def _main_locked(a, patches):
     record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "cap_remaining_s_at_start": cap().remaining_s(),
               "patch_sha256": {os.path.basename(p): h for p, h in patches.items()}}
     if record["cap_remaining_s_at_start"] <= 0:
         sys.exit("T1's six-hour cap is used up; nothing more starts")
-    if a.step == "build":
+    record["preflight"] = preflight_check(a.step, a.camb_path)
+    if not record["preflight"]["ok"]:
+        with open(f"{OUT}/record-{a.step}-preflight.json", "w") as f:
+            json.dump(record, f, indent=1, default=str)
+        sys.exit("the preflight failed; nothing in this step starts: "
+                 + "; ".join(record["preflight"]["problems"]))
+    if a.step == "camb":
+        if os.path.exists(CAMB_ROOT):
+            sys.exit(f"{CAMB_ROOT} exists; the CAMB step builds only into a new directory")
+        record["commands"] = []
+        for label, cmd in camb_commands():
+            r = execute(cmd, REPO_ROOT, f"{OUT}/camb-{len(record['commands'])}.log", CAMB_BUILD_S)
+            r["label"] = label
+            record["commands"].append(r)
+            if r["returncode"] != 0:
+                break
+        lib = os.path.join(CAMB_PATH, "camb", "camblib.so")
+        record["camb_path"] = CAMB_PATH
+        record["camblib_sha256"] = sha256(lib) if os.path.isfile(lib) else None
+        record["camb_sha256"] = tree_sha256(CAMB_PATH) if os.path.isdir(CAMB_PATH) else None
+        bad = [r["label"] for r in record["commands"] if r["returncode"] != 0]
+        if bad or record["camblib_sha256"] is None:
+            with open(f"{OUT}/record-camb.json", "w") as f:
+                json.dump(record, f, indent=1, default=str)
+            sys.exit(f"the CAMB build failed ({', '.join(bad) or 'no camb/camblib.so'}); "
+                     "nothing more runs")
+    elif a.step == "build":
         retire_attempt()
         inputs = input_identity(a)
         if inputs["x_h2"] is None or inputs["camb_sha256"] is None:

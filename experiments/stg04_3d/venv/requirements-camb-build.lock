@@ -1,0 +1,7 @@
+# The one build-time package T1's `camb` step adds to the approved venv, so that the pinned M07
+# script experiments/m07/build_camb.sh can run CAMB 2.0.5's `python setup.py make` (setup.py
+# imports setuptools, which a Python 3.14 venv does not include). Wheel only, hash-pinned,
+# installed with --require-hashes --only-binary=:all: --no-deps; the hash is PyPI's for the
+# wheel, read 2026-12-22.
+setuptools==84.2.1 \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2

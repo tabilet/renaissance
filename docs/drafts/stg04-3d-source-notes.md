@@ -1934,3 +1934,97 @@ position gate and the gas-only scope stay as they are.
 3. *No contradictory unavailable.* A tracer field present in a record and also named unavailable
    there fails, even when both writers agree (two-path test). Chemistry fields stay unavailable
    and absent, as before.
+
+## 38. The frozen inputs of the T1 request (Request 5) and their basis
+
+Dots accepted the reader and HS-19 at 15e6af2 (2026-12-22 19:17 UTC) and said the final T1
+request could be prepared. This section records the values that request freezes, what each rests
+on, and what is an estimate rather than a measurement. Nothing here has been run on yixin.
+
+**Space (`t1/real_dump.py`, `t1/preflight.py`).** No T1 dump has been written, so every byte
+figure is an estimate from the dump layout with a factor 2 margin. The gates measure free space
+and allocated bytes themselves and stop on a breach, so a value that is too small fails closed.
+- One `chunk_64` dump: 64³ cells × 17 fields × 8 bytes (density, total and gas energy, three
+  velocities, the nine species of `primordial_chemistry` 2, `Floor_Colour`, `Grav_Potential`)
+  plus 2 × 64³ particles × 76 bytes (dark matter and tracers; six 8-byte coordinates and
+  velocities, mass, ID and attribute of 8 bytes and a 4-byte type at the 64-bit build): 75.5 MB.
+  No refinement is counted; none is expected above z = 150, and a refined dump is inside the
+  margin.
+- `LEG_BYTES` = 2 × 5 dumps × 75.5 MB = 0.75 GB (the cycle-0 dump, a CPU-time stop dump, the
+  z = 150 output, the final dump and one fault copy: the most a leg keeps at once).
+- `RESERVE_BYTES` = 4 legs + 2 × 10 dumps = 4.53 GB (HS-23 keeps every leg's evidence, and the
+  verifier holds at most ten fault copies of an `ic_64`-sized dump at once).
+- `REST_OF_T1_BYTES` = 2 × 2 × 1.5 GB = 6 GB (stage B's two 16³ pulse runs to level 8 and the
+  records).
+- The preflight's need on the filesystem holding `/srv/kinet-data/renaissance/stg04-3d`, measured
+  free before each step: `camb` 1 GB; `build` 6 GB (a clone and three Enzo worktrees of about
+  0.3 GB each, three build trees of about 0.5 GB, Grackle, MUSIC and the one-zone driver, about
+  3 GB, doubled); `stageA` `RESERVE_BYTES` + `REST_OF_T1_BYTES` + 2 GB = 12.5 GB (the other
+  stage A runs are 16³ to 32³ grids and the 64³ ICs, about 1 GB, doubled); `stageB`
+  `REST_OF_T1_BYTES`. Any other filesystem a step writes (the temporary directory) needs 1 GB.
+  `build` and `stageA` together need 18.5 GB; T0 and the install record (2026-12-19) saw 22 GB
+  available on `/srv/kinet-data`, so the plan fits with about 3.5 GB to spare if nothing else
+  writes there meanwhile. That 22 GB is context: the preflight measures again before each step.
+
+**Time.** `CHUNK_PHASES` = startup 60 s, a root cycle 30 s, the rebuild and leaf decision 10 s,
+one 75 MB dump 30 s, verification with its restart read-back 120 s, for one 64³ chunk on 8 ranks.
+These are estimates, not measurements and not true upper bounds, so they carry the basis
+"measured": `stop_budget` scales each by its 1.5 headroom and labels the result an allowance,
+never a hard bound. With one redshift dump per cycle they give the unbroken leg a stop of 1275 s
+of Enzo CPU time inside `CHUNK_LEG_S` = 1800 s; the split leg's stop stays pinned to half the
+unbroken leg's measured seconds. T1 records every measured phase, and T2 uses those. (Changed
+from the draft value of this session, which carried the basis "bound" and so would have been
+recorded as a hard bound it is not.)
+
+`SEAM_T_OFF` = 0.004 (HS-21) stays a pinned staging estimate, below the uniform state's CFL step
+0.3 × (1/16)/(1 + 1.87); it is not a bound on Enzo's step, the judge requires the removal and the
+root times as witnesses in the record, and nothing is retuned after a run.
+
+The whole request against the six-hour cap, as an estimate (no T1 step has been timed):
+
+| Part | Estimate | What bounds it in the code |
+|---|---|---|
+| preflight, each step | under 1 min | the cap |
+| `camb`: setuptools wheel, CAMB 2.0.5 and forutils fetched, hash-checked, built | 5 to 15 min | 30 min, inside the cap |
+| `build`: three sources fetched and verified, Grackle, Enzo three times, MUSIC, the one-zone driver, on 8 cores | 40 to 70 min | 1 h per fetch and 3 h per build command, inside the cap |
+| stage A, floor tests 1 to 3 and the diagnostic checks (16³ to level 8, up to 600 cycles, about 6 runs) | 30 to 90 min | 2 h per run, inside the cap |
+| stage A, the Kelvin-Helmholtz tests 4 to 7 and the clipping case (32 × 24 × 16, about 11 legs) | 20 to 45 min | the same |
+| stage A, the tracer known flows, leaf cases, dump model, CPU-time split, streaming decay (about 20 small legs) | 20 to 40 min | the same |
+| stage A, `ic_64` (CAMB, two MUSIC runs, the 64³ load), round trips, reducer tests, HS-19, the Grackle check and step 0 | 25 to 45 min | the cap (in-process work held by its alarm) |
+| stage A, HS-23: the verifier's fault copies and four `chunk_64` legs | 30 to 90 min | 30 min per leg, inside the cap |
+| stage B: floor tests 8 and 9 and the patch decision | 10 to 30 min | 2 h per run, inside the cap |
+| **total** | **about 3 to 5.5 hours** | **6 hours, kept on disk from the `camb` step** |
+
+The upper end is close to the cap. If the cap runs out, nothing more starts, the running command's
+process group is stopped, its record says `cap_reached`, and T1 stops for Peter with every record
+kept; no later step runs on a partial stage, and running again needs his new yes.
+
+**The CAMB build.** No M07 CAMB 2.0.5 build is on record on yixin (the T0 and install records name
+none), so the request no longer leaves `--camb-path` open: a new first step,
+`t1.run camb --execute`, installs one hash-pinned wheel into the approved venv
+(`venv/requirements-camb-build.lock`: setuptools 84.2.1, sha256 `ca140b45…`, PyPI's hash read
+2026-12-22, because CAMB's `setup.py make` imports setuptools and a Python 3.14 venv has none),
+then runs the pinned M07 script `experiments/m07/build_camb.sh` into
+`/srv/kinet-data/renaissance/stg04-3d/opt/camb` with the venv's python first on the path. The
+script refuses an existing directory and checks both tarballs' SHA-256 before building. The step
+records `camb/camblib.so`'s SHA-256 and the tree digest, and stops if either command fails or the
+library is missing. CAMB 2.0.5's own Python dependencies (NumPy, SciPy, SymPy, packaging) are
+in the main lock. That the build succeeds on yixin is shown only by running it. Every later step
+passes `--camb-path /srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5`, and stage A's
+witness (§36) checks the mapped `camblib.so` against the manifest's digest.
+
+**The preflight (`t1/preflight.py`, run sheet step 0), before every executed step.** The step's
+tools are on the path (`camb`: bash, curl, gfortran, make; `build`: git, cmake, make, mpicc,
+mpicxx, gfortran; stages A and B: mpirun); the CAMB path has `camb/camblib.so` (every step but
+`camb`); the process runs in `/srv/kinet-data/renaissance/stg04-3d/venv` and every package of
+`requirements-yixin.lock` is at its locked version; NumPy, SciPy, h5py, yt and
+yt_astro_analysis import; h5py writes a 16³ dataset with Fletcher32 and reads it back equal;
+and the free space above is measured and recorded for each filesystem. A failure writes
+`record-<step>-preflight.json` and stops the step before anything in it starts.
+
+**Tests:** `t1/test_preflight.py`: each check failing alone (a tool, the CAMB layout, no CAMB
+path, outside the venv, a package version, an import, the HDF5 read-back, the output filesystem
+one byte short and exactly enough, a second filesystem short); the `camb` step's commands and
+lock; the frozen byte values; build and stage A fitting in T0's space; the phases giving an
+allowance of 1275 s, never a hard bound; and in `t1/test_phi_c.py`, a failed preflight
+stopping `camb`, `build` and `stageA` before any command or stage runs, with its record kept.

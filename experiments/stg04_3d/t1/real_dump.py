@@ -519,10 +519,34 @@ class H5Backend:
 
 
 SUB_VERDICTS = ("verifier", "chunk_adapter", "cap", "space_time")
-# The bytes this step may use on T1's output filesystem, and the bytes the rest of T1 needs there:
-# both are set in the frozen T1 request from its own estimate; unset, the step fails.
-RESERVE_BYTES = None
-REST_OF_T1_BYTES = None
+
+
+def estimated_dump_bytes(cells, fields, particles, float_bytes=8, particle_bytes=76):
+    """One dump's payload: every cell's fields as floats of float_bytes, and every particle's
+    record (3 positions and 3 velocities of 8 bytes, its mass, ID and sticky attribute of 8 and
+    its type of 4: 76 bytes at the T1 builds' 64-bit precision, ENZO_PRECISION/PARTICLES=64).
+    Headers, the hierarchy and checksums are small beside these and covered by the margin."""
+    return int(cells * fields * float_bytes + particles * particle_bytes)
+
+
+# chunk_64 (ic_64's run file at 64^3, z = 200 to 150, source notes §34): 17 fields (density,
+# total and gas energy, 3 velocities, the nine species of primordial_chemistry 2, Floor_Colour and
+# Grav_Potential with WritePotential = 1), 64^3 dark-matter particles and 64^3 tracers
+# (TracerParticleCreationSpacing 1/64), with no refinement counted (none is expected above
+# z = 150; a refined dump is covered by the factor 2 margin below).
+CHUNK64_DUMP_BYTES = estimated_dump_bytes(64 ** 3, 17, 2 * 64 ** 3)          # 75.5 MB
+CHUNK64_DUMPS_PER_LEG = 5        # the cycle-0 dump, a CPU-time stop dump, the z = 150 output, the
+                                 # final dump, and one fault copy: the most any leg keeps at once
+# The frozen T1 request's values (source notes §38), each with a factor 2 margin; the gates
+# measure free space and allocated bytes themselves and stop on a breach, so a value too small
+# fails closed rather than overfilling the volume.
+LEG_BYTES = 2 * CHUNK64_DUMPS_PER_LEG * CHUNK64_DUMP_BYTES          # 0.76 GB a leg
+# HS-23's whole allocation: the four chunk legs at once (the step keeps every leg's evidence) and
+# the verifier's fault copies (at most 10 ic_64-sized dumps at once).
+RESERVE_BYTES = 4 * LEG_BYTES + 2 * 10 * CHUNK64_DUMP_BYTES        # 4.5 GB
+# The rest of T1 after HS-23 on the same volume: stage B's two pulse runs (16^3, up to level 8)
+# and the records, bounded at 1.5 GB each with a factor 2.
+REST_OF_T1_BYTES = 2 * 2 * 1_500_000_000                            # 6 GB
 
 
 def space_time(budget, *records, chunks=None):
@@ -681,10 +705,23 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
 # -- sub-verdicts 2 and 3: the chunk_64 legs ---------------------------------------------------
 
 CHUNK_LEG_S = 1800.0           # the time allowed for one chunk_64 leg before its own is measured
-# The phase times the adapter's own stop uses for the unbroken leg's single chunk, and the bytes
-# one leg may write: set in the frozen T1 request from the T1 estimate; unset, no leg runs.
-CHUNK_PHASES = None
-LEG_BYTES = None
+
+
+def _chunk_phases():
+    from experiments.stg04_3d.driver.enzo_output import Phases
+    # Estimates, not measurements (none exists before T1) and not true bounds, for one 64^3 chunk
+    # on 8 ranks (source notes §38): startup 60 s (MPI start and reading 64^3 ICs), a root cycle
+    # 30 s, the rebuild and leaf decision 10 s, one 75 MB dump 30 s, the driver's verification
+    # with its restart read-back 120 s. They are given the basis "measured", so stop_budget scales
+    # each by its headroom 1.5 and labels the result an allowance, never a hard bound; the leg's
+    # launch-to-verified time is still recorded against CHUNK_LEG_S. They only set the unbroken
+    # leg's single stop (1275 s of Enzo CPU time within CHUNK_LEG_S); the split leg's stop is
+    # pinned to half the unbroken leg's measured seconds. T1 records every measured phase, and T2
+    # uses those, not these.
+    return Phases(60.0, 30.0, 10.0, 30.0, 120.0, "measured")
+
+
+CHUNK_PHASES = _chunk_phases()
 
 
 class Breach(RuntimeError):

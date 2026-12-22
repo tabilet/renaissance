@@ -354,7 +354,8 @@ class Wired(unittest.TestCase):
         self.assertIn("-d", " ".join(map(str, runmod.run_commands("cpu_dump_split", "diag", 8))))
         with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out), \
                 mock.patch.object(runmod, "cap") as cap, \
-                mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}):
+                mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}), \
+                mock.patch.object(runmod, "preflight_check", lambda s, c: {"ok": True, "problems": []}):
             cap.return_value.remaining_s.return_value = 100
             with mock.patch.object(stages, "binding", lambda: {"b": 1}):
                 runmod.write_attempt({"b": 1}, {"x_h2": None, "camb_path": None,
