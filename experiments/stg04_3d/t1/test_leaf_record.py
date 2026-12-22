@@ -46,8 +46,9 @@ class Writer:
             self.lines[r].append(f"CHECK {cycle} {h(time)} {self.seq} {self.since[r]}")
             self.since[r] = 0
 
-    def placed(self, i, pos, rank, level=0):
-        self.put(rank, "PLACED", i, *(h(x) for x in pos), rank, level)
+    def placed(self, i, pos, rank, tile, level=0):
+        self.put(rank, "PLACED", i, *(h(x) for x in pos), rank, level, *(h(x) for x in tile["left"]),
+                 *(h(x) for x in tile["right"]))
 
     def flagset(self, rank, i, pos, grid, idx, covers=(), colour=1.0, density=1.0):
         self.put(rank, "FLAGSET", self.seq, i, *(h(x) for x in pos), grid["level"], *(h(x) for x in grid["left"]),
@@ -81,8 +82,13 @@ class Writer:
                 continue
             lg = by[leaf]
             gc, gd = ghost(i) if ghost else (float("nan"), float("nan"))
+            gidx = LR.ghost_index(o, raw, 3)
+            if math.isnan(gc) or LR.holds(o, w) or gidx is None:
+                gc, gd, gh, gidx = float("nan"), float("nan"), 0, (0, 0, 0)
+            else:
+                gh = 1
             self.put(o["rank"], "DECIDE", s, i, own, *(h(x) for x in raw), *(h(x) for x in w), how, leaf,
-                     int(lg["rank"] != o["rank"]), h(gc), h(gd), int(self.flags.get(i, False)))
+                     int(lg["rank"] != o["rank"]), h(gc), h(gd), gh, *gidx, 3, int(self.flags.get(i, False)))
             idx = LR.cell_index(lg, w)
             c, d = cell(lg, idx)
             v = LR.affected(c, d, THR, 8, 8)
@@ -145,12 +151,13 @@ def ghost_run(w=None, ghost_pair=(0.5, 1.0), tracer_raw=(0.495, 0.5, 0.5)):
 class Reader(unittest.TestCase):
     def test_hex_floats_round_trip_exactly(self):
         x = 0.1 + 0.2
-        rec = LR.parse_lines([f"PLACED 5 {x.hex()} {(1.0).hex()} {(0.5).hex()} 0 0"], 0)[0]
+        rec = LR.parse_lines([f"PLACED 5 {x.hex()} {(1.0).hex()} {(0.5).hex()} 0 0 " + " ".join(["0x1p-1"] * 6)], 0)[0]
         self.assertEqual(rec["x"], x)
 
     def test_malformed_lines_fail(self):
-        for bad in ("PLACED 5 0x1p+0 0x1p+0 0 0", "PLACED 5 0.5 0x1p+0 0x1p+0 0 0", "PLACED x 0x1p+0 0x1p+0 0x1p+0 0 0",
-                    "BOGUS 1", "PLACED 5 inf 0x1p+0 0x1p+0 0 0",
+        tile = " " + " ".join(["0x1p-1"] * 6)
+        for bad in ("PLACED 5 0x1p+0 0x1p+0 0 0" + tile, "PLACED 5 0.5 0x1p+0 0x1p+0 0 0" + tile,
+                    "PLACED x 0x1p+0 0x1p+0 0x1p+0 0 0" + tile, "BOGUS 1", "PLACED 5 inf 0x1p+0 0x1p+0 0 0" + tile,
                     "DECIDE 1 7 1 " + " ".join(["0x1p-1"] * 6) + " sideways 2 1 nan nan 0"):
             with self.assertRaises(LR.RecordError, msg=bad):
                 LR.parse_lines([bad], 0)
@@ -197,7 +204,7 @@ class Common(unittest.TestCase):
         self.assertTrue(any("CHECK counts" in x for x in p), p)
 
     def test_lines_after_the_last_check_fail(self):
-        p = self.broken(lambda L: L[0].append("PLACED 99 0x1p-1 0x1p-1 0x1p-1 0 0"))
+        p = self.broken(lambda L: L[0].append("COVER " + " ".join(["0x1p-1"] * 6)))
         self.assertTrue(any("after the last CHECK" in x for x in p), p)
 
     def test_an_omitted_eligible_tracer_fails(self):
@@ -436,6 +443,29 @@ class GhostSource(unittest.TestCase):
         r = LR.ghost_source({2: (w.parsed(), dumps)}, ranks=(2,))
         self.assertFalse(r["verdict"])
 
+    def test_a_discordance_at_another_interface_is_not_the_witness(self):
+        # the same decision with the tracer's own grid starting elsewhere than the seam
+        w, dumps = ghost_run()
+        r = LR.ghost_source({2: (w.parsed(), dumps)}, ranks=(2,), seam=0.25)
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("not tested" in x for x in r["problems"]), r["problems"])
+
+    def test_a_wrong_ghost_index_fails(self):
+        w, dumps = ghost_run()
+        w.lines[1] = [(" ".join(x.split()[:16] + ["-2"] + x.split()[17:]) if x.startswith("DECIDE 1 7 ") else x)
+                      for x in w.lines[1]]               # gi: the second ghost cell, not the first
+        r = LR.ghost_source({2: (w.parsed(), dumps)}, ranks=(2,))
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("allocated ghost cell" in x for x in r["problems"]), r["problems"])
+
+    def test_a_ghost_pair_from_an_active_cell_fails(self):
+        w, dumps = ghost_run()
+        # tracer 8 is held by its own grid: claim a ghost read for it
+        w.lines[0] = [(" ".join(x.split()[:13] + [(0.5).hex(), (1.0).hex(), "1", "0", "0", "0"] + x.split()[19:])
+                       if x.startswith("DECIDE 1 8 ") else x) for x in w.lines[0]]
+        r = LR.ghost_source({2: (w.parsed(), dumps)}, ranks=(2,))
+        self.assertFalse(r["verdict"])
+
     def test_a_missing_rank_count_fails(self):
         a, da = ghost_run()
         self.assertFalse(LR.ghost_source({2: (a.parsed(), da)})["verdict"])
@@ -569,20 +599,25 @@ class Seam(unittest.TestCase):
 
 # -- HS-22: tracers at exactly x = 1, decided across the seam on the left child
 
-def face_run(n, stored=1.0, extra_placed=False):
+def face_run(n, stored=1.0, extra_placed=False, tile=None, stored_on=None):
     roots, full = seam_tables(n)
     own = len(roots) - 1
     w = Writer(n)
     pos = [(1.0, 0.25, 0.5), (1.0, 0.75, 0.5)]
     for i, p in zip((11, 12), pos):
-        w.placed(i, p, own if n > 1 else 0)
+        w.placed(i, p, roots[own]["rank"], roots[tile if tile is not None else own])
     if extra_placed:
-        w.placed(13, (1.0, 0.5, 0.5), 0)
+        w.placed(13, (1.0, 0.5, 0.5), roots[own]["rank"], roots[own])
     w.check(0, 0.0)
     for s in (1, 2):
         w.call(0, s - 1, full, {11: (own, pos[0]), 12: (own, pos[1])}, seam_cell)
         w.check(s, 0.01 * s)
     d0 = dump([11, 12], [False, False], [pos[0], pos[1]])
+    # the cycle-0 dump's stored owners: grid ids as the dump numbers them, one per table grid
+    gid = roots[own]["idx"] + 1 if stored_on is None else stored_on + 1
+    d0.update(stored_grid=[gid, roots[own]["idx"] + 1], stored_task=[roots[own]["rank"]] * 2,
+              grids=[{"id": g["idx"] + 1, "level": g["level"], "left": g["left"], "right": g["right"],
+                      "task": g["rank"]} for g in full])
     later = dump([11, 12], [True, False], [(stored, 0.25, 0.5), pos[1]], time=0.01)
     return w, {0: d0, 1: later, 2: dict(copy.deepcopy(later), time=0.02)}, pos
 
@@ -606,6 +641,35 @@ class RightFace(unittest.TestCase):
         w, d, pos = face_run(1, extra_placed=True)
         r = LR.right_face({1: (w.parsed(), d)}, pos, (True, False), ranks=(1,))
         self.assertFalse(r["verdict"])
+
+    def test_a_tracer_put_on_another_tile_of_the_same_rank_fails(self):
+        # two root tiles on rank 0: the PLACED line names the left one, the transfer gives the right
+        roots = [G(0, 0, 0, -1, (0, 0, 0), (0.5, 1, 1), 1 / 16), G(1, 0, 0, -1, (0.5, 0, 0), (1, 1, 1), 1 / 16)]
+        child = G(2, 1, 0, 0, (0, 0, 0), (0.125, 1, 1), 1 / 32)
+        full = roots + [child]
+        w = Writer(1)
+        pos = [(1.0, 0.25, 0.5), (1.0, 0.75, 0.5)]
+        w.placed(11, pos[0], 0, roots[0])                  # the wrong tile, same rank and position
+        w.placed(12, pos[1], 0, roots[1])
+        w.check(0, 0.0)
+        for s in (1, 2):
+            w.call(0, s - 1, full, {11: (1, pos[0]), 12: (1, pos[1])}, seam_cell)
+            w.check(s, 0.01 * s)
+        d0 = dump([11, 12], [False, False], pos)
+        d0.update(stored_grid=[2, 2], stored_task=[0, 0],
+                  grids=[{"id": g["idx"] + 1, "level": g["level"], "left": g["left"], "right": g["right"],
+                          "task": 0} for g in full])
+        later = dump([11, 12], [True, False], pos, time=0.01)
+        r = LR.right_face({1: (w.parsed(), {0: d0, 1: later, 2: dict(later, time=0.02)})}, pos, (True, False),
+                          ranks=(1,))
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("the transfer gives" in x for x in r["problems"]), r["problems"])
+
+    def test_a_tracer_stored_on_another_grid_in_the_first_dump_fails(self):
+        w, d, pos = face_run(2, stored_on=0)
+        r = LR.right_face({2: (w.parsed(), d)}, pos, (True, False), ranks=(2,))
+        self.assertFalse(r["verdict"])
+        self.assertTrue(any("not on its tile" in x for x in r["problems"]), r["problems"])
 
     def test_the_wrong_expected_verdict_fails(self):
         w, d, pos = face_run(1)

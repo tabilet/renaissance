@@ -1611,7 +1611,7 @@ Tests: a FLAGSET moved to another rank's record, and FLAGSETs before the cycle-0
 with a clean cell, and with the tracer clear in that dump.
 
 **Part 2 written (the diagnostic diff's record writer and tracer placement).** In
-`enzo-patch/stg04-t1-diagnostics.diff`, now SHA-256 `c628218997a4b5262b62f7ec80390dc7f0d06bef90b3490a9e51ea1e7670e0dc`
+`enzo-patch/stg04-t1-diagnostics.diff`, now SHA-256 `9f7dcdb765273c6a07594434943a2806f0da89bff0818753d6930e70092dd08b`
 (`t1/run.DIAG_SHA256`). Not built.
 - `FloorHistoryLeaves.C` gets a writer (`T1LeafWrite`: one file per rank, kept open, every write
   checked, `T1LeafLines` counted) and, inside `FloorHistoryDecideAtLeaves`, the CALL line
@@ -1653,4 +1653,30 @@ and checks each line kind's field count and conversions against `leaf_record.FIE
 glibc's `%a` forms parse exactly (with `-nan` and decimals refused). `t1/run.diag_only_check`,
 run after the build, fails the build step when a run binary's bytes carry `T1LeafDecisionLog`
 or `T1TracerPosition`, or when the diagnostic binary lacks either (tested).
+
+**Part 2 revised (Dots' review of 714c8b6).** The diagnostic diff is now SHA-256
+`9f7dcdb765273c6a07594434943a2806f0da89bff0818753d6930e70092dd08b`. (1) *HS-20's witness.*
+DECIDE now carries, after the ghost pair, gh (1 when a cell was read), the cell's signed index
+from the own grid's first active cell at the raw position (gi, gj, gk) and the ghost width ng.
+The reader checks the index against the raw position, and that the cell is allocated (inside
+the ng-wide layer) and not active, with the own grid not holding the wrapped position. A pair
+claimed for an active cell, or a wrong index, fails. The witness is now only the staged
+crossing (`staged_crossing`): the tracer's own grid is the level-1 grid starting at the seam
+x = 0.5; its raw position, inside the domain (so raw and wrapped are the same) and just left of
+the seam, lies in that grid's first ghost cell to the left (x index -1, y and z inside its
+active range); and the leaf is a level-2 grid whose parent is a level-1 grid ending at the
+seam. A discordance at another interface does not count. A remote answer is still required on
+each of 2 and 8 ranks. Tests: a wrong ghost index, a ghost pair claimed for an active cell, and
+the same record judged against another seam. (2) *HS-22's custody.* PLACED now carries its root
+tile's edges. `placement_problems` requires level 0, a tile that is a root tile of the first
+call's table with those edges on the writing rank, and the only tile the transfer gives the
+position (`transfer_tile`: half-open, x = R to the tile ending there). In the cycle-0 dump, read
+through `stages.leaf_dumps`, which now passes the dump's grids with the tracers' stored owners,
+the tracer must be stored on a level-0 grid with those edges, written by that rank. Tests: the
+wrong tile on the same rank and position, and a tracer stored on another grid in the first
+dump. The ID maximum before placement now scans every grid on every level the rank owns.
+(3) *IDs carried as doubles.* A query's ID and the POST gather's IDs go through
+`T1LeafExactID`, which stops the run if an ID does not come back unchanged from a double (past
+2^53). The changed file passes the syntax-only compile as before, the diff applies after the
+floor patch, and `NativeWriter` checks the new DECIDE and PLACED formats against the reader.
 

@@ -290,7 +290,9 @@ def leaf_dumps(dl):
     """The dumps of one HS-20 to HS-22 run as leaf_record takes them: a list, one entry per dump
     read (never keyed here, so two dumps at one cycle reach the check and fail there), each with
     its cycle, time and tracers."""
-    return [dict(x["tracers"], cycle=x["cycle"], time=x["time"], path=x.get("path")) for x in dl]
+    return [dict(x["tracers"], cycle=x["cycle"], time=x["time"], path=x.get("path"),
+                 grids=[{k: g[k] for k in ("id", "level", "left", "right", "task")} for g in x.get("grids", [])])
+            for x in dl]
 
 
 def dumps_of(name, build, ranks, tag="", diag=False):

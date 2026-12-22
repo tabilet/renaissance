@@ -18,11 +18,13 @@ float.fromhex, so nothing is rounded. Lines:
   ROSTER seq grid id flag
       from a loop separate from the decision loop: every eligible tracer (tracer type, floor
       attribute on) on this rank's grids in the enumeration, with its flag on entry (0 or 1).
-  DECIDE seq id own rx ry rz wx wy wz how leaf query gc gd flag
+  DECIDE seq id own rx ry rz wx wy wz how leaf query gc gd gh gi gj gk ng flag
       the asker's decision: own grid index, raw and wrapped position, how the leaf was found
       (own, ancestor or search), the leaf index, whether it went out as a query (0 or 1), and,
-      when the own grid does not hold the wrapped position but its ghost extent holds the raw
-      one, that ghost cell's stored colour and density (else "nan nan"), read and never used.
+      when the own grid does not hold the wrapped position but its allocated cells hold the raw
+      one, that cell's stored colour and density (else "nan nan"), read and never used, with
+      gh = 1 and its signed index (gi, gj, gk) at the raw position from the first active cell
+      (else gh = 0 and zeros), and the ghost width ng.
   ANSWER seq id leaf i j k colour density value pc pd
       from the rank owning the leaf: the leaf's active cell index (from 0 at the first active
       cell), its stored colour and density, what FloorHistoryAffectedAt returned (1, 0 or -1),
@@ -42,8 +44,9 @@ float.fromhex, so nothing is rounded. Lines:
       at the end of that rebuild, for every tracer whose DECIDE in call seq had a raw position
       outside the domain: its stored position after the transfer, flag, owning rank and the
       POSTGRID index of the grid that stores it.
-  PLACED id x y z rank level
-      a tracer that T1TracerPosition created at initialization (HS-22).
+  PLACED id x y z rank level l0 l1 l2 r0 r1 r2
+      a tracer that T1TracerPosition created at initialization (HS-22), with the active edges
+      of the root tile it was put on.
   CHECK cycle time seq lines
       at each dump, as the event log does: the dump's cycle and time, the rank's last call and
       the number of lines since its previous CHECK.
@@ -66,7 +69,7 @@ FIELDS = {
     "GRID": ("seq", "idx", "level", "rank", "parent", "l0", "l1", "l2", "r0", "r1", "r2", "dx"),
     "ROSTER": ("seq", "grid", "id", "flag"),
     "DECIDE": ("seq", "id", "own", "rx", "ry", "rz", "wx", "wy", "wz", "how", "leaf", "query",
-               "gc", "gd", "flag"),
+               "gc", "gd", "gh", "gi", "gj", "gk", "ng", "flag"),
     "ANSWER": ("seq", "id", "leaf", "i", "j", "k", "colour", "density", "value", "pc", "pd"),
     "WAIT": ("seq", "id", "own", "rx", "ry", "rz", "wx", "wy", "wz"),
     "FLAGSET": ("seq", "id", "x", "y", "z", "level", "l0", "l1", "l2", "r0", "r1", "r2", "dx", "i", "j", "k",
@@ -74,11 +77,12 @@ FIELDS = {
     "COVER": ("l0", "l1", "l2", "r0", "r1", "r2"),
     "POSTGRID": ("seq", "idx", "level", "rank", "parent", "l0", "l1", "l2", "r0", "r1", "r2", "dx"),
     "POST": ("seq", "id", "x", "y", "z", "flag", "rank", "grid"),
-    "PLACED": ("id", "x", "y", "z", "rank", "level"),
+    "PLACED": ("id", "x", "y", "z", "rank", "level", "l0", "l1", "l2", "r0", "r1", "r2"),
     "CHECK": ("cycle", "time", "seq", "lines"),
 }
 INTS = {"seq", "level", "cycle", "nranks", "fsize", "tsize", "psize", "idx", "rank", "parent",
-        "grid", "id", "flag", "own", "leaf", "query", "i", "j", "k", "value", "lines", "covers"}
+        "grid", "id", "flag", "own", "leaf", "query", "i", "j", "k", "value", "lines", "covers",
+        "gh", "gi", "gj", "gk", "ng"}
 STRS = {"how", "phase"}
 HOW = ("own", "ancestor", "search")
 PHASES = ("rebuild", "output")
@@ -227,6 +231,17 @@ def cell_index(g, pos):
     n = [int(round((r - l) / g["dx"])) for l, r in zip(g["left"], g["right"])]
     ind = [int(math.floor((x - l) / g["dx"])) for x, l in zip(pos, g["left"])]
     return tuple(ind) if all(0 <= i < m for i, m in zip(ind, n)) else None
+
+
+def ghost_index(g, pos, ng):
+    """The signed index of the cell holding pos from g's first active cell, when that cell is
+    one of g's allocated ghost cells (inside the ng-wide ghost layer, outside the active
+    region); else None."""
+    n = [int(round((r - l) / g["dx"])) for l, r in zip(g["left"], g["right"])]
+    ind = [int(math.floor((x - l) / g["dx"])) for x, l in zip(pos, g["left"])]
+    allocated = all(-ng <= i < m + ng for i, m in zip(ind, n))
+    active = all(0 <= i < m for i, m in zip(ind, n))
+    return tuple(ind) if allocated and not active else None
 
 
 def _dtype(nbytes):
@@ -452,6 +467,16 @@ def decisions(record):
                 p.append(f"call {seq}: tracer {i}: returned {a['value']}, the predicate gives {v}")
                 continue
             ghost = affected(d["gc"], d["gd"], h["threshold"], h["fsize"], h["tsize"])
+            gidx = None
+            if d["gh"] not in (0, 1) or (d["gh"] == 1) != (ghost is not None):
+                p.append(f"call {seq}: tracer {i}: ghost flag {d['gh']} against its recorded pair")
+                continue
+            if d["gh"] == 1:
+                gidx = ghost_index(own, raw, d["ng"])
+                if holds(own, wrapped) or gidx is None or gidx != (d["gi"], d["gj"], d["gk"]):
+                    p.append(f"call {seq}: tracer {i}: ghost cell {(d['gi'], d['gj'], d['gk'])} is not the "
+                             f"allocated ghost cell {gidx} at its raw position")
+                    continue
             parent = affected(a["pc"], a["pd"], h["threshold"], h["fsize"], h["tsize"])
             if roster[i]["flag"] != d["flag"]:
                 p.append(f"call {seq}: tracer {i}: DECIDE flag {d['flag']}, roster flag {roster[i]['flag']}")
@@ -459,7 +484,11 @@ def decisions(record):
                          "own_level": own["level"], "own_rank": own["rank"], "leaf": want,
                          "leaf_level": leaf["level"], "leaf_rank": leaf["rank"], "how": how,
                          "query": bool(d["query"]), "raw": raw, "wrapped": wrapped, "verdict": v,
-                         "ghost": ghost, "parent": parent, "own_holds": holds(own, wrapped),
+                         "ghost": ghost, "ghost_index": gidx, "parent": parent,
+                         "own_holds": holds(own, wrapped), "own_left": own["left"], "own_right": own["right"],
+                         "leaf_parent": leaf["parent"],
+                         "leaf_parent_level": by[leaf["parent"]]["level"] if leaf["parent"] >= 0 else None,
+                         "leaf_parent_right": by[leaf["parent"]]["right"] if leaf["parent"] >= 0 else None,
                          "before": bool(d["flag"]), "after": bool(d["flag"]) or v})
     return p, rows
 
@@ -639,11 +668,29 @@ def _rec(verdict, why, **kw):
 
 # -- HS-20: the ghost-zone source -------------------------------------------------------------------
 
-def ghost_source(runs, ranks=(2, 8)):
+def staged_crossing(r, seam=0.5, own_level=1, leaf_level=2):
+    """HS-20's staged crossing (source notes §35 item 3): a tracer of the level-1 grid whose
+    active region starts at the seam, at a raw position (inside the domain, so raw and wrapped
+    agree) just left of it, in that grid's first ghost cell to the left (signed x index -1,
+    the other two inside its active range), decided on a level-2 leaf whose parent is a level-1
+    grid ending at the seam."""
+    if not (r["own_level"] == own_level and r["own_left"][0] == seam and r["raw"] == r["wrapped"]
+            and r["raw"][0] < seam and r["leaf_level"] == leaf_level and r["leaf_parent_level"] == own_level
+            and r["leaf_parent_right"] is not None and r["leaf_parent_right"][0] == seam):
+        return False
+    g = r["ghost_index"]
+    if g is None or g[0] != -1:
+        return False
+    return all(r["own_left"][d] <= r["raw"][d] < r["own_right"][d] for d in (1, 2))
+
+
+def ghost_source(runs, ranks=(2, 8), seam=0.5):
     """`runs` maps a rank count to (by_rank records, dumps). Per rank count: every common check,
-    and at least one witnessed discordance (own grid not holding the wrapped position, its ghost
-    cell affected by the recomputed predicate, the leaf cell clean, clear before and after) and
-    at least one answered by another rank. A rank count with none is not tested and fails."""
+    and at least one witnessed discordance at the staged crossing (`staged_crossing`: own grid
+    not holding the wrapped position, its recorded ghost cell the first one left of the seam,
+    affected by the recomputed predicate, the level-2 leaf of the other level-1 grid clean,
+    clear before and after), and at least one of those answered by another rank. A rank count
+    with none is not tested and fails; a discordance anywhere else does not count."""
     out, problems = {}, []
     for n in ranks:
         if n not in runs:
@@ -651,7 +698,7 @@ def ghost_source(runs, ranks=(2, 8)):
             continue
         _, rows, p = common(*runs[n])
         w = [r for r in rows if not r["own_holds"] and r["ghost"] is True and r["verdict"] is False
-             and not r["before"] and not r["after"]]
+             and not r["before"] and not r["after"] and staged_crossing(r, seam)]
         out[n] = {"witnesses": len(w), "remote": sum(r["query"] for r in w),
                   "reverse": sum(1 for r in rows if not r["own_holds"] and r["ghost"] is False and r["verdict"])}
         problems += [f"{n} ranks: {x}" for x in p[:20]]
@@ -746,6 +793,53 @@ def removed_child_seam(runs, child, ranks=(1, 8)):
 
 # -- HS-22: the right face --------------------------------------------------------------------------
 
+def transfer_tile(roots, pos, domain):
+    """The root tiles that Enzo's particle transfer gives pos (half-open, a coordinate equal to
+    the domain's right edge going to the tile that ends there, as the transfer's index clamp
+    does at the pinned commit)."""
+    def fits(l, x, r, dr):
+        return l <= x < r or (x == dr and r == dr)
+    return [g for g in roots if all(fits(l, x, r, dr) for l, x, r, dr in zip(g["left"], pos, g["right"], domain[1]))]
+
+
+def placement_problems(record, placed, dumps):
+    """One PLACED line's custody: it claims level 0; its tile is a root tile of the first call's
+    table with the same edges, on the rank that wrote it, and the only tile the transfer gives
+    its position; in the cycle-0 dump the tracer is stored on a level-0 grid with those edges,
+    written by that rank."""
+    p = []
+    tag = f"placed tracer {placed['id']}"
+    if placed["level"] != 0:
+        return [f"{tag}: placed at level {placed['level']}"]
+    first = record["calls"].get(min(record["calls"])) if record["calls"] else None
+    if not first or not first.get("grid") or not first.get("head"):
+        return [f"{tag}: no call records the initial hierarchy"]
+    h = first["head"]
+    domain = ((h["dl0"], h["dl1"], h["dl2"]), (h["dr0"], h["dr1"], h["dr2"]))
+    roots = [g for g in first["grid"] if g["level"] == 0]
+    tile = ((placed["l0"], placed["l1"], placed["l2"]), (placed["r0"], placed["r1"], placed["r2"]))
+    pos = (placed["x"], placed["y"], placed["z"])
+    want = transfer_tile(roots, pos, domain)
+    if len(want) != 1:
+        return [f"{tag}: the transfer gives {len(want)} root tiles, not one"]
+    w = want[0]
+    if (w["left"], w["right"]) != tile or w["rank"] != placed["rank"] or placed["rank"] != placed["file_rank"]:
+        p.append(f"{tag}: put on tile {tile} by rank {placed['rank']}, the transfer gives {(w['left'], w['right'])} "
+                 f"on rank {w['rank']}")
+    d0 = dumps.get(0)
+    if d0 is None or "stored_grid" not in d0 or "grids" not in d0:
+        return p + [f"{tag}: the cycle-0 dump has no stored owners"]
+    k = [j for j, x in enumerate(d0["id"]) if int(x) == placed["id"]]
+    if len(k) != 1:
+        return p + [f"{tag}: held {len(k)} times in the cycle-0 dump"]
+    gid, task = int(d0["stored_grid"][k[0]]), int(d0["stored_task"][k[0]])
+    g = next((x for x in d0["grids"] if int(x["id"]) == gid), None)
+    if g is None or int(g["level"]) != 0 or (tuple(float(v) for v in g["left"]), tuple(float(v) for v in g["right"])) != tile \
+            or task != placed["rank"]:
+        p.append(f"{tag}: stored in the cycle-0 dump on grid {gid} by rank {task}, not on its tile")
+    return p
+
+
 def right_face(runs, positions, expect, ranks=(1, 2, 8)):
     """`positions` are the configured T1TracerPosition triples and `expect` their leaf verdicts
     (True: affected). Per rank count: every common check; exactly one PLACED line per position
@@ -776,6 +870,9 @@ def right_face(runs, positions, expect, ranks=(1, 2, 8)):
             problems.append(f"{n} ranks: placed tracer IDs are not distinct, or extra tracers were placed")
         if any(x["rank"] != x["file_rank"] for x in record["placed"]):
             problems.append(f"{n} ranks: a PLACED line names another rank than the one that wrote it")
+        dmap = dumps_by_cycle(dumps)[0]
+        for x in record["placed"]:
+            problems += [f"{n} ranks: {q}" for q in placement_problems(record, x, dmap)]
         heads = [c["head"] for c in record["calls"].values() if c.get("head")]
         if not heads:
             problems.append(f"{n} ranks: no call recorded")
