@@ -194,7 +194,8 @@ class Main(unittest.TestCase):
                         mock.patch.object(stages, "binding", lambda: {"b": 1}),
                         mock.patch.object(runmod, "preflight_check",
                                           lambda step, a: {"ok": True, "problems": []}),
-                        mock.patch.object(runmod, "camb_record_check", lambda path, commit: [])]
+                        mock.patch.object(runmod, "camb_record_check", lambda path, commit: []),
+                        mock.patch.object(runmod, "mpi_witness", lambda step, record: None)]
         for p in self.patches:
             m = p.start()
             if p.attribute == "cap":

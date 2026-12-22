@@ -99,25 +99,10 @@ def h5_roundtrip(h5py, directory):
         os.remove(p)                    # only the file this probe made
 
 
-def mpi_launch(ranks=2, timeout_s=120):
-    """A two-rank launch of /bin/true with mpirun (T1 attempt 1 saw `mpirun --version` print a
-    missing help-file error in place of its version): exit 0 in time, or the problem."""
-    import subprocess
-    try:
-        r = subprocess.run(["mpirun", "-np", str(ranks), "true"], capture_output=True, text=True,
-                           timeout=timeout_s)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return {"returncode": None, "error": f"{type(e).__name__}: {e}"}
-    return {"returncode": r.returncode, "stdout": r.stdout[-4000:], "stderr": r.stderr[-4000:]}
-
-
-MPI_STEPS = ("build", "stageA", "stageB")
-
-
 def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
           version=importlib.metadata.version, importer=importlib.import_module,
           free=lambda p: shutil.disk_usage(p).free, device=lambda p: os.stat(p).st_dev,
-          roundtrip=h5_roundtrip, lock=LOCK, mpi=None):
+          roundtrip=h5_roundtrip, lock=LOCK):
     """The preflight record for `step`: {"ok", "problems", "filesystems", "needed_bytes"}."""
     problems = []
     rec = {"step": step, "tools": {}, "packages": {}}
@@ -171,10 +156,6 @@ def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
             problems.append("the HDF5 file read back differs from what was written")
     elif short:
         rec["h5_roundtrip"] = None
-    if step in MPI_STEPS and rec["tools"].get("mpirun", which("mpirun")):
-        rec["mpi_launch"] = (mpi or mpi_launch)()
-        if rec["mpi_launch"].get("returncode") != 0:
-            problems.append("mpirun could not launch two ranks of /bin/true")
     rec["problems"] = problems
     rec["ok"] = not problems
     return rec

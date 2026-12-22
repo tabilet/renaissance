@@ -2264,3 +2264,37 @@ attempt-1/` inside that directory, one rename each on the same filesystem. It ke
 uses no new space (about 0.2 GB was written: 38,483,693,568 bytes free before, 38,287,400,960
 after), and leaves the paths clean for a run from scratch. Deleting instead would free that
 0.2 GB, which the run does not need.
+
+### Revised for Dots' 23:03 UTC review of aebebb2
+
+1. *The MPI witness through the guarded path.* The two-rank launch is no longer part of
+   `preflight.check`. It runs in `run.mpi_witness`, only after the rest of the preflight has
+   passed, for `build`, `stageA` and `stageB`, as `mpirun -np 2 /bin/true` through `run.execute`
+   with a 120 s limit and its log `t1/mpi-witness-<step>.log`. So it is held to the cap and the
+   space floor, its process group and descendants are tracked, and its shutdown is the bounded
+   SIGTERM–SIGKILL path, with no enclosing alarm. Any nonzero result, a timeout (which never
+   passes) or an unconfirmed stop ends the step (`preflight_failed`, or the cap, space or
+   shutdown outcome) before anything else in it. An exit 0 shows only that `mpirun` launches,
+   not the production rank layout; repairing MPI is not part of this request. Tests: the
+   witness's command and limit, a failed witness stopping the step with its record, no witness
+   after a failed preflight or for `camb`, and a space stop in the witness recorded.
+2. *The archive step.* The first attempt's directories are moved by `t1.run archive
+   --archive-name attempt-1 --commit <C> --execute` (`run.archive_attempt`), not a shell `mv`.
+   Before any rename it checks the reviewed commit and a clean tree, that no other T1 runner
+   process is running (from `/proc`; an unreadable table stops it) and the attempt lock is free,
+   that `t1`, `opt`, `src` and `t1-launch` are each present, a real directory, no symlink and no
+   mount point, on the device of `/srv/kinet-data/renaissance/stg04-3d`, and that `attempt-1` is
+   absent. It then makes `attempt-1` (checked on the same device) and renames each directory
+   into it with `os.rename`, which on one filesystem is a rename and never a copy (across devices
+   it fails), into a path checked absent just before. Each completed rename is recorded at once
+   in `archive-attempt-1.json` beside them, outside the moved directories, with the time. Any
+   unexpected state or failed rename stops it with the record as it stands; nothing is retried
+   or undone, and a second try under the same name is refused. Free space on the root is
+   recorded after, and the next steps' preflights measure it again on the actual paths. Tests:
+   a full archive, each refusal before any change (another runner, an unreadable process table,
+   a held lock, an existing destination, a symlinked directory), a rename failing part-way with
+   the completed ones recorded and the rest left in place, and a second try refused.
+3. *What comes back.* Request 6 now names every file that may return, including the limited
+   launch records the first attempt also returned: the `df -B1` readings before and after, the
+   process-table check, each step's output transcript and exit status, the MPI witness logs and
+   the archive record.

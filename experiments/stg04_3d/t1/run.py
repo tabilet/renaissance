@@ -678,7 +678,8 @@ EXIT_CODES = {"camb_built": 0, "built": 0, "stage_b": 0, "patch_accepted": 0, "f
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="t1.run")
-    ap.add_argument("step", choices=("plan", "camb", "build", "stageA", "stageB"))
+    ap.add_argument("step", choices=("plan", "archive", "camb", "build", "stageA", "stageB"))
+    ap.add_argument("--archive-name", help="archive: the new directory under ROOT, e.g. attempt-1")
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--commit", help="the reviewed commit: the code must equal it and the tree be clean")
     ap.add_argument("--phi-c", type=float)
@@ -698,6 +699,8 @@ def main(argv=None):
         return 0
     if not a.execute:
         sys.exit("refusing to act without --execute")
+    if a.step == "archive":
+        return archive_attempt(a.archive_name, a.commit)
     os.makedirs(OUT, exist_ok=True)
     import fcntl
     lock = open(f"{OUT}/attempt.lock", "w")                 # one T1 step at a time
@@ -709,6 +712,122 @@ def main(argv=None):
         return _main_locked(a)
     finally:
         lock.close()
+
+
+ARCHIVED = ("t1", "opt", "src", "t1-launch")
+
+
+def _other_t1_processes():
+    """Other processes running the T1 runner, from /proc command lines; None if unreadable."""
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return None
+    me, out = os.getpid(), []
+    for n in names:
+        if not n.isdigit() or int(n) == me:
+            continue
+        try:
+            with open(f"/proc/{n}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            continue
+        if "experiments.stg04_3d.t1.run" in cmd:
+            out.append(int(n))
+    return out
+
+
+def archive_attempt(name, commit, root=None, others=None, lock_free=None):
+    """Moves a stopped attempt's directories (ARCHIVED) into root/<name>, one rename each on the
+    same filesystem, deleting nothing (source notes §39, Dots' 23:03 UTC review item 2). Before
+    any change: the reviewed commit and a clean tree; no other T1 runner process and the attempt
+    lock free; every directory present, a real directory (no symlink) and no mount point, on
+    root's own device; the destination absent. Each rename is os.rename, which on one filesystem
+    is a rename and never a copy (across devices it fails), into a path checked absent just
+    before; each completed rename is recorded at once in root/archive-<name>.json, outside the
+    moved directories. Any unexpected state stops with the record as it stands; nothing is
+    retried or undone. Free space on root is recorded after."""
+    import fcntl
+    import shutil
+    root = root or ROOT
+    rec_path = os.path.join(root, f"archive-{name}.json")
+    rec = {"step": "archive", "name": name, "commit": commit, "moved": [], "completed": False,
+           "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+    def save():
+        tmp = rec_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(rec, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, rec_path)
+
+    def stop(why):
+        rec["stopped_because"] = why
+        save()
+        sys.exit(f"the archive step stopped: {why}; nothing more was moved")
+    if not name or not re.fullmatch(r"attempt-[0-9]+", name):
+        sys.exit("--archive-name must be attempt-<n>")
+    if os.path.exists(rec_path):
+        sys.exit(f"{rec_path} exists: an archive under that name was already tried")
+    save()
+    repo = repo_check(commit)
+    rec["repo"] = repo
+    if repo["problems"]:
+        stop("; ".join(repo["problems"]))
+    procs = (others or _other_t1_processes)()
+    rec["other_t1_processes"] = procs
+    if procs is None:
+        stop("the process table cannot be read")
+    if procs:
+        stop(f"another T1 runner is running: {procs}")
+    lockp = os.path.join(root, "t1", "attempt.lock")
+    if lock_free is None:
+        def lock_free(p):
+            if not os.path.exists(p):
+                return True
+            with open(p, "a") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                    return True
+                except OSError:
+                    return False
+    if not lock_free(lockp):
+        stop("the attempt lock is held")
+    root_dev = os.stat(root).st_dev
+    dest = os.path.join(root, name)
+    if os.path.lexists(dest):
+        stop(f"{dest} exists")
+    for d in ARCHIVED:
+        p = os.path.join(root, d)
+        if not os.path.lexists(p):
+            stop(f"{p} is missing")
+        if os.path.islink(p) or not os.path.isdir(p):
+            stop(f"{p} is not a real directory")
+        if os.path.ismount(p) or os.lstat(p).st_dev != root_dev:
+            stop(f"{p} is on another filesystem")
+    os.mkdir(dest)
+    if os.stat(dest).st_dev != root_dev:
+        stop(f"{dest} is on another filesystem")
+    rec["destination"] = dest
+    save()
+    for d in ARCHIVED:
+        src, to = os.path.join(root, d), os.path.join(dest, d)
+        if os.path.lexists(to):
+            stop(f"{to} exists")
+        try:
+            os.rename(src, to)
+        except OSError as e:
+            stop(f"renaming {src}: {type(e).__name__}: {e}")
+        rec["moved"].append({"from": src, "to": to,
+                             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        save()
+    rec["free_bytes_after"] = shutil.disk_usage(root).free
+    rec["completed"] = True
+    save()
+    print(rec_path)
+    return 0
 
 
 def repo_check(commit, repo=REPO_ROOT, run=subprocess.run):
@@ -811,6 +930,24 @@ def _freeze(text):
     return out
 
 
+# The MPI launch witness (source notes §39): after the rest of the preflight has passed, before
+# build and each stage, two ranks of /bin/true through the same guarded path as every command
+# (the cap, the space floor, group and descendant tracking, bounded shutdown). An exit 0 shows
+# only that mpirun launches; it says nothing of the production rank layout.
+MPI_STEPS = ("build", "stageA", "stageB")
+MPI_WITNESS_S = 120.0
+
+
+def mpi_witness(step, record):
+    r = execute(["mpirun", "-np", "2", "/bin/true"], OUT, f"{OUT}/mpi-witness-{step}.log",
+                MPI_WITNESS_S)
+    record["mpi_witness"] = r
+    persist(record)
+    if r["returncode"] != 0:
+        record["outcome"] = "preflight_failed"
+        sys.exit("mpirun could not launch two ranks of /bin/true; nothing in this step starts")
+
+
 def _cap_info():
     c = cap()
     return {"started": c.started, "deadline": c.deadline_s(), "cap_s": c.cap_s}
@@ -839,6 +976,8 @@ def _main_locked(a):
             sys.exit("the preflight failed; nothing in this step starts: "
                      + "; ".join(record["preflight"]["problems"]))
         persist(record)
+        if a.step in MPI_STEPS:
+            mpi_witness(a.step, record)
         if a.step == "camb":
             _camb_step(a, record)
         elif a.step == "build":

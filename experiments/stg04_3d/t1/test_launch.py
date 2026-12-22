@@ -25,7 +25,8 @@ class Base(unittest.TestCase):
                         mock.patch.object(stages, "binding", lambda: {"b": 1}),
                         mock.patch.object(runmod, "preflight_check",
                                           lambda step, a: {"ok": True, "problems": []}),
-                        mock.patch.object(runmod, "camb_record_check", lambda p, c: [])]
+                        mock.patch.object(runmod, "camb_record_check", lambda p, c: []),
+                        mock.patch.object(runmod, "mpi_witness", lambda step, record: None)]
         for p in self.patches:
             m = p.start()
             if p.attribute == "cap":
@@ -797,3 +798,121 @@ class GrackleFound(unittest.TestCase):
         self.assertIn("enzo patched configure", str(cm.exception))
         self.assertEqual(len(record["commands"]), 1)
         self.assertTrue(record["commands"][0]["grackle_found"])
+
+
+class MpiWitness(Base):
+    def test_runs_after_the_preflight_through_execute_and_stops_on_failure(self):
+        self.patches[-1].stop()                      # the real witness
+        self.patches.pop()
+        calls = []
+
+        def ex(cmd, cwd, log, t, *a, **k):
+            calls.append((cmd, t))
+            return {"returncode": 124, "timed_out": True}
+        with mock.patch.object(runmod, "execute", ex):
+            with self.assertRaises(SystemExit) as cm:
+                runmod.main(self.stage_args())
+        self.assertIn("mpirun could not launch", str(cm.exception))
+        self.assertEqual(calls, [(["mpirun", "-np", "2", "/bin/true"], runmod.MPI_WITNESS_S)])
+        r = self.record("stageA")
+        self.assertEqual((r["outcome"], r["completed"]), ("preflight_failed", False))
+        self.assertEqual(r["mpi_witness"]["returncode"], 124)
+
+    def test_not_after_a_failed_preflight_and_not_for_camb(self):
+        self.patches[-1].stop()
+        self.patches.pop()
+        calls = []
+        with mock.patch.object(runmod, "preflight_check", lambda s, a: {"ok": False, "problems": ["x"]}), \
+                mock.patch.object(runmod, "execute", lambda *a, **k: calls.append(a)):
+            with self.assertRaises(SystemExit):
+                runmod.main(self.stage_args())
+        self.assertEqual(calls, [])
+        self.assertNotIn("camb", runmod.MPI_STEPS)
+
+    def test_a_cap_or_space_stop_in_the_witness_is_recorded(self):
+        self.patches[-1].stop()
+        self.patches.pop()
+        with mock.patch.object(runmod, "execute", side_effect=runmod.SpaceStop('{"space_stop": 1}')):
+            with self.assertRaises(runmod.SpaceStop):
+                runmod.main(self.stage_args())
+        self.assertEqual(self.record("stageA")["outcome"], "space_stop")
+
+
+class Archive(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        for d in runmod.ARCHIVED:
+            os.makedirs(os.path.join(self.root, d))
+            with open(os.path.join(self.root, d, "f"), "w") as f:
+                f.write(d)
+        self.ok = mock.patch.object(runmod, "repo_check", lambda c: {"problems": []})
+        self.ok.start()
+
+    def tearDown(self):
+        self.ok.stop()
+
+    def run_(self, **kw):
+        args = dict(root=self.root, others=lambda: [], lock_free=lambda p: True)
+        args.update(kw)
+        return runmod.archive_attempt("attempt-1", COMMIT, **args)
+
+    def rec(self):
+        with open(os.path.join(self.root, "archive-attempt-1.json")) as f:
+            return json.load(f)
+
+    def test_moves_each_directory_by_rename_and_records_it(self):
+        self.assertEqual(self.run_(), 0)
+        for d in runmod.ARCHIVED:
+            self.assertFalse(os.path.exists(os.path.join(self.root, d)))
+            with open(os.path.join(self.root, "attempt-1", d, "f")) as f:
+                self.assertEqual(f.read(), d)
+        r = self.rec()
+        self.assertTrue(r["completed"])
+        self.assertEqual([m["from"] for m in r["moved"]],
+                         [os.path.join(self.root, d) for d in runmod.ARCHIVED])
+
+    def test_refusals_before_any_change(self):
+        cases = [dict(others=lambda: [123]), dict(others=lambda: None),
+                 dict(lock_free=lambda p: False)]
+        for kw in cases:
+            with self.assertRaises(SystemExit):
+                self.run_(**kw)
+            self.assertFalse(os.path.exists(os.path.join(self.root, "attempt-1")), kw)
+            self.assertEqual(self.rec()["moved"], [])
+            os.remove(os.path.join(self.root, "archive-attempt-1.json"))
+        os.makedirs(os.path.join(self.root, "attempt-1"))
+        with self.assertRaises(SystemExit):
+            self.run_()
+        os.rmdir(os.path.join(self.root, "attempt-1"))
+        os.remove(os.path.join(self.root, "archive-attempt-1.json"))
+        os.rename(os.path.join(self.root, "src"), os.path.join(self.root, "src-real"))
+        os.symlink(os.path.join(self.root, "src-real"), os.path.join(self.root, "src"))
+        with self.assertRaises(SystemExit) as cm:
+            self.run_()
+        self.assertIn("not a real directory", str(cm.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "attempt-1")))
+
+    def test_a_partial_move_is_kept_and_recorded(self):
+        real = os.rename
+        def flaky(a, b):
+            if a.endswith("/src"):
+                raise OSError(18, "Invalid cross-device link")
+            return real(a, b)
+        with mock.patch.object(runmod.os, "rename", flaky):
+            with self.assertRaises(SystemExit) as cm:
+                self.run_()
+        self.assertIn("cross-device", str(cm.exception))
+        r = self.rec()
+        self.assertFalse(r["completed"])
+        self.assertEqual([os.path.basename(m["from"]) for m in r["moved"]], ["t1", "opt"])
+        self.assertTrue(os.path.isdir(os.path.join(self.root, "src")))     # left in place
+
+    def test_a_second_try_under_the_same_name_is_refused(self):
+        self.run_()
+        with self.assertRaises(SystemExit):
+            self.run_()
+
+    def test_the_name_is_checked(self):
+        with self.assertRaises(SystemExit):
+            runmod.archive_attempt("../x", COMMIT, root=self.root, others=lambda: [],
+                                   lock_free=lambda p: True)

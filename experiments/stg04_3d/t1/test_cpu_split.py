@@ -356,7 +356,8 @@ class Wired(unittest.TestCase):
                 mock.patch.object(runmod, "cap") as cap, \
                 mock.patch.object(stages, "run_stage", lambda *a: {"stage": "A"}), \
                 mock.patch.object(runmod, "preflight_check", lambda s, c: {"ok": True, "problems": []}), \
-                mock.patch.object(runmod, "camb_record_check", lambda p, c: []):
+                mock.patch.object(runmod, "camb_record_check", lambda p, c: []), \
+                mock.patch.object(runmod, "mpi_witness", lambda s, r: None):
             cap.return_value.remaining_s.return_value = 100
             cap.return_value.bounded.side_effect = lambda what, fn, *a, **k: fn(*a, **k)
             with mock.patch.object(stages, "binding", lambda: {"b": 1}):

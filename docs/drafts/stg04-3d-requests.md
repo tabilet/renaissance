@@ -465,16 +465,29 @@ note; every step checks it (`--commit aebebb2a73cf267abf6b96d166e2700935a4c73b`)
   to the three Enzo configures; `Grackle_DIR` stays for the one-zone driver);
 - after each Enzo configure, the build stops unless the cache names T1's own Grackle library and
   headers under `opt/grackle`;
-- the preflight of `build`, `stageA` and `stageB` launches two MPI ranks of `/bin/true` and stops
-  unless that succeeds within 120 s (`mpirun --version` printed a missing help-file error in the
-  first attempt);
-- before `plan`, the first attempt's directories are moved aside, deleting nothing:
+- after the rest of the preflight passes, `build`, `stageA` and `stageB` launch two MPI ranks of
+  `/bin/true` through the same guarded command path (cap, space floor, process tracking, bounded
+  shutdown), with a 120 s limit and the log `t1/mpi-witness-<step>.log`, and stop unless that
+  exits 0 (`mpirun --version` printed a missing help-file error in the first attempt). It shows
+  only that `mpirun` launches; repairing MPI is not part of this request;
+- first, the first attempt's directories are moved aside, deleting nothing, by the runner's own
+  checked step (no other T1 process, the lock free, real directories on one filesystem, the
+  destination absent; one rename each, each recorded in `archive-attempt-1.json`; any surprise
+  stops it with nothing retried or undone):
   ```
-  cd /srv/kinet-data/renaissance/stg04-3d && mkdir attempt-1 && mv t1 opt src t1-launch attempt-1/
+  $PY -m experiments.stg04_3d.t1.run archive --archive-name attempt-1 --commit $C --execute
   ```
-  The venv stays as it is (it holds setuptools 84.2.1 already, which the `camb` step accepts);
+  It moves `t1`, `opt`, `src` and `t1-launch` into `attempt-1/`. The venv stays as it is (it holds
+  setuptools 84.2.1 already, which the `camb` step accepts). Then `plan`, `camb`, `build`, `stageA`
+  and `stageB` follow as in Request 5;
 - the records come back in `experiments/stg04_3d/t1/record-yixin-attempt2/` on a new branch
-  `local/stg04-3d-t1-attempt2`.
+  `local/stg04-3d-t1-attempt2`. Exactly these may return: `archive-attempt-1.json`; the step
+  records `record-camb.json`, `record-build.json`, `record-stageA.json`, `record-stageB.json`
+  (those that exist), any `record-*-preflight.json` and `record-*.prior-*.json`; the logs
+  `camb-*.log`, `fetch-*.log`, `build-*.log` and `mpi-witness-*.log`; each Grackle, Enzo and MUSIC
+  build's `CMakeCache.txt`; the `df -B1` readings of `/srv/kinet-data`, `/` and `/tmp` before and
+  after; the process-table check; each step's output transcript and exit status; and a
+  `SHA256SUMS` over them. No dump, run directory, Enzo run log, IC file or other file.
 Everything else is Request 5 as Dots accepted it at 21:21 UTC: the commands in order with the new
 commit, a fresh six-hour launch cutoff from the new `camb` step (estimate 3.1 to 7.4 hours, so it
 may stop before stage B), the CAMB rebuild and setuptools wheel, step 0, stage B only after stage
