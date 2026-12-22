@@ -106,10 +106,13 @@ SCHEMA = {
     "unit": {"unit": "P1"},
     "p2": {"inputs": "P2"},
     "inventory": {f: "P1" for f in INVENTORY},
+    # whether the dump carried chemistry (the masks rest on it); a production dump must
+    "chemistry": {"available": "P1"},
 }
 # a key present on one side only, or missing, is charged to its kind's claim
 KIND_CLAIM = {"host": "P1", "core": "P1", "labelled": "P1", "tracer": "P1", "unit": "P1", "p2": "P2",
-              "inventory": "P1", "floor": "P1", "run": "P1", "weight": "P1", "region": "paper2"}
+              "inventory": "P1", "floor": "P1", "run": "P1", "weight": "P1", "region": "paper2",
+              "chemistry": "P1"}
 # paper2: an additional Paper II diagnostic (Paper II collection specification, "If a check
 # fails"): its gap limits that measurement only and never fails P1, P1b, replay or P2
 CLAIMS = ("P1", "P1b", "replay", "P2", "paper2")
@@ -496,6 +499,9 @@ def validate(run, expected, gate, side):
                     gate.fail("P1", f"{side} dump {i}: unit records do not cover every expected tracer")
         if ("p2", 0) not in rec:
             gate.fail("P2", f"{side} dump {i}: no P2 row")
+        if rec.get(("chemistry", 0), {}).get("available") is not True:
+            # a production dump carries chemistry; without it no mask, core or label can stand
+            gate.fail("P1", f"{side} dump {i}: no chemistry")
         geo = e.get("geometry") or {}
         if geo.get("status") != "checked":
             # refused, absent or unknown: no geometry evidence (Dots' review of 86a381b)

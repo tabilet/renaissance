@@ -103,5 +103,5 @@ It changes no field, flag or particle. Applies after the floor patch on a clean 
 the changed files pass a syntax-only compile against the system HDF5 1.10 and Open MPI headers,
 with and without USE_MPI, with no error and no warning on the changed lines. Not built.
 SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
-a2aed94eb0fd980c42a48bb223a3e3aed5b5a0a1f5e99e01d377f03254d2ec96.
+ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38.
 

@@ -726,8 +726,8 @@ class StrictDumpRoute(unittest.TestCase):
 
 
 class IDBounds(unittest.TestCase):
-    """The diagnostic diff's ID checks, extracted from the diff, compiled and run on their
-    boundaries (skipped where no C++ compiler is installed)."""
+    """The diagnostic diff's ID and particle-count checks, extracted from the diff, compiled and
+    run on their boundaries (skipped where no C++ compiler is installed)."""
 
     def test_boundaries(self):
         import re
@@ -744,17 +744,24 @@ class IDBounds(unittest.TestCase):
 #include <stdio.h>
 #include <limits.h>
 int main() {
-  long long two53 = 9007199254740992LL, next = -7;
+  long long two53 = 9007199254740992LL, i32 = 2147483647LL, next = -7;
   printf("%d %d %d %d %d\n", T1LeafIDFits(two53), T1LeafIDFits(two53 + 1), T1LeafIDFits(-two53),
          T1LeafIDFits(LLONG_MAX), T1LeafIDFits(LLONG_MIN));
-  int a = T1LeafNextIDs(two53 - 3, 0, 2, two53, &next); printf("%d %lld\n", a, next);
-  int b = T1LeafNextIDs(two53 - 2, 0, 2, two53, &next); printf("%d %lld ", b, next);
-  b = T1LeafNextIDs(two53 - 1, 0, 2, two53, &next); printf("%d\n", b);
-  int c = T1LeafNextIDs(LLONG_MAX, 0, 2, two53, &next); printf("%d\n", c);
-  int d = T1LeafNextIDs(2147483645LL, 0, 2, 2147483647LL, &next); printf("%d %lld\n", d, next);
-  int e = T1LeafNextIDs(2147483646LL, 0, 2, 2147483647LL, &next); printf("%d\n", e);
-  int f = T1LeafNextIDs(-1, 5, 2, two53, &next); printf("%d %lld\n", f, next);
-  int g = T1LeafNextIDs(-1, LLONG_MAX, 2, two53, &next); printf("%d\n", g);
+  /* 64-bit PINT: IDs up to 2^53, counter up to LLONG_MAX */
+  int a = T1LeafNextIDs(two53 - 2, 0, 2, two53, LLONG_MAX, &next); printf("%d %lld ", a, next);
+  a = T1LeafNextIDs(two53 - 1, 0, 2, two53, LLONG_MAX, &next); printf("%d\n", a);
+  a = T1LeafNextIDs(LLONG_MAX, 0, 2, two53, LLONG_MAX, &next); printf("%d\n", a);
+  /* 32-bit PINT: the last valid counter, next + count = 2^31 - 1, then one past it */
+  next = -7;
+  a = T1LeafNextIDs(2147483644LL, 0, 2, i32, i32, &next); printf("%d %lld ", a, next);
+  next = -7;
+  a = T1LeafNextIDs(2147483645LL, 0, 2, i32, i32, &next); printf("%d %lld ", a, next);
+  a = T1LeafNextIDs(-1, 2147483645LL, 2, i32, i32, &next); printf("%d %lld ", a, next);
+  next = -7;
+  a = T1LeafNextIDs(-1, 2147483646LL, 2, i32, i32, &next); printf("%d %lld\n", a, next);
+  /* the particle count rules the first ID when it is larger; extremes refused */
+  a = T1LeafNextIDs(-1, 5, 2, two53, LLONG_MAX, &next); printf("%d %lld ", a, next);
+  a = T1LeafNextIDs(-1, LLONG_MAX, 2, two53, LLONG_MAX, &next); printf("%d\n", a);
   return 0;
 }
 """
@@ -764,14 +771,13 @@ int main() {
                 f.write(body + main)
             subprocess.run([cxx, "-O2", "-Wall", "-o", exe, src], check=True, capture_output=True)
             out = subprocess.run([exe], check=True, capture_output=True, text=True).stdout.split("\n")
-        self.assertEqual(out[0], "1 0 1 0 0")                      # 2^53 fits, 2^53 + 1 and the extremes do not
-        self.assertEqual(out[1], f"1 {2**53 - 2}")                  # IDs 2^53 - 2 and 2^53 - 1: allowed
-        self.assertEqual(out[2], f"1 {2**53 - 1} 0")                # the last exactly 2^53: allowed; 2^53 + 1: refused
-        self.assertEqual(out[3], "0")                               # LLONG_MAX as the top: refused, no overflow
-        self.assertEqual(out[4], "1 2147483646")                    # a 32-bit PINT's maximum reached exactly
-        self.assertEqual(out[5], "0")
-        self.assertEqual(out[6], "1 5")                             # after the particle count
-        self.assertEqual(out[7], "0")
+        self.assertEqual(out[0], "1 0 1 0 0")                       # 2^53 fits; 2^53 + 1 and the extremes do not
+        self.assertEqual(out[1], f"1 {2**53 - 1} 0")                 # last ID exactly 2^53 allowed; 2^53 + 1 refused
+        self.assertEqual(out[2], "0")                                # a top of LLONG_MAX refused, no overflow
+        # 32-bit: IDs 2^31 - 3 and 2^31 - 2, count 2^31 - 1 (the last valid counter); one past
+        # it refused with next left unchanged (nothing placed); the same through the particle count
+        self.assertEqual(out[3], f"1 {2**31 - 3} 0 -7 1 {2**31 - 3} 0 -7")
+        self.assertEqual(out[4], "1 5 0")
 
 
 class NativeWriter(unittest.TestCase):

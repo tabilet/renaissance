@@ -336,6 +336,22 @@ def _inventory(snap, out):
     return inv
 
 
+CHEM_FIELDS = ("xH2", "xe", "e1", "label")
+
+
+def chemistry(snap, act):
+    """Whether the dump carries chemistry. A dump without species (a test dump, which the reader
+    allows only outside production) has no E1 or label masks: every quantity resting on them is
+    unavailable, never false. A dump that claims species must hold finite fractions."""
+    reason = (snap.unavailable or {}).get("species")
+    if reason:
+        return {"available": False, "reason": reason, "unavailable": list(CHEM_FIELDS) + ["core", "labelled"]}
+    for k in ("xH2", "xe"):
+        if not np.isfinite(np.asarray(snap.gas[k], float)[act]).all():
+            raise ValueError(f"the dump claims chemistry but {k} is not finite on an active leaf")
+    return {"available": True}
+
+
 def _active_gas(g, act):
     """The gas of the active leaves only, species included: covered parents removed."""
     return {k: ({n: np.asarray(a)[act] for n, a in v.items()} if k == "species" else np.asarray(v)[act])
@@ -371,12 +387,19 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
     out[("run", 0)] = {k: snap.run[k] for k in floor_mod.RUN_FIELDS}
     out[("weight", 0)] = cfg.run.weight()
     nH, T, xh2 = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
-    e1 = cores.e1_mask(nH, T, xh2) & act          # plan 5.1's frozen cuts, on active leaves
-    lab = cores.label_mask(nH, T, xh2) & act
-    core_lab, n_core = lv.components(e1)
-    lab_lab, n_lab = lv.components(lab)
+    chem = chemistry(snap, act)
+    out[("chemistry", 0)] = chem
+    if chem["available"]:
+        e1 = cores.e1_mask(nH, T, xh2) & act          # plan 5.1's frozen cuts, on active leaves
+        lab = cores.label_mask(nH, T, xh2) & act
+        core_lab, n_core = lv.components(e1)
+        lab_lab, n_lab = lv.components(lab)
+        masks = (("core", core_lab, n_core), ("labelled", lab_lab, n_lab))
+    else:
+        e1 = lab = None                               # unknown, never false: no cores, no labels
+        masks = ()
     act_idx = np.flatnonzero(act)
-    for kind, lb, n in (("core", core_lab, n_core), ("labelled", lab_lab, n_lab)):
+    for kind, lb, n in masks:
         mem = cores.members(lb, tr.get("cell", []), tr.get("id", []))
         for k in range(1, n + 1):
             region = lb == k
@@ -416,9 +439,16 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
     for i, tid in enumerate(tr.get("id", [])):
         # the adapter's leaf index for this tracer; the reference finds its own from position
         cell = int(tr["cell"][i])
-        rec = {"cell": cell, "leaf": list(lv.locator(cell)), "e1": bool(e1[cell]), "label": bool(lab[cell]),
+        rec = {"cell": cell, "leaf": list(lv.locator(cell)),
                "flag": int(tr["flag"][i]), "pos": np.mod(np.asarray(tr["pos"][i], float), snap.box).tolist()}
+        miss = {}
+        if chem["available"]:
+            rec["e1"], rec["label"] = bool(e1[cell]), bool(lab[cell])
+        else:
+            miss.update({k: chem["reason"] for k in CHEM_FIELDS})
         for f in TRACER_STATE:
+            if f in CHEM_FIELDS and not chem["available"]:
+                continue
             rec[f] = float(np.asarray(g[f])[cell])
         rec["level"] = int(np.asarray(g["level"])[cell])
         rec["affected"] = floor_mod.affected(rec["phi"], rec["flag"], cfg.phi_c)
@@ -426,7 +456,9 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
         if "mass" in tr:
             rec["mass"] = float(tr["mass"][i])
         else:
-            rec["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
+            miss["mass"] = "the snapshot carries no tracer masses"
+        if miss:
+            rec["unavailable"] = miss
         out[("tracer", int(tid))] = rec
     if snap.z in cfg.decision_z and tr:
         hosts = [(k, v) for k, v in out.items() if k[0] == "host" and np.isfinite(v["R200"])]
@@ -442,4 +474,13 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
         for tid, u in zip(tr["id"], units):
             out[("unit", int(tid))] = {"unit": hosts[u][0][1] if u >= 0 else -1}
     out[("p2", 0)] = {"unavailable": {"inputs": P2_REASON}}
+    if not chem["available"]:
+        # every host quantity of H2 or electrons is unknown without chemistry, never NaN
+        import re
+        pat = re.compile(r"(^|_)(xH2|xe)(_|$)")
+        for k, v in out.items():
+            if k[0] == "host":
+                for f in [f for f in v if pat.search(f)]:
+                    v.pop(f)
+                    v.setdefault("unavailable", {})[f] = chem["reason"]
     return out

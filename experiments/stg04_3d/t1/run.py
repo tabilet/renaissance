@@ -32,7 +32,7 @@ UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build 
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
 PATCH_SHA256 = "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f"
-DIAG_SHA256 = "a2aed94eb0fd980c42a48bb223a3e3aed5b5a0a1f5e99e01d377f03254d2ec96"
+DIAG_SHA256 = "ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38"
 JOBS = "8"
 
 ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}

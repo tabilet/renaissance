@@ -200,6 +200,15 @@ class Provenance(unittest.TestCase):
                 self.assertTrue(any("provenance" in p or "run identity" in p for p in g.problems["P1"]),
                                 g.problems["P1"][:3])
 
+    def test_a_production_dump_without_chemistry_fails_p1(self):
+        """Both paths reporting chemistry unavailable alike (a test dump's state) cannot pass a
+        production collection (Dots' review of 4fa1679, item 3)."""
+        def no_chem(run):
+            run[4]["records"][("chemistry", 0)] = {"available": False}
+        g = mutate(no_chem)
+        self.assertFalse(g.passed["P1"])
+        self.assertTrue(any("no chemistry" in p for p in g.problems["P1"]))
+
     def test_omitted_phi_fails_p1_omitted_level_only_paper2(self):
         def no_phi(run):
             for v in tracers_of(run, 4).values():

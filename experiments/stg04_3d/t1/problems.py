@@ -133,7 +133,6 @@ def _pancake(final_z="2"):
             "CosmologyOmegaLambdaNow": "0", "GravitationalConstant": "1", "Gamma": "1.6667",
             "StaticHierarchy": "1", "MaximumRefinementLevel": "0",
             "UseMinimumPressureSupport": "0",
-            "OutputTemperature": "1",        # output only: Enzo's own T for HS-19 (b), source notes §37
             "CosmologyOutputRedshift[0]": "10", "CosmologyOutputRedshift[1]": "5",
             "CosmologyOutputRedshift[2]": "3", **FIRST_AND_LAST,
             "TracerParticleCreationSpacing": "0.03125",

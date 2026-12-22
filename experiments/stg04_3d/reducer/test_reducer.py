@@ -727,3 +727,48 @@ class Independence(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoChemistry(unittest.TestCase):
+    """A test dump without species (the T1 pancake): masks, cores and labels are unknown on both
+    paths, never false, even in a cold dense cell holding tracers (Dots' review of 4fa1679, item 3)."""
+
+    def setUp(self):
+        import dataclasses
+        snap = A.snapshot(19)
+        gas = dict(snap.gas, xH2=np.full(len(snap.gas["mass"]), np.nan), xe=np.full(len(snap.gas["mass"]), np.nan))
+        gas.pop("species", None)
+        self.snap = dataclasses.replace(snap, gas=gas, unavailable={"species": "no chemistry in this test dump"})
+        self.with_chem = snap
+
+    def test_unknown_on_both_paths(self):
+        red = pipeline.reduce(self.snap, pipeline.Config(floor=PROVENANCE, run=RUN))
+        ref = record.build(self.snap, PROVENANCE, RUN)
+        full = pipeline.reduce(self.with_chem, pipeline.Config(floor=PROVENANCE, run=RUN))
+        self.assertTrue(any(k[0] == "core" for k in full))          # the same dump with chemistry has cores
+        for out in (red, ref):
+            self.assertFalse(out[("chemistry", 0)]["available"])
+            self.assertFalse(any(k[0] in ("core", "labelled") for k in out))
+            trs = [v for k, v in out.items() if k[0] == "tracer"]
+            self.assertTrue(trs)
+            for v in trs:
+                for f in ("e1", "label", "xH2", "xe"):
+                    self.assertNotIn(f, v)
+                    self.assertIn(f, v["unavailable"])
+        # a cold dense cell's tracer: E1 there with chemistry, unknown without
+        cold = [k for k, v in full.items() if k[0] == "tracer" and v["e1"]]
+        self.assertTrue(cold)
+        self.assertNotIn("e1", red[cold[0]])
+        for out in (red, ref):
+            for k, v in out.items():
+                if k[0] == "host":
+                    self.assertFalse([f for f in v if "xH2" in f or "_xe_" in f], k)
+        self.assertTrue(compare(red, ref, rtol=1e-6, atol=1e-9, tolerances=TOL).agree)
+
+    def test_claimed_chemistry_must_be_finite(self):
+        import dataclasses
+        bad = dataclasses.replace(self.snap, unavailable={})
+        with self.assertRaises(ValueError):
+            pipeline.reduce(bad, pipeline.Config(floor=PROVENANCE, run=RUN))
+        with self.assertRaises(ValueError):
+            record.build(bad, PROVENANCE, RUN)

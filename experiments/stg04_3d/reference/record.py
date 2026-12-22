@@ -266,6 +266,15 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
     nH, T, xh2, xe = (np.asarray(full[k], float) for k in ("nH", "T", "xH2", "xe"))
     phi = np.asarray(full["phi"], float)
     lev = np.asarray(full["level"])
+    # whether the dump carries chemistry: without species there are no masks (unknown, not false)
+    why = (snap.unavailable or {}).get("species")
+    chem_fields = ["xH2", "xe", "e1", "label"]
+    if why:
+        rec[("chemistry", 0)] = {"available": False, "reason": why, "unavailable": chem_fields + ["core", "labelled"]}
+    else:
+        if not (np.isfinite(xh2[leaf]).all() and np.isfinite(xe[leaf]).all()):
+            raise ValueError("species are claimed but a fraction on an active leaf is not finite")
+        rec[("chemistry", 0)] = {"available": True}
     # plan 5.1, all cuts inclusive: E1 T <= 500 K, label T <= 400 K, on active leaves only
     e1 = (nH >= const.N_MIN) & (T <= const.T_E1) & (xh2 >= const.X_MIN) & leaf
     cooled = (nH >= const.N_MIN) & (T <= const.T_LABEL) & (xh2 >= const.X_MIN) & leaf
@@ -277,7 +286,7 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
     # adapter's cell index)
     tcell = [hier.find(p) for p in np.asarray(tr.get("pos", np.zeros((0, 3))), float)]
     tflag = dict(zip(tid, (int(f) for f in tr.get("flag", []))))
-    for kind, mask in (("core", e1), ("labelled", cooled)):
+    for kind, mask in ((("core", e1), ("labelled", cooled)) if not why else ()):
         lab, n = hier.regions(mask)
         for k in range(1, n + 1):
             sel_full = lab == k
@@ -310,10 +319,14 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
     counts = {"in": 0, "unknown": 0, "outside_partial": 0, "out": 0}
     for i, (t, cidx) in enumerate(zip(tid, tcell)):
         w = float(np.asarray(full["width"], float)[cidx])
-        r = {"cell": int(cidx), "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
+        r = {"cell": int(cidx), "flag": tflag[t],
              "pos": [float(x) for x in np.mod(np.asarray(tr["pos"][i], float), snap.box)],
-             "nH": float(nH[cidx]), "T": float(T[cidx]), "xH2": float(xh2[cidx]), "xe": float(xe[cidx]),
-             "phi": float(phi[cidx]), "level": int(lev[cidx])}
+             "nH": float(nH[cidx]), "T": float(T[cidx]), "phi": float(phi[cidx]), "level": int(lev[cidx])}
+        miss = {}
+        if why:
+            miss.update({k: why for k in chem_fields})
+        else:
+            r.update(e1=bool(e1[cidx]), label=bool(cooled[cidx]), xH2=float(xh2[cidx]), xe=float(xe[cidx]))
         # the leaf's locator: its depth below the root and its index on that depth's lattice
         depth = int(round(np.log2(hier.w0 / w)))
         r["leaf"] = [depth] + [int(round(x / w - 0.5)) for x in np.asarray(full["pos"], float)[cidx]]
@@ -322,9 +335,11 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
         r["region"], r["region_terms"] = coverage(np.asarray(r["pos"], float), rec, snap.box)
         counts[r["region"]] += 1
         if masses is None:
-            r["unavailable"] = {"mass": "the snapshot carries no tracer masses"}
+            miss["mass"] = "the snapshot carries no tracer masses"
         else:
             r["mass"] = float(masses[i])
+        if miss:
+            r["unavailable"] = miss
         rec[("tracer", t)] = r
     rec[("region", 0)] = {"x_r200": COV_X, "r_a": R_A, "core_r": CORE_RA, "unknown_r": COV_UNKNOWN,
                           "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"],
@@ -340,4 +355,12 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
                     best, bx = k[1], x
             rec[("unit", int(t))] = {"unit": best}
     rec[("p2", 0)] = {"unavailable": {"inputs": NO_P2}}
+    if why:
+        # H2 and electron quantities of every host are unknown without chemistry
+        import re as _re
+        for k, v in rec.items():
+            if k[0] == "host":
+                for f in [f for f in v if _re.search(r"(^|_)(xH2|xe)(_|$)", f)]:
+                    v.pop(f)
+                    v.setdefault("unavailable", {})[f] = why
     return rec

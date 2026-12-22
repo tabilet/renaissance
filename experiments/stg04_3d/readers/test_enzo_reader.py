@@ -49,7 +49,8 @@ PARAMS = {"ComovingCoordinates": "1", "CosmologyCurrentRedshift": "3.000000",
           "RightFaceBoundaryCondition": "3 3 3", "Gamma": "1.6667", "Mu": "0.6",
           "HydrogenFractionByMass": "0.755000", "MultiSpecies": "2", "DualEnergyFormalism": "1",
           "InitialTime": "1.25", "InitialCycleNumber": "17", "MetaDataSimulationUUID": UUID,
-          "MetaDataDatasetUUID": "dset-1"}
+          "MetaDataDatasetUUID": "dset-1", "HydroMethod": "0", "EOSType": "0", "FloorHistory": "1"}
+PRODUCTION = E.Mode(2, 1, True)
 
 
 def species(rng, shape, h2=1e-6):
@@ -80,13 +81,21 @@ class Dump:
                                          np.array(hi) - np.array(lo), ghosts=True))
             gid += 1
         self.grids.append(self._grid(gid, 1, np.full(3, 0.25), np.full(3, 0.5), np.full(3, 4), ghosts=False))
+        # dark matter and tracers, each on the finest grid holding it (as Enzo keeps them)
+        plist = [((0.1, 0.2, 0.3), 1, 100, -99999.0), ((0.05, 0.9, 0.5), 3, 7, 1.0),
+                 ((0.8, 0.1, 0.1), 3, 8, -99999.0), ((0.30, 0.40, 0.26), 3, 9, 1.0),
+                 ((0.49, 0.26, 0.45), 1, 101, -99999.0)]
         self.particles = {}
-        # dark matter in tile 1, tracers in tile 1, in tile 2 and in the child grid
-        self.particles[1] = {"pos": np.array([[0.1, 0.2, 0.3], [0.05, 0.9, 0.5]]), "type": [1, 3], "id": [100, 7],
-                             "ct": [-99999.0, 1.0]}
-        self.particles[2] = {"pos": np.array([[0.8, 0.1, 0.1]]), "type": [3], "id": [8], "ct": [-99999.0]}
-        self.particles[gid] = {"pos": np.array([[0.30, 0.40, 0.26], [0.49, 0.26, 0.45]]), "type": [3, 1],
-                               "id": [9, 101], "ct": [1.0, -99999.0]}
+        for pos, typ, pid, ct in plist:
+            p = np.array(pos)
+            g = max((g for g in self.grids if ((p >= g["left"]) & (p < g["right"])).all()), key=lambda g: g["level"])
+            e = self.particles.setdefault(g["id"], {"pos": [], "type": [], "id": [], "ct": []})
+            e["pos"].append(pos)
+            e["type"].append(typ)
+            e["id"].append(pid)
+            e["ct"].append(ct)
+        for e in self.particles.values():
+            e["pos"] = np.array(e["pos"], float)
 
     def _grid(self, gid, level, left, right, dims, ghosts):
         rng = self.rng
@@ -105,7 +114,7 @@ class Dump:
         return {"id": gid, "level": level, "left": left, "right": right, "dims": np.asarray(dims), "ghost": g,
                 "fields": f}
 
-    def write(self, d, drop_group=None, extra_hier=""):
+    def write(self, d, drop_group=None, extra_hier="", extra_group=None, extra_file=False, payload_on=None):
         self.path = os.path.join(d, "DD0001", "data0001")
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         with open(self.path, "w") as f:
@@ -113,6 +122,12 @@ class Dump:
                 f.write(f"{k} = {v}\n")
         files = {os.path.join(os.path.dirname(self.path), "data0001.cpu0000"): {}}
         h5 = files[os.path.join(os.path.dirname(self.path), "data0001.cpu0000")]
+        if extra_group:
+            h5[extra_group] = {}
+        if extra_file:
+            files[os.path.join(os.path.dirname(self.path), "data0001.cpu0007")] = {}
+        for fp in files:
+            open(fp, "w").close()         # the data file on disk; its groups are in the fake
         with open(self.path + ".hierarchy", "w") as f:
             for g in self.grids:
                 p = self.particles.get(g["id"])
@@ -139,6 +154,8 @@ class Dump:
                     grp["particle_index"] = np.asarray(p["id"], np.int64)
                     grp["particle_type"] = np.asarray(p["type"], int)
                     grp["creation_time"] = np.asarray(p["ct"], float)
+                if g["id"] == payload_on and not p:      # a payload under a zero count
+                    grp["particle_index"] = np.array([5], np.int64)
                 h5[f"Grid{g['id']:08d}"] = grp
             f.write(extra_hier)
         return self.path, FakeH5(files)
@@ -151,10 +168,16 @@ class Dump:
         return a.transpose(2, 1, 0)
 
 
-def read(dump, **kw):
+def mode_of(dump):
+    ms = int(dump.params["MultiSpecies"])
+    return E.Mode(ms, int(dump.params["DualEnergyFormalism"]), dump.params.get("FloorHistory") == "1",
+                  production=ms == 2)
+
+
+def read(dump, mode=None, **kw):
     with tempfile.TemporaryDirectory() as d:
         path, h5 = dump.write(d, **kw)
-        return E.read_snapshot(path, h5, IDENT)
+        return E.read_snapshot(path, h5, IDENT, mode or mode_of(dump))
 
 
 class Units(unittest.TestCase):
@@ -210,6 +233,13 @@ class Assembly(unittest.TestCase):
         self.assertAlmostEqual(s.gas["phi"][n], fc[0, 0, 0], places=12)
         self.assertIn("potential", s.unavailable)
         self.assertTrue(np.isnan(s.gas["potential"]).all())
+        # a written potential stays unavailable for physical use, never read as physical
+        d2 = Dump()
+        for g in d2.grids:
+            g["fields"]["Grav_Potential"] = np.ones_like(g["fields"]["Density"])
+        s2 = read(d2)
+        self.assertEqual(s2.unavailable["potential"], E.POTENTIAL_UNCONVERTED)
+        self.assertTrue(np.isnan(s2.gas["potential"]).all())
 
     def test_two_tiles(self):
         self.check(2)
@@ -334,9 +364,12 @@ class Refusals(unittest.TestCase):
         d.grids[-1]["fields"]["Density"] = d.grids[-1]["fields"]["Density"][:3]
         self.refuse(d, "dataset shape")
 
-    def test_fields_differ_between_grids(self):
+    def test_fields_differ_between_grids_or_a_required_field_is_missing(self):
         d = Dump()
         del d.grids[0]["fields"]["Floor_Colour"]
+        self.refuse(d, "lacks")
+        d = Dump()
+        d.grids[1]["fields"]["Temperature"] = np.ones_like(d.grids[1]["fields"]["Density"])
         self.refuse(d, "holds fields")
 
     def test_particles(self):
@@ -363,6 +396,56 @@ class Refusals(unittest.TestCase):
         d = Dump()
         del d.params["HydrogenFractionByMass"]
         self.refuse(d, "HydrogenFractionByMass")
+
+    def test_groups_and_files_reconciled_both_ways(self):
+        self.refuse(Dump(), "does not list", extra_group="Grid00000099")
+        self.refuse(Dump(), "no grid names", extra_file=True)
+
+    def test_a_zero_count_with_particle_data(self):
+        d = Dump(tiles=8)
+        empty = [g["id"] for g in d.grids if g["id"] not in d.particles]
+        self.refuse(d, "says no particles", payload_on=empty[0])
+
+    def test_invalid_values(self):
+        d = Dump()
+        d.grids[0]["fields"]["Density"][4, 4, 4] = np.nan
+        self.refuse(d, "not finite")
+        d = Dump()
+        d.grids[0]["fields"]["Density"][4, 4, 4] = -1.0
+        self.refuse(d, "not positive")
+        d = Dump()
+        d.grids[0]["fields"]["GasEnergy"][4, 4, 4] = 0.0
+        self.refuse(d, "internal energy")
+        d = Dump()
+        d.grids[0]["fields"]["Density"] = d.grids[0]["fields"]["Density"].astype(np.int64)
+        self.refuse(d, "floating-point")
+        d = Dump()
+        first = next(iter(d.particles))
+        d.particles[first]["pos"][0, 0] = np.inf
+        self.refuse(d, "not finite")
+
+    def test_overlapping_children(self):
+        d = Dump()
+        twin = copy.deepcopy(d.grids[-1])
+        twin["id"] = 99
+        twin["left"], twin["right"] = np.full(3, 0.3125), np.full(3, 0.5625)
+        d.grids.append(twin)
+        self.refuse(d, "overlap")
+
+    def test_the_wrong_mode(self):
+        d = Dump()
+        with self.assertRaises(ValueError) as cm:
+            read(d, mode=E.Mode(2, 0, True))
+        self.assertIn("are not the run's", str(cm.exception))
+        d = Dump()
+        d.params["HydroMethod"] = "2"
+        self.refuse(d, "unsupported")
+        with self.assertRaises(ValueError):           # production never without species
+            E.Mode(0, 1, True).check()
+        d = Dump()
+        d.params["MultiSpecies"] = "0"
+        with self.assertRaises(ValueError):
+            read(d, mode=E.Mode(0, 1, True, production=True))
 
     def test_a_grid_listed_twice(self):
         d = Dump()

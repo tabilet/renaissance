@@ -305,6 +305,15 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
             f.write(text)
     rec["run"] = runmod.execute(runmod.run_commands(name, build, ranks), d, f"{d}/enzo.log",
                                 timeout)
+    if name == "pancake":
+        # HS-19's write-time record of the outputs, taken as soon as Enzo exits (source notes §37)
+        try:
+            from experiments.stg04_3d.t1 import reducer_pancake as RP
+            rec["outputs"] = RP.output_record(d, args.attempt, binding()["binaries"]["patched"],
+                                              f"{d}/t1.enzo")
+        except Exception as e:                 # recorded; HS-19 then fails for want of it
+            rec["outputs"] = None
+            rec["outputs_why"] = f"{type(e).__name__}: {e}"
     return rec
 
 
@@ -727,10 +736,12 @@ def round_trips(samples, h5py=None):
     return out
 
 
-def reducer_pancake(leg_ok, args, h5py=None):
+def reducer_pancake(leg_ok, args, runs, h5py=None):
     """HS-19 (t1/reducer_pancake.py, source notes §37): the Enzo snapshot reader, the reducer and
     the reference pass on every dump OutputLog lists for the 8-rank pancake, none merged by
-    cycle, once the leg finished at its intended end with its baseline."""
+    cycle, against the leg's write-time output record, once the leg finished at its intended end
+    with its baseline. The reader runs in the pancake's own configured mode: a test mode without
+    chemistry."""
     if not leg_ok:
         return {"verdict": False, "why": "the pancake leg was not verified"}
     try:
@@ -741,9 +752,13 @@ def reducer_pancake(leg_ok, args, h5py=None):
         d = runmod.run_dir("pancake", "patched", 8, "")
         param = os.path.join(d, "t1.enzo")
         used = E.read_params(param)
+        record = next((r.get("outputs") for r in runs if (r.get("problem"), r.get("build"), r.get("ranks"),
+                                                            r.get("tag")) == ("pancake", "patched", 8, "")), None)
+        cfg = problems.enzo_params("pancake", "patched")
+        mode = E.Mode(int(cfg.get("MultiSpecies", "0")), int(cfg["DualEnergyFormalism"]),
+                      cfg.get("FloorHistory") == "1", production=False)
         return RP.judge(collect.strict_dump_paths(d), h5py, float(used["FloorHistoryThreshold"]),
-                        args.attempt, param, problems.PANCAKE_Z_COLLAPSE,
-                        int(used["TopGridDimensions"].split()[0]), float(used["Gamma"]))
+                        args.attempt, param, record, mode, used, problems.PANCAKE_Z_COLLAPSE)
     except Exception as e:
         return {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
 
@@ -1038,7 +1053,8 @@ def run_stage(stage, args, execute, out):
         samples = rec["judged"].pop("_round_trip_samples", {})
         rec["judged"]["round_trip"] = runmod.cap().bounded("the yt round trip", round_trips, samples)
         rec["judged"]["reducer_pancake"] = runmod.cap().bounded(
-            "the reducer on the pancake", reducer_pancake, samples.get("pancake", (False, []))[0], args)
+            "the reducer on the pancake", reducer_pancake, samples.get("pancake", (False, []))[0], args,
+            rec["runs"])
         rec["gates"] = stage_a_gates(rec)
     else:
         rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args))

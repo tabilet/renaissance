@@ -1699,6 +1699,16 @@ and on 2^31 - 1 (allowed) and one past each (refused), and a particle count of L
 applies after the floor patch.
 
 
+**Part 2, third revision (Dots' 14:49 UTC review of e60e4ff).** The diagnostic diff is now SHA-256
+`ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`. `T1LeafNextIDs` takes a second
+bound, the largest particle count the PINT counter holds (2^31 - 1 for a 4-byte PINT, LLONG_MAX
+for an 8-byte one), and refuses when next + count would pass it, in integer arithmetic, before any
+tracer is placed, so `MetaData.NumberOfParticles = PINT(next + T1NumTracerPositions)` cannot wrap.
+`IDBounds` now checks the last valid 32-bit counter (IDs 2^31 - 3 and 2^31 - 2, count 2^31 - 1)
+allowed, one past it refused with nothing returned, the same through the particle count, and keeps
+the 64-bit last ID at 2^53 allowed and 2^53 + 1 refused. The diff applies after the floor patch
+and passes the 32-bit and 64-bit syntax-only compiles.
+
 ## 36. The CAMB live witness (Dots' note in the review of the attempt manifest)
 
 Dots accepted the CAMB origin check for the pinned Linux layout and asked that the live witness
@@ -1755,9 +1765,11 @@ dump into `readers/hdf5.Snapshot`, the only code the reducer and the reference p
    temperature as Enzo computes it (Grid_ComputePressure.C and Grid_ComputeTemperatureField.C):
    pressure from GasEnergy with dual energy, or from TotalEnergy less the kinetic energy without it,
    the H2 gamma correction where MultiSpecies > 1, then TemperatureUnits x p / n, with n from the
-   species (or rho / Mu with MultiSpecies 0). Unlike Enzo's written Temperature, it leaves out the
-   minimum-pressure-support floor (Grid_ComputePressure.C:154-158), which is what phi marks: the two
-   agree wherever the floor does not act.
+   species (or rho / Mu with MultiSpecies 0), with Enzo's 1 K minimum. *Corrected after Dots'
+   review:* this is Enzo's written diagnostic exactly, since Grid_ComputeTemperatureField.C:73-76
+   passes zero additional support to the pressure; it is the stored thermal energy, which may
+   already carry earlier support, so it is not an unmodified thermal history. phi, the sticky
+   history and censoring stay separate from it.
 5. *Particles.* Dark matter: pos, vel, mass, id and width (its grid's cell width). Tracers: id, pos,
    flag (`creation_time` at least 0.5, `enzo_tracer_flags`), their native mass, and cell: the index
    of the active leaf holding the tracer, found by the reader from the finest grid whose active
@@ -1820,3 +1832,58 @@ analytic pancake in two tiles passing every check; a temperature off the adiabat
 the solution, Enzo's Temperature disagreeing or missing, a dump of another simulation, one dump
 only, and an unverified leg each failing. The potential's units are not converted yet (the
 pancake writes none); that is open for T2's halos.
+
+**Revised for Dots' 14:49 UTC reviews of 9c5c6e6 (design) and 4fa1679 (code).**
+1. *Temperature* (design item 1): the reader's T is Enzo's written diagnostic, the 1 K minimum
+   included; the wording above is corrected. *Output* (item 2): `OutputTemperature = 1` was already
+   in COMMON (`t1/problems.py`), so the pancake's own copy is removed; HS-19 requires the dump's own
+   parameters to say it and the field to be there.
+2. *Provenance* (item 3): the in-memory test provenance serves HS-19 alone. A test that its bytes
+   cannot pass `floor.from_t1_bytes` or `floor.load` (the production entry, which needs a completed
+   stage B record with the patch accepted), and that a production-mode read always needs chemistry.
+3. *Identity and the series* (code item 1): the runner writes the pancake leg's output record as soon
+   as Enzo exits (`reducer_pancake.output_record`: each OutputLog row's path, cycle, parameter and
+   hierarchy digests, dataset and simulation UUIDs, bound to the attempt, the patched build and the
+   run's parameter file) into the stage record. HS-19 requires that record to match this attempt,
+   build and file, OutputLog and every file to be as recorded, dataset UUIDs present and unique, one
+   simulation, cycles strictly increasing and redshifts strictly decreasing, and exactly the
+   schedule from the run's own parameters; the reader is given the recorded simulation UUID. Tests:
+   a missing intermediate output, a reused dataset UUID, a duplicate cycle in distinct paths, a
+   uniformly substituted series, another attempt and no record.
+4. *The native data contract* (code item 2): the reader now takes the run's configured `Mode`
+   (MultiSpecies, dual energy, floor, production or test) and refuses a dump in another mode, an
+   unsupported hydro method or EOS, a data file no grid names, a Grid group the hierarchy does not
+   list, particle data under a zero header count, non-integer particle IDs or types, a
+   non-floating field, a non-finite active value or particle value, a non-positive density or
+   internal energy, a particle outside its grid, two refined grids overlapping on a level, and a
+   missing required field (Floor_Colour with the floor on, the species with MultiSpecies 2).
+   Production mode needs MultiSpecies 2 and the floor. A written potential stays in code units and
+   is always unavailable for physical use. A fixture bug this found: the eight-tile fixture had put
+   particles in the wrong tile.
+5. *Missing chemistry* (code item 3): both paths now write a `("chemistry", 0)` record; without
+   species there are no core or label results, every tracer's e1, label, xH2 and xe and every host
+   quantity of H2 or electrons are named unavailable, never NaN or false; a dump that claims species
+   must hold finite fractions. HS-19 checks each path against the required schema and the dump's
+   tracer IDs before comparing them, including that the dark-matter population is known empty.
+   Test (`reducer/test_reducer.NoChemistry`): the synthetic halos without species, a tracer in a cold
+   dense cell (E1 with chemistry) unknown on both paths. The collection validator (`rebuild/validate.py`) knows
+   the new record and fails P1 for any dump whose chemistry is not available, so two paths
+   agreeing that chemistry is missing cannot pass a production collection (test:
+   `rebuild/test_collection`, a production dump without chemistry).
+6. *Independent references* (code item 4, design items 4 and 5), fixed before any output:
+   (a) a separate native read (own hierarchy parse, ghost cut, lattice index and units) matches
+   every active cell (mass, velocities, written T) and every particle (ID, type, position); a
+   totals-preserving swap of two cells fails. (d) at every scheduled output before the caustic:
+   the mean nH against the physical mean from CODATA G and m_p (1e-3); each tracer cell's contrast
+   against the analytic cell average from the face Lagrangian coordinates (5%, the verdict), the
+   centre-sampled value and the analytic centre-to-average difference reported (1.9% at 16 zones in
+   the fixture, about 1.2% at 32 by Dots' estimate); the temperature against the absolute adiabat
+   Mu T_init ((1 + z)/(1 + z_i))^(3(gamma - 1)) contrast^(gamma - 1) where that model is at least 2 K,
+   the written value exactly 1 K where the model is below 1 K, cells in between excluded and
+   counted, and an empty unclamped channel failing; each tracer's position against x(q) within 0.1
+   cell. Worst values come with their tracer, cell and redshift. Tests: a 5% global density scale
+   error, a 10% temperature scale, a clamped cell written below 1 K, Enzo's Temperature off by
+   1e-4 or not asked for.
+7. *Scope* (design item 5): HS-19 checks root tiling, the tracer path and the two programs on a
+   gas-only root grid. It establishes nothing about AMR refinement, dark matter or chemistry, which
+   keep their own native tests.

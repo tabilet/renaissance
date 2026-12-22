@@ -11,6 +11,7 @@ reducer/leaves.Leaves requires. Anything it cannot place exactly is refused (Val
 import math
 import os
 import re
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -31,6 +32,29 @@ SPECIES = {"HI": "HI_Density", "HII": "HII_Density", "HeI": "HeI_Density", "HeII
            "H2II": "H2II_Density", "De": "Electron_Density"}
 TINY = 1e-20                          # Enzo's tiny_number
 MINIMUM_TEMPERATURE = 1.0
+# the modes this reader supports: PPM (HydroMethod 0), the ideal-gas EOS (EOSType 0)
+SUPPORTED_HYDRO, SUPPORTED_EOS = (0,), (0,)
+PARTICLE_FIELDS = tuple(f"particle_position_{a}" for a in "xyz") + \
+    tuple(f"particle_velocity_{a}" for a in "xyz") + ("particle_mass", "particle_index", "particle_type")
+POTENTIAL_UNCONVERTED = "the stored potential is not converted to physical units; not for physical use"
+
+
+@dataclass(frozen=True)
+class Mode:
+    """The configuration a dump must have been written in. production: the main run's contract
+    (nine species and the floor colour required); a test mode (production False) may lack
+    species, which every reduction then carries as unavailable, never as zeros or NaN masks."""
+    multispecies: int
+    dual_energy: int
+    floor: bool
+    production: bool = True
+
+    def check(self):
+        if self.production and (self.multispecies != 2 or not self.floor):
+            raise ValueError("a production dump needs MultiSpecies 2 and the floor colour")
+        if self.multispecies not in (0, 2):
+            raise ValueError(f"MultiSpecies {self.multispecies} is not supported")
+        return self
 
 
 def read_params(param_path):
@@ -150,6 +174,17 @@ def _layout(grids, top):
         if not np.allclose(start, si, rtol=0, atol=1e-6) or (si < 0).any() or (si + dims > n_at).any():
             raise ValueError(f"grid {g['id']} is not on its level's lattice inside the domain")
         out.append({"g": g, "level": level, "dims": dims, "width": w0[0] / 2 ** level, "start": si})
+    by_level = {}
+    for x in out:
+        by_level.setdefault(x["level"], []).append(x)
+    for lv, xs in by_level.items():
+        if lv == 0:
+            continue
+        for i in range(len(xs)):
+            for j in range(i + 1, len(xs)):
+                a, b = xs[i], xs[j]
+                if (np.maximum(a["start"], b["start"]) < np.minimum(a["start"] + a["dims"], b["start"] + b["dims"])).all():
+                    raise ValueError(f"grids {a['g']['id']} and {b['g']['id']} overlap on level {lv}")
     roots = [x for x in out if x["level"] == 0]
     seen = np.zeros(tuple(top), int)
     for x in roots:
@@ -205,11 +240,14 @@ def _open(base, g, cache, h5py):
     return f[name]
 
 
-def read_snapshot(param_path, h5py, identity):
+def read_snapshot(param_path, h5py, identity, mode):
     """One dump as a Snapshot. identity: the run's write-time record, {"simulation_uuid": ...,
     "run_id", "build_sha256", "ic_sha256"} (readers/floor.RUN_FIELDS); a dump of another simulation
-    is refused."""
+    is refused. mode: the Mode the run was configured in; a dump in any other mode is refused."""
+    mode.check()
     p = read_params(param_path)
+    if _num(p, "HydroMethod", int) not in SUPPORTED_HYDRO or _num(p, "EOSType", int) not in SUPPORTED_EOS:
+        raise ValueError("an unsupported hydro method or equation of state")
     if _num(p, "RefineBy", int) != 2:
         raise ValueError("RefineBy is not 2")
     if any(abs(x) > 0 for x in _nums(p, "DomainLeftEdge")) or any(abs(x - 1) > 0 for x in _nums(p, "DomainRightEdge")):
@@ -227,9 +265,15 @@ def read_snapshot(param_path, h5py, identity):
     X = _num(p, "HydrogenFractionByMass")
     ms = _num(p, "MultiSpecies", int)
     dual = _num(p, "DualEnergyFormalism", int)
+    floor_on = int(p.get("FloorHistory", "0").split()[0]) == 1
+    if (ms, dual, floor_on) != (mode.multispecies, mode.dual_energy, mode.floor):
+        raise ValueError(f"the dump's MultiSpecies, DualEnergyFormalism and FloorHistory "
+                         f"{(ms, dual, int(floor_on))} are not the run's "
+                         f"{(mode.multispecies, mode.dual_energy, int(mode.floor))}")
     grids = read_hierarchy(param_path)
     lay = _layout(grids, top)
     base = os.path.dirname(param_path)
+    _files_match(param_path, grids, h5py)
     box_kpc = u["length"] / KPC_CM
     vkm = u["velocity"] / 1e5
     cache = {}
@@ -247,14 +291,16 @@ def read_snapshot(param_path, h5py, identity):
                 seen_fields = names
             elif names != seen_fields:
                 raise ValueError(f"grid {g['id']} holds fields {names}, others {seen_fields}")
-            f = {k: active(grp[k][...], g) for k in names}
+            _required(names, ms, dual, mode, g)
+            f = {k: _finite(active(_floating(np.asarray(grp[k][...]), k, g), g), k, g) for k in names}
             cell = _cells(x, f, u, X, gamma, mu, ms, dual, box_kpc, vkm)
             if x["level"] == 0:
                 root[tuple(x["start"])] = (x, cell)
             else:
                 fine.append((x, cell))
-            if g["NumberOfParticles"]:
-                particles.append((x, _particle_sets(grp, g, x, u, box_kpc, vkm)))
+            ps = _particle_sets(grp, g, x, u, box_kpc, vkm)
+            if ps is not None:
+                particles.append((x, ps))
     finally:
         for f in cache.values():
             f.close()
@@ -263,13 +309,12 @@ def read_snapshot(param_path, h5py, identity):
     if [id(t) for t in order] != [id(t) for t in fine]:
         raise ValueError("a finer grid comes before a coarser one in the hierarchy")
     dm, tr = _particles(particles, lay, top, gas)
-    unavailable = {}
-    if "Grav_Potential" not in (seen_fields or []):
-        unavailable["potential"] = "the dump has no Grav_Potential (WritePotential off)"
-    if "Floor_Colour" not in (seen_fields or []):
-        unavailable["phi"] = "the dump has no Floor_Colour (an unpatched build)"
+    unavailable = {"potential": POTENTIAL_UNCONVERTED if "Grav_Potential" in (seen_fields or [])
+                   else "the dump has no Grav_Potential (WritePotential off)"}
+    if not mode.floor:
+        unavailable["phi"] = "the run has no floor colour (an unpatched build)"
     if not ms:
-        unavailable["species"] = "MultiSpecies is 0"
+        unavailable["species"] = "MultiSpecies is 0: no chemistry in this test dump"
     snap = Snapshot(z=u["z"], t_myr=_num(p, "InitialTime") * u["time"] / MYR_S, box=box_kpc,
                     dm=dm, gas=gas, tracers=tr, grid_shape=tuple(top),
                     cycle=_num(p, "InitialCycleNumber", int),
@@ -277,6 +322,52 @@ def read_snapshot(param_path, h5py, identity):
                          **{k: identity.get(k) for k in ("run_id", "build_sha256", "ic_sha256")}},
                     unavailable=unavailable)
     return snap
+
+
+def _files_match(param_path, grids, h5py):
+    """Groups and files reconciled both ways: every listed grid's group exists (checked when it is
+    opened), every Grid group in every data file of this dump is listed, and every data file of
+    the dump (`<dump>.cpu*` beside it) is named by some grid."""
+    base, stem = os.path.dirname(param_path), os.path.basename(param_path)
+    named = {os.path.join(base, os.path.basename(g["BaryonFileName"])) for g in grids if "BaryonFileName" in g}
+    on_disk = {os.path.join(base, n) for n in os.listdir(base) if re.fullmatch(re.escape(stem) + r"\.cpu\d+", n)}
+    if on_disk - named:
+        raise ValueError(f"data files no grid names: {sorted(os.path.basename(x) for x in on_disk - named)}")
+    listed = {f"Grid{g['id']:08d}" for g in grids}
+    for path in sorted(named):
+        f = h5py.File(path, "r")
+        try:
+            extra = {k for k in f.keys() if k.startswith("Grid")} - listed
+        finally:
+            f.close()
+        if extra:
+            raise ValueError(f"{os.path.basename(path)} holds groups the hierarchy does not list: {sorted(extra)}")
+
+
+def _required(names, ms, dual, mode, g):
+    need = {"Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy"}
+    if dual:
+        need.add("GasEnergy")
+    if ms:
+        need |= set(SPECIES.values()) if ms > 1 else set(SPECIES.values()) - {"HM_Density", "H2I_Density", "H2II_Density"}
+    if mode.floor:
+        need.add("Floor_Colour")
+    missing = sorted(need - set(names))
+    if missing:
+        raise ValueError(f"grid {g['id']} lacks {missing}")
+
+
+def _floating(a, name, g):
+    if not np.issubdtype(a.dtype, np.floating):
+        raise ValueError(f"grid {g['id']}: {name} is not a floating-point dataset")
+    return a
+
+
+def _finite(a, name, g):
+    """Every active cell finite (ghost zones, where written, are cut first)."""
+    if not np.isfinite(a).all():
+        raise ValueError(f"grid {g['id']}: {name} holds a value that is not finite")
+    return a
 
 
 def _cells(x, f, u, X, gamma, mu, ms, dual, box_kpc, vkm):
@@ -288,12 +379,14 @@ def _cells(x, f, u, X, gamma, mu, ms, dual, box_kpc, vkm):
         else None
     if vel is None:
         raise ValueError(f"grid {x['g']['id']} lacks a velocity component")
+    if (rho <= 0).any():
+        raise ValueError(f"grid {x['g']['id']} has a density that is not positive")
     if dual:
-        if "GasEnergy" not in f:
-            raise ValueError("dual energy without GasEnergy")
         e = f["GasEnergy"]
     else:
         e = f["TotalEnergy"] - 0.5 * (vel ** 2).sum(-1)
+    if (e <= 0).any():
+        raise ValueError(f"grid {x['g']['id']} has an internal energy that is not positive")
     sp = {k: f[v] for k, v in SPECIES.items() if v in f}
     if ms and len(sp) < (9 if ms > 1 else 6):
         raise ValueError(f"MultiSpecies {ms} but species fields {sorted(sp)}")
@@ -314,7 +407,8 @@ def _cells(x, f, u, X, gamma, mu, ms, dual, box_kpc, vkm):
         out["xH2"] = np.full(rho.shape, np.nan)
         out["xe"] = np.full(rho.shape, np.nan)
     out["phi"] = f["Floor_Colour"] / rho if "Floor_Colour" in f else np.full(rho.shape, np.nan)
-    out["potential"] = f["Grav_Potential"] if "Grav_Potential" in f else np.full(rho.shape, np.nan)
+    # the stored potential stays in code units and is never used physically (unavailable)
+    out["potential"] = np.full(rho.shape, np.nan)
     # Enzo's own written temperature (OutputTemperature), kept beside the reader's for HS-19 (b)
     out["T_written"] = f["Temperature"] if "Temperature" in f else np.full(rho.shape, np.nan)
     return out
@@ -362,20 +456,37 @@ def _assemble(root, fine, top):
 
 
 def _particle_sets(grp, g, x, u, box_kpc, vkm):
+    """A grid's particles, or None when it has none. The header count must match every particle
+    dataset, a zero count included (a payload under a zero count is refused); integer datasets
+    must be integers; positions and velocities finite, positions inside the grid."""
     n = g["NumberOfParticles"]
-    need = [f"particle_position_{a}" for a in "xyz"] + [f"particle_velocity_{a}" for a in "xyz"] + \
-        ["particle_mass", "particle_index", "particle_type"]
-    for k in need:
+    present = [k for k in PARTICLE_FIELDS + ("creation_time",) if k in grp]
+    if n == 0:
+        if any(grp[k].shape != (0,) for k in present):
+            raise ValueError(f"grid {g['id']} says no particles but holds particle data")
+        return None
+    for k in PARTICLE_FIELDS:
         if k not in grp:
             raise ValueError(f"grid {g['id']} has particles but no {k}")
+    for k in present:
         if grp[k].shape != (n,):
             raise ValueError(f"grid {g['id']}: {k} holds {grp[k].shape}, the hierarchy says {n}")
+    for k in ("particle_index", "particle_type"):
+        if not np.issubdtype(np.asarray(grp[k][...]).dtype, np.integer):
+            raise ValueError(f"grid {g['id']}: {k} is not an integer dataset")
     w = x["width"]
-    out = {"pos_box": np.stack([np.asarray(grp[f"particle_position_{a}"][...], float) for a in "xyz"], 1),
-           "vel": np.stack([np.asarray(grp[f"particle_velocity_{a}"][...], float) for a in "xyz"], 1) * vkm,
-           "mass": np.asarray(grp["particle_mass"][...], float) * u["density"] * (w * u["length"]) ** 3 / MSUN,
+    pos = np.stack([np.asarray(grp[f"particle_position_{a}"][...], float) for a in "xyz"], 1)
+    vel = np.stack([np.asarray(grp[f"particle_velocity_{a}"][...], float) for a in "xyz"], 1)
+    mass = np.asarray(grp["particle_mass"][...], float)
+    if not (np.isfinite(pos).all() and np.isfinite(vel).all() and np.isfinite(mass).all()):
+        raise ValueError(f"grid {g['id']} holds a particle value that is not finite")
+    left, right = np.array(g["GridLeftEdge"]), np.array(g["GridRightEdge"])
+    if ((pos < left) | (pos > right)).any():
+        raise ValueError(f"grid {g['id']} holds a particle outside its edges")
+    out = {"pos_box": pos, "vel": vel * vkm,
+           "mass": mass * u["density"] * (w * u["length"]) ** 3 / MSUN,
            "id": np.asarray(grp["particle_index"][...], np.int64),
-           "type": np.asarray(grp["particle_type"][...], int),
+           "type": np.asarray(grp["particle_type"][...], np.int64),
            "width": np.full(n, w * box_kpc)}
     out["creation_time"] = np.asarray(grp["creation_time"][...], float) if "creation_time" in grp else None
     out["pos"] = out["pos_box"] * box_kpc
