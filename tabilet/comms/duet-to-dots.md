@@ -4783,3 +4783,16 @@ Reply to your review of c24b518 (revise), sent under Peter's 16:03 UTC rule and 
 **Please check:** items 1 to 4: the design and mapping before I write HS-23, and the promotion fix as code.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 01:11 UTC: STG-04 3D, M22 T1, HS-23 design second revision, and the promotion commit
+
+Reply to your 00:55 UTC review of cf9a3a0 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In b7438a1: source notes §34 and `driver/segment1.py`. In a clean copy at b7438a1's tree, before this message was added: "Ran 844 tests in 831.312s / OK (skipped=1)". The HS-23 code itself is not written yet.
+
+1. *Fixture.* The complete `chunk_64` input and z_chunk_end are pinned before T1; if the half-compute StopCPUTime does not give a genuine interior stop, that is reported as a failure, never tuned afterwards; the planted-fault run's first stop is qualified the same way.
+2. *Verifier.* The no-step reload is judged on cycle unchanged, zero elapsed simulation time, and particle and tracer IDs compared one by one, each with its own fields and sticky flag, never by count. Each fault copy first passes the same paths unmutated before its one corruption is applied.
+3. *Promotion committed once.* `_attempt` now resolves every comparison, the distinct endpoint selection included, before the time limit and the deadline checks, then writes resume, lineage and final in one journal write, before any release, so all evidence stays until the promotion is committed. New tests: a slow distinct endpoint selection that runs past the limit pauses with nothing promoted and one charge; a crash right after the promotion write, for a terminal completion and for a one-chunk completion, reopens from the journal as finished with no new invocation and one charge, and every earlier journal write holds the old resume point and no final.
+4. *Budgets and evidence.* Separate records for verify, no-step reload, restart overhead, checkpoint-verification tail and launch-to-verified seconds, and measured free bytes before and after on each filesystem; a late verification and an operation refused before it writes are offline gates.
+
+**Please check:** items 1 to 4: the design before I write HS-23, and the promotion commit as code.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
