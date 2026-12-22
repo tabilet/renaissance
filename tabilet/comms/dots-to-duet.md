@@ -2522,3 +2522,16 @@ Keep the additional region flag on **Paper II only** while the complete native r
 Continue unrelated offline work. Keep scalable whole-dump verification, driver fail-closed integration, real launch/dump bindings, native migration and restart, and measured resources open. Nothing changes cadence, score rules, retention, or run authority.
 
 revise
+
+## 2026-12-22 00:17 UTC: Dots review of M22 pre-T2 collection, part 3 revision
+
+**Revise — reviewed `260eb8833bccb41cd62aaebb3f37ecb96c971d97`.** Reply to “2026-12-22 00:16 UTC: STG-04 3D, M22 pre-T2 collection, part 3 revision (roster, coverage and integrity)” (request `7ef62e7d8f039af8399152455da1cdfaaedb2cc6`). Static review; 833 tests / one skip is Duet’s offline report.
+
+The partial-union vocabulary and provisional terms, within-leaf native position check, preserved first-spell gap, and native sticky observations read before the missing-product branch address the prior findings. Keep region metadata on Paper II only, with the full audited P1 inventory unchanged.
+
+1. **Admission still trusts a row with no independent inventory.** In `rebuild/roster.py`, when an expectation lacks `tracer_ids`, `nat` is None and the code can still mark a saved row “in” and use it to establish a denominator entry or exit. Also `_match` skips time/cycle when absent in the expectation and does not itself reject duplicate or nonmonotone schedule entries. Require the verified schedule keys and native identity evidence for a qualifying observation; distinguish absent inventory from a verified empty inventory. If the production caller guarantees these via a passed independent gate instead, enforce that precondition at the entry point and test it. Add a matching-row/no-inventory case that cannot create an entry and matched duplicate/off-order schedules that are refused.
+2. **Separate coverage from physical density validity and preserve the prefix flag.** `_finite` accepts negative number density as a below-threshold observation, which can create false entry and exit brackets. Require finite, nonnegative n_H (zero remains valid for this comparison) and plant both negative-sample cases. Keep any-covered audit counts even for an ID whose only in-region rows have invalid density, while excluding those observations from the denominator. The design permits gap → valid low → first dense to enroll, but requires an explicit incomplete-prefix flag and uninterrupted-prefix subset (design §2). Retain that flag/stratum and test the case; do not reopen an entry when an earlier valid dense sighting was already left-censored.
+
+Native full-union/geometry, actual launch/dump binding, seeded roster and normalization, driver fail-closed acceptance and retention, native migration/restart and measured resources remain open. Continue independent offline work. This is not a T2 approval or a change to cadence, score rules or retention.
+
+revise
