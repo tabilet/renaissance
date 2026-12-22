@@ -482,6 +482,77 @@ class SinglePromotion(unittest.TestCase):
         self.assertEqual(len(spent), 1)
 
 
+class CommitAfterEveryComparison(unittest.TestCase):
+    """Dots' review of cf9a3a0, item 3: the endpoint comparison comes before the time checks,
+    and resume, lineage and final are persisted together, so a crash at that write never
+    leaves a partly promoted state or relaunches a finished segment."""
+
+    def _make(self, outs, t, select, journal, charges, one_chunk=False, state=None, invokes=None):
+        def invoke(resume, iv):
+            invokes.append(resume)
+            return outs.pop(0)
+
+        def pause(why):
+            raise chain.StopRun(why)
+        kw = dict(state or {})
+        return s1.Segment1Runner(invoke=invoke, verify=lambda n: True, delete=lambda n: True,
+                                 gate=lambda: None, pause=pause, clock=lambda: t[0],
+                                 charge=lambda sec: charges.append(sec), remaining_s=lambda: 100.0,
+                                 scan=lambda: set(), one_chunk=one_chunk, select_endpoint=select,
+                                 journal=journal, **kw)
+
+    def test_a_slow_distinct_endpoint_selection_is_timed_before_promotion(self):
+        t, charges, invokes = [0.0], [], []
+
+        def select(names):
+            if len(names) > 1:
+                t[0] += 200.0                     # the endpoint comparison runs past the limit
+            return names[-1]
+        outs = [s1.ChunkOutput(dumps=[(49, "cpu", "E1"), (50, "redshift", "E2")], reached_end=True,
+                               endpoints=["E1", "E2"])]
+        r = self._make(outs, t, select, None, charges, invokes=invokes)
+        r.resume = "DD0"
+        with self.assertRaises(chain.StopRun) as e:
+            r.write()
+        self.assertIn("after launch", str(e.exception))
+        self.assertEqual((r.resume, r.final, r.lineage), ("DD0", None, []))
+        self.assertEqual(len(charges), 1)
+
+    def _crash_then_reopen(self, one_chunk):
+        t, charges, invokes, saved = [0.0], [], [], []
+
+        class Died(Exception):
+            pass
+
+        def journal(st):
+            saved.append(dict(st))
+            if st["final"] is not None:
+                raise Died("the process dies right after the promotion is written")
+        dumps = [(50, "redshift", "RD1")]
+        outs = [s1.ChunkOutput(dumps=dumps, reached_end=not one_chunk, endpoints=[] if one_chunk else ["RD1"])]
+        r = self._make(outs, t, lambda names: names[0], journal, charges, one_chunk=one_chunk, invokes=invokes)
+        r.resume = "DD0"
+        with self.assertRaises(Died):
+            r.write()
+        last = saved[-1]
+        self.assertEqual((last["resume"], last["final"], last["lineage"][-1]), ("RD1", "RD1", "RD1"))
+        # every earlier journal write still had the old resume point and no final
+        self.assertTrue(all(st["resume"] in (None, "DD0") and st["final"] is None for st in saved[:-1]))
+        reopened = self._make([], t, lambda names: names[0], None, charges, one_chunk=one_chunk,
+                              invokes=invokes, state={k: last[k] for k in ("resume", "lineage", "held",
+                                                                           "evidence", "final")})
+        n = len(invokes)
+        self.assertEqual(reopened.write(), "RD1")
+        self.assertEqual(len(invokes), n)                  # nothing relaunched
+        self.assertEqual(len(charges), 1)                  # charged once, before the crash
+
+    def test_a_crash_at_the_terminal_promotion_reopens_finished(self):
+        self._crash_then_reopen(one_chunk=False)
+
+    def test_a_crash_at_the_one_chunk_promotion_reopens_finished(self):
+        self._crash_then_reopen(one_chunk=True)
+
+
 class DeadlineAfterComparison(unittest.TestCase):
     def test_deadline_checked_after_the_comparison(self):
         t = [0.0]

@@ -155,9 +155,10 @@ class Segment1Runner:
                 # compared before either becomes the resume point; on disagreement both are
                 # evidence and the earlier resume point stays (Dots ebd2125 item 4)
                 chosen = (set(peers), self._choose(peers))
-        # nothing below moves the resume point until every check has passed: one promotion
-        # point, after the failed-dump, coincidence, time and deadline checks (Dots' review of
-        # c24b518, item 2); on any of them the last committed resume point stays
+        # nothing below moves the resume point until every check has passed (Dots' reviews of
+        # c24b518 item 2 and cf9a3a0 item 3): every comparison first, then the time limit and
+        # the deadline, then one journal write holding resume, lineage and final together;
+        # on any failure the last committed resume point stays and nothing is released
         if failed:
             raise chain.Failure(f"segment-1 dumps failed verification twice: {failed}")
         if not verified:
@@ -165,12 +166,6 @@ class Segment1Runner:
         if chosen is None:
             raise chain.Failure("a dump coincident with the newest checkpoint did not verify; "
                                 "the earlier resume point is kept")
-        wall = self.clock() - launch                      # after verification and comparison
-        if not eo.checkpoint_in_time(wall, interval):
-            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
-                       f"{interval / 3600:.2f} h interval")
-        if self.deadline is not None and self.clock() > self.deadline:
-            self.pause("the attempt's deadline passed while its dumps were verified and compared")
         end = None
         if out.reached_end and not self.one_chunk:
             ends = [n for n in out.endpoints if n in verified]
@@ -178,18 +173,21 @@ class Segment1Runner:
                 raise chain.Failure("segment 1 reported its end without every dump at the final "
                                     "redshift verified")
             end = chosen[1] if set(ends) == chosen[0] else self._choose(ends)
-        self.resume = chosen[1]                           # the single promotion point
-        self.lineage.append(self.resume)
-        self._save()
+        wall = self.clock() - launch                      # after every verification and comparison
+        if not eo.checkpoint_in_time(wall, interval):
+            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
+                       f"{interval / 3600:.2f} h interval")
+        if self.deadline is not None and self.clock() > self.deadline:
+            self.pause("the attempt's deadline passed while its dumps were verified and compared")
+        resume = end if end is not None else chosen[1]
+        lineage = self.lineage + [chosen[1]]
+        if end is not None and lineage[-1] != end:
+            lineage.append(end)
+        final = end if end is not None else (resume if self.one_chunk else None)
+        self.resume, self.lineage, self.final = resume, lineage, final
+        self._save()                                      # the single promotion point
         if self.one_chunk:
-            self.final = self.resume                      # timing only: kept, nothing released
-            self._save()
-            return
-        if end is not None:
-            self.final = self.resume = end
-            if self.lineage[-1] != end:
-                self.lineage.append(end)
-            self._save()
+            return                                        # timing only: kept, nothing released
         self._release(keep=self.resume)
 
     def _choose(self, names):

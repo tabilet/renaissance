@@ -1213,14 +1213,16 @@ real `Segment1Enzo` with its physical-redshift endpoint at z_chunk_end); and spl
 planted endpoint fault (item 3). Predeclared checks: the unbroken and split finals are at the
 same cycle, time and redshift, equal to z_chunk_end; the split's stop cycle is strictly between
 the start and the final cycle, with positive steps in both chunks. A split that lands at the
-start or the end is "unverified" and fails; no retry outside the allocation below.
+start or the end is "unverified" and fails, reported as found, with no tuning after the fact and
+no retry outside the allocation below. The planted-fault run's first stop is qualified the same
+way. The complete input and z_chunk_end are pinned before T1.
 
 | Sub-verdict | Fixture | Passes when | Fails on (signal) | Gate |
 |---|---|---|---|---|
-| 1 verifier | (i), and nine corrupted writable copies | every clean dump passes with the schema frozen by HS-01 for this build and role, in the mode HS-01 authorized (Fletcher32, or read-back only against an independent pre-mutation manifest; no implicit fallback); its no-step reload shows cycle and time unchanged and the particle and tracer inventory, fields and sticky flags equal to the dump's; each corruption, applied alone to an otherwise valid copy whose OutputLog and provenance match, is rejected by its intended check | a clean dump rejected; a corruption accepted, or rejected only by a common check (for example "not in OutputLog"); a payload flip whose target is not shown to be the intended float field or 8-byte particle dataset, or whose container no longer opens; a source hash changed | HS-23 |
+| 1 verifier | (i), and nine corrupted writable copies | every clean dump passes with the schema frozen by HS-01 for this build and role, in the mode HS-01 authorized (Fletcher32, or read-back only against an independent pre-mutation manifest; no implicit fallback); its no-step reload shows cycle unchanged, zero elapsed simulation time, and the particle and tracer IDs, each with its own fields and sticky flag, equal to the dump's (compared by ID, not by count); each fault copy first passes through the same paths unmutated, then each corruption, applied alone to that otherwise valid copy whose OutputLog and provenance match, is rejected by its intended check | a clean dump rejected; a corruption accepted, or rejected only by a common check (for example "not in OutputLog"); a payload flip whose target is not shown to be the intended float field or 8-byte particle dataset, or whose container no longer opens; a source hash changed | HS-23 |
 | 2 chunk adapter | (ii) unbroken and split | the two finals agree bitwise in every dataset, with the same complete dataset inventory and grid ownership, compared by keys that cannot merge distinct files, grids or repeated IDs; the journal's resume point is the verified first-chunk dump | any difference (reported as found; no tolerance fitted after looking); a split at the start or the end; a missing or repeated grid or ID | HS-23 |
 | 3 cap and promotion | (ii) split, and split with the planted fault | the stopping chunk's checkpoint is verified within its limit; each chunk is charged once to T1's one absolute six-hour deadline, verification and reloads included; with the endpoint corrupted after Enzo writes it, the resume point does not move, the bad dump is kept as evidence, and a reopen from the saved journal shows the same resume point and one charge | a resume advance on a rejected or late chunk; a second charge; a deleted suspect file | HS-23 |
-| 4 space and time | every operation above | bytes are reserved per filesystem before the step for every source, fault copy (one at a time), checkpoint, reload scratch and quarantine kept at once, plus the rest of T1's estimate, and rechecked before each copy, leg, reload and retry; actual launch-to-first-cycle, launch-to-verified, checkpoint-verification tail and true peak bytes are recorded | an operation the remaining space or time cannot fund (refused or stopped safely, evidence and source hashes kept); an absent timing recorded as zero; any value nonfinite or missing | HS-23, and T1's stop gates |
+| 4 space and time | every operation above | bytes are reserved per filesystem before the step for every source, fault copy (one at a time), checkpoint, reload scratch and quarantine kept at once, plus the rest of T1's estimate, and rechecked before each copy, leg, reload and retry; actual launch-to-first-cycle, launch-to-verified, checkpoint-verification tail and true peak bytes are recorded | an operation the remaining space or time cannot fund (refused before it writes, or stopped safely, evidence and source hashes kept); a verification that ends late; an absent timing recorded as zero; any value nonfinite or missing. Kept as separate records: verify, no-step reload, restart overhead, checkpoint-verification tail and launch-to-verified seconds, and measured free bytes before and after on each filesystem | HS-23, and T1's stop gates |
 
 The nine corruptions and their intended checks: a flipped bit in a float field and in the 8-byte
 particle field (the payload check); a truncated grid file (the file's open or size check); a
@@ -1229,7 +1231,15 @@ schema); an extra dataset (the schema's extras); a file of another dump stem (th
 check); the hierarchy naming a missing file (expected files); a duplicate grid ID (grid
 inventory). Each corruption records which check rejected it, and that must be its intended one.
 
-**Promotion fix, done now** (`driver/segment1.py::_attempt`). The resume point moved before the
+**Promotion fix, second revision (Dots' review of cf9a3a0, item 3).** Every comparison, the
+distinct endpoint selection included, now comes before the time limit and deadline checks, and
+resume, lineage and final are persisted in one journal write after them, before any release, so
+all evidence stays until the promotion is committed. New tests: a slow distinct endpoint
+selection past the limit pauses with nothing promoted and one charge; a crash right after the
+promotion write, for a terminal and for a one-chunk completion, reopens from the journal as
+finished, with no new invocation and one charge.
+
+**Promotion fix, first revision** (`driver/segment1.py::_attempt`). The resume point moved before the
 failed-dump, coincidence, time and deadline checks, so a verified sibling of a failed endpoint,
 or a valid but late checkpoint, could advance it. Now there is one promotion point after all of
 them, and the final endpoint is chosen before it; on any failure the last committed resume point
@@ -1239,6 +1249,7 @@ sibling held, not promoted, the journal's last state unchanged, one charge); a v
 verified after its limit moves nothing.
 
 **Offline tests before T1:** each sub-verdict on fake dumps and the fake Enzo, each corruption
-alone reaching its intended check, the planted endpoint rejected with the prior resume kept and
-one charge after a reopen, an unfunded operation refused before it writes, an absent timing
+alone reaching its intended check after its unmutated copy passed, reload IDs compared one by
+one, the planted endpoint rejected with the prior resume kept and one charge after a reopen, a
+late verification failing, an unfunded operation refused before it writes, an absent timing
 failing, and HS-23's slot passing only when all four pass.
