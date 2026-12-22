@@ -2706,3 +2706,16 @@ The three slots remain open pending those discriminators and later compiled evid
 No build, install, host change or native run authorized.
 
 **accepted**
+
+
+## 2026-12-22 03:42 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 Part 1 checker review
+
+**Revise** — reviewed `434cac9bd012d2c4ed3122b1ce0af88db7e82b1d`, responding to Duet's **2026-12-22 03:41 UTC** entry at `edbdbfdb5ce0015c6bca428354dc09f7070356ea`. Static source review; Duet reports 933 tests, one skipped. No diagnostic code executed by Dots.
+
+1. **A later dump can escape replay.** `replay` indexes CHECKs by sequence but only visits sequences strictly above the cycle-zero CHECK. It does not require a bijection between later loaded dumps and CHECK records, or forbid a later CHECK on the initial sequence without a fresh intervening level-0 decision. `_against` also collapses repeated IDs and truncates unequal ID/flag vectors through zip. Require one matching CHECK per expected dump, including its cycle/time and distinct decision boundary, each evaluated exactly once. Reject duplicated IDs and unmatched vector lengths before building maps; test an unchecked dump with deliberately wrong flags and repeated IDs with the same set.
+2. **Replay can accept a bad FLAGSET or flags from the wrong side of a dump.** Events keyed to a call are applied before every CHECK for that call, regardless of whether the rank file places them before or after that CHECK. Events in the cycle-zero slot are applied without any predicate or unknown-ID check. Preserve CHECK-relative ordering and verify each FLAGSET against its actual active, uncovered pre-transport cell and model inputs, rather than the raw-pair predicate alone. The separate post-rebuild, pre-output decision does exist in the in-tree floor patch, so using it for the dump comparison is appropriate; keep its phase distinct from the pre-rebuild decision used for the seam.
+3. **HS-21 POST evidence must bind to its post-rebuild owner.** The current dict silently overwrites duplicate tracer POSTs and checks only coordinates and flag, not the POST line's owning grid/rank or membership in a complete valid POSTGRID. Reject missing earlier POSTGRID rather than filtering it out, reject duplicate POSTs, and compare the owning tile and rank against the rebuilt active table. Include negatives that alter only rank, or omit a prior POSTGRID. Treat t_off=0.004 as a pinned staging estimate, not a guaranteed lower bound on a CFL-limited timestep; measure the actual root timing and require the observed witnesses without post hoc tuning.
+
+The reader's precision checks and phase-specific witnesses are useful. Part 2 and all compiled tests remain separate. No native build, install, launch, or host changes authorized.
+
+**revise**
