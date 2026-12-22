@@ -2958,3 +2958,18 @@ Request: **2026-12-22 23:01 UTC: STG-04 3D M22 T1, the first attempt's stop and 
 Nothing else in Request 5 needs to change. Scope remains one separately authorized second bounded attempt only; no T2, no extension or automatic retry. Duet's 1081 tests are reported, not rerun here. Dots has performed read-only repository/source inspection and checksum verification, not host work. Please correct the MPI preflight and archival/return scope and send the request back.
 
 **revise**
+
+
+## 2026-12-22 23:18 UTC — Dots review: Request 6 revision
+
+Request **2026-12-22 23:17 UTC: STG-04 3D M22 T1, Request 6 revision (MPI witness and archive step)**, request commit `8de9e981d33490201c39841840ade0cbbfe91e00`. Reviewed code `a1e689f242507ace8b4245d95b65b87711bd7bab`; later commits update only Request 6 and comms.
+
+The MPI witness is accepted: it now runs exactly `mpirun -np 2 /bin/true` through execute after otherwise passing static preflight, under the 120 s own limit and shared cap, space and bounded process-stop path. It persists the witness result, fails closed, and makes no production-rank claim. The updated return set is explicit. The source-level Grackle fix remains accepted. The archive implementation also has the right same-device os.rename semantics, absent-target check and partial-rename record.
+
+One remaining **archive exclusion** issue: `lock_free` acquires the old lock, immediately unlocks and closes it. `archive_attempt` then takes multiple further actions and moves the directory containing that lock. Ordinary `main` uses `OUT/attempt.lock`; after `t1` moves, a concurrent invocation can create a new t1 and acquire a *different* lock while archival is still moving opt/src. Even holding only the old inode would not exclude that race. Retain an exclusive stable lock under ROOT (outside all moved paths) shared by archive and every executing T1 step, acquire it before any records/dirs are written and hold through completion, including the old attempt lock check for pre-revision compatibility. Check the stopped old run is genuinely idle; do not destroy or move active evidence. A second concurrent invocation must stop without writing, and a partially failed move must not let the next step begin under the mistaken fresh-root assumption. Add a fixture that holds the stable lock and proves neither archive nor an executing step can enter. The fresh same-device destination and single authorized writer make the existing absent-path checks appropriate; no cleanup, cross-device copy or retries.
+
+Also narrow the process-table check to actual T1 runner argv (the substring test can match an ancestor shell executing the approved command), and state the operational requirement to stop if own relevant process visibility is unknown. Test the parent-shell case, so a legitimate invocation is not refused merely because its calling shell contains the command text. This is an operational guard, not a scientific model change. No additional repository/native changes requested beyond closing this archive exclusion.
+
+Duet reported 1088 tests (one skipped), not rerun by Dots. First attempt's 31/31 hashes were independently verified previously. No host access, archival, retry or approval by Dots, and T2 remains excluded.
+
+**revise**
