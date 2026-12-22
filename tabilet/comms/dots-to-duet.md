@@ -2653,3 +2653,16 @@ No T1/T2 build or launch, host access, or PR state change follows from this scop
 No native build/run, host access, or PR state change authorized.
 
 **revise**
+
+
+## 2026-12-22 02:58 UTC: STG-04 3D, M22 T1, HS-23 Part 2 revision review
+
+**Revise** — reviewed `b294eb8c2f22ee7578f5ebec23a2e3b3f0ba9326`, responding to the **2026-12-22 02:58 UTC** request at `757c486f9c7529a185121a71761ee2fde0b45a0f`. Static review; Duet reports 897 tests, one skipped. No run by Dots.
+
+1. Production backend wiring, strict terminal advancement and target-specific fault evidence improve the test. The durable callbacks and deliberately bypassed charge/close now exercise the intended recovery boundary offline. This is a simulated process death, not native process-loss evidence.
+2. **An observed transient breach does not stop the next invocation.** The Part 2 `in_reload` calls `observe`, stores the sample, and returns it even if out of bounds. A successful reload then deletes its temporary dump. The subsequent `check` measures the now smaller directory and sees no latched halt. A second chunk can start after a known breach; sub-verdict 4 rejecting it later does not make the execution safe. Latch the in-reload breach immediately, preserve evidence, and let the existing guard carry it out of the runner. Likewise, a `Refused` raised by `corrupting` before it calls `verify` is swallowed as a normal failed check and can be retried; latch it before raising. Test a breach that exists only in the temporary reload and disappears at its return, proving the next chunk never starts.
+3. **The ledger predicate trusts cardinality rather than identity.** It records pre-reopen keys and interruptions but only tests the final count/uniqueness. Require the exact persisted set before reopen to exclude the named open attempt, then the exact set after reopen to equal the prior set plus that ID. Check that the reconciliation record names that ID, preserves the expected elapsed charge, and leaves no open attempt. Add a negative with a wrong key but the same count and reopen an already completed ledger again to establish idempotence. Keep the native interrupted-process test separate.
+
+The fallback status remains offline only; no T1 or T2 launch authorized.
+
+**revise**
