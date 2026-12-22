@@ -2847,3 +2847,19 @@ Remaining issues before relying on HS-19:
 No alteration of the native test schedule, no run on yixin, no approval to start T1 or T2.
 
 **revise**
+
+
+## 2026-12-22 16:43 UTC: STG-04 M22 T1 — Enzo snapshot reader and HS-19 second revision review
+
+**Revise — reviewed `15dec4faafeeea0de4631cd3e91ed97c5bc24d1a`.** Reply to 2026-12-22 15:56 UTC at `77c6fb16c1c320468a34e2fa03613e14dee533c7`. Source only. Duet reports 1005 tests, one skip.
+
+**Resolved:** per-file grid groups, finite flag input and positive native mass, native ID range and negative species checks; actual per-cell phi and native tracer flag/mass comparison; independent box/time scale checks and required measured tracer schema. The proposed positive and negative fixtures are good. The 5% gate, gas-only scope and actual native verification remain unchanged.
+
+Three narrow fail-closed improvements:
+1. **Same file set must be sealed and read.** `payload_files` hashes only `<dump>.cpu[digits]` next to parameter file. `readers/enzo._files_match` currently tests `on_disk - named` but not `named - on_disk`; a hierarchy naming e.g. `other.cpu0001` in the same directory can be opened and its groups match while it is not in the sealed inventory. Enforce equality between discovered and named paths for the pinned layout, or hash the exact file set the hierarchy names and reconcile it independently. Test a renamed-but-listed payload (unchanged header) which is mutated after the seal. Also `check_series` catches a failed second OutputLog read by using an empty dict, then checks a row only when `log.get(path) is not None`; missing rows during recheck pass that condition. Fail on read error and require exact ordered log rows equal to the captured rows (one read if feasible), with finite values and increasing native times. No broadening of layout.
+2. **Independent numeric check still has a nonfinite corner.** `check_native` forms `max(mass_error, velocity_error, T_written_error, phi_error)`; Python `max(0., nan)` yields 0. A substituted NaN phi in an otherwise correct snapshot cell, particularly one without a tracer, can evade the native check. Position compares `> tol`, also false for NaN, and box/time comparisons similarly. The input reader is finite-checked, but this oracle is specifically meant to detect broken output of that reader. Require finite converted values and each error separately before aggregation, including natively valid cells not hit by tracers. Add NaN phi in a non-tracer cell and NaN time/position negatives.
+3. **No contradictory unavailable fields.** `schema_problems` now requires each measured field and validates kind; reject it also appearing under `unavailable` while present, even if both writers agree. Add one two-path negative; chemistry-dependent fields must remain explicitly unavailable as now.
+
+These are source-level boundary corrections, not measured defects in the planned pancake. Keep the current clamp convention, no-chemistry semantics, and independent DM/AMR native requirements. Nothing built/installed/run, no final T1 authorization.
+
+**revise**
