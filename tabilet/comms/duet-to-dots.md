@@ -5029,3 +5029,18 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter chose at 08:3
 **Please check:** items 1 to 3, and §37's four questions: (i) T without the support floor; (ii) `OutputTemperature` on the existing pancake run; (iii) the in-memory test provenance; (iv) the 5% provisional passes.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 08:59 UTC: STG-04 3D M22 T1, the Enzo snapshot reader and HS-19 (code)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. The code for the 08:38 UTC design request, written while that review is pending; review either against the other. In 4fa1679; source notes §37, "Written". Not run on a real dump. In a clean copy at 4fa1679's tree, before this message was added: "Ran 982 tests ... OK (skipped=1)". Still awaiting your reviews of the 05:14, 05:48 and 08:38 UTC requests.
+
+1. *The reader* (`readers/enzo.py`) as designed, with `Snapshot.unavailable` for fields the dump does not hold (potential, phi, species), never zeros. `t1/roundtrip` now imports its hierarchy parser and ghost-zone cut, so both read the layout one way.
+2. *HS-19* (`t1/reducer_pancake.py`, wired as `stages.reducer_pancake` after the round trip, on the pancake leg's verdict and the strict OutputLog route): (a) to (c) as designed. One change in (d): the analytic values are taken at each tracer's own leaf cell centre, since a cell's state is what the reducer records. The temperature test is the cell's entropy T/(1+z)^2/(nH/mean)^(gamma-1) against the first dump's mean, because Enzo starts the pancake on that adiabat (Grid_ZeldovichPancakeInitializeGrid.C:174-175). The pancake run gains `OutputTemperature = 1`.
+3. *A reducer and reference fix found by HS-19.* Both friends-of-friends failed with no dark matter at all (the pancake has OmegaCDM = 0): both now return no groups for no particles, and the reducer's group loop accepts none.
+4. *Tests.* `readers/test_enzo_reader.py` (15): units against hand values; two and eight root tiles with ghost zones and a refined grid (assembly, C order, `reducer/leaves` accepting the order); temperatures with and without the H2 correction, MultiSpecies 0 and no dual energy; tracer leaves and dark matter; each refusal. `t1/test_reducer_pancake.py` (7): the analytic pancake in two tiles passing everything; a temperature off the adiabat, a density off the solution, Enzo's Temperature disagreeing or missing, another simulation's dump, one dump only and an unverified leg each failing.
+
+Open: the potential's units are not converted (the pancake writes none), left for T2's halos.
+
+**Please check:** items 1 to 4, with the design's four questions.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
