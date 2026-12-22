@@ -235,11 +235,15 @@ REGISTRY = {
     "dump_model_stop":   ("dump model (step 7)", ("patched",), 1, "A"),
     "dump_model_coincident": ("dump model (step 7)", ("patched",), 1, "A"),
     "cpu_dump_split":    ("CPU-time decision across ranks", ("diag",), 8, "A"),
+    "tracer_ghost_source": ("compiled tracer cases (HS-20)", ("diag",), (2, 8), "A"),
+    "tracer_removed_child_seam": ("compiled tracer cases (HS-21)", ("diag",), (1, 8), "A"),
+    "tracer_right_face": ("compiled tracer cases (HS-22)", ("diag",), (1, 2, 8), "A"),
 }
 
 EXTRA_PROBLEMS = {"diag_equivalence", "diag_equivalence_kh", "two_rank_clamp",
                   "tracer_leaf_static", "tracer_leaf_moving", "dump_model_stop",
-                  "dump_model_coincident", "cpu_dump_split"}
+                  "dump_model_coincident", "cpu_dump_split", "tracer_ghost_source",
+                  "tracer_removed_child_seam", "tracer_right_face"}
 assert set(REGISTRY) == set(g.T1_PROBLEMS) | EXTRA_PROBLEMS
 EVENT_LOG = {"T1FloorEventLog": "1"}
 # the restart tests' first halves (run.plan_runs), and each half's intended end
@@ -281,6 +285,69 @@ TRACER_LEAF = {"StaticHierarchy": "1", "MaximumRefinementLevel": "2",
                "TracerParticleCreationRightEdge": "1 1 1",
                "T1FloorColourRegionOn": "1", "T1FloorColourRegionLeft": "0.41 0 0",
                "T1FloorColourRegionRight": "0.6 1 1", "T1FloorColourRegionFlagTracers": "0"}
+
+
+# HS-20 to HS-22, the compiled tracer leaf cases (source notes §35), on the diagnostic build
+# with its decision record (T1LeafDecisionLog, t1/leaf_record.py).
+LEAF_LOG = {"T1LeafDecisionLog": "1"}
+# HS-20: HS-09's static three levels with the flow reversed, so level-1 tracers right of the
+# tile seam at x = 0.5 cross it into the other level-1 grid's level-2 child; the colour box
+# ends at the level-2 face 0.484375 (31/64), so the cell they land in (centre 0.4921875) is
+# clean and upwind of the box while the covered level-1 cell their own grid's ghost zone copies
+# averages it with an affected one (centre 0.4765625).
+# Tracers only around the crossing (4096), so the record stays small.
+GHOST_SOURCE = dict(TRACER_LEAF, T1FloorColourRegionLeft="0.41 0 0",
+                    T1FloorColourRegionRight="0.484375 1 1",
+                    TracerParticleCreationLeftEdge="0.5 0.375 0.375",
+                    TracerParticleCreationRightEdge="0.75 0.625 0.625")
+# HS-21: a must-refine level-1 child at the left face, kept until T_OFF and then released
+# (minimum level 0), so the first root cycle starting after T_OFF removes it at its level-0
+# rebuild, after that rebuild's leaf decision. T_OFF lies before the first root cycle can end
+# (dt >= 0.3 * (1/16) / (1 + 1.87) at this sound speed), so the removal comes at the end of
+# cycle 1, before the flow (+1) has carried the colour box out of the child's first cells.
+# Tracers only near the right face, at 1/256, below a root cycle's displacement, so tracers
+# cross x = 1 in the removal cycle.
+SEAM_T_OFF = 0.004
+SEAM_TIME_FILE = "t1_mustrefine.txt"
+SEAM_CHILD = {"level": 1, "left": (0.0, 0.0, 0.0), "right": (0.125, 1.0, 1.0)}
+COLOUR_AT_LEFT_FACE = {"T1FloorColourRegionOn": "1", "T1FloorColourRegionLeft": "0 0 0",
+                       "T1FloorColourRegionRight": "0.03125 0.53125 1",
+                       "T1FloorColourRegionFlagTracers": "0"}
+SEAM = dict(COLOUR_AT_LEFT_FACE, TopGridDimensions="16 16 16", MaximumRefinementLevel="1",
+            StaticHierarchy="0", CellFlaggingMethod="12",
+            MustRefineRegionLeftEdge="0 0 0", MustRefineRegionRightEdge="0.125 1 1",
+            MustRefineRegionMinRefinementLevel="1", MustRefineRegionTimeType="0",
+            MustRefineRegionFile=SEAM_TIME_FILE,
+            TracerParticleCreationSpacing="0.00390625",
+            TracerParticleCreationLeftEdge="0.9375 0.40625 0.48",
+            TracerParticleCreationRightEdge="1 0.5625 0.52")
+# HS-22: no flow, a static level-1 child at the left face, and two tracers placed on the right
+# face (T1TracerPosition, diagnostic build only): the first wraps into an affected child cell,
+# the second into a clean one.
+RIGHT_FACE_TRACERS = ((1.0, 0.25, 0.5), (1.0, 0.75, 0.5))
+RIGHT_FACE_EXPECT = (True, False)
+RIGHT_FACE = dict(COLOUR_AT_LEFT_FACE, TopGridDimensions="16 16 16", StaticHierarchy="1",
+                  MaximumRefinementLevel="1", StaticRefineRegionLevel__0="0",
+                  TracerParticleCreationLeftEdge="0.9375 0 0", TracerParticleCreationRightEdge="1 1 1",
+                  StaticRefineRegionLeftEdge__0="0 0 0", StaticRefineRegionRightEdge__0="0.125 1 1",
+                  **{f"T1TracerPosition__{k}": " ".join(repr(x) for x in p)
+                     for k, p in enumerate(RIGHT_FACE_TRACERS)})
+
+
+def _indexed(p):
+    """Keys written Name__k stand for Name[k]."""
+    return {(k.replace("__", "[") + "]" if "__" in k else k): v for k, v in p.items()}
+
+
+def extra_files(problem):
+    """Files a problem's run directory needs beside its parameter file: HS-21's must-refine time
+    file, rows (time, edges, minimum level), constant edges, so the region holds until
+    SEAM_T_OFF and then stops flagging."""
+    if problem != "tracer_removed_child_seam":
+        return {}
+    rows = [(0.0, 1), (SEAM_T_OFF, 1), (SEAM_T_OFF * (1 + 1e-6), 0), (100.0, 0)]
+    edges = "0 0 0 0.125 1 1"
+    return {SEAM_TIME_FILE: "".join(f"{t!r} {edges} {lev}\n" for t, lev in rows)}
 
 
 # Step 7, the StopCPUTime dump model (driver/enzo_output.dumps_written) against the real build:
@@ -343,6 +410,22 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
                      dump_dt="0.0625"))
         p.update(TRACER_LEAF)
         p["KHBulkVelocity"] = "1.0" if moving else "0"
+    elif problem == "tracer_ghost_source":
+        p.update(_kh(shear=False, max_level=0, stop_time="0.0625", dump_dt="0.015625"))
+        p.update(GHOST_SOURCE)
+        p["KHBulkVelocity"] = "-1.0"
+        p.update(LEAF_LOG)
+    elif problem == "tracer_removed_child_seam":
+        p.update(_kh(shear=False, max_level=1, refine="12", stop_time="0.05", dump_dt="0.0125"))
+        for k in ("MinimumShearForRefinement", "MinimumSlopeForRefinement"):
+            p.pop(k, None)
+        p.update(SEAM)
+        p.update(LEAF_LOG)
+    elif problem == "tracer_right_face":
+        p.update(_kh(shear=False, max_level=0, stop_time="0.05", dump_dt="0.0125"))
+        p.update(_indexed(RIGHT_FACE))
+        p["KHBulkVelocity"] = "0"
+        p.update(LEAF_LOG)
     elif problem == "no_floor_control":
         p.update(_collapse(floor=False))
     elif problem in ("mixing_leakage",):

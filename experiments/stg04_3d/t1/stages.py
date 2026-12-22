@@ -272,6 +272,9 @@ def run_one(name, build, ranks, tag, params, restart, args, out):
             if k.startswith("CosmologySimulation") and k.endswith("Name"):
                 params[k] = f"ics/{v}"
     runmod.write_params(f"{d}/t1.enzo", params)
+    for fname, text in problems.extra_files(name).items():     # HS-21's must-refine time file
+        with open(f"{d}/{fname}", "w") as f:
+            f.write(text)
     rec["run"] = runmod.execute(runmod.run_commands(name, build, ranks), d, f"{d}/enzo.log",
                                 timeout)
     return rec
@@ -582,6 +585,33 @@ def judge_stage_a(runs):
     R["tracer_leaf_moving"] = judged(
         lambda: evaluate.tracer_leaf_moving(moving, phi_c, oks=oks, end=end),
         [(("tracer_leaf_moving", "diag", r, ""), ok) for r, ok in sorted(oks.items())])
+    # HS-20 to HS-22 (source notes §35): the decision record and the dumps of each rank count
+    from experiments.stg04_3d.t1 import leaf_record
+
+    def leaf_runs(name):
+        runs_, keys = {}, []
+        for r in problems.ranks(name):
+            dl, ok, _ = leg(name, "diag", r, diag=True)
+            if ok:
+                try:
+                    runs_[r] = (leaf_record.read(runmod.run_dir(name, "diag", r), r),
+                                {x["cycle"]: x["tracers"] for x in dl})
+                except (OSError, leaf_record.RecordError) as e:    # recorded; the leg fails
+                    R.setdefault("missing_samples", {})[f"{name} diag ranks={r}"] = str(e)
+                    ok = False
+            keys.append(((name, "diag", r, ""), ok))
+        return runs_, keys
+    gs, k_gs = leaf_runs("tracer_ghost_source")
+    R["tracer_ghost_source"] = judged(lambda: leaf_record.ghost_source(gs, problems.ranks("tracer_ghost_source")),
+                                      k_gs)
+    sm, k_sm = leaf_runs("tracer_removed_child_seam")
+    R["tracer_removed_child_seam"] = judged(
+        lambda: leaf_record.removed_child_seam(sm, problems.SEAM_CHILD, problems.ranks("tracer_removed_child_seam")),
+        k_sm)
+    rf, k_rf = leaf_runs("tracer_right_face")
+    R["tracer_right_face"] = judged(
+        lambda: leaf_record.right_face(rf, problems.RIGHT_FACE_TRACERS, problems.RIGHT_FACE_EXPECT,
+                                       problems.ranks("tracer_right_face")), k_rf)
     for name, case in (("dump_model_stop", "stop"), ("dump_model_coincident", "coincident")):
         key = (name, "patched", 1, "")
         legs[key] = leg_ok(runs, key)
@@ -590,8 +620,8 @@ def judge_stage_a(runs):
     legs[key], legs[rkey] = leg_ok(runs, key), leg_ok(runs, rkey)
     R["cpu_dump_split"] = judged(lambda: judge_cpu_split(runs), [(key, legs[key]),
                                                                 (rkey, legs[rkey])])
-    # HS-23 (source notes §34): the verifier on the real clean dumps; the chunk_64 legs are not
-    # written yet, so its verdict stays false and stage B cannot run
+    # HS-23 (source notes §34): the verifier on the real clean dumps, then the chunk_64 legs,
+    # which run only with their inputs set in the frozen T1 request
     from experiments.stg04_3d.t1 import real_dump
     hydro_paths = [x["path"] for x in src] if src else []
     fz = (R.get("write_check") or {}).get("frozen_schema", {}).get("T3")
@@ -833,8 +863,10 @@ HARD_STOPS = (
     ("HS-23", "the verifier, chunk adapter and cap on real dumps: integrity, time and space",
      ("judged", "real_dump_checks")),
 )
-# HS-17 and HS-19 to HS-23 have no judge written yet; their verdicts are missing, so they fail
-# and stage B cannot run until each is written (or, for HS-19, Peter moves it to T2).
+# HS-17 and HS-19 have no judge written yet; their verdicts are missing, so they fail and stage
+# B cannot run until each is written (or, for HS-19, Peter moves it to T2). HS-20 to HS-22 are
+# judged from the diagnostic build's decision record (t1/leaf_record.py); until the build
+# carries that record their runs write none and the judges fail.
 # Test 4's precedence: the phi_c rule needs test 4's conservation (Q-04), so a real Q-04 failure
 # also fails HS-16, and T1 then stops for Peter rather than taking the fallback.
 QUALIFICATION = (

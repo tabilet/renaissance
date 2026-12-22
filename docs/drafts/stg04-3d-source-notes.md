@@ -1535,3 +1535,36 @@ tests: an eligible tracer omitted from DECIDE and WAIT, an ANSWER from a rank ot
 leaf's, a ghost or parent value whose recomputed predicate disagrees with the claim, and a
 child that disappears at a rebuild other than the one with the crossings.
 
+**Part 1 written (the record's reader and check, the judges, the problems).** `t1/leaf_record.py`
+reads `t1leaf.<rank>.txt` (its docstring is the line format the diagnostic build will write;
+hexadecimal floats only, nonfinite values refused, a missing rank, an unknown or short line,
+a bad CHECK count or lines after the last CHECK fail) and assembles the calls (every rank's
+CALL, GRID and POSTGRID agreeing, lines inside the call they name, FLAGSET after the rank's
+last call). `decisions` checks every call by the oracle: a valid table; one roster entry per
+eligible tracer, owned by the listing rank; exactly one DECIDE or WAIT per roster ID and none
+outside it; a WAIT only where the oracle finds no grid, never at level 0; the wrap bit for bit;
+leaf and how; the query flag from the two ranks; one ANSWER, from the leaf's rank; the active
+cell index; and the returned value against `affected`, the predicate recomputed in the
+operands' own types (float32 or float64 from the recorded sizes). `replay` starts at the
+cycle-0 dump's CHECK (calls before it, from the initial rebuilds, are checked but not
+replayed) and applies each call's verdicts and each FLAGSET in order, checking every roster
+on entry and every later dump at its CHECK (IDs, flags, and that the last call before the dump
+is a level-0 decision over every tracer: the patch's existing decision after the level-0
+rebuild, before output). The judges: `ghost_source`, `removed_child_seam` and `right_face`, as
+items 3 to 5, each failing as not tested without its witnesses. `t1/problems.py` adds the three
+problems, `extra_files` (HS-21's time file, written by `stages.run_one` beside the parameter
+file) and `T1TracerPosition`; `t1/stages.py` judges them in stage A, a record that is missing
+or unreadable failing the leg. Two numbers changed from the design while writing them, both for
+the same reason, checked in `test_problems`: the colour box is carried by the flow, so HS-21's
+t_off is 0.004 (before any root cycle can end, so the removal comes at the end of cycle 1, with
+the box still in the child's first cells) instead of 0.05, and its tracers start only in
+x in [0.9375, 1), y in [0.40625, 0.5625), z in [0.48, 0.52); HS-20's tracers start only in
+[0.5, 0.75) x [0.375, 0.625)^2 and HS-22's lattice only in x in [0.9375, 1), so the records stay
+small. Tests: `t1/test_leaf_record.py` writes records the way the build will and breaks one
+thing at a time (a cut record, an omitted tracer, a DECIDE replaced by a WAIT, an ANSWER from
+the wrong rank, a cell index outside the active region, a wrong leaf, a wrong wrap, a returned
+value the predicate does not give, a bad table, a FLAGSET and dump flags against the replay,
+each case's untested and wrong variants); `test_problems` checks the stagings' numbers and that
+the floor-history diff carries neither parameter nor the record. Part 2 is the diagnostic
+patch that writes the record and places the tracers.
+

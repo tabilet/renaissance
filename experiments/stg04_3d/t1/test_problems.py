@@ -33,7 +33,8 @@ class Problems(unittest.TestCase):
                  "periodic_flow": "8", "pancake": "20", "tracer_restart": "20",
                  "streaming_decay": "22", "ic_64": "30", "tracer_leaf_static": "8",
                  "tracer_leaf_moving": "8", "dump_model_stop": "22",
-                 "dump_model_coincident": "22", "cpu_dump_split": "22"}
+                 "dump_model_coincident": "22", "cpu_dump_split": "22",
+                 "tracer_ghost_source": "8", "tracer_removed_child_seam": "8", "tracer_right_face": "8"}
         seen = set()
         for name, b, p in _all():
             self.assertEqual(p["ProblemType"], types[name], name)
@@ -61,6 +62,58 @@ class Problems(unittest.TestCase):
         inside = lambda c: lo <= c < hi
         self.assertTrue(inside(0.59375) and not inside(0.609375))
         self.assertTrue(not inside(0.40625) and inside(0.4140625))
+
+    def test_compiled_leaf_cases(self):
+        """HS-20 to HS-22 (source notes §35): the stagings' numbers, from the parameters."""
+        g20 = P.enzo_params("tracer_ghost_source", "diag")
+        self.assertEqual((g20["KHBulkVelocity"], g20["T1LeafDecisionLog"]), ("-1.0", "1"))
+        self.assertEqual(P.ranks("tracer_ghost_source"), (2, 8))
+        hi = float(g20["T1FloorColourRegionRight"].split()[0])
+        self.assertEqual(hi, 31 / 64)                       # a level-2 face
+        dx2 = 1 / 64
+        landing, neighbour = 0.5 - dx2 / 2, 0.5 - 1.5 * dx2  # centres 0.4921875 and 0.4765625
+        self.assertTrue(neighbour < hi < landing)
+        lo_x = float(g20["TracerParticleCreationLeftEdge"].split()[0])
+        self.assertEqual(lo_x, 0.5)                          # every tracer starts right of the seam
+
+        s21 = P.enzo_params("tracer_removed_child_seam", "diag")
+        self.assertEqual((s21["CellFlaggingMethod"], s21["MaximumRefinementLevel"]), ("12", "1"))
+        self.assertEqual(s21["MustRefineRegionFile"], P.SEAM_TIME_FILE)
+        rows = [l.split() for l in P.extra_files("tracer_removed_child_seam")[P.SEAM_TIME_FILE].splitlines()]
+        self.assertTrue(all(len(r) == 8 for r in rows))
+        times = [float(r[0]) for r in rows]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual(times[0], 0.0)
+        self.assertGreater(times[-1], float(s21["StopTime"]))
+        self.assertEqual([r[7] for r in rows], ["1", "1", "0", "0"])
+        self.assertTrue(all(" ".join(r[1:7]) == "0 0 0 0.125 1 1" for r in rows))
+        # T_OFF before the first root cycle can end: CFL x root dx / (|v| + c_s)
+        cs = (1.4 * float(s21["KHOuterPressure"]) / float(s21["KHOuterDensity"])) ** 0.5
+        dt_min = float(s21["CourantSafetyNumber"]) * (1 / 16) / (1 + cs)
+        self.assertLess(P.SEAM_T_OFF, dt_min)
+        spacing = float(s21["TracerParticleCreationSpacing"])
+        self.assertLess(spacing, dt_min * 1.0)               # crossings in every root cycle
+        self.assertEqual(P.extra_files("tracer_right_face"), {})
+
+        f22 = P.enzo_params("tracer_right_face", "diag")
+        self.assertEqual(f22["KHBulkVelocity"], "0")
+        self.assertEqual([tuple(float(x) for x in f22[f"T1TracerPosition[{k}]"].split()) for k in (0, 1)],
+                         list(P.RIGHT_FACE_TRACERS))
+        self.assertEqual(P.ranks("tracer_right_face"), (1, 2, 8))
+        # the colour box against the child's cells at the wrapped positions
+        box = [float(x) for x in f22["T1FloorColourRegionRight"].split()]
+        for (x, y, z), want in zip(P.RIGHT_FACE_TRACERS, P.RIGHT_FACE_EXPECT):
+            cx, cy = 1 / 64, (int(y * 32) + 0.5) / 32
+            self.assertEqual(cx < box[0] and cy < box[1], want)
+
+    def test_the_run_builds_carry_no_leaf_record(self):
+        """The decision record and the tracer placement are in the diagnostic diff only."""
+        import os
+        here = os.path.dirname(os.path.dirname(os.path.abspath(P.__file__)))
+        with open(os.path.join(here, "enzo-patch", "stg04-floor-history.diff")) as f:
+            floor = f.read()
+        for name in ("T1LeafDecisionLog", "T1TracerPosition", "t1leaf."):
+            self.assertNotIn(name, floor)
 
     def test_unequal_dimensions_and_event_log(self):
         for name in ("mixing_leakage", "refine_derefine", "mpi_1_and_8", "restart",
