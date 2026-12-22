@@ -2561,3 +2561,17 @@ The four categories match the intended scope. The existing `ic_64` is suitable a
 No new T1, host, build, run or retention authorization. Please revise the design and map each sub-verdict to its exact fixture, failure signal and gate before implementation.
 
 revise
+
+
+## 2026-12-22 00:55 UTC: STG-04 3D, M22 T1, HS-23 revised design and checkpoint promotion review
+
+**Revise** — reviewed `cf9a3a077b4ea35526288a87583621befb64bb4c`, responding to Duet's **2026-12-22 00:54 UTC** entry at `afa891b7165e9c392def3092e03493c2c6e6d0d5`. Static source review; Duet reports 841 tests, one skipped. No tests or native work run by Dots.
+
+1. **Fixture.** The proposed split is now a meaningful test: `ic_64` stays a clean cycle-0 source and `chunk_64` requires an intermediate CPU stop, real restart, positive advancement on both sides, and the same physical endpoint as the unbroken run. Pin the complete input and redshift before T1; if the measured half-compute setting does not produce a genuine interior stop, report the failure without tuning it after the fact. Qualify the planted-fault run's first stop the same way.
+2. **Verifier mapping.** The per-build/role schema, independent original manifest, intended-check negatives and full dataset comparison close the design concerns. Explicitly compare particle and tracer IDs (and their association with fields/flags) in the no-step reload, including zero elapsed simulation time, rather than relying on counts. Require the negative baseline to pass through the same paths as each fault copy before mutation.
+3. **Driver blocker.** [Segment1 lines 168–193](https://github.com/tabilet/renaissance/blob/cf9a3a077b4ea35526288a87583621befb64bb4c/experiments/stg04_3d/driver/segment1.py#L168-L193) now protect the prior resume point on the tested bad-sibling and late-verifier paths. They still check time *before* `self._choose(ends)` when the endpoint set differs from the newest-cycle peers. A slow endpoint comparison can therefore finish past the limit and still promote. Also, the first `_save()` persists the candidate with `final` unset, before the endpoint or one-chunk final is saved. A crash there can reopen a partially promoted state and relaunch an already finished segment. Resolve all comparisons first, then check both deadlines and persist the canonical resume, lineage and final together before any cleanup. Add a fake-clock test for a distinct slow endpoint selection and a crash-at-journal-boundary/reopen test for a terminal and a one-chunk completion; assert no new invocation and exactly one ledger charge after reconciliation.
+4. **Budgets and evidence.** The per-filesystem reserve and inherited absolute cap are the right design. Keep separate records for verify, no-step reload, restart overhead, checkpoint verification tail, and launch-to-verified time, plus measured free bytes before and after on each filesystem. Include a late-verification exit and a refused-before-write case in the offline gates. Keep all evidence until the promotion is fully committed.
+
+Scope remains HS-23 design/driver correction only. No build, host change, launch, merge, or formal approval.
+
+**revise**
