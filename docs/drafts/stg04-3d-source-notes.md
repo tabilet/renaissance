@@ -2104,3 +2104,66 @@ stopping `camb`, `build` and `stageA` before any command or stage runs, with its
    sharing one bound; `--no-cache-dir`; the commit check on a real repository; the space floor
    before and during a real command. `t1/test_preflight.py` gains per-device budgets, the probe's
    own file, and the narrow-margin total.
+
+### Second revision, for Dots' 20:46 UTC review of 16aa63f
+
+1. *Stage B's evidence, from the real evaluators.* `stages._pulse_leg` now reads the floor event
+   log first (no log is `missing`) and tests events outside the pulse window on **both** legs
+   before either evaluator runs (`floor_outside_window`). Every result then carries `evidence`
+   from `stages.pulse_evidence`, and only `"complete"` can count: for the traced leg an exact
+   True or False verdict, at least one event in the window, at least one exposed tracer and no
+   exposed tracer missing at the next output; for the untraced leg an exact verdict, a finite
+   positive floored mass and a finite missed fraction and colour recovery. Anything else
+   (no log, no event, no exposure, a tracer gone, zero floored mass, a non-finite or absent
+   fraction, `verdict` None) is `unevaluable`. `_judge_stage_b` gives `stop_for_peter` with
+   `stop_causes` unless both legs are complete; test 9 is read from the measured verdict and
+   fraction, with no `bool(None)` and no default of 1. Tests run the real `evaluate.pulse_traced`
+   and `evaluate.pulse_untraced` on the existing pulse fixtures: a measured unflagged tracer and a
+   measured missed mass above 1% are fallbacks, every unevaluable case and the outside-window case
+   on either leg are stops.
+2. *Timeouts and shutdown.* `run.execute` fails closed: past its own limit or the cap's, when a
+   member of its process group outlives the leader, or below the space floor, the record's
+   `returncode` is never 0 (124 stands in for a leader that exited 0; `leader_returncode` keeps
+   what it said), so the `camb`, fetch, build and MUSIC checks and `leg_ok` all refuse it. The
+   record names `limited_by` ("cap" when what was left of the cap was at most the command's own
+   limit, equality included), `own_limit_s` and `cap_left_s`. Stopping a group sends SIGTERM to
+   the whole group, then SIGKILL if any live member is left (read from `/proc`, zombies not
+   counted), each followed by a bounded wait of `GRACE_S` = 60 s, then a last bounded wait of
+   `REAP_S` = 10 s for the leader; there is no unbounded wait. If any member is still alive the
+   step stops with `ShutdownStop` (`shutdown_unconfirmed`), so no next command starts. The six-hour
+   figure is the **launch cutoff** (nothing new starts after it); the shutdown and record grace
+   after it is at most 2 × 60 + 10 s per running command plus writing the record. The in-process
+   work that was not yet under the cap now is: the patch digests, `input_identity`,
+   `stages.binding`, the binary digests, the diagnostic-name check and the CAMB library and tree
+   digests; and no step publishes success, or writes the attempt manifest, once the cap is used
+   up. `Cap.bounded` arms the sooner of its own and any enclosing alarm and re-arms what is left
+   of the outer one on leaving, so a nested call never removes its enclosing deadline. Tests: an
+   exit 0 on SIGTERM after a timeout fails; the cap at exactly the command's own limit counts as
+   the cap's; a child that outlives its leader is stopped and fails; a group ignoring SIGTERM
+   gets SIGKILL within the bounds; a nested bound keeps the outer deadline.
+3. *Space at every destination.* The floor is checked on the same roles the preflight budgets,
+   each where it actually is: `out`, `opt`, `src` (the sources and Enzo worktrees, now budgeted
+   apart from `opt`: 1.5 GB of the build's 6, with 4.5 in `opt`), the venv, the temporary
+   directory, and the command's own directory. It is checked before a command starts, every 5 s
+   while it runs, and again when it ends (a fast write can finish between samples), and after
+   each stage part for the in-process writes between commands (records, the judging and
+   HS-23's own copies, which keep their gates). The record names the role, path, free bytes and
+   time. The floor is a stop threshold sampled every 5 s, not a guaranteed minimum. An earlier
+   log of the same name is moved aside, never overwritten.
+4. *Durable records.* The step's record is written, with the cap's start and deadline (the cap's
+   start is the T1 run's identity), before anything else, so a cap already used up at entry and a
+   patch digest that does not match both leave a terminal record; the patch check now runs inside
+   the step under the cap. The record is kept after each judged part of stage A (the stage A
+   judging, the round trip, HS-19) and after each stage B leg. A stage that did not finish has
+   `completed` false and an incomplete outcome; a finished scientific stop or fallback has
+   `completed` true. Exit codes fail closed: 0 only for `camb_built`, `built`, `stage_b` and
+   `patch_accepted`, 4 for `fallback`, 3 for everything else, an unexpected stage outcome being
+   recorded as `stop_for_peter`. `camb` requires both package lists to be read in full (no
+   truncation, exit 0), stops before any change if the first cannot be read, and fails unless the
+   only difference between them is setuptools 84.2.1. The CAMB record check also requires the
+   camb step to have run under the same cap, so a CAMB build from another T1 attempt is refused.
+   After any stop, nothing is retried without Peter's separate yes.
+5. *Tests:* `t1/test_launch.py` now 40 tests, adding the real-evaluator classification, the
+   shutdown cases with real processes, the watched destinations, the nested cap, the entry
+   records, the deadline, the unknown outcome, the space check between parts, the package-list
+   diff and the kept log.

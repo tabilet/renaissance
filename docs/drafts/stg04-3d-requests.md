@@ -353,35 +353,44 @@ $PY -m experiments.stg04_3d.t1.run stageB --commit $C --camb-path $CAMB --x-h2 4
   records the venv's package list before and after, `pip check`, the installed version, both
   lock digests, `camb/camblib.so`'s SHA-256 and the tree digest. Both commands share 30 minutes.
 - `build` and both stages run only if `record-camb.json` is complete for the same commit and the
-  CAMB library and tree are still those bytes. `build` retires any earlier attempt manifest,
+  same cap, and the CAMB library and tree are still those bytes. `camb` fails unless the venv's
+  full package list, read before and after, differs only by setuptools 84.2.1. `build` retires any earlier attempt manifest,
   fetches and verifies the sources, builds, hashes each binary, checks that only the diagnostic
   build carries the diagnostic names, and only then publishes the attempt manifest.
 - `stageA` prints its record's path and digest, its outcome and the chosen φ_c, and exits **0**
-  only for `stage_b`, **3** for a stop for Peter and **4** for plan §6.2's fallback. Stage B is run
+  only for `stage_b`, **3** for a stop for Peter (or any incomplete or unexpected result) and
+  **4** for plan §6.2's fallback. Stage B is run
   only after an exit of 0, with the printed φ_c and digest; its gate checks both against the
   stored record. Stage B exits 0 when the patch is accepted, 4 for the fallback, 3 for a stop.
 - `--x-h2 4e-10` is the initial x_H₂ at z = 200, read from Galli & Palla 2013 Figure 2; step 0
   checks how much it matters and reports, without changing it.
 
 **A six-hour bounded attempt.** One cap, kept on disk from the `camb` step's start, covers every
-step, check and pause. The estimate (source notes §38) is **about 3.1 to 7.4 hours**, from the
+step, check and pause. Six hours is the launch cutoff: nothing new starts after it. Stopping what
+is running then takes at most 2 × 60 s plus 10 s per command (SIGTERM, SIGKILL, reaping), and the
+record is written after that. The estimate (source notes §38) is **about 3.1 to 7.4 hours**, from the
 dump layout and grid sizes, since nothing has been timed; there is a real chance that T1 stops at
-the cap before stage B. At the cap nothing new starts, the running command gets SIGTERM and after
-60 s SIGKILL, the step's record is written with `cap_reached`, and T1 stops for Peter. There is no
+the cap before stage B. At the cap nothing new starts, the running command's whole process group gets
+SIGTERM and then SIGKILL, each with a bounded wait, the step's record is written with
+`cap_reached`, and T1 stops for Peter. A command that runs past its own limit fails whatever its
+exit status, and a process group that cannot be shown stopped stops T1. There is no
 extension and no automatic retry; running again needs his new yes.
 
-**Records at every stop.** Each step's record (`record-<step>.json`) is written atomically when
-the step starts and after every command, run and judged part, and on any exit: a stop by the cap,
+**Records at every stop.** Each step's record (`record-<step>.json`) is written atomically before
+anything else in the step (with the cap's start and deadline), and after every command, run,
+judged part and stage B leg, and on any exit: a stop by the cap,
 the space floor, a failed command or check, or an interrupt keeps what was done, marked
-incomplete, with the cause. An incomplete stage is never marked complete, and an earlier record
-is kept beside the new one.
+incomplete, with the cause. An incomplete stage is never marked complete; earlier records and
+logs are kept beside the new ones.
 
 **Space.** Writes go only under `/srv/kinet-data/renaissance/stg04-3d/` (`venv`, `opt/camb`,
 `opt/build`, `opt/grackle`, `src`, `t1`) and the temporary directory. Before each step the
 preflight measures each destination's own filesystem and stops if any is short of what the step
 writes there plus a 2 GB floor (in GB of 10⁹ bytes: `camb` about 1.7, `build` 7.2, `stageA` 13.7,
 `stageB` 7, spread over the destinations as source notes §38 gives). Every command also runs under
-that floor: it does not start, and is stopped, if free space where it may write falls below 2 GB.
+that floor on every destination it may write (`out`, `opt`, `src`, the venv, the temporary
+directory and its own directory): it does not start, is stopped, and fails on completion, if
+free space there falls below 2 GB, sampled every 5 s.
 Inside stage A, HS-23 measures against its own allocation (`RESERVE_BYTES` 4,655,677,440,
 `REST_OF_T1_BYTES` 6,000,000,000, `LEG_BYTES` 775,946,240). These are estimates with a factor 2
 margin, not measurements. Kept on `/srv/kinet-data` through stage A: about 22.1 GB with the floor,
@@ -410,8 +419,9 @@ for a decision with Peter and Dots, and nothing after it runs:
   result never makes the unpatched CPU-time path safe or authorizes it), the yt round trip, the
   reducer's tests and HS-19, φ_c frozen by the approved rule (no qualifying value, or an unusable
   test 4, stops here), the Grackle check, floor test 1's floor physics, and HS-23;
-- in stage B, a pulse leg with missing or unjudgeable evidence, or the floor acting outside the
-  pulse window;
+- in stage B, a pulse leg whose evidence is not complete (no or a malformed event log, no event
+  or exposed tracer in the window, a tracer missing, zero floored mass, a non-finite or absent
+  fraction or verdict), or the floor acting outside the pulse window on either leg;
 - a failed velocity, energy or floor-physics check.
 
 **What takes plan §6.2's fallback instead (exit 4).** Only once none of the stops occurred: if any

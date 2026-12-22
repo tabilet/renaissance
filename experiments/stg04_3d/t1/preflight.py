@@ -24,14 +24,15 @@ GB = 1_000_000_000
 # with a factor 2 margin, in GB of 10^9 bytes, not a measurement:
 # - camb: CAMB 2.0.5 and forutils with their build, about 0.3 GB, into opt; the setuptools wheel
 #   into the venv; the records into out; pip's and the build's temporary files;
-# - build: the clone and three Enzo worktrees (about 0.3 GB each), three Enzo build trees (about
-#   0.5 GB each), Grackle, MUSIC and the one-zone driver, about 3 GB, into opt;
+# - build: the three sources' clones and the three Enzo worktrees, about 0.75 GB, into src; three
+#   Enzo build trees (about 0.5 GB each), Grackle, MUSIC and the one-zone driver, about 2.25 GB,
+#   into opt; the compilers' temporary files;
 # - stage A, into out: HS-23's whole allocation and what the rest of T1 needs after it (both in
 #   real_dump), and the other stage A runs (16^3 to 32^3 grids and the 64^3 ICs, about 1 GB),
 #   doubled;
 # - stage B, into out: the rest of T1 (real_dump.REST_OF_T1_BYTES).
 NEEDS = {"camb": {"opt": 1 * GB, "venv": GB // 10, "out": GB // 10, "tmp": GB // 2},
-         "build": {"opt": 6 * GB, "out": GB // 5, "tmp": 1 * GB},
+         "build": {"src": 3 * GB // 2, "opt": 9 * GB // 2, "out": GB // 5, "tmp": 1 * GB},
          "stageA": {"out": real_dump.RESERVE_BYTES + real_dump.REST_OF_T1_BYTES + 2 * GB,
                     "tmp": 1 * GB},
          "stageB": {"out": real_dump.REST_OF_T1_BYTES, "tmp": 1 * GB}}
@@ -128,7 +129,8 @@ def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
         rec["packages"][name] = have
         if have != want:
             problems.append(f"{name} is {have}, locked at {want}")
-    dests = {"root": root, "venv": os.path.join(root, "venv"), "out": out, "opt": opt, "tmp": tmp}
+    dests = {"root": root, "venv": os.path.join(root, "venv"), "src": os.path.join(root, "src"),
+             "out": out, "opt": opt, "tmp": tmp}
     fs = free_space(dests, NEEDS[step], min_free_bytes(), free, device)
     rec["filesystems"] = fs
     rec["needed_bytes"] = NEED_BYTES[step]

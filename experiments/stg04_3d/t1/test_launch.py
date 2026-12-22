@@ -145,7 +145,7 @@ class Outcomes(Base):
     def test_stage_b_complete_evidence_gives_fallback_or_acceptance(self):
         args = mock.Mock(phi_c=1e-3, pulse=(0.1, 0.2))
         for ok, want in ((True, "patch_accepted"), (False, "fallback")):
-            leg = {"verdict": ok, "missed_fraction": 0.001 if ok else 0.5}
+            leg = {"verdict": ok, "missed_fraction": 0.001 if ok else 0.5, "evidence": "complete"}
             with mock.patch.object(stages, "_pulse_leg", lambda name, rec, args, kw: (dict(leg), None)), \
                     mock.patch.object(stages, "tests_1_to_8", lambda aj, b: [True] * 8):
                 self.assertEqual(stages._judge_stage_b({"runs": []}, {"judged": {}}, args)["outcome"],
@@ -173,7 +173,7 @@ class CambBinding(unittest.TestCase):
         self.tmp.cleanup()
 
     def write(self, **over):
-        rec = {"completed": True, "outcome": "camb_built", "commit": COMMIT,
+        rec = {"completed": True, "outcome": "camb_built", "commit": COMMIT, "cap": {"started": 1.0},
                "camblib_sha256": runmod.sha256(os.path.join(self.path, "camb", "camblib.so")),
                "camb_sha256": runmod.tree_sha256(self.path)}
         rec.update(over)
@@ -182,22 +182,27 @@ class CambBinding(unittest.TestCase):
 
     def test_the_recorded_build_passes(self):
         self.write()
-        self.assertEqual(runmod.camb_record_check(self.path, COMMIT), [])
+        self.assertEqual(runmod.camb_record_check(self.path, COMMIT, 1.0), [])
 
     def test_refusals(self):
-        self.assertIn("no record of the camb step", runmod.camb_record_check(self.path, COMMIT))
+        self.assertIn("no record of the camb step", runmod.camb_record_check(self.path, COMMIT, 1.0))
         self.write(completed=False)
-        self.assertTrue(runmod.camb_record_check(self.path, COMMIT))
+        self.assertTrue(runmod.camb_record_check(self.path, COMMIT, 1.0))
         self.write(commit="b" * 40)
-        self.assertTrue(runmod.camb_record_check(self.path, COMMIT))
+        self.assertTrue(runmod.camb_record_check(self.path, COMMIT, 1.0))
         self.write()
-        self.assertTrue(runmod.camb_record_check("/elsewhere/CAMB-2.0.5", COMMIT))
+        self.assertTrue(runmod.camb_record_check("/elsewhere/CAMB-2.0.5", COMMIT, 1.0))
         with open(os.path.join(self.path, "camb", "camblib.so"), "wb") as f:
             f.write(b"substituted")                 # a tree changed between camb and build
-        probs = runmod.camb_record_check(self.path, COMMIT)
+        probs = runmod.camb_record_check(self.path, COMMIT, 1.0)
         self.assertTrue(any("camblib.so" in p for p in probs))
         self.write(camb_sha256=None)
-        self.assertTrue(runmod.camb_record_check(self.path, COMMIT))
+        self.assertTrue(runmod.camb_record_check(self.path, COMMIT, 1.0))
+
+    def test_another_cap_is_another_attempt(self):
+        self.write()
+        self.assertIn("the camb step ran under another cap, not this T1 attempt's",
+                      runmod.camb_record_check(self.path, COMMIT, 2.0))
 
 
 class CambStep(Base):
@@ -225,13 +230,13 @@ class CambStep(Base):
 
     def test_one_bound_for_both_commands(self):
         limits = []
-        clock = iter([0.0, 0.0, 1000.0, 1000.0] + [1000.0] * 20)
+        clock = lambda: 1000.0 if limits else 0.0           # the first command takes 1000 s
         with mock.patch.object(runmod, "CAMB_ROOT", os.path.join(self.tmp.name, "new")), \
                 mock.patch.object(runmod, "OPT", os.path.join(self.tmp.name, "opt")), \
                 mock.patch.object(runmod, "ROOT", self.tmp.name), \
                 mock.patch("importlib.metadata.version", lambda n: None), \
-                mock.patch.object(runmod, "_capture", lambda argv, own_s=300: {"returncode": 0, "stdout": ""}), \
-                mock.patch.object(runmod.time, "time", lambda: next(clock)), \
+                mock.patch.object(runmod, "_capture", lambda argv, own_s=300: {"returncode": 0, "stdout": "pip==25.0\n"}), \
+                mock.patch.object(runmod.time, "time", clock), \
                 mock.patch.object(runmod, "execute",
                                   lambda cmd, cwd, log, t, *a, **k: limits.append(t) or {"returncode": 0}):
             with self.assertRaises(SystemExit):        # setuptools and the library are absent here
@@ -298,6 +303,7 @@ class SpaceFloor(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.c = mock.Mock()
         self.c.timeout.side_effect = lambda s: s
+        self.c.remaining_s.return_value = 10 ** 6
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -327,3 +333,293 @@ class SpaceFloor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PulseEvidenceRealEvaluator(unittest.TestCase):
+    """Dots' 20:46 UTC review item 1: the real evaluators' outputs, not mocks with markers."""
+
+    def setUp(self):
+        import numpy as np
+        from experiments.stg04_3d.t1 import evaluate as E
+        from experiments.stg04_3d.t1.test_evaluate import pulse_dump
+        self.E, self.np, self.pd = E, np, pulse_dump
+        c = np.zeros((2, 2, 2))
+        c[0, 0, 0] = 1
+        self.c = c
+        self.before = pulse_dump(c, c, [True, False], 0.125, 1.0)
+        self.after = pulse_dump(c * 0.1, c, [True, False], 0.125, 1.5)
+
+    def ev(self, name, res):
+        return stages.pulse_evidence(name, res)
+
+    def test_traced(self):
+        E, b, a = self.E, self.before, self.after
+        good = E.pulse_traced([b, a], 1.2, events=[{"time": 1.1, "tracers": {1}}], t_start=1.0)
+        self.assertEqual(self.ev("pulse_traced", good), "complete")
+        unflagged = E.pulse_traced([b, self.pd(self.c, self.c, [False, False], 0.125, 1.5)], 1.2,
+                                   events=[{"time": 1.1, "tracers": {1}}], t_start=1.0)
+        self.assertFalse(unflagged["verdict"])
+        self.assertEqual(self.ev("pulse_traced", unflagged), "complete")   # a measured failure
+        outside = E.pulse_traced([b, a], 1.2, events=[{"time": 1.1, "tracers": {1}},
+                                                      {"time": 1.3, "tracers": {2}}], t_start=1.0)
+        self.assertEqual(self.ev("pulse_traced", outside), "floor_outside_window")
+        for res in (E.pulse_traced([b, a], 1.2),                                   # no log
+                    E.pulse_traced([b, a], 1.2, events=[], t_start=1.0),           # no event
+                    E.pulse_traced([b, a], 1.2, events=[{"time": 1.1, "tracers": set()}],
+                                   t_start=1.0),                                    # no exposure
+                    E.pulse_traced([b, a], 1.2, events=[{"time": 1.1, "tracers": {9}}],
+                                   t_start=1.0),                                    # a tracer gone
+                    None, {"verdict": None}):
+            self.assertEqual(self.ev("pulse_traced", res), "unevaluable", res)
+
+    def test_untraced(self):
+        E, c = self.E, self.c
+        ok = E.pulse_untraced([self.pd(c, c, [False, False], 0.125, 1.5)], 1.2, 1e-3)
+        self.assertEqual(self.ev("pulse_untraced", ok), "complete")
+        bad = E.pulse_untraced([self.pd(c, c * 1e-4, [False, False], 0.125, 1.5)], 1.2, 1e-3)
+        self.assertFalse(bad["verdict"])
+        self.assertEqual(self.ev("pulse_untraced", bad), "complete")       # measured: a fallback
+        nothing = E.pulse_untraced([self.pd(c, c, [False, False], 0.0, 1.5)], 1.2, 1e-3)
+        self.assertEqual(self.ev("pulse_untraced", nothing), "unevaluable")  # zero floored mass
+        for frac in (float("nan"), float("inf"), None):
+            r = dict(ok, missed_fraction=frac)
+            self.assertEqual(self.ev("pulse_untraced", r), "unevaluable", frac)
+        self.assertEqual(self.ev("pulse_untraced", dict(ok, verdict=None)), "unevaluable")
+
+    def judge_b(self, traced, untraced):
+        legs = {"pulse_traced": traced, "pulse_untraced": untraced}
+        args = mock.Mock(phi_c=1e-3, pulse=(1.0, 1.2))
+        with mock.patch.object(stages, "_pulse_leg",
+                               lambda name, rec, args, kw: (dict(legs[name], evidence=
+                                                                 stages.pulse_evidence(name, legs[name])), None)), \
+                mock.patch.object(stages, "tests_1_to_8", lambda aj, b: [True] * 8):
+            return stages._judge_stage_b({"runs": []}, {"judged": {}}, args)
+
+    def test_stage_b_outcomes_from_real_results(self):
+        E, b, a, c = self.E, self.before, self.after, self.c
+        tr_ok = E.pulse_traced([b, a], 1.2, events=[{"time": 1.1, "tracers": {1}}], t_start=1.0)
+        tr_out = E.pulse_traced([b, a], 1.2, events=[{"time": 1.1, "tracers": {1}},
+                                                     {"time": 1.3, "tracers": {2}}], t_start=1.0)
+        un_ok = E.pulse_untraced([self.pd(c, c, [False, False], 0.125, 1.5)], 1.2, 1e-3)
+        un_bad = E.pulse_untraced([self.pd(c, c * 1e-4, [False, False], 0.125, 1.5)], 1.2, 1e-3)
+        un_none = E.pulse_untraced([self.pd(c, c, [False, False], 0.0, 1.5)], 1.2, 1e-3)
+        self.assertEqual(self.judge_b(tr_ok, un_ok)["outcome"], "patch_accepted")
+        self.assertEqual(self.judge_b(tr_ok, un_bad)["outcome"], "fallback")
+        self.assertEqual(self.judge_b(tr_out, un_ok)["outcome"], "stop_for_peter")
+        self.assertEqual(self.judge_b(tr_ok, un_none)["outcome"], "stop_for_peter")
+        self.assertEqual(self.judge_b(E.pulse_traced([b, a], 1.2), un_ok)["outcome"], "stop_for_peter")
+
+    def test_pulse_leg_checks_outside_window_on_both_legs_first(self):
+        good = [{"cycle": 0, "time": 0.0}, {"cycle": 9, "time": 1.5}]
+        events = [{"time": 1.1, "tracers": {1}}, {"time": 1.3, "tracers": {2}}]
+        rec = {"runs": [{"problem": n, "build": "diag", "ranks": 8, "tag": "", "run": {"returncode": 0}}
+                        for n in ("pulse_traced", "pulse_untraced")]}
+        args = mock.Mock(phi_c=1e-3, pulse=(1.0, 1.2))
+        for name in ("pulse_traced", "pulse_untraced"):
+            with mock.patch.object(stages, "dumps_of", return_value=good), \
+                    mock.patch.object(stages, "intended_end", return_value={}), \
+                    mock.patch.object(stages.evaluate, "reaches", return_value=True), \
+                    mock.patch.object(stages, "covers", return_value=True), \
+                    mock.patch.object(stages, "required_samples", return_value={}), \
+                    mock.patch.object(stages.evaluate, "read_floor_events", return_value=(events, 1.5)), \
+                    mock.patch.object(stages.evaluate, "pulse_traced",
+                                      side_effect=AssertionError("judged before the window check")), \
+                    mock.patch.object(stages.evaluate, "pulse_untraced",
+                                      side_effect=AssertionError("judged before the window check")):
+                r, _ = stages._pulse_leg(name, rec, args, {})
+            self.assertEqual(r["evidence"], "floor_outside_window", name)
+            with mock.patch.object(stages, "dumps_of", return_value=good), \
+                    mock.patch.object(stages, "intended_end", return_value={}), \
+                    mock.patch.object(stages.evaluate, "reaches", return_value=True), \
+                    mock.patch.object(stages, "covers", return_value=True), \
+                    mock.patch.object(stages, "required_samples", return_value={}), \
+                    mock.patch.object(stages.evaluate, "read_floor_events", return_value=(None, None)):
+                r, _ = stages._pulse_leg(name, rec, args, {})
+            self.assertEqual(r["evidence"], "missing", name)
+
+
+class Shutdown(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.c = mock.Mock()
+        self.c.remaining_s.return_value = 10 ** 6
+        self.c.timeout.side_effect = lambda s: s
+        self.free = lambda p: 10 ** 12
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def x(self, code, timeout=60, grace=1.0):
+        return runmod.execute([sys.executable, "-c", code], self.tmp.name,
+                              os.path.join(self.tmp.name, "l"), timeout, the_cap=self.c,
+                              free=self.free, poll_s=0.05, grace=grace)
+
+    def test_a_timeout_never_passes_even_with_exit_0(self):
+        code = ("import signal, sys, time\n"
+                "signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))\n"
+                "time.sleep(30)\n")
+        r = self.x(code, timeout=0.5)
+        self.assertTrue(r["timed_out"])
+        self.assertEqual(r["leader_returncode"], 0)
+        self.assertEqual(r["returncode"], 124)
+        self.assertEqual(r["limited_by"], "own")
+
+    def test_the_cap_at_equality_is_the_caps_limit(self):
+        self.c.remaining_s.return_value = 0.5
+        self.c.timeout.side_effect = lambda s: min(s, 0.5)
+        with self.assertRaises(runmod.CapReached) as cm:
+            self.x("import time; time.sleep(30)", timeout=0.5)
+        self.assertEqual(json.loads(str(cm.exception))["limited_by"], "cap")
+
+    def test_a_child_that_outlives_its_leader_is_stopped_and_fails(self):
+        code = ("import subprocess, sys\n"
+                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n")
+        r = self.x(code)
+        self.assertTrue(r["descendants_outlived_leader"])
+        self.assertEqual(r["leader_returncode"], 0)
+        self.assertEqual(r["returncode"], 124)
+        self.assertFalse(r["stop"]["group_alive"])
+
+    def test_a_group_that_ignores_term_gets_kill_within_bounds(self):
+        code = ("import signal, subprocess, sys, time\n"
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                "subprocess.Popen([sys.executable, '-c', 'import signal, time; "
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)'])\n"
+                "time.sleep(60)\n")
+        import time
+        t = time.time()
+        r = self.x(code, timeout=0.5, grace=0.5)
+        self.assertLess(time.time() - t, 15)
+        self.assertEqual(r["stop"]["signals"], [15, 9])
+        self.assertFalse(r["stop"]["group_alive"])
+        self.assertNotEqual(r["returncode"], 0)
+
+    def test_space_is_checked_on_completion(self):
+        seen = iter([10 ** 12] * 6 + [10] * 100)
+        with self.assertRaises(runmod.SpaceStop) as cm:
+            runmod.execute(["true"], self.tmp.name, os.path.join(self.tmp.name, "l"), 10,
+                           the_cap=self.c, free=lambda p: next(seen), poll_s=10)
+        rec = json.loads(str(cm.exception))
+        self.assertTrue(rec["space_checked_at_end"])
+        self.assertIn(rec["space_stop"]["role"], runmod.destinations(self.tmp.name))
+
+    def test_every_destination_is_watched(self):
+        self.assertEqual(set(runmod.destinations("/x")), {"out", "opt", "src", "venv", "tmp", "cwd"})
+        for role in ("src", "venv", "tmp"):
+            path = runmod.destinations()[role]
+            low = runmod.space_low(None, 100, lambda p: 10 if p == path else 10 ** 6)
+            self.assertEqual(low["role"], role)
+
+
+class NestedCap(unittest.TestCase):
+    def test_a_nested_bound_keeps_the_outer_deadline(self):
+        import signal
+        import time
+        c = runmod.Cap(os.path.join(tempfile.mkdtemp(), "cap.json"), cap_s=1.0)
+        def inner():
+            return c.bounded("inner", lambda: "x")
+        def outer():
+            self.assertEqual(inner(), "x")
+            left, _ = signal.getitimer(signal.ITIMER_REAL)
+            self.assertGreater(left, 0)                  # the outer alarm is re-armed
+            time.sleep(5)
+        t = time.time()
+        with self.assertRaises(runmod.CapReached):
+            c.bounded("outer", outer)
+        self.assertLess(time.time() - t, 3)
+
+
+class EntryRecords(Base):
+    def test_a_used_up_cap_at_entry_leaves_a_record(self):
+        runmod.cap.return_value.remaining_s.return_value = 0
+        with self.assertRaises(runmod.CapReached):
+            runmod.main(["build", "--execute", "--commit", COMMIT])
+        r = self.record("build")
+        self.assertEqual((r["outcome"], r["completed"]), ("cap_reached", False))
+        self.assertIn("cap", r)
+
+    def test_a_patch_digest_failure_leaves_a_record(self):
+        with mock.patch.object(runmod, "check_patch_hashes", side_effect=SystemExit("patch differs")):
+            with self.assertRaises(SystemExit):
+                runmod.main(["build", "--execute", "--commit", COMMIT])
+        r = self.record("build")
+        self.assertEqual((r["outcome"], r["completed"]), ("stopped", False))
+
+    def test_no_success_after_the_deadline(self):
+        runmod.write_attempt({"b": 1}, runmod.input_identity(mock.Mock(x_h2=4e-10, camb_path=self.camb)))
+        left = iter([100] + [0] * 50)
+        runmod.cap.return_value.remaining_s.side_effect = lambda: next(left)
+        with mock.patch.object(stages, "run_stage", lambda *a: {"gates": {"outcome": "stage_b"}}):
+            with self.assertRaises(runmod.CapReached):
+                runmod.main(self.stage_args())
+        r = self.record("stageA")
+        self.assertEqual((r["outcome"], r["completed"]), ("cap_reached", False))
+
+    def test_an_unknown_outcome_fails_closed(self):
+        runmod.write_attempt({"b": 1}, runmod.input_identity(mock.Mock(x_h2=4e-10, camb_path=self.camb)))
+        with mock.patch.object(stages, "run_stage", lambda *a: {"gates": {"outcome": "something"}}):
+            self.assertEqual(runmod.main(self.stage_args()), 3)
+        self.assertEqual(self.record("stageA")["outcome"], "stop_for_peter")
+
+    def test_progress_checks_space_between_parts(self):
+        runmod.write_attempt({"b": 1}, runmod.input_identity(mock.Mock(x_h2=4e-10, camb_path=self.camb)))
+
+        def run_stage(stage, a, execute, out, progress):
+            progress({"judged": {"x": 1}})
+            raise AssertionError("not reached")
+        with mock.patch.object(stages, "run_stage", run_stage), \
+                mock.patch.object(runmod, "space_low", lambda *a, **k: {"role": "out"}):
+            with self.assertRaises(runmod.SpaceStop):
+                runmod.main(self.stage_args())
+        r = self.record("stageA")
+        self.assertEqual(r["outcome"], "space_stop")
+        self.assertEqual(r["partial"], {"judged": {"x": 1}})
+
+
+class VenvInventory(Base):
+    def run_camb(self, before, after, version="84.2.1"):
+        import shutil
+        shutil.rmtree(os.path.join(self.tmp.name, "new"), ignore_errors=True)   # the test's own tree
+        seq = iter([{"returncode": 0, "stdout": before}, {"returncode": 0, "stdout": after},
+                    {"returncode": 0, "stdout": ""}, {"returncode": 0, "stdout": version + "\n"}])
+        path = os.path.join(self.tmp.name, "new", "CAMB-2.0.5")
+        with mock.patch.object(runmod, "CAMB_ROOT", os.path.join(self.tmp.name, "new")), \
+                mock.patch.object(runmod, "CAMB_PATH", path), \
+                mock.patch.object(runmod, "OPT", os.path.join(self.tmp.name, "opt")), \
+                mock.patch.object(runmod, "ROOT", self.tmp.name), \
+                mock.patch("importlib.metadata.version", lambda n: None), \
+                mock.patch.object(runmod, "_capture", lambda argv, own_s=300: next(seq)), \
+                mock.patch.object(runmod, "execute", lambda *a, **k: (
+                    os.makedirs(os.path.join(path, "camb"), exist_ok=True),
+                    open(os.path.join(path, "camb", "camblib.so"), "wb").close(),
+                    {"returncode": 0})[-1]):
+            return runmod.main(["camb", "--execute", "--commit", COMMIT])
+
+    def test_only_setuptools_may_change(self):
+        self.assertEqual(self.run_camb("numpy==2.5.5\n", "numpy==2.5.5\nsetuptools==84.2.1\n"), 0)
+        r = self.record("camb")
+        self.assertEqual((r["outcome"], r["venv_changed"]), ("camb_built", ["setuptools"]))
+        with self.assertRaises(SystemExit):
+            self.run_camb("numpy==2.5.5\n", "numpy==2.5.6\nsetuptools==84.2.1\n")
+        self.assertIn("numpy", self.record("camb")["stopped_because"])
+
+    def test_an_unreadable_inventory_stops_before_any_change(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.run_camb("", "")
+        self.assertIn("could not be read before", str(cm.exception))
+
+
+class Logs(unittest.TestCase):
+    def test_an_earlier_log_is_kept(self):
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "build-x.log")
+        with open(log, "w") as f:
+            f.write("first")
+        c = mock.Mock()
+        c.remaining_s.return_value = 10 ** 6
+        c.timeout.side_effect = lambda s: s
+        runmod.execute(["true"], d, log, 10, the_cap=c, free=lambda p: 10 ** 12, poll_s=0.05)
+        prior = [n for n in os.listdir(d) if n.startswith("build-x.log.prior-")]
+        self.assertEqual(len(prior), 1)
+        with open(os.path.join(d, prior[0])) as f:
+            self.assertEqual(f.read(), "first")

@@ -9,6 +9,7 @@ at the frozen phi_c, and the patch decision (`judge.patch_accepted`).
 A failure to run is recorded as the test's failure with its log; nothing is retried. Written
 here, run only on yixin after Peter approves T1."""
 import json
+import math
 import os
 import shutil
 import sys
@@ -1059,13 +1060,16 @@ def run_stage(stage, args, execute, out, progress=None):
         rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
         rec["judged"]["grackle_check"] = check
         samples = rec["judged"].pop("_round_trip_samples", {})
+        progress(rec)
         rec["judged"]["round_trip"] = runmod.cap().bounded("the yt round trip", round_trips, samples)
+        progress(rec)
         rec["judged"]["reducer_pancake"] = runmod.cap().bounded(
             "the reducer on the pancake", reducer_pancake, samples.get("pancake", (False, []))[0], args,
             rec["runs"])
+        progress(rec)
         rec["gates"] = stage_a_gates(rec)
     else:
-        rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args))
+        rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args, progress))
     return rec
 
 
@@ -1073,7 +1077,9 @@ def _pulse_leg(name, rec, args, kw):
     """One pulse leg's whole judgement (Dots ebd2125 fifth review, item 3). The sample contract:
     the cycle-0 baseline, the run's own end, and an output at or after the pulse's end (the
     first output after the pulse is the judged one); the event log matched to those samples;
-    no floor action outside the window. Anything malformed is a failure record."""
+    no floor action outside the window, checked first on both legs. Every result carries
+    `evidence` (`pulse_evidence`): only "complete" can count as a measured pass or a measured
+    qualification failure."""
     t0, t_end = args.pulse
     key = (name, "diag", 8, "")
     d = dumps_of(name, "diag", 8, diag=True)
@@ -1087,17 +1093,61 @@ def _pulse_leg(name, rec, args, kw):
                 "lacks a required sample (baseline, end or the output after the pulse)",
                 "contract": contract}, d
     ev, _ = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
-    if name == "pulse_traced":
-        return evaluate.pulse_traced(d, t_end, events=ev, t_start=t0), d
+    if ev is None:
+        return {"verdict": None, "evidence": "missing", "why": "no floor event log"}, d
     outside = evaluate.outside_window(ev, t0, t_end)
     if outside:
         return {"verdict": False, "evidence": "floor_outside_window",
                 "why": "the floor acted outside the pulse window", "outside": outside[:10]}, d
-    return evaluate.pulse_untraced(d, t_end, args.phi_c), d
+    if name == "pulse_traced":
+        res = evaluate.pulse_traced(d, t_end, events=ev, t_start=t0)
+    else:
+        res = evaluate.pulse_untraced(d, t_end, args.phi_c)
+    res = dict(res)
+    res["evidence"] = pulse_evidence(name, res)
+    return res, d
 
 
-def _judge_stage_b(rec, a, args):
-    """Stage B's judging, held to the cap by its caller; each leg's whole evaluation guarded."""
+def _finite_positive(x):
+    try:
+        return math.isfinite(float(x)) and float(x) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _finite(x):
+    try:
+        return math.isfinite(float(x))
+    except (TypeError, ValueError):
+        return False
+
+
+def pulse_evidence(name, res):
+    """"complete" only when the evaluator measured what the test needs; anything else is
+    "unevaluable", a stop for Peter, never a fallback (Dots' 20:46 UTC review item 1):
+    - traced: an exact True or False verdict, at least one event in the window, at least one
+      exposed tracer, and every exposed tracer present at the next output (a missing one is not
+      a measured flag);
+    - untraced: an exact verdict, a finite positive floored mass, and a finite missed fraction
+      and colour recovery."""
+    if not isinstance(res, dict) or not isinstance(res.get("verdict"), bool):
+        return "unevaluable"
+    if res.get("outside"):
+        return "floor_outside_window"
+    if name == "pulse_traced":
+        good = (isinstance(res.get("events"), int) and res["events"] > 0
+                and isinstance(res.get("tracers"), int) and res["tracers"] > 0
+                and res.get("missing") == [])
+    else:
+        good = (_finite_positive(res.get("floored_mass")) and _finite(res.get("missed_fraction"))
+                and _finite(res.get("colour_recovery")))
+    return "complete" if good else "unevaluable"
+
+
+def _judge_stage_b(rec, a, args, progress=None):
+    """Stage B's judging, held to the cap by its caller; each leg's whole evaluation guarded,
+    and the record kept on disk after each leg."""
+    progress = progress or (lambda r: None)
     kw = {"phi_c": args.phi_c, "pulse": tuple(args.pulse)}
     b = {}
     for name in ("pulse_traced", "pulse_untraced"):
@@ -1108,18 +1158,21 @@ def _judge_stage_b(rec, a, args):
                           "why": f"could not judge: {type(e).__name__}: {e}"}, None
         if name == "pulse_untraced":
             b["leakage_beside"] = judged(lambda: evaluate.leakage(d), []) if d else None
+        rec["judged"] = b
+        progress(rec)
     rec["judged"] = b
     # Missing or inconclusive evidence, or the floor acting outside the window, is a stop for
     # Peter with its cause kept, never a fallback (Dots' 20:23 UTC review item 2).
-    missing = {n: b[n].get("why") for n in ("pulse_traced", "pulse_untraced")
-               if b[n].get("evidence") in ("missing", "floor_outside_window")}
+    missing = {n: {"evidence": b[n].get("evidence"), "why": b[n].get("why")}
+               for n in ("pulse_traced", "pulse_untraced") if b[n].get("evidence") != "complete"}
     if missing:
         rec["outcome"], rec["stop_causes"] = "stop_for_peter", missing
         rec["patch_accepted"], rec["tests_1_to_8"] = None, None
         return {k: rec[k] for k in ("judged", "patch_accepted", "tests_1_to_8", "outcome",
                                     "stop_causes")}
     r18 = tests_1_to_8(a["judged"], b)
-    t9 = (bool(b["pulse_untraced"]["verdict"]), float(b["pulse_untraced"].get("missed_fraction", 1.0)))
+    u = b["pulse_untraced"]
+    t9 = (u["verdict"], float(u["missed_fraction"]))        # both measured: evidence is complete
     rec["patch_accepted"] = judge.patch_accepted(r18, t9)
     rec["tests_1_to_8"] = r18
     rec["outcome"] = "patch_accepted" if _accepted(rec["patch_accepted"]) else "fallback"

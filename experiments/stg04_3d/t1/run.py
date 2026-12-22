@@ -369,20 +369,30 @@ class Cap:
         return min(own_s, left)
 
     def bounded(self, what, fn, *args, **kw):
-        """In-process work (CAMB, the judging) held to what is left of the cap: a real-time
-        alarm raises CapReached in it when the cap runs out (Dots ebd2125 item 3)."""
+        """In-process work (CAMB, hashing, the judging) held to what is left of the cap: a
+        real-time alarm raises CapReached in it when the cap runs out (Dots ebd2125 item 3). A
+        nested call never removes its enclosing deadline: it arms the sooner of the two and, on
+        leaving, re-arms what is left of the outer one."""
         import signal
         left = self.timeout(float("inf"))
 
         def stop(signum, frame):
             raise CapReached(f"T1's cap ran out during {what}")
+        outer_left, _ = signal.getitimer(signal.ITIMER_REAL)
+        t0 = time.monotonic()
+        mine = max(left, 1e-3)
+        if outer_left > 0:
+            mine = min(mine, outer_left)
         old = signal.signal(signal.SIGALRM, stop)
-        signal.setitimer(signal.ITIMER_REAL, max(left, 1e-3))
+        signal.setitimer(signal.ITIMER_REAL, mine)
         try:
             return fn(*args, **kw)
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, old)
+            if outer_left > 0:
+                signal.setitimer(signal.ITIMER_REAL,
+                                 max(outer_left - (time.monotonic() - t0), 1e-3))
 
 
 _CAP = None
@@ -395,91 +405,197 @@ def cap():
     return _CAP
 
 
-# Space kept free during every command (source notes §38, Dots' 20:23 UTC review item 4): a
-# command does not start, and a running one is stopped, when the filesystem it writes has less
-# free than this. It preserves room for the records and for the other users of the volume.
+# Space kept free during every command (source notes §38, Dots' 20:23 and 20:46 UTC reviews): a
+# command does not start, is stopped while it runs, and fails on completion, when any
+# destination it may write has less free than this. It is a stop threshold sampled every
+# SPACE_POLL_S, not a guaranteed minimum: a fast write can dip below it between samples.
 MIN_FREE_BYTES = 2_000_000_000
 SPACE_POLL_S = 5.0
 GRACE_S = 60.0           # after a cutoff: SIGTERM, up to GRACE_S, then SIGKILL, up to GRACE_S
+REAP_S = 10.0            # the last bounded wait for the leader's exit status
 
 
 def _free_at(path):
     import shutil
-    p = path or OUT
+    p = path
     while p and not os.path.exists(p):
         p = os.path.dirname(p)
     return shutil.disk_usage(p or "/").free
+
+
+def destinations(cwd=None):
+    """Every place a T1 command or step may write, by role: the same roles the preflight budgets
+    (t1/preflight.py), plus the command's own directory."""
+    import tempfile
+    d = {"out": OUT, "opt": OPT, "src": UPSTREAM, "venv": f"{ROOT}/venv",
+         "tmp": tempfile.gettempdir()}
+    if cwd:
+        d["cwd"] = cwd
+    return d
+
+
+def space_low(cwd=None, min_free=None, free=None):
+    """None when every destination has at least min_free free, else what was seen: the
+    offending role and path, its free bytes and the time."""
+    min_free = MIN_FREE_BYTES if min_free is None else min_free
+    free = free or _free_at
+    for role, path in sorted(destinations(cwd).items()):
+        f = free(path)
+        if f < min_free:
+            return {"role": role, "path": path, "free_bytes": int(f), "min_free_bytes": min_free,
+                    "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    return None
 
 
 class SpaceStop(SystemExit):
     pass
 
 
-def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, poll_s=None):
-    """One command in its own process group, held to min(its limit, what is left of T1's cap)
-    and to the space floor: it does not start with less than min_free free on any filesystem it
-    may write (its cwd, OUT and OPT), and it is stopped if free space there falls below min_free
-    while it runs, checked every poll_s. Past
-    a limit the group gets SIGTERM, then SIGKILL after GRACE_S; the record says timed_out (and
-    cap_reached when the cap was the limit) or space_stop."""
-    c = the_cap or cap()
-    limit = c.timeout(timeout)
-    min_free = MIN_FREE_BYTES if min_free is None else min_free
-    free = free or _free_at
-    poll_s = SPACE_POLL_S if poll_s is None else poll_s
-    watched = sorted({cwd or OUT, OUT, OPT})        # where it runs, the records and the builds
+class ShutdownStop(SystemExit):
+    """A command's process group could not be shown stopped: nothing more starts."""
 
-    def low():
-        return min(free(w) for w in watched)
-    if low() < min_free:
+
+def _group_members(pgid):
+    """The live (not zombie) processes of a process group, read from /proc; None where /proc
+    cannot be read. A zombie has exited and holds nothing open; it waits only to be reaped."""
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return None
+    live = []
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            with open(f"/proc/{n}/stat") as f:
+                st = f.read()
+        except OSError:
+            continue
+        fields = st[st.rindex(")") + 2:].split()
+        if len(fields) > 2 and int(fields[2]) == pgid and fields[0] != "Z":
+            live.append(int(n))
+    return live
+
+
+def _group_alive(pgid):
+    members = _group_members(pgid)
+    if members is not None:
+        return bool(members)
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def _stop_group(p, grace=None):
+    """SIGTERM to the whole group, then SIGKILL if any member is left, each followed by a
+    bounded wait in which the leader is reaped and the group polled; never an unbounded wait.
+    Returns what was seen: the signal that emptied the group, and whether any member is left."""
+    grace = GRACE_S if grace is None else grace
+    seen = {"signals": []}
+    for sig in (15, 9):
+        p.poll()
+        if not _group_alive(p.pid):
+            break
+        try:
+            os.killpg(p.pid, sig)
+            seen["signals"].append(sig)
+        except ProcessLookupError:
+            break
+        t = time.monotonic()
+        while time.monotonic() - t < grace:
+            p.poll()
+            if not _group_alive(p.pid):
+                break
+            time.sleep(0.05)
+    try:
+        p.wait(timeout=REAP_S)
+    except subprocess.TimeoutExpired:
+        pass
+    seen["leader_returncode"] = p.poll()
+    seen["group_alive"] = _group_alive(p.pid)
+    return seen
+
+
+def execute(argv, cwd, log, timeout, the_cap=None, min_free=None, free=None, poll_s=None,
+            grace=None):
+    """One command in its own process group, held to min(its limit, what is left of T1's cap)
+    and to the space floor on every destination it may write. It fails closed: past a limit
+    (the cap's or its own, whatever exit status the leader gives), when a member of its group
+    outlives the leader, or when space falls below the floor, the group is stopped with bounded
+    waits and the record's returncode is never 0 (124 stands in for a leader that exited 0).
+    The cap's limit raises CapReached, the floor SpaceStop, and a group that cannot be shown
+    stopped ShutdownStop, so no next command starts."""
+    c = the_cap or cap()
+    cap_left = c.remaining_s()
+    limit = c.timeout(timeout)
+    by_cap = cap_left <= timeout                 # equality counts as the cap's limit
+    poll_s = SPACE_POLL_S if poll_s is None else poll_s
+    low = space_low(cwd, min_free, free)
+    if low:
         rec = {"argv": argv, "cwd": cwd, "returncode": None, "wall_s": 0.0, "log": log,
-               "limit_s": limit, "timed_out": False, "space_stop": True,
-               "free_bytes": low(), "min_free_bytes": min_free, "watched": watched}
+               "limit_s": limit, "timed_out": False, "space_stop": low, "started": False}
         raise SpaceStop(json.dumps(rec))
-    space_stop = False
+    timed_out = False
+    if os.path.exists(log):                        # an earlier log is kept, never overwritten
+        os.replace(log, f"{log}.prior-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}")
     with open(log, "w") as f:
         t0 = time.time()
         p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, shell=False,
                              start_new_session=True)
-        timed_out = False
         try:
             while True:
                 left = limit - (time.time() - t0)
                 if left <= 0:
-                    raise subprocess.TimeoutExpired(argv, limit)
+                    timed_out = True
+                    break
                 try:
-                    rc = p.wait(timeout=min(poll_s, left))
+                    p.wait(timeout=min(poll_s, left))
                     break
                 except subprocess.TimeoutExpired:
-                    if low() < min_free:
-                        space_stop = True
-                        raise
-        except BaseException as e:                 # the limit, the space floor or the cap's alarm
-            timed_out = not space_stop
-            for sig in (15, 9):
-                try:
-                    os.killpg(p.pid, sig)
-                    p.wait(timeout=GRACE_S)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-                except ProcessLookupError:
-                    break
-            rc = p.wait()
-            if not isinstance(e, subprocess.TimeoutExpired):
-                raise                              # its group is stopped first
-    rec = {"argv": argv, "cwd": cwd, "returncode": rc, "wall_s": time.time() - t0, "log": log,
-           "limit_s": limit, "timed_out": timed_out}
-    if space_stop:
-        rec.update(space_stop=True, free_bytes=low(), min_free_bytes=min_free, watched=watched)
+                    low = space_low(cwd, min_free, free)
+                    if low:
+                        break
+        except BaseException:                       # the cap's alarm, an interrupt
+            stop = _stop_group(p, grace)
+            if stop["group_alive"]:
+                raise ShutdownStop(json.dumps({"argv": argv, "stop": stop}))
+            raise
+        stop = None
+        if timed_out or low or _group_alive(p.pid) and p.poll() is not None:
+            stop = _stop_group(p, grace)
+        rc = p.poll()
+    rec = {"argv": argv, "cwd": cwd, "wall_s": time.time() - t0, "log": log, "limit_s": limit,
+           "own_limit_s": timeout, "cap_left_s": cap_left, "limited_by": "cap" if by_cap else "own",
+           "timed_out": timed_out, "leader_returncode": rc, "started": True}
+    if stop:
+        rec["stop"] = stop
+    if not timed_out and not low:
+        low = space_low(cwd, min_free, free)        # a fast write can end between samples
+        rec["space_checked_at_end"] = True
+    outlived = bool(stop) and not timed_out and not low
+    if outlived:
+        rec["descendants_outlived_leader"] = True
+    failed = timed_out or bool(low) or outlived or (stop or {}).get("group_alive")
+    rec["returncode"] = (124 if rc in (0, None) else rc) if failed else rc
+    if stop and stop["group_alive"]:
+        raise ShutdownStop(json.dumps(rec))
+    if low:
+        rec["space_stop"] = low
         raise SpaceStop(json.dumps(rec))
-    if timed_out and limit < timeout:
+    if timed_out and by_cap:
         rec["cap_reached"] = True
         raise CapReached(json.dumps(rec))
     return rec
 
 
-EXIT_CODES = {"stage_b": 0, "patch_accepted": 0, "stop_for_peter": 3, "fallback": 4}
+# Exit codes: 0 only for an outcome that lets the next step run; 3 a stop for Peter (any
+# stop, incomplete step or unknown outcome); 4 plan §6.2's fallback, a completed scientific
+# result. Anything not listed fails closed as 3.
+EXIT_CODES = {"camb_built": 0, "built": 0, "stage_b": 0, "patch_accepted": 0, "fallback": 4}
 
 
 def main(argv=None):
@@ -504,7 +620,6 @@ def main(argv=None):
         return 0
     if not a.execute:
         sys.exit("refusing to act without --execute")
-    patches = check_patch_hashes()
     os.makedirs(OUT, exist_ok=True)
     import fcntl
     lock = open(f"{OUT}/attempt.lock", "w")                 # one T1 step at a time
@@ -513,7 +628,7 @@ def main(argv=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             sys.exit("another T1 step holds the attempt lock; steps run one at a time")
-        return _main_locked(a, patches)
+        return _main_locked(a)
     finally:
         lock.close()
 
@@ -553,7 +668,7 @@ def preflight_check(step, a):
     return rec
 
 
-def camb_record_check(camb_path, commit):
+def camb_record_check(camb_path, commit, cap_started=None):
     """Before `build` and each stage: the CAMB build is the pinned one that the camb step made
     and recorded for this reviewed commit, and its library and tree are still those bytes."""
     problems = []
@@ -567,6 +682,9 @@ def camb_record_check(camb_path, commit):
         problems.append("the camb step did not complete")
     if rec.get("commit") != commit:
         problems.append("the camb step ran for another commit")
+    started = cap().started if cap_started is None else cap_started
+    if (rec.get("cap") or {}).get("started") != started:
+        problems.append("the camb step ran under another cap, not this T1 attempt's")
     lib = os.path.join(CAMB_PATH, "camb", "camblib.so")
     now_lib = sha256(lib) if os.path.isfile(lib) else None
     now_tree = tree_sha256(CAMB_PATH) if os.path.isdir(CAMB_PATH) else None
@@ -600,21 +718,41 @@ def _keep_prior(step):
 
 
 def _capture(argv, own_s=300):
+    """A short read-only command's whole output (a package list is never truncated)."""
     r = subprocess.run(argv, capture_output=True, text=True, timeout=cap().timeout(own_s))
-    return {"argv": argv, "returncode": r.returncode, "stdout": r.stdout[-20000:],
+    return {"argv": argv, "returncode": r.returncode, "stdout": r.stdout,
             "stderr": r.stderr[-4000:]}
 
 
-def _main_locked(a, patches):
+def _freeze(text):
+    out = {}
+    for line in text.splitlines():
+        if "==" in line:
+            k, v = line.split("==", 1)
+            out[k.strip().lower().replace("_", "-")] = v.strip()
+    return out
+
+
+def _cap_info():
+    c = cap()
+    return {"started": c.started, "deadline": c.deadline_s(), "cap_s": c.cap_s}
+
+
+def _main_locked(a):
     record = {"step": a.step, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-              "cap_remaining_s_at_start": cap().remaining_s(), "commit": a.commit,
-              "patch_sha256": {os.path.basename(p): h for p, h in patches.items()},
-              "completed": False, "outcome": "running"}
-    if record["cap_remaining_s_at_start"] <= 0:
-        sys.exit("T1's six-hour cap is used up; nothing more starts")
+              "commit": a.commit, "completed": False, "outcome": "running"}
     _keep_prior(a.step)
     try:
+        # bound to the cap (its start is T1's run identity) before anything else, and kept on
+        # disk at once, so a stop even at entry leaves a record
+        record["cap"] = _cap_info()
+        record["cap_remaining_s_at_start"] = cap().remaining_s()
         persist(record)
+        if record["cap_remaining_s_at_start"] <= 0:
+            record["outcome"] = "cap_reached"
+            raise CapReached("T1's six-hour cap is used up; nothing more starts")
+        patches = cap().bounded("the patch digests", check_patch_hashes)
+        record["patch_sha256"] = {os.path.basename(p): h for p, h in patches.items()}
         record["preflight"] = cap().bounded("the preflight", preflight_check, a.step, a)
         if not record["preflight"]["ok"]:
             record["outcome"] = "preflight_failed"
@@ -629,10 +767,14 @@ def _main_locked(a, patches):
             _build_step(a, record)
         else:
             _stage_step(a, record)
+        if cap().remaining_s() <= 0:               # no success is published after the deadline
+            record["outcome"] = "cap_reached"
+            raise CapReached("T1's cap ran out before the step's record was final")
     except BaseException as e:
-        if record.get("outcome") == "running":
+        if record.get("outcome") in ("running",) or record.get("outcome") in EXIT_CODES:
             record["outcome"] = ("cap_reached" if isinstance(e, CapReached) else
                                  "space_stop" if isinstance(e, SpaceStop) else
+                                 "shutdown_unconfirmed" if isinstance(e, ShutdownStop) else
                                  "interrupted" if isinstance(e, KeyboardInterrupt) else "stopped")
         record["stopped_because"] = f"{type(e).__name__}: {e}"[:8000]
         record["completed"] = False
@@ -646,7 +788,7 @@ def _main_locked(a, patches):
     if a.step == "stageA":
         rule = ((record.get("judged") or {}).get("mixing_leakage") or {}).get("phi_c") or {}
         print("phi_c:", rule.get("chosen"))
-    return EXIT_CODES.get(record["outcome"], 0) if a.step.startswith("stage") else 0
+    return EXIT_CODES.get(record["outcome"], 3)
 
 
 def _camb_step(a, record):
@@ -669,6 +811,8 @@ def _camb_step(a, record):
         sys.exit("the build directory is outside the approved root")
     os.makedirs(OPT, exist_ok=True)
     record["venv_before"] = _capture([python, "-m", "pip", "freeze", "--all"])
+    if record["venv_before"]["returncode"] != 0 or not _freeze(record["venv_before"]["stdout"]):
+        sys.exit("the venv's package list could not be read before the CAMB step; nothing changed")
     record["commands"] = []
     start = time.time()
     for label, cmd in camb_commands(python):
@@ -688,9 +832,18 @@ def _camb_step(a, record):
     record["setuptools_after"] = v["stdout"].strip() if v["returncode"] == 0 else None
     lib = os.path.join(CAMB_PATH, "camb", "camblib.so")
     record["camb_path"] = CAMB_PATH
-    record["camblib_sha256"] = sha256(lib) if os.path.isfile(lib) else None
-    record["camb_sha256"] = tree_sha256(CAMB_PATH) if os.path.isdir(CAMB_PATH) else None
+    record["camblib_sha256"] = cap().bounded("the CAMB library digest", lambda: sha256(lib)
+                                             if os.path.isfile(lib) else None)
+    record["camb_sha256"] = cap().bounded("the CAMB tree digest", lambda: tree_sha256(CAMB_PATH)
+                                          if os.path.isdir(CAMB_PATH) else None)
     bad = [r["label"] for r in record["commands"] if r["returncode"] != 0]
+    before, after = _freeze(record["venv_before"]["stdout"]), _freeze(record["venv_after"]["stdout"])
+    if record["venv_after"]["returncode"] != 0 or not after:
+        bad.append("the venv's package list could not be read after the CAMB step")
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    record["venv_changed"] = changed
+    if changed not in ([], ["setuptools"]) or after.get("setuptools") != CAMB_SETUPTOOLS:
+        bad.append(f"the venv changed beyond setuptools {CAMB_SETUPTOOLS}: {changed}")
     if len(record["commands"]) < 2:
         bad.append("not every command ran")
     if record["setuptools_after"] != CAMB_SETUPTOOLS:
@@ -707,7 +860,7 @@ def _camb_step(a, record):
 
 def _build_step(a, record):
     retire_attempt()
-    inputs = input_identity(a)
+    inputs = cap().bounded("the input digests", input_identity, a)
     if inputs["x_h2"] is None or inputs["camb_sha256"] is None:
         record["outcome"] = "build_failed"
         sys.exit("the build step needs --x-h2 and --camb-path naming the CAMB build; "
@@ -740,15 +893,15 @@ def _build_step(a, record):
         if r["returncode"] != 0:
             failed = label
             break
-    record["binaries"] = {b: sha256(enzo_binary(b)) for b in ENZO_BUILDS
-                          if os.path.exists(enzo_binary(b))}
+    record["binaries"] = cap().bounded("the binary digests", lambda: {
+        b: sha256(enzo_binary(b)) for b in ENZO_BUILDS if os.path.exists(enzo_binary(b))})
     missing = [b for b in ENZO_BUILDS if b not in record["binaries"]]
     if not os.path.exists(MUSIC_BINARY):
         missing.append("music")
     if not os.path.exists(ONEZONE_BINARY):
         missing.append("onezone")
     if not failed and not missing:
-        record["diag_only"] = diag_only_check(ENZO_BUILDS)
+        record["diag_only"] = cap().bounded("the diagnostic-name check", diag_only_check, ENZO_BUILDS)
         if not record["diag_only"]["ok"]:
             failed = "diagnostic-only names in the binaries: " + "; ".join(record["diag_only"]["problems"])
     if failed or missing:
@@ -757,8 +910,11 @@ def _build_step(a, record):
         sys.exit(f"the build failed ({failed or 'missing ' + ', '.join(missing)}); "
                  "no attempt manifest is written and nothing more runs")
     from experiments.stg04_3d.t1 import stages
+    bind = cap().bounded("the binding", stages.binding)
+    if cap().remaining_s() <= 0:
+        raise CapReached("T1's cap ran out before the attempt manifest")
     record["attempt"], record["attempt_sha256"] = cap().bounded(
-        "the attempt manifest", write_attempt, stages.binding(), inputs)
+        "the attempt manifest", write_attempt, bind, inputs)
     record["outcome"] = "built"
 
 
@@ -767,9 +923,9 @@ def _stage_step(a, record):
         sys.exit("stage B needs --phi-c, frozen from stage A's leakage table")
     from experiments.stg04_3d.t1 import stages
     manifest, manifest_sha = read_attempt()
-    if stages.binding() != manifest["binding"]:
+    if cap().bounded("the binding", stages.binding) != manifest["binding"]:
         sys.exit("the patches, binaries or commit differ from the attempt manifest")
-    inputs = input_identity(a)
+    inputs = cap().bounded("the input digests", input_identity, a)
     if inputs != manifest.get("inputs"):
         sys.exit("the seed, the CAMB path or the CAMB build's files differ from the attempt "
                  "manifest")
@@ -782,11 +938,16 @@ def _stage_step(a, record):
     def progress(partial):
         record["partial"] = partial
         persist(record)
+        low = space_low()                           # in-process writes between parts
+        if low:
+            raise SpaceStop(json.dumps({"space_stop": low}))
     result = stages.run_stage(a.step[-1], a, execute, OUT, progress)
     record.pop("partial", None)
     record.update(result)
     record["outcome"] = ((result.get("gates") or {}).get("outcome") if a.step == "stageA"
                          else result.get("outcome")) or "stop_for_peter"
+    if record["outcome"] not in ("stage_b", "patch_accepted", "fallback", "stop_for_peter"):
+        record["outcome"] = "stop_for_peter"        # an unexpected outcome fails closed
 
 
 if __name__ == "__main__":
