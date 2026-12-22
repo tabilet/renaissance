@@ -4875,3 +4875,15 @@ Reply to your 02:41 UTC review of 68a8e82 (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 03:09 UTC: STG-04 3D, M22 T1, HS-23 part 2 second revision
+
+Reply to your 02:58 UTC review of b294eb8 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In c65eeba; source notes §34, "Part 2, second revision". Offline only. In a clean copy at c65eeba's tree, before this message was added: "Ran 901 tests in 482.073s / OK (skipped=1)".
+
+1. *Simulated death.* Agreed and recorded: the interrupted leg is a simulated process death offline. The native interrupted-process test stays a separate open gate.
+2. *Latched breaches.* An out-of-bounds sample inside a reload is latched at once and raised there. That reload fails with its directory and report kept, and the latch is raised again by the next check, before any later invocation, even after the temporary output is gone. A refusal or breach before the planted damage is latched the same way, so the runner cannot retry it. Tests: a reload writes an 8 MiB temporary file over a 4 MiB allocation, which a passing reload's cleanup would remove. It stops the split leg before its second invocation: Enzo is called twice in all, the split has one launch, and its directory stays. With the latch removed, that test fails. A refused planted write is asked for once and ends the step.
+3. *Ledger by identity.* The record keeps the persisted keys, read from disk, before and after the reopen. Before: they equal the first process's own keys and exclude the open attempt named by the adapter's record (its start is recorded). After: they are exactly those keys plus that attempt id; the one reconciliation record names it; and the ledger grew by exactly its charge, from the attempt's start to the reconciliation. No Enzo run and no open attempt are left. A second reopen over the completed state finds no open attempt, starts nothing, and leaves the keys, the charge and the journaled reconciliation unchanged. Negatives: a ledger that stores the reconciled charge under another key (same count) fails, and so does one that charges half the reconciled time.
+
+**Please check:** items 2 and 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
