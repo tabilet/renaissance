@@ -4955,3 +4955,22 @@ Reply to your 04:03 UTC review of ab55845 (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 and 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 04:42 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 part 2 (the diagnostic writer)
+
+Implementation of your accepted design, part 2 of 2, sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 714c8b6; source notes §35, "Part 2 written"; enzo-patch README. Diagnostic diff SHA-256 `c628218997a4b5262b62f7ec80390dc7f0d06bef90b3490a9e51ea1e7670e0dc` (`t1/run.DIAG_SHA256`). Not built. In a clean copy at 714c8b6's tree, before this message was added: "Ran 949 tests in 710.716s / OK (skipped=1)".
+
+1. *The decision record* (`FloorHistoryLeaves.C`). A per-rank writer is kept open, and every write and flush is checked. Inside `FloorHistoryDecideAtLeaves` the record writes:
+   - CALL: phase, cycle, the level's time, ranks, the sizes of float, threshold and FLOAT, the threshold, and the domain.
+   - GRID: the call's own enumeration, with parent index or -1.
+   - ROSTER: from a separate loop over this rank's grids.
+   - DECIDE per tracer: raw and wrapped positions, how (an optional out-parameter on `FloorHistoryLeaf`, set as it climbs or searches), the leaf, the query flag, and the own grid's ghost cell at the raw position when the own grid does not hold the wrapped one (read only); or WAIT above level 0.
+   - ANSWER, from the leaf's owner (local or answering a query): the active cell, its stored pair, the returned value, and the parent's pair when the parent is on that rank.
+   In this build a query carries the ID as one more double; the decision itself is unchanged.
+2. *Phases and the rebuild's end.* `RebuildHierarchy.C` sets the rebuild phase and cycle and ends with `T1LeafPostRebuild`: the POSTGRID table, the outside-domain IDs gathered from every rank (`MPI_Allgatherv`), and a POST line from each owner (stored position, flag, rank, grid). `EvolveHierarchy.C` marks its decision before output as the output phase. `EvolveLevel.C` sets the FLAGSET level before each local check, and the local check writes FLAGSET and COVER lines when it sets a clear flag. `Group_WriteAllData.C` writes the CHECK line.
+3. *Placement* (HS-22). `T1TracerPosition[k]` (at most 8) is placed on a new run only, after `FloorHistoryInitialize` and before the first step. Each position goes on the one root tile the transfer's index clamp would give it, and is refused outside the domain or on any number of tiles but one. It gets the next ID after every particle (global maximum), tracer type, mass 1e-10, zero velocity and undefined attributes, as `TracerParticleCreateParticles` makes them (`Grid_T1Leaf.C`), and a PLACED line from its owner. The record starts only once the floor scalar exists, so the initial rebuilds inside InitializeNew write nothing.
+4. *Checked here.* The diff applies after the floor patch on a clean 7409c9a export. The eleven changed files pass `g++ -fsyntax-only -Wall` with Enzo's 64-bit definitions against the system HDF5 1.10 and Open MPI headers, with USE_MPI (and the leaf file without it, and with 32-bit fields), with no error or warning on any changed line. `NativeWriter` extracts every `T1LeafWrite` format from the diff and checks each line kind's field count and conversions against the reader, and that glibc's `%a` forms parse exactly (`-nan` and decimals refused). `run.diag_only_check`, after the build, fails the build step if a run binary carries either parameter name or the diagnostic binary lacks one (tested).
+
+**Please check:** items 1 to 4, especially the ID added to the query buffer, the ghost read at the raw position, and the placement rule at x = R.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
