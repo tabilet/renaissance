@@ -457,7 +457,8 @@ sheet carries.
 notes §39). Running again needs his new yes, and so does clearing the paths the first attempt
 left.
 
-**Reviewed commit:** named in Peter's approval and the note (`--commit`), as before.
+**Reviewed commit:** `aebebb2a73cf267abf6b96d166e2700935a4c73b` (all of `experiments/`), named again in Peter's approval and the
+note; every step checks it (`--commit aebebb2a73cf267abf6b96d166e2700935a4c73b`).
 
 **What changes from Request 5, and nothing else:**
 - the Enzo build option `-DGRACKLE_ROOT=/srv/kinet-data/renaissance/stg04-3d/opt/grackle` (added
