@@ -1610,3 +1610,47 @@ checked against the hierarchy as any other, and its tracer must be flagged in th
 Tests: a FLAGSET moved to another rank's record, and FLAGSETs before the cycle-0 dump, valid,
 with a clean cell, and with the tracer clear in that dump.
 
+**Part 2 written (the diagnostic diff's record writer and tracer placement).** In
+`enzo-patch/stg04-t1-diagnostics.diff`, now SHA-256 `c628218997a4b5262b62f7ec80390dc7f0d06bef90b3490a9e51ea1e7670e0dc`
+(`t1/run.DIAG_SHA256`). Not built.
+- `FloorHistoryLeaves.C` gets a writer (`T1LeafWrite`: one file per rank, kept open, every write
+  checked, `T1LeafLines` counted) and, inside `FloorHistoryDecideAtLeaves`, the CALL line
+  (`T1LeafCalls`, the phase from `T1LeafPhaseOutput`, `T1LeafCycle`, the level's time, ranks,
+  `sizeof` of float, of the threshold and of FLOAT, the threshold and the domain), the GRID
+  table from the call's own enumeration (parent index or -1), and a ROSTER from a separate loop.
+  Per tracer it writes a DECIDE (raw and wrapped positions; how, from an optional out-parameter
+  that `FloorHistoryLeaf` sets as it climbs or searches; the leaf; the query flag; the own
+  grid's ghost cell at the raw position when the own grid does not hold the wrapped one, read
+  by `grid::T1LeafCell` and never used) or a WAIT above level 0. The leaf's owner, local or
+  answering a query, writes the ANSWER: the active cell index, its stored pair, the value
+  `FloorHistoryAffectedAt` returned, and the parent cell's pair when the parent is on that
+  rank. In this build each query carries the tracer's ID as one more double (QLEN 4 + 3); the
+  decision itself is unchanged.
+- `RebuildHierarchy.C` sets the phase and cycle before the decision and ends with
+  `T1LeafPostRebuild`: the POSTGRID table, then the IDs of tracers whose raw position was
+  outside the domain, gathered from every rank (`MPI_Allgatherv`), and a POST line from each
+  owner (stored position after the transfer, flag, rank, grid index). `EvolveHierarchy.C` marks
+  its decision before output as the output phase. `EvolveLevel.C` sets `T1LeafFlagLevel` before
+  each local check. `Grid_FloorHistory.C`'s local check writes FLAGSET and COVER lines when it
+  sets a clear flag. `Group_WriteAllData.C` writes the CHECK line through `T1LeafCheck`.
+- `T1TracerPosition[k] = x y z` (at most 8, read in `ReadParameterFile.C`, refused outside the
+  domain or on any number of root tiles but one) is placed by `T1PlaceTracers` in `enzo.C`, on
+  a new run only, after `FloorHistoryInitialize` and before the first step. It goes on the one
+  root tile that the transfer's index clamp would give it (half-open, with a coordinate equal to
+  the domain's right edge going to the last tile), with the next ID after every existing
+  particle (global maximum by `MPI_Allreduce`), tracer type, mass 1e-10, zero velocity and
+  undefined attributes, as `TracerParticleCreateParticles` makes them (`grid::T1LeafPlaceTracer`
+  in the new `Grid_T1Leaf.C`), and a PLACED line from its owner.
+- The record starts only once the floor scalar exists (`T1LeafRecordOn`, set in `enzo.C` after
+  `FloorHistoryInitialize`), so the initial rebuilds inside InitializeNew, which run before the
+  field is added, write nothing. Every float is written with `%a`.
+Checked here: the diff applies after the floor patch on a clean 7409c9a export (`git apply
+--check`). The eleven changed files pass `g++ -fsyntax-only -Wall` with Enzo's 64-bit
+definitions against the system HDF5 1.10 and Open MPI headers, with USE_MPI (and
+FloorHistoryLeaves.C without it, and with 32-bit fields), with no error and no warning on any
+changed line. `t1/test_leaf_record.NativeWriter` extracts every `T1LeafWrite` format from the diff
+and checks each line kind's field count and conversions against `leaf_record.FIELDS`, and that
+glibc's `%a` forms parse exactly (with `-nan` and decimals refused). `t1/run.diag_only_check`,
+run after the build, fails the build step when a run binary's bytes carry `T1LeafDecisionLog`
+or `T1TracerPosition`, or when the diagnostic binary lacks either (tested).
+

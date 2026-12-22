@@ -32,7 +32,7 @@ UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build 
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
 PATCH_SHA256 = "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f"
-DIAG_SHA256 = "bfa7b27264f6f1b7f564c4287116170be72672e1d05d6e4963e5e40707187604"
+DIAG_SHA256 = "c628218997a4b5262b62f7ec80390dc7f0d06bef90b3490a9e51ea1e7670e0dc"
 JOBS = "8"
 
 ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}
@@ -78,6 +78,28 @@ def verify_sources():
 
 def enzo_binary(build):
     return f"{OPT}/build/enzo-{build}/src/enzo/enzo"
+
+
+# HS-20 to HS-22 (source notes §35): the leaf decision record and the tracer placement are in the
+# diagnostic diff only, so their parameter names must appear in the diagnostic binary and in no
+# run binary.
+DIAG_ONLY_NAMES = (b"T1LeafDecisionLog", b"T1TracerPosition")
+
+
+def diag_only_check(builds, binary=None, read=None):
+    """Per build: the diagnostic-only names found in its binary's bytes; the problems where a
+    run binary carries one or the diagnostic binary lacks one."""
+    binary = binary or enzo_binary
+    read = read or (lambda p: open(p, "rb").read())
+    found, problems = {}, []
+    for b in builds:
+        data = read(binary(b))
+        found[b] = [n.decode() for n in DIAG_ONLY_NAMES if n in data]
+        if b == "diag" and len(found[b]) != len(DIAG_ONLY_NAMES):
+            problems.append(f"the diagnostic binary lacks {sorted(set(n.decode() for n in DIAG_ONLY_NAMES) - set(found[b]))}")
+        if b != "diag" and found[b]:
+            problems.append(f"the {b} binary carries {found[b]}")
+    return {"found": found, "problems": problems, "ok": not problems}
 
 
 MUSIC_BINARY = f"{OPT}/build/music/MUSIC"
@@ -456,6 +478,10 @@ def _main_locked(a, patches):
             missing.append("music")
         if not os.path.exists(ONEZONE_BINARY):
             missing.append("onezone")
+        if not failed and not missing:
+            record["diag_only"] = diag_only_check(ENZO_BUILDS)
+            if not record["diag_only"]["ok"]:
+                failed = "diagnostic-only names in the binaries: " + "; ".join(record["diag_only"]["problems"])
         if failed or missing:
             record["failed"] = {"command": failed, "missing_binaries": missing}
             with open(f"{OUT}/record-build.json", "w") as f:

@@ -84,6 +84,24 @@ such as `!(r - r == 0)`; T1's build compiles and runs the same lines with the di
 own compile command (`t1/nonfinite_witness.py`) and fails if they do not count NaN and infinities.
 `t1/evaluate.read_floor_events` reads it. Checked with
 `git apply --check` on the floor-patched tree; the changed files pass a syntax-only compile
-(source notes §25), not built. SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
-bfa7b27264f6f1b7f564c4287116170be72672e1d05d6e4963e5e40707187604.
+(source notes §25), not built.
+
+For HS-20 to HS-22 (source notes §35) the diagnostic diff adds the leaf decision record: with
+`T1LeafDecisionLog = 1`, `FloorHistoryDecideAtLeaves` (FloorHistoryLeaves.C) appends a CALL
+line with its phase (rebuild or output), the GRID table, a ROSTER from its own loop, and per
+tracer a DECIDE (with the own grid's ghost cell, read only) or WAIT, and from the leaf's owner
+an ANSWER (the active cell, its stored pair, the returned value and the parent's pair). Queries
+carry the tracer's ID as one more double. `RebuildHierarchy` ends with POSTGRID and POST lines
+(`T1LeafPostRebuild`), the local check writes FLAGSET and COVER lines when it sets a clear flag,
+and each dump closes the stretch with a CHECK line (`T1LeafCheck` in Group_WriteAllData.C).
+`T1TracerPosition[k]` (at most 8) places tracers exactly there before the first step of a new
+run (`T1PlaceTracers` in enzo.C, `Grid_T1Leaf.C`), on the one root tile Enzo's transfer would
+give them, with the next particle IDs and a PLACED line. Every float is written as a
+hexadecimal float; the format is `t1/leaf_record.py`'s docstring, and `t1/test_leaf_record.py`
+checks the writer's format strings against it. The record starts once the floor scalar exists.
+It changes no field, flag or particle. Applies after the floor patch on a clean 7409c9a tree;
+the changed files pass a syntax-only compile against the system HDF5 1.10 and Open MPI headers,
+with and without USE_MPI, with no error and no warning on the changed lines. Not built.
+SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
+c628218997a4b5262b62f7ec80390dc7f0d06bef90b3490a9e51ea1e7670e0dc.
 

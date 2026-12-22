@@ -613,5 +613,52 @@ class RightFace(unittest.TestCase):
         self.assertFalse(r["verdict"])
 
 
+class NativeWriter(unittest.TestCase):
+    """The diagnostic diff's record writer against this reader: every line kind it writes,
+    with the field count the reader expects, and glibc's %a output parsed exactly."""
+
+    def writer_lines(self):
+        import re
+        here = os.path.dirname(os.path.dirname(os.path.abspath(LR.__file__)))
+        with open(os.path.join(here, "enzo-patch", "stg04-t1-diagnostics.diff")) as f:
+            added = "\n".join(l[1:] for l in f.read().splitlines() if l.startswith("+") and not l.startswith("+++"))
+        # each T1LeafWrite call's format: the C string pieces up to the first argument
+        out = {}
+        for m in re.finditer(r'T1LeafWrite\(((?:"(?:[^"\\]|\\.)*"|\s|[A-Z]+SYM)+)', added):
+            parts = re.findall(r'"((?:[^"\\]|\\.)*)"|([A-Z]+SYM)', m.group(1))
+            fmt = "".join(s if not sym else "d" for s, sym in parts)   # ISYM, PISYM: an integer
+            kind = fmt.split()[0]
+            out.setdefault(kind, set()).add(fmt)
+        return out
+
+    def test_every_line_kind_has_the_reader_s_fields(self):
+        import re
+        lines = self.writer_lines()
+        kinds = set(lines) | {"GRID"}
+        self.assertTrue({"CALL", "ROSTER", "DECIDE", "ANSWER", "WAIT", "FLAGSET", "COVER", "POST", "PLACED",
+                         "CHECK"} <= kinds, lines.keys())
+        for kind, fmts in lines.items():
+            if kind == "%s":                    # GRID and POSTGRID share one format
+                kind = "GRID"
+            for fmt in fmts:
+                fields = fmt.replace("\\n", "").split()[1:]
+                self.assertEqual(len(fields), len(LR.FIELDS[kind]), (kind, fmt))
+                for name, f in zip(LR.FIELDS[kind], fields):
+                    if name in LR.INTS:
+                        self.assertTrue(f == "%d" or f.isdigit(), (kind, name, fmt))
+                    elif name in LR.STRS:
+                        self.assertEqual(f, "%s", (kind, name))
+                    else:
+                        self.assertIn(f, ("%a", "nan"), (kind, name, fmt))
+
+    def test_glibc_hex_floats_parse_exactly(self):
+        for text, x in (("0x1p+0", 1.0), ("0x0p+0", 0.0), ("-0x0p+0", -0.0), ("0x1.999999999999ap-4", 0.1),
+                        ("-0x1.8p+1", -3.0), ("0x1p-1074", 5e-324), ("0x1.fffffffffffffp+1023", 1.7976931348623157e308)):
+            self.assertEqual(LR._value("x", text), x)
+        for bad in ("-nan", "inf", "0X1P+0", "1.0"):
+            with self.assertRaises(LR.RecordError):
+                LR._value("x", bad)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -115,6 +115,16 @@ class Problems(unittest.TestCase):
         for name in ("T1LeafDecisionLog", "T1TracerPosition", "t1leaf."):
             self.assertNotIn(name, floor)
 
+    def test_the_run_binaries_are_checked_for_diagnostic_names(self):
+        from experiments.stg04_3d.t1 import run as R
+        good = {"patched": b"enzo", "unpatched": b"enzo", "diag": b"x T1LeafDecisionLog y T1TracerPosition"}
+        r = R.diag_only_check(("patched", "unpatched", "diag"), binary=lambda b: b, read=good.get)
+        self.assertTrue(r["ok"], r)
+        bad = dict(good, patched=b"T1TracerPosition")
+        self.assertFalse(R.diag_only_check(("patched", "unpatched", "diag"), binary=lambda b: b, read=bad.get)["ok"])
+        lacking = dict(good, diag=b"T1LeafDecisionLog")
+        self.assertFalse(R.diag_only_check(("patched", "unpatched", "diag"), binary=lambda b: b, read=lacking.get)["ok"])
+
     def test_unequal_dimensions_and_event_log(self):
         for name in ("mixing_leakage", "refine_derefine", "mpi_1_and_8", "restart",
                      "diag_equivalence_kh", "two_rank_clamp"):
