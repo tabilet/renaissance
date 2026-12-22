@@ -204,6 +204,9 @@ def parse_hierarchy(param_path):
                 g["n_particles"] = int(v)
             elif k in ("GridLeftEdge", "GridRightEdge"):
                 g[k] = tuple(float(x) for x in v.split())
+    ids = [g["id"] for g in grids]
+    for i in sorted({i for i in ids if ids.count(i) > 1}):
+        raise ValueError(f"grid {i} is listed twice in the hierarchy")
     for g in grids:
         if "GridStartIndex" not in g or "GridEndIndex" not in g or g["baryon_file"] is None:
             raise ValueError(f"grid {g['id']} lacks its indices or file in the hierarchy")
@@ -403,7 +406,37 @@ def compare_states(h5py, a, b):
                     ("flagged", "flagged tracer IDs")):
         if pa[k] != pb[k]:
             diffs.append(f"{what} differ")
+    # every particle's own values, matched by ID, not by count or order (Dots' review of
+    # cf9a3a0, item 2)
+    ra, rb = particle_rows(h5py, a), particle_rows(h5py, b)
+    for what, r in (("first", ra), ("second", rb)):
+        if r["repeated"]:
+            diffs.append(f"the {what} dump repeats particle IDs {r['repeated'][:5]}")
+    if ra["rows"] != rb["rows"]:
+        bad = sorted(i for i in set(ra["rows"]) | set(rb["rows"]) if ra["rows"].get(i) != rb["rows"].get(i))
+        diffs.append(f"particle values differ by ID: {bad[:5]}")
     return diffs
+
+
+def particle_rows(h5py, param_path):
+    """{"rows": {particle ID: ((dataset, value), ...)}, "repeated": IDs seen twice}: every
+    particle dataset's value for each particle, matched by its ID."""
+    rows, repeated = {}, []
+    for g in parse_hierarchy(param_path):
+        if not g["n_particles"]:
+            continue
+        grp = f"Grid{g['id']:08d}"
+        with h5py.File(g["particle_file"], "r") as f:
+            names = []
+            f.visititems(lambda n, o: names.append(n.lstrip("/"))
+                         if hasattr(o, "shape") and n.lstrip("/").startswith(grp + "/") else None)
+            idx = np.asarray(f[f"{grp}/particle_index"][()], np.int64).tolist()
+            cols = {n.split("/", 1)[1]: np.asarray(f[n][()]).reshape(-1).tolist() for n in sorted(names)}
+        for k, i in enumerate(idx):
+            if i in rows:
+                repeated.append(i)
+            rows[i] = tuple((name, col[k]) for name, col in sorted(cols.items()) if len(col) == len(idx))
+    return {"rows": rows, "repeated": sorted(set(repeated))}
 
 
 def content_digests(h5py, param_path):
@@ -479,7 +512,9 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
         if limit <= 0:
             raise RuntimeError("no time left before the attempt's deadline after setting up the reload")
         rec["timeout_s"] = limit
+        t_reload = clock()
         rc = execute(["mpirun", "-np", str(ranks), binary, "-r", p], d, timeout=limit)
+        rec["reload_s"] = clock() - t_reload
         rec["exit"] = rc
         if rc != 0:
             problems.append(f"Enzo exited with {rc} loading the dump")
@@ -566,6 +601,11 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
                 v.problems.append(f"digests: {e}")
                 digests = {}
         seen = set()
+        stem = os.path.basename(param_path) + ".cpu"
+        for path in sorted(want):
+            # every file the hierarchy names is this dump's own (HS-23's other-stem case)
+            if not os.path.basename(path).startswith(stem):
+                v.problems.append(f"{os.path.basename(path)}: not a file of this dump ({stem}*)")
         for path, datasets in sorted(want.items()):
             if not os.path.exists(path):
                 v.problems.append(f"{os.path.basename(path)}: missing file")

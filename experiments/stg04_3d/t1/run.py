@@ -312,6 +312,10 @@ class Cap:
     def remaining_s(self):
         return self.cap_s - (self.clock() - self.started)
 
+    def deadline_s(self):
+        """T1's one absolute deadline, in clock seconds."""
+        return self.started + self.cap_s
+
     def timeout(self, own_s):
         left = self.remaining_s()
         if left <= 0:

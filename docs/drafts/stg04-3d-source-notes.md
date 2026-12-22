@@ -1253,3 +1253,20 @@ alone reaching its intended check after its unmutated copy passed, reload IDs co
 one, the planted endpoint rejected with the prior resume kept and one charge after a reopen, a
 late verification failing, an unfunded operation refused before it writes, an absent timing
 failing, and HS-23's slot passing only when all four pass.
+
+**Part 1 written (2026-12-22, after Dots' acceptance of the design).** `t1/real_dump.py`:
+sub-verdict 1 (`verifier_checks`: each clean dump through T1's verifier with its timings; for
+each of the nine corruptions, a fault copy in its own run directory with its own OutputLog line,
+verified unmutated, mutated once and required to fail with a problem from its intended check,
+`intended`; the copy removed, its record kept; source hashes before and after), the space and
+time gate (`Budget`: bytes reserved per filesystem at start against measured free space less the
+rest of T1's estimate, rechecked before each verify and copy with the deadline, refusals before
+any write; free space recorded at start and end), sub-verdict 4's records for this part
+(`space_time`), and `combine` (all four sub-verdicts exactly true). `t1/stages.py` calls it in
+stage A as HS-23; the chunk_64 legs (sub-verdicts 2 and 3) are not written, so HS-23 fails and
+stage B cannot run. `RESERVE_BYTES` and `REST_OF_T1_BYTES` are set in the frozen T1 request;
+unset, the step fails. Verifier changes it needed (`driver/enzo_verify.py`): a hierarchy that
+lists a grid twice is refused; every file the hierarchy names must be this dump's own
+(`<stem>.cpu*`); the reload comparison now matches every particle dataset's value by particle
+ID and refuses a repeated ID; the reload's own seconds are recorded. `t1/run.Cap.deadline_s`.
+Tests: `t1/test_real_dump.py`.

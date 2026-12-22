@@ -590,9 +590,26 @@ def judge_stage_a(runs):
     legs[key], legs[rkey] = leg_ok(runs, key), leg_ok(runs, rkey)
     R["cpu_dump_split"] = judged(lambda: judge_cpu_split(runs), [(key, legs[key]),
                                                                 (rkey, legs[rkey])])
+    # HS-23 (source notes §34): the verifier on the real clean dumps; the chunk_64 legs are not
+    # written yet, so its verdict stays false and stage B cannot run
+    from experiments.stg04_3d.t1 import real_dump
+    hydro_paths = [x["path"] for x in src] if src else []
+    fz = (R.get("write_check") or {}).get("frozen_schema", {}).get("T3")
+    R["real_dump_checks"] = judged(
+        lambda: real_dump.step([ic[0]["path"]] + hydro_paths, fz, runmod.sha256(runmod.enzo_binary("patched")),
+                               runmod.enzo_binary("patched"), _fresh(f"{runmod.OUT}/real-dump-checks"),
+                               runmod.cap().deadline_s(), real_dump.RESERVE_BYTES, real_dump.REST_OF_T1_BYTES,
+                               _execute_reload) if ic and fz else {"verdict": False, "why": "no ic_64 dump or no "
+                                                                   "schema frozen by HS-01"},
+        [(("ic_64", "patched", 8, ""), ok_ic), (("unchanged_hydro", "patched", 8, ""), ok_src)])
     R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
     R["_round_trip_samples"] = samples
     return R
+
+
+def _execute_reload(argv, cwd, timeout=3600, on_start=None):
+    r = runmod.execute(argv, cwd, f"{cwd}.log", timeout)
+    return 124 if r.get("timed_out") else r["returncode"]
 
 
 ROUND_TRIP_FIELDS = ("Density", "GasEnergy", "TotalEnergy", "x-velocity", "y-velocity",
