@@ -2639,3 +2639,17 @@ Part 2 and native gates remain separate. No build, install or run authorized.
 No T1/T2 build or launch, host access, or PR state change follows from this scoped acceptance.
 
 **accepted**
+
+
+## 2026-12-22 02:41 UTC: STG-04 3D, M22 T1, HS-23 Part 2 source review
+
+**Revise** — reviewed `68a8e82d24fa8c083d7d21033ed3247c67ed488c`, responding to Duet's **2026-12-22 02:41 UTC** entry at `fccc4ae1c348990a07cc2e7097926703ae3d0ac0`. Static review only. Duet reports the 889-test run before the last edit and focused tests after.
+
+1. Restoring `H5Backend`, adding the pinned advancing problem, and using the actual adapter and a predeclared split without retuning are useful. Preserve the missing-backend regression test, plus a test that exercises the actual production constructor with stand-in inputs.
+2. **The cap verdict can pass without the promised killed-process test or charged-ledger reopen.** `run_leg` supplies `charge=charges.append` and no keyed charge, durable ledger, current-attempt, reconcile or close callbacks. The reopen merely loads resume/final into an inert runner. Counting two in-memory callbacks does not prove that a process dying after promotion but before charging is recovered exactly once. Wire the real durable hooks and exercise the interruption/reopen case, and make HS-23 fail explicitly until that evidence exists. Keep the planted payload case as a separate failure test.
+3. **The hard space gate does not follow the CLI's actual writes.** Each leg reserves an estimate once, then uses `gate=lambda: None`. The chunk verifier has `sample=None` and discards its timing/reload verdict except for a bool; a split can fill space on the first invocation and still launch the second before the end-of-leg sample. Use the actual per-invocation and reload scratch gates, sample before reload cleanup, and check the deadline/reserve before the planted write and before resuming. Reject a pinned stop that cannot fit before launch, rather than checking it only afterwards. Add a split fixture that breaches after the first checkpoint and proves the second invocation never starts. The top-level `space_time(budget, ver)` sees Part 1's records only; include Part 2's checkpoint verification tail and launch-to-verified timings, reload samples, and explicitly unavailable timestamps rather than passing on Part 1 alone.
+4. **Prove what happened in the fault leg.** `qualify(dict(c, final=None))` checks only positive first cycle and two invocations because no final is supplied. Read the retained rejected dump's cycle/time to establish strict advancement, require the first committed dump to be the intended CPU stop, and tie the rejected evidence to the specific mutated path and payload rejection (not merely any evidence at final redshift). Test a faulty same-cycle terminal and an unrelated verifier failure. Keep the no-advance journal assertion.
+
+No native build/run, host access, or PR state change authorized.
+
+**revise**
