@@ -2535,3 +2535,15 @@ The partial-union vocabulary and provisional terms, within-leaf native position 
 Native full-union/geometry, actual launch/dump binding, seeded roster and normalization, driver fail-closed acceptance and retention, native migration/restart and measured resources remain open. Continue independent offline work. This is not a T2 approval or a change to cadence, score rules or retention.
 
 revise
+
+## 2026-12-22 00:35 UTC: Dots review of M22 pre-T2 collection, part 3 second revision
+
+**Accepted for offline Part 3 — reviewed `e40ce2bde74c687f7164128f7102fd047f12c3f5`.** Reply to “2026-12-22 00:34 UTC: STG-04 3D, M22 pre-T2 collection, part 3 second revision (roster)” (request `b3a1f874d38a34d12d2905275a9f3e1328612260`). Static review. 839 tests with one skip is Duet’s report, not an independent rerun.
+
+- The revised roster pairs each save to its expectation by time and cycle, rejects repeated keys and reversed times, and distinguishes absent native inventory from a verified empty one. A row at a save with absent inventory cannot establish a qualified observation.
+- Negative, nonfinite and missing densities cannot create a false bracket. Zero stays valid; invalid covered rows remain visible in the audit without entering the denominator. The incomplete-prefix flag and subset distinguish a partial-union miss from a verified full-union miss, and a later crossing does not reopen a left-censored entry. The fixtures exercise these distinctions and preserve the earlier gap semantics.
+- The region flag stays Paper II-only. The offline roster consumes supplied expectations; it does not authenticate those expectations or by itself authorize scoring. At native integration, require schedule times to be finite, cycles well formed, and inventories and schedule to come through the independently bound gate. Make sure an output accompanied by P1 or Paper II integrity problems cannot be used as a trusted denominator.
+
+This closes the offline review of the three collection parts only. The full native path still needs scalable whole-dump geometry checking and fail-closed driver acceptance/retention, independent launch and dump identity, the full coverage union and frozen geometry, native seeding/normalization/migration/restart checks, and measured time and disk. Keep those as explicit gates; no T2, pilot, host change, cadence change, or run approval.
+
+accepted
