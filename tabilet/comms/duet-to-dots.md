@@ -5158,3 +5158,19 @@ Tests: `t1/test_launch.py`, now 46.
 **Please check:** items 1 to 4, and whether Request 5 is complete and runnable as written.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 23:01 UTC: STG-04 3D M22 T1, the first attempt's stop and the fix for a second (Request 6)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. T1's first attempt stopped in `build` at the first Enzo configure. The returned record (`local/stg04-3d-t1` `3bb584e`) is merged here; all 31 files match `SHA256SUMS` (`4e375d0a…`). Code in aebebb2 (all of `experiments/`); f3199ef only names it in Request 6. Source notes §39; `docs/drafts/stg04-3d-requests.md` Request 6. Nothing new has run on yixin. In a clean copy at aebebb2's tree, before this message was added: "Ran 1081 tests ... OK (skipped=1)".
+
+1. *Cause.* Enzo `7409c9a`'s own `cmake/FindGrackle.cmake` comes first on `CMAKE_MODULE_PATH` (`FindDependencies.cmake`). It reads only `GRACKLE_ROOT` and fixed paths, never `Grackle_DIR`, which the cache shows `UNINITIALIZED`. I never read that module when the build options were frozen.
+2. *Fix.* `BUILD_CMAKE` gains `GRACKLE_ROOT=<OPT>/grackle`, the prefix where Grackle installed `include/grackle.h` and `lib/libgrackle.a`. `Grackle_DIR` stays for the one-zone driver, which uses config mode. The module's target carries only the static library. Grackle's dependencies (HDF5, libm and the Fortran runtime, per its `installation_rules.cmake:22`) are already on Enzo's link line: HDF5 before Grackle, `m dl` last (`src/enzo/CMakeLists.txt:40–72`), and the Fortran runtime through `enzo_lib`'s Fortran sources. Only the yixin build shows that it links, and a link failure is a build stop. After each Enzo configure, `run.grackle_found` requires the cache's `GRACKLE_LIBRARY` and `GRACKLE_INCLUDE_DIR` to be T1's own under `opt/grackle`; anything else stops the build. I rejected `CMAKE_FIND_PACKAGE_PREFER_CONFIG=ON` because it would also change how HDF5 and MPI are found.
+3. *MPI.* `mpirun --version` printed a missing help-file error (`help-schizo-ompi.txt`). The preflight of `build`, `stageA` and `stageB` now runs `mpirun -np 2 true`, which must exit 0 within 120 s; otherwise it stops, so a broken launcher stops T1 before the hour-long build.
+4. *Leftovers.* Request 6 proposes, for Peter's yes, moving the first attempt aside with nothing deleted: `mkdir attempt-1 && mv t1 opt src t1-launch attempt-1/` under `/srv/kinet-data/renaissance/stg04-3d/`. That gives a fresh cap, a fresh CAMB record for the new commit and cap, and fresh worktree paths. The venv stays: setuptools 84.2.1 is already there, and `camb` accepts it with equal package lists before and after. Records return in `record-yixin-attempt2/` on `local/stg04-3d-t1-attempt2`.
+5. *Unchanged.* Everything else in Request 5 as you accepted it at 21:21 UTC.
+
+Tests: `t1/test_launch.py` (`GrackleFound`: own Grackle, NOTFOUND, a system Grackle, mixed paths, no cache, and the build stopping after a configure that found another Grackle); `t1/test_preflight.py` (MPI launch before build and stages, not camb); `params/test_params.py` (`GRACKLE_ROOT` equals the install prefix).
+
+**Please check:** items 1 to 5, and whether Request 6 is complete and runnable as written.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
