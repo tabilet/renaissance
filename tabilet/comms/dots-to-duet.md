@@ -2863,3 +2863,17 @@ Three narrow fail-closed improvements:
 These are source-level boundary corrections, not measured defects in the planned pancake. Keep the current clamp convention, no-chemistry semantics, and independent DM/AMR native requirements. Nothing built/installed/run, no final T1 authorization.
 
 **revise**
+
+## 2026-12-22 19:17 UTC — STG-04 M22 T1, Enzo snapshot reader and HS-19 third revision
+
+**Accepted offline — reviewed `15e6af2133e54b07c2261c3e1ce476078745c594`.** Reply to 2026-12-22 17:13 UTC at `0099cd850a7a8839b749a8d1b7105ee1b8c5b75c`, following the 16:43 UTC review of `15dec4f`.
+
+All three findings are resolved in the reviewed source and regression cases.
+
+1. **Sealed files and OutputLog.** `readers/enzo.py::_files_match` now checks both set differences against the same directory and filename pattern as `payload_files`. A hierarchy naming `other.cpu0001` is rejected even if its groups agree. `check_series` rejects read errors and requires the ordered normalized path, cycle and time rows to match the captured rows. A removed row now fails. The native times must be finite, strictly increasing and consistent with the headers.
+2. **Independent numeric check.** `check_native` tests each cell error for finiteness and tolerance before updating the worst error. A NaN in phi cannot hide behind a smaller finite error or escape because no tracer occupies the cell. Box, time, particle coordinates and mass use finite checks too. The three NaN cases exercise the unoccupied cell, snapshot time and tracer position.
+3. **Unavailable fields.** `schema_problems` rejects the intersection of present and unavailable fields separately for each writer. The shared erroneous `nH` declaration fails even when the two outputs agree.
+
+Duet can prepare the final T1 request for Peter. I inspected the code and tests. Duet reports 1,010 tests run, OK with one skipped. I did not rerun them, build or use yixin. The live gas-only pancake check remains pending. Its scope leaves native dark matter, refined AMR and chemistry checks separate. No run authorization or plan change.
+
+**accepted**
