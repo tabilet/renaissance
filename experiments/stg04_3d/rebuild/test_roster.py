@@ -136,7 +136,7 @@ def _run(saves):
         rec = {("tracer", t): {"region": r, "region_terms": [], **({} if n is Ellipsis else {"nH": n})}
                for t, (r, n) in recs.items()}
         run.append({"t": float(i), "cycle": i, "records": rec})
-        exp.append({"t": float(i), "cycle": i, "inventory": {"tracer_ids": sorted(nat)}})
+        exp.append({"t": float(i), "cycle": i, "inventory": None if nat is None else {"tracer_ids": sorted(nat)}})
     return run, exp
 
 
@@ -157,7 +157,9 @@ class Roster(unittest.TestCase):
     def test_an_observed_entry_and_a_measured_exit(self):
         r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), ({1: ("in", 99.999)}, [1])]))
         self.assertEqual(r["denominator"], [1])
-        self.assertEqual(r["entry"][1], {"observed": True, "bracket": (0.0, 1.0)})
+        self.assertEqual(r["entry"][1], {"observed": True, "bracket": (0.0, 1.0), "incomplete_prefix": False,
+                                         "prefix_gaps": []})
+        self.assertEqual(r["uninterrupted_prefix"], [1])
         self.assertEqual(r["first_spell"][1], {"result": "exit", "bracket": (1.0, 2.0)})
         r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), ({1: ("in", 100.0)}, [1])]))
         self.assertEqual(r["first_spell"][1]["result"], "dense at the end")         # 100 is still dense
@@ -196,7 +198,7 @@ class Roster(unittest.TestCase):
             self.assertEqual(statuses(r, 1)[2], "invalid density")
             self.assertEqual(r["first_spell"][1]["result"], "unresolved")
             self.assertEqual(r["first_spell"][1]["reason"], "invalid density")
-            self.assertTrue([p for _, p in r["problems"] if "no finite density" in p])
+            self.assertTrue([p for _, p in r["problems"] if "no valid density" in p])
 
     def test_statuses_are_distinct(self):
         r = R.roster(*_run([({1: ("in", 500.0), 2: ("in", 1.0)}, [1, 2]), ({1: ("unknown", 500.0), 2: ("out", 1.0)}, [1, 2]),
@@ -216,6 +218,64 @@ class Roster(unittest.TestCase):
         r = R.roster(*_run([({1: ("maybe", 500.0)}, [1])]))
         self.assertEqual(statuses(r, 1), ["corrupt row"])
         self.assertTrue([x for _, x in r["problems"] if "region flag" in x])
+
+    def test_a_negative_density_is_invalid_not_below(self):
+        # before the dense sighting it would make a false entry; after it, a false exit
+        r = R.roster(*_run([({1: ("in", -1.0)}, [1]), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(r["left_censored"], {1: "preceded by invalid density"})
+        self.assertEqual(r["denominator"], [])
+        r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), ({1: ("in", -5.0)}, [1])]))
+        self.assertEqual(r["first_spell"][1]["result"], "unresolved")
+        self.assertEqual(r["transitions"][1], [{"kind": "up", "bracket": (0.0, 1.0), "gaps": []}])
+        r = R.roster(*_run([({1: ("in", 0.0)}, [1]), ({1: ("in", 500.0)}, [1])]))          # zero is valid
+        self.assertEqual(r["denominator"], [1])
+
+    def test_an_id_only_with_invalid_density_is_audited_not_counted(self):
+        r = R.roster(*_run([({1: ("in", float("nan"))}, [1]), ({1: ("in", -2.0)}, [1])]))
+        self.assertEqual(r["audit"], [1])
+        self.assertEqual((r["denominator"], r["left_censored"]), ([], {}))
+
+    def test_a_gap_before_a_valid_low_enrols_with_an_incomplete_prefix(self):
+        r = R.roster(*_run([None, ({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(r["denominator"], [1])
+        self.assertEqual(r["entry"][1]["incomplete_prefix"], True)
+        self.assertEqual(r["entry"][1]["prefix_gaps"], ["missing save"])
+        self.assertEqual(r["uninterrupted_prefix"], [])
+        r = R.roster(*_run([({1: ("outside_partial", 1.0)}, [1]), ({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(r["entry"][1]["prefix_gaps"], ["outside partial coverage"])
+        r = R.roster(*_run([({1: ("out", 1.0)}, [1]), ({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(r["uninterrupted_prefix"], [1])                 # a complete-union miss is no gap
+
+    def test_a_left_censored_entry_is_not_reopened(self):
+        r = R.roster(*_run([({1: ("in", 500.0)}, [1]), ({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(r["left_censored"], {1: "dense at the first save"})
+        self.assertEqual(r["denominator"], [])
+
+    def test_a_row_without_a_native_inventory_cannot_qualify(self):
+        r = R.roster(*_run([({1: ("in", 50.0)}, None), ({1: ("in", 500.0)}, None), ({1: ("in", 50.0)}, None)]))
+        self.assertEqual(statuses(r, 1), ["no native inventory"] * 3)
+        self.assertEqual((r["audit"], r["denominator"]), ([], []))
+        r = R.roster(*_run([({1: ("in", 50.0)}, None), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(r["left_censored"], {1: "preceded by no native inventory"})
+        # a verified empty inventory is not an absent one
+        r = R.roster(*_run([({}, []), ({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])]))
+        self.assertEqual(statuses(r, 1), ["not present", "in", "in"])
+        self.assertEqual(r["uninterrupted_prefix"], [1])
+
+    def test_schedules_that_repeat_run_backward_or_lack_keys_are_refused(self):
+        run, exp = _run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])])
+        for change in ("repeat", "backward", "no cycle"):
+            r2, e2 = copy.deepcopy(run), copy.deepcopy(exp)
+            if change == "repeat":
+                for x in (r2[1], e2[1]):
+                    x["t"], x["cycle"] = 0.0, 0
+            elif change == "backward":
+                for x in (r2[1], e2[1]):
+                    x["t"] = -1.0
+            else:
+                del e2[1]["cycle"]
+            with self.assertRaises(ValueError, msg=change):
+                R.roster(r2, e2)
 
     def test_expectations_are_matched_by_time_and_cycle(self):
         run, exp = _run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])])
