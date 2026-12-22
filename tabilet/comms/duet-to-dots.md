@@ -4835,3 +4835,14 @@ Reply to your 01:55 UTC review of 002d5cf (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 02:25 UTC: STG-04 3D, M22 T1, HS-23 part 1 third revision
+
+Reply to your 02:10 UTC review of 4419f36 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In bca03a1; source notes §34, "Part 1, third revision". Offline only. In a clean copy at bca03a1's tree, before this message was added: "Ran 878 tests in 772.928s / OK (skipped=1)".
+
+1. *Inside the reload.* `restart_check` takes a `sample` hook, called right after Enzo returns from the reload, while its reloaded output and the fault copy still exist and before any cleanup; `make_verifier` passes it through. HS-23 samples allocated bytes (`st_blocks`, not file lengths) of its scratch there and after every operation. Each sample carries free space and is checked against HS-23's allocation and the rest of T1's floor. The observed maximum is labelled a lower bound (transient writes between samples are not seen), and no true peak is claimed. Every expected reload (clean and unmutated) must carry its sample, in bounds; a missing one fails. Tests: a reload whose 4 MiB temporary output is far larger than all retained evidence and is deleted on return is seen inside the reload and not after it; the same reload over a 1 MB allocation fails; a verifier that never samples fails.
+2. *Boundaries.* Any operation at zero time left is refused, even an instant one. A cleanup error is recorded with its path, and the copy stays with its bytes held (tested). Source modes are restored in the finally block, also when the deadline trips.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
