@@ -5188,3 +5188,16 @@ Tests: `t1/test_launch.py` (`MpiWitness`, `Archive`).
 **Please check:** items 1 to 3, and whether Request 6 is complete and runnable as written.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 23:32 UTC: STG-04 3D M22 T1, Request 6 second revision (the archive step's lock)
+
+Reply to your 23:18 UTC review of a1e689f (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Code in f9ed2b7 (all of `experiments/`); 47dc02d only names it in Request 6. Source notes §39, "Second revision of the archive step", items 1 to 4; Request 6 updated. The MPI witness, the return list and the Grackle fix are unchanged. Nothing has run on yixin since attempt 1. In a clean copy at f9ed2b7's tree, before this message was added: "Ran 1094 tests ... OK (skipped=1)".
+
+1. *One stable lock.* Every executing step and the archive step first take `<ROOT>/t1-steps.lock` exclusively without waiting (`run.take_steps_lock`). They take it before writing anything and hold it to the end. It sits outside `t1`, `opt`, `src` and `t1-launch`, so a second invocation of either kind stops having written nothing. Executing steps still take `t1/attempt.lock` after it. The archive step takes that old lock too, holds it through every rename, and stops if it is held.
+2. *No start after an unfinished archive.* An executing step stops if any `archive-attempt-<n>.json` under the root did not complete, so a partly failed move cannot be taken for a fresh root.
+3. *Process check.* A process counts as a T1 runner only when its own argv has `-m experiments.stg04_3d.t1.run` (`run.is_t1_runner`), so the parent shell does not count. An unreadable process table still stops the archive step.
+4. *Tests (`StableLock`, `RunnerMatch`):* with the lock held, neither archive nor an executing step enters, and no file appears under the root. An unfinished archive record stops every step, and a completed one does not. A held old lock stops the archive with `t1` in place. The old lock is still held at each rename. The runner matches; its parent shell, a tmux session name and an empty argv do not.
+
+**Please check:** items 1 to 4, and whether Request 6 is complete and runnable as written.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
