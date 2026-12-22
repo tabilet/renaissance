@@ -46,10 +46,17 @@ TRACER_STATE = ("nH", "T", "xH2", "xe", "phi")       # read from the tracer's ce
 # density peak. A host whose aperture centre did not converge (or was not computed) leaves its
 # aperture unknown; every centre iterate moves at most r_a, so that aperture lies within
 # (MAX_ITER + 1) r_a of the DM centre, and a tracer there and in no other term is "unknown".
-# The stand-in records no section 6.4 clumps, so the clump term is not recorded (open).
+# The stand-in records no section 6.4 clumps, so the clump term is not recorded (open) and the
+# result is a partial union: missing every recorded term is "outside_partial", never "out",
+# which needs every term recorded (Dots' review of 727a583, item 1). The core term's 20 pc
+# sphere about the density peak is provisional until the core-neighbourhood convention is
+# frozen, and the DM-peak sphere uses the stand-in's group centre in place of the native DM
+# density peak.
 COVERAGE = {"x_r200": 3.0, "r_a": aperture.R_A_KPC, "core_r": CORE_AP_KPC,
             "unknown_r": (aperture.MAX_ITER + 1) * aperture.R_A_KPC,
-            "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"]}
+            "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"],
+            "union": "partial", "provisional": ["core", "dm_sphere"]}
+REGIONS = ("in", "unknown", "outside_partial", "out")
 
 
 @dataclass
@@ -293,7 +300,7 @@ def _external(region, g, dm, box):
 
 
 def _coverage(out, tp, box):
-    """Each tracer's section 6.6 coverage ("in", "unknown" or "out") and the terms it meets."""
+    """Each tracer's section 6.6 coverage (REGIONS) and the terms it meets."""
     n = len(tp)
     hit = {t: np.zeros(n, bool) for t in COVERAGE["terms"]}
     unknown = np.zeros(n, bool)
@@ -315,7 +322,8 @@ def _coverage(out, tp, box):
     anyhit = np.zeros(n, bool)
     for h in hit.values():
         anyhit |= h
-    region = np.where(anyhit, "in", np.where(unknown, "unknown", "out"))
+    miss = "outside_partial" if COVERAGE["not_recorded"] else "out"
+    region = np.where(anyhit, "in", np.where(unknown, "unknown", miss))
     terms = [[t for t in COVERAGE["terms"] if hit[t][i]] for i in range(n)]
     return region, terms
 
@@ -404,8 +412,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
     if len(set(ids)) != len(ids):
         raise ValueError("the dump repeats a tracer ID")
     region, terms = _coverage(out, np.asarray(tr.get("pos", np.zeros((0, 3))), float).reshape(-1, 3), snap.box)
-    out[("region", 0)] = dict(COVERAGE, n_in=int((region == "in").sum()), n_unknown=int((region == "unknown").sum()),
-                              n_out=int((region == "out").sum()))
+    out[("region", 0)] = dict(COVERAGE, **{"n_" + r: int((region == r).sum()) for r in REGIONS})
     for i, tid in enumerate(tr.get("id", [])):
         # the adapter's leaf index for this tracer; the reference finds its own from position
         cell = int(tr["cell"][i])

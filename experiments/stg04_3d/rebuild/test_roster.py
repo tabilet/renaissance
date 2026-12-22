@@ -69,7 +69,7 @@ class Coverage(unittest.TestCase):
         red, ref = fixture()
         for j, (a, b) in enumerate(zip(red, ref)):
             for t, v in rows(a).items():
-                self.assertIn(v["region"], ("in", "unknown", "out"))
+                self.assertIn(v["region"], ("in", "unknown", "outside_partial"))   # never "out" here
                 self.assertEqual((v["region"], v["region_terms"]), (rows(b)[t]["region"], rows(b)[t]["region_terms"]))
             self.assertEqual(a["records"][("region", 0)], b["records"][("region", 0)])
             self.assertFalse([p for c, p in V.check_dump(a["records"], native()[j]) if "region" in p])
@@ -81,8 +81,8 @@ class Coverage(unittest.TestCase):
         two = [t for t, v in rows(red[29]).items() if len(v["region_terms"]) >= 2]
         self.assertTrue(two)
         ros = R.roster(red, native())
-        self.assertEqual(len(ros["qualified"]), len(set(ros["qualified"])))
-        self.assertIn(two[0], ros["qualified"])
+        self.assertEqual(len(ros["audit"]), len(set(ros["audit"])))
+        self.assertIn(two[0], ros["audit"])
         self.assertEqual(red[29]["records"][("region", 0)]["n_in"],
                          sum(1 for v in rows(red[29]).values() if v["region"] == "in"))
 
@@ -106,9 +106,9 @@ class Coverage(unittest.TestCase):
         red, ref = (copy.deepcopy(x) for x in fixture())
         for run in (red, ref):
             t = next(t for t, v in rows(run[12]).items() if v["region"] == "in")
-            run[12]["records"][("tracer", t)].update(region="out", region_terms=[])
+            run[12]["records"][("tracer", t)].update(region="outside_partial", region_terms=[])
             reg = run[12]["records"][("region", 0)]
-            reg["n_in"], reg["n_out"] = reg["n_in"] - 1, reg["n_out"] + 1
+            reg["n_in"], reg["n_outside_partial"] = reg["n_in"] - 1, reg["n_outside_partial"] + 1
         g = check(red, ref)
         self.assertTrue([p for p in g.problems["paper2"] if "recomputed" in p], g.problems["paper2"][:3])
 
@@ -120,74 +120,115 @@ class Coverage(unittest.TestCase):
         for rec in (quiet(pipeline.reduce, s, CFG), quiet(record.build, s, PROVENANCE, RUN)):
             self.assertFalse([k for k in rec if k[0] == "host"])
             self.assertEqual((rec[("tracer", 10)]["region"], rec[("tracer", 10)]["region_terms"]), ("in", ["core"]))
-            self.assertEqual(rec[("tracer", 11)]["region"], "out")
-
-
-def _dump(t, recs, native_ids):
-    """A hand-made save: recs {id: (region, nH)}; native_ids the native inventory."""
-    rec = {("tracer", i): {"region": r, "region_terms": [], "nH": n} for i, (r, n) in recs.items()}
-    return {"t": t, "records": rec}, {"inventory": {"tracer_ids": sorted(native_ids)}}
+            # no clump term recorded: a miss is outside the partial union, never "out"
+            self.assertEqual(rec[("tracer", 11)]["region"], "outside_partial")
 
 
 def _run(saves):
+    """Hand-made saves: each is ({id: (region, nH)}, native ids) or None (a missing save)."""
     run, exp = [], []
-    for s in saves:
-        if s is None:
-            run.append({"t": len(run), "records": None})
-            exp.append({"inventory": None})
-        else:
-            d, e = _dump(len(run), *s)
-            run.append(d)
-            exp.append(e)
+    for i, sv in enumerate(saves):
+        if sv is None:
+            run.append({"t": float(i), "cycle": i, "records": None})
+            exp.append({"t": float(i), "cycle": i, "inventory": None})
+            continue
+        recs, nat = sv
+        rec = {("tracer", t): {"region": r, "region_terms": [], **({} if n is Ellipsis else {"nH": n})}
+               for t, (r, n) in recs.items()}
+        run.append({"t": float(i), "cycle": i, "records": rec})
+        exp.append({"t": float(i), "cycle": i, "inventory": {"tracer_ids": sorted(nat)}})
     return run, exp
 
 
-class Roster(unittest.TestCase):
-    """Test 4's cases on hand-made records: statuses kept distinct, each ID counted once."""
+def statuses(r, t):
+    return [s for _, s, _ in r["history"][t]]
 
-    def test_a_warm_never_cooling_entrant(self):
-        run, exp = _run([({1: ("out", 1.0)}, [1]), ({1: ("in", 5.0)}, [1]), ({1: ("in", 3.0)}, [1])])
-        r = R.roster(run, exp)
-        self.assertEqual(r["qualified"], [1])
-        self.assertEqual(r["outcome"][1], {"result": "never dense in coverage"})
-        self.assertEqual([s for _, s, _ in r["history"][1]], ["in", "in"])   # from its first coverage
+
+class Roster(unittest.TestCase):
+    """Test 4 and Dots' review of 727a583, item 2, on hand-made records."""
+
+    def test_a_warm_never_cooling_entrant_is_audited_not_counted(self):
+        r = R.roster(*_run([({1: ("outside_partial", 1.0)}, [1]), ({1: ("in", 5.0)}, [1]), ({1: ("in", 3.0)}, [1])]))
+        self.assertEqual(r["audit"], [1])
+        self.assertEqual(r["denominator"], [])
+        self.assertEqual(r["first_spell"][1], {"result": "never dense in coverage"})
+        self.assertEqual(statuses(r, 1), ["outside partial coverage", "in", "in"])    # the prefix kept
+
+    def test_an_observed_entry_and_a_measured_exit(self):
+        r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), ({1: ("in", 99.999)}, [1])]))
+        self.assertEqual(r["denominator"], [1])
+        self.assertEqual(r["entry"][1], {"observed": True, "bracket": (0.0, 1.0)})
+        self.assertEqual(r["first_spell"][1], {"result": "exit", "bracket": (1.0, 2.0)})
+        r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), ({1: ("in", 100.0)}, [1])]))
+        self.assertEqual(r["first_spell"][1]["result"], "dense at the end")         # 100 is still dense
+
+    def test_a_first_sighting_already_dense_is_left_censored(self):
+        for saves, why in (([({1: ("in", 500.0)}, [1])], "dense at the first save"),
+                           ([({1: ("outside_partial", 1.0)}, [1]), ({1: ("in", 500.0)}, [1])],
+                            "preceded by outside partial coverage"),
+                           ([None, ({1: ("in", 500.0)}, [1])], "preceded by missing save")):
+            r = R.roster(*_run(saves))
+            self.assertEqual(r["left_censored"], {1: why})
+            self.assertEqual(r["denominator"], [])
 
     def test_leaving_coverage_while_dense_stays_unresolved(self):
-        run, exp = _run([({1: ("in", 500.0)}, [1]), ({1: ("out", 50.0)}, [1]), ({1: ("out", 20.0)}, [1])])
-        o = R.roster(run, exp)["outcome"][1]
-        self.assertEqual((o["result"], o["reason"]), ("unresolved", "outside coverage"))
+        r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]),
+                            ({1: ("outside_partial", 50.0)}, [1]), ({1: ("outside_partial", 20.0)}, [1])]))
+        self.assertEqual(r["first_spell"][1], {"result": "unresolved", "reason": "outside partial coverage",
+                                               "last_dense": 1.0, "next_in": None})
 
-    def test_an_exit_is_measured_only_in_coverage_and_keeps_the_gap(self):
-        run, exp = _run([({1: ("in", 500.0)}, [1]), None, ({1: ("in", 50.0)}, [1])])
-        o = R.roster(run, exp)["outcome"][1]
-        self.assertEqual(o, {"result": "exit", "bracket": (0, 2), "gap": "missing save"})
-        run, exp = _run([({1: ("in", 500.0)}, [1]), ({1: ("in", 99.999)}, [1])])
-        self.assertEqual(R.roster(run, exp)["outcome"][1], {"result": "exit", "bracket": (0, 1), "gap": None})
-        run, exp = _run([({1: ("in", 500.0)}, [1]), ({1: ("in", 100.0)}, [1])])      # 100 is still dense
-        self.assertEqual(R.roster(run, exp)["outcome"][1]["result"], "dense at the end")
+    def test_dense_gap_dense_low_keeps_the_gap(self):
+        r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), None,
+                            ({1: ("in", 500.0)}, [1]), ({1: ("in", 50.0)}, [1])]))
+        # the first spell could have exited and re-entered in the missing save
+        self.assertEqual(r["first_spell"][1], {"result": "unresolved", "reason": "missing save",
+                                               "last_dense": 1.0, "next_in": (3.0, "dense")})
+        # the raw transitions: the entry, then a down crossing observed between saves 3 and 4
+        self.assertEqual(r["transitions"][1], [{"kind": "up", "bracket": (0.0, 1.0), "gaps": []},
+                                               {"kind": "down", "bracket": (3.0, 4.0), "gaps": []}])
+        r = R.roster(*_run([({1: ("in", 500.0)}, [1]), None, ({1: ("in", 50.0)}, [1])]))
+        self.assertEqual(r["transitions"][1], [{"kind": "down", "bracket": (0.0, 2.0), "gaps": ["missing save"]}])
+
+    def test_missing_or_nan_density_is_a_gap_and_a_problem(self):
+        for n in (Ellipsis, float("nan"), float("inf"), None):
+            r = R.roster(*_run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1]), ({1: ("in", n)}, [1]),
+                                ({1: ("in", 20.0)}, [1])]))
+            self.assertEqual(statuses(r, 1)[2], "invalid density")
+            self.assertEqual(r["first_spell"][1]["result"], "unresolved")
+            self.assertEqual(r["first_spell"][1]["reason"], "invalid density")
+            self.assertTrue([p for _, p in r["problems"] if "no finite density" in p])
 
     def test_statuses_are_distinct(self):
-        run, exp = _run([({1: ("in", 500.0), 2: ("in", 1.0)}, [1, 2]), ({1: ("unknown", 500.0), 2: ("out", 1.0)}, [1, 2]),
-                         None, ({2: ("in", 1.0)}, [2])])
-        h = R.roster(run, exp)["history"]
-        self.assertEqual([s for _, s, _ in h[1]], ["in", "unknown coverage", "missing save", "lost link"])
-        self.assertEqual([s for _, s, _ in h[2]], ["in", "outside coverage", "missing save", "in"])
-        self.assertEqual(R.roster(run, exp)["outcome"][1]["reason"], "unknown coverage")
+        r = R.roster(*_run([({1: ("in", 500.0), 2: ("in", 1.0)}, [1, 2]), ({1: ("unknown", 500.0), 2: ("out", 1.0)}, [1, 2]),
+                            None, ({2: ("in", 1.0), 3: ("in", 1.0)}, [2, 3])]))
+        self.assertEqual(statuses(r, 1), ["in", "unknown coverage", "missing save", "lost link"])
+        self.assertEqual(statuses(r, 2), ["in", "outside coverage", "missing save", "in"])
+        self.assertEqual(statuses(r, 3), ["not present", "not present", "missing save", "in"])
 
-    def test_corrupt_copies_are_problems_not_statuses(self):
-        run, exp = _run([({1: ("in", 500.0)}, [1, 2]), ({1: ("in", 500.0), 2: ("in", 1.0)}, [1, 2, 2])])
-        p = [x for _, x in R.roster(run, exp)["problems"]]
+    def test_corrupt_copies_are_problems_and_gaps(self):
+        r = R.roster(*_run([({1: ("in", 500.0)}, [1, 2]), ({1: ("in", 500.0), 2: ("in", 1.0)}, [1, 2, 2])]))
+        p = [x for _, x in r["problems"]]
         self.assertTrue([x for x in p if "tracer 2 is in the native dump but has no row" in x])   # omitted
         self.assertTrue([x for x in p if "repeats a tracer ID" in x])
-        run, exp = _run([({1: ("in", 500.0), 3: ("in", 1.0)}, [1])])
-        self.assertTrue([x for _, x in R.roster(run, exp)["problems"] if "not in the native dump" in x])
+        self.assertEqual(statuses(r, 2), ["corrupt row", "in"])
+        r = R.roster(*_run([({1: ("in", 500.0), 3: ("in", 1.0)}, [1])]))
+        self.assertTrue([x for _, x in r["problems"] if "not in the native dump" in x])
+        r = R.roster(*_run([({1: ("maybe", 500.0)}, [1])]))
+        self.assertEqual(statuses(r, 1), ["corrupt row"])
+        self.assertTrue([x for _, x in r["problems"] if "region flag" in x])
+
+    def test_expectations_are_matched_by_time_and_cycle(self):
+        run, exp = _run([({1: ("in", 50.0)}, [1]), ({1: ("in", 500.0)}, [1])])
+        with self.assertRaises(ValueError):
+            R.roster(run, exp[::-1])                      # equal length, reordered
+        with self.assertRaises(ValueError):
+            R.roster(run, exp[:1])
 
     def test_the_roster_follows_ids_not_order(self):
-        a = [({1: ("in", 500.0), 2: ("in", 1.0)}, [1, 2]), ({2: ("in", 1.0), 1: ("in", 50.0)}, [2, 1])]
-        run, exp = _run(a)
-        r = R.roster(run, exp)
-        self.assertEqual(r["outcome"][1]["result"], "exit")
-        self.assertEqual(r["outcome"][2]["result"], "never dense in coverage")
+        r = R.roster(*_run([({1: ("in", 50.0), 2: ("in", 1.0)}, [1, 2]), ({2: ("in", 1.0), 1: ("in", 500.0)}, [2, 1]),
+                            ({2: ("in", 1.0), 1: ("in", 50.0)}, [2, 1])]))
+        self.assertEqual(r["first_spell"][1]["result"], "exit")
+        self.assertEqual(r["first_spell"][2]["result"], "never dense in coverage")
 
 
 class Integrity(unittest.TestCase):
@@ -227,9 +268,9 @@ class Integrity(unittest.TestCase):
             self.assertNotEqual((a["cell"], a["leaf"]), (b["cell"], b["leaf"]))
             exp = quiet(V.expectations, snaps, LAUNCH, T1_BYTES, RUN_BYTES, decisions=(), horizons=())
             r = R.roster(run, exp)
-            self.assertEqual(r["qualified"], [10])
-            self.assertEqual([s for _, s, _ in r["history"][10]], ["in", "in"])
-            self.assertEqual(r["outcome"][10]["result"], "dense at the end")
+            self.assertEqual(r["audit"], [10])
+            self.assertEqual(statuses(r, 10), ["in", "in"])
+            self.assertEqual(r["first_spell"][10]["result"], "dense at the end")
 
     def test_a_restart_gives_identical_records_and_histories(self):
         # stop after save 14, write every record to the store, restart from what is read back
@@ -286,12 +327,53 @@ class Integrity(unittest.TestCase):
 
     def test_a_native_copy_that_clears_a_flag_is_rejected(self):
         exp = copy.deepcopy(native())
-        t = sorted(exp[0]["tracer_rows"])[0]
+        t = sorted(exp[0]["native_flags"])[0]
         for j, e in enumerate(exp):
-            e["tracer_rows"][t]["flag"] = 1 if j < 5 else 0
+            e["native_flags"][t] = 1 if j < 5 else 0
         g = V.Gate()
         quiet(V.validate, fixture()[0], exp, g, "reducer")
         self.assertTrue([p for p in g.problems["P1"] if "native dump clears" in p])
+
+    def test_native_flags_are_audited_when_a_reduction_is_missing(self):
+        # native flags 0, 1, 0 at saves 4, 5, 6, with save 5's reduction missing: the missing
+        # product still fails, and so does the native flag that clears
+        exp = copy.deepcopy(native())
+        red = copy.deepcopy(fixture()[0])
+        t = sorted(exp[0]["native_flags"])[0]
+        for j, e in enumerate(exp):
+            e["native_flags"][t] = 1 if j == 5 else 0
+        red[5] = {k: v for k, v in red[5].items() if k != "records"}
+        g = V.Gate()
+        quiet(V.validate, red, exp, g, "reducer")
+        self.assertTrue([p for p in g.problems["P1"] if "dump 5: no records" in p])
+        self.assertTrue([p for p in g.problems["P1"] if f"dump 6: the native dump clears tracer {t}" in p])
+        # a dump with no native flags is unknown, not cleared
+        exp2 = copy.deepcopy(native())
+        for j, e in enumerate(exp2):
+            e["native_flags"][t] = 1 if j >= 5 else 0
+        exp2[6]["native_flags"] = None
+        g = V.Gate()
+        quiet(V.validate, fixture()[0], exp2, g, "reducer")
+        self.assertFalse([p for p in g.problems["P1"] if "native dump clears" in p])
+
+    def test_a_shared_wrong_position_within_one_leaf_fails(self):
+        # both copies move one tracer inside its own leaf, across a coverage edge, and recompute
+        # its coverage consistently: only the native position check catches it
+        b = Builder()
+        b.set(root(1, 1, 1), CHILD)
+        c = np.asarray(b.cells[root(1, 1, 1)]["pos"], float)
+        s = b.snapshot([c + 0.005])                                   # 8.7 pc from the core's peak
+        e = quiet(V.expectations, [s], LAUNCH, T1_BYTES, RUN_BYTES, decisions=(), horizons=())[0]
+        for rec in (quiet(pipeline.reduce, s, CFG), quiet(record.build, s, PROVENANCE, RUN)):
+            self.assertEqual(rec[("tracer", 10)]["region"], "in")
+            self.assertFalse([p for cl, p in V.check_dump(rec, e) if "position" in p or "region" in p])
+            moved = (c + 0.03).tolist()                               # 52 pc away, still in the same cell
+            rec[("tracer", 10)].update(pos=moved, region="outside_partial", region_terms=[])
+            reg = rec[("region", 0)]
+            reg["n_in"], reg["n_outside_partial"] = reg["n_in"] - 1, reg["n_outside_partial"] + 1
+            probs = V.check_dump(rec, e)
+            self.assertFalse([p for cl, p in probs if "region" in p])          # consistent with the saved pos
+            self.assertTrue([p for cl, p in probs if cl == "replay" and "not the native" in p and "position" in p])
 
     def test_an_absent_or_unknown_geometry_status_is_uncovered(self):
         red = fixture()[0]

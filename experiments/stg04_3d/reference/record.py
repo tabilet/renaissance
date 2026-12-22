@@ -34,7 +34,9 @@ COV_X, COV_UNKNOWN = 3.0, 21 * R_A
 
 
 def coverage(tp, rec, box):
-    """One tracer's coverage ("in", "unknown" or "out") and the terms it meets, host by host."""
+    """One tracer's coverage and the terms it meets, host by host. With the clump term not
+    recorded, a tracer meeting no recorded term is "outside_partial": the full union's "out"
+    is not established."""
     met, unk = set(), False
     for k, v in rec.items():
         if k[0] == "host":
@@ -51,7 +53,7 @@ def coverage(tp, rec, box):
         elif k[0] in ("core", "labelled"):
             if np.linalg.norm(X.nearest(tp - np.asarray(v["peak"], float), box)) <= CORE_RA:
                 met.add("core")
-    return ("in" if met else "unknown" if unk else "out"), sorted(met)
+    return ("in" if met else "unknown" if unk else "outside_partial"), sorted(met)
 
 
 def _all_ap(sp):
@@ -305,7 +307,7 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
                 q.update({"cap_" + f: cq[f] for f in INQ})
             rec[(kind, int(orig[idx[0]]))] = q
     masses = tr.get("mass")
-    counts = {"in": 0, "unknown": 0, "out": 0}
+    counts = {"in": 0, "unknown": 0, "outside_partial": 0, "out": 0}
     for i, (t, cidx) in enumerate(zip(tid, tcell)):
         w = float(np.asarray(full["width"], float)[cidx])
         r = {"cell": int(cidx), "e1": bool(e1[cidx]), "label": bool(cooled[cidx]), "flag": tflag[t],
@@ -326,7 +328,8 @@ def build(snap: Snapshot, floor=None, run=None, radii=(0.05, 0.1, 0.2), dr=0.02,
         rec[("tracer", t)] = r
     rec[("region", 0)] = {"x_r200": COV_X, "r_a": R_A, "core_r": CORE_RA, "unknown_r": COV_UNKNOWN,
                           "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"],
-                          "n_in": counts["in"], "n_unknown": counts["unknown"], "n_out": counts["out"]}
+                          "union": "partial", "provisional": ["core", "dm_sphere"],
+                          **{"n_" + r: n for r, n in counts.items()}}
     if snap.z in decision_z and tr:
         hosts = [(k, v) for k, v in rec.items() if k[0] == "host" and np.isfinite(v["R200"])]
         for t, tp in zip(tr["id"], np.asarray(tr["pos"], float)):

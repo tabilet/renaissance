@@ -98,8 +98,8 @@ SCHEMA = {
                "level": "paper2", "leaf": "replay", "region": "paper2", "region_terms": "paper2"},
     # plan section 6.6's regional coverage, a Paper II membership flag kept apart from the full
     # tracer roster (which stays complete and P1)
-    "region": {f: "paper2" for f in ("x_r200", "r_a", "core_r", "unknown_r", "terms", "not_recorded",
-                                     "n_in", "n_unknown", "n_out")},
+    "region": {f: "paper2" for f in ("x_r200", "r_a", "core_r", "unknown_r", "terms", "not_recorded", "union",
+                                     "provisional", "n_in", "n_unknown", "n_outside_partial", "n_out")},
     "floor": {f: "P1" for f in FLOOR_FIELDS},
     "run": {f: "P1" for f in RUN_FIELDS},
     "weight": {f: "P1" for f in WEIGHT_FIELDS},
@@ -134,7 +134,8 @@ N_MIN, X_MIN, T_E1, T_LABEL = 1e2, 1e-4, 500.0, 400.0
 # 20 pc of a core's density peak; unknown within 21 aperture radii of an unconverged host's DM
 # centre; clumps not recorded by the stand-in
 COVERAGE = {"x_r200": 3.0, "r_a": 0.020, "core_r": 0.020, "unknown_r": 21 * 0.020,
-            "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"]}
+            "terms": ["aperture", "core", "dm_sphere", "r200"], "not_recorded": ["clump"],
+            "union": "partial", "provisional": ["core", "dm_sphere"]}
 
 
 # The third, brute-force reading is an oracle for bounded inputs only. Today that means the
@@ -353,8 +354,15 @@ def expectations(snapshots, launch, t1_record_bytes, run_manifest_bytes,
             rows, parts = native_tracers(s, active) if active is not None else ({}, {"core": [], "labelled": []})
             comps = native_component_ids(s, active) if active is not None else {"core": [], "labelled": []}
             cells = mask_cells(s, active)
+        # each tracer's periodic position and sticky flag read straight from the native dump,
+        # apart from the bounded oracle and from either path (Dots' review of 727a583, items 1
+        # and 3); None where the dump carries none, which is unknown, never a cleared flag
+        tid = [int(t) for t in tr.get("id", [])]
+        npos = ({t: np.mod(np.asarray(p, float), _period(s)).tolist() for t, p in zip(tid, np.asarray(tr["pos"], float))}
+                if "pos" in tr and s.grid_shape is not None else None)
+        nflag = {t: int(bool(f)) for t, f in zip(tid, np.asarray(tr["flag"]).tolist())} if "flag" in tr else None
         out.append({"t": s.t_myr, "cycle": s.cycle, "z": float(s.z), "kept": bool(s.kept), "geometry": geometry,
-                    "box": float(s.box),
+                    "box": float(s.box), "native_pos": npos, "native_flags": nflag,
                     "inventory": s.inventory(), "mask_cells": cells, "floor": prov,
                     "tracer_rows": rows, "partition": parts, "components": comps,
                     "run": ident, "native_run": dict(s.run) if s.run is not None else None,
@@ -455,6 +463,11 @@ def validate(run, expected, gate, side):
     sticky = {}                 # each tracer ID's sticky flag at its last save, followed by ID
     native_sticky = {}
     for i, (d, e) in enumerate(zip(run, expected)):
+        # the native sticky history, audited whether or not this dump's reduction exists
+        for t, f in (e.get("native_flags") or {}).items():
+            if native_sticky.get(t) and not f:
+                gate.fail("P1", f"{side} dump {i}: the native dump clears tracer {t}'s sticky flag (corrupt copy)")
+            native_sticky[t] = native_sticky.get(t, False) or bool(f)
         rec = d.get("records")
         if rec is None:
             for c in CLAIMS:
@@ -527,11 +540,6 @@ def validate(run, expected, gate, side):
                 if sticky.get(k[1]) and not now:
                     gate.fail("P1", f"{side} dump {i}: tracer {k[1]}'s sticky flag cleared")
                 sticky[k[1]] = sticky.get(k[1], False) or now
-        for t, row in (e.get("tracer_rows") or {}).items():
-            now = bool(row["flag"])
-            if native_sticky.get(t) and not now:
-                gate.fail("P1", f"{side} dump {i}: the native dump clears tracer {t}'s sticky flag (corrupt copy)")
-            native_sticky[t] = native_sticky.get(t, False) or now
 
 
 def check_dump(rec, e, dump=None):
@@ -579,11 +587,29 @@ def check_dump(rec, e, dump=None):
                 out.append(("P1", f"tracer {k[1]}: {flag} {v[flag]} but in {n} {kind} components"))
     out.extend(_floor_and_mass(rec, e))
     out.extend(_native_rows(rec, e))
+    out.extend(_native_positions(rec, e))
     out.extend(_coverage(rec, e))
     hosts = {k[1] for k in rec if isinstance(k, tuple) and k[0] == "host"}
     for k, v in rec.items():
         if isinstance(k, tuple) and k[0] == "unit" and v.get("unit") != -1 and v.get("unit") not in hosts:
             out.append(("P1", f"tracer {k[1]} is assigned to host {v.get('unit')}, which has no record"))
+    return out
+
+
+def _native_positions(rec, e):
+    """Each tracer row's periodic position against the native dump's (replay, as the schema
+    charges pos): a shared wrong position that stays in one leaf but moves the tracer across a
+    coverage edge fails here even though coverage is recomputed from the saved position."""
+    out = []
+    npos, box = e.get("native_pos"), e.get("box")
+    if npos is None:
+        return out
+    for k, v in rec.items():
+        if isinstance(k, tuple) and k[0] == "tracer" and "pos" in v and k[1] in npos:
+            d = np.asarray(v["pos"], float) - np.asarray(npos[k[1]], float)
+            d -= box * np.round(d / box)
+            if not np.all(np.abs(d) <= 1e-12 * box):
+                out.append(("replay", f"tracer {k[1]}: position {v['pos']} is not the native {npos[k[1]]}"))
     return out
 
 
@@ -604,7 +630,7 @@ def _coverage(rec, e):
         d = np.asarray(p, float) - np.asarray(c, float)
         d -= box * np.floor(d / box + 0.5)
         return float(np.sqrt((d ** 2).sum()))
-    counts = {"in": 0, "unknown": 0, "out": 0}
+    counts = {"in": 0, "unknown": 0, "outside_partial": 0, "out": 0}
     for t, v in sorted(rows.items()):
         if "region" not in v or "pos" not in v:
             out.append(("paper2", f"tracer {t}: no region flag (a missing flag is not \"out\")"))
@@ -627,9 +653,10 @@ def _coverage(rec, e):
                 return out
             if dist(v["pos"], pk) <= COVERAGE["core_r"]:
                 met.add("core")
-        want = "in" if met else "unknown" if unk else "out"
+        # with a term not recorded, missing the others establishes no full-union "out"
+        want = "in" if met else "unknown" if unk else "outside_partial" if COVERAGE["not_recorded"] else "out"
         if v["region"] not in counts:
-            out.append(("paper2", f"tracer {t}: region {v['region']!r} is not in, unknown or out"))
+            out.append(("paper2", f"tracer {t}: region {v['region']!r} is not one of {sorted(counts)}"))
             continue
         counts[v["region"]] += 1
         if v["region"] != want or v.get("region_terms") != sorted(met):
