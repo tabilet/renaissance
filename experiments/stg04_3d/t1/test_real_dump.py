@@ -238,12 +238,16 @@ class Combined(Fixture):
         b = self.budget()
         ver = self.run_checks(budget=b)
         b.end()
-        st = RD.space_time(b, ver)
+        chunks = {"verifications": [], "samples": [],
+                  "timings": [{"leg": "unbroken", "launch": 0, "enzo_s": 1.0, "launch_to_verified_s": 2.0,
+                               "verification_tail_s": 1.0, "first_cycle_s": "unavailable: no timestamp"}]}
+        st = RD.space_time(b, ver, chunks=chunks)
         self.assertTrue(st["verdict"], st)
+        self.assertFalse(RD.space_time(b, ver)["verdict"])                  # part 2's records missing
         ver["faults"][0]["seconds"]["mutated"] = None
-        self.assertFalse(RD.space_time(b, ver)["verdict"])
+        self.assertFalse(RD.space_time(b, ver, chunks=chunks)["verdict"])
         b2 = self.budget()
-        self.assertFalse(RD.space_time(b2, ver)["verdict"])                 # no end record
+        self.assertFalse(RD.space_time(b2, ver, chunks=chunks)["verdict"])  # no end record
 
     def test_the_step_fails_without_its_space_estimates(self):
         self.assertFalse(RD.step([self.src], {}, "b", "/enzo", self.scratch, 1e9, None, None, None,

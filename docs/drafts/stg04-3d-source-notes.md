@@ -1335,3 +1335,32 @@ per-cycle launch-to-first-cycle time is not printed by Enzo with timestamps, so 
 claimed. Found while wiring: the real HDF5 backend (`H5Backend`) had been lost from the module in
 the second revision of part 1 (4419f36), so the accepted bca03a1 would have failed HS-23 on
 yixin; it is restored, with a test that it exists.
+
+**Part 2 revised (Dots' review of 68a8e82).** (1) A test drives the step with no backend given
+and checks that it constructs `H5Backend` from the step's own h5py module, beside the test that
+the class exists. (2) Each leg's runner is wired as the driver wires it: a durable keyed ledger
+on disk (`driver/run.Ledger`), the adapter's reconcile, close and current-attempt hooks, the
+journal and `keyed_charge`. A fourth leg, interrupted, runs the split with the driver dying right
+after the final promotion is journaled and before that attempt is charged (so `write()`'s charge
+and close never run in that process); a fresh adapter, ledger and runner then reopen the same
+directory. The cap verdict needs the reopen to take the journaled final, start no Enzo run,
+reconcile the open attempt once and charge it under its attempt id once (ledger keys unique and
+equal in number to the launches), and leave no attempt open. A ledger that does not persist its
+keys fails it. The planted-payload case stays a separate failing test. (3) Every invocation is
+gated by the runner's own gate (an observed breach, then space for one chunk and the time left);
+every chunk verification holds its reload's bytes and is sampled inside the reload; the planted
+damage is gated before it writes; a pinned stop at or beyond the time left before T1's deadline
+is refused before launch. A breach, refusal or lateness inside a verification, which the runner
+would count as a failed check, is kept and raised again before anything else runs. A test
+breaches right after the split leg's first checkpoint and shows its second invocation never
+starts and its directory stays. Sub-verdict 4 now also reads part 2: each chunk verification's
+seconds and reload seconds, its in-reload sample, every launch's Enzo seconds, launch-to-verified
+seconds and verification tail, and every chunk sample; the first-cycle time is recorded as
+unavailable (Enzo prints no timestamp for it), and its absence of any chunk record fails.
+(4) The interior check reads cycle and time from both the first committed dump and the terminal
+dump: two launches, the first committed dump written by the first launch and away from
+z_chunk_end (the CPU-time stop), and strictly increasing cycle and time from it to the terminal
+dump. The fault leg's rejection must come from that dump's own verification records, every one
+failing, with a payload problem naming the damaged file and dataset. Tests: a faulty terminal at
+the same cycle as the stop fails the interior check, and a rejection that names another dataset
+is not counted as the planted one.

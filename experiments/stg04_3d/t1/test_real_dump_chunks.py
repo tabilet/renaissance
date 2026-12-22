@@ -59,13 +59,14 @@ class Fixture(unittest.TestCase):
         os.makedirs(self.scratch)
         self.t = [0.0]
         self.text = problems.chunk64_text(GAS)
+        self.enzo = ChunkEnzo(self.t)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def new_adapter(self, enzo=None):
         def make(tag, stop_s_for):
-            fake = enzo or ChunkEnzo(self.t)
+            fake = enzo or self.enzo
             secs = []
 
             def execute(argv, cwd, timeout=None, on_start=None):
@@ -80,27 +81,29 @@ class Fixture(unittest.TestCase):
             return a, secs
         return make
 
-    def verifier(self):
+    def make_verify(self, sample):
         return ev.make_verifier(tv.FAKE_H5PY, lambda p: os.path.dirname(os.path.dirname(p)), "/enzo", 8,
                                 os.path.join(self.tmp.name, "ev"), tv.FakeRestart(), mode="fletcher32",
-                                free_bytes=lambda p: 10 ** 12)
+                                free_bytes=lambda p: 10 ** 12, sample=sample, clock=lambda: self.t[0])
 
     def state(self, n):
         prm = ec.read_params(n)
-        return {"cycle": int(prm["InitialCycleNumber"]), "z": float(prm["CosmologyCurrentRedshift"])}
+        return {"cycle": int(prm["InitialCycleNumber"]), "time": float(prm["InitialTime"]),
+                "z": float(prm["CosmologyCurrentRedshift"])}
 
     def corrupt(self, n):
         g = ev.parse_hierarchy(n)[0]
-        FakeBackend().flip(g["baryon_file"], f"Grid{g['id']:08d}/Density")
+        ds = f"Grid{g['id']:08d}/Density"
+        FakeBackend().flip(g["baryon_file"], ds)
+        return (os.path.basename(g["baryon_file"]), ds)
 
     def checks(self, **kw):
-        v = self.verifier()
         budget = kw.pop("budget", RD.Budget({self.tmp.name: 10 ** 8}, {self.tmp.name: 10 ** 3}, 1e9,
                                             clock=lambda: self.t[0], free=lambda p: 10 ** 12))
-        return RD.chunk_checks(kw.pop("new_adapter", self.new_adapter()), lambda n: bool(v(n).ok),
+        return RD.chunk_checks(kw.pop("new_adapter", self.new_adapter()), self.make_verify,
                                lambda a, b: ev.compare_dumps(tv.FAKE_H5PY, a, b), self.state,
                                problems.Z_CHUNK_END, self.scratch, budget, clock=lambda: self.t[0],
-                               corrupt=kw.pop("corrupt", self.corrupt), leg_bytes=10 ** 5)
+                               corrupt=kw.pop("corrupt", self.corrupt), leg_bytes=10 ** 5, **kw)
 
 
 class Chunks(Fixture):
@@ -108,20 +111,46 @@ class Chunks(Fixture):
         out = self.checks()
         ca, cap = out["chunk_adapter"], out["cap"]
         self.assertTrue(ca["verdict"], ca["problems"])
-        self.assertEqual(ca["split"]["cycles"], {"start": 0, "split": 10, "final": N})
+        self.assertEqual([s["cycle"] for s in ca["split"]["states"].values()], [10, N])
         self.assertEqual(ca["differences"], [])
         self.assertEqual(ca["split"]["budgets"][0]["stop_s"], 50.0)          # half the unbroken
         self.assertEqual(ca["restart_overhead_s_estimate"], 0.0)            # the stand-in has none
-        self.assertTrue(cap["verdict"], cap)
-        self.assertTrue(cap["rejected_without_advance"] and cap["terminal_kept_as_evidence"])
-        self.assertEqual(cap["reopen"]["resume"], out["legs"]["fault"]["lineage"][0])
-        self.assertIsNone(cap["reopen"]["final"])
-        self.assertTrue(cap["charged_once"])
+        self.assertTrue(cap["verdict"], {k: v for k, v in cap.items() if k not in ("fault", "interrupted")})
+        self.assertTrue(cap["rejected_without_advance"] and cap["rejection_tied_to_the_damage"])
+        self.assertEqual(cap["fault"]["states"]["terminal"]["cycle"], N)
+        self.assertGreater(cap["fault"]["states"]["terminal"]["time"], cap["fault"]["states"]["split"]["time"])
+        for leg in ("unbroken", "split", "fault"):                      # one key per launch, each once
+            x = out["legs"][leg]
+            self.assertEqual(len(x["ledger_keys"]), len(x["launches"]))
+        self.assertTrue(cap["charged_once_each"] and cap["pinned_stops_within_intervals"])
+
+    def test_the_interrupted_driver_reopens_charges_once_and_does_not_relaunch(self):
+        out = self.checks()
+        d = out["legs"]["interrupted"]
+        self.assertTrue(d["stopped"].startswith("Died"))
+        self.assertEqual(len(d["ledger_keys"]), 1)                   # the second attempt never charged
+        reo = d["reopen"]
+        self.assertIsNotNone(reo["final_from_journal"])
+        self.assertEqual(reo["final"], reo["final_from_journal"])
+        self.assertEqual(reo["new_invocations"], 0)
+        self.assertEqual(reo["enzo_s"], [])
+        self.assertEqual(len(reo["ledger_keys"]), 2)
+        self.assertEqual(len(set(reo["ledger_keys"])), 2)
+        self.assertEqual(len(reo["interrupted"]), 1)
+        self.assertIsNone(reo["inflight_left"])
+        self.assertTrue(out["cap"]["interrupted_charged_once_and_not_relaunched"])
+
+    def test_without_a_durable_ledger_the_cap_check_fails(self):
+        out = self.checks(ledger_of=lambda root, budget_s: __import__(
+            "experiments.stg04_3d.driver.run", fromlist=["Ledger"]).Ledger(
+                os.path.join(root, f"ledger-{len(os.listdir(root))}.json"), budget_s / 3600.0))
+        self.assertFalse(out["cap"]["interrupted_charged_once_and_not_relaunched"])
+        self.assertFalse(out["cap"]["verdict"])
 
     def test_a_stop_that_is_not_interior_fails(self):
         out = self.checks(new_adapter=self.new_adapter(ChunkEnzo(self.t, stop_at_start=True)))
         self.assertFalse(out["chunk_adapter"]["verdict"])
-        self.assertTrue([p for p in out["chunk_adapter"]["problems"] if "not interior" in p])
+        self.assertTrue([p for p in out["chunk_adapter"]["problems"] if "strictly advance" in p])
         self.assertFalse(out["cap"]["verdict"])
 
     def test_a_split_run_that_differs_fails(self):
@@ -148,20 +177,64 @@ class Chunks(Fixture):
         out = self.checks(corrupt=lambda n: None)                  # nothing damaged: the leg finishes
         self.assertFalse(out["cap"]["verdict"])
         self.assertFalse(out["cap"]["rejected_without_advance"])
+        self.assertTrue(out["chunk_adapter"]["verdict"])             # a failure of the cap check alone
 
-    def test_a_breach_stops_the_step_and_keeps_its_evidence(self):
-        budget = RD.Budget({self.tmp.name: 10 ** 5}, {self.tmp.name: 0}, 1e9, clock=lambda: self.t[0],
-                           free=lambda p: 10 ** 12)
+    def test_a_faulty_terminal_at_the_same_cycle_fails(self):
+        class Same(ChunkEnzo):
+            def __call__(self, argv, cwd, timeout=None, on_start=None):
+                if "-r" in argv and "/fault/" in cwd + "/":
+                    prm = ec.read_params(argv[argv.index("-r") + 1])
+                    c = int(prm["InitialCycleNumber"])          # the terminal dump repeats the stop
+                    self.t[0] += 1.0
+                    tv.enzo_like_dump(cwd, 0, c, problems.Z_CHUNK_END, time_=float(c),
+                                      name="RedshiftOutput", dirname="RD")
+                    return 0
+                return super().__call__(argv, cwd, timeout, on_start)
+        out = self.checks(new_adapter=self.new_adapter(Same(self.t)))
+        cap = out["cap"]
+        self.assertTrue(out["chunk_adapter"]["verdict"], out["chunk_adapter"]["problems"])
+        self.assertTrue(cap["rejection_tied_to_the_damage"])
+        self.assertFalse(cap["interior_stop"])
+        self.assertIn("strictly advance", cap["why"])
+        self.assertFalse(cap["verdict"])
+
+    def test_an_unrelated_verifier_failure_is_not_the_planted_rejection(self):
+        def elsewhere(n):
+            f, ds = self.corrupt(n)
+            return (f, ds.replace("Density", "Temperature"))      # the rejection names another dataset
+        out = self.checks(corrupt=elsewhere)
+        self.assertTrue(out["cap"]["rejected_without_advance"])
+        self.assertFalse(out["cap"]["rejection_tied_to_the_damage"])
+        self.assertFalse(out["cap"]["verdict"])
+
+    def test_a_breach_after_the_first_checkpoint_stops_before_the_second_invocation(self):
         real = RD.allocated_bytes
-        RD.allocated_bytes = lambda d: 10 ** 6                  # observed over the allocation
+        enzo = self.enzo
+        RD.allocated_bytes = lambda d: 10 ** 9 if len(enzo.calls) >= 2 else real(d)
         try:
-            out = self.checks(budget=budget)
+            out = self.checks()
         finally:
             RD.allocated_bytes = real
         self.assertFalse(out["chunk_adapter"]["verdict"])
-        self.assertTrue(out["chunk_adapter"]["problems"][0].startswith("breach:"))
-        self.assertEqual(list(out["legs"]), ["unbroken"])          # nothing more scheduled
-        self.assertTrue(os.path.exists(out["legs"]["unbroken"]["root"]))
+        self.assertTrue(out["chunk_adapter"]["problems"][0].startswith("breach:"), out["chunk_adapter"]["problems"])
+        self.assertEqual(list(out["legs"]), ["unbroken", "split"])     # nothing more scheduled
+        self.assertEqual(len(enzo.calls), 2)                           # the split's second never ran
+        self.assertEqual(len(out["legs"]["split"]["launches"]), 1)
+        self.assertTrue(os.path.exists(out["legs"]["split"]["root"]))  # the evidence stays
+
+    def test_a_pinned_stop_that_cannot_fit_is_refused_before_launch(self):
+        old = RD.CHUNK_LEG_S
+        RD.CHUNK_LEG_S = 1.0
+        try:
+            budget = RD.Budget({self.tmp.name: 10 ** 8}, {self.tmp.name: 10 ** 3}, 140.0,
+                               clock=lambda: self.t[0], free=lambda p: 10 ** 12)
+            out = self.checks(budget=budget)
+        finally:
+            RD.CHUNK_LEG_S = old
+        self.assertTrue([p for p in out["chunk_adapter"]["problems"] if "cannot fit" in p],
+                        out["chunk_adapter"]["problems"])
+        self.assertEqual(len(self.enzo.calls), 1)                       # only the unbroken leg's
+        self.assertFalse(out["cap"]["verdict"])
 
     def test_a_leg_the_budget_cannot_fund_is_refused(self):
         budget = RD.Budget({self.tmp.name: 10 ** 4}, {self.tmp.name: 0}, 1e9, clock=lambda: self.t[0],
@@ -169,6 +242,14 @@ class Chunks(Fixture):
         out = self.checks(budget=budget)
         self.assertTrue(out["chunk_adapter"]["problems"][0].startswith("refused:"))
         self.assertEqual(out["legs"], {})
+
+    def test_every_launch_has_its_timings(self):
+        out = self.checks()
+        self.assertEqual(len(out["timings"]), sum(len(x["launches"]) for x in out["legs"].values()))
+        for t in out["timings"]:
+            self.assertTrue(t["first_cycle_s"].startswith("unavailable"))
+        ok = [v for v in out["verifications"] if v.get("ok")]
+        self.assertTrue(ok and all(v["reload_sample"] for v in ok))
 
     def test_hard_links_are_counted_once(self):
         d = os.path.join(self.tmp.name, "links")
@@ -192,9 +273,6 @@ class Problem(unittest.TestCase):
             problems.chunk64_text(None)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class StepWiring(unittest.TestCase):
     def test_the_step_runs_the_chunk_legs_only_with_their_inputs(self):
@@ -213,6 +291,35 @@ class StepWiring(unittest.TestCase):
             self.assertTrue(r["verifier"]["verdict"], r["verifier"]["problems"])
             self.assertIn("chunk_64 inputs", r["chunk_adapter"]["why"])
             self.assertIn("chunk_64 inputs", r["cap"]["why"])
+            self.assertIn("no chunk_64 records: the chunk legs' timings and samples are missing",
+                          r["space_time"]["problems"])
+
+    def test_without_a_backend_the_step_constructs_the_h5py_one(self):
+        made = []
+        real = RD.H5Backend
+
+        def spy(h5py, ev_):
+            made.append((h5py, ev_))
+            return FakeBackend()
+        RD.H5Backend = spy
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                d = os.path.join(tmp, "run")
+                os.makedirs(d)
+                from experiments.stg04_3d.t1.test_real_dump import three_d
+                src = three_d(d)
+                frozen = {"build": "b", "role": "T3", "field_itemsize": 8, "particle_float_itemsize": 8,
+                          "index_itemsize": 8, "type_itemsize": 8, "extra": [], "required_fields": [],
+                          "min_attributes": 0, "memory_dtypes": [], "source": {}}
+                import time as _t
+                r = RD.step([src], frozen, "b", "/enzo", os.path.join(tmp, "hs23"), _t.time() + 3600, 10 ** 8, 10,
+                            tv.FakeRestart(), h5py=tv.FAKE_H5PY)
+        finally:
+            RD.H5Backend = real
+        self.assertEqual(len(made), 1)
+        self.assertIs(made[0][0], tv.FAKE_H5PY)
+        self.assertIs(made[0][1], ev)
+        self.assertTrue(r["verifier"]["verdict"], r["verifier"]["problems"])
 
 
 class WholeStep(unittest.TestCase):
@@ -243,3 +350,25 @@ class WholeStep(unittest.TestCase):
             for k in RD.SUB_VERDICTS:
                 self.assertTrue(r[k]["verdict"], (k, r[k].get("problems") or r[k].get("why")))
             self.assertTrue(r["verdict"])
+
+    def test_space_time_fails_on_a_missing_chunk_timing_or_sample(self):
+        budget = RD.Budget({"/": 10}, {"/": 0}, 1e9, clock=lambda: 0.0, free=lambda p: 10 ** 12)
+        budget.records.append({"what": "end", "path": "/", "free": 1, "rest_of_t1_kept": True})
+        ver = {"observed_allocated_bytes": 1, "clean": [{"seconds": {"clean": 1.0}, "clean": {"reload_s": 1.0}}]}
+        good = {"verifications": [{"leg": "split", "dump": "/a/b", "seconds": 1.0, "ok": True, "reload_s": 0.5,
+                                   "reload_sample": {"within_allocation": True, "rest_of_t1_kept": True}}],
+                "timings": [{"leg": "split", "launch": 0, "enzo_s": 2.0, "launch_to_verified_s": 3.0,
+                             "verification_tail_s": 1.0, "first_cycle_s": "unavailable: no timestamp"}],
+                "samples": []}
+        self.assertTrue(RD.space_time(budget, ver, chunks=good)["verdict"])
+        for bad in ({**good, "timings": [{**good["timings"][0], "verification_tail_s": None}]},
+                    {**good, "timings": [{**good["timings"][0], "first_cycle_s": 0.0}]},
+                    {**good, "timings": []},
+                    {**good, "verifications": [{**good["verifications"][0], "reload_sample": None}]},
+                    {**good, "samples": [{"where": "x", "within_allocation": False, "rest_of_t1_kept": True}]}):
+            self.assertFalse(RD.space_time(budget, ver, chunks=bad)["verdict"], bad)
+        self.assertFalse(RD.space_time(budget, ver)["verdict"])
+
+
+if __name__ == "__main__":
+    unittest.main()

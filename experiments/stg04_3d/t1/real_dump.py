@@ -524,7 +524,7 @@ RESERVE_BYTES = None
 REST_OF_T1_BYTES = None
 
 
-def space_time(budget, *records):
+def space_time(budget, *records, chunks=None):
     """Sub-verdict 4: the budget's free-space records at start and end on every reserved
     filesystem, and every timing the step's records hold, each finite and nonnegative; a
     missing timing fails, never zero."""
@@ -559,6 +559,27 @@ def space_time(budget, *records):
             times += [(f"{f['name']} unmutated verify_s", (f.get("seconds") or {}).get("unmutated")),
                       (f"{f['name']} unmutated reload_s", (f.get("unmutated") or {}).get("reload_s")),
                       (f"{f['name']} mutated verify_s", (f.get("seconds") or {}).get("mutated"))]
+    if chunks is None:
+        problems.append("no chunk_64 records: the chunk legs' timings and samples are missing")
+    else:
+        for v in chunks.get("verifications", []):
+            nm = f"chunk {v.get('leg')} verify {os.path.basename(v['dump'])}"
+            times.append((f"{nm} seconds", v.get("seconds")))
+            if v.get("ok"):
+                times.append((f"{nm} reload_s", v.get("reload_s")))
+                smp = v.get("reload_sample")
+                if not (smp and smp["within_allocation"] and smp["rest_of_t1_kept"]):
+                    problems.append(f"{nm}: no in-bounds sample inside its reload")
+        for t in chunks.get("timings", []):
+            for f in ("enzo_s", "launch_to_verified_s", "verification_tail_s"):
+                times.append((f"{t['leg']} launch {t['launch']} {f}", t.get(f)))
+            if not str(t.get("first_cycle_s", "")).startswith("unavailable"):
+                problems.append("the first-cycle time must be marked unavailable, not given")
+        if not chunks.get("timings"):
+            problems.append("no chunk_64 launch timings")
+        for smp in chunks.get("samples", []):
+            if not (smp["within_allocation"] and smp["rest_of_t1_kept"]):
+                problems.append(f"chunk sample {smp['where']}: out of bounds")
     for name, x in times:
         if not (isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0):
             problems.append(f"{name} missing or not a finite nonnegative number: {x!r}")
@@ -610,9 +631,11 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
                           clock=clock)
     parts = {"verifier": ver}
     ready = None not in (chunk_text, ic_dir, phases, leg_bytes)
+    chunk_record = None
     if ready and ver.get("verdict"):
         from experiments.stg04_3d.t1 import problems
-        verify = make(lambda p: os.path.dirname(os.path.dirname(p)), None)
+        def make_chunk_verify(sample):
+            return make(lambda p: os.path.dirname(os.path.dirname(p)), sample)
 
         def new_adapter(tag, stop_s_for):
             secs = []
@@ -630,22 +653,27 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
 
         def state(n):
             prm = ec.read_params(n)
-            return {"cycle": int(prm["InitialCycleNumber"]), "z": float(prm["CosmologyCurrentRedshift"])}
+            return {"cycle": int(prm["InitialCycleNumber"]), "time": float(prm["InitialTime"]),
+                    "z": float(prm["CosmologyCurrentRedshift"])}
+
         def corrupt(n):
             g = ev.parse_hierarchy(n)[0]
             grp = f"Grid{g['id']:08d}"
-            backend.flip(g["baryon_file"], f"{grp}/{sorted(backend.float_fields(g['baryon_file'], grp))[0]}")
-        ch = chunk_checks(new_adapter, lambda n: bool(verify(n).ok), lambda a, b: ev.compare_dumps(h5py, a, b),
+            ds = f"{grp}/{sorted(backend.float_fields(g['baryon_file'], grp))[0]}"
+            backend.flip(g["baryon_file"], ds)
+            return (os.path.basename(g["baryon_file"]), ds)
+        ch = chunk_checks(new_adapter, make_chunk_verify, lambda a, b: ev.compare_dumps(h5py, a, b),
                           state, problems.Z_CHUNK_END, scratch, budget, clock=clock, corrupt=corrupt,
                           leg_bytes=leg_bytes)
         parts.update(chunk_adapter=ch["chunk_adapter"], cap=ch["cap"])
+        chunk_record = ch
     else:
         why = {"verdict": False, "why": "not run: " + ("the verifier's checks did not pass" if ready else
                                                        "the chunk_64 inputs (gas state, ICs, phase times or "
                                                        "leg bytes) are not set")}
         parts.update(chunk_adapter=why, cap=why)
     budget.end()
-    parts["space_time"] = dict(space_time(budget, ver), records=budget.records)
+    parts["space_time"] = dict(space_time(budget, ver, chunks=chunk_record), records=budget.records)
     return combine(parts)
 
 
@@ -663,130 +691,280 @@ class Breach(RuntimeError):
     is scheduled, and the evidence stays."""
 
 
-def chunk_checks(new_adapter, verify, compare, state, z_end, scratch, budget, clock=time.time,
-                 corrupt=None, leg_bytes=0, journal_of=None, load_state=None):
-    """Sub-verdicts 2 and 3 (source notes §34). `new_adapter(tag, stop_s_for)` returns
-    (adapter, enzo_seconds): a driver/enzo_chunk.Segment1Enzo for one leg under scratch, and the
-    list its execute appends each Enzo run's seconds to. `verify(name)` is T1's verifier; `compare(a,
-    b)` lists differences between two dumps (driver/enzo_verify.compare_dumps); `state(name)`
-    gives a dump's {"cycle", "z"}; `corrupt(name)` damages a dump's payload in place.
+class Died(RuntimeError):
+    """The driver's own process dying (planted): nothing after it in that process runs."""
 
-    Three legs: unbroken; split, its first chunk's StopCPUTime pinned before launch to half the
-    unbroken run's Enzo seconds; and the same split with the terminal dump corrupted after Enzo
-    writes it and before it is verified. Each leg is gated for space and time before it starts,
-    sampled and checked against the deadline after it ends; an observed breach stops the step.
-    Returns {"chunk_adapter": record, "cap": record}."""
+
+def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budget, clock=time.time,
+                 corrupt=None, leg_bytes=0, journal_of=None, load_state=None, ledger_of=None):
+    """Sub-verdicts 2 and 3 (source notes §34; Dots' reviews of c24b518, cf9a3a0, b7438a1 and
+    68a8e82). `new_adapter(tag, stop_s_for)` returns (adapter, enzo_seconds): a driver/
+    enzo_chunk.Segment1Enzo for one leg under scratch, and the list its execute appends each
+    Enzo run's seconds to. `make_verify(sample)` returns T1's verifier with the reload sample
+    hook; `compare(a, b)` lists differences between two dumps; `state(name)` gives a dump's
+    {"cycle", "time", "z"}; `corrupt(name)` damages one payload of a dump in place and returns
+    (file name, dataset) of what it damaged; `ledger_of(root, budget_s)` is the durable keyed
+    ledger (driver/run.Ledger).
+
+    Four legs, each runner wired as the driver wires it (a durable keyed ledger, the adapter's
+    reconcile, close and current-attempt hooks, the journal) and gated before every invocation
+    (space for one more chunk, the deadline, an observed breach), each verification holding its
+    reload scratch and sampled inside the reload: unbroken; split, the first chunk's StopCPUTime
+    pinned to half the unbroken leg's Enzo seconds and refused before launch if it cannot fit
+    before the deadline; fault, the split with its terminal dump damaged after Enzo writes it
+    and before it is verified; and interrupted, the split with the driver dying right after the
+    final promotion is persisted and before the attempt is charged, then reopened from the
+    journal and the adapter's open attempt. Returns {"chunk_adapter", "cap", "timings", "legs"}."""
     from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+    from experiments.stg04_3d.driver import run as drun
     from experiments.stg04_3d.driver.segment1 import Segment1Runner
     journal_of = journal_of or ec.journal_writer
     load_state = load_state or ec.load_state
-    legs, problems, samples = {}, [], []
+    ledger_of = ledger_of or (lambda root, budget_s: drun.Ledger(os.path.join(root, "ledger.json"), budget_s / 3600.0))
+    legs, problems, samples, verifications = {}, [], [], []
     key = budget._root(scratch)
 
-    def check_sample(where):
+    def observe(where):
         a, f = allocated_bytes(scratch), budget.free(key)
         smp = {"where": where, "allocated": a, "free": f, "within_allocation": a <= budget.reserve[key],
                "rest_of_t1_kept": f >= budget.rest.get(key, 0)}
         samples.append(smp)
-        if not (smp["within_allocation"] and smp["rest_of_t1_kept"]):
-            raise Breach(f"{where}: {a} bytes allocated, {f} free")
+        return smp
 
-    def run_leg(tag, stop_s_for, check=verify):
+    halt = {}      # a breach, refusal or lateness inside a verification: the runner counts that as a
+    #                failed check, so it is kept here and raised again before anything else runs
+
+    def check(where):
+        if halt:
+            raise halt["error"]
+        smp = observe(where)
+        if not (smp["within_allocation"] and smp["rest_of_t1_kept"]):
+            halt["error"] = Breach(f"{where}: {smp['allocated']} bytes allocated, {smp['free']} free")
+            raise halt["error"]
+    current = {}
+
+    def in_reload(d):
+        smp = observe(f"inside the reload of {current.get('dump')}")
+        current["sample"] = smp
+        return smp
+    verify_raw = make_verify(in_reload)
+
+    def verify(n, leg):
+        """T1's verifier on one chunk dump, its reload scratch held and sampled, its outcome and
+        times recorded before the deadline check."""
+        nbytes = int(dump_bytes(ec, n) * 1.05)
+        try:
+            check(f"before verifying {os.path.basename(n)}")
+            budget.need(f"verify {os.path.basename(n)}", scratch, nbytes, CHUNK_LEG_S)
+        except (Refused, Breach) as e:
+            halt.setdefault("error", e)
+            raise
+        budget.hold(key, nbytes)
+        current.clear()
+        current["dump"] = n
+        rec = {"leg": leg, "dump": n, "start": clock()}
+        verifications.append(rec)
+        try:
+            v = verify_raw(n)
+            rec.update(ok=bool(v.ok), problems=list(v.problems)[:10], reload_s=(v.restart or {}).get("reload_s"),
+                       reload_sample=current.get("sample"))
+            return v
+        finally:
+            rec["end"] = clock()
+            rec["seconds"] = rec["end"] - rec["start"]
+            budget.drop(key, nbytes)
+            try:
+                check(f"after verifying {os.path.basename(n)}")
+                budget.after(f"verify {os.path.basename(n)}")
+            except (Breach, Late) as e:
+                halt.setdefault("error", e)
+                raise
+
+    def run_leg(tag, stop_s_for, verifier=None, die_after_final=False):
         budget.need(f"chunk_64 {tag} leg", scratch, leg_bytes, CHUNK_LEG_S)
-        budget.hold(key, leg_bytes)
-        adapter, enzo_s = new_adapter(tag, stop_s_for)
-        charges = []
-        runner = Segment1Runner(invoke=adapter.invoke, verify=check, delete=lambda n: False,
-                                gate=lambda: None, pause=lambda why: (_ for _ in ()).throw(chain.StopRun(why)),
-                                clock=clock, charge=charges.append, remaining_s=lambda: budget.deadline - clock(),
-                                scan=adapter.scan, journal=journal_of(adapter.root),
-                                select_endpoint=adapter.select_endpoint)
-        leg = {"tag": tag, "root": adapter.root, "enzo_s": enzo_s, "charges": charges}
+
+        def pinned(k):
+            s_ = stop_s_for(k) if stop_s_for is not None else None
+            if s_ is not None and s_ >= budget.deadline - clock():
+                raise Refused(f"{tag}: a pinned stop of {s_:.0f} s cannot fit before T1's deadline")
+            return s_
+        adapter, enzo_s = new_adapter(tag, pinned)
+        ledger = ledger_of(adapter.root, max(0.0, budget.deadline - clock()))
+        launches = []
+        live = {"adapter": adapter}
+
+        def timed_invoke(resume, interval):
+            launches.append({"start": clock(), "resume": resume})
+            out = live["adapter"].invoke(resume, interval)
+            launches[-1]["exit"] = clock()
+            launches[-1]["dumps"] = [n for _, _, n in out.dumps]
+            return out
+
+        def gate():
+            check(f"before an invocation of the {tag} leg")
+            budget.need(f"{tag} invocation", scratch, leg_bytes, CHUNK_LEG_S)
+        died = {"armed": die_after_final, "fired": False}
+        write_journal = journal_of(adapter.root)
+
+        def journal(st):
+            write_journal(st)
+            if died["armed"] and st.get("final") is not None:
+                died.update(armed=False, fired=True)
+                raise Died("the driver dies after the final is persisted, before the attempt is charged")
+        real_charge = ledger.charge
+
+        def charge(sec, key=None):
+            if died["fired"] and not died.get("charged_after"):
+                died["charged_after"] = True
+                raise Died("still dying: the attempt is never charged in this process")
+            return real_charge(sec, key=key)
+
+        def runner(ad, lg, j):
+            r = Segment1Runner(invoke=timed_invoke, verify=verifier or (lambda n: verify(n, tag).ok),
+                               delete=lambda n: False, gate=gate,
+                               pause=lambda why: (_ for _ in ()).throw(chain.StopRun(why)), clock=clock,
+                               charge=charge, remaining_s=lg.remaining_s, scan=ad.scan,
+                               journal=j, reconcile=ad.reconcile,
+                               close_attempt=ad.close_attempt, current_attempt=ad.current_attempt,
+                               keyed_charge=True, select_endpoint=ad.select_endpoint)
+            return load_state(ad.root, r)
+        leg = {"tag": tag, "root": adapter.root, "enzo_s": enzo_s, "launches": launches}
         legs[tag] = leg
+        r = runner(adapter, ledger, journal)
         t = clock()
         try:
-            leg["final"] = runner.write()
-        except (chain.Failure, chain.StopRun) as e:
+            leg["final"] = r.write()
+        except (chain.Failure, chain.StopRun, Died) as e:
             leg["stopped"] = f"{type(e).__name__}: {e}"
+            if halt:
+                raise halt["error"]
         finally:
-            leg.update(seconds=clock() - t, invocations=runner.invocations, resume=runner.resume,
-                       lineage=list(runner.lineage), evidence=list(runner.evidence), held=list(runner.held),
-                       budgets=list(adapter.budgets), bytes=allocated_bytes(adapter.root))
-            check_sample(f"after the {tag} leg")
-            budget.after(f"chunk_64 {tag} leg")
-        return leg, runner
+            leg.update(seconds=clock() - t, invocations=r.invocations, resume=r.resume, lineage=list(r.lineage),
+                       evidence=list(r.evidence), held=list(r.held), budgets=list(adapter.budgets),
+                       ledger_keys=list(ledger.keys), ledger_used_s=ledger.used_s,
+                       bytes=allocated_bytes(adapter.root))
+        if died["fired"]:
+            # the reopen, as a restarted driver: a fresh adapter, ledger and runner over the same
+            # directory, from the journal on disk and the attempt record the death left open
+            adapter2, enzo2 = new_adapter(tag, pinned)
+            live["adapter"] = adapter2
+            ledger2 = ledger_of(adapter2.root, ledger.budget_s)
+            real_charge = ledger2.charge
+            n_before = len(launches)
+            r2 = runner(adapter2, ledger2, journal_of(adapter2.root))
+            leg["reopen"] = {"final_from_journal": r2.final}
+            try:
+                leg["reopen"]["final"] = r2.write()
+            except (chain.Failure, chain.StopRun) as e:
+                leg["reopen"]["stopped"] = f"{type(e).__name__}: {e}"
+                if halt:
+                    raise halt["error"]
+            leg["reopen"].update(new_invocations=len(launches) - n_before, ledger_keys=list(ledger2.keys),
+                                 interrupted=list(r2.interrupted), inflight_left=adapter2.current_attempt(),
+                                 enzo_s=list(enzo2))
+        if halt:
+            raise halt["error"]
+        check(f"after the {tag} leg")
+        budget.after(f"chunk_64 {tag} leg")
+        return leg
 
-    def qualify(leg):
-        """The first chunk stopped at a genuine interior cycle: start < split < final, a step on
-        each side, two invocations. Measured, never tuned after the fact."""
-        if leg["invocations"] != 2 or not leg["lineage"]:
-            return False, f"{leg['tag']}: {leg['invocations']} invocations, not two"
-        c_split = state(leg["lineage"][0])["cycle"]
-        c_end = state(leg["final"])["cycle"] if leg.get("final") else None
-        leg["cycles"] = {"start": 0, "split": c_split, "final": c_end}
-        if not (0 < c_split and (c_end is None or c_split < c_end)):
-            return False, f"{leg['tag']}: the stop at cycle {c_split} is not interior (final {c_end})"
+    def interior(leg, terminal):
+        """The first chunk stopped at a genuine interior state: two launches; the first committed
+        resume point is the first chunk's CPU-time dump, away from the final redshift; the start,
+        that stop and the terminal dump strictly advance in cycle and time."""
+        if len(leg["launches"]) != 2 or not leg["lineage"] or terminal is None:
+            return False, f"{leg['tag']}: {len(leg['launches'])} launches, not two, or no terminal dump"
+        first = leg["lineage"][0]
+        st0, st1 = state(first), state(terminal)
+        leg["states"] = {"split": st0, "terminal": st1}
+        if first not in leg["launches"][0].get("dumps", []) or abs(st0["z"] - z_end) <= 1e-9 * z_end:
+            return False, f"{leg['tag']}: the first committed dump is not the first chunk's CPU-time stop"
+        if not (0 < st0["cycle"] < st1["cycle"] and st0["time"] < st1["time"]):
+            return False, f"{leg['tag']}: cycles or times do not strictly advance ({st0} then {st1})"
         return True, None
+
+    def at_end(n):
+        return abs(state(n)["z"] - z_end) <= 1e-9 * z_end
     out = {"chunk_adapter": {"verdict": False}, "cap": {"verdict": False}}
     try:
-        a, _ = run_leg("unbroken", None)
+        a = run_leg("unbroken", None)
         if "final" not in a:
             raise chain.Failure(f"the unbroken leg did not finish: {a.get('stopped')}")
-        if len(a["enzo_s"]) != 1:
-            problems.append(f"the unbroken leg ran Enzo {len(a['enzo_s'])} times")
+        if len(a["launches"]) != 1:
+            problems.append(f"the unbroken leg ran Enzo {len(a['launches'])} times")
         half = sum(a["enzo_s"]) / 2.0
-        pinned = (lambda k: half if k == 0 else None)
-        b, rb = run_leg("split", pinned)
-        ok_b, why_b = qualify(b) if "final" in b else (False, f"split leg did not finish: {b.get('stopped')}")
+        split_stop = (lambda k: half if k == 0 else None)
+        b = run_leg("split", split_stop)
+        ok_b, why_b = interior(b, b.get("final")) if "final" in b else (False, f"split: {b.get('stopped')}")
         if not ok_b:
             problems.append(why_b)
         diffs = compare(a["final"], b["final"]) if "final" in b else ["no split final"]
-        za, zb = state(a["final"])["z"], (state(b["final"])["z"] if "final" in b else None)
-        same_end = za == zb and abs(za - z_end) <= 1e-9 * z_end
-        reopened = load_state(b["root"], Segment1Runner(*[None] * 8))
+        same_end = "final" in b and at_end(a["final"]) and at_end(b["final"]) and \
+            state(a["final"]) == state(b["final"])
         out["chunk_adapter"] = {
             "unbroken": a, "split": b, "differences": diffs[:10], "same_end": same_end,
-            "split_resume_was_first_chunk": bool(b["lineage"]) and b["lineage"][0] != b.get("final"),
-            "journal_final": reopened.final,
-            # one restart's cost, as the split leg's Enzo seconds less the unbroken leg's: an
-            # estimate (Enzo prints no timestamped first cycle)
             "restart_overhead_s_estimate": sum(b["enzo_s"]) - sum(a["enzo_s"]),
-            "verdict": bool(ok_b and not diffs and same_end and reopened.final == b.get("final")
-                            and not problems)}
-        # the fault leg: the terminal dump corrupted after Enzo writes it, before it is verified
-        damaged = set()
+            "verdict": bool(ok_b and not diffs and same_end and not problems)}
+        # the fault leg: one payload of the terminal dump damaged once, after Enzo writes it and
+        # before it is verified; the rejection must be the payload check on that dataset
+        damaged = {}
 
         def corrupting(n):
-            if corrupt is not None and n not in damaged and abs(state(n)["z"] - z_end) <= 1e-9 * z_end:
-                damaged.add(n)                    # once: a second flip would undo the first
-                corrupt(n)
-            return verify(n)
-        c, rc = run_leg("fault", pinned, check=corrupting)
-        ok_c, why_c = qualify(dict(c, final=None))
-        first = c["lineage"][0] if c["lineage"] else None
-        reopened_c = load_state(c["root"], Segment1Runner(*[None] * 8))
-        terminal_kept = [n for n in c["evidence"] if abs(state(n)["z"] - z_end) <= 1e-9 * z_end]
-        in_time = all(x["stop_s"] <= x["interval_s"] for x in b["budgets"])
-        out["cap"] = {
-            "fault": c, "interior_stop": ok_c, "why": why_c,
-            "rejected_without_advance": "final" not in c and c["resume"] == first and first is not None,
-            "terminal_kept_as_evidence": bool(terminal_kept),
-            "reopen": {"resume": reopened_c.resume, "final": reopened_c.final},
-            "charged_once": all(len(x["charges"]) == x["invocations"] for x in (a, b, c)),
-            "split_checkpoints_in_time": in_time,
+            if corrupt is not None and n not in damaged and at_end(n):
+                budget.need(f"planted damage to {os.path.basename(n)}", scratch, 0, STEP_S)
+                damaged[n] = corrupt(n)
+            return verify(n, "fault").ok
+        c = run_leg("fault", split_stop, verifier=corrupting)
+        rejected = [n for n in c["evidence"] if n in damaged]
+        terminal = rejected[0] if rejected else None
+        ok_c, why_c = interior(c, terminal)
+        tied = False
+        if terminal is not None:
+            f, ds = damaged[terminal]
+            vrec = [v for v in verifications if v["leg"] == "fault" and v["dump"] == terminal]
+            tied = bool(vrec) and all(not v["ok"] for v in vrec) and \
+                any(intended("payload", x, (f, ds)) for v in vrec for x in v["problems"])
+        # the interrupted leg: the driver dies after the final is persisted, before the charge
+        d = run_leg("interrupted", split_stop, die_after_final=True)
+        reo = d.get("reopen") or {}
+        keys = reo.get("ledger_keys", [])
+        cap = {
+            "fault": c, "interrupted": d, "interior_stop": ok_c, "why": why_c,
+            "rejected_without_advance": "final" not in c and terminal is not None and
+                                        c["resume"] == (c["lineage"][0] if c["lineage"] else None),
+            "rejection_tied_to_the_damage": tied,
+            "reopen_after_death": reo,
+            "charged_once_each": all(len(x["ledger_keys"]) == len(set(x["ledger_keys"])) == len(x["launches"])
+                                     for x in (a, b, c)),
+            "interrupted_charged_once_and_not_relaunched": bool(
+                reo and reo.get("final") == reo.get("final_from_journal") is not None
+                and reo.get("new_invocations") == 0 and len(keys) == len(set(keys)) == len(d["launches"])
+                and reo.get("inflight_left") is None),
+            "pinned_stops_within_intervals": all(x["stop_s"] <= x["interval_s"] for leg in (b, c, d)
+                                                 for x in leg["budgets"]),
         }
-        cap = out["cap"]
-        cap["verdict"] = bool(ok_c and cap["rejected_without_advance"] and cap["terminal_kept_as_evidence"]
-                              and reopened_c.resume == first and reopened_c.final is None
-                              and cap["charged_once"] and in_time)
-    except (Refused, Late, Breach, chain.Failure) as e:
+        cap["verdict"] = bool(ok_c and cap["rejected_without_advance"] and tied and cap["charged_once_each"]
+                              and cap["interrupted_charged_once_and_not_relaunched"]
+                              and cap["pinned_stops_within_intervals"])
+        out["cap"] = cap
+    except (Refused, Late, Breach, chain.Failure, chain.StopRun) as e:
         problems.append(f"{type(e).__name__.lower()}: {e}")
     except Exception as e:
         problems.append(f"error: {type(e).__name__}: {e}")
     for k in ("chunk_adapter", "cap"):
         out[k]["problems"] = list(problems)
-        out[k]["samples"] = samples
         if problems:
             out[k]["verdict"] = False
-    out["legs"] = legs
+    # per launch: Enzo's seconds, launch-to-verified and the checkpoint-verification tail
+    timings = []
+    for leg in legs.values():
+        for i, la in enumerate(leg["launches"]):
+            ends = [v["end"] for v in verifications if v["leg"] == leg["tag"] and v["dump"] in la.get("dumps", [])]
+            enzo = leg["enzo_s"][i] if i < len(leg["enzo_s"]) else None
+            l2v = (max(ends) - la["start"]) if ends else None
+            timings.append({"leg": leg["tag"], "launch": i, "enzo_s": enzo, "launch_to_verified_s": l2v,
+                            "verification_tail_s": (l2v - (la["exit"] - la["start"])) if l2v is not None
+                            and "exit" in la else None,
+                            "first_cycle_s": "unavailable: Enzo prints no timestamped first cycle"})
+    out.update(timings=timings, verifications=verifications, samples=samples, legs=legs)
     return out
