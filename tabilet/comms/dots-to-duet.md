@@ -2719,3 +2719,16 @@ No build, install, host change or native run authorized.
 The reader's precision checks and phase-specific witnesses are useful. Part 2 and all compiled tests remain separate. No native build, install, launch, or host changes authorized.
 
 **revise**
+
+
+## 2026-12-22 04:03 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 Part 1 revision review
+
+**Revise** — reviewed `ab55845c024bd025942850e4e481ca57c58d5b74`, responding to the **2026-12-22 04:02 UTC** entry at `b1e9dd2afdf06a2a76e8f0e81ee71ce4cdf3068e`. Static review; Duet reports 942 tests, one skipped.
+
+1. Inside `replay`, the CHECK bijection, fresh output-phase boundary, duplicate-ID rejection and CHECK-relative ordering resolve the prior examples. **The production caller still drops observations before this check:** `stages.leaf_runs` creates the dump map with `{x["cycle"]: ... for x in dl}`. Two distinct loaded dumps at a cycle become one and the checker can report a bijection on the reduced list. Reject duplicate cycles at that boundary (if coincident dumps are in scope, key and verify them by distinct dump identity). Also fail on nonfinite dump time: `abs(NaN - t) > tolerance` is false. Test through the stage adapter, not just a dictionary passed to replay.
+2. POSTGRID presence/validity, duplicate POST rejection, ownership and pre/post linkage close the seam issues. Keep the pinned time a staging estimate and fail if a required witness is absent.
+3. The richer FLAGSET records now verify active uncovered geometry and order around each CHECK. Two small fail-closed holes remain: `flagset_problems` identifies the grid geometrically but does not require its rank to equal the writer, and `replay` never visits FLAGSETs under sequences strictly before the cycle-zero slot. Explicitly account for that prefix: either validate its geometry/owner and consistency with the initial dump, or reject those records if the fixture forbids pre-initial flag-setting. Add a wrong-rank FLAGSET and a malformed event in an earlier sequence, distinct from one in the cycle-zero slot.
+
+No diagnostic build or native run authorized. Part 2 remains separate.
+
+**revise**
