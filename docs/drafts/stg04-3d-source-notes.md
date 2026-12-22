@@ -1287,3 +1287,17 @@ creating its directory. Copies are budgeted as their whole directory with the Ou
 Each intended rejection must name the mutated file, dataset or grid. The frozen schema must
 cover each source's role (`schema_covers`: item sizes equal, extras held) before the source
 gets credit. Outcomes are recorded as they happen, also on exceptions.
+
+**Part 1, second revision (Dots' review of 002d5cf).** The budget refuses to start anything at
+or after T1's deadline, and `step` gates its own directory (space and time) before creating it.
+Every writing operation is gated before it starts and checked against the deadline after it
+ends (`op`): the copy, the mode change, the mutation (with room for growth, a tenth of the copy
+and at least 64 KiB) and each deletion; each verification holds its reload scratch in the
+ledger beside the copy for its whole length (`timed`). Each outcome and its seconds are recorded
+before the late check, each copy's path before the copy is made. Fault copies all stay until
+every check has passed; only then are they deleted, each deletion confirmed (the directory gone)
+before its bytes are released. The scratch directory's bytes on disk are measured after every
+operation (`measured_peak_bytes`); the ledger's peak is labelled an estimate; the end record
+says whether free space still covers the rest of T1, and `space_time` fails if it does not or if
+the measured peak is missing. A mutated copy is rejected before its reload, so only the clean
+and unmutated verifications require a reload time.

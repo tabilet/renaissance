@@ -82,10 +82,10 @@ class Verifier(Fixture):
         self.assertTrue(rec["verdict"], rec)
         self.assertEqual([f["name"] for f in rec["faults"]], [c[0] for c in RD.CORRUPTIONS])
         for f in rec["faults"]:
-            self.assertTrue(f["unmutated_ok"], f)
+            self.assertTrue(f["unmutated"]["ok"], f)
             self.assertTrue(f["rejected"] and f["by_intended"], f)
         self.assertTrue(rec["sources_unchanged"])
-        self.assertEqual(os.listdir(self.scratch), ["ev"])          # every copy removed, records kept
+        self.assertEqual(os.listdir(self.scratch), ["ev"])          # every copy removed once all passed
 
     def test_a_common_rejection_alone_earns_no_credit(self):
         # the copy's OutputLog says nothing: every copy fails unmutated, so nothing is credited
@@ -101,7 +101,7 @@ class Verifier(Fixture):
         finally:
             RD.fault_copy = real
         self.assertFalse(rec["verdict"])
-        self.assertTrue(all(not f["unmutated_ok"] for f in rec["faults"]))
+        self.assertTrue(all(not f["unmutated"]["ok"] for f in rec["faults"]))
         self.assertFalse(RD.intended("payload", "x.cpu0000: not in the run's OutputLog", ("x.cpu0000", "G/D")))
 
     def test_a_check_that_misses_a_corruption_fails(self):
@@ -141,7 +141,7 @@ class Verifier(Fixture):
                 return rc
         rec = self.run_checks(make=self.make_verify(restart=Shift()))
         self.assertFalse(rec["verdict"])
-        self.assertTrue([p for p in rec["clean"][0]["problems"] if "particle values differ by ID" in p])
+        self.assertTrue([p for p in rec["clean"][0]["clean"]["problems"] if "particle values differ by ID" in p])
 
     def test_a_changed_source_fails(self):
         real = RD.apply
@@ -204,7 +204,7 @@ class BudgetGate(Fixture):
             rec = self.run_checks()
         finally:
             ev.restart_check = real
-        self.assertIsNone(rec["clean"][0]["reload_s"])
+        self.assertIsNone(rec["clean"][0]["clean"]["reload_s"])
         self.assertFalse(rec["verdict"])
 
 
@@ -239,7 +239,7 @@ class Combined(Fixture):
         b.end()
         st = RD.space_time(b, ver)
         self.assertTrue(st["verdict"], st)
-        ver["faults"][0]["verify_s"][1] = None
+        ver["faults"][0]["seconds"]["mutated"] = None
         self.assertFalse(RD.space_time(b, ver)["verdict"])
         b2 = self.budget()
         self.assertFalse(RD.space_time(b2, ver)["verdict"])                 # no end record
@@ -301,7 +301,7 @@ class ReviewE38c714(Fixture):
             RD.apply = real
         self.assertFalse(called)
         self.assertFalse(rec["verdict"])
-        self.assertTrue(all(not f["unmutated_ok"] and "target" not in f for f in rec["faults"]))
+        self.assertTrue(all(not f["unmutated"]["ok"] and "target" not in f for f in rec["faults"]))
 
     def test_the_last_operation_ending_late_keeps_its_evidence(self):
         real = ev.restart_check
@@ -369,7 +369,7 @@ class ReviewE38c714(Fixture):
         b = self.budget()
         self.run_checks(budget=b)
         b.end()
-        self.assertGreater([r for r in b.records if r["what"] == "end"][0]["peak_held"], 0)
+        self.assertGreater([r for r in b.records if r["what"] == "end"][0]["peak_held_estimate"], 0)
 
     def test_each_rejection_must_name_the_mutated_file(self):
         t = ("data0000.cpu0000", "Grid00000001/HS23_Extra", 1)
@@ -397,3 +397,78 @@ class ReviewE38c714(Fixture):
                     10, 10, None, h5py=tv.FAKE_H5PY)
         self.assertFalse(r["verdict"])
         self.assertFalse(os.path.exists(os.path.dirname(scratch)))
+
+
+class Review002d5cf(Fixture):
+    """Dots' review of 002d5cf."""
+
+    def test_an_expired_deadline_starts_nothing(self):
+        self.t[0] = 2e9
+        with self.assertRaises(RD.Refused):
+            self.budget()
+        scratch = os.path.join(self.tmp.name, "late-step")
+        frozen = {"build": "b", "role": "T3", "field_itemsize": 8, "particle_float_itemsize": 8,
+                  "index_itemsize": 8, "type_itemsize": 8, "extra": [], "required_fields": [],
+                  "min_attributes": 0, "memory_dtypes": []}
+        r = RD.step([self.src], frozen, "b", "/enzo", scratch, 0.0, 10 ** 6, 10, None, h5py=tv.FAKE_H5PY)
+        self.assertFalse(r["verdict"])
+        self.assertFalse(os.path.exists(scratch))
+
+    def test_a_mutation_that_would_grow_past_the_allocation_is_refused_first(self):
+        copy = RD.dir_bytes(os.path.dirname(self.src)) + 4096
+        reload_ = int(RD.dump_bytes(ec, self.src) * ev.SPACE_FACTOR)
+        self.assertGreater(RD.growth_bytes(copy), reload_)
+        allowance = copy + RD.growth_bytes(copy) - 1                    # the reloads fit, the growth not
+        b = RD.Budget({self.tmp.name: allowance}, {self.tmp.name: 0}, 1e9, clock=lambda: self.t[0],
+                      free=lambda p: 10 ** 12)
+        rec = self.run_checks(budget=b)
+        self.assertFalse(rec["verdict"])
+        self.assertIn("mutate flip_float", rec["problems"][0])
+        f = rec["faults"][0]
+        self.assertNotIn("target", f)                                    # nothing was mutated
+        self.assertTrue(os.path.exists(f["copy"]))
+        copy_file = os.path.join(f["copy"], "DD0000", "data0000.cpu0000")
+        with open(copy_file) as h, open(self.src + ".cpu0000") as g:
+            self.assertEqual(h.read(), g.read())
+
+    def test_copy_and_reload_are_held_together_and_the_disk_measured(self):
+        b = self.budget()
+        rec = self.run_checks(budget=b)
+        b.end()
+        copy = RD.dir_bytes(os.path.dirname(self.src)) + 4096
+        reload_ = int(RD.dump_bytes(ec, self.src) * ev.SPACE_FACTOR)
+        end = [r for r in b.records if r["what"] == "end"][0]
+        self.assertGreaterEqual(end["peak_held_estimate"], copy + reload_)
+        self.assertGreater(rec["measured_peak_bytes"], 0)
+        self.assertEqual(end["held_at_end"], 0)                          # every deletion confirmed
+
+    def test_a_failed_cleanup_is_not_credited(self):
+        real = RD._delete
+        RD._delete = lambda d: None
+        try:
+            rec = self.run_checks()
+        finally:
+            RD._delete = real
+        self.assertFalse(rec["verdict"])
+        self.assertTrue([p for p in rec["problems"] if "deletion not confirmed" in p])
+
+    def test_a_late_verification_keeps_its_outcome_and_time(self):
+        calls = [0]
+        orig = self.make_verify()
+
+        def make(run_dir_of):
+            v = orig(run_dir_of)
+
+            def wrapped(p):
+                calls[0] += 1
+                out = v(p)
+                if calls[0] == 3:                      # the first copy's mutated verification
+                    self.t[0] = 2e9
+                return out
+            return wrapped
+        rec = self.run_checks(make=make)
+        f = rec["faults"][0]
+        self.assertIn("mutated", f)
+        self.assertIn("mutated", f["seconds"])
+        self.assertTrue(rec["problems"][0].startswith("late:"))
+        self.assertTrue(os.path.exists(f["copy"]))

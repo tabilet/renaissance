@@ -152,6 +152,8 @@ class Budget:
         self.reserve, self.rest = dict(reserve), dict(rest_of_t1)
         self.deadline, self.clock, self.free, self.device = deadline, clock, free, device
         self.records, self.held, self.peak = [], {p: 0 for p in self.reserve}, {p: 0 for p in self.reserve}
+        if self.clock() >= self.deadline:
+            raise Refused("T1's deadline has passed: the step starts nothing")
         for p in self.reserve:
             if not os.path.isdir(p):
                 raise Refused(f"{p}: the reserved root must already exist")
@@ -204,7 +206,9 @@ class Budget:
 
     def end(self):
         for p in self.reserve:
-            self.records.append({"what": "end", "path": p, "free": self.free(p), "peak_held": self.peak[p]})
+            f = self.free(p)
+            self.records.append({"what": "end", "path": p, "free": f, "peak_held_estimate": self.peak[p],
+                                 "held_at_end": self.held[p], "rest_of_t1_kept": f >= self.rest.get(p, 0)})
 
 
 class Refused(RuntimeError):
@@ -241,6 +245,10 @@ def fault_copy(src_param, scratch, tag, ev):
     with open(os.path.join(run, "OutputLog"), "w") as f:
         f.write(f"DATASET WRITTEN ./{rel} 0 0 0 1\n")
     return run, p
+
+
+def _delete(d):
+    shutil.rmtree(d)
 
 
 def _rewritable(d):
@@ -280,29 +288,62 @@ def schema_covers(ev, h5py, frozen, param_path):
                                                                 and any(n in o["itemsizes"] for n in (groups[k] or ())))}
 
 
+def growth_bytes(copy_bytes):
+    """Room for a mutation to grow a copy's file and its metadata: a tenth of the copy, at least
+    64 KiB."""
+    return max(1 << 16, copy_bytes // 10)
+STEP_S = 60.0                  # the time allowed for one file operation (a mode change, a mutation, a deletion)
+
+
 def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, clock=time.time,
                     reload_s=600.0, frozen=None, h5py=None):
     """Sub-verdict 1. `sources` are the clean dumps' parameter paths; `make_verify(run_dir_of)`
     returns the verifier T1 uses (HS-01's frozen schema for this build and role, in HS-01's
     authorized mode, with the no-step reload); `frozen`, that schema, whose coverage of each
-    source's role is checked before the source gets credit. Every outcome is recorded as it
-    happens, also on a refusal, a late operation or an exception; a fault copy is removed only
-    when its corruption was rejected by its intended check in time, and kept as evidence
-    otherwise. The sources' hashes and modes are taken before and again in a finally block,
-    and their modes restored. The verdict is True only if all of it passed."""
-    rec = {"clean": [], "faults": [], "problems": [], "coverage": {}}
+    source's role is checked before the source gets credit.
+
+    Every operation that writes (a copy, a mode change, a mutation, a reload's scratch, a
+    deletion) is gated for space and time before it starts and checked against the deadline
+    after it ends (Dots' reviews of e38c714 and 002d5cf). Each outcome and its time are recorded
+    before the late check can stop the step, and each copy's path is recorded before the copy is
+    made. Every fault copy stays as evidence until all checks have passed; only then are they
+    deleted, each deletion confirmed before its bytes are released. The scratch directory's
+    bytes on disk are measured after every operation and the peak kept. The sources' hashes and
+    modes are taken before and again in a finally block, and their modes restored. The verdict
+    is True only if all of it passed."""
+    rec = {"clean": [], "faults": [], "problems": [], "coverage": {}, "measured_peak_bytes": 0}
     before = _inventory(ec, sources)
     run_of = {}
     verify = make_verify(lambda p: run_of.get(p, os.path.dirname(os.path.dirname(p))))
 
-    def timed(p, what):
+    def measure():
+        rec["measured_peak_bytes"] = max(rec["measured_peak_bytes"], dir_bytes(scratch))
+
+    def timed(p, what, entry, field, key, reload_bytes):
+        """One verification with its reload scratch held, its outcome and time recorded first."""
+        budget.need(what, scratch, reload_bytes, reload_s)
+        budget.hold(key, reload_bytes)
         t = clock()
         try:
             v = verify(p)
+            entry[field] = {"ok": bool(v.ok), "problems": list(v.problems)[:10],
+                            "reload_s": (v.restart or {}).get("reload_s")}
+            return v
         finally:
-            spent = clock() - t
-        budget.after(what)
-        return v, spent
+            entry.setdefault("seconds", {})[field] = clock() - t
+            measure()
+            budget.drop(key, reload_bytes)
+            budget.after(what)
+
+    def op(what, key, nbytes, fn):
+        budget.need(what, scratch, nbytes, STEP_S)
+        budget.hold(key, nbytes)
+        try:
+            return fn()
+        finally:
+            measure()
+            budget.after(what)
+    copies = []
     try:
         for p in sources:
             if frozen is not None:
@@ -310,44 +351,31 @@ def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, cloc
                 rec["coverage"][p] = cov
                 if not ok:
                     rec["problems"].append(f"{os.path.basename(p)}: the frozen schema does not cover its role")
-            n = int(dump_bytes(ec, p) * ev.SPACE_FACTOR)
-            key = budget.need(f"verify {os.path.basename(p)}", scratch, n, reload_s)
-            budget.hold(key, n)
             entry = {"dump": p, "bytes": dump_bytes(ec, p)}
             rec["clean"].append(entry)
-            v, s = timed(p, f"verify {os.path.basename(p)}")
-            budget.drop(key, n)
-            entry.update(ok=bool(v.ok), problems=list(v.problems)[:10], verify_s=s,
-                         reload_s=(v.restart or {}).get("reload_s"))
+            key = budget._root(scratch)
+            timed(p, f"verify {os.path.basename(p)}", entry, "clean", key, int(entry["bytes"] * ev.SPACE_FACTOR))
         src = sources[0]
+        key = budget._root(scratch)
         for name, what, check in CORRUPTIONS:
-            entry = {"name": name, "what": what, "check": check}
+            entry = {"name": name, "what": what, "check": check, "copy": os.path.join(scratch, f"fault-{name}")}
             rec["faults"].append(entry)
             copy_bytes = dir_bytes(os.path.dirname(src)) + 4096          # the directory and its OutputLog
-            key = budget.need(f"fault copy {name}", scratch, copy_bytes, 0.0)
-            run, p = fault_copy(src, scratch, f"fault-{name}", ev)
-            budget.hold(key, dir_bytes(run))
+            run, p = op(f"fault copy {name}", key, copy_bytes, lambda: fault_copy(src, scratch, f"fault-{name}", ev))
+            copies.append((run, copy_bytes))
             run_of[p] = run
-            entry["copy"] = run
             reload_bytes = int(dump_bytes(ec, p) * ev.SPACE_FACTOR)
-            budget.need(f"unmutated verify {name}", scratch, reload_bytes, reload_s)
-            base, s0 = timed(p, f"unmutated verify {name}")
-            entry.update(unmutated_ok=bool(base.ok), unmutated_problems=list(base.problems)[:5],
-                         unmutated_reload_s=(base.restart or {}).get("reload_s"), verify_s=[s0])
+            base = timed(p, f"unmutated verify {name}", entry, "unmutated", key, reload_bytes)
             if not base.ok:
                 continue                          # never mutate a copy that did not verify; kept
-            _rewritable(os.path.dirname(p))
-            target = apply(name, p, backend, ev)
+            op(f"make the copy {name} writable", key, 0, lambda: _rewritable(os.path.dirname(p)))
+            grow = growth_bytes(copy_bytes)
+            target = op(f"mutate {name}", key, grow, lambda: apply(name, p, backend, ev))
+            copies[-1] = (run, copy_bytes + grow)
             entry["target"] = list(target)
-            budget.need(f"mutated verify {name}", scratch, reload_bytes, reload_s)
-            v, s1 = timed(p, f"mutated verify {name}")
+            v = timed(p, f"mutated verify {name}", entry, "mutated", key, reload_bytes)
             hit = [x for x in v.problems if intended(check, x, target)]
-            entry.update(rejected=not v.ok, by_intended=hit[:3], problems=list(v.problems)[:10],
-                         verify_s=[s0, s1])
-            if entry["rejected"] and hit:
-                budget.drop(key, dir_bytes(run))
-                shutil.rmtree(run)                # the copy goes; its record stays
-                entry["copy"] = None
+            entry.update(rejected=not v.ok, by_intended=hit[:3])
     except (Refused, Late) as e:
         rec["problems"].append(f"{type(e).__name__.lower()}: {e}")
     except Exception as e:
@@ -362,51 +390,33 @@ def verifier_checks(sources, make_verify, backend, scratch, budget, ev, ec, cloc
                 if os.path.exists(q):
                     os.chmod(q, mode)
         rec["source_modes_restored"] = _inventory(ec, sources) == before
-    ok = (not rec["problems"] and len(rec["clean"]) == len(sources)
-          and all(c.get("ok") for c in rec["clean"])
+    clean_ok = all((c.get("clean") or {}).get("ok") for c in rec["clean"])
+    ok = (not rec["problems"] and len(rec["clean"]) == len(sources) and clean_ok
           and len(rec["faults"]) == len(CORRUPTIONS)
-          and all(f.get("unmutated_ok") and f.get("rejected") and f.get("by_intended") for f in rec["faults"])
+          and all((f.get("unmutated") or {}).get("ok") and f.get("rejected") and f.get("by_intended")
+                  for f in rec["faults"])
           and rec["sources_unchanged"] and rec["source_modes_restored"]
-          and all(isinstance(c.get("reload_s"), (int, float)) for c in rec["clean"])
-          and all(isinstance(f.get("unmutated_reload_s"), (int, float)) for f in rec["faults"]))
+          and all(isinstance((c.get("clean") or {}).get("reload_s"), (int, float)) for c in rec["clean"])
+          and all(isinstance((f.get("unmutated") or {}).get("reload_s"), (int, float)) for f in rec["faults"]))
+    if ok:                                        # every check passed: only now may evidence go
+        key = budget._root(scratch)
+        for run, nbytes in copies:
+            try:
+                op(f"delete {os.path.basename(run)}", key, 0, lambda: _delete(run))
+            except (Refused, Late) as e:
+                rec["problems"].append(f"{type(e).__name__.lower()}: {e}")
+                ok = False
+                break
+            if os.path.exists(run):
+                rec["problems"].append(f"{run}: deletion not confirmed; its bytes stay held")
+                ok = False
+                continue
+            budget.drop(key, nbytes)              # released only once the deletion is confirmed
+            for f in rec["faults"]:
+                if f.get("copy") == run:
+                    f["copy"] = None
     rec["verdict"] = bool(ok)
     return rec
-
-
-class H5Backend:
-    """The corruptions' HDF5 operations on a real copy (h5py)."""
-
-    def __init__(self, h5py, ev):
-        self.h5py, self.ev = h5py, ev
-
-    def float_fields(self, path, grp):
-        import numpy as np
-        out = []
-        with self.h5py.File(path, "r") as f:
-            for k in f[grp]:
-                if np.dtype(f[f"{grp}/{k}"].dtype).kind == "f" and len(f[f"{grp}/{k}"].shape) == 3:
-                    out.append(k)
-        return out
-
-    def flip(self, path, dataset, itemsize=None):
-        import numpy as np
-        if itemsize is not None:
-            with self.h5py.File(path, "r") as f:
-                if np.dtype(f[dataset].dtype).itemsize != itemsize:
-                    raise ValueError(f"{dataset} is not {itemsize}-byte")
-        self.ev.flip_one_bit(self.h5py, path, dataset)
-        with self.h5py.File(path, "r") as f:       # the container still opens and holds it
-            if dataset not in f:
-                raise ValueError(f"{dataset} no longer opens after the flip")
-
-    def empty_group(self, path, grp):
-        with self.h5py.File(path, "r+") as f:
-            for k in list(f[grp]):
-                del f[f"{grp}/{k}"]
-
-    def add_dataset(self, path, name):
-        with self.h5py.File(path, "r+") as f:
-            f.create_dataset(name, data=[0.0], fletcher32=True)
 
 
 SUB_VERDICTS = ("verifier", "chunk_adapter", "cap", "space_time")
@@ -432,14 +442,22 @@ def space_time(budget, *records):
             problems.append(f"free space not measured: {r}")
         if r.get("late"):
             problems.append(f"{r['what']}: late")
+    for r in budget.records:
+        if r["what"] == "end" and r.get("rest_of_t1_kept") is not True:
+            problems.append(f"{r['path']}: free space at the end is below the rest of T1's need")
     times = []
     for rec in records:
-        for c in (rec or {}).get("clean", []):
-            times += [("verify_s", c.get("verify_s")), ("reload_s", c.get("reload_s"))]
-        for f in (rec or {}).get("faults", []):
-            vs = list(f.get("verify_s", []))
-            times += [("verify_s", x) for x in vs + [None] * (2 - len(vs))]
-            times.append(("unmutated_reload_s", f.get("unmutated_reload_s")))
+        rec = rec or {}
+        if not (isinstance(rec.get("measured_peak_bytes"), int) and rec["measured_peak_bytes"] > 0):
+            problems.append("no measured peak of the step's bytes on disk")
+        for c in rec.get("clean", []):
+            times += [("clean verify_s", (c.get("seconds") or {}).get("clean")),
+                      ("clean reload_s", (c.get("clean") or {}).get("reload_s"))]
+        for f in rec.get("faults", []):
+            # a mutated copy is rejected before its reload, so no reload time is expected there
+            times += [(f"{f['name']} unmutated verify_s", (f.get("seconds") or {}).get("unmutated")),
+                      (f"{f['name']} unmutated reload_s", (f.get("unmutated") or {}).get("reload_s")),
+                      (f"{f['name']} mutated verify_s", (f.get("seconds") or {}).get("mutated"))]
     for name, x in times:
         if not (isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0):
             problems.append(f"{name} missing or not a finite nonnegative number: {x!r}")
@@ -475,6 +493,10 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
         return combine({"verifier": {"verdict": False, "why": f"refused: {e}"}})
     if os.path.exists(scratch):
         return combine({"verifier": {"verdict": False, "why": f"{scratch} exists: each T1 run gets a fresh directory"}})
+    try:
+        budget.need("create the step's directory", scratch, 4096, STEP_S)
+    except Refused as e:
+        return combine({"verifier": {"verdict": False, "why": f"refused: {e}"}})
     os.makedirs(scratch)
 
     def make(run_dir_of):
