@@ -448,3 +448,35 @@ digest before reading a result.
 the actual removal cycle in HS-21; interrupted-process evidence; and the native checks that only
 real dumps can give (dark matter, refinement and chemistry in a production-mode dump), which T2's
 sheet carries.
+
+## Request 6: T1, second attempt after the Grackle configure fix
+
+**Approval it needs:** Peter's yes, as for Request 5. T1's first attempt (Peter's yes at
+2026-12-22 22:17 UTC) stopped in `build` at the first Enzo configure: Enzo's own
+`FindGrackle.cmake` reads `GRACKLE_ROOT`, not the `Grackle_DIR` the frozen command passed (source
+notes §39). Running again needs his new yes, and so does clearing the paths the first attempt
+left.
+
+**Reviewed commit:** named in Peter's approval and the note (`--commit`), as before.
+
+**What changes from Request 5, and nothing else:**
+- the Enzo build option `-DGRACKLE_ROOT=/srv/kinet-data/renaissance/stg04-3d/opt/grackle` (added
+  to the three Enzo configures; `Grackle_DIR` stays for the one-zone driver);
+- after each Enzo configure, the build stops unless the cache names T1's own Grackle library and
+  headers under `opt/grackle`;
+- the preflight of `build`, `stageA` and `stageB` launches two MPI ranks of `/bin/true` and stops
+  unless that succeeds within 120 s (`mpirun --version` printed a missing help-file error in the
+  first attempt);
+- before `plan`, the first attempt's directories are moved aside, deleting nothing:
+  ```
+  cd /srv/kinet-data/renaissance/stg04-3d && mkdir attempt-1 && mv t1 opt src t1-launch attempt-1/
+  ```
+  The venv stays as it is (it holds setuptools 84.2.1 already, which the `camb` step accepts);
+- the records come back in `experiments/stg04_3d/t1/record-yixin-attempt2/` on a new branch
+  `local/stg04-3d-t1-attempt2`.
+Everything else is Request 5 as Dots accepted it at 21:21 UTC: the commands in order with the new
+commit, a fresh six-hour launch cutoff from the new `camb` step (estimate 3.1 to 7.4 hours, so it
+may stop before stage B), the CAMB rebuild and setuptools wheel, step 0, stage B only after stage
+A exits 0 with `stage_b`, the space floor and preflight, the stops and the fallback, the named
+return files and nothing else leaving yixin, no retry, no clean-up beyond the move above, and no
+T2. CAMB is rebuilt because its record must belong to the same commit and cap.

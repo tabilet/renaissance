@@ -936,6 +936,26 @@ def _camb_step(a, record):
     record["outcome"] = "camb_built"
 
 
+def grackle_found(build_tree, prefix=None):
+    """After an Enzo configure: the Grackle that Enzo's FindGrackle.cmake found is T1's own,
+    the static library and headers installed under OPT/grackle, never another one on the
+    system's paths. Returns the problems (empty when it is)."""
+    prefix = prefix or f"{OPT}/grackle"
+    want = {"GRACKLE_LIBRARY": f"{prefix}/lib/libgrackle.a",
+            "GRACKLE_INCLUDE_DIR": f"{prefix}/include"}
+    p = os.path.join(build_tree, "CMakeCache.txt")
+    if not os.path.isfile(p):
+        return [f"no CMakeCache.txt in {build_tree}"]
+    seen = {}
+    with open(p) as f:
+        for line in f:
+            for k in want:
+                if line.startswith(k + ":"):
+                    seen[k] = line.split("=", 1)[1].strip()
+    return [f"{k} is {seen.get(k)}, not {v}" for k, v in want.items()
+            if os.path.normpath(seen.get(k) or "") != os.path.normpath(v)]
+
+
 def _build_step(a, record):
     retire_attempt()
     inputs = cap().bounded("the input digests", input_identity, a)
@@ -966,6 +986,12 @@ def _build_step(a, record):
     for label, cmd, cwd in build_commands():
         r = execute(cmd, cwd, f"{OUT}/build-{label.replace(' ', '_')}.log", 3 * 3600)
         r["label"] = label
+        if r["returncode"] == 0 and label.startswith("enzo ") and label.endswith(" configure"):
+            build = label.split()[1]
+            r["grackle_found"] = grackle_found(f"{OPT}/build/enzo-{build}")
+            if r["grackle_found"]:
+                r["returncode_configure"] = r["returncode"]
+                r["returncode"] = 1                 # another Grackle, or none: a build stop
         record["commands"].append(r)
         persist(record)
         if r["returncode"] != 0:

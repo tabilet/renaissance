@@ -17,7 +17,7 @@ from experiments.stg04_3d.t1 import real_dump
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(os.path.dirname(HERE), "venv", "requirements-yixin.lock")
 IMPORTS = ("numpy", "scipy", "h5py", "yt", "yt_astro_analysis")
-TOOLS = {"camb": ("bash", "curl", "gfortran", "make"), "build": ("git", "cmake", "make", "mpicc", "mpicxx", "gfortran"),
+TOOLS = {"camb": ("bash", "curl", "gfortran", "make"), "build": ("git", "cmake", "make", "mpicc", "mpicxx", "gfortran", "mpirun"),
          "stageA": ("mpirun",), "stageB": ("mpirun",)}
 GB = 1_000_000_000
 # What each step may still write, by destination (source notes §38). Each figure is an estimate
@@ -99,10 +99,25 @@ def h5_roundtrip(h5py, directory):
         os.remove(p)                    # only the file this probe made
 
 
+def mpi_launch(ranks=2, timeout_s=120):
+    """A two-rank launch of /bin/true with mpirun (T1 attempt 1 saw `mpirun --version` print a
+    missing help-file error in place of its version): exit 0 in time, or the problem."""
+    import subprocess
+    try:
+        r = subprocess.run(["mpirun", "-np", str(ranks), "true"], capture_output=True, text=True,
+                           timeout=timeout_s)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"returncode": None, "error": f"{type(e).__name__}: {e}"}
+    return {"returncode": r.returncode, "stdout": r.stdout[-4000:], "stderr": r.stderr[-4000:]}
+
+
+MPI_STEPS = ("build", "stageA", "stageB")
+
+
 def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
           version=importlib.metadata.version, importer=importlib.import_module,
           free=lambda p: shutil.disk_usage(p).free, device=lambda p: os.stat(p).st_dev,
-          roundtrip=h5_roundtrip, lock=LOCK):
+          roundtrip=h5_roundtrip, lock=LOCK, mpi=None):
     """The preflight record for `step`: {"ok", "problems", "filesystems", "needed_bytes"}."""
     problems = []
     rec = {"step": step, "tools": {}, "packages": {}}
@@ -156,6 +171,10 @@ def check(step, camb_path, root, out, opt, tmp, which=shutil.which, prefix=None,
             problems.append("the HDF5 file read back differs from what was written")
     elif short:
         rec["h5_roundtrip"] = None
+    if step in MPI_STEPS and rec["tools"].get("mpirun", which("mpirun")):
+        rec["mpi_launch"] = (mpi or mpi_launch)()
+        if rec["mpi_launch"].get("returncode") != 0:
+            problems.append("mpirun could not launch two ranks of /bin/true")
     rec["problems"] = problems
     rec["ok"] = not problems
     return rec

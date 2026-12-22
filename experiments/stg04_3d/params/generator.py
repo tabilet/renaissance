@@ -246,6 +246,13 @@ OPT = "/srv/kinet-data/renaissance/stg04-3d/opt"
 BUILD_CMAKE = {"ENZO_PRECISION": "64", "ENZO_PARTICLES": "64", "ENZO_INTEGERS": "64",
                "ENZO_IO_PRECISION": "64", "ENZO_USE_GRACKLE": "ON", "ENZO_USE_MPI": "ON",
                "ENZO_TRANSFER": "OFF", "CMAKE_BUILD_TYPE": "Release",
+               # Enzo 7409c9a finds Grackle with its own cmake/FindGrackle.cmake (put first on
+               # CMAKE_MODULE_PATH by cmake/FindDependencies.cmake), which reads only GRACKLE_ROOT
+               # and never Grackle_DIR: T1's first attempt (2026-12-22 22:32 UTC) stopped there.
+               # The module links the static libgrackle.a alone; its own dependencies (HDF5, libm,
+               # the Fortran runtime) are already on Enzo's link line (src/enzo/CMakeLists.txt).
+               "GRACKLE_ROOT": f"{OPT}/grackle",
+               # Grackle's CMake package, for the one-zone driver (config mode); Enzo ignores it
                "Grackle_DIR": f"{OPT}/grackle/lib/cmake/Grackle"}
 # Grackle 3.4.0: double precision (its default), installed with its CMake package into OPT
 GRACKLE_CMAKE = {"GRACKLE_USE_DOUBLE": "ON", "GRACKLE_USE_OPENMP": "OFF",

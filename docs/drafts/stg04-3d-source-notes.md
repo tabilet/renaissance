@@ -2208,3 +2208,59 @@ stopping `camb`, `build` and `stageA` before any command or stage runs, with its
    clones, about 0.5 GB, doubled) and 5 GB to `opt` (the worktrees, build trees, Grackle, MUSIC
    and the one-zone driver, about 2.5 GB, doubled). The factor 2 aggregate and the sampled
    threshold stand as stated; no guaranteed minimum is claimed.
+
+## 39. T1's first attempt (2026-12-22) and the fix for a second
+
+**What happened.** Peter started T1 from the 22:18 UTC note. On yixin, `plan` printed the
+commands, `camb` built CAMB 2.0.5 (`camb_built`: only setuptools 84.2.1 added to the venv,
+`pip check` clean, `camblib.so` `513e49e8…`), and `build` fetched and verified the three sources,
+built and installed Grackle, made the patched Enzo worktree and applied the floor patch cleanly,
+then stopped at `enzo patched configure` (exit 1, `build_failed`, 22:32:35 UTC): `Could NOT find
+Grackle (missing: GRACKLE_LIBRARY GRACKLE_INCLUDE_DIR)`. No Enzo, MUSIC or one-zone binary was
+built, no attempt manifest written, and stages A and B did not run. The records came back on
+`local/stg04-3d-t1` (`3bb584e`, `experiments/stg04_3d/t1/record-yixin/`); all 31 files match
+their `SHA256SUMS` (whose own SHA-256 is `4e375d0a…`, as the reply says), and the build record's
+command list and error agree with the log.
+
+**Cause.** Enzo `7409c9a` ships `cmake/FindGrackle.cmake`, and `cmake/FindDependencies.cmake`
+puts that directory first on `CMAKE_MODULE_PATH` before `find_package(Grackle REQUIRED)`, so CMake
+uses the module and never reads `Grackle_DIR` (the cache lists it `UNINITIALIZED`). The module
+searches only `GRACKLE_ROOT` (CMake or environment), `~/local`, `~/grackle`, `~/.local`, `/usr` and
+`/usr/local`, with `include` and `lib`/`lib64` suffixes. Request 3 and the build options named
+`Grackle_DIR` without my having read that module; the error is mine, and the dry tests could not
+show it.
+
+**Fix (one option and one check).** `params/generator.BUILD_CMAKE` gains
+`GRACKLE_ROOT=/srv/kinet-data/renaissance/stg04-3d/opt/grackle`, where Grackle installed
+`include/grackle.h` and `lib/libgrackle.a` (its install log). `Grackle_DIR` stays for the one-zone
+driver, which uses Grackle's CMake package in config mode and is unaffected. The module's imported
+target carries only the static library; Grackle's own dependencies (HDF5, libm and the Fortran
+runtime, `installation_rules.cmake:22`) are already on Enzo's link line: `enzo_lib` links HDF5,
+MPI and then Grackle, ends with `m dl` (`src/enzo/CMakeLists.txt:40–72`), and has Fortran
+sources, so CMake adds the Fortran runtime. Whether it links is shown only by the build on yixin;
+a link failure is a build stop. After each Enzo configure the build step now reads the cache and
+requires `GRACKLE_LIBRARY` to be `opt/grackle/lib/libgrackle.a` and `GRACKLE_INCLUDE_DIR`
+`opt/grackle/include` (`run.grackle_found`), so a Grackle found elsewhere on the system stops the
+build instead of being linked.
+
+**The `mpirun` warning.** Before `camb`, `mpirun --version` printed an error about a missing help
+file (`help-schizo-ompi.txt`) in place of its version. Whether `mpirun` launches ranks is
+untested. The preflight of `build`, `stageA` and `stageB` now launches two ranks of `/bin/true`
+and stops unless that exits 0 within 120 s (`preflight.mpi_launch`), so a broken launcher stops T1
+before an hour of building, not at stage A's first run. A failed launch is a stop for Peter, with
+the output kept; fixing an MPI installation is not part of T1.
+
+**What the first attempt left, and what a second attempt needs.** On yixin under
+`/srv/kinet-data/renaissance/stg04-3d/`: `t1/` (the records, logs and `cap.json`, whose six hours
+started 22:30:43 UTC and end 04:30:43 UTC on Dec 23), `opt/` (the CAMB build, Grackle's build and
+install, the Enzo worktree and the configure tree), `src/` (the three verified clones, with the
+worktree registered in `enzo-dev`), and `t1-launch/` (the saved outputs). A second attempt at a
+new commit needs a fresh cap, a fresh `camb` record for the new commit and cap, a new
+`opt/camb`, and a new Enzo worktree path; the runner refuses each of the existing ones, as it
+should. The venv stays: it already holds setuptools 84.2.1, which `camb` accepts (it installs
+nothing new, and the package lists before and after must then be equal). The proposal is to
+**move the first attempt aside, deleting nothing**: `mkdir attempt-1 && mv t1 opt src t1-launch
+attempt-1/` inside that directory, one rename each on the same filesystem. It keeps every file,
+uses no new space (about 0.2 GB was written: 38,483,693,568 bytes free before, 38,287,400,960
+after), and leaves the paths clean for a run from scratch. Deleting instead would free that
+0.2 GB, which the run does not need.

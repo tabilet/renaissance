@@ -22,6 +22,7 @@ class Env:
         self.bad_version = None
         self.bad_import = None
         self.roundtrip_ok = True
+        self.mpi_rc = 0
 
     def run(self, step="stageA", **kw):
         def version(n):
@@ -36,7 +37,7 @@ class Env:
         args = dict(which=lambda t: None if t == self.missing_tool else "/usr/bin/" + t,
                     prefix=os.path.join(self.root, "venv"), version=version, importer=importer,
                     free=lambda p: self.free.get(p, 10 ** 12), device=lambda p: self.dev.get(p, 1),
-                    roundtrip=lambda h, d: self.roundtrip_ok)
+                    roundtrip=lambda h, d: self.roundtrip_ok, mpi=lambda: {"returncode": self.mpi_rc})
         args.update(kw)
         return pf.check(step, self.camb, self.root, self.root + "/t1", self.root + "/opt",
                         self.root, **args)
@@ -76,8 +77,17 @@ class Preflight(unittest.TestCase):
         r = pf.check("build", None, self.e.root, self.e.root, self.e.root, self.e.root,
                      which=lambda t: "/x", prefix=os.path.join(self.e.root, "venv"),
                      version=lambda n: self.e.locked[n], importer=lambda m: object(),
-                     free=lambda p: 10 ** 12, device=lambda p: 1, roundtrip=lambda h, d: True)
+                     free=lambda p: 10 ** 12, device=lambda p: 1, roundtrip=lambda h, d: True,
+                     mpi=lambda: {"returncode": 0})
         self.assertEqual(r["problems"], ["no --camb-path"])
+
+    def test_mpi_must_launch_before_build_and_stages(self):
+        self.e.mpi_rc = 1
+        for step in ("build", "stageA", "stageB"):
+            r = self.e.run(step)
+            self.assertFalse(r["ok"], step)
+            self.assertIn("mpirun could not launch", " ".join(r["problems"]))
+        self.assertTrue(self.e.run("camb")["ok"])          # CAMB needs no MPI
 
     def test_not_in_venv(self):
         self.assertFalse(self.e.run(prefix="/usr")["ok"])

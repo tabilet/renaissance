@@ -217,6 +217,10 @@ class SourceNames(unittest.TestCase):
         self.assertEqual(g.BUILD_CMAKE["ENZO_TRANSFER"], "OFF")
         self.assertEqual(g.BUILD_CMAKE["Grackle_DIR"],
                          g.GRACKLE_CMAKE["CMAKE_INSTALL_PREFIX"] + "/lib/cmake/Grackle")
+        # Enzo's own FindGrackle.cmake reads GRACKLE_ROOT only (T1 attempt 1)
+        self.assertEqual(g.BUILD_CMAKE["GRACKLE_ROOT"], g.GRACKLE_CMAKE["CMAKE_INSTALL_PREFIX"])
+        self.assertIn(f"-DGRACKLE_ROOT={g.GRACKLE_CMAKE['CMAKE_INSTALL_PREFIX']}",
+                      g.cmake_args(g.BUILD_CMAKE))
         self.assertEqual(g.MUSIC_CMAKE["ENABLE_MPI"], "OFF")
         self.assertIn("-DENZO_TRANSFER=OFF", g.cmake_args(g.BUILD_CMAKE))
 

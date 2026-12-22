@@ -748,3 +748,52 @@ class StagePreparation(unittest.TestCase):
             with self.assertRaises(runmod.CapReached):
                 stages.run_one("restart", "diag", 8, "", {}, "full", mock.Mock(), d)
         self.assertEqual(calls, [])
+
+
+class GrackleFound(unittest.TestCase):
+    """T1 attempt 1: Enzo's FindGrackle.cmake reads GRACKLE_ROOT only; after each Enzo configure
+    the cache must name T1's own Grackle."""
+
+    def cache(self, lib, inc):
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "CMakeCache.txt"), "w") as f:
+            f.write(f"GRACKLE_INCLUDE_DIR:PATH={inc}\nGRACKLE_LIBRARY:FILEPATH={lib}\n")
+        return d
+
+    def test_own_grackle(self):
+        d = self.cache("/p/grackle/lib/libgrackle.a", "/p/grackle/include")
+        self.assertEqual(runmod.grackle_found(d, "/p/grackle"), [])
+
+    def test_refusals(self):
+        for lib, inc in (("GRACKLE_LIBRARY-NOTFOUND", "GRACKLE_INCLUDE_DIR-NOTFOUND"),
+                         ("/usr/lib/libgrackle.so", "/usr/include"),
+                         ("/p/grackle/lib/libgrackle.a", "/usr/include")):
+            self.assertTrue(runmod.grackle_found(self.cache(lib, inc), "/p/grackle"), lib)
+        self.assertTrue(runmod.grackle_found(tempfile.mkdtemp(), "/p/grackle"))
+
+    def test_the_build_stops_when_enzo_finds_another_grackle(self):
+        out = tempfile.mkdtemp()
+        opt = tempfile.mkdtemp()
+        os.makedirs(os.path.join(opt, "build", "enzo-patched"))
+        with open(os.path.join(opt, "build", "enzo-patched", "CMakeCache.txt"), "w") as f:
+            f.write("GRACKLE_INCLUDE_DIR:PATH=/usr/include\nGRACKLE_LIBRARY:FILEPATH=/usr/lib/libgrackle.so\n")
+        record = {"step": "build"}
+        c = mock.Mock()
+        c.bounded.side_effect = lambda what, fn, *a, **k: fn(*a, **k)
+        c.remaining_s.return_value = 100
+        with mock.patch.object(runmod, "OUT", out), mock.patch.object(runmod, "OPT", opt), \
+                mock.patch.object(runmod, "cap", return_value=c), \
+                mock.patch.object(runmod, "retire_attempt", lambda: None), \
+                mock.patch.object(runmod, "input_identity", lambda a: {"x_h2": 4e-10, "camb_sha256": "x"}), \
+                mock.patch.object(runmod, "camb_record_check", lambda *a: []), \
+                mock.patch.object(runmod, "fetch_commands", lambda: []), \
+                mock.patch.object(runmod, "verify_sources", lambda: {}), \
+                mock.patch.object(runmod, "build_commands",
+                                  lambda: [("enzo patched configure", ["true"], None),
+                                           ("enzo patched build", ["true"], None)]), \
+                mock.patch.object(runmod, "execute", lambda *a, **k: {"returncode": 0}):
+            with self.assertRaises(SystemExit) as cm:
+                runmod._build_step(mock.Mock(camb_path="/c", commit=COMMIT), record)
+        self.assertIn("enzo patched configure", str(cm.exception))
+        self.assertEqual(len(record["commands"]), 1)
+        self.assertTrue(record["commands"][0]["grackle_found"])
