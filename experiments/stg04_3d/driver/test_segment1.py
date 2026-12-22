@@ -139,9 +139,12 @@ class Segment1(unittest.TestCase):
         r = f.runner()
         with self.assertRaises(chain.Failure):
             r.write()                                   # failed twice: a failure, kept
-        self.assertEqual((r.resume, r.evidence), ("DD1_0", ["DD1_1"]))
+        # a chunk with a failed dump promotes nothing, not even its verified sibling DD1_0
+        # (Dots' review of c24b518, item 2): the last committed resume point stays
+        self.assertEqual((r.resume, r.evidence), ("DD0_1", ["DD1_1"]))
+        self.assertIn("DD1_0", r.held)                  # verified, held, not promoted
         self.assertEqual(r.write(), "transition")       # the driver's retry continues
-        self.assertEqual(f.calls[2], "DD1_0")
+        self.assertEqual(f.calls[2], "DD0_1")
         self.assertIn("DD1_1", f.vol.files)             # the failed dump is still on the volume
         self.assertEqual(f.vol.files, {"DD1_1", "transition"})
         f2 = Fake(Volume(100.0), bad={"DD0_0", "DD0_1"})
@@ -169,14 +172,14 @@ class Segment1(unittest.TestCase):
         self.assertEqual(f.vol.files, {"DD2_1"})
 
     def test_an_earlier_checkpoint_is_never_the_end(self):
-        # segment 1 reports its end, but the dump at z = 30 fails: the earlier verified
-        # DD2_0 is the resume point, not the transition
+        # segment 1 reports its end, but the dump at z = 30 fails: nothing in that chunk is
+        # promoted, so the last committed DD1_1 stays the resume point, not the transition
         f = Fake(Volume(100.0), end_as="cpu", end_bad=True)
         r = f.runner()
         with self.assertRaises(chain.Failure):
             r.write()
         self.assertIsNone(r.final)
-        self.assertEqual((r.resume, r.evidence), ("DD2_0", ["DD2_1"]))
+        self.assertEqual((r.resume, r.evidence), ("DD1_1", ["DD2_1"]))
 
     def test_every_attempt_is_charged_to_the_outer_budget(self):
         # three chunks of 20 h each fit the 24 h interval but not a 50 h cap: the third is
@@ -236,7 +239,7 @@ class Segment1(unittest.TestCase):
         rg = g.runner()
         with self.assertRaises(chain.Failure):
             rg.write()
-        self.assertEqual((rg.evidence, rg.resume), (["DD0_1"], "DD0_0"))
+        self.assertEqual((rg.evidence, rg.resume), (["DD0_1"], None))     # nothing promoted
         self.assertEqual(g.spent, 20 * 3600.0)                   # charged once
 
     def test_outputs_are_journaled_before_verification(self):
@@ -432,6 +435,51 @@ class CoincidentBeforeResume(unittest.TestCase):
             self.assertIsNone(r.final)
             self.assertEqual(sorted(r.evidence), ["DD1", "RD1"])
             self.assertFalse(set(r.held) & {"DD1", "RD1"})
+
+
+class SinglePromotion(unittest.TestCase):
+    """Dots' review of c24b518, item 2: the resume point moves only after every check."""
+
+    def _runner(self, dumps, verify, clock, pause_at=None, journal=None):
+        outs = [s1.ChunkOutput(dumps=dumps, reached_end=False, endpoint=None)]
+
+        def pause(why):
+            raise chain.StopRun(why)
+        return s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=verify,
+                                 delete=lambda n: True, gate=lambda: None, pause=pause,
+                                 clock=clock, charge=lambda s: spent.append(s),
+                                 remaining_s=lambda: 100.0, scan=lambda: set(),
+                                 one_chunk=False, journal=journal)
+
+    def test_a_corrupt_terminal_dump_beside_a_verified_sibling_moves_nothing(self):
+        global spent
+        spent = []
+        states = []
+        r = self._runner([(10, "cpu", "DD1"), (20, "cpu", "DD2")], lambda n: n != "DD2", lambda: 0.0,
+                         journal=lambda st: states.append(dict(st)))
+        r.resume = "DD0"
+        with self.assertRaises(chain.Failure):
+            r.write()
+        self.assertEqual(states[-1]["resume"], "DD0")                 # what a reopen would read
+        self.assertTrue(all(st["resume"] in (None, "DD0") for st in states))
+        self.assertEqual((r.resume, r.lineage[-1:] if r.lineage else []), ("DD0", []))
+        self.assertEqual((r.held, r.evidence), (["DD1"], ["DD2"]))
+        self.assertEqual(len(spent), 1)                                 # charged once
+
+    def test_a_valid_but_late_checkpoint_moves_nothing(self):
+        global spent
+        spent = []
+        t = [0.0]
+
+        def verify(n):
+            t[0] += 200.0                                               # verified after the limit
+            return True
+        r = self._runner([(10, "cpu", "DD1")], verify, lambda: t[0])
+        r.resume = "DD0"
+        with self.assertRaises(chain.StopRun):
+            r.write()
+        self.assertEqual(r.resume, "DD0")
+        self.assertEqual(len(spent), 1)
 
 
 class DeadlineAfterComparison(unittest.TestCase):

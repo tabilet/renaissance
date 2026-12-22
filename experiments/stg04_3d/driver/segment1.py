@@ -154,11 +154,10 @@ class Segment1Runner:
                 # coincident dumps (a CPU-time dump and a redshift dump on one cycle) are
                 # compared before either becomes the resume point; on disagreement both are
                 # evidence and the earlier resume point stays (Dots ebd2125 item 4)
-                pick = self._choose(peers)
-                chosen = (set(peers), pick)
-                self.resume = pick
-                self.lineage.append(self.resume)
-                self._save()
+                chosen = (set(peers), self._choose(peers))
+        # nothing below moves the resume point until every check has passed: one promotion
+        # point, after the failed-dump, coincidence, time and deadline checks (Dots' review of
+        # c24b518, item 2); on any of them the last committed resume point stays
         if failed:
             raise chain.Failure(f"segment-1 dumps failed verification twice: {failed}")
         if not verified:
@@ -172,16 +171,21 @@ class Segment1Runner:
                        f"{interval / 3600:.2f} h interval")
         if self.deadline is not None and self.clock() > self.deadline:
             self.pause("the attempt's deadline passed while its dumps were verified and compared")
-        if self.one_chunk:
-            self.final = self.resume                      # timing only: kept, nothing released
-            self._save()
-            return
-        if out.reached_end:
+        end = None
+        if out.reached_end and not self.one_chunk:
             ends = [n for n in out.endpoints if n in verified]
             if not ends or len(ends) != len(out.endpoints):
                 raise chain.Failure("segment 1 reported its end without every dump at the final "
                                     "redshift verified")
             end = chosen[1] if set(ends) == chosen[0] else self._choose(ends)
+        self.resume = chosen[1]                           # the single promotion point
+        self.lineage.append(self.resume)
+        self._save()
+        if self.one_chunk:
+            self.final = self.resume                      # timing only: kept, nothing released
+            self._save()
+            return
+        if end is not None:
             self.final = self.resume = end
             if self.lineage[-1] != end:
                 self.lineage.append(end)
