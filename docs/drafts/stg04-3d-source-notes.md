@@ -1364,3 +1364,20 @@ dump. The fault leg's rejection must come from that dump's own verification reco
 failing, with a payload problem naming the damaged file and dataset. Tests: a faulty terminal at
 the same cycle as the stop fails the interior check, and a rejection that names another dataset
 is not counted as the planted one.
+
+**Part 2, second revision (Dots' review of b294eb8).** (1) The interrupted leg is a simulated
+process death offline; the native interrupted-process evidence stays a separate open gate. (2)
+An out-of-bounds sample inside a reload is latched at once and raised there, so that reload
+fails with its directory and report kept, and the latch is raised again by the next check,
+before any later invocation, even when the temporary output is gone by then. A refusal or
+breach before the planted damage is latched the same way, so the runner cannot retry it. Tests:
+a reload whose 8 MiB temporary file is over a 4 MiB allocation only while it runs (removed on a
+passing reload's cleanup) stops the split leg before its second invocation; with the latch
+removed that test fails. A refused planted write is asked once and ends the step. (3) The
+ledger is checked by identity: before the reopen, the persisted keys equal the first process's
+own and exclude the open attempt named by the adapter's record; after it, read back from disk,
+they are exactly those plus that attempt, its one reconciliation names it, and the ledger grew
+by exactly its charge (the attempt's start to the reconciliation). A second reopen over the
+completed state finds no open attempt, starts nothing and leaves keys, charge and the journaled
+reconciliation unchanged. Tests: a ledger that stores the reconciled charge under another key
+(same count) fails, and so does one that charges half the reconciled time.

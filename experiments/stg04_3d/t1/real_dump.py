@@ -10,6 +10,7 @@ OutputLog line naming the copy, so the common "not in OutputLog" check never rej
 copy must first pass the same verifier unmutated; then exactly one corruption is applied and the
 copy must fail, with at least one problem from that corruption's intended check. The source
 dumps' file hashes are taken before and after, and must not change."""
+import json
 import os
 import shutil
 import time
@@ -744,8 +745,15 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
     current = {}
 
     def in_reload(d):
+        """Inside the reload, while its temporary output exists: an out-of-bounds sample is
+        latched at once and fails the reload (its directory and report kept), so the next
+        check carries it out of the runner even after the temporary output is gone."""
         smp = observe(f"inside the reload of {current.get('dump')}")
         current["sample"] = smp
+        if not (smp["within_allocation"] and smp["rest_of_t1_kept"]):
+            halt.setdefault("error", Breach(f"{smp['where']}: {smp['allocated']} bytes allocated, "
+                                            f"{smp['free']} free"))
+            raise halt["error"]
         return smp
     verify_raw = make_verify(in_reload)
 
@@ -844,24 +852,38 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
                        ledger_keys=list(ledger.keys), ledger_used_s=ledger.used_s,
                        bytes=allocated_bytes(adapter.root))
         if died["fired"]:
-            # the reopen, as a restarted driver: a fresh adapter, ledger and runner over the same
-            # directory, from the journal on disk and the attempt record the death left open
-            adapter2, enzo2 = new_adapter(tag, pinned)
-            live["adapter"] = adapter2
-            ledger2 = ledger_of(adapter2.root, ledger.budget_s)
-            real_charge = ledger2.charge
-            n_before = len(launches)
-            r2 = runner(adapter2, ledger2, journal_of(adapter2.root))
-            leg["reopen"] = {"final_from_journal": r2.final}
-            try:
-                leg["reopen"]["final"] = r2.write()
-            except (chain.Failure, chain.StopRun) as e:
-                leg["reopen"]["stopped"] = f"{type(e).__name__}: {e}"
-                if halt:
-                    raise halt["error"]
-            leg["reopen"].update(new_invocations=len(launches) - n_before, ledger_keys=list(ledger2.keys),
-                                 interrupted=list(r2.interrupted), inflight_left=adapter2.current_attempt(),
-                                 enzo_s=list(enzo2))
+            leg["first_process_keys"] = list(ledger.keys)
+
+            def reopen():
+                """A restarted driver: a fresh adapter, ledger and runner over the same directory,
+                from the journal on disk and any attempt record left open. Records the persisted
+                ledger before and after, and the open attempt with its start, before the write."""
+                nonlocal real_charge
+                ad, enzo2 = new_adapter(tag, pinned)
+                live["adapter"] = ad
+                lg = ledger_of(ad.root, ledger.budget_s)
+                real_charge = lg.charge
+                rec = {"keys_before": list(lg.keys), "used_s_before": lg.used_s,
+                       "open_attempt": ad.current_attempt(), "open_started": None}
+                if rec["open_attempt"] is not None:
+                    with open(ad._inflight_path()) as f:
+                        rec["open_started"] = float(json.load(f)["started"])
+                n_before = len(launches)
+                r2 = runner(ad, lg, journal_of(ad.root))
+                rec["final_from_journal"] = r2.final
+                try:
+                    rec["final"] = r2.write()
+                except (chain.Failure, chain.StopRun) as e:
+                    rec["stopped"] = f"{type(e).__name__}: {e}"
+                    if halt:
+                        raise halt["error"]
+                persisted = ledger_of(ad.root, ledger.budget_s)    # read back from disk
+                rec.update(new_invocations=len(launches) - n_before, keys_after=list(persisted.keys),
+                           used_s_after=persisted.used_s, interrupted=list(r2.interrupted),
+                           inflight_left=ad.current_attempt(), enzo_s=list(enzo2))
+                return rec
+            leg["reopen"] = reopen()
+            leg["reopen_again"] = reopen()           # over the completed state: nothing changes
         if halt:
             raise halt["error"]
         check(f"after the {tag} leg")
@@ -882,6 +904,36 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
         if not (0 < st0["cycle"] < st1["cycle"] and st0["time"] < st1["time"]):
             return False, f"{leg['tag']}: cycles or times do not strictly advance ({st0} then {st1})"
         return True, None
+
+    def reopened_once(d):
+        """The interrupted leg's evidence by identity: the open attempt named before the reopen
+        and absent from the persisted keys, which equal the first process's own; after it, the
+        persisted keys are exactly those plus that attempt, its one reconciliation names it and
+        charges its start-to-reconcile time, which is what the ledger grew by; no Enzo run and
+        no attempt left open; the journaled final kept. A second reopen changes nothing: no open
+        attempt, no launch, the same keys, charge and (journaled) reconciliation record."""
+        reo, again = d.get("reopen"), d.get("reopen_again")
+        if not reo or not again:
+            return False
+        oid = reo["open_attempt"]
+        before, after = reo["keys_before"], reo["keys_after"]
+        recs = reo["interrupted"]
+        if not (oid is not None and oid not in before and before == d.get("first_process_keys")
+                and len(after) == len(set(after)) == len(before) + 1 and set(after) == set(before) | {oid}
+                and len(after) == len(d["launches"])):
+            return False
+        if not (len(recs) == 1 and recs[0]["attempt"] == oid and reo["open_started"] is not None):
+            return False
+        grew = reo["used_s_after"] - reo["used_s_before"]
+        if abs(grew - recs[0]["charge_s"]) > 1e-6 or recs[0]["charge_s"] < 0:
+            return False
+        if not (reo.get("final") == reo["final_from_journal"] is not None and reo["new_invocations"] == 0
+                and reo["inflight_left"] is None):
+            return False
+        return bool(again.get("final") == reo["final"] and again["open_attempt"] is None
+                    and again["new_invocations"] == 0 and again["keys_after"] == after
+                    and again["used_s_after"] == reo["used_s_after"]
+                    and again["interrupted"] == reo["interrupted"])
 
     def at_end(n):
         return abs(state(n)["z"] - z_end) <= 1e-9 * z_end
@@ -911,7 +963,12 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
 
         def corrupting(n):
             if corrupt is not None and n not in damaged and at_end(n):
-                budget.need(f"planted damage to {os.path.basename(n)}", scratch, 0, STEP_S)
+                try:
+                    check(f"before the planted damage to {os.path.basename(n)}")
+                    budget.need(f"planted damage to {os.path.basename(n)}", scratch, 0, STEP_S)
+                except (Refused, Breach) as e:
+                    halt.setdefault("error", e)
+                    raise
                 damaged[n] = corrupt(n)
             return verify(n, "fault").ok
         c = run_leg("fault", split_stop, verifier=corrupting)
@@ -927,7 +984,6 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
         # the interrupted leg: the driver dies after the final is persisted, before the charge
         d = run_leg("interrupted", split_stop, die_after_final=True)
         reo = d.get("reopen") or {}
-        keys = reo.get("ledger_keys", [])
         cap = {
             "fault": c, "interrupted": d, "interior_stop": ok_c, "why": why_c,
             "rejected_without_advance": "final" not in c and terminal is not None and
@@ -936,10 +992,7 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
             "reopen_after_death": reo,
             "charged_once_each": all(len(x["ledger_keys"]) == len(set(x["ledger_keys"])) == len(x["launches"])
                                      for x in (a, b, c)),
-            "interrupted_charged_once_and_not_relaunched": bool(
-                reo and reo.get("final") == reo.get("final_from_journal") is not None
-                and reo.get("new_invocations") == 0 and len(keys) == len(set(keys)) == len(d["launches"])
-                and reo.get("inflight_left") is None),
+            "interrupted_charged_once_and_not_relaunched": reopened_once(d),
             "pinned_stops_within_intervals": all(x["stop_s"] <= x["interval_s"] for leg in (b, c, d)
                                                  for x in leg["budgets"]),
         }

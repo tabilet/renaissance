@@ -60,6 +60,7 @@ class Fixture(unittest.TestCase):
         self.t = [0.0]
         self.text = problems.chunk64_text(GAS)
         self.enzo = ChunkEnzo(self.t)
+        self.reload = tv.FakeRestart()
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -77,13 +78,13 @@ class Fixture(unittest.TestCase):
             a = ec.Segment1Enzo(os.path.join(self.scratch, tag), "/opt/enzo", 8, self.text, PH,
                                 final_z=problems.Z_CHUNK_END, execute=execute, clock=lambda: self.t[0],
                                 alive=lambda p, b: False, group_alive=lambda p: False, marked=lambda d: [],
-                                stop_s_for=stop_s_for)
+                                file_time=lambda d, default: max(default, self.t[0]), stop_s_for=stop_s_for)
             return a, secs
         return make
 
     def make_verify(self, sample):
         return ev.make_verifier(tv.FAKE_H5PY, lambda p: os.path.dirname(os.path.dirname(p)), "/enzo", 8,
-                                os.path.join(self.tmp.name, "ev"), tv.FakeRestart(), mode="fletcher32",
+                                os.path.join(self.scratch, "ev"), self.reload, mode="fletcher32",
                                 free_bytes=lambda p: 10 ** 12, sample=sample, clock=lambda: self.t[0])
 
     def state(self, n):
@@ -128,17 +129,47 @@ class Chunks(Fixture):
         out = self.checks()
         d = out["legs"]["interrupted"]
         self.assertTrue(d["stopped"].startswith("Died"))
-        self.assertEqual(len(d["ledger_keys"]), 1)                   # the second attempt never charged
-        reo = d["reopen"]
+        reo, again = d["reopen"], d["reopen_again"]
+        oid = reo["open_attempt"]
+        self.assertTrue(oid and oid.endswith("attempt-002"))          # the second launch, never charged
+        self.assertEqual(reo["keys_before"], d["first_process_keys"])
+        self.assertEqual(len(reo["keys_before"]), 1)
+        self.assertNotIn(oid, reo["keys_before"])
+        self.assertEqual(reo["keys_after"], reo["keys_before"] + [oid])
+        self.assertEqual([i["attempt"] for i in reo["interrupted"]], [oid])
+        self.assertAlmostEqual(reo["used_s_after"] - reo["used_s_before"], reo["interrupted"][0]["charge_s"])
         self.assertIsNotNone(reo["final_from_journal"])
         self.assertEqual(reo["final"], reo["final_from_journal"])
-        self.assertEqual(reo["new_invocations"], 0)
-        self.assertEqual(reo["enzo_s"], [])
-        self.assertEqual(len(reo["ledger_keys"]), 2)
-        self.assertEqual(len(set(reo["ledger_keys"])), 2)
-        self.assertEqual(len(reo["interrupted"]), 1)
-        self.assertIsNone(reo["inflight_left"])
+        self.assertEqual((reo["new_invocations"], reo["enzo_s"], reo["inflight_left"]), (0, [], None))
+        # a second reopen over the completed ledger changes nothing
+        self.assertEqual((again["open_attempt"], again["interrupted"], again["new_invocations"]),
+                         (None, reo["interrupted"], 0))
+        self.assertEqual((again["keys_after"], again["used_s_after"]), (reo["keys_after"], reo["used_s_after"]))
         self.assertTrue(out["cap"]["interrupted_charged_once_and_not_relaunched"])
+
+    def test_a_reconciliation_charged_under_another_key_fails_though_the_count_matches(self):
+        from experiments.stg04_3d.driver import run as drun
+
+        class Rekeyed(drun.Ledger):
+            def charge(self, s, key=None):
+                if key is not None and key.endswith("attempt-002"):
+                    key = key + "-wrong"
+                return super().charge(s, key=key)
+        out = self.checks(ledger_of=lambda root, budget_s: Rekeyed(os.path.join(root, "ledger.json"),
+                                                                     budget_s / 3600.0))
+        reo = out["legs"]["interrupted"]["reopen"]
+        self.assertEqual(len(reo["keys_after"]), len(out["legs"]["interrupted"]["launches"]))   # same count
+        self.assertFalse(out["cap"]["interrupted_charged_once_and_not_relaunched"])
+        self.assertFalse(out["cap"]["verdict"])
+
+    def test_a_reconciliation_charging_the_wrong_time_fails(self):
+        from experiments.stg04_3d.driver import run as drun
+
+        class Short(drun.Ledger):
+            def charge(self, s, key=None):
+                return super().charge(s / 2 if key and key.endswith("attempt-002") else s, key=key)
+        out = self.checks(ledger_of=lambda root, budget_s: Short(os.path.join(root, "ledger.json"), budget_s / 3600.0))
+        self.assertFalse(out["cap"]["interrupted_charged_once_and_not_relaunched"])
 
     def test_without_a_durable_ledger_the_cap_check_fails(self):
         out = self.checks(ledger_of=lambda root, budget_s: __import__(
@@ -221,6 +252,47 @@ class Chunks(Fixture):
         self.assertEqual(len(enzo.calls), 2)                           # the split's second never ran
         self.assertEqual(len(out["legs"]["split"]["launches"]), 1)
         self.assertTrue(os.path.exists(out["legs"]["split"]["root"]))  # the evidence stays
+
+    def test_a_breach_only_inside_a_reload_stops_before_the_next_invocation(self):
+        reloads = []
+        real = self.reload
+
+        def big_reload(argv, cwd, timeout=None, on_start=None):
+            rc = real(argv, cwd, timeout, on_start)
+            reloads.append(cwd)
+            if len(reloads) == 2:                       # the split leg's first checkpoint
+                with open(os.path.join(cwd, "scratch.tmp"), "wb") as f:
+                    f.write(b"\0" * (8 << 20))           # gone when a passing reload is cleaned up
+            return rc
+        self.reload = big_reload
+        budget = RD.Budget({self.tmp.name: 4 << 20}, {self.tmp.name: 0}, 1e9, clock=lambda: self.t[0],
+                           free=lambda p: 10 ** 12)
+        out = self.checks(budget=budget)
+        probs = out["chunk_adapter"]["problems"]
+        self.assertTrue(probs and probs[0].startswith("breach:") and "inside the reload" in probs[0], probs)
+        self.assertEqual(len(self.enzo.calls), 2)                      # the split's second never ran
+        self.assertEqual(list(out["legs"]), ["unbroken", "split"])
+        self.assertEqual(len(out["legs"]["split"]["launches"]), 1)
+        self.assertTrue(os.path.exists(out["legs"]["split"]["root"]))
+
+    def test_a_refusal_before_the_planted_damage_is_not_retried(self):
+        real = RD.Budget.need
+        seen = []
+
+        def need(self_, what, path, nbytes, seconds):
+            if what.startswith("planted damage"):
+                seen.append(what)
+                raise RD.Refused(f"{what}: refused for the test")
+            return real(self_, what, path, nbytes, seconds)
+        RD.Budget.need = need
+        try:
+            out = self.checks()
+        finally:
+            RD.Budget.need = real
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(out["chunk_adapter"]["problems"][0].startswith("refused:"))
+        self.assertEqual(list(out["legs"]), ["unbroken", "split", "fault"])
+        self.assertFalse(out["cap"]["verdict"])
 
     def test_a_pinned_stop_that_cannot_fit_is_refused_before_launch(self):
         old = RD.CHUNK_LEG_S
