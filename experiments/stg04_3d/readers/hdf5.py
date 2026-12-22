@@ -25,6 +25,8 @@ class Snapshot:
     # set it; the real adapter must read it from the dump or a write-time record bound to it,
     # never copy it from the run manifest (an open native check)
     run: dict = None
+    # fields the native dump does not hold, each with its reason (the Enzo reader's; never zeros)
+    unavailable: dict = field(default_factory=dict)
 
     @property
     def n_grid(self):

@@ -20,52 +20,10 @@ import re
 
 import numpy as np
 
-GRID_KEYS = ("GridDimension", "GridStartIndex", "GridEndIndex", "GridLeftEdge", "GridRightEdge",
-             "BaryonFileName", "NumberOfParticles", "Task")
+from experiments.stg04_3d.readers.enzo import GRID_KEYS, read_hierarchy  # noqa: F401  one parser for both
+from experiments.stg04_3d.readers.enzo import active as _active
+
 RTOL = 1e-12
-
-
-def read_hierarchy(param_path):
-    """The grids of `<param_path>.hierarchy`, in file order, each a dict of GRID_KEYS and id."""
-    grids, cur = [], None
-    with open(param_path + ".hierarchy") as f:
-        for line in f:
-            m = re.match(r"\s*Grid\s*=\s*(\d+)\s*$", line)
-            if m:
-                cur = {"id": int(m.group(1))}
-                grids.append(cur)
-                continue
-            if cur is None or "=" not in line or line.startswith("Pointer"):
-                continue
-            k, v = (s.strip() for s in line.split("=", 1))
-            if k in GRID_KEYS:
-                cur[k] = v
-    for g in grids:
-        missing = [k for k in GRID_KEYS if k not in g and k not in ("BaryonFileName", "Task")]
-        if missing:
-            raise ValueError(f"grid {g['id']} lacks {missing}")
-        for k in ("GridDimension", "GridStartIndex", "GridEndIndex"):
-            g[k] = [int(x) for x in g[k].split()]
-        for k in ("GridLeftEdge", "GridRightEdge"):
-            g[k] = [float(x) for x in g[k].split()]
-        g["NumberOfParticles"] = int(g["NumberOfParticles"])
-        g["Task"] = int(g["Task"]) if "Task" in g else -1
-    if not grids:
-        raise ValueError(f"{param_path}.hierarchy lists no grid")
-    return grids
-
-
-def _active(a, g):
-    """A grid dataset (z, y, x) as its active cells, (x, y, z)."""
-    a = np.asarray(a)
-    full = tuple(reversed(g["GridDimension"]))
-    act = tuple(e - s + 1 for s, e in zip(reversed(g["GridStartIndex"]), reversed(g["GridEndIndex"])))
-    if a.shape == full:
-        s = [slice(i, j + 1) for i, j in zip(reversed(g["GridStartIndex"]), reversed(g["GridEndIndex"]))]
-        a = a[tuple(s)]
-    elif a.shape != act:
-        raise ValueError(f"grid {g['id']}: dataset shape {a.shape}, expected {full} or {act}")
-    return np.asarray(a, float).transpose(2, 1, 0)
 
 
 def _particles(ids, pos):

@@ -727,6 +727,27 @@ def round_trips(samples, h5py=None):
     return out
 
 
+def reducer_pancake(leg_ok, args, h5py=None):
+    """HS-19 (t1/reducer_pancake.py, source notes §37): the Enzo snapshot reader, the reducer and
+    the reference pass on every dump OutputLog lists for the 8-rank pancake, none merged by
+    cycle, once the leg finished at its intended end with its baseline."""
+    if not leg_ok:
+        return {"verdict": False, "why": "the pancake leg was not verified"}
+    try:
+        if h5py is None:
+            import h5py
+        from experiments.stg04_3d.readers import enzo as E
+        from experiments.stg04_3d.t1 import reducer_pancake as RP
+        d = runmod.run_dir("pancake", "patched", 8, "")
+        param = os.path.join(d, "t1.enzo")
+        used = E.read_params(param)
+        return RP.judge(collect.strict_dump_paths(d), h5py, float(used["FloorHistoryThreshold"]),
+                        args.attempt, param, problems.PANCAKE_Z_COLLAPSE,
+                        int(used["TopGridDimensions"].split()[0]), float(used["Gamma"]))
+    except Exception as e:
+        return {"verdict": False, "why": f"could not check: {type(e).__name__}: {e}"}
+
+
 REDUCER_TESTS = ("experiments.stg04_3d.reducer.test_reducer",
                  "experiments.stg04_3d.reducer.test_surfaces")
 
@@ -908,8 +929,8 @@ HARD_STOPS = (
     ("HS-23", "the verifier, chunk adapter and cap on real dumps: integrity, time and space",
      ("judged", "real_dump_checks")),
 )
-# HS-17 and HS-19 have no judge written yet; their verdicts are missing, so they fail and stage
-# B cannot run until each is written (or, for HS-19, Peter moves it to T2). HS-20 to HS-22 are
+# HS-17 is the table-free one-zone check (onezone_runs); HS-19 is judged by
+# t1/reducer_pancake.py through the Enzo snapshot reader (source notes §37). HS-20 to HS-22 are
 # judged from the diagnostic build's decision record (t1/leaf_record.py); until the build
 # carries that record their runs write none and the judges fail.
 # Test 4's precedence: the phi_c rule needs test 4's conservation (Q-04), so a real Q-04 failure
@@ -1014,8 +1035,10 @@ def run_stage(stage, args, execute, out):
         check, rec["step0"] = onezone_runs(args, out)
         rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
         rec["judged"]["grackle_check"] = check
-        rec["judged"]["round_trip"] = runmod.cap().bounded(
-            "the yt round trip", round_trips, rec["judged"].pop("_round_trip_samples", {}))
+        samples = rec["judged"].pop("_round_trip_samples", {})
+        rec["judged"]["round_trip"] = runmod.cap().bounded("the yt round trip", round_trips, samples)
+        rec["judged"]["reducer_pancake"] = runmod.cap().bounded(
+            "the reducer on the pancake", reducer_pancake, samples.get("pancake", (False, []))[0], args)
         rec["gates"] = stage_a_gates(rec)
     else:
         rec.update(runmod.cap().bounded("judging stage B", _judge_stage_b, rec, a, args))

@@ -9,8 +9,10 @@ from experiments.stg04_3d.reference import const
 
 
 def fof_bfs(pos, box, b=0.2, min_members=32):
-    pos = np.mod(np.asarray(pos, float), box)
+    pos = np.mod(np.asarray(pos, float).reshape(-1, 3), box)
     n = len(pos)
+    if n == 0:                       # no dark matter: no groups
+        return []
     ll = b * (box ** 3 / n) ** (1 / 3)
     # neighbours by sweeping in x over three copies (periodic images in x), then checking
     # the full periodic distance

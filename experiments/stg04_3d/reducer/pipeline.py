@@ -362,7 +362,7 @@ def reduce(snap: Snapshot, cfg=None, prev=None):
     snap_a = dataclasses.replace(snap, gas=ga)
     labels = halos.fof(snap.dm["pos"], snap.box, min_members=cfg.min_members)
     out = {}
-    for gi in range(labels.max() + 1):
+    for gi in range(int(labels.max()) + 1 if len(labels) else 0):
         mem = np.flatnonzero(labels == gi)
         key = ("host", int(snap.dm["id"][mem].min()))
         out[key] = _host(snap_a, mem, cfg, prev)

@@ -1803,3 +1803,20 @@ masks, or should T follow Enzo's written Temperature? (ii) Is adding `OutputTemp
 pancake acceptable, or should (b) use a separate run? (iii) Is the in-memory test provenance
 acceptable for HS-19? (iv) Are the 5% provisional passes in (d) reasonable for a 32^3 pancake at
 z = 2?
+
+**Written (while Dots reviews the design).** `readers/enzo.py` (the reader, with
+`readers/hdf5.Snapshot.unavailable`, and `t1/roundtrip` now importing its hierarchy parser and
+ghost-zone cut), `t1/reducer_pancake.py` (HS-19) and `stages.reducer_pancake`, wired after the
+round trip in stage A on the pancake leg's verdict and the strict OutputLog route; the pancake
+run gains `OutputTemperature = 1`. One change from the design, in (d): a tracer's analytic
+values are taken at its own leaf cell's centre rather than at its own Lagrangian coordinate,
+because a cell's state is what the reducer records, and the temperature test is the cell's
+entropy T / (1 + z)^2 / (nH / mean)^(gamma - 1) against the first dump's mean: Enzo starts the
+pancake on that adiabat (Grid_ZeldovichPancakeInitializeGrid.C:174-175), so every cell keeps it
+before the caustic. Writing HS-19 found that the reducer's and the reference's friends-of-friends
+failed with no dark matter at all (the pancake has OmegaCDM = 0): both now return no groups for
+no particles. Tests: `readers/test_enzo_reader.py` (15) and `t1/test_reducer_pancake.py` (7): the
+analytic pancake in two tiles passing every check; a temperature off the adiabat, a density off
+the solution, Enzo's Temperature disagreeing or missing, a dump of another simulation, one dump
+only, and an unverified leg each failing. The potential's units are not converted yet (the
+pancake writes none); that is open for T2's halos.

@@ -18,8 +18,10 @@ def _find(parent, i):
 def fof(pos, box, b=B_LINK, n_mean=None, min_members=MIN_MEMBERS):
     """Periodic friends-of-friends by a cell list and union-find. Returns group labels,
     0, 1, 2, ... by decreasing size, and -1 for particles in groups below min_members."""
-    pos = np.asarray(pos, float) % box
+    pos = np.asarray(pos, float).reshape(-1, 3) % box
     n = len(pos)
+    if n == 0:                       # no dark matter (the T1 pancake, OmegaCDM = 0): no groups
+        return np.zeros(0, int)
     if n_mean is None:
         n_mean = n / box ** 3
     ll = b * n_mean ** (-1 / 3)

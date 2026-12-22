@@ -1,0 +1,374 @@
+"""The Enzo snapshot reader (readers/enzo.py, source notes §37) on synthetic dumps in Enzo's layout:
+a parameter file, a text hierarchy and HDF5 groups (through a fake h5py, since the reader takes
+the module as an argument). An 8^3 root in two or eight tiles with ghost zones, a level-1 grid of
+4^3 cells over the root cells [2, 4)^3, the nine species and the floor colour, dark matter and
+tracers. Checked: units against hand values, assembly and order, temperatures, tracer leaves, and
+each refusal."""
+import copy
+import math
+import os
+import tempfile
+import unittest
+
+import numpy as np
+
+from experiments.stg04_3d.readers import enzo as E
+from experiments.stg04_3d.reducer import leaves
+
+NG = 3
+UUID = "6f1c2d3e-0000-4000-8000-000000000001"
+IDENT = {"simulation_uuid": UUID, "run_id": "pancake-t1", "build_sha256": "b" * 64, "ic_sha256": "c" * 64}
+
+
+class FakeH5:
+    def __init__(self, files):
+        self.files = files
+
+    def File(self, path, mode="r"):
+        if path not in self.files:
+            raise OSError(path)
+        files = self.files
+
+        class F(dict):
+            def close(self):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        return F(files[path])
+
+
+PARAMS = {"ComovingCoordinates": "1", "CosmologyCurrentRedshift": "3.000000",
+          "CosmologyInitialRedshift": "20", "CosmologyOmegaMatterNow": "1",
+          "CosmologyHubbleConstantNow": "0.5", "CosmologyComovingBoxSize": "64",
+          "TopGridDimensions": "8 8 8", "RefineBy": "2", "DomainLeftEdge": "0 0 0",
+          "DomainRightEdge": "1 1 1", "LeftFaceBoundaryCondition": "3 3 3",
+          "RightFaceBoundaryCondition": "3 3 3", "Gamma": "1.6667", "Mu": "0.6",
+          "HydrogenFractionByMass": "0.755000", "MultiSpecies": "2", "DualEnergyFormalism": "1",
+          "InitialTime": "1.25", "InitialCycleNumber": "17", "MetaDataSimulationUUID": UUID,
+          "MetaDataDatasetUUID": "dset-1"}
+
+
+def species(rng, shape, h2=1e-6):
+    X = 0.755
+    sp = {"HII": np.full(shape, 1e-4 * X), "H2I": np.full(shape, h2), "H2II": np.full(shape, 1e-12),
+          "HM": np.full(shape, 1e-12), "HeI": np.full(shape, 1 - X), "HeII": np.zeros(shape),
+          "HeIII": np.zeros(shape), "De": np.full(shape, 1e-4 * X)}
+    sp["HI"] = X - sp["HII"] - sp["H2I"] - sp["H2II"] - sp["HM"]
+    return sp
+
+
+class Dump:
+    """A synthetic dump; edit .grids, .params or .particles before .write()."""
+
+    def __init__(self, tiles=2, seed=3):
+        rng = np.random.default_rng(seed)
+        self.rng = rng
+        self.params = dict(PARAMS)
+        self.grids = []
+        n = 8
+        if tiles == 2:
+            boxes = [((0, 0, 0), (4, 8, 8)), ((4, 0, 0), (8, 8, 8))]
+        else:
+            boxes = [((i, j, k), (i + 4, j + 4, k + 4)) for i in (0, 4) for j in (0, 4) for k in (0, 4)]
+        gid = 1
+        for lo, hi in boxes:
+            self.grids.append(self._grid(gid, 0, np.array(lo) / n, np.array(hi) / n,
+                                         np.array(hi) - np.array(lo), ghosts=True))
+            gid += 1
+        self.grids.append(self._grid(gid, 1, np.full(3, 0.25), np.full(3, 0.5), np.full(3, 4), ghosts=False))
+        self.particles = {}
+        # dark matter in tile 1, tracers in tile 1, in tile 2 and in the child grid
+        self.particles[1] = {"pos": np.array([[0.1, 0.2, 0.3], [0.05, 0.9, 0.5]]), "type": [1, 3], "id": [100, 7],
+                             "ct": [-99999.0, 1.0]}
+        self.particles[2] = {"pos": np.array([[0.8, 0.1, 0.1]]), "type": [3], "id": [8], "ct": [-99999.0]}
+        self.particles[gid] = {"pos": np.array([[0.30, 0.40, 0.26], [0.49, 0.26, 0.45]]), "type": [3, 1],
+                               "id": [9, 101], "ct": [1.0, -99999.0]}
+
+    def _grid(self, gid, level, left, right, dims, ghosts):
+        rng = self.rng
+        g = NG if ghosts else 0
+        full = tuple(int(d) + 2 * g for d in dims)
+        shape = tuple(reversed(full))                 # stored (z, y, x)
+        f = {"Density": rng.random(shape) + 0.5, "x-velocity": rng.random(shape) - 0.5,
+             "y-velocity": rng.random(shape) - 0.5, "z-velocity": rng.random(shape) - 0.5,
+             "GasEnergy": rng.random(shape) * 1e-6 + 1e-7}
+        v2 = f["x-velocity"] ** 2 + f["y-velocity"] ** 2 + f["z-velocity"] ** 2
+        f["TotalEnergy"] = f["GasEnergy"] + 0.5 * v2
+        sp = species(rng, shape)
+        for k, name in E.SPECIES.items():
+            f[name] = sp[k] * f["Density"]
+        f["Floor_Colour"] = f["Density"] * rng.random(shape) * 1e-3
+        return {"id": gid, "level": level, "left": left, "right": right, "dims": np.asarray(dims), "ghost": g,
+                "fields": f}
+
+    def write(self, d, drop_group=None, extra_hier=""):
+        self.path = os.path.join(d, "DD0001", "data0001")
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, "w") as f:
+            for k, v in self.params.items():
+                f.write(f"{k} = {v}\n")
+        files = {os.path.join(os.path.dirname(self.path), "data0001.cpu0000"): {}}
+        h5 = files[os.path.join(os.path.dirname(self.path), "data0001.cpu0000")]
+        with open(self.path + ".hierarchy", "w") as f:
+            for g in self.grids:
+                p = self.particles.get(g["id"])
+                npart = len(p["id"]) if p else 0
+                dims = g["dims"] + 2 * g["ghost"]
+                si = [g["ghost"]] * 3
+                ei = [g["ghost"] + int(x) - 1 for x in g["dims"]]
+                f.write(f"\nGrid = {g['id']}\nTask = 0\nGridRank = 3\n"
+                        f"GridDimension = {' '.join(map(str, dims))}\n"
+                        f"GridStartIndex = {' '.join(map(str, si))}\n"
+                        f"GridEndIndex = {' '.join(map(str, ei))}\n"
+                        f"GridLeftEdge = {' '.join(repr(float(x)) for x in g['left'])}\n"
+                        f"GridRightEdge = {' '.join(repr(float(x)) for x in g['right'])}\n"
+                        f"BaryonFileName = ./data0001.cpu0000\nNumberOfParticles = {npart}\n"
+                        "Pointer: Grid[1]->NextGridThisLevel = 0\n")
+                if g["id"] == drop_group:
+                    continue
+                grp = dict(g["fields"])
+                if p:
+                    for i, a in enumerate("xyz"):
+                        grp[f"particle_position_{a}"] = np.asarray(p["pos"], float)[:, i]
+                        grp[f"particle_velocity_{a}"] = np.full(npart, 0.1 * (i + 1))
+                    grp["particle_mass"] = np.full(npart, 2.0)
+                    grp["particle_index"] = np.asarray(p["id"], np.int64)
+                    grp["particle_type"] = np.asarray(p["type"], int)
+                    grp["creation_time"] = np.asarray(p["ct"], float)
+                h5[f"Grid{g['id']:08d}"] = grp
+            f.write(extra_hier)
+        return self.path, FakeH5(files)
+
+    def active(self, g, name):
+        a = g["fields"][name]
+        s = g["ghost"]
+        if s:
+            a = a[s:-s, s:-s, s:-s]
+        return a.transpose(2, 1, 0)
+
+
+def read(dump, **kw):
+    with tempfile.TemporaryDirectory() as d:
+        path, h5 = dump.write(d, **kw)
+        return E.read_snapshot(path, h5, IDENT)
+
+
+class Units(unittest.TestCase):
+    def test_hand_values(self):
+        u = E.units(PARAMS)
+        self.assertAlmostEqual(u["density"] / (1.8788e-29 * 0.25 * 64), 1, places=12)
+        self.assertAlmostEqual(u["length"] / (3.0857e24 * 64 / 0.5 / 4), 1, places=12)
+        self.assertAlmostEqual(u["velocity"] / (1.22475e7 * 64 * math.sqrt(21)), 1, places=12)
+        self.assertAlmostEqual(u["time"] / (2.519445e17 / 0.5 / 21 ** 1.5), 1, places=12)
+        self.assertAlmostEqual(u["temperature"] / (1.81723e6 * 64 ** 2 * 21), 1, places=12)
+
+
+class Assembly(unittest.TestCase):
+    def check(self, tiles):
+        dump = Dump(tiles=tiles)
+        s = read(dump)
+        u = E.units(PARAMS)
+        n = 512
+        self.assertEqual(s.grid_shape, (8, 8, 8))
+        self.assertEqual(len(s.gas["mass"]), n + 64)
+        self.assertEqual(s.cycle, 17)
+        self.assertAlmostEqual(s.z, 3.0)
+        self.assertAlmostEqual(s.box, 64 / 0.5 / 4 * 1000, places=6)
+        self.assertAlmostEqual(s.t_myr, 1.25 * u["time"] / E.MYR_S, places=9)
+        # every root cell from its own tile, at its own C-order place
+        w = s.box / 8
+        for g in dump.grids[:-1]:
+            rho = dump.active(g, "Density")
+            lo = np.rint(g["left"] * 8).astype(int)
+            for (i, j, k) in [(0, 0, 0), tuple(np.array(rho.shape) - 1), (1, 2, 3)]:
+                gi, gj, gk = lo + (i, j, k)
+                flat = (gi * 8 + gj) * 8 + gk
+                self.assertAlmostEqual(s.gas["mass"][flat],
+                                       rho[i, j, k] * u["density"] * (u["length"] / 8) ** 3 / E.MSUN, places=6)
+                np.testing.assert_allclose(s.gas["pos"][flat], (np.array([gi, gj, gk]) + 0.5) * w)
+                self.assertEqual(s.gas["level"][flat], 0)
+        # the refined grid's cells after the root, C order within
+        child = dump.grids[-1]
+        rho = dump.active(child, "Density")
+        self.assertAlmostEqual(s.gas["mass"][n + (1 * 4 + 2) * 4 + 3],
+                               rho[1, 2, 3] * u["density"] * (u["length"] / 16) ** 3 / E.MSUN, places=6)
+        self.assertTrue((s.gas["level"][n:] == 1).all())
+        # what the reducer requires of the order holds: root first, eight children per covered parent
+        lv = leaves.Leaves(s.gas, s.box, s.grid_shape)
+        self.assertEqual(int(lv.active.sum()), n - 8 + 64)
+        # velocities and fractions
+        vx = dump.active(child, "x-velocity")
+        self.assertAlmostEqual(s.gas["vel"][n, 0], vx[0, 0, 0] * u["velocity"] / 1e5, places=6)
+        h2 = dump.active(child, "H2I_Density") / rho
+        self.assertAlmostEqual(s.gas["xH2"][n], h2[0, 0, 0] / (2 * 0.755), places=12)
+        self.assertAlmostEqual(s.gas["nH"][n], 0.755 * rho[0, 0, 0] * u["density"] / E.MH, places=3)
+        fc = dump.active(child, "Floor_Colour") / rho
+        self.assertAlmostEqual(s.gas["phi"][n], fc[0, 0, 0], places=12)
+        self.assertIn("potential", s.unavailable)
+        self.assertTrue(np.isnan(s.gas["potential"]).all())
+
+    def test_two_tiles(self):
+        self.check(2)
+
+    def test_eight_tiles(self):
+        self.check(8)
+
+    def test_totals_conserve_the_stored_mass(self):
+        dump = Dump()
+        s = read(dump)
+        u = E.units(PARAMS)
+        tot = sum(float(dump.active(g, "Density").sum()) for g in dump.grids[:-1]) * (u["length"] / 8) ** 3
+        self.assertAlmostEqual(s.gas["mass"][:512].sum() / (tot * u["density"] / E.MSUN), 1, places=12)
+
+
+class Temperature(unittest.TestCase):
+    def test_multispecies_and_mu(self):
+        dump = Dump()
+        s = read(dump)
+        u = E.units(PARAMS)
+        g = dump.grids[-1]
+        rho, e = dump.active(g, "Density")[0, 0, 0], dump.active(g, "GasEnergy")[0, 0, 0]
+        sp = {k: dump.active(g, v)[0, 0, 0] for k, v in E.SPECIES.items()}
+        p = (1.6667 - 1) * rho * e
+        n = 0.25 * (sp["HeI"] + sp["HeII"] + sp["HeIII"]) + sp["HI"] + sp["HII"] + sp["De"] \
+            + sp["HM"] + 0.5 * (sp["H2I"] + sp["H2II"])
+        n0 = n - sp["HM"] - 0.5 * (sp["H2I"] + sp["H2II"])          # Grid_ComputePressure's count
+        nh2 = 0.5 * (sp["H2I"] + sp["H2II"])
+        g1 = 1 + (nh2 + n0) / (nh2 * 2.5 + n0 / (1.6667 - 1))      # little H2: the 5/2 branch, as Enzo
+        self.assertAlmostEqual(s.gas["T"][512] / (u["temperature"] * p * (g1 - 1) / (1.6667 - 1) / n), 1,
+                               places=12)
+        # MultiSpecies 0: rho / Mu
+        dump.params["MultiSpecies"] = "0"
+        s0 = read(dump)
+        self.assertAlmostEqual(s0.gas["T"][512] / (u["temperature"] * p * 0.6 / rho), 1, places=12)
+        self.assertIn("species", s0.unavailable)
+
+    def test_the_h2_gamma_correction(self):
+        sp = {k: np.array([v]) for k, v in {"HI": 0.3, "HII": 0.0, "HeI": 0.245, "HeII": 0.0, "HeIII": 0.0,
+                                            "De": 0.0, "HM": 0.0, "H2I": 0.4, "H2II": 0.0}.items()}
+        rho, e, gamma, tu = np.array([1.0]), np.array([2e-4]), 5 / 3, 1e7
+        p0 = (gamma - 1) * rho * e
+        n = 0.25 * 0.245 + 0.3
+        nh2 = 0.2
+        temp = float(tu * p0[0] / (n + nh2))
+        x = 6100 / temp
+        g2 = 0.5 * (5 + 2 * x * x * math.exp(x) / (math.exp(x) - 1) ** 2) if x < 10 else 2.5
+        g1 = 1 + (nh2 + n) / (nh2 * g2 + n / (gamma - 1))
+        p = E._pressure(e, rho, gamma, sp, 2, tu)
+        self.assertAlmostEqual(float(p[0]) / float(p0[0] * (g1 - 1) / (gamma - 1)), 1, places=12)
+        self.assertNotAlmostEqual(float(p[0]) / float(p0[0]), 1, places=3)
+        # little H2: no correction
+        sp["H2I"] = np.array([1e-6])
+        self.assertAlmostEqual(float(E._pressure(e, rho, gamma, sp, 2, tu)[0] / p0[0]),
+                               (1 + (5e-7 + n) / (5e-7 * 2.5 + n / (gamma - 1)) - 1) / (gamma - 1), places=12)
+
+    def test_without_dual_energy_the_kinetic_part_is_removed(self):
+        dump = Dump()
+        dump.params["DualEnergyFormalism"] = "0"
+        s = read(dump)
+        dump.params["DualEnergyFormalism"] = "1"
+        s1 = read(dump)
+        np.testing.assert_allclose(s.gas["T"], s1.gas["T"], rtol=1e-9)
+
+
+class Particles(unittest.TestCase):
+    def test_tracers_and_dark_matter(self):
+        dump = Dump()
+        s = read(dump)
+        u = E.units(PARAMS)
+        order = np.argsort(s.tracers["id"])
+        ids = s.tracers["id"][order]
+        self.assertEqual(ids.tolist(), [7, 8, 9])
+        self.assertEqual(s.tracers["flag"][order].tolist(), [1, 0, 1])
+        cells = s.tracers["cell"][order]
+        # tracer 9 at (0.30, 0.40, 0.26) is in the child grid: level-1 index (0.30-0.25)*16 = 0, 2, 0
+        self.assertEqual(cells[2], 512 + (0 * 4 + 2) * 4 + 0)
+        # tracer 7 at (0.05, 0.9, 0.5): root cell (0, 7, 4)
+        self.assertEqual(cells[0], (0 * 8 + 7) * 8 + 4)
+        lv = leaves.Leaves(s.gas, s.box, s.grid_shape)
+        self.assertTrue(lv.active[cells].all())
+        self.assertEqual(sorted(s.dm["id"].tolist()), [100, 101])
+        i101 = int(np.flatnonzero(s.dm["id"] == 101)[0])
+        self.assertAlmostEqual(s.dm["mass"][i101], 2.0 * u["density"] * (u["length"] / 16) ** 3 / E.MSUN, places=3)
+        self.assertAlmostEqual(s.dm["width"][i101], s.box / 16)
+        np.testing.assert_allclose(s.dm["vel"][i101], np.array([0.1, 0.2, 0.3]) * u["velocity"] / 1e5)
+        self.assertEqual(s.run["simulation_uuid"], UUID)
+        self.assertEqual(s.run["run_id"], "pancake-t1")
+        self.assertEqual(s.run["build_sha256"], "b" * 64)
+
+
+class Refusals(unittest.TestCase):
+    def refuse(self, dump, text, **kw):
+        with self.assertRaises(ValueError) as cm:
+            read(dump, **kw)
+        self.assertIn(text, str(cm.exception))
+
+    def test_tiles_overlapping_or_leaving_a_gap(self):
+        d = Dump()
+        d.grids[1]["left"] = np.array([0.375, 0, 0])
+        d.grids[1]["dims"] = np.array([5, 8, 8])
+        d.grids[1]["fields"] = Dump()._grid(2, 0, d.grids[1]["left"], d.grids[1]["right"], [5, 8, 8], True)["fields"]
+        self.refuse(d, "exactly once")
+        d = Dump()
+        d.grids[1]["left"] = np.array([0.625, 0, 0])
+        d.grids[1]["dims"] = np.array([3, 8, 8])
+        d.grids[1]["fields"] = Dump()._grid(2, 0, d.grids[1]["left"], d.grids[1]["right"], [3, 8, 8], True)["fields"]
+        self.refuse(d, "exactly once")
+
+    def test_off_lattice_and_odd_widths(self):
+        d = Dump()
+        d.grids[-1]["left"] = np.full(3, 0.26)
+        d.grids[-1]["right"] = np.full(3, 0.51)
+        self.refuse(d, "lattice")
+        d = Dump()
+        d.grids[-1]["right"] = np.full(3, 0.625)
+        self.refuse(d, "power of two")
+
+    def test_a_missing_group_or_a_wrong_shape(self):
+        self.refuse(Dump(), "has no group", drop_group=3)
+        d = Dump()
+        d.grids[-1]["fields"]["Density"] = d.grids[-1]["fields"]["Density"][:3]
+        self.refuse(d, "dataset shape")
+
+    def test_fields_differ_between_grids(self):
+        d = Dump()
+        del d.grids[0]["fields"]["Floor_Colour"]
+        self.refuse(d, "holds fields")
+
+    def test_particles(self):
+        d = Dump()
+        d.particles[2]["id"] = [7]
+        self.refuse(d, "appears twice")
+        d = Dump()
+        d.particles[2]["type"] = [2]
+        self.refuse(d, "neither dark matter nor tracer")
+
+    def test_another_run_or_layout(self):
+        d = Dump()
+        d.params["MetaDataSimulationUUID"] = "someone-else"
+        self.refuse(d, "simulation UUID")
+        d = Dump()
+        d.params["RightFaceBoundaryCondition"] = "1 1 1"
+        self.refuse(d, "periodic")
+        d = Dump()
+        d.params["RefineBy"] = "4"
+        self.refuse(d, "RefineBy")
+        d = Dump()
+        d.params["ComovingCoordinates"] = "0"
+        self.refuse(d, "comoving")
+        d = Dump()
+        del d.params["HydrogenFractionByMass"]
+        self.refuse(d, "HydrogenFractionByMass")
+
+    def test_a_grid_listed_twice(self):
+        d = Dump()
+        self.refuse(d, "twice", extra_hier="\nGrid = 1\nGridDimension = 1 1 1\nGridStartIndex = 0 0 0\n"
+                    "GridEndIndex = 0 0 0\nGridLeftEdge = 0 0 0\nGridRightEdge = 1 1 1\nNumberOfParticles = 0\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
