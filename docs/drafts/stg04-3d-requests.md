@@ -473,7 +473,9 @@ note; every step checks it (`--commit a1e689f242507ace8b4245d95b65b87711bd7bab`)
 - first, the first attempt's directories are moved aside, deleting nothing, by the runner's own
   checked step (no other T1 process, the lock free, real directories on one filesystem, the
   destination absent; one rename each, each recorded in `archive-attempt-1.json`; any surprise
-  stops it with nothing retried or undone):
+  stops it with nothing retried or undone). It and every executing step hold one stable lock,
+  `t1-steps.lock` under the root and outside the moved folders, for their whole run, so neither
+  can start while the other runs, and no step starts after an archive that did not complete:
   ```
   $PY -m experiments.stg04_3d.t1.run archive --archive-name attempt-1 --commit $C --execute
   ```

@@ -701,20 +701,70 @@ def main(argv=None):
         sys.exit("refusing to act without --execute")
     if a.step == "archive":
         return archive_attempt(a.archive_name, a.commit)
-    os.makedirs(OUT, exist_ok=True)
     import fcntl
-    lock = open(f"{OUT}/attempt.lock", "w")                 # one T1 step at a time
+    # the stable lock under ROOT, outside every moved directory, shared with the archive step
+    # and held for the whole step, taken before anything is written
+    steps = take_steps_lock()
     try:
+        unfinished = unfinished_archives()
+        if unfinished:
+            sys.exit(f"an archive step did not complete ({', '.join(unfinished)}); "
+                     "nothing starts until Peter decides")
+        os.makedirs(OUT, exist_ok=True)
+        lock = open(f"{OUT}/attempt.lock", "w")             # the earlier per-attempt lock, kept
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            sys.exit("another T1 step holds the attempt lock; steps run one at a time")
-        return _main_locked(a)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                sys.exit("another T1 step holds the attempt lock; steps run one at a time")
+            return _main_locked(a)
+        finally:
+            lock.close()
     finally:
-        lock.close()
+        steps.close()
 
 
 ARCHIVED = ("t1", "opt", "src", "t1-launch")
+
+
+def steps_lock_path(root=None):
+    """The stable lock every executing T1 step and the archive step hold: under ROOT, outside
+    t1, opt, src and t1-launch, so no move takes it away (Dots' 23:18 UTC review)."""
+    return os.path.join(root or os.path.dirname(OUT), "t1-steps.lock")
+
+
+def take_steps_lock(root=None):
+    """Takes the stable lock without blocking, or stops having written nothing else."""
+    import fcntl
+    p = steps_lock_path(root)
+    f = open(p, "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        sys.exit("another T1 step or the archive step is running; steps run one at a time")
+    return f
+
+
+def unfinished_archives(root=None):
+    """Archive records under ROOT that did not complete: after one, nothing may start on the
+    assumption of a fresh root."""
+    root = root or os.path.dirname(OUT)
+    out = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return out
+    for n in names:
+        if re.fullmatch(r"archive-attempt-[0-9]+\.json", n):
+            try:
+                with open(os.path.join(root, n)) as f:
+                    done = json.load(f).get("completed") is True
+            except (OSError, ValueError):
+                done = False
+            if not done:
+                out.append(n)
+    return out
 
 
 def _other_t1_processes():
@@ -729,12 +779,19 @@ def _other_t1_processes():
             continue
         try:
             with open(f"/proc/{n}/cmdline", "rb") as f:
-                cmd = f.read().replace(b"\0", b" ").decode(errors="replace")
+                argv = f.read().decode(errors="replace").split("\0")
         except OSError:
             continue
-        if "experiments.stg04_3d.t1.run" in cmd:
+        if is_t1_runner(argv):
             out.append(int(n))
     return out
+
+
+def is_t1_runner(argv):
+    """A process is a T1 runner when its own argv runs the module (`-m
+    experiments.stg04_3d.t1.run`), not when it is a shell whose command string merely contains
+    that text (the shell that started this very step, for instance)."""
+    return any(a == "-m" and b == "experiments.stg04_3d.t1.run" for a, b in zip(argv, argv[1:]))
 
 
 def archive_attempt(name, commit, root=None, others=None, lock_free=None):
@@ -768,8 +825,22 @@ def archive_attempt(name, commit, root=None, others=None, lock_free=None):
         sys.exit(f"the archive step stopped: {why}; nothing more was moved")
     if not name or not re.fullmatch(r"attempt-[0-9]+", name):
         sys.exit("--archive-name must be attempt-<n>")
-    if os.path.exists(rec_path):
-        sys.exit(f"{rec_path} exists: an archive under that name was already tried")
+    steps = take_steps_lock(root)                 # before anything is written; held to the end
+    held = []
+    try:
+        if os.path.exists(rec_path):
+            sys.exit(f"{rec_path} exists: an archive under that name was already tried")
+        return _archive_checked(name, root, rec_path, rec, save, stop, others, lock_free, held)
+    finally:
+        for f in held:
+            f.close()
+        steps.close()
+
+
+def _archive_checked(name, root, rec_path, rec, save, stop, others, lock_free, held):
+    import fcntl
+    import shutil
+    commit = rec["commit"]
     save()
     repo = repo_check(commit)
     rec["repo"] = repo
@@ -784,15 +855,18 @@ def archive_attempt(name, commit, root=None, others=None, lock_free=None):
     lockp = os.path.join(root, "t1", "attempt.lock")
     if lock_free is None:
         def lock_free(p):
+            # the earlier per-attempt lock (the first attempt's steps took only it): taken and
+            # held, never released, until the archive ends
             if not os.path.exists(p):
                 return True
-            with open(p, "a") as f:
-                try:
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    fcntl.flock(f, fcntl.LOCK_UN)
-                    return True
-                except OSError:
-                    return False
+            f = open(p, "a")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                return False
+            held.append(f)
+            return True
     if not lock_free(lockp):
         stop("the attempt lock is held")
     root_dev = os.stat(root).st_dev

@@ -2298,3 +2298,27 @@ after), and leaves the paths clean for a run from scratch. Deleting instead woul
    launch records the first attempt also returned: the `df -B1` readings before and after, the
    process-table check, each step's output transcript and exit status, the MPI witness logs and
    the archive record.
+
+### Second revision of the archive step, for Dots' 23:18 UTC review of a1e689f
+
+1. *One stable lock.* Every executing step (`camb`, `build`, `stageA`, `stageB`) and the archive
+   step now first take `/srv/kinet-data/renaissance/stg04-3d/t1-steps.lock`
+   (`run.take_steps_lock`), exclusively and without waiting, before they write anything, and
+   hold it to the end. It lies under the root, outside `t1`, `opt`, `src` and `t1-launch`, so no
+   move takes it away. A second invocation of either kind stops at once, having written nothing.
+   Executing steps still take the earlier `t1/attempt.lock` after it, for the first attempt's
+   form. The archive step also takes that old lock, holds it through every rename instead of
+   releasing it at once, and stops if it is held.
+2. *No start after an unfinished archive.* Before anything else, an executing step looks for
+   `archive-attempt-<n>.json` records under the root and stops if one did not complete, so a
+   partly failed move cannot be taken for a fresh root; it waits for Peter.
+3. *The process check.* A process counts as a T1 runner only when its own argv has `-m
+   experiments.stg04_3d.t1.run` (`run.is_t1_runner`), not when it is a shell whose command
+   string contains that text, such as the shell that started the archive step itself. An
+   unreadable process table still stops the archive.
+4. *Tests (`StableLock`, `RunnerMatch` in `t1/test_launch.py`):* with the stable lock held,
+   neither the archive step nor an executing step enters, and nothing new is written under the
+   root; an unfinished archive record stops every step and a completed one does not; a held old
+   lock stops the archive with `t1` left in place; the old lock stays held while each directory
+   is renamed; the runner itself matches and its parent shell, a tmux session name and an empty
+   argv do not.

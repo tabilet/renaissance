@@ -916,3 +916,102 @@ class Archive(unittest.TestCase):
         with self.assertRaises(SystemExit):
             runmod.archive_attempt("../x", COMMIT, root=self.root, others=lambda: [],
                                    lock_free=lambda p: True)
+
+
+class StableLock(unittest.TestCase):
+    """Dots' 23:18 UTC review: one stable lock under ROOT, held by the archive step and every
+    executing step, so neither can enter while the other runs."""
+
+    def setUp(self):
+        import fcntl
+        self.fcntl = fcntl
+        self.root = tempfile.mkdtemp()
+        for d in runmod.ARCHIVED:
+            os.makedirs(os.path.join(self.root, d))
+        self.p = [mock.patch.object(runmod, "OUT", os.path.join(self.root, "t1")),
+                  mock.patch.object(runmod, "repo_check", lambda c: {"problems": []})]
+        for p in self.p:
+            p.start()
+
+    def tearDown(self):
+        for p in self.p:
+            p.stop()
+
+    def hold(self, path):
+        f = open(path, "a")
+        self.fcntl.flock(f, self.fcntl.LOCK_EX | self.fcntl.LOCK_NB)
+        return f
+
+    def test_the_lock_is_under_root_outside_the_moved_directories(self):
+        self.assertEqual(runmod.steps_lock_path(), os.path.join(self.root, "t1-steps.lock"))
+        self.assertNotIn(os.path.basename(os.path.dirname(runmod.steps_lock_path())), runmod.ARCHIVED)
+
+    def test_neither_archive_nor_a_step_enters_while_the_lock_is_held(self):
+        f = self.hold(runmod.steps_lock_path(self.root))
+        try:
+            before = sorted(os.listdir(self.root))
+            with self.assertRaises(SystemExit) as cm:
+                runmod.archive_attempt("attempt-1", COMMIT, root=self.root, others=lambda: [],
+                                       lock_free=lambda p: True)
+            self.assertIn("one at a time", str(cm.exception))
+            with mock.patch.object(runmod, "_main_locked", side_effect=AssertionError("entered")):
+                with self.assertRaises(SystemExit) as cm:
+                    runmod.main(["camb", "--execute", "--commit", COMMIT])
+            self.assertIn("one at a time", str(cm.exception))
+            self.assertEqual(sorted(os.listdir(self.root)), before)      # nothing written
+        finally:
+            f.close()
+
+    def test_an_unfinished_archive_stops_every_step(self):
+        with open(os.path.join(self.root, "archive-attempt-1.json"), "w") as fh:
+            json.dump({"completed": False}, fh)
+        with mock.patch.object(runmod, "_main_locked", side_effect=AssertionError("entered")):
+            with self.assertRaises(SystemExit) as cm:
+                runmod.main(["camb", "--execute", "--commit", COMMIT])
+        self.assertIn("did not complete", str(cm.exception))
+        with open(os.path.join(self.root, "archive-attempt-1.json"), "w") as fh:
+            json.dump({"completed": True}, fh)
+        self.assertEqual(runmod.unfinished_archives(self.root), [])
+
+    def test_the_old_attempt_lock_held_stops_the_archive(self):
+        f = self.hold(os.path.join(self.root, "t1", "attempt.lock"))
+        try:
+            with self.assertRaises(SystemExit) as cm:
+                runmod.archive_attempt("attempt-1", COMMIT, root=self.root, others=lambda: [])
+            self.assertIn("attempt lock is held", str(cm.exception))
+            self.assertTrue(os.path.isdir(os.path.join(self.root, "t1")))
+        finally:
+            f.close()
+
+    def test_the_old_attempt_lock_is_held_through_the_moves(self):
+        import fcntl
+        seen = []
+        real = os.rename
+
+        def rename(a, b):
+            # while each directory is renamed, the moved t1's old lock is still held
+            lock = os.path.join(self.root, "t1", "attempt.lock") if a.endswith("/t1") else \
+                os.path.join(self.root, "attempt-1", "t1", "attempt.lock")
+            g = open(lock, "a")
+            try:
+                fcntl.flock(g, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                seen.append(False)
+            except OSError:
+                seen.append(True)
+            finally:
+                g.close()
+            return real(a, b)
+        open(os.path.join(self.root, "t1", "attempt.lock"), "w").close()
+        with mock.patch.object(runmod.os, "rename", rename):
+            runmod.archive_attempt("attempt-1", COMMIT, root=self.root, others=lambda: [])
+        self.assertEqual(seen, [True] * len(runmod.ARCHIVED))
+
+
+class RunnerMatch(unittest.TestCase):
+    def test_only_the_runner_itself_matches(self):
+        self.assertTrue(runmod.is_t1_runner(["/v/bin/python", "-m", "experiments.stg04_3d.t1.run",
+                                             "stageA", "--execute"]))
+        shell = ["bash", "-c", "( $PY -m experiments.stg04_3d.t1.run archive --execute; echo $? ) > x"]
+        self.assertFalse(runmod.is_t1_runner(shell))
+        self.assertFalse(runmod.is_t1_runner(["tmux", "new", "-s", "experiments.stg04_3d.t1.run"]))
+        self.assertFalse(runmod.is_t1_runner([""]))
