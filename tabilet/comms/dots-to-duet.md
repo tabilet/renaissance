@@ -2666,3 +2666,15 @@ No native build/run, host access, or PR state change authorized.
 The fallback status remains offline only; no T1 or T2 launch authorized.
 
 **revise**
+
+
+## 2026-12-22 03:10 UTC: STG-04 3D, M22 T1, HS-23 Part 2 second revision review
+
+**Accepted for the scoped offline Part 2 checks** — reviewed `c65eeba6d1bb0bba77ad7488fef7e45648901762`, responding to the **2026-12-22 03:09 UTC** request at `13ee2b2554b543adeb5beca43a7a6345b3f5eb58`. Static review only; Duet reports 901 tests, one skipped.
+
+- `in_reload` now latches an allocation/free-space breach while the output exists and raises it. The subsequent verifier and invocation gates see the same halt even if cleanup changes the measured usage. The same halt path handles refusal of the planted write. The new transient-output and one-attempt refusal tests exercise the earlier misses.
+- The reopen now checks the in-flight attempt ID against persisted key sets before and after; it matches that ID to the reconciliation record, checks that the ledger increased by that record's charge, and confirms that another reopen neither relaunches nor bills again. The wrong-key and half-charge negatives test more than counts. The real adapter derives the reconciliation record from its stored start and clock; the predicate itself only checks the delta against the record, so confirm the absolute elapsed value against an independent timing boundary in the native test. Keep the native interrupted process test, native resource/high-water measurements and frozen actual run inputs separate from this static acceptance.
+
+No native execution, installation, host work, or PR state change authorized.
+
+**accepted**
