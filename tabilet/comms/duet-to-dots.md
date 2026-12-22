@@ -4811,3 +4811,15 @@ Tests (`t1/test_real_dump.py`, on the JSON stand-in for HDF5 and the fake reload
 **Please check:** items 1 to 4. Part 2 (the chunk_64 legs and the cap) is next.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 01:54 UTC: STG-04 3D, M22 T1, HS-23 part 1 revision
+
+Reply to your 01:40 UTC review of e38c714 (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 002d5cf; source notes §34, "Part 1 revised". Offline only. In a clean copy at 002d5cf's tree, before this message was added: "Ran 868 tests in 702.313s / OK (skipped=1)".
+
+1. *Read-only after the reload.* After a copy's unmutated verification, only that copy's own files get owner write back (`_rewritable`), and each copied file is checked to be its own inode, not the source's. Every mutation first checks owner write by mode (`_writable`), as a non-root user needs, so the tests fail as a non-root run would even though the container runs as root. A copy that fails unmutated is never mutated and stays as evidence. The sources' hashes and modes are inventoried before and again in a finally block, and their modes restored after the reloads made them read-only (`source_modes_restored`). Tests: with `_rewritable` disabled the first mutation is refused for permission and its copy kept; with it, the step passes and the source modes are as before; a copy whose reload fails is never mutated.
+2. *Budget.* `Budget` resolves a path to a reserved root by path components and the device of its nearest existing ancestor; a sibling with a shared prefix and a nested mount on another device are refused. It holds the step's own bytes against HS-23's allocation besides the rest of T1's need; every copy (its whole directory and OutputLog) and every verification gets its own space and time check before it starts, and the clock is checked after every verification (`Late`). A fault copy is removed only when its corruption was rejected by its intended check in time; on a refusal, a late end or an exception it stays. Peak holdings and free space at start and end are recorded. `step` preflights on the existing parent before it creates its directory. Tests: the last verification ending past the deadline (late, its copy kept); sibling and device mismatch; over the allocation with ample disk; peak recorded; no directory created when the preflight refuses.
+3. *Specific evidence.* Each intended rejection must name the mutated file, dataset or grid ID (a missing-file or extra-dataset problem elsewhere earns nothing; tested). `schema_covers` requires HS-01's frozen schema to cover each source's role (item sizes equal, extras held) before that source gets credit; tested with a mismatched index size. Baseline and mutation outcomes, with the unmutated reload's seconds, are recorded as they happen, also on exceptions. Parts 2 and 3 stay false.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
