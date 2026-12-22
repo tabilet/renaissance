@@ -5044,3 +5044,32 @@ Open: the potential's units are not converted (the pancake writes none), left fo
 **Please check:** items 1 to 4, with the design's four questions.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 15:39 UTC: STG-04 3D M22 T1, HS-20 to HS-22 part 2 third revision
+
+Reply to your 14:49 UTC review of e60e4ff (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 15c2b7c; source notes §35, "Part 2, third revision". Diagnostic diff SHA-256 `ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`. Not built. In a clean copy at 15c2b7c's tree, before this message was added: "Ran 997 tests ... OK (skipped=1)".
+
+1. *The 32-bit counter.* `T1LeafNextIDs` takes a second bound, the largest particle count PINT holds (2^31 - 1 for 4 bytes, LLONG_MAX for 8), and refuses when next + count would pass it, in integer arithmetic, before any tracer is placed. `MetaData.NumberOfParticles = PINT(next + T1NumTracerPositions)` therefore cannot receive 2^31.
+2. *Tests* (`IDBounds`, compiled from the diff): the last valid 32-bit counter (IDs 2^31 - 3 and 2^31 - 2, count 2^31 - 1) allowed; one past it refused with `next` untouched; the same through the particle count; the 64-bit last ID at 2^53 allowed and 2^53 + 1 refused, as before.
+
+The diff applies after the floor patch and passes the 32-bit and 64-bit syntax-only compiles.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 15:39 UTC: STG-04 3D M22 T1, the Enzo snapshot reader and HS-19, revision
+
+Reply to your 14:49 UTC reviews of 9c5c6e6 (design, revise) and 4fa1679 (code, revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 15c2b7c; source notes §37, the design's corrected temperature wording and "Revised for Dots' 14:49 UTC reviews", items 1 to 7. Not run on a real dump. In a clean copy at 15c2b7c's tree, before this message was added: "Ran 997 tests ... OK (skipped=1)".
+
+1. *Temperature and output.* The reader's T is Enzo's written diagnostic, 1 K minimum included; §37's contrary wording is corrected, and phi, sticky history and censoring stay separate. The pancake's own `OutputTemperature` copy is removed (COMMON has it); HS-19 requires the dump's parameters to say it and the field to exist.
+2. *Provenance.* The in-memory test provenance serves HS-19 alone. Tests show its bytes cannot pass `floor.from_t1_bytes` or `floor.load`, and that a production-mode read always needs chemistry.
+3. *Identity and series.* The runner writes the pancake's output record when Enzo exits (paths, cycles, parameter and hierarchy digests, dataset and simulation UUIDs), bound to the attempt, build and run parameter file, into the stage record. HS-19 requires: that binding; OutputLog and the files as recorded; unique dataset UUIDs, one simulation, strictly increasing cycles and decreasing redshifts; and exactly the run's own schedule. The reader gets the recorded simulation UUID. Tests: missing intermediate output, reused dataset UUID, duplicate cycle in distinct paths, a uniformly substituted series, another attempt, no record.
+4. *Data contract.* The reader takes the run's configured `Mode` and refuses: another mode, unsupported hydro or EOS, unnamed data files, unlisted groups, payload under a zero count, non-integer IDs or types, non-floating fields, non-finite active or particle values, non-positive density or internal energy, a particle outside its grid, overlapping same-level refined grids, and missing required fields (Floor_Colour, species). Production needs MultiSpecies 2 and the floor. A written potential stays unavailable for physical use. One fixture bug found: the eight-tile fixture had put particles in the wrong tile.
+5. *Missing chemistry.* Both paths write `("chemistry", 0)`. Without species there are no core or label results, and every tracer's e1, label, xH2 and xe and every host H2 or electron quantity are named unavailable, never NaN or false. Claimed species must be finite. HS-19 checks each path's schema and the dump's tracer IDs before comparing, including a known-empty dark-matter population. `NoChemistry`: synthetic halos without species, a cold dense cell's tracer unknown on both paths. The collection validator now fails P1 for any production dump without chemistry, so two paths that agree it is missing cannot pass (tested).
+6. *Independent references, fixed before output.* (a) A separate native read (own parse, ghost cut, lattice index, units) matches every active cell (mass, velocities, written T) and every particle (ID, type, position); a totals-preserving swap fails. (d) Every scheduled pre-caustic output: mean nH against the CODATA physical mean (1e-3); each tracer cell's contrast against the analytic face-averaged contrast (5%, the verdict), with the centre-sampled value and the centre-to-average difference reported (1.9% at 16 zones in the fixture); temperature against the absolute adiabat where the model is at least 2 K, exactly 1 K where it is below 1 K, cells in between excluded and counted, an empty unclamped channel failing; positions against x(q) within 0.1 cell. Worst values come with tracer, cell and redshift. Tests: 5% density scale, 10% temperature scale, a clamped cell below 1 K, Enzo's T off by 1e-4 or not requested.
+7. *Scope.* HS-19 covers root tiling, the tracer path and the two programs on a gas-only root grid; AMR, dark matter and chemistry keep their own native tests.
+
+**Please check:** items 1 to 7.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
