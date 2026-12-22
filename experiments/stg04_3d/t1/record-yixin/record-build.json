@@ -1,0 +1,517 @@
+{
+ "step": "build",
+ "started_utc": "2026-12-22T22:32:21Z",
+ "commit": "ab23caad7d2f7386d5d8a07d59c4e127f5350af6",
+ "completed": false,
+ "outcome": "build_failed",
+ "cap": {
+  "started": 1797978643.5912018,
+  "deadline": 1798000243.5912018,
+  "cap_s": 21600.0
+ },
+ "cap_remaining_s_at_start": 21502.426513910294,
+ "patch_sha256": {
+  "stg04-floor-history.diff": "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f",
+  "stg04-t1-diagnostics.diff": "ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38"
+ },
+ "preflight": {
+  "step": "build",
+  "tools": {
+   "git": "/usr/bin/git",
+   "cmake": "/usr/bin/cmake",
+   "make": "/usr/bin/make",
+   "mpicc": "/usr/bin/mpicc",
+   "mpicxx": "/usr/bin/mpicxx",
+   "gfortran": "/usr/bin/gfortran"
+  },
+  "packages": {
+   "cmyt": "2.0.4",
+   "contourpy": "1.4.0",
+   "cycler": "0.12.1",
+   "ewah_bool_utils": "1.3.2",
+   "fonttools": "4.69.1",
+   "h5py": "3.16.0",
+   "kiwisolver": "1.5.1",
+   "matplotlib": "3.11.2",
+   "more-itertools": "11.2.1",
+   "mpmath": "1.3.0",
+   "numpy": "2.5.5",
+   "packaging": "26.4",
+   "pillow": "13.0.0",
+   "pyparsing": "3.3.4",
+   "python-dateutil": "4.0.0",
+   "scipy": "1.18.1",
+   "sympy": "1.14.0",
+   "tomli_w": "1.2.0",
+   "tqdm": "4.70.2",
+   "tzdata": "2026.6",
+   "unyt": "3.2.0",
+   "yt": "4.4.4",
+   "yt_astro_analysis": "1.1.4"
+  },
+  "python_prefix": "/srv/kinet-data/renaissance/stg04-3d/venv",
+  "filesystems": {
+   "64512": {
+    "paths": [
+     "/srv/kinet-data/renaissance/stg04-3d",
+     "/srv/kinet-data/renaissance/stg04-3d/venv",
+     "/srv/kinet-data/renaissance/stg04-3d/src",
+     "/srv/kinet-data/renaissance/stg04-3d/t1",
+     "/srv/kinet-data/renaissance/stg04-3d/opt",
+     "/srv/kinet-data/tmp/peter"
+    ],
+    "roles": [
+     "root",
+     "venv",
+     "src",
+     "out",
+     "opt",
+     "tmp"
+    ],
+    "free_bytes": 38422077440,
+    "needed_bytes": 9200000000
+   }
+  },
+  "needed_bytes": 7200000000,
+  "h5_roundtrip": true,
+  "problems": [],
+  "ok": true,
+  "repo": {
+   "commit": "ab23caad7d2f7386d5d8a07d59c4e127f5350af6",
+   "problems": [],
+   "head": "ab23caad7d2f7386d5d8a07d59c4e127f5350af6"
+  }
+ },
+ "inputs": {
+  "x_h2": 4e-10,
+  "camb_path": "/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5",
+  "camb_sha256": "4d06c3003876e03485a63ee716da550ea3cd0a04c5f65adc2992a4df08f71fa6"
+ },
+ "commands": [
+  {
+   "argv": [
+    "git",
+    "init",
+    "-q",
+    "/srv/kinet-data/renaissance/stg04-3d/src/enzo-dev"
+   ],
+   "cwd": null,
+   "wall_s": 0.025667428970336914,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-enzo-dev_init.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21500.929451942444,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "enzo-dev init"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/enzo-dev",
+    "fetch",
+    "--depth",
+    "1",
+    "https://github.com/enzo-project/enzo-dev",
+    "7409c9a3ee0a8f53e3ada7a053098e2c559df71e"
+   ],
+   "cwd": null,
+   "wall_s": 1.1428685188293457,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-enzo-dev_fetch.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21500.89952993393,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "enzo-dev fetch"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/enzo-dev",
+    "checkout",
+    "-q",
+    "--detach",
+    "7409c9a3ee0a8f53e3ada7a053098e2c559df71e"
+   ],
+   "cwd": null,
+   "wall_s": 0.3832864761352539,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-enzo-dev_checkout.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21499.75270485878,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "enzo-dev checkout"
+  },
+  {
+   "argv": [
+    "git",
+    "init",
+    "-q",
+    "/srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0"
+   ],
+   "cwd": null,
+   "wall_s": 0.03964400291442871,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-grackle-3.4.0_init.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21499.354512691498,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "grackle-3.4.0 init"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0",
+    "fetch",
+    "--depth",
+    "1",
+    "https://github.com/grackle-project/grackle",
+    "d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d"
+   ],
+   "cwd": null,
+   "wall_s": 0.5360901355743408,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-grackle-3.4.0_fetch.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21499.31003022194,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "grackle-3.4.0 fetch"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0",
+    "checkout",
+    "-q",
+    "--detach",
+    "d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d"
+   ],
+   "cwd": null,
+   "wall_s": 0.05258488655090332,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-grackle-3.4.0_checkout.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21498.7700009346,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "grackle-3.4.0 checkout"
+  },
+  {
+   "argv": [
+    "git",
+    "init",
+    "-q",
+    "/srv/kinet-data/renaissance/stg04-3d/src/MUSIC"
+   ],
+   "cwd": null,
+   "wall_s": 0.03668570518493652,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-MUSIC_init.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21498.712131738663,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "MUSIC init"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/MUSIC",
+    "fetch",
+    "--depth",
+    "1",
+    "https://github.com/cosmo-sims/MUSIC",
+    "e66441e6266df62af7dc29eecb848463fddf0e46"
+   ],
+   "cwd": null,
+   "wall_s": 0.6324310302734375,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-MUSIC_fetch.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21498.670251369476,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "MUSIC fetch"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/MUSIC",
+    "checkout",
+    "-q",
+    "--detach",
+    "e66441e6266df62af7dc29eecb848463fddf0e46"
+   ],
+   "cwd": null,
+   "wall_s": 0.0496675968170166,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/fetch-MUSIC_checkout.log",
+   "limit_s": 3600,
+   "own_limit_s": 3600,
+   "cap_left_s": 21498.03390598297,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "MUSIC checkout"
+  },
+  {
+   "argv": [
+    "cmake",
+    "-S",
+    "/srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0",
+    "-B",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/build/grackle",
+    "-DGRACKLE_USE_DOUBLE=ON",
+    "-DGRACKLE_USE_OPENMP=OFF",
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DCMAKE_INSTALL_PREFIX=/srv/kinet-data/renaissance/stg04-3d/opt/grackle"
+   ],
+   "cwd": null,
+   "wall_s": 1.5417299270629883,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-grackle_configure.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21497.546494483948,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "grackle configure"
+  },
+  {
+   "argv": [
+    "cmake",
+    "--build",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/build/grackle",
+    "-j",
+    "8"
+   ],
+   "cwd": null,
+   "wall_s": 3.24383544921875,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-grackle_build.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21495.997767925262,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "grackle build"
+  },
+  {
+   "argv": [
+    "cmake",
+    "--install",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/build/grackle"
+   ],
+   "cwd": null,
+   "wall_s": 0.053084373474121094,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-grackle_install.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21492.737231492996,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "grackle install"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/src/enzo-dev",
+    "worktree",
+    "add",
+    "--detach",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched",
+    "7409c9a3ee0a8f53e3ada7a053098e2c559df71e"
+   ],
+   "cwd": null,
+   "wall_s": 0.38390684127807617,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-enzo_patched_export.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21492.67893052101,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "enzo patched export"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched",
+    "apply",
+    "--check",
+    "/home/peter/Workspace/renaissance-t1/experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
+   ],
+   "cwd": null,
+   "wall_s": 0.027296781539916992,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-enzo_patched_check_stg04-floor-history.diff.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21492.280801534653,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "enzo patched check stg04-floor-history.diff"
+  },
+  {
+   "argv": [
+    "git",
+    "-C",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched",
+    "apply",
+    "/home/peter/Workspace/renaissance-t1/experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
+   ],
+   "cwd": null,
+   "wall_s": 0.030373573303222656,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-enzo_patched_apply_stg04-floor-history.diff.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21492.24568462372,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 0,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 0,
+   "label": "enzo patched apply stg04-floor-history.diff"
+  },
+  {
+   "argv": [
+    "cmake",
+    "-S",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched",
+    "-B",
+    "/srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-patched",
+    "-DENZO_PRECISION=64",
+    "-DENZO_PARTICLES=64",
+    "-DENZO_INTEGERS=64",
+    "-DENZO_IO_PRECISION=64",
+    "-DENZO_USE_GRACKLE=ON",
+    "-DENZO_USE_MPI=ON",
+    "-DENZO_TRANSFER=OFF",
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DGrackle_DIR=/srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle"
+   ],
+   "cwd": null,
+   "wall_s": 3.5491113662719727,
+   "log": "/srv/kinet-data/renaissance/stg04-3d/t1/build-enzo_patched_configure.log",
+   "limit_s": 10800,
+   "own_limit_s": 10800,
+   "cap_left_s": 21492.210325956345,
+   "limited_by": "own",
+   "timed_out": false,
+   "leader_returncode": 1,
+   "started": true,
+   "space_checked_at_end": true,
+   "descendants_seen": {},
+   "returncode": 1,
+   "label": "enzo patched configure"
+  }
+ ],
+ "sources": {
+  "enzo-dev": {
+   "head": "7409c9a3ee0a8f53e3ada7a053098e2c559df71e",
+   "archive_sha256": "26219ffff1d85b5409839aaf607555b99b7bfc3c6016516c7bc35326a62b8fd4",
+   "ok": true
+  },
+  "grackle-3.4.0": {
+   "head": "d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d",
+   "archive_sha256": "c93316831f1ab48977c24993df3d4f850a9586e2869a0afa8d36f42ec55d9182",
+   "ok": true
+  },
+  "MUSIC": {
+   "head": "e66441e6266df62af7dc29eecb848463fddf0e46",
+   "archive_sha256": "795e553f9d09035322f624b69733bef9cf4fc4f9a7c8df2014ffc3b785f8eebd",
+   "ok": true
+  }
+ },
+ "binaries": {},
+ "failed": {
+  "command": "enzo patched configure",
+  "missing_binaries": [
+   "patched",
+   "unpatched",
+   "diag",
+   "music",
+   "onezone"
+  ]
+ },
+ "stopped_because": "SystemExit: the build failed (enzo patched configure); no attempt manifest is written and nothing more runs",
+ "stopped_utc": "2026-12-22T22:32:34Z"
+}
