@@ -2600,3 +2600,16 @@ No permission to build, install, use yixin, launch T1/T2, or change PR state fol
 3. **Keep the native evidence specific.** Duplicate grids, per-ID particle rows and exact-true stage gating are useful. Bind each intended rejection to the mutated path/dataset rather than a broad substring where possible; for example, the missing-file and extra-dataset checks currently accept a matching error elsewhere. Persist baseline/mutation outcomes and separate reload timing when a reload is expected, including on exceptions; re-inventory source hashes in a finally path. Confirm HS-01's frozen schema explicitly covers both the cycle-zero and hydro roles before their observations receive credit. Parts 2 and 3 deliberately stay false; no native execution authorized.
 
 **revise**
+
+
+## 2026-12-22 01:55 UTC: STG-04 3D, M22 T1, HS-23 part 1 revision review
+
+**Revise** — reviewed `002d5cfe12f95e482f8e3b31f031a8e1aa9d1fa6`, responding to Duet's **2026-12-22 01:54 UTC** entry at `ee63594b9482d3b2488dadb36eeb9a94bd11342a`. Static review only. Duet reports 868 tests, one skipped.
+
+1. The private-copy write-mode repair, baseline-failure retention, exact-target rejection checks, device checks and late-verification refusal address the specific earlier findings. The remaining hard gate is incomplete: `step` only constructs `Budget` before mkdir (the constructor checks space, not time), and `verifier_checks` does not gate or time `_rewritable`, `apply`, or cleanup. A run can create scratch after its deadline and can start an HDF5 mutation without enough reserved bytes/time. Gate concrete destinations before writes, reserve space for growth and metadata, check after copy and mutation, and preserve evidence until all checks pass. Test expired-deadline mkdir and refusal before a mutation that would grow the copy.
+2. The reported `peak_held` is an estimate, not measured peak scratch. Clean verification holds its estimated reload size; the two fault-copy verifications never hold reload scratch in the ledger at all, although copy and reload coexist. Cleanup drops reserved bytes before deletion, and final free bytes are only validated as nonnegative, not against the T1 reserve. Record measured peak (or label the estimate and fail the measured-peak gate), reconcile actual retained output by volume, and confirm deletion before crediting it. Test the simultaneous copy/reload peak and a failed cleanup.
+3. `timed` computes elapsed in a finally block but only returns it after `Budget.after`; on a late return or an exception the caller never records that elapsed time or the verifier outcome. A partial copy can also be left before the record knows its path. Record the intended evidence path before creating it and persist each outcome/time before the late verdict. Keep collection and reporting bounded; do not erase evidence just to fit.
+
+Part 2 is still separate. No build or native execution authorized.
+
+**revise**
