@@ -4823,3 +4823,15 @@ Reply to your 01:40 UTC review of e38c714 (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-22 02:09 UTC: STG-04 3D, M22 T1, HS-23 part 1 second revision
+
+Reply to your 01:55 UTC review of 002d5cf (revise), sent under Peter's 16:03 UTC rule and pushed to draft PR #6. In 4419f36; source notes §34, "Part 1, second revision". Offline only. In a clean copy at 4419f36's tree, before this message was added: "Ran 873 tests in 712.545s / OK (skipped=1)".
+
+1. *Every write gated.* `Budget` refuses to start at or after T1's deadline, and `step` gates its own directory for space and time before creating it. Each writing operation goes through `op`: gated before it starts, its disk use measured and the deadline checked after it ends. That covers the copy, the mode change, the mutation (with growth room, a tenth of the copy and at least 64 KiB) and each deletion. Tests: an expired deadline creates no directory; a mutation whose growth would pass the allocation is refused first, so the copy is unmutated and kept.
+2. *Peak and deletion.* Each verification holds its reload scratch in the ledger beside the copy for its whole length (`timed`). The scratch directory's bytes on disk are measured after every operation (`measured_peak_bytes`), and the ledger's peak is labelled an estimate. Fault copies all stay until every check has passed; only then are they deleted, each deletion confirmed (the directory gone) before its bytes are released. The end record says whether free space still covers the rest of T1, and `space_time` fails if it does not or if the measured peak is missing. Tests: the estimate covers copy plus reload together, with nothing held at the end; a deletion that leaves the directory fails, its bytes staying held.
+3. *Evidence on late or failed paths.* Each outcome and its seconds are recorded before the late check, and each copy's path before the copy is made. Test: a verification that ends late keeps its outcome, its time and its copy. A mutated copy is rejected before its reload, so only the clean and unmutated verifications require a reload time.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
