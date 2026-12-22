@@ -85,6 +85,31 @@ def import_camb(camb_path, maps_path="/proc/self/maps"):
     return mod
 
 
+def camb_witness(mod, args, maps_path="/proc/self/maps"):
+    """The live record of the CAMB this process uses, read after the import: the build
+    directory as resolved, the package file, each mapped CAMB native library with its SHA-256,
+    and the directory's tree digest, which must equal the one in this attempt's manifest
+    (args.attempt), or the stage stops (Dots' note in the review of the attempt manifest). The
+    mapped libraries must include CAMB's camblib.so, the pinned Linux layout's library; any
+    other layout stops here until it is checked."""
+    att = getattr(args, "attempt", None)
+    manifest = att[0] if isinstance(att, tuple) and isinstance(att[0], dict) else {}
+    expected = (manifest.get("inputs") or {}).get("camb_sha256")
+    origin = verify_camb_origin(mod, args.camb_path, maps_path)
+    digest = runmod.tree_sha256(args.camb_path)
+    w = {"path": os.path.realpath(args.camb_path), "package": origin["package"],
+         "libraries": [{"path": p, "sha256": runmod.sha256(p)} for p in origin["libraries"]],
+         "tree_sha256": digest, "manifest_tree_sha256": expected}
+    if not any(os.path.basename(x["path"]) == "camblib.so" for x in w["libraries"]):
+        raise SystemExit("no camblib.so is mapped: not the pinned CAMB layout")
+    if expected is None:
+        raise SystemExit("no attempt manifest names the CAMB build's digest")
+    if digest != expected:
+        raise SystemExit(f"the CAMB build's files changed since the attempt manifest "
+                         f"({digest} != {expected})")
+    return w
+
+
 def onezone_runs(args, out):
     """Grackle's table-free cooling check (HS-17) and step 0 of the x_H2 recompute plan, with
     the one-zone driver T1 built, on CAMB's recombination history (the frozen CAMB build, as
@@ -95,6 +120,7 @@ def onezone_runs(args, out):
     wd = _fresh(f"{out}/onezone")
     try:
         camb = import_camb(args.camb_path)
+        witness = camb_witness(camb, args)
         hist = runmod.cap().bounded("CAMB's recombination history", h2.camb_history, camb)
     except (Exception, SystemExit) as e:
         why = f"no CAMB history: {type(e).__name__}: {e}"
@@ -108,7 +134,7 @@ def onezone_runs(args, out):
     step0 = runmod.cap().bounded("x_H2 step 0", onezone.step0, hist, f"{wd}/step0",
                                  runmod.execute, runmod.ONEZONE_BINARY, enzo_log,
                                  getattr(args, "step0", False) is True)
-    return check, step0
+    return dict(check, camb=witness), dict(step0, camb=witness)
 
 
 def ic_inputs(d, args):
@@ -117,13 +143,15 @@ def ic_inputs(d, args):
     if not args.camb_path or args.x_h2 is None:
         raise SystemExit("ic_64 needs --camb-path (the M07 CAMB 2.0.5 build) and --x-h2")
     camb = import_camb(args.camb_path)
+    witness = camb_witness(camb, args)
     import h5py
     cfg = problems.ic64_config()
     out = runmod.cap().bounded("CAMB", icp.camb_outputs, camb, z=cfg.z_init)
     icp.write_camb_table(f"{d}/camb_z200.dat", out["table"])
     with open(f"{d}/music.conf", "w") as f:
         f.write(icp.music_config(cfg, f"{d}/camb_z200.dat", out["sigma8"], f"{d}/ics"))
-    rec = {"camb": {k: v for k, v in out.items() if k not in ("table", "check_a")},
+    rec = {"camb_origin": witness,
+           "camb": {k: v for k, v in out.items() if k not in ("table", "check_a")},
            "music": runmod.execute([runmod.MUSIC_BINARY, f"{d}/music.conf"], d, f"{d}/music.log",
                                    RUN_TIMEOUT_S)}
     if rec["music"]["returncode"] != 0:

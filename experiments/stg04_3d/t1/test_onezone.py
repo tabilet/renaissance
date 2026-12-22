@@ -547,6 +547,7 @@ class Wiring(unittest.TestCase):
             self.assertFalse(s0["measured"])
         with tempfile.TemporaryDirectory() as out, mock.patch.object(runmod, "OUT", out), \
                 mock.patch.object(stages, "import_camb", lambda p: "camb"), \
+                mock.patch.object(stages, "camb_witness", lambda m, a: {"tree_sha256": "t"}), \
                 mock.patch.object(h2, "camb_history", lambda c: history()), \
                 mock.patch.object(runmod, "cap") as cap, \
                 mock.patch.object(O, "run_grackle_check", lambda *a: {"verdict": True, "args": a}), \
@@ -563,6 +564,8 @@ class Wiring(unittest.TestCase):
             self.assertTrue(s0["args"][-2].endswith("enzo.log"))
             self.assertTrue(check["args"][-1].endswith(os.path.join("ic_64", "patched-r8", "enzo.log")))
             self.assertTrue(s0["measured"])
+            self.assertEqual(check["camb"], {"tree_sha256": "t"})
+            self.assertEqual(s0["camb"], {"tree_sha256": "t"})
 
 
 if __name__ == "__main__":

@@ -1698,3 +1698,22 @@ and on 2^31 - 1 (allowed) and one past each (refused), and a particle count of L
 (refused). The changed files pass the 32-bit and 64-bit syntax-only compiles, and the diff
 applies after the floor patch.
 
+
+## 36. The CAMB live witness (Dots' note in the review of the attempt manifest)
+
+Dots accepted the CAMB origin check for the pinned Linux layout and asked that the live witness
+record the resolved package path, the exact mapped `camblib.so` and the tree digest, without
+extending the acceptance to another layout. `t1/stages.camb_witness` runs right after each
+`import_camb`, before CAMB computes anything, in both places CAMB is used (`ic_inputs`, whose
+record gains `camb_origin`, and `onezone_runs`, whose check and step-0 records gain `camb`). It
+records the build directory as resolved, the package file, each mapped CAMB library with its
+SHA-256, and the directory's tree digest read after the import, and stops the stage when:
+- no mapped library is named `camblib.so` (another layout, not yet checked);
+- no attempt manifest names the CAMB digest;
+- the digest read now differs from the manifest's (the files changed after the step began, a
+  gap the check at the step's start cannot see);
+- the package or a library lies outside the directory (as before, `verify_camb_origin`).
+In `onezone_runs` a stop reports the check and step 0 as not measured, as any CAMB failure did.
+Tests: the witness's fields on the frozen layout; a library changed after the manifest; no
+manifest; a library named for another layout only; a library from elsewhere; `ic_inputs`
+stopping before CAMB runs when the witness fails; the one-zone wiring carrying the witness.

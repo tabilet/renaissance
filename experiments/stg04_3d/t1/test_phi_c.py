@@ -284,7 +284,7 @@ class CambOrigin(unittest.TestCase):
         os.makedirs(os.path.join(self.good, "camb"))
         with open(os.path.join(self.good, "camb", "__init__.py"), "w") as f:
             f.write("")
-        self.lib = os.path.join(self.good, "camb", "cambdll.so")
+        self.lib = os.path.join(self.good, "camb", "camblib.so")
         with open(self.lib, "wb") as f:
             f.write(b"lib")
         self.maps = os.path.join(self.tmp.name, "maps")
@@ -344,6 +344,57 @@ class CambOrigin(unittest.TestCase):
             sys.modules.pop("camb", None)
             if saved is not None:
                 sys.modules["camb"] = saved
+
+    def witness_args(self, expected):
+        manifest = {"inputs": {"camb_sha256": expected}}
+        return mock.Mock(camb_path=self.good, attempt=(manifest, "m"))
+
+    def test_the_live_witness_records_the_package_libraries_and_digest(self):
+        from experiments.stg04_3d.t1 import run as runmod
+        self.write_maps(self.lib)
+        mod = mock.Mock(__file__=os.path.join(self.good, "camb", "__init__.py"))
+        digest = runmod.tree_sha256(self.good)
+        w = stages.camb_witness(mod, self.witness_args(digest), self.maps)
+        self.assertEqual(w["path"], os.path.realpath(self.good))
+        self.assertEqual(w["package"], os.path.realpath(os.path.join(self.good, "camb", "__init__.py")))
+        self.assertEqual(w["libraries"], [{"path": os.path.realpath(self.lib),
+                                           "sha256": runmod.sha256(self.lib)}])
+        self.assertEqual(w["tree_sha256"], digest)
+        self.assertEqual(w["manifest_tree_sha256"], digest)
+
+    def test_the_live_witness_stops_on_a_changed_tree_or_no_manifest(self):
+        from experiments.stg04_3d.t1 import run as runmod
+        self.write_maps(self.lib)
+        mod = mock.Mock(__file__=os.path.join(self.good, "camb", "__init__.py"))
+        digest = runmod.tree_sha256(self.good)
+        with open(self.lib, "wb") as f:                  # the library changed after the manifest
+            f.write(b"other")
+        with self.assertRaises(SystemExit) as cm:
+            stages.camb_witness(mod, self.witness_args(digest), self.maps)
+        self.assertIn("changed since the attempt manifest", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm:
+            stages.camb_witness(mod, mock.Mock(camb_path=self.good, attempt=None), self.maps)
+        self.assertIn("no attempt manifest", str(cm.exception))
+        other = os.path.join(self.good, "camb", "cambdll.so")   # another layout's name only
+        with open(other, "wb") as f:
+            f.write(b"lib")
+        self.write_maps(other)
+        with self.assertRaises(SystemExit) as cm:
+            stages.camb_witness(mod, self.witness_args(runmod.tree_sha256(self.good)), self.maps)
+        self.assertIn("no camblib.so", str(cm.exception))
+        with self.assertRaises(SystemExit):              # a library from elsewhere still stops it
+            self.write_maps("/opt/other/camb/cambdll.so")
+            stages.camb_witness(mod, self.witness_args(runmod.tree_sha256(self.good)), self.maps)
+
+    def test_ic_inputs_stops_before_camb_runs_when_the_witness_fails(self):
+        from experiments.stg04_3d.inputs import ic_pipeline as icp
+        args = mock.Mock(camb_path=self.good, x_h2=1e-6, attempt=None)
+        with mock.patch.object(stages, "import_camb", lambda p: "camb"), \
+                mock.patch.object(icp, "camb_outputs") as run_camb:
+            with self.assertRaises(SystemExit) as cm:
+                stages.ic_inputs(self.tmp.name, args)
+        self.assertIn("not inside", str(cm.exception))
+        run_camb.assert_not_called()
 
     def test_a_symlinked_layout_has_no_digest(self):
         from experiments.stg04_3d.t1 import run as runmod
