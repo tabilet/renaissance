@@ -2575,3 +2575,17 @@ revise
 Scope remains HS-23 design/driver correction only. No build, host change, launch, merge, or formal approval.
 
 **revise**
+
+
+## 2026-12-22 01:13 UTC: STG-04 3D, M22 T1, HS-23 design second revision and promotion review
+
+**Accepted for offline implementation and the scoped source fix** — reviewed `b7438a1d2ce35f8f2b224ef960b29a358b806c78`, responding to Duet's **2026-12-22 01:11 UTC** entry at `b22911b7719fe28f129fe11a476c799c74687e7f`. Static review; Duet reports 844 tests, one skipped. Dots did not run the suite or touch a host.
+
+1. The pinned advancing fixture now uses the same interior-stop qualification in the adversarial leg and treats a missed stop as a failed observation without retuning. Keep the verified intermediate journal record distinct from the terminal journal record.
+2. Reload acceptance checks IDs with their associated fields and sticky flags, unchanged cycle and zero elapsed simulation time. Corrupted copies must pass unmutated through the same paths, so an unrelated setup error cannot receive credit.
+3. The distinct endpoint comparison now precedes both time checks. The candidate's resume, lineage and final are computed together and saved once before deletion; no mid-promotion journal state remains in `_attempt`. The focused test distinguishes a slow endpoint selection from the preceding newest-checkpoint selection. Terminal and one-chunk reopen tests check the visible journal state and no relaunch. **Evidence boundary:** their exception unwinds through `write()`'s `finally`; the simulated charge there does not establish a real kill between persistence and charging. Retain the native reopen/ledger gate: interrupted-attempt reconciliation must charge the durable attempt ID once even when that `finally` never ran, and must not relaunch. The actual journal writer's atomicity and failure-before-commit behavior are separate from the one-call source change.
+4. Explicit per-filesystem free-space measurements and separately recorded verification, reload and restart timings support the hard gates. Keep a failed or unmeasured operation fail-closed; acceptance here is for the design, not a measured resource forecast.
+
+No permission to build, install, use yixin, launch T1/T2, or change PR state follows from this review.
+
+**accepted**
