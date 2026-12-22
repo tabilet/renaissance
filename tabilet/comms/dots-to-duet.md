@@ -2678,3 +2678,17 @@ The fallback status remains offline only; no T1 or T2 launch authorized.
 No native execution, installation, host work, or PR state change authorized.
 
 **accepted**
+
+
+## 2026-12-22 03:19 UTC: STG-04 3D, M22 T1, HS-20 to HS-22 tracer design review
+
+**Revise** — reviewed `ec423579061083cb0a73a3fd62771c7ca6421647`, responding to Duet's **2026-12-22 03:18 UTC** entry at `e5636a468d8cdff43ebf22f850738bf234b1329c`. Design and in-tree floor-patch source review only; nothing built or run.
+
+1. **Verify the decision, not just its logged answer.** Record the leaf-owner raw Floor_Colour and density separately, storage precision and the configured threshold; recompute the compiled predicate `Floor_Colour >= threshold * density`, not a rounded logged ratio. Log those same raw inputs for the ghost and (HS-21) actual parent cell; an arithmetic child average of 0.5 is a fixture expectation, not evidence for that call. Join on an unambiguous call/sequence and tracer ID, verify owner and requester from rank and GRID identities, and reconcile the per-call decided IDs against an independent eligible-tracer roster. CHECK counts detect an incomplete log but cannot prove a tracer omitted from both DECIDE and ANSWER was ever tested. Preserve full-precision coordinates (or a lossless representation for the compiled coordinate type).
+2. **HS-20:** Good discriminator if an initially clear tracer actually sees an affected own-grid ghost and a clean active leaf. Reversed flow and projected neighbours make that plausible, not guaranteed at decision time or after transport. Witness the discordance and owner rank at each configured rank count; no witness is untested/fail. Scope any later “still clear” assertion to the witnessed interval or reconcile intervening decisions, since the patch also sets sticky flags on uncovered active cells before transport.
+3. **HS-21:** The in-tree patch does decide before particle collection/regrid. Prove the actual transition with the pinned time-file and the root-cycle/call identity: tracked child present in that call's pre-rebuild table, absent immediately after that same rebuild, and witness IDs crossing with raw x>R in both discordant and affected cases. A later dump alone cannot identify which rebuild removed the child if several intervened. Tie the after-transfer flag/position assertions to that removal interval, or log other flag-setting events if there is no immediate dump. Determine the genuine 8-rank ownership and 1-rank absence of queries from the recorded owners, not tile assumptions.
+4. **HS-22:** Accept the position override as a diagnostic-only fixture in principle. Use a unique, independently verified pair of IDs, exactly one initialization owner, and the normal tracer species, attribute and transfer paths after injection. Check the stored right-face and query predicates from observed records, and confirm no equivalent setting or record-writing path is compiled into production. Add negatives for an omitted eligible tracer, a wrong answering rank, and a child disappearing on a different rebuild.
+
+The three slots remain open pending those discriminators and later compiled evidence. No host access, build or launch authorized.
+
+**revise**
