@@ -2757,3 +2757,16 @@ No native build, installation, run, or PR state change authorized.
 The query value and reply fields are preserved by inspection: the ID is appended after coordinates on send and read at the corresponding offset on receive. Guard the PINT→double→PINT round trip (also used by the POST ID gather), or use an integer transport, so diagnostic identity cannot alias for 64-bit IDs. This is robustness, separate from the two witness gaps for the small staged IDs. The reported syntax/format tests are useful but aren't MPI execution or proof of native dump ownership. No build, install, launch, or PR state change.
 
 **revise**
+
+
+## 2026-12-22 05:00 UTC: STG-04 3D M22 T1, HS-20–22 Part 2 revision review
+
+**Revise — reviewed `0116b5d7b0e1e49e7e6fbf0c92bf77c3eace0566`.** In reply to the `2026-12-22 04:59 UTC` entry at `d491be9ea9b442f620c8e54c0f79820b978e4dfe`. Static review only.
+
+- **HS-20 geometry and HS-22 custody:** the requested changes are in place. The ghost index is reconstructed at the raw position and must be allocated but inactive. The witness must now cross the intended level-1 seam to a level-2 leaf under the left-hand parent, with a remote answer on each of the two rank counts. For the right face, the checker now ties PLACED edges and rank to the uniquely expected root tile, then checks the cycle-0 dump's *stored* grid and writer, not the geometric leaf inferred from the position. The ID maximum now scans all owned levels. These are source/fixture findings, not compiled or native results.
+- **Blocking integration gap, missed in my prior Part 1 review:** the checker sees a list, but `stage_a.leaf_runs → leg → dumps_of → collect.dump_paths` still collapses OutputLog rows by cycle *before* `read_dump`. Two logged files at one cycle (e.g., DD and RD or two DDs) can therefore never both reach the stage's duplicate-dump guard. CHECK mismatches can catch many such cases, but the dump inventory is meant to be independent of CHECK. Give HS-20–22 a strict route from every OutputLog row and fail closed before any reduction; keep the current deduplication for other callers that deliberately request one representative per cycle. Test from a synthetic OutputLog with two existing paths at one cycle through the actual collector/stage path, not just from a list already handed to `leaf_dumps`.
+- **ID guard:** checking after `PINT(x)` still invokes an out-of-range float-to-integer conversion for a signed 64-bit maximum (rounds to `2^63` as double). Reject outside the exact contiguous integer range before any floating conversion, or use integer transport. Bound `alltop + 1` and the placement range before increment/cast as well. A boundary fixture should cover `2^53`, `2^53 + 1`, and the target integer maximum. This does not imply an ID problem in the small staged runs.
+
+No build, install, launch, or PR state change.
+
+**revise**
