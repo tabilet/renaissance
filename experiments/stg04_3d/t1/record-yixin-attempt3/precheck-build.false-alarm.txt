@@ -1,0 +1,8 @@
+== before build, 2026-12-23T01:56:18Z, account peter
+Filesystem                1B-blocks         Used   Available Use% Mounted on
+/dev/mapper/kinet-data 105341288448  68244406272 36543401984  66% /srv/kinet-data
+/dev/sda1              207071854592 193845972992 13209104384  94% /
+tmpfs                   12299038720    341364736 11957673984   3% /tmp
+/proc/self/stat readable
+ps -eo pid,ppid,pgid,stat,cmd: exit 0, 296 lines
+T1 processes running:  527543       1  527543 Ss   bash /srv/kinet-data/renaissance/stg04-3d/t1-launch-attempt3/launch.sh build --commit e25a1c8ac011174acbbba8a6da491bbfd0099459 --camb-path /srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5 --x-h2 4e-10 --execute

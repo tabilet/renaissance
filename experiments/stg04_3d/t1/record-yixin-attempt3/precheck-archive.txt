@@ -1,0 +1,22 @@
+== before archive, 2026-12-23T01:54:46Z, account peter
+Filesystem                1B-blocks         Used   Available Use% Mounted on
+/dev/mapper/kinet-data 105341288448  68190806016 36597002240  66% /srv/kinet-data
+/dev/sda1              207071854592 193845293056 13209784320  94% /
+tmpfs                   12299038720    409767936 11889270784   4% /tmp
+/proc/self/stat readable
+ps -eo pid,ppid,pgid,stat,cmd: exit 0, 292 lines
+T1 processes running: none
+ls -la /srv/kinet-data/renaissance/stg04-3d/
+total 44
+drwxrwxr-x 10 peter peter 4096 Dec 23 01:54 .
+drwxr-xr-x  7 peter peter 4096 Dec 19 18:28 ..
+-rw-rw-r--  1 peter peter 1093 Dec 23 01:12 archive-attempt-1.json
+drwxrwxr-x  6 peter peter 4096 Dec 23 01:12 attempt-1
+drwxrwxr-x  6 peter peter 4096 Dec 23 01:14 opt
+drwxrwxr-x  5 peter peter 4096 Dec 23 01:13 src
+drwxrwxr-x  2 peter peter 4096 Dec 19 18:28 t0
+drwxrwxr-x  4 peter peter 4096 Dec 23 01:27 t1
+drwxrwxr-x  2 peter peter 4096 Dec 23 01:28 t1-launch-attempt2
+drwxrwxr-x  2 peter peter 4096 Dec 23 01:54 t1-launch-attempt3
+-rw-rw-r--  1 peter peter    0 Dec 23 01:12 t1-steps.lock
+drwxrwxr-x  6 peter peter 4096 Dec 19 18:49 venv

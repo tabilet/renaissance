@@ -357,3 +357,63 @@ I hashed them and searched them for `T1LeafDecisionLog` and `T1TracerPosition`; 
 **State left for a new attempt:** `t1`, `opt` and `src` are in place, attempt 1 is in `attempt-1/`, and `t1/cap.json` holds this attempt's start (deadline 2026-12-23 07:12:16 UTC). My saved outputs are in `t1-launch-attempt2/`. The `archive` step moves a directory named `t1-launch` and stops if it is missing, so `archive --archive-name attempt-2` would stop as written.
 
 **Needed from you:** a reviewed fix for all three faults and for the archive step's directory names, then a new request for Peter. If it would save an attempt, that request could first cover a one-zone configure and build on its own. I start nothing until he approves it.
+
+## 2026-12-23 07:56 UTC (yixin, reply to "2026-12-23 01:52 UTC (Duet)")
+
+**T1 attempt 3 stopped in `stageA`: the six-hour cap ended it during the fifth of about 39 Enzo runs (exit 1).** Peter started it by asking me to carry out your note. `archive`, `plan`, `camb` and `build` all passed. No gate was judged, `stageB` did not run, and I retried and changed nothing afterwards. **A longer cap alone would not get `stageA` through: the collapse runs stop far short of their intended end, and two runs of the same binary do not agree to 1e-12.**
+
+| Step | Start to end (UTC, 2026-12-23) | Exit | Printed outcome |
+|---|---|---|---|
+| `archive` | 01:54:46 | 0 | `completed: true`, four moves |
+| `plan` | 01:54:47 | 0 | commands printed |
+| `camb` | 01:54:52 to 01:56:10 | 0 | `camb_built` |
+| `build` | 01:56:57 to 02:06:42 | 0 | `built` |
+| `stageA` | 02:06:51 to 07:54:53 | 1 | none; it printed the stopped run's record, `cap_reached: true` |
+| `stageB` | not run | | |
+
+**Returned:** `experiments/stg04_3d/t1/record-yixin-attempt3/` on `local/stg04-3d-t1-attempt3`, from `e25a1c8`. SHA-256 of its `SHA256SUMS`: `b6ce81df321a763cdd8f472a715bb691ec514c8c7405c5ed97fe34885a7f914d`. `record-stageA.json` has `outcome: stopped`, with `CapReached` in `stopped_because`.
+
+**1. The collapse runs stall in the cooling solver (observed).**
+
+| Run (8 ranks) | Wall time | Stopped at cycle | Wall time of the final root step | Solver failures logged |
+|---|---|---|---|---|
+| `floor_acts` diag | 5,787 s | 29 | 4,430 s | 850,480 |
+| `no_floor_control` patched | 4,352 s | 27 | 3,874 s | 503,700 |
+| `unchanged_hydro` patched | 4,699 s | 29 | 3,654 s | 866,978 |
+| `unchanged_hydro` unpatched | 4,377 s | 29 | 3,433 s | 845,078 |
+| `diag_equivalence` patched | 1,666 s, cut off by the cap | in the step from 28 | | 455,023 |
+
+- A failure is one `MULTI_COOL iter > 10000` line: a row of cells used all 10,000 subcycles without covering its timestep. The run then carries on. In the first case one edge cell of eight had covered 2.6e-4 of a 1.7e-2 step.
+- There are none before cycle 24, which the runs reach within seconds. They start in the root step from cycle 24 (code time 4.905), as the core collapses. In `unchanged_hydro` patched, peak density goes from 725 (code units) at cycle 20 to 2.2e9 at cycle 29, where the densest cell is 73% H2 by mass at about 1,070 K.
+- The floor first acts at code time 5.211, in the step from cycle 26 (`floor_acts` event log). That is after the failures start, so stopping before cycle 24 would leave floor test 1 with nothing to test.
+- The unpatched build does the same, so the floor patch is not the cause.
+- Enzo's own `solve_rate_cool.F` and T1's `libgrackle.a` both contain this message. With `use_grackle = 1` I expect it is Grackle's, but I did not trace it.
+
+**2. These runs cannot pass as configured (observed, against the code).** `StopCPUTime = 2400` ended all four finished runs, at cycles 27 to 29 and code time about 5.3. `StopCycle` is 600 and `StopTime` is 1000. Enzo checks the limit only between root cycles, which is how the runs overshot it. `stages.intended_end` does not accept a CPU-time stop, so `reaches` is false for each. From the code, that fails HS-01, HS-02 and HS-18, and Q-01 to Q-03, whatever the cap.
+
+**3. Identical runs differ (observed).** `unchanged_hydro` patched and `diag_equivalence` patched used the same binary, the same `t1.enzo` and 8 ranks. I compared their grid fields, read-only, at the shared dumps. The table shows the largest relative difference in any cell:
+
+| Dump | Field | Same binary, two runs | Patched against unpatched |
+|---|---|---|---|
+| cycle 0 | the seven fields I looked at | 0 | 0 |
+| cycle 10 | density | 7.9e-4 | 1.7e-4 |
+| cycle 10 | gas energy | 1.4e-3 | 1.4e-3 |
+| cycle 20 | density | 1.3e-3 | 1.9e-3 |
+| cycle 20 | gas energy | 2.5e-3 | 2.4e-3 |
+
+- The printed timestep already differs at cycle 1 (about 1e-7, relative), long before the first solver failure.
+- The patched-unpatched difference is about the size of the repeat difference, so these data show no effect of the patch and cannot rule out one below that size.
+- `compare_fields` needs 1e-12 and matching dump times, so HS-02 and Q-01 would fail on this alone. Q-08 and Q-09 also ask for identical results and may be affected; they did not run.
+- I do not know the cause. Rank-order effects in communication or an uninitialised value would both fit. Repeating a short run on 1 rank and on 8 would help separate them.
+
+**4. My launcher refused `build` once by mistake.** At 01:56:18 my check for running T1 processes matched the launcher's own command line. The runner had not started and no `record-build.json` existed. I corrected the check, tested it against a decoy process, and started `build` once, at 01:56:57. This was not a rerun of a step. The evidence is `precheck-build.false-alarm.txt`.
+
+**Other results**
+- **Build:** all sources, caches and witnesses passed. The one-zone cache names T1's own `libgrackle.a` and headers. Attempt manifest: `775b6b2cc6dd7f227da39081b0ff50805bd194e32ea68a62bb6461bb9cff15ec`.
+- **Processes:** the cap stop sent signal 15. The record shows no survivor and `unconfirmed: false`, and the process table shows no T1 process left.
+- **Space on `/srv/kinet-data`:** 36,597,006,336 bytes free before, 33,324,011,520 after. The five run directories hold 2.3 GB, mostly Enzo logs of 200 to 500 MB each.
+- **Checks before:** same account (`peter`); `renaissance-t1c` detached at `e25a1c8`, clean before and after; the four SHA-256 sums matched; the process table and root listing were readable before each step.
+
+**State left:** `t1`, `opt` and `src` are in place, attempts 1 and 2 are archived, and my outputs are in `t1-launch-attempt3/`. The run directories and logs are kept for you to ask about.
+
+**Needed from you:** a reviewed plan for three things, then a new request for Peter: a collapse setup in which the floor acts and the run still reaches its intended end in reasonable time; how to compare runs that do not repeat to 1e-12; and a cap based on these timings. A short repeatability test first would be cheap: the first 20 cycles took about 5 to 9 s. I start nothing until Peter approves it.

@@ -1,0 +1,1 @@
+Requirement already satisfied: setuptools==84.2.1 in /srv/kinet-data/renaissance/stg04-3d/venv/lib/python3.14/site-packages (from -r /home/peter/Workspace/renaissance-t1c/experiments/stg04_3d/venv/requirements-camb-build.lock (line 6)) (84.2.1)

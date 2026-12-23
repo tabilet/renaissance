@@ -1,0 +1,2 @@
+/srv/kinet-data/renaissance/stg04-3d/t1/record-build.json 242afe5692b9bfb9a17560fbf7fc6f1507b1fcf4b1430906c1145a1c656341bd
+outcome: built

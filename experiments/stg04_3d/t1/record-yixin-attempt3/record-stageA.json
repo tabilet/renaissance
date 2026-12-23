@@ -1,0 +1,280 @@
+{
+ "step": "stageA",
+ "started_utc": "2026-12-23T02:06:51Z",
+ "commit": "e25a1c8ac011174acbbba8a6da491bbfd0099459",
+ "completed": false,
+ "outcome": "stopped",
+ "cap": {
+  "started": 1797990892.3619785,
+  "deadline": 1798012492.3619785,
+  "cap_s": 21600.0
+ },
+ "cap_remaining_s_at_start": 20880.75125479698,
+ "patch_sha256": {
+  "stg04-floor-history.diff": "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f",
+  "stg04-t1-diagnostics.diff": "ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38"
+ },
+ "preflight": {
+  "step": "stageA",
+  "tools": {
+   "mpirun": "/usr/bin/mpirun"
+  },
+  "packages": {
+   "cmyt": "2.0.4",
+   "contourpy": "1.4.0",
+   "cycler": "0.12.1",
+   "ewah_bool_utils": "1.3.2",
+   "fonttools": "4.69.1",
+   "h5py": "3.16.0",
+   "kiwisolver": "1.5.1",
+   "matplotlib": "3.11.2",
+   "more-itertools": "11.2.1",
+   "mpmath": "1.3.0",
+   "numpy": "2.5.5",
+   "packaging": "26.4",
+   "pillow": "13.0.0",
+   "pyparsing": "3.3.4",
+   "python-dateutil": "4.0.0",
+   "scipy": "1.18.1",
+   "sympy": "1.14.0",
+   "tomli_w": "1.2.0",
+   "tqdm": "4.70.2",
+   "tzdata": "2026.6",
+   "unyt": "3.2.0",
+   "yt": "4.4.4",
+   "yt_astro_analysis": "1.1.4"
+  },
+  "python_prefix": "/srv/kinet-data/renaissance/stg04-3d/venv",
+  "filesystems": {
+   "64512": {
+    "paths": [
+     "/srv/kinet-data/renaissance/stg04-3d",
+     "/srv/kinet-data/renaissance/stg04-3d/venv",
+     "/srv/kinet-data/renaissance/stg04-3d/src",
+     "/srv/kinet-data/renaissance/stg04-3d/t1",
+     "/srv/kinet-data/renaissance/stg04-3d/opt",
+     "/srv/kinet-data/tmp/peter"
+    ],
+    "roles": [
+     "root",
+     "venv",
+     "src",
+     "out",
+     "opt",
+     "tmp"
+    ],
+    "free_bytes": 36088909824,
+    "needed_bytes": 15655677440
+   }
+  },
+  "needed_bytes": 13655677440,
+  "h5_roundtrip": true,
+  "problems": [],
+  "ok": true,
+  "repo": {
+   "commit": "e25a1c8ac011174acbbba8a6da491bbfd0099459",
+   "problems": [],
+   "head": "e25a1c8ac011174acbbba8a6da491bbfd0099459"
+  }
+ },
+ "mpi_witness": {
+  "argv": [
+   "mpirun",
+   "-np",
+   "2",
+   "/bin/true"
+  ],
+  "cwd": "/srv/kinet-data/renaissance/stg04-3d/t1",
+  "wall_s": 0.09617805480957031,
+  "log": "/srv/kinet-data/renaissance/stg04-3d/t1/mpi-witness-stageA.log",
+  "limit_s": 120.0,
+  "own_limit_s": 120.0,
+  "cap_left_s": 20879.52675628662,
+  "limited_by": "own",
+  "timed_out": false,
+  "leader_returncode": 0,
+  "started": true,
+  "space_checked_at_end": true,
+  "descendants_seen": {},
+  "returncode": 0
+ },
+ "attempt_id": "e14eede34a7546bdb1c2f517b9c51e14",
+ "attempt_sha256": "775b6b2cc6dd7f227da39081b0ff50805bd194e32ea68a62bb6461bb9cff15ec",
+ "inputs": {
+  "x_h2": 4e-10,
+  "camb_path": "/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5",
+  "camb_sha256": "4d06c3003876e03485a63ee716da550ea3cd0a04c5f65adc2992a4df08f71fa6"
+ },
+ "partial": {
+  "runs": [
+   {
+    "problem": "floor_acts",
+    "build": "diag",
+    "ranks": 8,
+    "tag": "",
+    "dir": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/floor_acts/diag-r8",
+    "run": {
+     "argv": [
+      "mpirun",
+      "-np",
+      "8",
+      "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag/bin/enzo",
+      "t1.enzo"
+     ],
+     "cwd": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/floor_acts/diag-r8",
+     "wall_s": 5787.069714546204,
+     "log": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/floor_acts/diag-r8/enzo.log",
+     "limit_s": 7200,
+     "own_limit_s": 7200,
+     "cap_left_s": 20879.079483509064,
+     "limited_by": "own",
+     "timed_out": false,
+     "leader_returncode": 0,
+     "started": true,
+     "space_checked_at_end": true,
+     "descendants_seen": {
+      "579133": 226041245,
+      "579134": 226041245,
+      "579135": 226041246,
+      "579136": 226041246,
+      "579137": 226041246,
+      "579138": 226041246,
+      "579139": 226041246,
+      "579140": 226041246
+     },
+     "returncode": 0
+    }
+   },
+   {
+    "problem": "no_floor_control",
+    "build": "patched",
+    "ranks": 8,
+    "tag": "",
+    "dir": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/no_floor_control/patched-r8",
+    "run": {
+     "argv": [
+      "mpirun",
+      "-np",
+      "8",
+      "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched/bin/enzo",
+      "t1.enzo"
+     ],
+     "cwd": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/no_floor_control/patched-r8",
+     "wall_s": 4351.565258264542,
+     "log": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/no_floor_control/patched-r8/enzo.log",
+     "limit_s": 7200,
+     "own_limit_s": 7200,
+     "cap_left_s": 15092.00229716301,
+     "limited_by": "own",
+     "timed_out": false,
+     "leader_returncode": 0,
+     "started": true,
+     "space_checked_at_end": true,
+     "descendants_seen": {
+      "734316": 226619954,
+      "734317": 226619954,
+      "734318": 226619954,
+      "734319": 226619955,
+      "734320": 226619955,
+      "734321": 226619955,
+      "734322": 226619955,
+      "734323": 226619956
+     },
+     "returncode": 0
+    }
+   },
+   {
+    "problem": "unchanged_hydro",
+    "build": "patched",
+    "ranks": 8,
+    "tag": "",
+    "dir": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/unchanged_hydro/patched-r8",
+    "run": {
+     "argv": [
+      "mpirun",
+      "-np",
+      "8",
+      "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched/bin/enzo",
+      "t1.enzo"
+     ],
+     "cwd": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/unchanged_hydro/patched-r8",
+     "wall_s": 4698.822635173798,
+     "log": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/unchanged_hydro/patched-r8/enzo.log",
+     "limit_s": 7200,
+     "own_limit_s": 7200,
+     "cap_left_s": 10740.4293820858,
+     "limited_by": "own",
+     "timed_out": false,
+     "leader_returncode": 0,
+     "started": true,
+     "space_checked_at_end": true,
+     "descendants_seen": {
+      "1311550": 227055111,
+      "1311551": 227055111,
+      "1311552": 227055112,
+      "1311553": 227055112,
+      "1311554": 227055112,
+      "1311555": 227055112,
+      "1311556": 227055112,
+      "1311557": 227055113
+     },
+     "returncode": 0
+    }
+   },
+   {
+    "problem": "unchanged_hydro",
+    "build": "unpatched",
+    "ranks": 8,
+    "tag": "",
+    "dir": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/unchanged_hydro/unpatched-r8",
+    "run": {
+     "argv": [
+      "mpirun",
+      "-np",
+      "8",
+      "/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-unpatched/bin/enzo",
+      "t1.enzo"
+     ],
+     "cwd": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/unchanged_hydro/unpatched-r8",
+     "wall_s": 4376.860077381134,
+     "log": "/srv/kinet-data/renaissance/stg04-3d/t1/runs/unchanged_hydro/unpatched-r8/enzo.log",
+     "limit_s": 6041.600830554962,
+     "own_limit_s": 7200,
+     "cap_left_s": 6041.600830554962,
+     "limited_by": "cap",
+     "timed_out": false,
+     "leader_returncode": 0,
+     "started": true,
+     "space_checked_at_end": true,
+     "descendants_seen": {
+      "1410044": 227524994,
+      "1410045": 227524994,
+      "1410046": 227524994,
+      "1410047": 227524994,
+      "1410048": 227524994,
+      "1410049": 227524995,
+      "1410050": 227524995,
+      "1410051": 227524995
+     },
+     "returncode": 0
+    }
+   }
+  ],
+  "binding": {
+   "patches": {
+    "stg04-floor-history.diff": "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f",
+    "stg04-t1-diagnostics.diff": "ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38"
+   },
+   "binaries": {
+    "patched": "ae93e60f505d8eaec5983384d569c178c8f66588b34966cdb49d0a01262ac713",
+    "unpatched": "ad833177773287dd96669e568159e90aa51fb0c282e645a837c448ec23fd961c",
+    "diag": "537c0a799304121318fbcc1aa32425f7cb6119d80df73379f52a9dc43bcbfb9d",
+    "music": "04343a975ddabe8972a380234e37cb5368099f8a29001b9d610e1521da89407d",
+    "onezone": "06194a1f922c885484ae37365adc05dacbf169dfd4a7e28d07bc2c76f9b53157"
+   },
+   "commit": "e25a1c8ac011174acbbba8a6da491bbfd0099459"
+  }
+ },
+ "stopped_because": "CapReached: {\"argv\": [\"mpirun\", \"-np\", \"8\", \"/srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched/bin/enzo\", \"t1.enzo\"], \"cwd\": \"/srv/kinet-data/renaissance/stg04-3d/t1/runs/diag_equivalence/patched-r8\", \"wall_s\": 1665.56107711792, \"log\": \"/srv/kinet-data/renaissance/stg04-3d/t1/runs/diag_equivalence/patched-r8/enzo.log\", \"limit_s\": 1664.7344055175781, \"own_limit_s\": 7200, \"cap_left_s\": 1664.7344055175781, \"limited_by\": \"cap\", \"timed_out\": true, \"leader_returncode\": 1, \"started\": true, \"stop\": {\"signals\": [15], \"escaped\": [1465969, 1465970, 1465971, 1465972, 1465973, 1465974, 1465975, 1465976], \"leader_returncode\": 1, \"group_alive\": false, \"descendants_alive\": [], \"unconfirmed\": false}, \"descendants_seen\": {\"1465969\": 227962682, \"1465970\": 227962682, \"1465971\": 227962682, \"1465972\": 227962682, \"1465973\": 227962683, \"1465974\": 227962683, \"1465975\": 227962683, \"1465976\": 227962683}, \"returncode\": 1, \"cap_reached\": true}",
+ "stopped_utc": "2026-12-23T07:54:53Z"
+}
