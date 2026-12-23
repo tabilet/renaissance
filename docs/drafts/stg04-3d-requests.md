@@ -499,6 +499,11 @@ T2. CAMB is rebuilt because its record must belong to the same commit and cap.
 
 ## Request 7: T1, third attempt after the second attempt's build faults
 
+**Status:** accepted by Dots at 2026-12-23 01:45 UTC (review of `e25a1c8`, all 54 returned
+hashes verified); awaiting Peter's yes. Dots' conditions: confirm the one-zone cache names T1's
+static library and header from the real build, re-check space and old-run visibility before each
+step, keep both archives, and stop on any failure.
+
 **Approval it needs:** Peter's yes, as for Requests 5 and 6. The second attempt (Peter's yes at
 2026-12-23 01:09 UTC) stopped in `build` at the one-zone driver's configure; the Grackle fix
 worked and all three Enzo builds and MUSIC compiled (source notes §40). Running again, and
