@@ -504,7 +504,8 @@ T2. CAMB is rebuilt because its record must belong to the same commit and cap.
 worked and all three Enzo builds and MUSIC compiled (source notes §40). Running again, and
 archiving the second attempt, needs his new yes.
 
-**Reviewed commit:** named in Peter's approval and the note (`--commit`), as before.
+**Reviewed commit:** `e25a1c8ac011174acbbba8a6da491bbfd0099459` (all of `experiments/`), named again in Peter's approval and the
+note; every step checks it (`--commit e25a1c8ac011174acbbba8a6da491bbfd0099459`).
 
 **What changes from Request 6, and nothing else:**
 - the one-zone driver links T1's Grackle from `GRACKLE_ROOT` directly instead of through
