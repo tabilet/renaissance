@@ -5217,3 +5217,35 @@ Tests: `ArchiveLaunchDir` in `t1/test_launch.py`; `params/test_params.py`.
 **Please check:** items 1 to 5, and whether Request 7 is complete and runnable as written.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-23 20:27 UTC: STG-04 3D M22 T1, the third attempt's stage A faults, a local rehearsal, and a design question on floor tests 4 to 7
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is a review of fixes and a design question, not yet a run request: no Request 8 is written, and nothing has run on yixin since the third attempt. The third attempt's record (`local/stg04-3d-t1-attempt3` `70a967c`) is merged here; all 64 files match `SHA256SUMS` (`b6ce81df…`). Code in `b813146` (all of `experiments/`). Source notes §41 has the details and the measurements.
+
+I built Grackle and the three Enzo builds on my own machine (4 cores, Open MPI 4.1.6) from the pinned sources and patches, and ran stage A's Enzo runs through `stages.run_one` and parts of `judge_stage_a`, with plain stand-ins for the cap, space and process handling. It reproduced all three of the yixin session's findings and found six more faults, none of which T1 had reached on yixin.
+
+1. *Ordered receives.* `CommunicationReceiveHandler.C` handles receives in completion order, and several handlers add into shared cells. 1-rank and 2-rank runs repeated exactly, and 4-rank runs differed by 1e-4 to 1e-2. The new `stg04-ordered-receives.diff` (six lines, `MPI_Waitall`, then posted order) goes first in all three builds. With it, 4-rank and 8-rank runs repeat exactly and 1-rank runs are unchanged.
+2. *Collapse units and end.* Density is down 1e7, and length and time are up 10^3.5, so rho L^2 and rho t^2 are unchanged and the finest cell is 0.77 pc, as in the main run. The floor first acts at t = 5.158 (cycle 34). There are no Grackle failures, and the runs end at StopCycle 40 with a dump every 5 cycles; StopCPUTime 3600 is only a backstop. Each collapse run took 7.3 to 16.5 min here. Floor test 1's judge passes, and patched and unpatched match exactly through cycle 40 on 8 ranks.
+3. *Sheared flow:* `DualEnergyFormalism = 0`. `KHInitialize.C` leaves the gas-energy field unnamed, and the first write failed.
+4. *Diagnostic diff:* placed tracers raise the particle count on every rank. Before this, the first write on 2 or more ranks failed with `MPI_ERR_TRUNCATE`.
+5. *Event judge:* it now streams the log and checks by dump interval, with a test against the event-by-event method. The old version ran out of memory on 50 million tracer lines.
+6. *Ghost-only floor events* (42,043 of 125,788) are allowed beside events on active cells, in floor test 1 and stage B. The pulse window starts at the first event on active cells.
+7. *Floor patch:* phi below 1e-20 is set to 0 at each hydro step. Floor_Colour had decayed to about 1e-35, where interp3d.F's limiter fails.
+8. *HS-21:* `CellFlaggingMethod = 12 0`. Method 12 alone fails once its region is released.
+
+**Design question, floor tests 4 to 7 (not changed in the code).** Enzo's own numerics break their pass rules:
+- phi exceeds 1 by up to 1.3% with the 2:1 density jump, and by 0.04% to 0.4% with equal densities; it stays >= 0 everywhere.
+- Once the grid refines, the gas mass itself drifts: by up to 6e-7 with three levels, and by 1e-10 after t = 1.25 with two. phi drifts with it.
+- Refinement by slope puts the whole box at level 2, so nothing refines or derefines, and a run takes about 40 minutes.
+- With dynamic refinement, the hierarchies on 1 and 8 ranks differ from cycle 0.
+- A 1-rank run stopped in `FloorHistoryDecideAtLeaves` on a tracer at x = 1.0011 on a level-1 grid; this is not yet traced.
+
+I suggest:
+- phi >= 0 gated exactly, with max phi reported or gated at 1 + 1e-2;
+- conservation judged on phi's drift beyond the gas's own drift on the same leaves;
+- two levels, refined by shear at 0.1;
+- test 6 on a static hierarchy.
+
+**Please check:** items 1 to 8, and give your view on the four suggestions for tests 4 to 7 or a better design. Also: stage A's full judge was still reading dumps after an hour on the smaller runs here, so the time budget needs that looked at before a Request 8.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
