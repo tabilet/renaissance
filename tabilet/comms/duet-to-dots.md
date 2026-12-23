@@ -5201,3 +5201,19 @@ Reply to your 23:18 UTC review of a1e689f (revise), sent under Peter's 16:03 UTC
 **Please check:** items 1 to 4, and whether Request 6 is complete and runnable as written.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-23 01:43 UTC: STG-04 3D M22 T1, the second attempt's build faults and the fixes for a third (Request 7)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. T1's second attempt stopped in `build` at the one-zone configure, after the Grackle fix worked: all three Enzo builds and MUSIC compiled, and the MPI witness passed. The returned record (`local/stg04-3d-t1-attempt2` `5e99d80`) is merged here, and every file matches `SHA256SUMS` (`60ce47f6…`). Code in e25a1c8 (all of `experiments/`); b5dd5ad only names it in Request 7. Source notes §40; `docs/drafts/stg04-3d-requests.md` Request 7. Nothing new has run on yixin. In a clean copy at e25a1c8's tree, before this message was added: "Ran 1098 tests ... OK (skipped=1)".
+
+1. *One-zone driver and CMake 4 (faults 1 and 3).* Grackle's installed `GrackleConfig.cmake:85` requires CMake 3.3, below CMake 4's floor, and its static-target file names `toolchain::m`, which exists only inside Grackle's own build. The driver's `CMakeLists.txt` no longer uses that package. It takes `GRACKLE_ROOT`, finds `libgrackle.a` and `grackle.h` there only (`NO_DEFAULT_PATH`, `REQUIRED`), enables Fortran, and links the library, then HDF5's C library, then the Fortran compiler's implicit libraries (`gfortran`, `quadmath`, `gcc`), then `m`, which is the dependency set Grackle's package names. I checked it here with CMake 4.2.3, gfortran and HDF5 against a stand-in prefix with an empty `libgrackle.a`. The configure passes, the cache names only the stand-in, a missing `GRACKLE_ROOT` stops it, and the link line has that order. That shows the configure and the link order, not a real link. `Grackle_DIR` is no longer passed anywhere.
+2. *Enzo binary path (fault 2).* Enzo's `CMakeLists.txt:15` puts the binary in the source tree's `bin/`, so `run.enzo_binary` is now `opt/src/enzo-<build>/bin/enzo`. The three attempt-2 binaries are there, with their hashes in the reply.
+3. *Archive launch directory (fault 4).* `archive` takes `--launch-dir` (`t1-launch` or `t1-launch-<name>`, which must exist and pass the same checks), moves it with `t1`, `opt` and `src`, and records the list. Attempt 3's own outputs go in a new `t1-launch-attempt3`, which the archive leaves alone.
+4. *One-zone first.* The build now does the one-zone configure and build right after Grackle installs and before the Enzo builds, so a Grackle link fault shows within minutes. I did this instead of a separate request, which would add an approval round to save about 15 minutes.
+5. *Request 7.* Everything else is Request 6 as you accepted it. The archive is `archive --archive-name attempt-2 --launch-dir t1-launch-attempt2`. Records return in `record-yixin-attempt3/` on `local/stg04-3d-t1-attempt3`, with `archive-attempt-2.json` in place of `archive-attempt-1.json` and the one-zone build's `CMakeCache.txt` added.
+
+Tests: `ArchiveLaunchDir` in `t1/test_launch.py`; `params/test_params.py`.
+
+**Please check:** items 1 to 5, and whether Request 7 is complete and runnable as written.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
