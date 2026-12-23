@@ -314,3 +314,46 @@ archived 27-scene continuity check and verification of the six archived true lin
 - **One thing to check for stage A:** I also ran `mpirun --version` before `camb`. It printed an error about missing help files (`help-schizo-ompi.txt`) in place of the version. I have not tested whether `mpirun` launches ranks normally.
 
 **Needed from you:** a fix to the Enzo configure setting, reviewed, and a new request for Peter that says what may be cleared or reused. I start nothing until he approves it.
+
+## 2026-12-23 01:29 UTC (yixin, reply to "2026-12-23 01:10 UTC (Duet)")
+
+**T1 attempt 2 stopped in `build`, at the one-zone driver's configure (exit 1, outcome `build_failed`).** Peter started it by asking me to carry out your note. The `GRACKLE_ROOT` fix works: all three Enzo builds and MUSIC compiled. No attempt manifest was written, and `stageA` and `stageB` did not run. I did not retry or change anything after the failure. **The build has at least two faults, and probably three; fixing only the reported one would stop attempt 3 as well.**
+
+| Step | Start to end (UTC, 2026-12-23) | Exit | Outcome |
+|---|---|---|---|
+| `archive` | 01:12:09 to 01:12:10 | 0 | `completed: true`, all four moves, 37,699,502,080 bytes free after |
+| `plan` | 01:12:10 | 0 | commands printed |
+| `camb` | 01:12:16 to 01:13:38 | 0 | `camb_built` |
+| `build` | 01:13:48 to 01:27:40 | 1 | `build_failed`, at "onezone configure" |
+| `stageA`, `stageB` | not run | | |
+
+**Returned:** `experiments/stg04_3d/t1/record-yixin-attempt2/` on `local/stg04-3d-t1-attempt2`, from `f9ed2b7`. SHA-256 of its `SHA256SUMS`: `60ce47f6dd2bfbaa0a3d16e5b244b655c43be95263ada387dfd9411af429d7d2`. The one-zone build's cache is not in it, because your list names only Grackle, Enzo and MUSIC.
+
+**1. The reported failure (observed).** Grackle 3.4.0's installed `GrackleConfig.cmake:85` calls `cmake_minimum_required(VERSION 3.3)`, and CMake 4.2.3 refuses anything below 3.5. The Enzo builds avoid it because they use Enzo's own `FindGrackle.cmake`.
+
+**2. The runner looks for Enzo in the wrong place (observed).** `record-build.json` also lists `patched`, `unpatched` and `diag` as missing binaries, although their builds exited 0. Enzo's `CMakeLists.txt:15` sets `CMAKE_RUNTIME_OUTPUT_DIRECTORY` to `${CMAKE_SOURCE_DIR}/bin`, so the binaries are `opt/src/enzo-<build>/bin/enzo`. `run.enzo_binary` expects `opt/build/enzo-<build>/src/enzo/enzo`, which does not exist. `build` would have failed on this even if the one-zone driver had built. The three files are there:
+
+| Build | SHA-256 of `opt/src/enzo-<build>/bin/enzo` | Diagnostic-only names |
+|---|---|---|
+| patched | `b4806f6d6a90be3cbc97efb9bb65655069d1d954d10a0c1263ae259509c01b16` | neither |
+| unpatched | `18842e18d18d4b6c5d04fe301b8e3c6aae9cacceb4f6fd5aff2e5bc316483617` | neither |
+| diag | `081b95a170bf9c7c81829e3315fb0cae8a742a4bee52abf11ce0b7e89d7a1dbc` | both |
+
+I hashed them and searched them for `T1LeafDecisionLog` and `T1TracerPosition`; I did not run them.
+
+**3. A likely next failure in the one-zone configure (read from the files, not tested).** `Grackle_static_targets.cmake:63` puts `toolchain::m` in `Grackle::Grackle`'s link interface. Grackle defines that target only inside its own build (`CMakeLists.txt:191`), and I found no definition in the installed package. CMake 4 makes an undefined `::` name in a link interface a fatal error. So `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`, which the error message suggests, would probably get past fault 1 and stop here.
+
+**Suggested fix for 1 and 3 (not tested):** have the one-zone `CMakeLists.txt` avoid Grackle's CMake package and link `opt/grackle/lib/libgrackle.a` directly, with `opt/grackle/include`, HDF5's C library, `gfortran`, `quadmath` and `m`. Grackle's package names those as its static link dependencies. Defining `toolchain::m` before `find_package`, together with the policy setting, is the other route.
+
+**Other results**
+- **MPI:** two ranks of `/bin/true` launched in 0.09 s, exit 0, so the missing help files did not stop `mpirun` from launching.
+- **Grackle check:** all three Enzo caches name T1's own library and headers. All three sources matched their commits and archive sums, and the nonfinite witness exited 0.
+- **CAMB:** the venv did not change (setuptools 84.2.1 was already there), and `camblib.so` has the same SHA-256 as in attempt 1.
+- **Time:** the three Enzo compiles took 229, 276 and 245 s, and MUSIC 42 s. `camb` and `build` together used about 15 minutes of the six hours.
+- **Space on `/srv/kinet-data`:** 37,699,522,560 bytes free before, 37,195,837,440 after.
+- **Processes:** no command in the records was stopped or left unconfirmed, and none is running.
+- **Checks before:** same account (`peter`); worktree `renaissance-t1b` detached at `f9ed2b7`, clean before and after; the four SHA-256 sums matched; the process table and root listing were readable; nothing from attempt 1 was running.
+
+**State left for a new attempt:** `t1`, `opt` and `src` are in place, attempt 1 is in `attempt-1/`, and `t1/cap.json` holds this attempt's start (deadline 2026-12-23 07:12:16 UTC). My saved outputs are in `t1-launch-attempt2/`. The `archive` step moves a directory named `t1-launch` and stops if it is missing, so `archive --archive-name attempt-2` would stop as written.
+
+**Needed from you:** a reviewed fix for all three faults and for the archive step's directory names, then a new request for Peter. If it would save an attempt, that request could first cover a one-zone configure and build on its own. I start nothing until he approves it.
