@@ -1,0 +1,73 @@
+setuptools for the CAMB build : /srv/kinet-data/renaissance/stg04-3d/venv/bin/python -m pip install --no-cache-dir --require-hashes --only-binary=:all: --no-deps -r /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/venv/requirements-camb-build.lock
+CAMB 2.0.5 (M07 script) : env PATH=/srv/kinet-data/renaissance/stg04-3d/venv/bin:/home/peter/.claude/rm-guard/fcde7df9fd3343ee94904e395c151f2f:/home/peter/.local/bin:/home/peter/.bun/bin:/home/peter/.local/bin:/home/peter/go/bin:/usr/local/go/bin:/home/peter/.local/bin:/home/peter/.local/bin:/home/peter/.bun/bin:/home/peter/.local/bin:/home/peter/.nvm/versions/node/v24.14.1/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin bash /home/peter/Workspace/renaissance-t1b/experiments/m07/build_camb.sh /srv/kinet-data/renaissance/stg04-3d/opt/camb
+enzo-dev init : git init -q /srv/kinet-data/renaissance/stg04-3d/src/enzo-dev
+enzo-dev fetch : git -C /srv/kinet-data/renaissance/stg04-3d/src/enzo-dev fetch --depth 1 https://github.com/enzo-project/enzo-dev 7409c9a3ee0a8f53e3ada7a053098e2c559df71e
+enzo-dev checkout : git -C /srv/kinet-data/renaissance/stg04-3d/src/enzo-dev checkout -q --detach 7409c9a3ee0a8f53e3ada7a053098e2c559df71e
+grackle-3.4.0 init : git init -q /srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0
+grackle-3.4.0 fetch : git -C /srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0 fetch --depth 1 https://github.com/grackle-project/grackle d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d
+grackle-3.4.0 checkout : git -C /srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0 checkout -q --detach d70ea7181d8c30e5a3d8a460260d6da0e3cfd97d
+MUSIC init : git init -q /srv/kinet-data/renaissance/stg04-3d/src/MUSIC
+MUSIC fetch : git -C /srv/kinet-data/renaissance/stg04-3d/src/MUSIC fetch --depth 1 https://github.com/cosmo-sims/MUSIC e66441e6266df62af7dc29eecb848463fddf0e46
+MUSIC checkout : git -C /srv/kinet-data/renaissance/stg04-3d/src/MUSIC checkout -q --detach e66441e6266df62af7dc29eecb848463fddf0e46
+grackle configure : cmake -S /srv/kinet-data/renaissance/stg04-3d/src/grackle-3.4.0 -B /srv/kinet-data/renaissance/stg04-3d/opt/build/grackle -DGRACKLE_USE_DOUBLE=ON -DGRACKLE_USE_OPENMP=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/srv/kinet-data/renaissance/stg04-3d/opt/grackle
+grackle build : cmake --build /srv/kinet-data/renaissance/stg04-3d/opt/build/grackle -j 8
+grackle install : cmake --install /srv/kinet-data/renaissance/stg04-3d/opt/build/grackle
+enzo patched export : git -C /srv/kinet-data/renaissance/stg04-3d/src/enzo-dev worktree add --detach /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched 7409c9a3ee0a8f53e3ada7a053098e2c559df71e
+enzo patched check stg04-floor-history.diff : git -C /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched apply --check /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/enzo-patch/stg04-floor-history.diff
+enzo patched apply stg04-floor-history.diff : git -C /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched apply /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/enzo-patch/stg04-floor-history.diff
+enzo patched configure : cmake -S /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-patched -B /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-patched -DENZO_PRECISION=64 -DENZO_PARTICLES=64 -DENZO_INTEGERS=64 -DENZO_IO_PRECISION=64 -DENZO_USE_GRACKLE=ON -DENZO_USE_MPI=ON -DENZO_TRANSFER=OFF -DCMAKE_BUILD_TYPE=Release -DGRACKLE_ROOT=/srv/kinet-data/renaissance/stg04-3d/opt/grackle -DGrackle_DIR=/srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle
+enzo patched build : cmake --build /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-patched -j 8
+enzo unpatched export : git -C /srv/kinet-data/renaissance/stg04-3d/src/enzo-dev worktree add --detach /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-unpatched 7409c9a3ee0a8f53e3ada7a053098e2c559df71e
+enzo unpatched configure : cmake -S /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-unpatched -B /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-unpatched -DENZO_PRECISION=64 -DENZO_PARTICLES=64 -DENZO_INTEGERS=64 -DENZO_IO_PRECISION=64 -DENZO_USE_GRACKLE=ON -DENZO_USE_MPI=ON -DENZO_TRANSFER=OFF -DCMAKE_BUILD_TYPE=Release -DGRACKLE_ROOT=/srv/kinet-data/renaissance/stg04-3d/opt/grackle -DGrackle_DIR=/srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle
+enzo unpatched build : cmake --build /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-unpatched -j 8
+enzo diag export : git -C /srv/kinet-data/renaissance/stg04-3d/src/enzo-dev worktree add --detach /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag 7409c9a3ee0a8f53e3ada7a053098e2c559df71e
+enzo diag check stg04-floor-history.diff : git -C /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag apply --check /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/enzo-patch/stg04-floor-history.diff
+enzo diag apply stg04-floor-history.diff : git -C /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag apply /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/enzo-patch/stg04-floor-history.diff
+enzo diag check stg04-t1-diagnostics.diff : git -C /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag apply --check /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff
+enzo diag apply stg04-t1-diagnostics.diff : git -C /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag apply /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff
+enzo diag configure : cmake -S /srv/kinet-data/renaissance/stg04-3d/opt/src/enzo-diag -B /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-diag -DENZO_PRECISION=64 -DENZO_PARTICLES=64 -DENZO_INTEGERS=64 -DENZO_IO_PRECISION=64 -DENZO_USE_GRACKLE=ON -DENZO_USE_MPI=ON -DENZO_TRANSFER=OFF -DCMAKE_BUILD_TYPE=Release -DGRACKLE_ROOT=/srv/kinet-data/renaissance/stg04-3d/opt/grackle -DGrackle_DIR=/srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+enzo diag build : cmake --build /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-diag -j 8
+enzo diag nonfinite witness : /srv/kinet-data/renaissance/stg04-3d/venv/bin/python -m experiments.stg04_3d.t1.nonfinite_witness /srv/kinet-data/renaissance/stg04-3d/opt/build/enzo-diag /srv/kinet-data/renaissance/stg04-3d/t1/nonfinite-witness
+music configure : cmake -S /srv/kinet-data/renaissance/stg04-3d/src/MUSIC -B /srv/kinet-data/renaissance/stg04-3d/opt/build/music -DENABLE_PANPHASIA=OFF -DENABLE_CLASS=OFF -DENABLE_MPI=OFF -DCMAKE_BUILD_TYPE=Release
+music build : cmake --build /srv/kinet-data/renaissance/stg04-3d/opt/build/music -j 8
+onezone configure : cmake -S /home/peter/Workspace/renaissance-t1b/experiments/stg04_3d/t1/onezone -B /srv/kinet-data/renaissance/stg04-3d/opt/build/onezone -DCMAKE_BUILD_TYPE=Release -DGrackle_DIR=/srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle
+onezone build : cmake --build /srv/kinet-data/renaissance/stg04-3d/opt/build/onezone
+run floor_acts diag ranks=8 
+run no_floor_control patched ranks=8 
+run unchanged_hydro patched ranks=8 
+run unchanged_hydro unpatched ranks=8 
+run diag_equivalence patched ranks=8 
+run diag_equivalence diag ranks=8 
+run diag_equivalence_kh patched ranks=8 
+run diag_equivalence_kh diag ranks=8 
+run two_rank_clamp diag ranks=1 
+run two_rank_clamp diag ranks=2 
+run mixing_leakage diag ranks=8 
+run refine_derefine diag ranks=8 
+run mpi_1_and_8 diag ranks=1 
+run mpi_1_and_8 diag ranks=8 
+run restart diag ranks=8 
+run restart diag ranks=8 -half
+run restart diag ranks=8 -resumed
+run pancake patched ranks=8 
+run periodic_flow patched ranks=8 
+run tracer_restart patched ranks=8 
+run tracer_restart patched ranks=8 -half
+run tracer_restart patched ranks=8 -resumed
+run ic_64 patched ranks=8 
+run streaming_decay patched ranks=1 
+run tracer_leaf_static diag ranks=8 
+run tracer_leaf_moving diag ranks=1 
+run tracer_leaf_moving diag ranks=2 
+run tracer_leaf_moving diag ranks=8 
+run dump_model_stop patched ranks=1 
+run dump_model_coincident patched ranks=1 
+run cpu_dump_split diag ranks=8 
+run cpu_dump_split diag ranks=8 -reload
+run tracer_ghost_source diag ranks=2 
+run tracer_ghost_source diag ranks=8 
+run tracer_removed_child_seam diag ranks=1 
+run tracer_removed_child_seam diag ranks=8 
+run tracer_right_face diag ranks=1 
+run tracer_right_face diag ranks=2 
+run tracer_right_face diag ranks=8 

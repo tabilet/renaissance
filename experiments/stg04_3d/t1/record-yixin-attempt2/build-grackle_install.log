@@ -1,0 +1,18 @@
+-- Install configuration: "Release"
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_fortran_interface.def
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle.h
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_rate_functions.h
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_fortran_types.def
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle.def
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_misc.h
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_types.h
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_chemistry_data.h
+-- Up-to-date: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/include/grackle_float.h
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/libgrackle.a
+-- Copying /srv/kinet-data/renaissance/stg04-3d/opt/build/grackle/install-metadata/grackle-static.pc to /srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/pkgconfig/grackle.pc
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle/GrackleConfig.cmake
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle/GrackleConfigVersion.cmake
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle/Grackle_static_targets.cmake
+-- Installing: /srv/kinet-data/renaissance/stg04-3d/opt/grackle/lib/cmake/Grackle/Grackle_static_targets-release.cmake
