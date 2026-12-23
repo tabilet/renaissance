@@ -1,0 +1,2 @@
+/srv/kinet-data/renaissance/stg04-3d/t1/record-camb.json e19ae19c09a3c857e1e0db58bff4047aebf0bcd5b17468097ba24f368cb419ec
+outcome: camb_built
