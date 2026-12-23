@@ -78,7 +78,9 @@ def verify_sources():
 
 
 def enzo_binary(build):
-    return f"{OPT}/build/enzo-{build}/src/enzo/enzo"
+    """Enzo 7409c9a's CMakeLists.txt:15 sets CMAKE_RUNTIME_OUTPUT_DIRECTORY to the source tree's
+    bin/, so each build's binary is in its worktree, not its build tree (T1 attempt 2)."""
+    return f"{OPT}/src/enzo-{build}/bin/enzo"
 
 
 # HS-20 to HS-22 (source notes §35): the leaf decision record and the tracer placement are in the
@@ -117,6 +119,12 @@ def build_commands():
                                     *g.cmake_args(g.GRACKLE_CMAKE)], None),
              ("grackle build", ["cmake", "--build", f"{OPT}/build/grackle", "-j", JOBS], None),
              ("grackle install", ["cmake", "--install", f"{OPT}/build/grackle"], None)]
+    # the one-zone driver next, right after Grackle: the smallest build, so a fault in linking
+    # T1's Grackle shows in minutes, before the three Enzo builds (T1 attempt 2)
+    cmds += [("onezone configure", ["cmake", "-S", ONEZONE_SRC, "-B", f"{OPT}/build/onezone",
+                                    "-DCMAKE_BUILD_TYPE=Release",
+                                    f"-DGRACKLE_ROOT={g.BUILD_CMAKE['GRACKLE_ROOT']}"], None),
+             ("onezone build", ["cmake", "--build", f"{OPT}/build/onezone"], None)]
     for build, patches in ENZO_BUILDS.items():
         src = f"{OPT}/src/enzo-{build}"
         cmds.append((f"enzo {build} export", ["git", "-C", f"{UPSTREAM}/enzo-dev", "worktree", "add",
@@ -141,10 +149,6 @@ def build_commands():
     cmds += [("music configure", ["cmake", "-S", f"{UPSTREAM}/MUSIC", "-B", f"{OPT}/build/music",
                                   *g.cmake_args(g.MUSIC_CMAKE)], None),
              ("music build", ["cmake", "--build", f"{OPT}/build/music", "-j", JOBS], None)]
-    cmds += [("onezone configure", ["cmake", "-S", ONEZONE_SRC, "-B", f"{OPT}/build/onezone",
-                                    "-DCMAKE_BUILD_TYPE=Release",
-                                    f"-DGrackle_DIR={g.BUILD_CMAKE['Grackle_DIR']}"], None),
-             ("onezone build", ["cmake", "--build", f"{OPT}/build/onezone"], None)]
     return cmds
 
 
@@ -680,6 +684,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="t1.run")
     ap.add_argument("step", choices=("plan", "archive", "camb", "build", "stageA", "stageB"))
     ap.add_argument("--archive-name", help="archive: the new directory under ROOT, e.g. attempt-1")
+    ap.add_argument("--launch-dir", help="archive: the stopped attempt's launch-output directory")
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--commit", help="the reviewed commit: the code must equal it and the tree be clean")
     ap.add_argument("--phi-c", type=float)
@@ -700,7 +705,7 @@ def main(argv=None):
     if not a.execute:
         sys.exit("refusing to act without --execute")
     if a.step == "archive":
-        return archive_attempt(a.archive_name, a.commit)
+        return archive_attempt(a.archive_name, a.commit, launch_dir=a.launch_dir)
     import fcntl
     # the stable lock under ROOT, outside every moved directory, shared with the archive step
     # and held for the whole step, taken before anything is written
@@ -724,7 +729,9 @@ def main(argv=None):
         steps.close()
 
 
-ARCHIVED = ("t1", "opt", "src", "t1-launch")
+ARCHIVED_FIXED = ("t1", "opt", "src")
+ARCHIVED = ARCHIVED_FIXED + ("t1-launch",)     # attempt 1's set; the launch directory is named
+                                               # per attempt (--launch-dir, T1 attempt 2)
 
 
 def steps_lock_path(root=None):
@@ -794,7 +801,7 @@ def is_t1_runner(argv):
     return any(a == "-m" and b == "experiments.stg04_3d.t1.run" for a, b in zip(argv, argv[1:]))
 
 
-def archive_attempt(name, commit, root=None, others=None, lock_free=None):
+def archive_attempt(name, commit, root=None, others=None, lock_free=None, launch_dir="t1-launch"):
     """Moves a stopped attempt's directories (ARCHIVED) into root/<name>, one rename each on the
     same filesystem, deleting nothing (source notes §39, Dots' 23:03 UTC review item 2). Before
     any change: the reviewed commit and a clean tree; no other T1 runner process and the attempt
@@ -825,6 +832,9 @@ def archive_attempt(name, commit, root=None, others=None, lock_free=None):
         sys.exit(f"the archive step stopped: {why}; nothing more was moved")
     if not name or not re.fullmatch(r"attempt-[0-9]+", name):
         sys.exit("--archive-name must be attempt-<n>")
+    if not launch_dir or not re.fullmatch(r"t1-launch(-[a-z0-9]+)?", launch_dir):
+        sys.exit("--launch-dir must be the stopped attempt's t1-launch directory")
+    rec["directories"] = list(ARCHIVED_FIXED) + [launch_dir]
     steps = take_steps_lock(root)                 # before anything is written; held to the end
     held = []
     try:
@@ -873,7 +883,7 @@ def _archive_checked(name, root, rec_path, rec, save, stop, others, lock_free, h
     dest = os.path.join(root, name)
     if os.path.lexists(dest):
         stop(f"{dest} exists")
-    for d in ARCHIVED:
+    for d in rec["directories"]:
         p = os.path.join(root, d)
         if not os.path.lexists(p):
             stop(f"{p} is missing")
@@ -886,7 +896,7 @@ def _archive_checked(name, root, rec_path, rec, save, stop, others, lock_free, h
         stop(f"{dest} is on another filesystem")
     rec["destination"] = dest
     save()
-    for d in ARCHIVED:
+    for d in rec["directories"]:
         src, to = os.path.join(root, d), os.path.join(dest, d)
         if os.path.lexists(to):
             stop(f"{to} exists")

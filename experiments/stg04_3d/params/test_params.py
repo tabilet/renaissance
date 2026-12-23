@@ -215,8 +215,7 @@ class SourceNames(unittest.TestCase):
         self.assertEqual(g.BUILD_CMAKE["ENZO_IO_PRECISION"], "64")
         # Dots' install-list review: radiative transfer off, Grackle's package path, serial MUSIC
         self.assertEqual(g.BUILD_CMAKE["ENZO_TRANSFER"], "OFF")
-        self.assertEqual(g.BUILD_CMAKE["Grackle_DIR"],
-                         g.GRACKLE_CMAKE["CMAKE_INSTALL_PREFIX"] + "/lib/cmake/Grackle")
+        self.assertNotIn("Grackle_DIR", g.BUILD_CMAKE)       # T1 attempt 2: unused, and broken on CMake 4
         # Enzo's own FindGrackle.cmake reads GRACKLE_ROOT only (T1 attempt 1)
         self.assertEqual(g.BUILD_CMAKE["GRACKLE_ROOT"], g.GRACKLE_CMAKE["CMAKE_INSTALL_PREFIX"])
         self.assertIn(f"-DGRACKLE_ROOT={g.GRACKLE_CMAKE['CMAKE_INSTALL_PREFIX']}",

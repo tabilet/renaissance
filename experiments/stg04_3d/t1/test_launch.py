@@ -1015,3 +1015,49 @@ class RunnerMatch(unittest.TestCase):
         self.assertFalse(runmod.is_t1_runner(shell))
         self.assertFalse(runmod.is_t1_runner(["tmux", "new", "-s", "experiments.stg04_3d.t1.run"]))
         self.assertFalse(runmod.is_t1_runner([""]))
+
+
+class ArchiveLaunchDir(unittest.TestCase):
+    """T1 attempt 2 kept its outputs in t1-launch-attempt2: the launch directory is named."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        for d in ("t1", "opt", "src", "t1-launch-attempt2", "t1-launch-attempt3"):
+            os.makedirs(os.path.join(self.root, d))
+        self.ok = mock.patch.object(runmod, "repo_check", lambda c: {"problems": []})
+        self.ok.start()
+
+    def tearDown(self):
+        self.ok.stop()
+
+    def test_moves_the_named_launch_directory_and_leaves_the_current_one(self):
+        self.assertEqual(runmod.archive_attempt("attempt-2", COMMIT, root=self.root,
+                                                others=lambda: [], lock_free=lambda p: True,
+                                                launch_dir="t1-launch-attempt2"), 0)
+        self.assertTrue(os.path.isdir(os.path.join(self.root, "attempt-2", "t1-launch-attempt2")))
+        self.assertTrue(os.path.isdir(os.path.join(self.root, "t1-launch-attempt3")))
+        with open(os.path.join(self.root, "archive-attempt-2.json")) as f:
+            r = json.load(f)
+        self.assertEqual(r["directories"], ["t1", "opt", "src", "t1-launch-attempt2"])
+        self.assertEqual(len(r["moved"]), 4)
+
+    def test_a_missing_or_bad_launch_directory_stops_before_any_change(self):
+        with self.assertRaises(SystemExit):
+            runmod.archive_attempt("attempt-2", COMMIT, root=self.root, others=lambda: [],
+                                   lock_free=lambda p: True, launch_dir="t1-launch")   # absent
+        self.assertFalse(os.path.exists(os.path.join(self.root, "attempt-2")))
+        for bad in ("../t1", "opt", "", None):
+            with self.assertRaises(SystemExit):
+                runmod.archive_attempt("attempt-3", COMMIT, root=self.root, others=lambda: [],
+                                       lock_free=lambda p: True, launch_dir=bad)
+
+    def test_the_enzo_binary_is_in_the_worktree(self):
+        self.assertEqual(runmod.enzo_binary("patched"), f"{runmod.OPT}/src/enzo-patched/bin/enzo")
+
+    def test_the_onezone_build_comes_right_after_grackle_and_uses_grackle_root(self):
+        labels = [c[0] for c in runmod.build_commands()]
+        gi = labels.index("grackle install")
+        self.assertEqual(labels[gi + 1:gi + 3], ["onezone configure", "onezone build"])
+        cfg = dict((c[0], c[1]) for c in runmod.build_commands())["onezone configure"]
+        self.assertIn(f"-DGRACKLE_ROOT={runmod.OPT}/grackle", cfg)
+        self.assertFalse(any("Grackle_DIR" in x for x in cfg))

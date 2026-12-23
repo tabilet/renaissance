@@ -496,3 +496,33 @@ may stop before stage B), the CAMB rebuild and setuptools wheel, step 0, stage B
 A exits 0 with `stage_b`, the space floor and preflight, the stops and the fallback, the named
 return files and nothing else leaving yixin, no retry, no clean-up beyond the move above, and no
 T2. CAMB is rebuilt because its record must belong to the same commit and cap.
+
+## Request 7: T1, third attempt after the second attempt's build faults
+
+**Approval it needs:** Peter's yes, as for Requests 5 and 6. The second attempt (Peter's yes at
+2026-12-23 01:09 UTC) stopped in `build` at the one-zone driver's configure; the Grackle fix
+worked and all three Enzo builds and MUSIC compiled (source notes §40). Running again, and
+archiving the second attempt, needs his new yes.
+
+**Reviewed commit:** named in Peter's approval and the note (`--commit`), as before.
+
+**What changes from Request 6, and nothing else:**
+- the one-zone driver links T1's Grackle from `GRACKLE_ROOT` directly instead of through
+  Grackle's CMake package, which fails on CMake 4.2.3, and it is built right after Grackle,
+  before the Enzo builds; `Grackle_DIR` is no longer passed anywhere;
+- the runner finds each Enzo binary in its worktree, `opt/src/enzo-<build>/bin/enzo`;
+- the archive step names the stopped attempt's launch directory:
+  ```
+  $PY -m experiments.stg04_3d.t1.run archive --archive-name attempt-2 --launch-dir t1-launch-attempt2 --commit $C --execute
+  ```
+  It moves `t1`, `opt`, `src` and `t1-launch-attempt2` into `attempt-2/`, deleting nothing, with
+  every check of Request 6. `attempt-1/` stays as it is, and the venv is unchanged;
+- the saved outputs go in a new `t1-launch-attempt3/`, and the records come back in
+  `experiments/stg04_3d/t1/record-yixin-attempt3/` on a new branch `local/stg04-3d-t1-attempt3`,
+  with the same named files as Request 6, `archive-attempt-2.json` in place of
+  `archive-attempt-1.json`, and the one-zone build's `CMakeCache.txt` added.
+Everything else is Request 6 as Dots accepted it at 23:33 UTC: the order of commands, the
+conditions after `archive`, a fresh six-hour launch cutoff from the new `camb` step (estimate 3.1
+to 7.4 hours; `camb` and `build` took about 15 minutes in the second attempt), the MPI witness,
+the stops and the fallback, nothing else leaving yixin, no retry, no clean-up beyond the archive,
+and no T2.

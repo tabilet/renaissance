@@ -251,9 +251,9 @@ BUILD_CMAKE = {"ENZO_PRECISION": "64", "ENZO_PARTICLES": "64", "ENZO_INTEGERS": 
                # and never Grackle_DIR: T1's first attempt (2026-12-22 22:32 UTC) stopped there.
                # The module links the static libgrackle.a alone; its own dependencies (HDF5, libm,
                # the Fortran runtime) are already on Enzo's link line (src/enzo/CMakeLists.txt).
-               "GRACKLE_ROOT": f"{OPT}/grackle",
-               # Grackle's CMake package, for the one-zone driver (config mode); Enzo ignores it
-               "Grackle_DIR": f"{OPT}/grackle/lib/cmake/Grackle"}
+               "GRACKLE_ROOT": f"{OPT}/grackle"}
+# (Grackle_DIR, Grackle's own CMake package, is no longer passed: Enzo's module ignores it, and the
+# one-zone driver links T1's Grackle from GRACKLE_ROOT, since that package fails on CMake 4.)
 # Grackle 3.4.0: double precision (its default), installed with its CMake package into OPT
 GRACKLE_CMAKE = {"GRACKLE_USE_DOUBLE": "ON", "GRACKLE_USE_OPENMP": "OFF",
                  "CMAKE_BUILD_TYPE": "Release", "CMAKE_INSTALL_PREFIX": f"{OPT}/grackle"}

@@ -2322,3 +2322,60 @@ after), and leaves the paths clean for a run from scratch. Deleting instead woul
    lock stops the archive with `t1` left in place; the old lock stays held while each directory
    is renamed; the runner itself matches and its parent shell, a tmux session name and an empty
    argv do not.
+
+## 40. T1's second attempt (2026-12-23) and the fixes for a third
+
+**What happened.** Peter started the second attempt from the 01:10 UTC note. `archive` moved the
+first attempt's four directories into `attempt-1/` (complete, four moves, 37,699,502,080 bytes free
+after), `plan` printed the commands, `camb` built CAMB again (`camb_built`, the venv unchanged,
+`camblib.so` as in attempt 1), and `build` ran from 01:13:48 to 01:27:40 UTC: the three sources
+verified, Grackle built and installed, all three Enzo builds compiled (229, 276 and 245 s) with
+their caches naming T1's own Grackle, the nonfinite witness passed, MUSIC compiled (42 s), and the
+MPI witness launched two ranks in 0.09 s. It stopped at `onezone configure` (exit 1,
+`build_failed`). Stages A and B did not run. The records came back on `local/stg04-3d-t1-attempt2`
+(`5e99d80`, merged here); all files match their `SHA256SUMS` (`60ce47f6…`, as the reply says).
+
+**The faults, all four confirmed here.**
+1. *Grackle's CMake package on CMake 4.* Grackle 3.4.0's installed `GrackleConfig.cmake:85` calls
+   `cmake_minimum_required(VERSION 3.3)`; CMake 4.2.3 refuses anything below 3.5. The one-zone
+   driver used that package (Enzo does not).
+2. *The runner looked for Enzo in the build tree.* Enzo's `CMakeLists.txt:15` sets
+   `CMAKE_RUNTIME_OUTPUT_DIRECTORY` to `${CMAKE_SOURCE_DIR}/bin`, so the binaries are in
+   `opt/src/enzo-<build>/bin/enzo`; `run.enzo_binary` named `opt/build/enzo-<build>/src/enzo/enzo`
+   and the build record listed all three as missing. That would have stopped the build even past
+   fault 1.
+3. *The next likely fault in the same package.* Grackle's installed static-target file puts
+   `toolchain::m` in `Grackle::Grackle`'s link interface; the target exists only inside Grackle's
+   own build, and CMake 4 rejects an undefined `::` name there. Not tested on yixin; it is avoided
+   by fix 1 below, whatever its outcome.
+4. *The archive step's fixed launch directory.* It moved `t1-launch` by name; the second attempt
+   kept its outputs in `t1-launch-attempt2`, so archiving it would stop as written.
+All four are faults in my code or in how it used Grackle; none is in the scientific design.
+
+**The fixes.**
+1. and 3. The one-zone driver no longer uses Grackle's CMake package. Its `CMakeLists.txt`
+   (`t1/onezone/`) takes `GRACKLE_ROOT` (the same value as Enzo's), finds `libgrackle.a` and
+   `grackle.h` there and nowhere else (`NO_DEFAULT_PATH`, `REQUIRED`), enables Fortran, and links
+   the static library, HDF5's C library, the Fortran compiler's own implicit link libraries
+   (`gfortran`, `quadmath`, `gcc`) and `m`, the dependencies Grackle's package names for itself.
+   Checked here with CMake 4.2.3 (from PyPI, in a scratch venv on this machine), gfortran and
+   HDF5, against a stand-in prefix holding an empty `libgrackle.a` and `grackle.h`: the configure
+   passes, the cache names only the stand-in, a missing `GRACKLE_ROOT` stops it, and the link line
+   is `libgrackle.a`, then HDF5, then `-lgfortran -lquadmath -lm`. That shows the configure and
+   the link order, not that it links against the real Grackle; the build on yixin shows that.
+   `Grackle_DIR` is dropped from every command (Enzo's module ignored it).
+2. `run.enzo_binary` is `opt/src/enzo-<build>/bin/enzo`, where the three binaries of the second
+   attempt are (their SHA-256 sums are in its reply). Everything that hashes or runs Enzo goes
+   through it.
+4. The archive step takes `--launch-dir` (a `t1-launch` or `t1-launch-<name>` directory, which
+   must exist and passes the same checks), moves it with `t1`, `opt` and `src`, and records which
+   directories it moved. The third attempt keeps its own outputs in a new `t1-launch-attempt3`,
+   which the archive leaves in place.
+5. *The one-zone driver first, as the yixin session suggested.* The build now configures and
+   builds the one-zone driver right after Grackle installs, before the three Enzo builds, so a
+   fault in linking T1's Grackle shows within minutes. A separate request just for the driver
+   would cost Peter another approval round and save at most the Enzo builds' 15 minutes; the
+   reordering gives the same early stop inside the one attempt.
+Tests: `ArchiveLaunchDir` in `t1/test_launch.py` (the named launch directory moved and the current
+one left, a missing or bad name refused before any change, the Enzo binary path, the one-zone
+build's place and option); `params/test_params.py` (no `Grackle_DIR`).
