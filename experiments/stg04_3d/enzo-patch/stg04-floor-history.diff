@@ -442,16 +442,17 @@ index 0000000..845abaa
 +  return SUCCESS;
 +}
 diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
-index 0356aa9..4abf975 100644
+index 0356aa9..4e49c4f 100644
 --- a/src/enzo/Grid.h
 +++ b/src/enzo/Grid.h
-@@ -654,6 +654,16 @@ gradient force to gravitational force for one-zone collapse test. */
+@@ -654,6 +654,17 @@ gradient force to gravitational force for one-zone collapse test. */
     
     int SetMinimumSupport(float &MinimumSupportEnergyCoefficient);
  
 +/* STG-04 floor-history patch (Grid_FloorHistory.C). */
 +
 +   int FloorHistoryMark(float *FlooredPressure);
++   int FloorHistoryFlush(void);
 +   int FloorHistoryFlagTracers(int NumberOfCovers, grid *Covers[]);
 +   int FloorHistoryIsTracer(int n);
 +   void FloorHistoryGetPosition(int n, FLOAT pos[]);
@@ -506,10 +507,10 @@ index bf916a5..f809e56 100644
  			  BaryonField[field][FieldIndex] <= 0)
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
 new file mode 100644
-index 0000000..26ddfe0
+index 0000000..a489a75
 --- /dev/null
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,236 @@
 +/***********************************************************************
 +/
 +/  GRID CLASS (STG-04 FLOOR-HISTORY PATCH)
@@ -721,6 +722,31 @@ index 0000000..26ddfe0
 +  return (BaryonField[FloorNum][i] >=
 +	  FloorHistoryThreshold * BaryonField[DensNum][i]) ? 1 : 0;
 +}
++
++/* STG-04 T1, third attempt (source notes §41): at the start of each hydro
++   step, on every grid, phi below 1e-20 (Floor_Colour below 1e-20 of the
++   density) is set to 0. The sweeps keep Floor_Colour >= 0 rather than at the
++   tiny colour minimum, so numerical diffusion carried it down to ~1e-35,
++   where interp3d.F's limiter (its 1e-35 regularization) failed and Enzo
++   stopped with an interpolation error when it refined. Zeros stay zero; the
++   mass removed is below 1e-20 of the gas mass in each cell. */
++
++int grid::FloorHistoryFlush(void)
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    ENZO_FAIL("FloorHistory is on but the FloorColour field is missing.\n");
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++  int i, dim, size = 1;
++  for (dim = 0; dim < GridRank; dim++)
++    size *= GridDimension[dim];
++  for (i = 0; i < size; i++)
++    if (BaryonField[FloorNum][i] < 1e-20 * BaryonField[DensNum][i])
++      BaryonField[FloorNum][i] = 0;
++  return SUCCESS;
++}
 diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C
 index 825e685..b334d98 100644
 --- a/src/enzo/Grid_SolveHydroEquations.C
@@ -744,10 +770,17 @@ index 825e685..b334d98 100644
        this->SolvePPM_DE(CycleNumber, NumberOfSubgrids, SubgridFluxes,
                          CellWidthTemp, GridGlobalStart, GravityOn,
 diff --git a/src/enzo/Grid_SolvePPM_DE.C b/src/enzo/Grid_SolvePPM_DE.C
-index ff97b24..cdfcc27 100644
+index ff97b24..12450fe 100644
 --- a/src/enzo/Grid_SolvePPM_DE.C
 +++ b/src/enzo/Grid_SolvePPM_DE.C
-@@ -60,6 +60,14 @@ int grid::SolvePPM_DE(int CycleNumber, int NumberOfSubgrids,
+@@ -57,9 +57,21 @@ int grid::SolvePPM_DE(int CycleNumber, int NumberOfSubgrids,
+   for (int dim = 0; dim < GridRank; dim++)
+     size *= GridDimension[dim];
+   
++  if (FloorHistory)                            /* STG-04 T1, source notes §41 */
++    if (this->FloorHistoryFlush() == FAIL)
++      ENZO_FAIL("Error in grid->FloorHistoryFlush.");
++
    float *Pressure = new float[size]();
    this->ComputePressure(Time, Pressure, MinimumSupportEnergyCoefficient);
  

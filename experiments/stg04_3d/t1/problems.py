@@ -38,10 +38,20 @@ from experiments.stg04_3d.params import generator as g
 # which case that RD is the end. The listed redshifts write RD0000, RD0001, ... in between.
 FIRST_AND_LAST = {"CycleSkipDataDump": "1000000"}
 
-# The collapse test's units (run/Hydro/Hydro-3D/CollapseTestNonCosmological at 7409c9a):
-# 1e4 g/cm^3 x 1.673e-24, 1 pc, 1e4 yr, and G in those units.
-COLLAPSE_UNITS = {"DensityUnits": "1.673e-20", "LengthUnits": "3.0857e+18",
-                  "TimeUnits": "3.1557e+11", "GravitationalConstant": "1.39698e-3"}
+# The collapse test's units. The shipped example (run/Hydro/Hydro-3D/CollapseTestNonCosmological
+# at 7409c9a) has 1e4 x 1.673e-24 g/cm^3, 1 pc and 1e4 yr; with 16 root cells and 8 levels its
+# finest cell is 50 AU and the floor first acts near n ~ 1e13 cm^-3, where Grackle's solver
+# exhausts its 10,000 subcycles and each root step takes about an hour (T1 attempt 3, source
+# notes §41). The main run's finest cell is 1 Mpc/h / 256 / 2^8 comoving, about 0.75 pc proper
+# at z = 28. Density down by S = 1e7 and length and time up by sqrt(S) give that finest cell
+# (0.77 pc) and leave rho L^2 and rho t^2, so the Jeans length in cells and G in code units, as
+# they were: the gravity and hydrodynamics are the same in code units, and only the chemistry
+# and cooling, which set no code-unit scale, see densities S times lower.
+COLLAPSE_SCALE = 1e7
+COLLAPSE_UNITS = {"DensityUnits": f"{1.673e-20 / COLLAPSE_SCALE:.6g}",
+                  "LengthUnits": f"{3.0857e+18 * COLLAPSE_SCALE ** 0.5:.6g}",
+                  "TimeUnits": f"{3.1557e+11 * COLLAPSE_SCALE ** 0.5:.6g}",
+                  "GravitationalConstant": "1.39698e-3"}
 
 COMMON = {"TopGridRank": "3", "LeftFaceBoundaryCondition": "3 3 3",
           "RightFaceBoundaryCondition": "3 3 3", "HydroMethod": "0", "DualEnergyFormalism": "1",
@@ -64,8 +74,19 @@ def build_keys(build, phi_c=None):
             "FloorHistoryTracerAttribute": "0", "WriteFletcher32": "1"}
 
 
-def _collapse(floor, tracer_box=((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)), stop_cycle=600,
-              dump_cycles=10, cpu_s=2400):
+# The collapse runs' intended end is StopCycle. Rescaled, the floor first acts in cycle 34
+# (code time 5.158, the local rehearsal) and the finest level then sets the pace: cycles 0 to
+# 30 took 12 s there, 30 to 35 about a minute and 35 to 40 six minutes, on 8 ranks sharing 4
+# cores. A dump every 5 cycles gives floor test 1 the dumps at 35 and 40 after its first
+# events. StopCPUTime is only a backstop: a run it stops has not reached its intended end and
+# fails (stages.intended_end), as in T1 attempt 3.
+COLLAPSE_STOP_CYCLE = 40
+COLLAPSE_DUMP_CYCLES = 5
+COLLAPSE_CPU_S = 3600
+
+
+def _collapse(floor, tracer_box=((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)), stop_cycle=COLLAPSE_STOP_CYCLE,
+              dump_cycles=COLLAPSE_DUMP_CYCLES, cpu_s=COLLAPSE_CPU_S):
     lo, hi = tracer_box
     p = {"ProblemType": "27", "TopGridDimensions": "16 16 16", "SelfGravity": "1",
          "TopGridGravityBoundary": "0", "ComovingCoordinates": "0", **COLLAPSE_UNITS,
@@ -96,7 +117,12 @@ UNEQUAL = {"TopGridDimensions": "32 24 16", "DomainLeftEdge": "0 0 0",
 
 
 def _kh(shear=True, max_level=2, stop_time="3.0", dump_dt="0.25", refine="9"):
+    # DualEnergyFormalism off: KHInitialize.C (7409c9a) labels only the five fields it sets, so
+    # with COMMON's dual energy the gas-energy field has no name and Enzo stops at its first
+    # write (H5Dcreate with a NULL name; the local rehearsal, source notes §41). These flows
+    # are adiabatic and smooth, so the dual-energy switch has nothing to do in them.
     p = {"ProblemType": "8", "TopGridDimensions": "32 32 32", "Gamma": "1.4",
+         "DualEnergyFormalism": "0",
          "SelfGravity": "0", "KHRamp": "1", "KHRampWidth": "0.05",
          "KHPerturbationAmplitude": "0.01" if shear else "0",
          "KHVelocityJump": "1.0" if shear else "0", "KHBulkVelocity": "0" if shear else "1.0",
@@ -315,8 +341,12 @@ SEAM_CHILD = {"level": 1, "left": (0.0, 0.0, 0.0), "right": (0.125, 1.0, 1.0)}
 COLOUR_AT_LEFT_FACE = {"T1FloorColourRegionOn": "1", "T1FloorColourRegionLeft": "0 0 0",
                        "T1FloorColourRegionRight": "0.03125 0.53125 1",
                        "T1FloorColourRegionFlagTracers": "0"}
+# CellFlaggingMethod 12 then 0: method 12 sets the flagged count only below its minimum level,
+# so once the region is released (minimum level 0) Enzo stopped with "No valid
+# CellFlaggingMethod specified" (Grid_SetFlaggingField.C:331; the local rehearsal, source notes
+# §41); method 0 flags nothing and gives the count.
 SEAM = dict(COLOUR_AT_LEFT_FACE, TopGridDimensions="16 16 16", MaximumRefinementLevel="1",
-            StaticHierarchy="0", CellFlaggingMethod="12",
+            StaticHierarchy="0", CellFlaggingMethod="12 0",
             MustRefineRegionLeftEdge="0 0 0", MustRefineRegionRightEdge="0.125 1 1",
             MustRefineRegionMinRefinementLevel="1", MustRefineRegionTimeType="0",
             MustRefineRegionFile=SEAM_TIME_FILE,

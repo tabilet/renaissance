@@ -2379,3 +2379,127 @@ All four are faults in my code or in how it used Grackle; none is in the scienti
 Tests: `ArchiveLaunchDir` in `t1/test_launch.py` (the named launch directory moved and the current
 one left, a missing or bad name refused before any change, the Enzo binary path, the one-zone
 build's place and option); `params/test_params.py` (no `Grackle_DIR`).
+
+## 41. T1's third attempt (2026-12-23), a local rehearsal, and the fixes for a fourth
+
+**What happened.** Peter started the third attempt from the 01:52 UTC note. `archive` (four
+moves), `plan`, `camb` (`camb_built`) and `build` (`built`, 01:56:57 to 02:06:42 UTC) passed:
+for the first time the whole build worked, the one-zone driver included. `stageA` ran from
+02:06:51 and the six-hour cap stopped it at 07:54:53 UTC (exit 1, `cap_reached`), in the fifth of
+about 39 Enzo runs; no gate was judged and `stageB` did not run. The yixin session's launcher
+once refused `build` because its own check matched itself; nothing had started, it corrected
+the check and started `build` once (its reply says so). The records came back on
+`local/stg04-3d-t1-attempt3` (`70a967c`); all 64 files match their `SHA256SUMS` (`b6ce81df…`,
+as the reply says).
+
+**The yixin session's three findings, all confirmed here.**
+1. *The collapse runs stall in Grackle's solver.* From cycle 24 Grackle's `solve_rate_cool_g.F`
+   used all 10,000 subcycles on rows of cells (`MULTI_COOL iter > 10000`, 500,000 to 870,000
+   times a run) and each root step took about an hour. The shipped collapse example's units put
+   the finest cell (16 root cells, 8 levels) at 50 AU, so the floor first acts near
+   n ~ 1e13 cm^-3, where three-body H2 formation makes the network stiff. The main run's finest
+   cell is 1 Mpc/h / 256 / 2^8 comoving, about 0.75 pc proper at z = 28, so its floor acts at
+   densities some 1e7 times lower. The unpatched build stalls alike.
+2. *The runs stop too early to count.* `StopCPUTime = 2400` ended them at cycles 27 to 29 of
+   600; a CPU-time stop is not the intended end, so every test on them would have failed.
+3. *Repeat runs differ.* Two runs of one binary on 8 ranks differed by 1e-3 at cycle 10.
+
+**A local rehearsal.** Rather than send a fourth attempt on reasoning alone, I built Grackle
+3.4.0 and the three Enzo builds here (this cloud machine: 4 cores, Open MPI 4.1.6, HDF5 1.10,
+GCC and gfortran; the same pinned sources and patches) and ran stage A's Enzo runs through the
+runner's own `stages.run_one` and `stages.judge_stage_a`, with the cap, space and process
+handling replaced by plain stand-ins and 8 ranks sharing the 4 cores. `ic_64` (MUSIC and CAMB)
+was left out. The rehearsal found six more faults, none of which T1 had reached on yixin; each is
+fixed below and was rerun here.
+
+**The fixes.**
+1. *Ordered receives (finding 3).* Enzo's `CommunicationReceiveHandler.C` handles receives as
+   they complete (`MPI_Waitsome`), and several handlers add into shared cells: particle and
+   baryon mass deposits, overlapping mass fields and flux corrections. Here 1-rank and 2-rank
+   collapse runs repeated exactly, and 4-rank runs differed by 1e-4 to 1e-2 by cycle 5 to 20, as
+   on yixin. `enzo-patch/stg04-ordered-receives.diff` waits for every posted receive
+   (`MPI_Waitall`) and then handles them in posted order, a six-line change applied first in
+   all three builds, so each comparison has it on both sides. With it, two 4-rank and two
+   8-rank runs each repeated exactly, 1-rank runs were unchanged, and the run time was the same.
+2. *Collapse units (finding 1).* Density down by S = 1e7 and length and time up by sqrt(S)
+   (`problems.COLLAPSE_SCALE`) put the finest cell at 0.77 pc, as in the main run, and leave
+   rho L^2 and rho t^2 unchanged, so the Jeans length in cells and G in code units are the same
+   and the gravity and hydrodynamics are identical in code units; only the chemistry and
+   cooling see densities 1e7 lower. The floor first acts at code time 5.158, in cycle 34, on the
+   finest level, and no run logged a `MULTI_COOL` failure.
+3. *The intended end (finding 2).* `StopCycle = 40` is the collapse runs' intended end, with a
+   dump every 5 cycles, so floor test 1 has the dumps at 35 and 40 after its first events;
+   `StopCPUTime = 3600` stays only as a backstop, and a run it stops still fails.
+4. *Sheared-flow runs (rehearsal).* Every ProblemType 8 run stopped at its first write:
+   `KHInitialize.C` labels only the five fields it sets, so with `DualEnergyFormalism = 1` the
+   gas-energy field had no name (`H5Dcreate` with a NULL name). These flows are adiabatic and
+   smooth, and `_kh` now sets `DualEnergyFormalism = 0`.
+5. *Placed tracers on several ranks (rehearsal).* `T1PlaceTracers` (diagnostic build) raised the
+   placed tile's particle count only on its owner, and Enzo sizes a particle transfer's receive
+   buffer from the receiving rank's copy of that count, so the first write on 2 or more ranks
+   stopped on `MPI_ERR_TRUNCATE` in `CommunicationCombineGrids`. The count now goes up on every
+   rank (`Grid_T1Leaf.C`, `FloorHistoryLeaves.C`).
+6. *Floor test 1's judge (rehearsal).* The rescaled floor run logs 125,788 floor events with
+   49.8 million tracer entries (1.4 GB). `evaluate.read_floor_events` kept every split line and
+   a Python set per event and ran out of memory (13.5 GB); it now reads line by line and keeps
+   each event's tracers as one int64 array, and `exposed_flagged_after` checks by dump interval
+   (the union of the tracers first followed by each dump must be flagged in it and in every later
+   dump), with a test that it gives the event-by-event verdicts and counts.
+7. *Ghost-only floor events (rehearsal).* 42,043 of those events act only in ghost zones
+   (`n_active = 0`, no active mass), which Enzo's hydro solve covers and the next exchange
+   overwrites; the judge refused the whole series for them. `evaluate.valid_events` now asks for
+   at least one event on active cells and every other event valid or ghost-only, in floor test 1
+   and in stage B's pulse evidence; the pulse window starts at the first event on active cells.
+8. *Floor_Colour near 1e-35 (rehearsal).* The sweeps keep Floor_Colour >= 0, not at the tiny
+   colour minimum, so diffusion carried it down to about 1e-35, where `interp3d.F`'s limiter
+   (its 1e-35 regularization) failed and Enzo stopped with an interpolation error in the refining
+   sheared-flow runs. The floor patch now sets phi below 1e-20 to 0 on every grid at the start of
+   each hydro step (`grid::FloorHistoryFlush`); zeros stay zero and the mass removed is below 1e-20
+   of the gas in each cell. The main run's builds carry this change, since the same decay would
+   reach it.
+9. *The removed-child seam case (rehearsal).* Method 12 sets the flagged count only below its
+   minimum level, so when the region was released Enzo stopped with "No valid CellFlaggingMethod
+   specified"; HS-21 now uses `CellFlaggingMethod = 12 0` (method 0 flags nothing).
+
+**Rehearsed so far, with every fix above** (8 ranks on 4 cores here; yixin has 8 cores).
+| Run | Wall time | End reached | Grackle failures |
+|---|---|---|---|
+| `floor_acts` diag | 513 s | cycle 40 | 0 |
+| `no_floor_control` patched | 988 s | cycle 40 | 0 |
+| `unchanged_hydro` patched / unpatched | 445 s / 500 s | cycle 40 | 0 |
+| `diag_equivalence` patched / diag | 502 s / 439 s | cycle 40 | 0 |
+| `diag_equivalence_kh` patched / diag | 23 s / 28 s | t = 3 | 0 |
+| `two_rank_clamp` 1 and 2 ranks, `mixing_leakage` | 5 to 29 s | yes | 0 |
+
+Floor test 1's judge passes on the rehearsed run (125,788 events, 4,535 tracers reached, all
+flagged afterwards, 140,541 checks). `unchanged_hydro` patched and unpatched are identical in
+every compared field at every dump through cycle 40 on 8 ranks. In an earlier pass, with fixes 4
+and 5 but before 8 and 9, the pancake, the periodic flow, the tracer restart (both halves and the
+resumed leg), the streaming decay, the static and moving tracer leaf cases, the dump-model cases,
+the CPU-time split and its reload, the ghost-source case and the right-face case all exited 0, in
+1 to 50 s each. Stage A's full judge has not yet been run over a complete set: on that pass it was
+still reading dumps after an hour, which itself needs a look before the time budget is set.
+
+**Floor tests 4 to 7 cannot pass as designed (rehearsal, not fixed).** They run the sheared flow
+with phi = 1 on the inner stream and ask, on every leaf cell of every dump, 0 <= phi <= 1 and the
+leaf sum of rho phi dV kept to 1e-12, and for test 6 the same phi and flags on 1 and 8 ranks.
+Measured here:
+- *phi above 1.* Enzo's colour advection lets phi = Floor_Colour / rho exceed 1: by up to 1.3% on
+  a quarter of a million cells with the 2:1 density jump, and by 0.04% to 0.4% with equal
+  densities. phi stays >= 0 everywhere.
+- *Mass drift once refining.* With three levels the gas mass itself drifts by up to 6e-7 and
+  phi's by 1e-6; with two levels both hold to 1e-16 until t = 1.25 and then drift by 1e-10. The
+  phi drift follows the gas's, so it is Enzo's AMR, not the patch.
+- *Refinement.* By slope (method 1, tests 5 to 7) the whole box is at level 2 from the start,
+  so nothing refines or derefines and one run takes about 40 minutes here; by shear at the
+  default threshold nothing refines with equal densities; at 0.1, with two levels, the layer
+  refines and derefines and test 5's derefinement check passes (120 s).
+- *1 and 8 ranks.* With dynamic refinement the hierarchies differ from cycle 0 (76,800 and
+  33,792 leaf cells), so test 6's leaf-by-leaf comparison cannot hold.
+- *A further fault.* On 1 rank, `FloorHistoryDecideAtLeaves` stopped at t = 1.01 on a tracer at
+  x = 1.0011 on a level-1 grid ("has no root grid"); not yet traced.
+These need a design decision (which properties the tests hold Enzo to, and how), which goes to
+Dots before any code changes.
+
+**State.** Code and patches as above, uncommitted parts committed with these notes; the
+rehearsal's runs stay on this machine. Nothing has run on yixin since the third attempt.

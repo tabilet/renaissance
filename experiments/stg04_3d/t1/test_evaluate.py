@@ -169,7 +169,7 @@ class Floor(unittest.TestCase):
             write(d, 1, "CHECK 2.0 20 0 0\nCHECK 3.0 30 0 0\n")        # an empty rank still checks
             ev, until = E.read_floor_events(d, 2)
             self.assertEqual([e["time"] for e in ev], [1.5, 2.5])
-            self.assertEqual(ev[0]["tracers"], {7, 9})
+            self.assertEqual(set(ev[0]["tracers"].tolist()), {7, 9})
             self.assertEqual(until, 3.0)
             with self.assertRaises(ValueError):
                 E.read_floor_events(d, 3)                              # rank 2 missing
@@ -466,3 +466,59 @@ class KnownFlows(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExposedByIntervals(unittest.TestCase):
+    """Source notes §41: the interval form of exposed_flagged_after gives the event-by-event
+    verdicts and counts."""
+
+    @staticmethod
+    def by_events(events, dumps, until=None):
+        misses, unc, checked = 0, 0, 0
+        for e in events:
+            if not e["tracers"]:
+                continue
+            later = [d for d in dumps if d["time"] > e["time"] and (until is None or d["time"] <= until)]
+            if not later:
+                unc += 1
+                continue
+            for d in later:
+                checked += 1
+                fl = set(np.asarray(d["tracers"]["id"])[np.asarray(d["tracers"]["flag"], bool)].tolist())
+                misses += bool(set(e["tracers"]) - fl)
+        return (not misses and not unc), checked
+
+    def test_matches_event_by_event(self):
+        rng = np.random.default_rng(41)
+        for trial in range(200):
+            n_dumps = int(rng.integers(1, 5))
+            dumps = []
+            for j in range(n_dumps):
+                ids = np.arange(30)
+                dumps.append({"time": float(j + 1), "cycle": j,
+                              "tracers": {"id": ids, "flag": rng.random(30) < (0.97 if trial % 2 else 0.6)}})
+            events = [{"time": float(rng.uniform(0, n_dumps + 0.5)),
+                       "tracers": set(rng.choice(30, int(rng.integers(0, 4)), replace=False).tolist())}
+                      for _ in range(int(rng.integers(0, 6)))]
+            events.sort(key=lambda e: e["time"])
+            until = None if trial % 3 else float(n_dumps)
+            ok, det = E.exposed_flagged_after(events, dumps, checked_until=until)
+            ok2, checked2 = self.by_events(events, dumps, until)
+            self.assertEqual(ok, ok2, trial)
+            self.assertEqual(det["checks"], checked2, trial)
+
+
+class GhostOnlyEvents(unittest.TestCase):
+    """Source notes §41: events whose acted cells are all ghost zones are allowed beside valid
+    ones, and never start the pulse window."""
+
+    def ev(self, t, n_active, mass, tracers=()):
+        return {"time": t, "dx": 1.0, "n_all": 5, "n_active": n_active, "mass_active": mass,
+                "phi_min": 1.0, "n_nonfinite": 0, "tracers": set(tracers), "rank": 0}
+
+    def test_series(self):
+        self.assertTrue(E.valid_events([self.ev(1.0, 0, 0.0), self.ev(1.1, 2, 0.5)]))
+        self.assertFalse(E.valid_events([self.ev(1.0, 0, 0.0)]))              # nothing active
+        self.assertFalse(E.valid_events([self.ev(1.0, 2, 0.0), self.ev(1.1, 2, 0.5)]))
+        self.assertFalse(E.valid_events([self.ev(1.0, 0, 0.3), self.ev(1.1, 2, 0.5)]))
+        self.assertFalse(E.valid_events([]))

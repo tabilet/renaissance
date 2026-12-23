@@ -370,7 +370,8 @@ class Wired(unittest.TestCase):
                 rec = json.load(f)
         self.assertEqual(rec["patch_sha256"],
                          {os.path.basename(runmod.PATCH): runmod.PATCH_SHA256,
-                          os.path.basename(runmod.DIAG_PATCH): runmod.DIAG_SHA256})
+                          os.path.basename(runmod.DIAG_PATCH): runmod.DIAG_SHA256,
+                          os.path.basename(runmod.ORDER_PATCH): runmod.ORDER_SHA256})
     def test_the_reload_leg_is_planned_and_run_from_the_last_dump(self):
         runs = [x for x in runmod.plan_runs("A") if x[0] == "cpu_dump_split"]
         self.assertEqual([(x[3], x[5]) for x in runs], [("", None), ("-reload", "reload")])

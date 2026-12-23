@@ -77,7 +77,7 @@ class Problems(unittest.TestCase):
         self.assertEqual(lo_x, 0.5)                          # every tracer starts right of the seam
 
         s21 = P.enzo_params("tracer_removed_child_seam", "diag")
-        self.assertEqual((s21["CellFlaggingMethod"], s21["MaximumRefinementLevel"]), ("12", "1"))
+        self.assertEqual((s21["CellFlaggingMethod"], s21["MaximumRefinementLevel"]), ("12 0", "1"))
         self.assertEqual(s21["MustRefineRegionFile"], P.SEAM_TIME_FILE)
         rows = [l.split() for l in P.extra_files("tracer_removed_child_seam")[P.SEAM_TIME_FILE].splitlines()]
         self.assertTrue(all(len(r) == 8 for r in rows))
@@ -318,7 +318,7 @@ class Runner(unittest.TestCase):
         self.assertFalse(r["verdict"])
         self.assertIn("-half", r["why"])
         self.assertEqual(S.intended_end("restart", "diag", "-half"), {"end_time": 1.0})
-        self.assertEqual(S.intended_end("floor_acts", "diag", "")["end_cycle"], 600)
+        self.assertEqual(S.intended_end("floor_acts", "diag", "")["end_cycle"], P.COLLAPSE_STOP_CYCLE)
         self.assertEqual(S.intended_end("tracer_restart", "patched", "-half"), {"end_redshift": 5.0})
 
     def test_set_param_on_a_restart_file(self):
@@ -337,3 +337,33 @@ class Runner(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Attempt3Fixes(unittest.TestCase):
+    """T1 attempt 3 (source notes §41): the rescaled collapse units and the ordered receives."""
+
+    def test_collapse_units_keep_gravity_and_jeans_number(self):
+        u = P.COLLAPSE_UNITS
+        rho, L, t = float(u["DensityUnits"]), float(u["LengthUnits"]), float(u["TimeUnits"])
+        self.assertAlmostEqual(rho * L ** 2 / (1.673e-20 * 3.0857e18 ** 2), 1.0, places=4)
+        self.assertAlmostEqual(rho * t ** 2 / (1.673e-20 * 3.1557e11 ** 2), 1.0, places=4)
+        self.assertEqual(u["GravitationalConstant"], "1.39698e-3")
+        finest_pc = L / 3.0857e18 / 16 / 2 ** 8
+        self.assertTrue(0.5 < finest_pc < 1.0, finest_pc)
+
+    def test_collapse_stops_on_cycle_with_dumps_after_the_floor(self):
+        p = P.enzo_params("floor_acts", "diag")
+        self.assertEqual(p["StopCycle"], str(P.COLLAPSE_STOP_CYCLE))
+        self.assertEqual(p["CycleSkipDataDump"], str(P.COLLAPSE_DUMP_CYCLES))
+        self.assertGreater(int(p["StopCPUTime"]), 0)
+        self.assertEqual(S.intended_end("floor_acts", "diag", ""), {"end_cycle": 40, "end_time": 1000.0})
+
+    def test_every_build_has_the_ordered_receives(self):
+        for build, patches in R.ENZO_BUILDS.items():
+            self.assertEqual(patches[0], R.ORDER_PATCH, build)
+        self.assertEqual(R.ENZO_BUILDS["unpatched"], (R.ORDER_PATCH,))
+        self.assertEqual(R.sha256(R.ORDER_PATCH), R.ORDER_SHA256)
+        with open(R.ORDER_PATCH) as f:
+            text = f.read()
+        self.assertIn("MPI_Waitall(TotalReceives, CommunicationReceiveMPI_Request, ListOfStatuses);", text)
+        self.assertEqual(text.count("\n+") - text.count("\n+++"), 6)

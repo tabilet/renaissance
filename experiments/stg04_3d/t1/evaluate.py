@@ -84,11 +84,16 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
         path = os.path.join(run_dir, f"t1floor_events.{r:04d}.txt")
         if not os.path.exists(path):
             raise ValueError(f"rank {r} wrote no floor event log")
-        with open(path) as f:
-            lines = [ln.split() for ln in f if ln.strip()]
+        # read line by line, and keep each event's tracers as one int64 array: the rescaled
+        # collapse's log holds about 50 million TRACER lines, and a list of split lines or
+        # per-event Python sets ran out of memory in the local rehearsal (source notes §41)
+        f = open(path)
         n_ev = n_tr = 0
-        cur, owed, checks = None, 0, []
-        for parts in lines:
+        cur, owed, checks, ids = None, 0, [], []
+        for ln in f:
+            parts = ln.split()
+            if not parts:
+                continue
             kind = parts[0]
             if owed and kind != "TRACER":
                 raise ValueError(f"{path}: an EVENT's tracer list is truncated")
@@ -96,8 +101,9 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
                 cur = {"time": float(parts[1]), "dx": float(parts[2]), "n_all": int(parts[3]),
                        "n_active": int(parts[4]), "mass_active": float(parts[5]),
                        "phi_min": float(parts[6]), "n_nonfinite": int(parts[7]),
-                       "tracers": set(), "rank": r}
+                       "tracers": _NO_IDS, "rank": r}
                 owed = int(parts[8])
+                ids = []
                 if not (0 <= cur["n_active"] <= cur["n_all"] and 0 <= cur["n_nonfinite"] <= cur["n_all"]
                         and cur["n_all"] > 0 and owed >= 0):
                     raise ValueError(f"{path}: an EVENT with impossible counts: {' '.join(parts)}")
@@ -105,9 +111,12 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
                 n_ev += 1
             elif kind == "TRACER" and len(parts) == 3 and cur is not None and owed > 0 \
                     and float(parts[1]) == cur["time"]:
-                cur["tracers"].add(int(parts[2]))
+                ids.append(int(parts[2]))
                 owed -= 1
                 n_tr += 1
+                if owed == 0:
+                    cur["tracers"] = np.unique(np.asarray(ids, np.int64))
+                    ids = []
             elif kind == "CHECK" and len(parts) == 5:
                 if (int(parts[3]), int(parts[4])) != (n_ev, n_tr):
                     raise ValueError(f"{path}: CHECK at {parts[1]} counts {parts[3]} events and "
@@ -126,6 +135,7 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
                 n_ev = n_tr = 0
             else:
                 raise ValueError(f"{path}: malformed event line {' '.join(parts)!r}")
+        f.close()
         if owed:
             raise ValueError(f"{path}: the last EVENT's tracer list is truncated")
         if not checks:
@@ -156,10 +166,41 @@ def _valid_event(e):
     return e["n_active"] > 0 and e["mass_active"] > 0 and math.isfinite(e["mass_active"])
 
 
+def _ghost_only(e):
+    """An event on a grid whose acted cells are all ghost zones: Enzo's hydro solve, and the
+    floor in it, covers the ghost zones, which the next boundary exchange overwrites. A third
+    of the rescaled collapse's finest-level events are of this kind (source notes §41)."""
+    return e.get("n_active", 1) == 0 and e.get("mass_active", 1) == 0
+
+
+def valid_events(events):
+    """The floor's own action over a series: at least one event on active cells, each event
+    either valid (active cells, finite positive mass) or ghost-only with no active mass."""
+    return (any(_valid_event(e) for e in events)
+            and all(_valid_event(e) or _ghost_only(e) for e in events))
+
+
 def _marked(e):
     """The patch marked every acted cell: no non-finite phi / rho, and the least finite one is
     1 to round-off."""
     return e.get("n_nonfinite", 0) == 0 and math.isfinite(e["phi_min"]) and e["phi_min"] >= 1 - 1e-12
+
+
+_NO_IDS = np.zeros(0, np.int64)
+
+
+def _ids(x):
+    """An event's tracer IDs as a sorted int64 array, from the reader's array or a set."""
+    if isinstance(x, np.ndarray):
+        return x
+    return np.asarray(sorted(x), np.int64)
+
+
+def exposed_ids(events):
+    """Every tracer any of the events reached, as a sorted int64 array."""
+    arrs = [_ids(e["tracers"]) for e in events]
+    arrs = [a for a in arrs if len(a)]
+    return np.unique(np.concatenate(arrs)) if arrs else _NO_IDS
 
 
 def _flagged_ids(d):
@@ -170,22 +211,51 @@ def _flagged_ids(d):
 def exposed_flagged_after(events, dumps, checked_until=None):
     """Every event that reached tracers has a dump after its step began, and each of its tracers
     is flagged in every such dump. An event after the last dump (or after the logs' last common
-    CHECK) has no later evidence and fails. Returns (ok, details)."""
-    misses, uncovered, checked = [], [], 0
+    CHECK) has no later evidence and fails. Returns (ok, details).
+
+    The same test as event by event, done by intervals: the events whose first later dump is the
+    k-th reached the union of their tracers, and every dump from the k-th on must flag that union
+    (the rescaled collapse logs 125,000 events and 50 million tracer entries). On a miss, the
+    events are gone through one by one for the report."""
+    later_dumps = [d for d in dumps if checked_until is None or d["time"] <= checked_until]
+    times = np.asarray([d["time"] for d in later_dumps], float)
+    flagged = []
+    for d in later_dumps:
+        tr = d["tracers"]
+        flagged.append(np.unique(np.asarray(tr["id"], np.int64)[np.asarray(tr["flag"], bool)]))
+    groups = [[] for _ in later_dumps]
+    uncovered, checked = [], 0
     for e in events:
-        if not e["tracers"]:
+        ids = _ids(e["tracers"])
+        if not len(ids):
             continue
-        later = [d for d in dumps if d["time"] > e["time"]
-                 and (checked_until is None or d["time"] <= checked_until)]
-        if not later:
+        k = int(np.searchsorted(times, e["time"], side="right"))   # first dump after the event
+        if k == len(later_dumps):
             uncovered.append(e["time"])
             continue
-        for d in later:
-            checked += 1
-            lost = e["tracers"] - _flagged_ids(d)
-            if lost:
-                misses.append({"event_time": e["time"], "dump_cycle": d["cycle"],
-                               "unflagged": sorted(lost)[:20]})
+        checked += len(later_dumps) - k
+        groups[k].append(ids)
+    need, missed = _NO_IDS, False
+    for j, g in enumerate(groups):
+        if g:
+            need = np.union1d(need, np.unique(np.concatenate(g)))
+        if len(need) and not np.all(np.isin(need, flagged[j], assume_unique=True)):
+            missed = True
+            break
+    misses = []
+    if missed:
+        for e in events:
+            ids = _ids(e["tracers"])
+            if not len(ids):
+                continue
+            for j, d in enumerate(later_dumps):
+                if d["time"] > e["time"]:
+                    lost = np.setdiff1d(ids, flagged[j], assume_unique=True)
+                    if len(lost):
+                        misses.append({"event_time": e["time"], "dump_cycle": d["cycle"],
+                                       "unflagged": lost[:20].tolist()})
+            if len(misses) >= 10:
+                break
     return not misses and not uncovered, {"checks": checked, "misses": misses[:10],
                                           "events_without_a_later_dump": uncovered[:10]}
 
@@ -206,25 +276,29 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
                     candidates=candidates,
                     floor_physics=_rec(False, "the floor never acted on the finest level"),
                     marking=_rec(None, "nothing to mark"))
-    valid = all(_valid_event(e) for e in fine)
+    valid = valid_events(fine)
+    ghost_only = sum(1 for e in fine if _ghost_only(e))
     phi_ok = all(_marked(e) for e in fine)
-    exposed = set().union(*(e["tracers"] for e in fine))
+    exposed = exposed_ids(fine)
     flag_ok, detail = exposed_flagged_after(fine, dumps, checked_until)
-    ok = valid and phi_ok and bool(exposed) and flag_ok and detail["checks"] > 0
+    ok = valid and phi_ok and bool(len(exposed)) and flag_ok and detail["checks"] > 0
     why = ("phi = rho wherever the floor acted, and every tracer it reached flagged afterwards"
            if ok else "an event lacks active cells, mass or a finite ratio" if not valid else
-           "no tracer was reached" if not exposed else
+           "no tracer was reached" if not len(exposed) else
            "phi was not set where the floor acted" if not phi_ok else
            "an exposure has no later dump" if detail["events_without_a_later_dump"] else
            "no dump after an event" if not detail["checks"] else "a reached tracer was not flagged")
-    times = sorted({e["time"] for e in fine})[:20]
+    # the first times the floor acted on active finest-level cells (ghost-only events excluded):
+    # stage B's pulse window starts at the first of them
+    times = sorted({e["time"] for e in fine if _valid_event(e)})[:20] or [None]
     # the floor's own action (it raised the pressure on active finest-level cells with positive
     # mass and a finite ratio) apart from the patch's marking of it (phi and the tracer flags)
     physics = _rec(valid, "the floor acted on valid finest-level cells" if valid else
                    "an event lacks active cells, mass or a finite ratio")
-    mark_ok = phi_ok and bool(exposed) and flag_ok and detail["checks"] > 0
+    mark_ok = phi_ok and bool(len(exposed)) and flag_ok and detail["checks"] > 0
     marking = _rec(mark_ok if valid else None, why if valid else "the floor's action is invalid")
-    return _rec(ok, why, events=len(fine), exposed_tracers=len(exposed), first_time=times[0],
+    return _rec(ok, why, events=len(fine), ghost_only_events=ghost_only,
+                exposed_tracers=len(exposed), first_time=times[0],
                 event_times=times, **detail, candidates=candidates, floor_physics=physics,
                 marking=marking)
 
@@ -489,7 +563,7 @@ def pulse_traced(dumps, t_end, events=None, t_start=None):
         return _rec(False, "the floor acted outside the pulse window", cycle=d["cycle"],
                     outside=outside_window(events, t_start, t_end)[:10])
     inside = [e for e in events if (t_start is None or e["time"] >= t_start) and e["time"] < t_end]
-    exposed = set().union(*(e["tracers"] for e in inside)) if inside else set()
+    exposed = set(exposed_ids(inside).tolist())
     if not exposed:
         return _rec(False, "the pulse reached no tracer", cycle=d["cycle"], events=len(inside))
     tr = d["tracers"]

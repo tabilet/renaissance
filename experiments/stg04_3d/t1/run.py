@@ -32,11 +32,19 @@ OUT = f"{ROOT}/t1"
 UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build step
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
-PATCH_SHA256 = "16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f"
-DIAG_SHA256 = "ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38"
+PATCH_SHA256 = "7f0e45a246fc757580e088c2dfc241eb64fb4e8deb22b8de2bf3fd4c1f792827"   # §41: phi below 1e-20 flushed to 0
+DIAG_SHA256 = "2d3c39a33319665203d50d4546a0d6d90bbd867e81385c97f8e41e0709e859b9"   # §41: T1PlaceTracers counts on every rank
+# Enzo handles receives in the order they complete, so sums into shared cells (mass deposits,
+# overlapping mass fields, flux corrections) change at round-off with arrival order and runs on
+# more than two ranks do not repeat (T1 attempt 3; source notes §41). This waits for all and
+# handles them in posted order; it goes into all three builds, so every comparison keeps it on
+# both sides.
+ORDER_PATCH = "experiments/stg04_3d/enzo-patch/stg04-ordered-receives.diff"
+ORDER_SHA256 = "1a33cda19ba70ff0b5281157ca56ef35dd6d3d789398d7adb738287f37db3492"
 JOBS = "8"
 
-ENZO_BUILDS = {"patched": (PATCH,), "unpatched": (), "diag": (PATCH, DIAG_PATCH)}
+ENZO_BUILDS = {"patched": (ORDER_PATCH, PATCH), "unpatched": (ORDER_PATCH,),
+               "diag": (ORDER_PATCH, PATCH, DIAG_PATCH)}
 
 # The pinned sources (source notes §1): repository, commit, and the sha256 of
 # `git archive --format=tar <commit>`, checked before anything is built.
@@ -161,8 +169,8 @@ def sha256(path):
 
 
 def check_patch_hashes():
-    got = {PATCH: sha256(PATCH), DIAG_PATCH: sha256(DIAG_PATCH)}
-    want = {PATCH: PATCH_SHA256, DIAG_PATCH: DIAG_SHA256}
+    got = {PATCH: sha256(PATCH), DIAG_PATCH: sha256(DIAG_PATCH), ORDER_PATCH: sha256(ORDER_PATCH)}
+    want = {PATCH: PATCH_SHA256, DIAG_PATCH: DIAG_SHA256, ORDER_PATCH: ORDER_SHA256}
     bad = {p: got[p] for p in got if got[p] != want[p]}
     if bad:
         raise SystemExit(f"patch hashes differ from the run sheet: {bad}")

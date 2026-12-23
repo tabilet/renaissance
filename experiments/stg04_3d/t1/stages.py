@@ -1104,11 +1104,12 @@ def _pulse_leg(name, rec, args, kw):
     if outside:
         return {"verdict": False, "evidence": "floor_outside_window",
                 "why": "the floor acted outside the pulse window", "outside": outside[:10]}, d
-    # both legs: the floor must have acted in the window, by the log's own valid events (the
-    # existing evaluate._valid_event, no new threshold); an empty or invalid series beside a
+    # both legs: the floor must have acted in the window, by the log's own valid events
+    # (evaluate.valid_events: on active cells, ghost-only events allowed beside them, source
+    # notes §41; no new threshold); an empty or invalid series beside a
     # positive marked mass is contradictory evidence, never judged (Dots' 21:05 UTC review)
     inside = [e for e in ev if t0 <= e["time"] < t_end]
-    if not inside or not all(evaluate._valid_event(e) for e in inside):
+    if not inside or not evaluate.valid_events(inside):
         return {"verdict": None, "evidence": "missing", "events_in_window": len(inside),
                 "why": "no valid floor event in the pulse window" if not inside else
                        "a floor event in the pulse window is not a valid action"}, d

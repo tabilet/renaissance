@@ -151,7 +151,7 @@ index c2a891a..e9bb9b8 100644
      fprintf(stdout, "FloorHistoryInitialize: added Floor_Colour as field %"ISYM
  	    " (threshold %"GSYM", tracer attribute %"ISYM")\n",
 diff --git a/src/enzo/FloorHistoryLeaves.C b/src/enzo/FloorHistoryLeaves.C
-index 845abaa..e981d98 100644
+index 845abaa..f16342c 100644
 --- a/src/enzo/FloorHistoryLeaves.C
 +++ b/src/enzo/FloorHistoryLeaves.C
 @@ -32,6 +32,8 @@
@@ -424,9 +424,9 @@ index 845abaa..e981d98 100644
 +      if (!in)
 +	continue;
 +      found++;
++      if (G->T1LeafPlaceTracer(p, PINT(next + k)) == FAIL)   /* every rank's count */
++	ENZO_FAIL("T1PlaceTracers: cannot add the tracer.\n");
 +      if (G->ReturnProcessorNumber() == MyProcessorNumber) {
-+	if (G->T1LeafPlaceTracer(p, PINT(next + k)) == FAIL)
-+	  ENZO_FAIL("T1PlaceTracers: cannot add the tracer.\n");
 +	if (T1LeafDecisionLog)
 +	  T1LeafWrite("PLACED %"PISYM" %a %a %a %"ISYM" 0 %a %a %a %a %a %a\n", PINT(next + k),
 +		      double(p[0]), double(p[1]), double(p[2]), MyProcessorNumber,
@@ -1031,10 +1031,10 @@ index 0000000..0ad2cf3
 +}
 diff --git a/src/enzo/Grid_T1Leaf.C b/src/enzo/Grid_T1Leaf.C
 new file mode 100644
-index 0000000..5954667
+index 0000000..150ee67
 --- /dev/null
 +++ b/src/enzo/Grid_T1Leaf.C
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,122 @@
 +/***********************************************************************
 +/
 +/  STG-04 T1 DIAGNOSTIC BUILD: GRID ACCESSORS FOR THE LEAF DECISION RECORD
@@ -1105,8 +1105,13 @@ index 0000000..5954667
 +
 +int grid::T1LeafPlaceTracer(FLOAT pos[], PINT id)
 +{
-+  if (ProcessorNumber != MyProcessorNumber)
++  /* Every rank keeps each grid's particle count, and a transfer sizes its
++     receive buffer from the receiving rank's copy (CommunicationCombineGrids'
++     CommunicationSendParticles), so the count goes up on every rank. */
++  if (ProcessorNumber != MyProcessorNumber) {
++    NumberOfParticles++;
 +    return SUCCESS;
++  }
 +  int i, dim, j, N = NumberOfParticles;
 +  FLOAT *TempPos[MAX_DIMENSION];
 +  float *TempVel[MAX_DIMENSION], *TempMass = ParticleMass,

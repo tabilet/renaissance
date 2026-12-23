@@ -103,5 +103,19 @@ It changes no field, flag or particle. Applies after the floor patch on a clean 
 the changed files pass a syntax-only compile against the system HDF5 1.10 and Open MPI headers,
 with and without USE_MPI, with no error and no warning on the changed lines. Not built.
 SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
-ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38.
+2d3c39a33319665203d50d4546a0d6d90bbd867e81385c97f8e41e0709e859b9 (revised after T1's third
+attempt, source notes §41: `T1PlaceTracers` now raises the placed tile's particle count on
+every rank, not only its owner's, since Enzo sizes a particle transfer's receive buffer from
+the receiving rank's copy of that count; the first multi-rank write stopped on
+MPI_ERR_TRUNCATE in the local rehearsal. Before: ede3fe2b04ac…afe33e38.)
+
+## stg04-ordered-receives.diff (T1's third attempt, source notes §41)
+
+Against 7409c9a, applied first in all three builds. `CommunicationReceiveHandler.C` waits for
+every posted receive (`MPI_Waitall`) and then handles them in posted order, in place of
+`MPI_Waitsome` and arrival order. Several handlers add into shared cells (particle and baryon
+mass deposits, overlapping mass fields, flux corrections), so with arrival order a run on more
+than two ranks changed at round-off from run to run, and the collapse amplified it to 1e-3 by
+cycle 10. Built and run locally: two 4-rank and two 8-rank collapse runs each repeat exactly,
+1-rank runs are unchanged, and the run time is the same. SHA-256: see `t1/run.ORDER_SHA256`.
 

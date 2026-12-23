@@ -170,7 +170,8 @@ class StageBGate(unittest.TestCase):
             args.stage_a_sha256 = stages.runmod.read_json_bytes(
                 os.path.join(out, "record-stageA.json"))[1]
             with mock.patch.object(stages, "binding", lambda: dict(self.NOW)), \
-                    mock.patch.object(stages, "run_one") as run_one:
+                    mock.patch.object(stages.runmod, "OUT", out), \
+                    mock.patch.object(stages, "run_one") as run_one:      # the cap file in out
                 with self.assertRaises(SystemExit) as cm:
                     stages.run_stage("B", args, None, out)
             self.assertIn("not the frozen", str(cm.exception))

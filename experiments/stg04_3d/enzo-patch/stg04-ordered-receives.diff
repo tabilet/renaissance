@@ -1,0 +1,19 @@
+diff --git a/src/enzo/CommunicationReceiveHandler.C b/src/enzo/CommunicationReceiveHandler.C
+index d3323e7..3bc0eb5 100644
+--- a/src/enzo/CommunicationReceiveHandler.C
++++ b/src/enzo/CommunicationReceiveHandler.C
+@@ -77,8 +77,12 @@ int CommunicationReceiveHandler(fluxes **SubgridFluxesEstimate[],
+ 
+     float time1 = ReturnWallTime();
+ 
+-    MPI_Waitsome(TotalReceives, CommunicationReceiveMPI_Request,
+-		 &NumberOfCompleteRequests, ListOfIndices, ListOfStatuses);
++    /* STG-04 T1: wait for every receive, then handle them in the order they were
++       posted, so the floating-point sums into shared cells (particle and baryon
++       mass deposits, overlapping mass fields, flux corrections) do not depend on
++       arrival order and a run on the same ranks repeats exactly. */
++    MPI_Waitall(TotalReceives, CommunicationReceiveMPI_Request, ListOfStatuses);
++    NumberOfCompleteRequests = 0;
+ //    printf("MPI: %"ISYM" %"ISYM" %"ISYM"\n", TotalReceives, 
+ //	   ReceivesCompletedToDate, NumberOfCompleteRequests);
+ 
