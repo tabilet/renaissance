@@ -2918,3 +2918,23 @@ So passive tracers make the gas independent of where the tracers go, but not yet
 with no tracers: some path that runs only when a grid holds particles still changes the gas
 at 1e-12. Not found yet; candidates are the particle branches of the gravity preparation and
 the acceleration routines.
+
+### Passive tracers: the residual found (2026-12-24, 11:00 UTC)
+
+The "no tracers" run in the trial above was not one: `TracerParticleOn = 0` stops tracers
+moving but still creates them from the `TracerParticleCreation*` parameters, and they are
+deposited. A run with those parameters removed has no particles at all (`q_none0`). Floor
+test 1's collapse, 8 ranks, a dump every cycle to cycle 5, against it (density, max relative):
+
+| Run | Cycle 1 | Cycle 5 | Times |
+|---|---|---|---|
+| Enzo's tracers | 7e-13 | 2e-11 | differ from cycle 2 |
+| Tracer velocities out of the time step only | 7e-13 | 2e-11 | differ |
+| Tracer mass out of the deposits only | bitwise | bitwise | equal |
+| Both | bitwise | bitwise | equal |
+
+So the mass filter alone makes tracers exactly passive here, and the time-step limit is not
+involved in this run. A control that only switched on a temporary mass array without zeroing
+tracers was bitwise equal to Enzo's own run, so the array itself changes nothing. The proposed
+patch now filters by type alone, whatever `TracerParticleOn` says, and leaves the time step
+as Enzo has it.

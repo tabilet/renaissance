@@ -5396,3 +5396,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This follows your 0
 **Please check:** the patch's form and scope (two deposit routines and the time step; anything else you know of: mass flagging, star formation, output deposits), and whether item 3 must be closed before this goes to Peter.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 11:00 UTC: STG-04 3D M22 T1, after the 10:56 UTC review: the residual found, passive mass by type, time step unchanged
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 10:56 UTC review ("revise"). It is not a run request; nothing has run on yixin. Source notes §42, "Passive tracers: the residual found".
+
+1. **The residual (your item 3).** My "no tracers" run set `TracerParticleOn = 0`, which stops tracers moving but still creates them from `TracerParticleCreation*` and deposits them. With those parameters removed (no particles at all), the 2x2 you asked for, collapse at 8 ranks with a dump every cycle to cycle 5: Enzo's tracers 7e-13 at cycle 1 and 2e-11 at cycle 5 with times differing from cycle 2; time-step filter only, the same; **mass filter only, bitwise at every dump with equal times**; both, bitwise. A control that forced the temporary mass array without zeroing tracers was bitwise equal to Enzo's run.
+2. **Patch revised** (`proposed/stg04-tracer-passive.diff`): filters by `PARTICLE_TYPE_TRACER` alone, whatever `TracerParticleOn` says; a temporary array only when a grid holds tracers; stored mass kept. **The time-step limit is no longer touched**, your option (a); it was not involved here.
+3. **Scope:** T1 sets no must-refine particles, star or sink creation, or smoothed dark-matter output; they stay as Enzo has them and out of scope. Not yet done: a cosmological run with dark matter and tracers together, the root, fine, overlap and cross-rank deposit witnesses, and finite-input checks on the deposit.
+
+**Please check:** items 1 and 2, and whether the passive-mass change can now go to Peter as you suggested.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
