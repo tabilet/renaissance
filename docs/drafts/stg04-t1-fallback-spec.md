@@ -218,9 +218,9 @@ direct event-only diagnostic in the production run, or field statistics only.
   deleted to fit.
 - Separate choices Peter could make after a stop: a larger margin coefficient (hypothetical
   coarser level) with its measured censoring cost; a denser cadence; a production event log.
-
-on P1 at any cadence: stop, and the fallback
-  is not used.
+- If the sampled path labels any P1 exposed history clean at a plan cadence, or leaves no clean
+  control assessable, the sampled-only fallback is not used; Peter chooses among the options
+  above or field and core feasibility only.
 
 ## 8. Costs (to be bounded by a small benchmark first)
 
