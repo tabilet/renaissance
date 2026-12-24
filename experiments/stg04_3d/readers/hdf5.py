@@ -55,6 +55,8 @@ def cell_index(pos, box, shape):
 ENZO_TRACER_TYPE = 3
 ENZO_FLAG_DATASET = "creation_time"
 FLAG_AT_LEAST = 0.5
+ENZO_UNFLAGGED = -99999.0       # FLOAT_UNDEFINED
+ENZO_FLAGGED = 1.0
 
 
 def enzo_tracer_flags(particle_type, particle_index, creation_time):

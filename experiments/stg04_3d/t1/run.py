@@ -33,7 +33,7 @@ UPSTREAM = f"{ROOT}/src"            # the pinned sources, unpacked by the build 
 PATCH = "experiments/stg04_3d/enzo-patch/stg04-floor-history.diff"
 DIAG_PATCH = "experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff"
 PATCH_SHA256 = "ad7303edfe2bdea7f6dc3d9b6f06714d7f0add781652cc01b569b8e69b637a3b"   # §41: phi below 1e-20 flushed to 0
-DIAG_SHA256 = "367faadca14443688cfb74256bfefca6642691048bd6cf8a308f40a015ef8c27"   # §41: T1PlaceTracers counts on every rank
+DIAG_SHA256 = "d77887252058cef0d67a95e060f6ec1a65ab75738c203ab800b721e026d39c98"   # §41: T1PlaceTracers counts on every rank
 # Enzo handles receives in the order they complete, so sums into shared cells (mass deposits,
 # overlapping mass fields, flux corrections) change at round-off with arrival order and runs on
 # more than two ranks do not repeat (T1 attempt 3; source notes §41). This waits for all and

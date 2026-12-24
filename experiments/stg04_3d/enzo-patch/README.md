@@ -103,7 +103,7 @@ It changes no field, flag or particle. Applies after the floor patch on a clean 
 the changed files pass a syntax-only compile against the system HDF5 1.10 and Open MPI headers,
 with and without USE_MPI, with no error and no warning on the changed lines. Not built.
 SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
-367faadca14443688cfb74256bfefca6642691048bd6cf8a308f40a015ef8c27 (revised after T1's third
+d77887252058cef0d67a95e060f6ec1a65ab75738c203ab800b721e026d39c98 (revised after T1's third
 attempt, source notes §41: `T1PlaceTracers` now raises the placed tile's particle count on
 every rank, not only its owner's, since Enzo sizes a particle transfer's receive buffer from
 the receiving rank's copy of that count; the first multi-rank write stopped on

@@ -676,7 +676,7 @@ index f809e56..9ed3ea3 100644
  
  		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 8ca9dd1..fbbf149 100644
+index 8ca9dd1..5036953 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
 @@ -42,6 +42,7 @@
@@ -717,7 +717,7 @@ index 8ca9dd1..fbbf149 100644
    }
    delete [] Unfloored;
  
-@@ -118,6 +136,76 @@ int grid::FloorHistoryMark(float *FlooredPressure)
+@@ -118,6 +136,78 @@ int grid::FloorHistoryMark(float *FlooredPressure)
      }
    }
  
@@ -769,8 +769,10 @@ index 8ca9dd1..fbbf149 100644
 +	 uncovered, their mass, least finite phi / rho, the acted cells whose
 +	 phi / rho is not finite, and the TRACER lines that follow, so a
 +	 truncated list is detected. */
-+      if (!bad && fprintf(fp, "EVENT %"GOUTSYM" %"GOUTSYM" %"ISYM" %"ISYM" %.17g %.17g %"ISYM" %"ISYM"\n",
-+			  Time, CellWidth[0][0], nall, nact, mact, phimin, nbad, ntr) < 0)
++      /* all 17 digits (source notes §42): the judge binds each event to its
++	 CHECK interval and its dump times exactly */
++      if (!bad && fprintf(fp, "EVENT %.17g %.17g %"ISYM" %"ISYM" %.17g %.17g %"ISYM" %"ISYM"\n",
++			  double(Time), double(CellWidth[0][0]), nall, nact, mact, phimin, nbad, ntr) < 0)
 +	bad = 1;
 +      for (n = 0; n < NumberOfParticles && !bad; n++) {
 +	if (ParticleType[n] != PARTICLE_TYPE_TRACER)
@@ -779,7 +781,7 @@ index 8ca9dd1..fbbf149 100644
 +				  CellWidth[0][0], GridStartIndex, GridEndIndex,
 +				  GridDimension, FALSE);
 +	if (i >= 0 && Acted[i] &&
-+	    fprintf(fp, "TRACER %"GOUTSYM" %"PISYM"\n", Time, ParticleNumber[n]) < 0)
++	    fprintf(fp, "TRACER %.17g %"PISYM"\n", double(Time), ParticleNumber[n]) < 0)
 +	  bad = 1;
 +      }
 +      if (fp != NULL && fclose(fp) != 0)
@@ -794,7 +796,7 @@ index 8ca9dd1..fbbf149 100644
    delete [] Acted;
    return SUCCESS;
  }
-@@ -156,8 +244,29 @@ int grid::FloorHistoryFlagTracers(int NumberOfCovers, grid *Covers[])
+@@ -156,8 +246,29 @@ int grid::FloorHistoryFlagTracers(int NumberOfCovers, grid *Covers[])
  			      CellWidth[0][0], GridStartIndex, GridEndIndex,
  			      GridDimension, FALSE);
      if (i >= 0 && BaryonField[FloorNum][i] >=
@@ -825,7 +827,7 @@ index 8ca9dd1..fbbf149 100644
    }
  
    return SUCCESS;
-@@ -238,8 +347,11 @@ int grid::FloorHistoryFlush(void)
+@@ -238,8 +349,11 @@ int grid::FloorHistoryFlush(void)
      if (!(d > 0) || d - d != 0 || c - c != 0)
        ENZO_VFAIL("FloorHistoryFlush: density %"GSYM" or Floor_Colour %"GSYM
  		 " at cell %"ISYM" is not finite and positive.\n", d, c, i)

@@ -78,6 +78,7 @@ def _scan_floor_events(run_dir, ranks, on_event):
             raise ValueError(f"rank {r} wrote no floor event log")
         n_ev = n_tr = 0
         cur, owed, checks, ids = None, 0, [], []
+        t_lo = t_hi = None                # this interval's earliest and latest event times
         with open(path) as f:
             for ln in f:
                 parts = ln.split()
@@ -99,6 +100,8 @@ def _scan_floor_events(run_dir, ranks, on_event):
                             and cur["dx"] > 0):
                         raise ValueError(f"{path}: an EVENT with impossible counts: {' '.join(parts)}")
                     n_ev += 1
+                    t_lo = cur["time"] if t_lo is None else min(t_lo, cur["time"])
+                    t_hi = cur["time"] if t_hi is None else max(t_hi, cur["time"])
                     if owed == 0:
                         on_event(cur)
                 elif kind == "TRACER" and len(parts) == 3 and cur is not None and owed > 0 \
@@ -117,6 +120,16 @@ def _scan_floor_events(run_dir, ranks, on_event):
                     c, tm = int(parts[2]), float(parts[1])
                     if not math.isfinite(tm):
                         raise ValueError(f"{path}: CHECK at cycle {c} has time {parts[1]}")
+                    # each event lies in its own interval: not after this CHECK, not before the
+                    # one before it (equal times allowed; Dots' 05:41 UTC review, item 7)
+                    # 1e-13 relative: logs before §42 print EVENT times with 14 digits
+                    eps = 1e-13 * max(1.0, abs(tm))
+                    if t_hi is not None and t_hi > tm + eps:
+                        raise ValueError(f"{path}: an EVENT at {t_hi!r} comes before the CHECK at {tm!r}")
+                    if t_lo is not None and checks and t_lo < checks[-1][1] - eps:
+                        raise ValueError(f"{path}: an EVENT at {t_lo!r} comes after the CHECK at "
+                                         f"{checks[-1][1]!r}")
+                    t_lo = t_hi = None
                     if checks and checks[-1][0] == c:
                         if (n_ev, n_tr) != (0, 0):
                             raise ValueError(f"{path}: a second CHECK at cycle {c} counts lines")

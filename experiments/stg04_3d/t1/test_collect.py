@@ -280,5 +280,66 @@ class WrapPeriodic(unittest.TestCase):
                                                        (True,) * 3)[0, 0]))
 
 
+class _Q:
+    def __init__(self, a):
+        self.d = np.asarray(a, float)
+
+    def in_units(self, u):
+        return self
+
+
+class _G:
+    def __init__(self, gid, rec, n=None):
+        self.id, self.rec = gid, rec
+        self.NumberOfParticles = len(rec["particle_index"]) if n is None else n
+
+    def __getitem__(self, key):
+        return _Q(self.rec[key[1]])
+
+
+class _DS:
+    def __init__(self, grids):
+        self.field_list = [("all", "particle_type")]
+        self.index = types.SimpleNamespace(grids=grids)
+        self.domain_left_edge = _Q([0, 0, 0])
+        self.domain_right_edge = _Q([1, 1, 1])
+        self.periodicity = (True, True, True)
+
+
+def _rec(ids, types_=None, flags=None, x=None):
+    n = len(ids)
+    return {"particle_type": [3] * n if types_ is None else types_, "particle_index": ids,
+            "creation_time": [-99999.0] * n if flags is None else flags,
+            "particle_position_x": [0.5] * n if x is None else x,
+            "particle_position_y": [0.5] * n, "particle_position_z": [0.5] * n}
+
+
+class TracerRecords(unittest.TestCase):
+    """Dots' 05:41 UTC review, item 5: the grid-wise reader validates before converting."""
+
+    def test_good_and_out_of_domain(self):
+        ds = _DS([_G(1, _rec([3, 1], flags=[1.0, -99999.0], x=[1.25, 0.5])), _G(2, _rec([2]))])
+        tr = collect.particles(ds)
+        self.assertEqual(tr["id"].tolist(), [1, 2, 3])
+        self.assertEqual(tr["flag"].tolist(), [False, False, True])
+        self.assertEqual(tr["out_of_domain"], 1)
+        self.assertAlmostEqual(tr["pos"][2, 0], 0.25)
+        self.assertAlmostEqual(tr["pos_raw"][2, 0], 1.25)
+
+    def test_refused(self):
+        bad = {"duplicate within a grid": [_G(1, _rec([4, 4]))],
+               "duplicate across grids": [_G(1, _rec([4])), _G(2, _rec([4]))],
+               "count": [_G(1, _rec([1, 2]), n=3)],
+               "fractional id": [_G(1, _rec([1.5]))],
+               "flag code": [_G(1, _rec([1], flags=[0.25]))],
+               "position": [_G(1, _rec([1], x=[float("nan")]))]}
+        for name, grids in bad.items():
+            with self.assertRaises(ValueError, msg=name):
+                collect.particles(_DS(grids))
+        # a non-tracer's creation time is not a flag code
+        tr = collect.particles(_DS([_G(1, _rec([1, 2], types_=[1, 3], flags=[0.25, 1.0]))]))
+        self.assertEqual(tr["id"].tolist(), [2])
+
+
 if __name__ == "__main__":
     unittest.main()

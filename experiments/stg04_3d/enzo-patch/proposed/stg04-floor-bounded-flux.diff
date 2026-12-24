@@ -1,8 +1,8 @@
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 8ca9dd1..d01cb2b 100644
+index 8ca9dd1..e5bf969 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -243,3 +243,109 @@ int grid::FloorHistoryFlush(void)
+@@ -243,3 +243,144 @@ int grid::FloorHistoryFlush(void)
    }
    return SUCCESS;
  }
@@ -21,6 +21,25 @@ index 8ca9dd1..d01cb2b 100644
 +{
 +  for (int j = 0; j < jdim; j++) {
 +    float *d = dslice + j*idim, *c = cslice + j*idim, *m = df + j*idim, *f = cf + j*idim;
++    /* The bound needs each donor to send out no more than its own mass in
++       this sweep (Dots, 05:41 UTC review, item 2); hydro positivity checks
++       only the net update. Cells is-2 .. ie are read; active cells is-1 ..
++       ie-1 have both faces here, the ghost donor is-2 one. Fail closed. */
++    for (int u = is - 3; u <= ie + 1; u++)
++      if (!(isfinite(d[u]) && d[u] > 0 && isfinite(c[u])))
++	ENZO_VFAIL("FloorHistoryBoundedFlux: cell %"ISYM" has density %"GSYM
++		   " and floor scalar %"GSYM".\n", u, d[u], c[u])
++    for (int i = is - 1; i <= ie; i++)
++      if (!isfinite(m[i]))
++	ENZO_VFAIL("FloorHistoryBoundedFlux: mass flux at face %"ISYM" is not finite.\n", i)
++    for (int u = is - 2; u <= ie; u++) {
++      float out = 0;
++      if (u + 1 <= ie && m[u+1] > 0) out += m[u+1];
++      if (u >= is - 1 && m[u] < 0) out -= m[u];
++      if (out > d[u])
++	ENZO_VFAIL("FloorHistoryBoundedFlux: cell %"ISYM" sends out %"GSYM
++		   " of its mass %"GSYM" in one sweep.\n", u, out, d[u])
++    }
 +    for (int i = is - 1; i <= ie; i++) {       /* face i lies between cells i-1 and i */
 +      int u = (m[i] >= 0) ? i - 1 : i;
 +      float pu = c[u]/d[u], a = pu - c[u-1]/d[u-1], b = c[u+1]/d[u+1] - pu;
@@ -49,6 +68,8 @@ index 8ca9dd1..d01cb2b 100644
 +   floor scalar mass wherever the density interpolation is conservative.
 +   ParentTemp arrays have one extra coarse cell on each side; fine cell i of the
 +   temporary field lies in coarse cell i/r + 1. */
++
++double FloorHistoryProlongClosureWorst = 0;   /* largest |sum rho_k/r^3 - rho_P|/rho_P seen */
 +
 +void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
 +				float *pc, float *fd, float *fc)
@@ -96,6 +117,20 @@ index 8ca9dd1..d01cb2b 100644
 +	      dmax = fmax(dmax, dev);
 +	      dmin = fmin(dmin, dev);
 +	    }
++	lo = fmax(lo, 0.0);
++	hi = fmin(hi, 1.0);
++	/* phi_P itself may sit a rounding error outside [0, 1]: then theta is 0 */
++	if (!(isfinite(phiP) && phiP >= lo - 1e-12 && phiP <= hi + 1e-12 && pd[P] > 0 &&
++	      m > 0 && isfinite(m)))
++	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent phi %"GSYM", density %"GSYM
++		     ", children's density sum %"GSYM".\n", phiP, pd[P], m)
++	{
++	  double close = m/(Ref[0]*Ref[1]*Ref[2]) - pd[P];
++	  if (fabs(close) > FloorHistoryProlongClosureWorst*pd[P]) {
++	    FloorHistoryProlongClosureWorst = fabs(close)/pd[P];
++	    fprintf(stderr, "PROLONG_CLOSURE %"GSYM"\n", FloorHistoryProlongClosureWorst);
++	  }
++	}
 +	double alpha = 1;
 +	if (dmax > 0) alpha = fmin(alpha, (hi - phiP)/dmax);
 +	if (dmin < 0) alpha = fmin(alpha, (lo - phiP)/dmin);
@@ -169,7 +204,7 @@ index 611da5c..30c11ef 100644
  	FORTRAN_NAME(interpolate)(&GridRank,
  				  ParentTemp[field], ParentTempDim,
 diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
-index 6021bf6..954eb95 100644
+index 6021bf6..ed3f6d1 100644
 --- a/src/enzo/Grid_xEulerSweep.C
 +++ b/src/enzo/Grid_xEulerSweep.C
 @@ -30,6 +30,9 @@
@@ -182,21 +217,23 @@ index 6021bf6..954eb95 100644
  int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
  		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
  		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
-@@ -292,6 +295,12 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+@@ -292,6 +295,14 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
  
    } // ENDCASE
  
 +  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
-+  if (nfloorcol == 1 && FloorHistoryBoundedColour)
-+    FloorHistoryBoundedFlux(GridDimension[0], GridDimension[1], is, ie, dslice,
-+			    colslice + (NumberOfColours-1)*size, df,
-+			    colf + (NumberOfColours-1)*size, CellWidthTemp[0]);
++  /* by field identity: the diagnostic build puts T1Colour before it */
++  if (FloorHistoryBoundedColour)
++    for (int nc = 0; nc < NumberOfColours; nc++)
++      if (FieldType[colnum[nc]] == FloorColour)
++	FloorHistoryBoundedFlux(GridDimension[0], GridDimension[1], is, ie, dslice,
++				colslice + nc*size, df, colf + nc*size, CellWidthTemp[0]);
 +
    /* Compute Eulerian fluxes and update zone-centered quantities */
  
    FORTRAN_NAME(euler)(dslice, eslice, grslice, geslice, uslice, vslice, wslice,
 diff --git a/src/enzo/Grid_yEulerSweep.C b/src/enzo/Grid_yEulerSweep.C
-index 284449b..e9edb01 100644
+index 284449b..d0bcb66 100644
 --- a/src/enzo/Grid_yEulerSweep.C
 +++ b/src/enzo/Grid_yEulerSweep.C
 @@ -30,6 +30,9 @@
@@ -209,21 +246,23 @@ index 284449b..e9edb01 100644
  int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
  		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
  		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
-@@ -292,6 +295,12 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+@@ -292,6 +295,14 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
  
    } // ENDCASE
  
 +  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
-+  if (nfloorcol == 1 && FloorHistoryBoundedColour)
-+    FloorHistoryBoundedFlux(GridDimension[1], GridDimension[2], is, ie, dslice,
-+			    colslice + (NumberOfColours-1)*size, df,
-+			    colf + (NumberOfColours-1)*size, CellWidthTemp[1]);
++  /* by field identity: the diagnostic build puts T1Colour before it */
++  if (FloorHistoryBoundedColour)
++    for (int nc = 0; nc < NumberOfColours; nc++)
++      if (FieldType[colnum[nc]] == FloorColour)
++	FloorHistoryBoundedFlux(GridDimension[1], GridDimension[2], is, ie, dslice,
++				colslice + nc*size, df, colf + nc*size, CellWidthTemp[1]);
 +
  
    /* Compute Eulerian fluxes and update zone-centered quantities */
  
 diff --git a/src/enzo/Grid_zEulerSweep.C b/src/enzo/Grid_zEulerSweep.C
-index 9104bda..cef1753 100644
+index 9104bda..c222d90 100644
 --- a/src/enzo/Grid_zEulerSweep.C
 +++ b/src/enzo/Grid_zEulerSweep.C
 @@ -30,6 +30,9 @@
@@ -236,15 +275,17 @@ index 9104bda..cef1753 100644
  int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
  		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
  		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
-@@ -289,6 +292,12 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+@@ -289,6 +292,14 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
  
    } // ENDCASE
  
 +  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
-+  if (nfloorcol == 1 && FloorHistoryBoundedColour)
-+    FloorHistoryBoundedFlux(GridDimension[2], GridDimension[0], is, ie, dslice,
-+			    colslice + (NumberOfColours-1)*size, df,
-+			    colf + (NumberOfColours-1)*size, CellWidthTemp[2]);
++  /* by field identity: the diagnostic build puts T1Colour before it */
++  if (FloorHistoryBoundedColour)
++    for (int nc = 0; nc < NumberOfColours; nc++)
++      if (FieldType[colnum[nc]] == FloorColour)
++	FloorHistoryBoundedFlux(GridDimension[2], GridDimension[0], is, ie, dslice,
++				colslice + nc*size, df, colf + nc*size, CellWidthTemp[2]);
 +
    /* Compute Eulerian fluxes and update zone-centered quantities */
  

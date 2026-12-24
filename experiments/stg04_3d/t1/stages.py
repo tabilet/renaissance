@@ -551,6 +551,39 @@ def _nbytes(obj, seen=None):
     return 0
 
 
+def _part_verdicts(part, limit=12):
+    """A judged part's verdicts and reasons, bounded, for the incomplete checkpoint: the part's
+    own, or each named sub-result's (mixing_leakage's conservation, leakage, ...)."""
+    if not isinstance(part, dict):
+        return None
+
+    def one(r):
+        return {"verdict": r.get("verdict"), "why": str(r.get("why", ""))[:200]}
+    if "verdict" in part:
+        return one(part)
+    return {k: one(v) for k, v in list(part.items())[:limit] if isinstance(v, dict) and "verdict" in v}
+
+
+def _inventory(dumps):
+    """SHA-256 over each judged sample's files (path, size, mtime in ns), so a checkpoint names
+    the dumps it was judged on."""
+    import hashlib
+    h = hashlib.sha256()
+    for x in dumps:
+        base = os.path.dirname(x["path"])
+        try:
+            names = sorted(os.listdir(base))
+        except OSError:
+            names = []
+        for n in names:
+            try:
+                st = os.stat(os.path.join(base, n))
+            except OSError:
+                continue
+            h.update(f"{os.path.join(base, n)} {st.st_size} {st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
 def _peak_rss_mb():
     import resource
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
@@ -569,7 +602,8 @@ def judge_stage_a(runs, progress=None):
     def mark(part):
         now = time.monotonic()
         resources["judges"][part] = {"wall_s": round(now - clock[0], 3),
-                               "peak_rss_mb": round(_peak_rss_mb(), 1)}
+                                     "peak_rss_mb": round(_peak_rss_mb(), 1),
+                                     "verdicts": _part_verdicts(R.get(part))}
         clock[0] = now
         if progress is not None:
             progress({"complete": False, "judged_parts": sorted(R), "resources": resources})
@@ -583,7 +617,8 @@ def judge_stage_a(runs, progress=None):
             R.setdefault("missing_samples", {})[f"{name} {build} ranks={ranks}{tag}"] = str(e)
         resources["legs"][f"{name} {build} ranks={ranks}{tag}"] = {
             "read_s": round(time.monotonic() - t0, 3), "samples": len(d),
-            "bytes_held": _nbytes(d), "peak_rss_mb": round(_peak_rss_mb(), 1)}
+            "bytes_held": _nbytes(d), "peak_rss_mb": round(_peak_rss_mb(), 1),
+            "inventory_sha256": _inventory(d)}
         if name == "ic_64":
             end = {}
             ok = leg_ok(runs, (name, build, ranks, tag)) and starts_at(

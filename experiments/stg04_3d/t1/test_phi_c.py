@@ -573,7 +573,10 @@ class JudgingCheckpoints(unittest.TestCase):
         self.assertIn("floor_acts diag ranks=8", r["legs"])
         self.assertIn("floor_acts", r["judges"])
         for v in r["legs"].values():
-            self.assertEqual(set(v), {"read_s", "samples", "bytes_held", "peak_rss_mb"})
+            self.assertEqual(set(v), {"read_s", "samples", "bytes_held", "peak_rss_mb",
+                                      "inventory_sha256"})
+        self.assertFalse(r["judges"]["floor_acts"]["verdicts"]["verdict"])     # its verdict, kept
+        self.assertTrue(r["judges"]["floor_acts"]["verdicts"]["why"])
 
     def test_bytes_held(self):
         a = np.zeros(10)

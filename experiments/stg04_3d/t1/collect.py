@@ -128,27 +128,58 @@ def particles(ds):
     Positions are wrapped into the domain on periodic axes."""
     if ("all", "particle_type") not in ds.field_list:
         e = np.zeros(0)
-        return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3))}
+        return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3)),
+                "pos_raw": np.zeros((0, 3)), "out_of_domain": 0}
     t, ids, ct, pos = [], [], [], []
     for g in ds.index.grids:
-        if not int(getattr(g, "NumberOfParticles", 0)):
+        n = int(getattr(g, "NumberOfParticles", 0))
+        if not n:
             continue
-        t.append(np.asarray(g[("all", "particle_type")].d, int))
-        ids.append(np.asarray(g[("all", "particle_index")].d, np.int64))
-        ct.append(np.asarray(g[("all", hdf5.ENZO_FLAG_DATASET)].d, float))
-        pos.append(np.stack([np.asarray(g[("all", f"particle_position_{a}")].in_units("code_length").d)
-                             for a in "xyz"], axis=1))
+        gt = np.asarray(g[("all", "particle_type")].d)
+        gi = np.asarray(g[("all", "particle_index")].d)
+        # in code units: yt gives creation_time in seconds (the collapse's TimeUnits is 1e15)
+        gc = np.asarray(g[("all", hdf5.ENZO_FLAG_DATASET)].in_units("code_time").d, float)
+        gp = np.stack([np.asarray(g[("all", f"particle_position_{a}")].in_units("code_length").d,
+                                  float) for a in "xyz"], axis=1)
+        # the grid's own records, checked before anything is converted (Dots' 05:41 UTC
+        # review, item 5)
+        if not (len(gt) == len(gi) == len(gc) == len(gp) == n):
+            raise ValueError(f"grid {int(g.id)}: particle datasets of lengths "
+                             f"{len(gt)}, {len(gi)}, {len(gc)}, {len(gp)}; it records {n}")
+        for name, a in (("type", gt), ("index", gi)):
+            if not (np.all(np.isfinite(a)) and np.all(a == np.round(a)) and np.all(np.abs(a) < 2 ** 53)):
+                raise ValueError(f"grid {int(g.id)}: a particle {name} is not an exact integer")
+        if not np.all(np.isfinite(gp)):
+            raise ValueError(f"grid {int(g.id)}: a particle position is not finite")
+        tr = gt == hdf5.ENZO_TRACER_TYPE
+        code = np.isclose(gc, hdf5.ENZO_UNFLAGGED, rtol=1e-12, atol=0) | \
+            np.isclose(gc, hdf5.ENZO_FLAGGED, rtol=1e-12, atol=0)
+        bad = tr & ~code
+        if bad.any():
+            raise ValueError(f"grid {int(g.id)}: a tracer's flag is {gc[bad][0]!r}, neither "
+                             f"{hdf5.ENZO_UNFLAGGED} nor {hdf5.ENZO_FLAGGED}")
+        t.append(gt.astype(int))
+        ids.append(gi.astype(np.int64))
+        ct.append(gc)
+        pos.append(gp)
     if not t:
         e = np.zeros(0)
-        return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3))}
-    t, ids, ct, pos = (np.concatenate(t), np.concatenate(ids), np.concatenate(ct),
+        return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3)),
+                "pos_raw": np.zeros((0, 3)), "out_of_domain": 0}
+    t, ids, ct, raw = (np.concatenate(t), np.concatenate(ids), np.concatenate(ct),
                        np.concatenate(pos))
-    pos = wrap_periodic(pos, ds.domain_left_edge.in_units("code_length").d,
-                        ds.domain_right_edge.in_units("code_length").d, ds.periodicity)
+    lo = ds.domain_left_edge.in_units("code_length").d
+    hi = ds.domain_right_edge.in_units("code_length").d
+    pos = wrap_periodic(raw, lo, hi, ds.periodicity)
     sel = t == hdf5.ENZO_TRACER_TYPE
-    order = np.argsort(ids[sel], kind="stable")
-    return {"id": ids[sel][order], "flag": (ct[sel] >= hdf5.FLAG_AT_LEAST)[order],
-            "pos": pos[sel][order]}
+    tid = ids[sel]
+    uniq, counts = np.unique(tid, return_counts=True)
+    if np.any(counts > 1):
+        raise ValueError(f"tracer {int(uniq[counts > 1][0])} is stored {int(counts.max())} times")
+    order = np.argsort(tid, kind="stable")
+    out = np.any((raw[sel] < lo) | (raw[sel] >= hi), axis=1)
+    return {"id": tid[order], "flag": (ct[sel] >= hdf5.FLAG_AT_LEAST)[order],
+            "pos": pos[sel][order], "pos_raw": raw[sel][order], "out_of_domain": int(out.sum())}
 
 
 def stored_owners(ds, ids):

@@ -582,3 +582,29 @@ class SummaryMatchesEvents(unittest.TestCase):
             for part in ("floor_physics", "marking"):
                 self.assertEqual(a[part]["verdict"], b[part]["verdict"], (trial, part))
             self.assertEqual(bool(a.get("misses")), bool(b.get("misses")), trial)
+
+
+class EventTimesInTheirInterval(unittest.TestCase):
+    """Dots' 05:41 UTC review, item 7: an EVENT (with its TRACERs) whose time lies outside its
+    enclosing CHECK interval is refused, though the counts still match."""
+
+    def write(self, d, text):
+        with open(os.path.join(d, "t1floor_events.0000.txt"), "w") as f:
+            f.write(text)
+
+    def test_shifted_event(self):
+        dx = 1 / 32 / 2 ** 8
+        good = (f"CHECK 1.0 10 0 0\nEVENT 1.5 {dx!r} 4 3 0.25 1 0 1\nTRACER 1.5 7\n"
+                f"CHECK 2.0 20 1 1\nEVENT 2.0 {dx!r} 4 3 0.25 1 0 0\nCHECK 3.0 30 1 0\n")
+        late = good.replace("EVENT 1.5", "EVENT 2.5").replace("TRACER 1.5", "TRACER 2.5")
+        early = good.replace("EVENT 1.5", "EVENT 0.5").replace("TRACER 1.5", "TRACER 0.5")
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, good)
+            ev, until = E.read_floor_events(d, 1)
+            self.assertEqual([e["time"] for e in ev], [1.5, 2.0])    # equal to the CHECK: allowed
+            for bad in (late, early):
+                self.write(d, bad)
+                with self.assertRaises(ValueError):
+                    E.read_floor_events(d, 1)
+                with self.assertRaises(ValueError):
+                    E._scan_floor_events(d, 1, lambda e: None)
