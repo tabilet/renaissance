@@ -559,17 +559,21 @@ def judge_stage_a(runs):
 
     d, ok_f, _ = leg("floor_acts", "diag", 8, diag=True)
     try:
-        events, until = evaluate.read_floor_events(runmod.run_dir("floor_acts", "diag", 8), 8,
-                                                   dumps=d)
-        R["floor_acts"] = evaluate.floor_acts(d, **COLLAPSE, events=events, checked_until=until,
-                                              finest_dx=finest_dx(COLLAPSE["max_level"]))
+        # one streaming pass over the event log, keeping no event (source notes §42)
+        S = evaluate.floor_event_summary(runmod.run_dir("floor_acts", "diag", 8), 8, d,
+                                         finest_dx(COLLAPSE["max_level"]))
+        R["floor_acts"] = evaluate.floor_acts_from_summary(d, **COLLAPSE, S=S)
     except (OSError, ValueError) as e:
         R["floor_acts"] = {"verdict": False, "why": f"floor event log: {e}"}
     except Exception as e:
         R["floor_acts"] = {"verdict": False, "why": f"could not judge: {type(e).__name__}: {e}"}
     R["floor_acts"] = require(R["floor_acts"], [(("floor_acts", "diag", 8, ""), ok_f)])
     names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
-    for name, fields in (("diag_equivalence", names + ("Floor_Colour",)), ("diag_equivalence_kh", names)):
+    # the sheared flow runs without dual energy (source notes §41), so it writes no GasEnergy:
+    # its five hydro fields are compared, and a missing field fails (Dots' 20:32 UTC review)
+    kh_names = tuple(n for n in names if n != "GasEnergy")
+    for name, fields in (("diag_equivalence", names + ("Floor_Colour",)),
+                         ("diag_equivalence_kh", kh_names)):
         a, ok_a, end = leg(name, "patched", 8)
         b, ok_b, _ = leg(name, "diag", 8, diag=True)
         R[name] = judged(lambda: evaluate.compare_fields(a, b, fields, tracers=True, ok_a=ok_a,
@@ -1105,14 +1109,18 @@ def _pulse_leg(name, rec, args, kw):
         return {"verdict": False, "evidence": "floor_outside_window",
                 "why": "the floor acted outside the pulse window", "outside": outside[:10]}, d
     # both legs: the floor must have acted in the window, by the log's own valid events
-    # (evaluate.valid_events: on active cells, ghost-only events allowed beside them, source
-    # notes §41; no new threshold); an empty or invalid series beside a
+    # (evaluate.valid_events: on active uncovered cells, zero-active events allowed beside them,
+    # source notes §41), each with a valid finite marking (Dots' 20:32 UTC review item 6; no new
+    # threshold); an empty or invalid series beside a
     # positive marked mass is contradictory evidence, never judged (Dots' 21:05 UTC review)
     inside = [e for e in ev if t0 <= e["time"] < t_end]
     if not inside or not evaluate.valid_events(inside):
         return {"verdict": None, "evidence": "missing", "events_in_window": len(inside),
                 "why": "no valid floor event in the pulse window" if not inside else
                        "a floor event in the pulse window is not a valid action"}, d
+    if not all(evaluate._marked(e) for e in inside):
+        return {"verdict": None, "evidence": "missing", "events_in_window": len(inside),
+                "why": "a floor event in the pulse window is not validly marked"}, d
     if name == "pulse_traced":
         res = evaluate.pulse_traced(d, t_end, events=ev, t_start=t0)
     else:

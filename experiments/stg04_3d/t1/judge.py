@@ -47,7 +47,8 @@ def identical(a, b):
     return same, None
 
 
-def shared_face_conservation(leaf_mass_series, clipped_added, phi_leaf, rtol=1e-12):
+def shared_face_conservation(leaf_mass_series, clipped_added, phi_leaf, rtol=1e-12,
+                             flushed_removed=None):
     """Tests 4 to 6, the coarse-fine and three-level shared-face cases (Dots b3ca2cb item 1,
     5521021 item 3, 2acd7d6 item 2): with the floor off, a mixed pulse crossing the faces keeps
     its leaf sum of rho*phi*dV once the mass added by zero clipping is taken out, adds no more
@@ -75,10 +76,20 @@ def shared_face_conservation(leaf_mass_series, clipped_added, phi_leaf, rtol=1e-
     c = np.asarray(clipped_added, float)
     if c.shape != s.shape or not np.all(np.isfinite(c)) or c[0] != 0 or np.any(np.diff(c) < 0):
         raise ValueError("clipping must be a cumulative record from 0, never decreasing")
-    drift = float(np.max(np.abs((s - c) / s[0] - 1)))
+    # the floor patch's flush of 0 < phi < 1e-20 (source notes §42) removes mass, measured
+    # independently on the same cells as a cumulative record; it is put back before the drift
+    # is taken, and its own size is held to rtol like the clipping's
+    if flushed_removed is None:
+        f = np.zeros_like(s)
+    else:
+        f = np.asarray(flushed_removed, float)
+        if f.shape != s.shape or not np.all(np.isfinite(f)) or f[0] != 0 or np.any(np.diff(f) < 0):
+            raise ValueError("the flush must be a cumulative record from 0, never decreasing")
+    drift = float(np.max(np.abs((s - c + f) / s[0] - 1)))
     clip = float(c[-1] / s[0])
-    return (drift <= rtol and clip <= rtol and bounded), {"verified": True, "drift": drift,
-                                                          "clipped": clip, "bounded": bounded}
+    flush = float(f[-1] / s[0])
+    return (drift <= rtol and clip <= rtol and flush <= rtol and bounded), {
+        "verified": True, "drift": drift, "clipped": clip, "flushed": flush, "bounded": bounded}
 
 
 def crossing_flags(expected, without_extra, with_extra, after_reload, clean_control):

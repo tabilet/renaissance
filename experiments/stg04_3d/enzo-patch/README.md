@@ -103,11 +103,13 @@ It changes no field, flag or particle. Applies after the floor patch on a clean 
 the changed files pass a syntax-only compile against the system HDF5 1.10 and Open MPI headers,
 with and without USE_MPI, with no error and no warning on the changed lines. Not built.
 SHA-256 of the diff (as `t1/run.DIAG_SHA256`):
-2d3c39a33319665203d50d4546a0d6d90bbd867e81385c97f8e41e0709e859b9 (revised after T1's third
+367faadca14443688cfb74256bfefca6642691048bd6cf8a308f40a015ef8c27 (revised after T1's third
 attempt, source notes §41: `T1PlaceTracers` now raises the placed tile's particle count on
 every rank, not only its owner's, since Enzo sizes a particle transfer's receive buffer from
 the receiving rank's copy of that count; the first multi-rank write stopped on
-MPI_ERR_TRUNCATE in the local rehearsal. Before: ede3fe2b04ac…afe33e38.)
+MPI_ERR_TRUNCATE in the local rehearsal. Before: ede3fe2b04ac…afe33e38. Revised again after
+Dots' 20:32 UTC review, source notes §42: a ninth total, `T1FlushRemoved`, the colour mass the
+floor patch's flush removes from active uncovered cells, written to every `.t1diag`.)
 
 ## stg04-ordered-receives.diff (T1's third attempt, source notes §41)
 
@@ -119,3 +121,21 @@ than two ranks changed at round-off from run to run, and the collapse amplified 
 cycle 10. Built and run locally: two 4-rank and two 8-rank collapse runs each repeat exactly,
 1-rank runs are unchanged, and the run time is the same. SHA-256: see `t1/run.ORDER_SHA256`.
 
+Revised after Dots' 20:32 UTC review (source notes §42): the wait's return is checked; on
+`MPI_ERR_IN_STATUS` each failed request is listed; either stops the run (`ENZO_FAIL`) and no
+failed receive is handled. The wait runs once per call, when nothing has been handled yet. A
+pass that handles no receive while receives are left lists them (index, type, dependency) and
+stops the run, so the handler can never loop. The control build with only this patch is called
+ordered-only, not pristine Enzo.
+
+## Floor patch revisions after Dots' 20:32 UTC review (source notes §42)
+
+- `grid::FloorHistoryFlush` stops the run on density that is not finite or not positive and on
+  colour that is not finite, and flushes only 0 < Floor_Colour < 10⁻²⁰ × density. Negative
+  colour is left to the sweeps' measured zero bound, so nothing hides a negative error.
+- `FloorHistoryWrap` wraps a tracer by whole periods. A run with one root grid never wraps
+  particles (`CommunicationTransferParticles` returns at once for one grid), so on one rank a
+  tracer reached x = 2.0011 in a unit box and the leaf search, which wrapped by one period,
+  found no root grid. Non-finite positions still find no leaf and stop the run.
+- `FloorHistoryInitialize` refuses a domain that is not periodic in every dimension, since the
+  wrap assumes it.

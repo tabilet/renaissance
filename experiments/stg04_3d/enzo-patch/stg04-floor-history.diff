@@ -112,10 +112,10 @@ index 7501e8c..291f1ea 100644
        UpdateParticlePositions(Grids[grid1]->GridData);
 diff --git a/src/enzo/FloorHistoryInitialize.C b/src/enzo/FloorHistoryInitialize.C
 new file mode 100644
-index 0000000..c2a891a
+index 0000000..f2edf53
 --- /dev/null
 +++ b/src/enzo/FloorHistoryInitialize.C
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,93 @@
 +/***********************************************************************
 +/
 +/  ADD THE STG-04 FLOOR SCALAR (FloorColour) IF IT IS MISSING
@@ -163,6 +163,13 @@ index 0000000..c2a891a
 +  if (FileDirectedOutput)
 +    ENZO_FAIL("FloorHistory needs FileDirectedOutput = 0.");
 +
++  /* The tracer leaf search wraps positions by whole periods (source notes
++     §42), which is only right in a periodic domain. */
++  for (int dim = 0; dim < MetaData.TopGridRank; dim++)
++    if (MetaData.LeftFaceBoundaryCondition[dim] != periodic ||
++	MetaData.RightFaceBoundaryCondition[dim] != periodic)
++      ENZO_VFAIL("FloorHistory needs periodic boundaries; dimension %"ISYM" is not.\n", dim)
++
 +  if (FloorHistoryThreshold <= 0 || FloorHistoryThreshold > 1)
 +    ENZO_VFAIL("FloorHistoryThreshold = %"GSYM" must be in (0, 1].\n",
 +	       FloorHistoryThreshold)
@@ -204,10 +211,10 @@ index 0000000..c2a891a
 +}
 diff --git a/src/enzo/FloorHistoryLeaves.C b/src/enzo/FloorHistoryLeaves.C
 new file mode 100644
-index 0000000..845abaa
+index 0000000..39c1dc8
 --- /dev/null
 +++ b/src/enzo/FloorHistoryLeaves.C
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,237 @@
 +/***********************************************************************
 +/
 +/  STG-04 FLOOR-HISTORY PATCH: TRACER DECISIONS ON THE SYNCHRONIZED LEAF
@@ -242,6 +249,7 @@ index 0000000..845abaa
 +#endif /* USE_MPI */
 +
 +#include <stdio.h>
++#include <math.h>
 +#include <map>
 +#include <vector>
 +#include "ErrorExceptions.h"
@@ -284,11 +292,14 @@ index 0000000..845abaa
 +    FLOAT w = DomainRightEdge[dim] - DomainLeftEdge[dim];
 +    if (w <= 0)
 +      continue;
-+    if (pos[dim] > DomainRightEdge[dim])
-+      pos[dim] -= w;
-+    else if (pos[dim] < DomainLeftEdge[dim])
-+      pos[dim] += w;
-+    if (pos[dim] == DomainRightEdge[dim])
++    /* A run with one root grid never wraps particles
++       (CommunicationTransferParticles returns at once), so a tracer can be
++       more than one period outside the domain: wrap by whole periods. */
++    if (pos[dim] >= DomainRightEdge[dim] || pos[dim] < DomainLeftEdge[dim])
++      pos[dim] -= w * floor((pos[dim] - DomainLeftEdge[dim]) / w);
++    if (pos[dim] >= DomainRightEdge[dim])
++      pos[dim] = DomainLeftEdge[dim];
++    if (pos[dim] < DomainLeftEdge[dim])
 +      pos[dim] = DomainLeftEdge[dim];
 +  }
 +}
@@ -507,10 +518,10 @@ index bf916a5..f809e56 100644
  			  BaryonField[field][FieldIndex] <= 0)
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
 new file mode 100644
-index 0000000..a489a75
+index 0000000..8ca9dd1
 --- /dev/null
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,245 @@
 +/***********************************************************************
 +/
 +/  GRID CLASS (STG-04 FLOOR-HISTORY PATCH)
@@ -723,13 +734,17 @@ index 0000000..a489a75
 +	  FloorHistoryThreshold * BaryonField[DensNum][i]) ? 1 : 0;
 +}
 +
-+/* STG-04 T1, third attempt (source notes §41): at the start of each hydro
-+   step, on every grid, phi below 1e-20 (Floor_Colour below 1e-20 of the
-+   density) is set to 0. The sweeps keep Floor_Colour >= 0 rather than at the
-+   tiny colour minimum, so numerical diffusion carried it down to ~1e-35,
-+   where interp3d.F's limiter (its 1e-35 regularization) failed and Enzo
-+   stopped with an interpolation error when it refined. Zeros stay zero; the
-+   mass removed is below 1e-20 of the gas mass in each cell. */
++/* STG-04 T1, third attempt (source notes §41, §42): at the start of each
++   hydro step, on every grid, phi strictly between 0 and 1e-20 (Floor_Colour
++   above 0 and below 1e-20 of the density) is set to 0. The sweeps keep
++   Floor_Colour >= 0 rather than at the tiny colour minimum, so numerical
++   diffusion carried it down to ~1e-35, where interp3d.F's limiter (its
++   1e-35 regularization) failed and Enzo stopped with an interpolation error
++   when it refined. Zeros stay zero. A negative Floor_Colour is left as it
++   is, for the sweeps' zero bound, which the diagnostic build measures; a
++   non-finite one, or a density that is not finite and positive, stops the
++   run. The diagnostic build counts the mass this removes on active cells
++   no subgrid covers (T1FlushRemoved). */
 +
 +int grid::FloorHistoryFlush(void)
 +{
@@ -742,9 +757,14 @@ index 0000000..a489a75
 +  int i, dim, size = 1;
 +  for (dim = 0; dim < GridRank; dim++)
 +    size *= GridDimension[dim];
-+  for (i = 0; i < size; i++)
-+    if (BaryonField[FloorNum][i] < 1e-20 * BaryonField[DensNum][i])
++  for (i = 0; i < size; i++) {
++    double c = BaryonField[FloorNum][i], d = BaryonField[DensNum][i];
++    if (!(d > 0) || d - d != 0 || c - c != 0)
++      ENZO_VFAIL("FloorHistoryFlush: density %"GSYM" or Floor_Colour %"GSYM
++		 " at cell %"ISYM" is not finite and positive.\n", d, c, i)
++    if (c > 0 && c < 1e-20 * d)
 +      BaryonField[FloorNum][i] = 0;
++  }
 +  return SUCCESS;
 +}
 diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C

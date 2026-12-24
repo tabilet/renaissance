@@ -1,19 +1,62 @@
 diff --git a/src/enzo/CommunicationReceiveHandler.C b/src/enzo/CommunicationReceiveHandler.C
-index d3323e7..3bc0eb5 100644
+index d3323e7..396181d 100644
 --- a/src/enzo/CommunicationReceiveHandler.C
 +++ b/src/enzo/CommunicationReceiveHandler.C
-@@ -77,8 +77,12 @@ int CommunicationReceiveHandler(fluxes **SubgridFluxesEstimate[],
+@@ -77,8 +77,31 @@ int CommunicationReceiveHandler(fluxes **SubgridFluxesEstimate[],
  
      float time1 = ReturnWallTime();
  
 -    MPI_Waitsome(TotalReceives, CommunicationReceiveMPI_Request,
 -		 &NumberOfCompleteRequests, ListOfIndices, ListOfStatuses);
-+    /* STG-04 T1: wait for every receive, then handle them in the order they were
-+       posted, so the floating-point sums into shared cells (particle and baryon
-+       mass deposits, overlapping mass fields, flux corrections) do not depend on
-+       arrival order and a run on the same ranks repeats exactly. */
-+    MPI_Waitall(TotalReceives, CommunicationReceiveMPI_Request, ListOfStatuses);
-+    NumberOfCompleteRequests = 0;
++    /* STG-04 T1 (source notes §41, §42): wait for every posted receive,
++       then handle them in the order they were posted, so the floating-point
++       sums into shared cells (particle and baryon mass deposits, overlapping
++       mass fields, flux corrections) do not depend on arrival order and a
++       run on the same ranks repeats exactly. Every receive is posted, with
++       its matching send, before this handler runs, so waiting for all of
++       them cannot wait on a send that a handler below would post. A failed
++       wait, or a failed request, stops the run; none is processed. */
++    int OrderedWaitError = MPI_SUCCESS;
++    if (ReceivesCompletedToDate == 0)
++      OrderedWaitError = MPI_Waitall(TotalReceives, CommunicationReceiveMPI_Request,
++				     ListOfStatuses);
++    if (OrderedWaitError != MPI_SUCCESS) {
++      fprintf(stderr, "P%"ISYM": MPI_Waitall failed with error %d on %"ISYM" receives\n",
++	      MyProcessorNumber, OrderedWaitError, (int) TotalReceives);
++      if (OrderedWaitError == MPI_ERR_IN_STATUS)
++	for (index = 0; index < TotalReceives; index++)
++	  if (ListOfStatuses[index].MPI_ERROR != MPI_SUCCESS)
++	    fprintf(stderr, "P%"ISYM": request %"ISYM" (type %"ISYM") failed with error %d\n",
++		    MyProcessorNumber, index, CommunicationReceiveCallType[index],
++		    ListOfStatuses[index].MPI_ERROR);
++      ENZO_FAIL("MPI_Waitall failed in CommunicationReceiveHandler.");
++    }
++    NumberOfCompleteRequests = 0;    /* the per-completion check below is Waitsome's */
++    int ProcessedThisPass = 0;
  //    printf("MPI: %"ISYM" %"ISYM" %"ISYM"\n", TotalReceives, 
  //	   ReceivesCompletedToDate, NumberOfCompleteRequests);
  
+@@ -335,11 +358,23 @@ int CommunicationReceiveHandler(fluxes **SubgridFluxesEstimate[],
+       //MPI_Request_free(CommunicationReceiveMPI_Request+index);
+       ReceivesCompletedToDate++;
+     }
++    ProcessedThisPass++;
+ 
+       } // end: if statement to check if receive should be processed
+       
+     } // end: loop over all receives
+ 
++    /* STG-04 T1: with every request complete, a pass that handles nothing
++       would repeat forever; stop and name what is left. */
++    if (ProcessedThisPass == 0 && ReceivesCompletedToDate < TotalReceives) {
++      for (index = 0; index < TotalReceives; index++)
++	if (CommunicationReceiveGridOne[index] != NULL)
++	  fprintf(stderr, "P%"ISYM": receive %"ISYM" (type %"ISYM", depends on %"ISYM
++		  ") left unhandled\n", MyProcessorNumber, index,
++		  CommunicationReceiveCallType[index], CommunicationReceiveDependsOn[index]);
++      ENZO_FAIL("CommunicationReceiveHandler: receives left that no pass can handle.");
++    }
++
+   } // end: while loop waiting for all receives to be processed
+ 
+   CommunicationReceiveIndex = 0;

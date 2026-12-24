@@ -37,7 +37,7 @@ def diag(euler=0.0, flux=0.0, marked=0.0, left=None, right=0.0, counted=0.0, exc
     return {"T1ClipEuler": euler, "T1ClipFluxCorrection": flux, "T1ClipFaceStates": 0.0,
             "T1ColourMarkedMass": marked, "CycleNumber": 0, "Time": 0.0,
             "T1ClipFluxLeft": flux if left is None else left, "T1ClipFluxRight": right,
-            "T1ClipFluxCounted": counted, "T1ClipFluxExcluded": excluded}
+            "T1ClipFluxCounted": counted, "T1ClipFluxExcluded": excluded, "T1FlushRemoved": 0.0}
 
 
 class Collect(unittest.TestCase):
@@ -59,7 +59,7 @@ class Collect(unittest.TestCase):
             with open(p + ".t1diag", "w") as f:
                 f.write("CycleNumber = 3\nTime = 0.5\nT1ClipEuler = 1e-20\nT1ClipFluxCorrection = 0\n"
                         "T1ClipFaceStates = 0\nT1ColourMarkedMass = 2.5\nT1ClipFluxLeft = 0\n"
-                        "T1ClipFluxRight = 0\nT1ClipFluxCounted = 0\nT1ClipFluxExcluded = 0\n")
+                        "T1ClipFluxRight = 0\nT1ClipFluxCounted = 0\nT1ClipFluxExcluded = 0\nT1FlushRemoved = 0\n")
             r = collect.read_t1diag(p)
             self.assertEqual(r["CycleNumber"], 3)
             with open(p + ".t1diag", "w") as f:
@@ -508,9 +508,9 @@ class ExposedByIntervals(unittest.TestCase):
             self.assertEqual(det["checks"], checked2, trial)
 
 
-class GhostOnlyEvents(unittest.TestCase):
-    """Source notes §41: events whose acted cells are all ghost zones are allowed beside valid
-    ones, and never start the pulse window."""
+class ZeroActiveEvents(unittest.TestCase):
+    """Source notes §41: events with no active uncovered cell are allowed beside valid ones,
+    and never start the pulse window."""
 
     def ev(self, t, n_active, mass, tracers=()):
         return {"time": t, "dx": 1.0, "n_all": 5, "n_active": n_active, "mass_active": mass,
@@ -522,3 +522,63 @@ class GhostOnlyEvents(unittest.TestCase):
         self.assertFalse(E.valid_events([self.ev(1.0, 2, 0.0), self.ev(1.1, 2, 0.5)]))
         self.assertFalse(E.valid_events([self.ev(1.0, 0, 0.3), self.ev(1.1, 2, 0.5)]))
         self.assertFalse(E.valid_events([]))
+
+
+class RequiredFields(unittest.TestCase):
+    """Dots' 20:32 UTC review item 3: a missing required field fails, never defaults."""
+
+    def test_missing_field_fails(self):
+        g = {"id": 1, "level": 0, "left": (0, 0, 0), "right": (1, 1, 1),
+             "fields": {"Density": np.ones(4)}}
+        d0 = {"cycle": 0, "time": 0.0, "grids": [g]}
+        d1 = {"cycle": 1, "time": 1.0, "grids": [g]}
+        r = E.compare_fields([d0, d1], [d0, d1], ("Density", "GasEnergy"))
+        self.assertFalse(r["verdict"])
+        self.assertIn("missing", r["why"])
+        self.assertTrue(E.compare_fields([d0, d1], [d0, d1], ("Density",))["verdict"])
+
+
+class SummaryMatchesEvents(unittest.TestCase):
+    """Source notes §42: floor test 1 from the streaming summary gives the verdicts and counts
+    of floor test 1 from the events, on random logs."""
+
+    def test_random_logs(self):
+        P = Floor.P
+        dx = 1 / 32 / 2 ** 8
+        rng = np.random.default_rng(42)
+        for trial in range(60):
+            n_d = int(rng.integers(2, 5))
+            dumps = [collapse_dump(100.0, 1e-6, 1.0, list(rng.random(2) < (0.9 if trial % 2 else 0.5)),
+                                   time=float(j + 1), cycle=10 * (j + 1)) for j in range(n_d)]
+            lines = []
+            n_ev = n_tr = 0
+            blocks = []
+            for j in range(n_d):
+                lo, hi = (0.0 if j == 0 else float(j)), float(j + 1)
+                k = int(rng.integers(0, 4))
+                for _ in range(k):
+                    t = float(rng.uniform(lo, hi - 1e-3))
+                    ids = sorted(set(rng.integers(1, 3, int(rng.integers(0, 3))).tolist()))
+                    active = int(rng.integers(0, 3))
+                    mass = 0.0 if active == 0 else 0.25
+                    phimin = 1.0 if rng.random() > 0.1 else 0.5
+                    blocks.append(f"EVENT {t!r} {dx!r} 4 {active} {mass} {phimin} 0 {len(ids)}\n"
+                                  + "".join(f"TRACER {t!r} {i}\n" for i in ids))
+                    n_ev += 1
+                    n_tr += len(ids)
+                blocks.append(f"CHECK {hi!r} {10 * (j + 1)} {n_ev} {n_tr}\n")
+                n_ev = n_tr = 0
+            text = "".join(blocks)
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "t1floor_events.0000.txt"), "w") as f:
+                    f.write(text)
+                events, until = E.read_floor_events(d, 1, dumps=dumps)
+                S = E.floor_event_summary(d, 1, dumps, dx)
+            a = E.floor_acts(dumps, **P, events=events, finest_dx=dx, checked_until=until)
+            b = E.floor_acts_from_summary(dumps, **P, S=S)
+            for key in ("verdict", "why", "events", "zero_active_events", "exposed_tracers",
+                        "first_time", "checks"):
+                self.assertEqual(a.get(key), b.get(key), (trial, key))
+            for part in ("floor_physics", "marking"):
+                self.assertEqual(a[part]["verdict"], b[part]["verdict"], (trial, part))
+            self.assertEqual(bool(a.get("misses")), bool(b.get("misses")), trial)

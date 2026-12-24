@@ -4,6 +4,7 @@ acting only with --execute."""
 import io
 import os
 import tempfile
+import math
 import unittest
 from contextlib import redirect_stdout
 
@@ -365,5 +366,32 @@ class Attempt3Fixes(unittest.TestCase):
         self.assertEqual(R.sha256(R.ORDER_PATCH), R.ORDER_SHA256)
         with open(R.ORDER_PATCH) as f:
             text = f.read()
-        self.assertIn("MPI_Waitall(TotalReceives, CommunicationReceiveMPI_Request, ListOfStatuses);", text)
-        self.assertEqual(text.count("\n+") - text.count("\n+++"), 6)
+        self.assertIn("MPI_Waitall(TotalReceives, CommunicationReceiveMPI_Request,", text)
+        # Dots, 20:32 UTC review: a failed wait or request stops the run, and so does a pass
+        # that handles nothing while receives are left.
+        self.assertIn('ENZO_FAIL("MPI_Waitall failed in CommunicationReceiveHandler.");', text)
+        self.assertIn("if (ReceivesCompletedToDate == 0)", text)
+        self.assertIn("receives left that no pass can handle", text)
+        self.assertNotIn("MPI_ERRORS_RETURN", text)
+
+    def test_tracer_wrap_by_whole_periods(self):
+        """Source notes §42: a one-grid run never wraps particles, so a tracer reached
+        x = 2.0011 in a unit box; the leaf search wraps by whole periods."""
+        with open(R.PATCH) as f:
+            text = f.read()
+        self.assertIn("pos[dim] -= w * floor((pos[dim] - DomainLeftEdge[dim]) / w);", text)
+        self.assertIn("+#include <math.h>", text)
+        def wrap(x, lo=0.0, hi=1.0):      # the patch's rule, in Python
+            w = hi - lo
+            if x >= hi or x < lo:
+                x -= w * math.floor((x - lo) / w)
+            if x >= hi:
+                x = lo
+            if x < lo:
+                x = lo
+            return x
+        for x, want in ((2.0010738427522803, 0.0010738427522803), (-1.25, 0.75), (1.0, 0.0),
+                        (0.5, 0.5), (3.0, 0.0), (-1e-17, 0.0)):
+            got = wrap(x)
+            self.assertTrue(0.0 <= got < 1.0, x)
+            self.assertAlmostEqual(got, want, places=12, msg=x)

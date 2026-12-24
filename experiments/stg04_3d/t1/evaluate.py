@@ -65,6 +65,95 @@ def floor_pressure(rho, dx, gamma, G, K, a=1.0):
     return C * (gamma - 1) * np.asarray(rho) ** 2
 
 
+def _scan_floor_events(run_dir, ranks, on_event):
+    """The checks of `read_floor_events`, rank by rank and line by line, handing each finished
+    event (its tracers as one sorted int64 array) to `on_event` and keeping none: the rescaled
+    collapse's log holds 125,788 events and about 50 million TRACER lines (source notes §41,
+    §42). Returns each rank's last CHECK time and its CHECK sequence."""
+    import os
+    last_checks, sequences = [], []
+    for r in range(ranks):
+        path = os.path.join(run_dir, f"t1floor_events.{r:04d}.txt")
+        if not os.path.exists(path):
+            raise ValueError(f"rank {r} wrote no floor event log")
+        n_ev = n_tr = 0
+        cur, owed, checks, ids = None, 0, [], []
+        with open(path) as f:
+            for ln in f:
+                parts = ln.split()
+                if not parts:
+                    continue
+                kind = parts[0]
+                if owed and kind != "TRACER":
+                    raise ValueError(f"{path}: an EVENT's tracer list is truncated")
+                if kind == "EVENT" and len(parts) == 9 and math.isfinite(float(parts[1])):
+                    cur = {"time": float(parts[1]), "dx": float(parts[2]), "n_all": int(parts[3]),
+                           "n_active": int(parts[4]), "mass_active": float(parts[5]),
+                           "phi_min": float(parts[6]), "n_nonfinite": int(parts[7]),
+                           "tracers": _NO_IDS, "rank": r}
+                    owed = int(parts[8])
+                    ids = []
+                    if not (0 <= cur["n_active"] <= cur["n_all"]
+                            and 0 <= cur["n_nonfinite"] <= cur["n_all"]
+                            and cur["n_all"] > 0 and owed >= 0 and math.isfinite(cur["dx"])
+                            and cur["dx"] > 0):
+                        raise ValueError(f"{path}: an EVENT with impossible counts: {' '.join(parts)}")
+                    n_ev += 1
+                    if owed == 0:
+                        on_event(cur)
+                elif kind == "TRACER" and len(parts) == 3 and cur is not None and owed > 0 \
+                        and float(parts[1]) == cur["time"]:
+                    ids.append(int(parts[2]))
+                    owed -= 1
+                    n_tr += 1
+                    if owed == 0:
+                        cur["tracers"] = np.unique(np.asarray(ids, np.int64))
+                        ids = []
+                        on_event(cur)
+                elif kind == "CHECK" and len(parts) == 5:
+                    if (int(parts[3]), int(parts[4])) != (n_ev, n_tr):
+                        raise ValueError(f"{path}: CHECK at {parts[1]} counts {parts[3]} events and "
+                                         f"{parts[4]} tracers, the log holds {n_ev} and {n_tr}")
+                    c, tm = int(parts[2]), float(parts[1])
+                    if not math.isfinite(tm):
+                        raise ValueError(f"{path}: CHECK at cycle {c} has time {parts[1]}")
+                    if checks and checks[-1][0] == c:
+                        if (n_ev, n_tr) != (0, 0):
+                            raise ValueError(f"{path}: a second CHECK at cycle {c} counts lines")
+                        if tm != checks[-1][1]:
+                            raise ValueError(f"{path}: two CHECKs at cycle {c} with times "
+                                             f"{checks[-1][1]} and {tm}")
+                    else:
+                        checks.append((c, tm))
+                    n_ev = n_tr = 0
+                else:
+                    raise ValueError(f"{path}: malformed event line {' '.join(parts)!r}")
+        if owed:
+            raise ValueError(f"{path}: the last EVENT's tracer list is truncated")
+        if not checks:
+            raise ValueError(f"{path}: no CHECK line")
+        if n_ev or n_tr:
+            raise ValueError(f"{path}: {n_ev} events after the last CHECK (an unclosed tail)")
+        last_checks.append(checks[-1][1])
+        sequences.append((r, checks))
+    return last_checks, sequences
+
+
+def _match_checks(sequences, dumps, time_rtol):
+    want = [(int(d["cycle"]), float(d["time"])) for d in dumps]
+    if any(not math.isfinite(tm) for _, tm in want):
+        raise ValueError("a judged sample has a non-finite time")
+    if not want:
+        raise ValueError("no judged samples to match the event logs against")
+    for r, checks in sequences:
+        if [c for c, _ in checks] != [c for c, _ in want] or any(
+                abs(a - b) > time_rtol * max(1.0, abs(b))
+                for (_, a), (_, b) in zip(checks, want)):
+            raise ValueError(f"rank {r}'s CHECKs at cycles {[c for c, _ in checks]} do not "
+                             f"match the samples at {[c for c, _ in want]}")
+    return want[-1][1]
+
+
 def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
     """The diagnostic build's floor event log over all ranks: a list of events, each {"time",
     "dx", "n_all", "n_active", "mass_active", "phi_min" (the least finite phi / rho),
@@ -78,85 +167,11 @@ def read_floor_events(run_dir, ranks, dumps=None, time_rtol=1e-9):
     empty ranks included, must match those samples' cycles and times one for one through the
     last (a second CHECK on one cycle, from a coincident dump, must count nothing and is merged),
     and the time returned is the last sample's (Dots ebd2125 third review, item 3)."""
-    import os
-    events, last_checks, sequences = [], [], []
-    for r in range(ranks):
-        path = os.path.join(run_dir, f"t1floor_events.{r:04d}.txt")
-        if not os.path.exists(path):
-            raise ValueError(f"rank {r} wrote no floor event log")
-        # read line by line, and keep each event's tracers as one int64 array: the rescaled
-        # collapse's log holds about 50 million TRACER lines, and a list of split lines or
-        # per-event Python sets ran out of memory in the local rehearsal (source notes §41)
-        f = open(path)
-        n_ev = n_tr = 0
-        cur, owed, checks, ids = None, 0, [], []
-        for ln in f:
-            parts = ln.split()
-            if not parts:
-                continue
-            kind = parts[0]
-            if owed and kind != "TRACER":
-                raise ValueError(f"{path}: an EVENT's tracer list is truncated")
-            if kind == "EVENT" and len(parts) == 9 and math.isfinite(float(parts[1])):
-                cur = {"time": float(parts[1]), "dx": float(parts[2]), "n_all": int(parts[3]),
-                       "n_active": int(parts[4]), "mass_active": float(parts[5]),
-                       "phi_min": float(parts[6]), "n_nonfinite": int(parts[7]),
-                       "tracers": _NO_IDS, "rank": r}
-                owed = int(parts[8])
-                ids = []
-                if not (0 <= cur["n_active"] <= cur["n_all"] and 0 <= cur["n_nonfinite"] <= cur["n_all"]
-                        and cur["n_all"] > 0 and owed >= 0):
-                    raise ValueError(f"{path}: an EVENT with impossible counts: {' '.join(parts)}")
-                events.append(cur)
-                n_ev += 1
-            elif kind == "TRACER" and len(parts) == 3 and cur is not None and owed > 0 \
-                    and float(parts[1]) == cur["time"]:
-                ids.append(int(parts[2]))
-                owed -= 1
-                n_tr += 1
-                if owed == 0:
-                    cur["tracers"] = np.unique(np.asarray(ids, np.int64))
-                    ids = []
-            elif kind == "CHECK" and len(parts) == 5:
-                if (int(parts[3]), int(parts[4])) != (n_ev, n_tr):
-                    raise ValueError(f"{path}: CHECK at {parts[1]} counts {parts[3]} events and "
-                                     f"{parts[4]} tracers, the log holds {n_ev} and {n_tr}")
-                c, tm = int(parts[2]), float(parts[1])
-                if not math.isfinite(tm):
-                    raise ValueError(f"{path}: CHECK at cycle {c} has time {parts[1]}")
-                if checks and checks[-1][0] == c:
-                    if (n_ev, n_tr) != (0, 0):
-                        raise ValueError(f"{path}: a second CHECK at cycle {c} counts lines")
-                    if tm != checks[-1][1]:
-                        raise ValueError(f"{path}: two CHECKs at cycle {c} with times "
-                                         f"{checks[-1][1]} and {tm}")
-                else:
-                    checks.append((c, tm))
-                n_ev = n_tr = 0
-            else:
-                raise ValueError(f"{path}: malformed event line {' '.join(parts)!r}")
-        f.close()
-        if owed:
-            raise ValueError(f"{path}: the last EVENT's tracer list is truncated")
-        if not checks:
-            raise ValueError(f"{path}: no CHECK line")
-        if n_ev or n_tr:
-            raise ValueError(f"{path}: {n_ev} events after the last CHECK (an unclosed tail)")
-        last_checks.append(checks[-1][1])
-        sequences.append((r, checks))
+    events = []
+    last_checks, sequences = _scan_floor_events(run_dir, ranks, events.append)
     if dumps is not None:
-        want = [(int(d["cycle"]), float(d["time"])) for d in dumps]
-        if any(not math.isfinite(tm) for _, tm in want):
-            raise ValueError("a judged sample has a non-finite time")
-        if not want:
-            raise ValueError("no judged samples to match the event logs against")
-        for r, checks in sequences:
-            if [c for c, _ in checks] != [c for c, _ in want] or any(
-                    abs(a - b) > time_rtol * max(1.0, abs(b))
-                    for (_, a), (_, b) in zip(checks, want)):
-                raise ValueError(f"rank {r}'s CHECKs at cycles {[c for c, _ in checks]} do not "
-                                 f"match the samples at {[c for c, _ in want]}")
-        return sorted(events, key=lambda e: e["time"]), want[-1][1]
+        until = _match_checks(sequences, dumps, time_rtol)
+        return sorted(events, key=lambda e: e["time"]), until
     return sorted(events, key=lambda e: e["time"]), min(last_checks)
 
 
@@ -166,18 +181,21 @@ def _valid_event(e):
     return e["n_active"] > 0 and e["mass_active"] > 0 and math.isfinite(e["mass_active"])
 
 
-def _ghost_only(e):
-    """An event on a grid whose acted cells are all ghost zones: Enzo's hydro solve, and the
-    floor in it, covers the ghost zones, which the next boundary exchange overwrites. A third
-    of the rescaled collapse's finest-level events are of this kind (source notes §41)."""
+def _zero_active(e):
+    """An event none of whose acted cells is an active cell that no subgrid covers (the
+    diagnostic build counts n_active on those): ghost zones or covered cells, which the next
+    boundary exchange or projection overwrites. A third of the rescaled collapse's finest-level
+    events are of this kind (source notes §41). Its marking is still checked (Dots' 20:32 UTC
+    review item 6)."""
     return e.get("n_active", 1) == 0 and e.get("mass_active", 1) == 0
 
 
 def valid_events(events):
-    """The floor's own action over a series: at least one event on active cells, each event
-    either valid (active cells, finite positive mass) or ghost-only with no active mass."""
+    """The floor's own action over a series: at least one event on active uncovered cells,
+    each event either valid (such cells, finite positive mass) or with none of them and no
+    mass on them."""
     return (any(_valid_event(e) for e in events)
-            and all(_valid_event(e) or _ghost_only(e) for e in events))
+            and all(_valid_event(e) or _zero_active(e) for e in events))
 
 
 def _marked(e):
@@ -260,6 +278,113 @@ def exposed_flagged_after(events, dumps, checked_until=None):
                                           "events_without_a_later_dump": uncovered[:10]}
 
 
+def floor_event_summary(run_dir, ranks, dumps, finest_dx, time_rtol=1e-9, examples=10):
+    """Floor test 1's evidence from the event log in one streaming pass, keeping no event: the
+    same structural checks as `read_floor_events` (every rank, every CHECK against the judged
+    samples), then for the finest-level events their counts, validity and marking, their first
+    distinct times on active cells, and for each tracer the earliest event that reached it. A
+    tracer reached at its earliest event must be flagged in every later judged dump, which is
+    the event-by-event condition (a later exposure asks for a subset of those dumps); an
+    exposure after the last dump has no later evidence (Dots' 20:32 UTC review item 5)."""
+    times = np.asarray([float(d["time"]) for d in dumps], float)
+    if len(times) == 0 or not np.all(np.isfinite(times)) or np.any(np.diff(times) <= 0):
+        raise ValueError("the judged samples must be finite and strictly advancing in time")
+    S = {"events_all": 0, "events": 0, "zero_active": 0, "valid_active": 0, "invalid": 0,
+         "unmarked": 0, "invalid_examples": [], "unmarked_examples": [], "checks": 0,
+         "uncovered": 0, "uncovered_examples": [], "max_traced_time": None}
+    first = {}
+    active_times = set()
+
+    def on_event(e):
+        S["events_all"] += 1
+        if not (finest_dx is None or math.isclose(e["dx"], finest_dx, rel_tol=1e-6)):
+            return
+        S["events"] += 1
+        if _valid_event(e):
+            S["valid_active"] += 1
+            active_times.add(e["time"])
+        elif _zero_active(e):
+            S["zero_active"] += 1
+        else:
+            S["invalid"] += 1
+            if len(S["invalid_examples"]) < examples:
+                S["invalid_examples"].append({k: e[k] for k in ("time", "rank", "n_active", "mass_active")})
+        if not _marked(e):
+            S["unmarked"] += 1
+            if len(S["unmarked_examples"]) < examples:
+                S["unmarked_examples"].append({k: e[k] for k in ("time", "rank", "phi_min", "n_nonfinite")})
+        ids = e["tracers"]
+        if len(ids):
+            k = int(np.searchsorted(times, e["time"], side="right"))
+            S["checks"] += (len(times) - k) * 1
+            if k == len(times):
+                S["uncovered"] += 1
+                if len(S["uncovered_examples"]) < examples:
+                    S["uncovered_examples"].append(e["time"])
+            t = e["time"]
+            S["max_traced_time"] = t if S["max_traced_time"] is None else max(S["max_traced_time"], t)
+            for i in ids.tolist():
+                if t < first.get(i, math.inf):
+                    first[i] = t
+
+    _, sequences = _scan_floor_events(run_dir, ranks, on_event)
+    S["checked_until"] = _match_checks(sequences, dumps, time_rtol)
+    S["first_exposure"] = (np.fromiter(first.keys(), np.int64, len(first)),
+                           np.fromiter(first.values(), float, len(first)))
+    S["active_times"] = sorted(active_times)[:20]
+    return S
+
+
+def _flagged_by_first_exposure(S, dumps, examples=10):
+    ids, t_first = S["first_exposure"]
+    misses = []
+    for d in dumps:
+        need = ids[t_first < float(d["time"])]
+        if not len(need):
+            continue
+        tr = d["tracers"]
+        fl = np.unique(np.asarray(tr["id"], np.int64)[np.asarray(tr["flag"], bool)])
+        lost = need[~np.isin(need, fl)]
+        if len(lost) and len(misses) < examples:
+            misses.append({"dump_cycle": d["cycle"], "unflagged": np.sort(lost)[:20].tolist(),
+                           "n_unflagged": int(len(lost))})
+    return misses
+
+
+def floor_acts_from_summary(dumps, gamma, G, K, max_level, S):
+    """Floor test 1 from `floor_event_summary`: the same verdicts and records as `floor_acts`
+    with the events."""
+    candidates = floor_candidates(dumps, gamma, G, K, max_level)
+    if not S["events"]:
+        return _rec(False, "the floor never acted on the finest level", events=S["events_all"],
+                    candidates=candidates,
+                    floor_physics=_rec(False, "the floor never acted on the finest level"),
+                    marking=_rec(None, "nothing to mark"))
+    valid = S["valid_active"] > 0 and S["invalid"] == 0
+    phi_ok = S["unmarked"] == 0
+    n_exposed = len(S["first_exposure"][0])
+    misses = _flagged_by_first_exposure(S, dumps) if n_exposed else []
+    flag_ok = not misses and not S["uncovered"]
+    detail = {"checks": S["checks"], "misses": misses,
+              "events_without_a_later_dump": S["uncovered_examples"]}
+    ok = valid and phi_ok and bool(n_exposed) and flag_ok and detail["checks"] > 0
+    why = ("phi = rho wherever the floor acted, and every tracer it reached flagged afterwards"
+           if ok else "an event lacks active cells, mass or a finite ratio" if not valid else
+           "no tracer was reached" if not n_exposed else
+           "phi was not set where the floor acted" if not phi_ok else
+           "an exposure has no later dump" if detail["events_without_a_later_dump"] else
+           "no dump after an event" if not detail["checks"] else "a reached tracer was not flagged")
+    times = S["active_times"] or [None]
+    physics = _rec(valid, "the floor acted on valid finest-level cells" if valid else
+                   "an event lacks active cells, mass or a finite ratio")
+    mark_ok = phi_ok and bool(n_exposed) and flag_ok and detail["checks"] > 0
+    marking = _rec(mark_ok if valid else None, why if valid else "the floor's action is invalid")
+    return _rec(ok, why, events=S["events"], zero_active_events=S["zero_active"],
+                exposed_tracers=n_exposed, first_time=times[0], event_times=times, **detail,
+                invalid_examples=S["invalid_examples"], unmarked_examples=S["unmarked_examples"],
+                candidates=candidates, floor_physics=physics, marking=marking)
+
+
 def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, checked_until=None):
     """Floor test 1 from the event log: the floor acted on the finest level on active cells
     with positive mass, set phi = rho in every cell it acted on, reached tracers, and every
@@ -277,7 +402,7 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
                     floor_physics=_rec(False, "the floor never acted on the finest level"),
                     marking=_rec(None, "nothing to mark"))
     valid = valid_events(fine)
-    ghost_only = sum(1 for e in fine if _ghost_only(e))
+    zero_active = sum(1 for e in fine if _zero_active(e))
     phi_ok = all(_marked(e) for e in fine)
     exposed = exposed_ids(fine)
     flag_ok, detail = exposed_flagged_after(fine, dumps, checked_until)
@@ -288,7 +413,7 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
            "phi was not set where the floor acted" if not phi_ok else
            "an exposure has no later dump" if detail["events_without_a_later_dump"] else
            "no dump after an event" if not detail["checks"] else "a reached tracer was not flagged")
-    # the first times the floor acted on active finest-level cells (ghost-only events excluded):
+    # the first times the floor acted on active finest-level cells (zero-active events excluded):
     # stage B's pulse window starts at the first of them
     times = sorted({e["time"] for e in fine if _valid_event(e)})[:20] or [None]
     # the floor's own action (it raised the pressure on active finest-level cells with positive
@@ -297,7 +422,7 @@ def floor_acts(dumps, gamma, G, K, max_level, events=None, finest_dx=None, check
                    "an event lacks active cells, mass or a finite ratio")
     mark_ok = phi_ok and bool(len(exposed)) and flag_ok and detail["checks"] > 0
     marking = _rec(mark_ok if valid else None, why if valid else "the floor's action is invalid")
-    return _rec(ok, why, events=len(fine), ghost_only_events=ghost_only,
+    return _rec(ok, why, events=len(fine), zero_active_events=zero_active,
                 exposed_tracers=len(exposed), first_time=times[0],
                 event_times=times, **detail, candidates=candidates, floor_physics=physics,
                 marking=marking)
@@ -411,6 +536,11 @@ def compare_fields(dumps_a, dumps_b, names, rtol=1e-12, tracers=False, ok_a=True
     for a, b in pairs:
         if not _same_hierarchy(a, b):
             return _rec(False, "the hierarchies differ", cycle=a["cycle"])
+        for side in (a, b):
+            for g in side["grids"]:
+                gone = [n for n in names if n not in g["fields"]]
+                if gone:                      # never a default: a required field is absent
+                    return _rec(False, f"a required field is missing: {gone}", cycle=side["cycle"])
         fa = {n: np.concatenate([g["fields"][n].ravel() for g in a["grids"]]) for n in names}
         fb = {n: np.concatenate([g["fields"][n].ravel() for g in b["grids"]]) for n in names}
         ok, w = judge.unchanged_hydro(fa, fb, rtol)
@@ -439,18 +569,23 @@ def conservation(dumps):
         c = np.array([d["t1diag"]["T1ClipEuler"] + d["t1diag"]["T1ClipFluxCorrection"]
                       for d in dumps])
         clip = c - c[0]
-    ok, detail = judge.shared_face_conservation(series, clip, [d["leaf"]["phi"] for d in dumps])
+        fl = np.array([d["t1diag"].get("T1FlushRemoved", 0.0) for d in dumps])
+        flush = fl - fl[0]
+    ok, detail = judge.shared_face_conservation(series, clip, [d["leaf"]["phi"] for d in dumps],
+                                                flushed_removed=None if clip is None else flush)
     raw_ok, raw = judge.phi_mass_conserved(series)
     s0 = series[0]
     raw_series = [float(s / s0 - 1) for s in series]
-    adjusted = None if clip is None else [float((s - c) / s0 - 1) for s, c in zip(series, clip)]
+    adjusted = None if clip is None else [float((s - c + f) / s0 - 1)
+                                          for s, c, f in zip(series, clip, flush)]
     return _rec(ok, "leaf rho phi dV kept once clipping is taken out" if ok else
                 ("unverified: no clipping record" if ok is None else "phi mass drifted or clipped"),
                 detail=detail,
                 raw={"conserved": bool(raw_ok), "worst": raw, "series": raw_series},
                 clip_adjusted={"residual_series": adjusted,
                                "worst": None if adjusted is None else float(np.max(np.abs(adjusted))),
-                               "clip_added": None if clip is None else [float(c / s0) for c in clip]},
+                               "clip_added": None if clip is None else [float(c / s0) for c in clip],
+                               "flush_removed": None if clip is None else [float(f / s0) for f in flush]},
                 face_state_clip=[d.get("t1diag", {}).get("T1ClipFaceStates") for d in dumps])
 
 
