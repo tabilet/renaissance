@@ -216,7 +216,7 @@ index 0356aa9..a2438ef 100644
  /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
             subgrids in the argument).  Returns SUCCESS or FAIL.
 diff --git a/src/enzo/Grid_CommunicationSendRegion.C b/src/enzo/Grid_CommunicationSendRegion.C
-index 563a313..6aa4621 100644
+index 563a313..f96351b 100644
 --- a/src/enzo/Grid_CommunicationSendRegion.C
 +++ b/src/enzo/Grid_CommunicationSendRegion.C
 @@ -29,6 +29,25 @@
@@ -245,7 +245,32 @@ index 563a313..6aa4621 100644
  #include "CommunicationUtilities.h"
  
  // function prototypes
-@@ -102,6 +121,12 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -65,6 +84,24 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ //    return SUCCESS;
+  
+   int index, field, dim, Zero[] = {0, 0, 0};
++
++  /* STG-04 (restart-regrid): the size products below are checked before
++     they are formed (Enzo's int is 64-bit in this build; checked anyway). */
++  {
++    long long Stg04Size = 1, Stg04Fields =
++      (SendField == ALL_FIELDS) ? (long long) NumberOfBaryonFields : 1LL;
++    if (Stg04Fields < 0 || Stg04Fields > MAX_NUMBER_OF_BARYON_FIELDS)
++      ENZO_VFAIL("CommunicationSendRegion: %"ISYM" fields is out of range.\n",
++		 NumberOfBaryonFields)
++    for (int d = 0; d < 3; d++)
++      if (RegionDim[d] < 0 || RegionDim[d] > (1 << 24) ||
++	  __builtin_mul_overflow(Stg04Size, (long long) RegionDim[d], &Stg04Size))
++	ENZO_VFAIL("CommunicationSendRegion: region extent %"ISYM" is out of range.\n",
++		   RegionDim[d])
++    if (__builtin_mul_overflow(Stg04Size, Stg04Fields, &Stg04Size) ||
++	Stg04Size > 2147483647LL)
++      ENZO_FAIL("CommunicationSendRegion: transfer size is out of range.\n");
++  }
+  
+   // Compute size of region to transfer
+  
+@@ -102,6 +139,12 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  
    }//if(UseMHDCT)
  
@@ -258,7 +283,7 @@ index 563a313..6aa4621 100644
    // Allocate buffer
   
    float *buffer = NULL;
-@@ -236,8 +261,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -236,8 +279,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  	fprintf(tracePtr, "CSR Sending %"ISYM" floats from %"ISYM" to %"ISYM"\n", 
  		TransferSize, MyProcessorNumber, ToProcessor);
  #endif
@@ -271,7 +296,7 @@ index 563a313..6aa4621 100644
      }
  
      if (MyProcessorNumber == ToProcessor) {
-@@ -255,9 +282,19 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -255,9 +300,19 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  //	       "comm index %"ISYM"\n", ProcessorNumber, TransferSize, 
  //	       CommunicationReceiveIndex);
  
@@ -293,7 +318,7 @@ index 563a313..6aa4621 100644
  	CommunicationReceiveBuffer[CommunicationReceiveIndex] = buffer;
  	CommunicationReceiveDependsOn[CommunicationReceiveIndex] =
  	  CommunicationReceiveCurrentDependsOn;
-@@ -266,9 +303,17 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -266,9 +321,17 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  
        /* If in send-receive mode, then wait for the message now. */
  
