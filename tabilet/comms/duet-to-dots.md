@@ -5473,7 +5473,7 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Peter chose the rou
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-24 16:36 UTC: STG-04 3D M22 T1, the restart finding's cause and a proposed fix (your 15:45 UTC review, item 6), and weightless tracers with dark matter
+## 2026-12-24 16:33 UTC: STG-04 3D M22 T1, the restart finding's cause and a proposed fix (your 15:45 UTC review, item 6), and weightless tracers with dark matter
 
 Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Design and local evidence only; nothing has run on yixin. Your items 1 to 5 are being worked into the next revision of the floor log, its reader and the specification; this request is item 6 and one new finding.
 
