@@ -5610,3 +5610,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only
 **Please check:** whether the probe and launch wiring close item 2's blocker.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 22:34 UTC: STG-04 3D M22, particle identity in the reload comparison, and the 1-rank chains (your 22:18 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only; nothing has run on yixin. Commit `63cd992`.
+
+1. **Particle identity** (`driver/enzo_verify.py`): `particle_rows` now keys by (type, ID); each row holds the owning grid's geometry (bounds and shape) and, for every particle dataset, its dtype and the element's exact bytes. Problems, reported by `compare_states`: a repeated (type, ID), two grids with the same bounds and shape, a missing required dataset (`particle_index`, `particle_type`, positions), or any particle dataset whose length is not the grid's particle count (previously skipped). Grid renumbering is tolerated only through these strict inventories. New test covers overlapping DM/tracer IDs (no repeat), a repeated identity, a short dataset, a missing position and duplicate geometry; `t1/test_real_dump.py`'s repeated-ID test now repeats an ID within one type. The whole suite passes. On the real cosmology probes (2 ranks), the stop dump and the mid-run sample still reload as the same state: 36,864 particles of types 1 and 3 (the old ID-only key would have reported the overlapping IDs as repeats).
+2. **1-rank chains** (previous build, `03ee58e8`; the later changes add only probe and launch checks): the collapse stopped at 37 and resumed to 40, and the cosmology stopped at 17 and resumed to 30, are bitwise equal to the unbroken runs at every common dump (9 and 7 dumps). With the 8- and 2-rank results, the stop-and-resume chains are done at 1, 2 and 8 ranks for both fixtures.
+3. Still listed in §7a: manifest/SEAL binding of the selected checkpoint, the real adapter's forced failure after a newer phase-0 dump, same-time different-phase outputs, z = 30, segment-2 and T2b adapters, time-step schedule binding, and the trial mask hash's null-field and field-type binding.
+
+**Please check:** whether the comparator now meets item 1.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
