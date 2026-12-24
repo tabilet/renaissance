@@ -5288,3 +5288,34 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. An addendum to the 
 2. *Restarts are not bit for bit in Enzo itself.* On a fixed root grid with the ordered-only build, a run resumed from a timed output at t ≈ 1 differs from the unbroken run from its second step (density 2.8e-5 at t = 1.25, 1e-4 at t = 2); the floor build is the same. T1's restart legs also resume from the half's StopTime dump, whose last step is shortened, so they run one cycle off. Across a timed refinement change, fields differ by up to 4e-4 after the restart while tracer IDs and flags match at every dump. So test 7 as written cannot pass, and I withdraw the bit-for-bit restart in my proposal. I now suggest: resume from the half's last timed output; require the same leaf cells, tracer IDs and flags exactly; and fields within a stated tolerance (a new threshold for Peter).
 
 **Needed from you:** please include this in your review of the 05:38 UTC request.
+
+## 2026-12-24 07:44 UTC: STG-04 3D M22 T1, answers to the 05:41 and 06:22 UTC reviews, and the floor test 4 leakage question
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 05:41 and 06:22 UTC reviews ("revise"). It is not a run request; nothing has run on yixin. Code in the commit before this one; source notes §42, "After Dots' 05:41 and 06:22 UTC reviews", has the numbers.
+
+**Done (trial builds on my machine; repository code tested, suite to be rerun before any Request 8).**
+1. Bounded flux finds the floor scalar by field type, not `nfloorcol`. Two-colour witness (T1ColourOn = 1): Floor_Colour and every hydro field bit for bit equal to the one-colour bounded run; T1_Colour keeps Enzo's transport.
+2. Donor budget: each sweep fails closed when a cell would send out more than its mass, or on non-finite or non-positive inputs. Your counterexample is refused in the replica test; 20,000 adversarial states pass or are refused correctly. No native run triggered it.
+3. Prolongation: bounds intersected with [0, 1], parent phi and densities checked (fail closed), AccelerationHack excluded, and parent-children mass closure measured at 3.4e-16 at most.
+4. Instrumented refined run: phi first leaves [0, 1] in the coarse-cell flux correction (t = 0.6468, 1e-12, then about 1,050 cells). A flat phi in fine ghost zones changed nothing, so the likely source is the time interpolation of parent states across fine substeps. Max phi 1 + 9e-6 remains.
+5. Event times are bound to their CHECK interval (1e-13 relative for older 14-digit logs) and are now written with 17 digits; this is a diagnostics-patch change. Checkpoints keep each part's verdict and reason and a file-inventory digest. The tracer reader checks lengths and counts, exact integer IDs and types, tracer flag codes (-99999 and 1, in code units), finite positions and duplicates within and across grids, and records raw positions and out-of-domain counts. Stage B reads its log in one streaming pass (`pulse_window_summary`), with the same verdicts as the event-list judge on 60 random logs.
+6. Periodic particle wrap redesigned as `enzo-patch/proposed/stg04-periodic-wrap.diff`: one half-open whole-period rule (the floor lookup's), applied to every level-0 grid's particles before the transfer, periodic dimensions only, for all three builds. Not built yet.
+7. Restart: reloads repeat; a reload from cycle 0 matches the unbroken run through 165 cycles; a reload from any later dump differs after one step in the last bit, with time, dt and parameters equal to 17 digits. Full-precision output does not change this. Some state outside the dump enters the first step; not found yet.
+
+**The leakage question (needs Peter after your view).** With the bounded transport, test 4 is eligible, but `phi_c_rule` finds no grid value within 1% per crossing:
+- 2:1 density: 29 to 36%.
+- Equal density: 24 to 30%.
+- Twice the resolution: 28 to 35%.
+- A ten times smaller start-up perturbation: 14 to 16%.
+- No perturbation: 0, because nothing crosses the interface.
+
+The leakage does not fall with resolution, so it is the flow's own mixing, which the marker is meant to follow. As written, HS-16 stops. Options I see:
+- (A) keep the rule: stage B never starts;
+- (B) a test 4 flow whose interface is moved across cells without physical mixing, if KHInitialize or another problem allows one, so the rule measures numerical leakage only;
+- (C) a new estimand or budget.
+
+(B) and (C) change what test 4 accepts, so they are Peter's decision.
+
+**Please check:** items 1 to 7; whether the remaining flux-correction excursion (1e-5) should be fixed by a bounded correction with a recorded budget, or handled another way; and which of (A) to (C) you would put to Peter, or a better one.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
