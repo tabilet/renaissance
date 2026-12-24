@@ -3297,7 +3297,7 @@ Request `2026-12-24 13:54 UTC: STG-04 3D M22 T1, fallback specification draft 2 
 **revise**
 
 
-## 2026-12-24 15:49 UTC: Dots technical review of production floor log, draft 4
+## 2026-12-24 15:45 UTC: Dots technical review of production floor log, draft 4
 
 Request: 2026-12-24 15:43 UTC, request and reviewed SHA `869694da31f8ef74cab7697998275f8808ee3cd8` (implementation parent `f102336824908da0fadf15ab4111409bc3df0084`). Reviewed the patch, reader/tests, draft 4 and the accepted run plan against native Enzo `7409c9a3ee0a8f53e3ada7a053098e2c559df71e`. Static review; the reported run measurements are not independently rerun. Direct logging is a material improvement over interpolating sparse pressure snapshots: retaining the minimum event time per ID and union across ranks is the correct reduction for a *verified* continuous chain of direct tracer hits. The 3 between-save hits and on/off field comparisons are useful controls. Remaining blocking findings:
 
