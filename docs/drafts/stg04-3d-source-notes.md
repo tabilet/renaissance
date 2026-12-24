@@ -2666,3 +2666,26 @@ and the full stage A and B rehearsal.
 **State.** Committed and pushed with these notes; the trial builds and runs stay on this
 machine (`/tmp/lopt/src/enzo-bdiag`, `/tmp/lruns`, `/tmp/ctl`). Nothing has run on yixin since
 the third attempt.
+
+**Addendum (after the 05:38 UTC request).**
+- *Prolongation option (a), built as a trial.* `FloorHistoryBoundedProlong` (now in
+  `enzo-patch/proposed/stg04-floor-bounded-flux.diff`, same switch) fills the floor scalar of
+  new fine cells and fine ghost zones (`Grid_InterpolateFieldValues.C`,
+  `Grid_InterpolateBoundaryFromParent.C`) as child density times phi_P plus a monotonized
+  central slope about the density-weighted centre of the parent's children, the deviation
+  scaled so each child's phi stays within the parent's and its face neighbours' phi;
+  conservative wherever the density interpolation is. On the refined 2:1 case: max phi
+  1 + 9.3e-6, over 1.7e-8 (flux alone: 1.0033 and 6.7e-6; native: 1.02 and 9.4e-5); hydro
+  fields bit for bit with native at every dump; M_phi drift 6.4e-6 against the gas's 2.7e-6;
+  1,561 s wall on a machine shared with the stage A rehearsal. The excursions left are not
+  traced (flux correction of coarse cells is the likely source).
+- *Restarts are not bit for bit in Enzo itself.* On the fixed root grid with the ordered-only
+  build (no floor patch), a run resumed at t = 0.99999764 from a timed output of the first half
+  differs from the unbroken run from its second step on (dt 1.523254e-3 against 1.523252e-3 at
+  cycle 658): density by 2.8e-5 at t = 1.25 and 1.0e-4 at t = 2; the floor build gives the
+  same. T1's restart legs also resume from the half's last dump, written at StopTime after a
+  step shortened to land on it, so the resumed run is one cycle off the unbroken one. Across a
+  timed refinement change (refined region released at t = 1.1, resumed from t = 1): identical
+  through the restart point; afterwards fields differ by up to 4e-4, while tracer IDs and flags
+  match at every dump. So test 7 as written (identical phi) cannot pass, and my 05:38 UTC
+  proposal of a bit-for-bit restart is withdrawn.

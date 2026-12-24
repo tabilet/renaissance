@@ -1,8 +1,8 @@
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 8ca9dd1..4102bca 100644
+index 8ca9dd1..d01cb2b 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -243,3 +243,34 @@ int grid::FloorHistoryFlush(void)
+@@ -243,3 +243,109 @@ int grid::FloorHistoryFlush(void)
    }
    return SUCCESS;
  }
@@ -37,6 +37,137 @@ index 8ca9dd1..4102bca 100644
 +    }
 +  }
 +}
++
++/* STG-04 source notes §42, prolongation option (a): with
++   FloorHistoryBoundedColour = 1, new fine cells and fine ghost zones take the
++   floor scalar as child density times phi_k, where phi_k = phi_P + sum over
++   dimensions of a monotonized central slope times the child's offset from
++   the density-weighted centre of its parent's children, the deviation scaled
++   down (Barth-Jespersen) so that every phi_k lies within the parent's and its
++   face neighbours' phi. Since sum_k rho_k (phi_k - phi_P) = 0 by the choice of
++   centre, sum_k rho_k phi_k V_k = phi_P sum_k rho_k V_k, which is the parent's
++   floor scalar mass wherever the density interpolation is conservative.
++   ParentTemp arrays have one extra coarse cell on each side; fine cell i of the
++   temporary field lies in coarse cell i/r + 1. */
++
++void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
++				float *pc, float *fd, float *fc)
++{
++  int nx = PTDim[0], ny = PTDim[1], nz = PTDim[2];
++#define PI_(i, j, k) (((k)*ny + (j))*nx + (i))
++#define FI_(i, j, k) (((k)*TDim[1] + (j))*TDim[0] + (i))
++  for (int K = 1; K < nz - 1; K++)
++    for (int J = 1; J < ny - 1; J++)
++      for (int I = 1; I < nx - 1; I++) {
++	int P = PI_(I, J, K), nb[3][2] = {{PI_(I-1, J, K), PI_(I+1, J, K)},
++					    {PI_(I, J-1, K), PI_(I, J+1, K)},
++					    {PI_(I, J, K-1), PI_(I, J, K+1)}};
++	float phiP = pc[P]/pd[P], lo = phiP, hi = phiP, s[3];
++	for (int d = 0; d < 3; d++) {
++	  float pm = pc[nb[d][0]]/pd[nb[d][0]], pp = pc[nb[d][1]]/pd[nb[d][1]];
++	  float a = phiP - pm, b = pp - phiP;
++	  lo = fmin(lo, fmin(pm, pp));
++	  hi = fmax(hi, fmax(pm, pp));
++	  s[d] = 0;
++	  if (a*b > 0) {
++	    float c = 0.5*(a + b), m2 = 2*((fabs(a) < fabs(b)) ? a : b);
++	    s[d] = (fabs(c) < fabs(m2)) ? c : m2;
++	  }
++	}
++	int i0 = (I-1)*Ref[0], j0 = (J-1)*Ref[1], k0 = (K-1)*Ref[2];
++	double m = 0, xm[3] = {0, 0, 0};
++	for (int k = 0; k < Ref[2]; k++)
++	  for (int j = 0; j < Ref[1]; j++)
++	    for (int i = 0; i < Ref[0]; i++) {
++	      double r = fd[FI_(i0+i, j0+j, k0+k)];
++	      m += r;
++	      xm[0] += r*((i + 0.5)/Ref[0] - 0.5);
++	      xm[1] += r*((j + 0.5)/Ref[1] - 0.5);
++	      xm[2] += r*((k + 0.5)/Ref[2] - 0.5);
++	    }
++	for (int d = 0; d < 3; d++)
++	  xm[d] = (m > 0) ? xm[d]/m : 0;
++	double dmax = 0, dmin = 0;
++	for (int k = 0; k < Ref[2]; k++)
++	  for (int j = 0; j < Ref[1]; j++)
++	    for (int i = 0; i < Ref[0]; i++) {
++	      double dev = s[0]*((i + 0.5)/Ref[0] - 0.5 - xm[0]) +
++		s[1]*((j + 0.5)/Ref[1] - 0.5 - xm[1]) + s[2]*((k + 0.5)/Ref[2] - 0.5 - xm[2]);
++	      dmax = fmax(dmax, dev);
++	      dmin = fmin(dmin, dev);
++	    }
++	double alpha = 1;
++	if (dmax > 0) alpha = fmin(alpha, (hi - phiP)/dmax);
++	if (dmin < 0) alpha = fmin(alpha, (lo - phiP)/dmin);
++	if (alpha < 0) alpha = 0;
++	for (int k = 0; k < Ref[2]; k++)
++	  for (int j = 0; j < Ref[1]; j++)
++	    for (int i = 0; i < Ref[0]; i++) {
++	      double dev = s[0]*((i + 0.5)/Ref[0] - 0.5 - xm[0]) +
++		s[1]*((j + 0.5)/Ref[1] - 0.5 - xm[1]) + s[2]*((k + 0.5)/Ref[2] - 0.5 - xm[2]);
++	      int f = FI_(i0+i, j0+j, k0+k);
++	      fc[f] = fd[f]*(phiP + alpha*dev);
++	    }
++      }
++#undef PI_
++#undef FI_
++}
+diff --git a/src/enzo/Grid_InterpolateBoundaryFromParent.C b/src/enzo/Grid_InterpolateBoundaryFromParent.C
+index 88245cd..764516d 100644
+--- a/src/enzo/Grid_InterpolateBoundaryFromParent.C
++++ b/src/enzo/Grid_InterpolateBoundaryFromParent.C
+@@ -79,6 +79,9 @@ extern "C" void FORTRAN_NAME(combine3d)(
+  
+ /* InterpolateBoundaryFromParent function */
+ int MakeFieldConservative(field_type field); 
++void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
++				float *pc, float *fd, float *fc);
++
+ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
+ {
+  
+@@ -382,7 +385,12 @@ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
+ 	 is done for the entire current grid, not just it's boundaries.
+ 	 (skip density since we did it already) */
+ 
+-      if (FieldType[field] != Density && FieldType[field] != DebugField) {
++      /* STG-04 §42: the floor scalar by bounded, conservative prolongation */
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour && GridRank == 3)
++	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
++				   ParentTemp[densfield], ParentTemp[field],
++				   TemporaryDensityField, TemporaryField);
++      else if (FieldType[field] != Density && FieldType[field] != DebugField) {
+ 	//      if (FieldType[field] != Density) {
+ 	FORTRAN_NAME(interpolate)(&GridRank,
+ 				  ParentTemp[field], ParentTempDim,
+diff --git a/src/enzo/Grid_InterpolateFieldValues.C b/src/enzo/Grid_InterpolateFieldValues.C
+index 611da5c..30c11ef 100644
+--- a/src/enzo/Grid_InterpolateFieldValues.C
++++ b/src/enzo/Grid_InterpolateFieldValues.C
+@@ -81,6 +81,9 @@ int MakeFieldConservative(field_type field);
+ 
+ /* InterpolateBoundaryFromParent function */
+ 
++void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
++				float *pc, float *fd, float *fc);
++
+ int grid::InterpolateFieldValues(grid *ParentGrid
+         , LevelHierarchyEntry * OldFineLevel, TopGridData * MetaData
+         )
+@@ -358,7 +361,12 @@ int grid::InterpolateFieldValues(grid *ParentGrid
+       
+       //      fprintf(stdout, "grid:: InterpolateBoundaryFromParent[4], field = %d\n", field); 
+ 
+-      if (FieldType[field] != Density && FieldType[field] != DebugField) {
++      /* STG-04 §42: the floor scalar by bounded, conservative prolongation */
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour && GridRank == 3)
++	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
++				   ParentTemp[densfield], ParentTemp[field],
++				   TemporaryDensityField, TemporaryField);
++      else if (FieldType[field] != Density && FieldType[field] != DebugField) {
+ 	//      if (FieldType[field] != Density) {
+ 	FORTRAN_NAME(interpolate)(&GridRank,
+ 				  ParentTemp[field], ParentTempDim,
 diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
 index 6021bf6..954eb95 100644
 --- a/src/enzo/Grid_xEulerSweep.C
