@@ -1,0 +1,92 @@
+diff --git a/src/enzo/Grid_ComputeTimeStep.C b/src/enzo/Grid_ComputeTimeStep.C
+index 4c49fe4..1714748 100644
+--- a/src/enzo/Grid_ComputeTimeStep.C
++++ b/src/enzo/Grid_ComputeTimeStep.C
+@@ -382,7 +382,13 @@ float grid::ComputeTimeStep()
+  
+     for (dim = 0; dim < GridRank; dim++) {
+       float dCell = CellWidth[dim][0]*a;
++      /* STG-04 (source notes §42, Dots' 09:57 UTC review): tracers are passive.
++         Enzo gives them a bookkeeping mass of 1e-10, which is kept, but it is not
++         deposited and their velocities do not limit the time step. */
++      int StgPassive = (TracerParticleOn && (TRUE));
+       for (i = 0; i < NumberOfParticles; i++) {
++        if (StgPassive && ParticleType[i] == PARTICLE_TYPE_TRACER)
++          continue;
+         dtTemp = dCell/max(fabs(ParticleVelocity[dim][i]), tiny_number);
+ 	dtParticles = min(dtParticles, dtTemp);
+       }
+diff --git a/src/enzo/Grid_DepositParticlePositions.C b/src/enzo/Grid_DepositParticlePositions.C
+index 807ac8a..24f7a7d 100644
+--- a/src/enzo/Grid_DepositParticlePositions.C
++++ b/src/enzo/Grid_DepositParticlePositions.C
+@@ -85,6 +85,7 @@ int grid::DepositParticlePositions(grid *TargetGrid, FLOAT DepositTime,
+   int OriginalDimension[] = {1,1,1};
+   long_int Offset[] = {0,0,0};
+   float MassFactor = 1.0, *ParticleMassTemp, *ParticleMassPointer; 
++  int MassTempMade = FALSE;
+   FLOAT CellSize, CloudSize;
+   float *ParticleMassPointerSink;    
+   float TimeDifference = 0;
+@@ -252,12 +253,18 @@ int grid::DepositParticlePositions(grid *TargetGrid, FLOAT DepositTime,
+  
+     /* If required, Change the mass of particles in this grid. */
+  
+-    if (MassFactor != 1.0 || 
++/* STG-04 (source notes §42, Dots' 09:57 UTC review): tracers are passive.
++   Enzo gives them a bookkeeping mass of 1e-10, which is kept, but it is not
++   deposited and their velocities do not limit the time step. */
++    int StgPassive = (TracerParticleOn && (TRUE));
++    if (MassFactor != 1.0 || StgPassive ||
+ 	((StarParticleCreation == (1 << SINK_PARTICLE)) && 
+ 	 SmoothField == TRUE)) {
+       ParticleMassTemp = new float[NumberOfParticles];
++      MassTempMade = TRUE;
+       for (i = 0; i < NumberOfParticles; i++)
+-	ParticleMassTemp[i] = ParticleMass[i]*MassFactor;
++	ParticleMassTemp[i] = (StgPassive && ParticleType[i] == PARTICLE_TYPE_TRACER) ?
++	  0 : ParticleMass[i]*MassFactor;
+       ParticleMassPointer = ParticleMassTemp;
+     } else
+       ParticleMassPointer = ParticleMass;
+@@ -490,8 +497,7 @@ int grid::DepositParticlePositions(grid *TargetGrid, FLOAT DepositTime,
+ 
+     /* If necessary, delete the particle mass temporary. */
+ 
+-    if (MassFactor != 1.0)
+-
++    if (MassTempMade)
+       delete [] ParticleMassTemp;
+ 
+     /* Return particles to positions at Time. */
+diff --git a/src/enzo/Grid_DepositParticlePositionsLocal.C b/src/enzo/Grid_DepositParticlePositionsLocal.C
+index 233dbf8..a377a7c 100644
+--- a/src/enzo/Grid_DepositParticlePositionsLocal.C
++++ b/src/enzo/Grid_DepositParticlePositionsLocal.C
+@@ -58,10 +58,15 @@ int grid::DepositParticlePositionsLocal(FLOAT DepositTime, int DepositField,
+  
+   /* If required, Change the mass of particles in this grid. */
+  
+-  if (MassFactor != 1.0) {
++/* STG-04 (source notes §42, Dots' 09:57 UTC review): tracers are passive.
++   Enzo gives them a bookkeeping mass of 1e-10, which is kept, but it is not
++   deposited and their velocities do not limit the time step. */
++  int StgPassive = (TracerParticleOn && (TRUE));
++  if (MassFactor != 1.0 || StgPassive) {
+     ParticleMassTemp = new float[NumberOfParticles];
+     for (i = 0; i < NumberOfParticles; i++)
+-      ParticleMassTemp[i] = ParticleMass[i]*MassFactor;
++      ParticleMassTemp[i] = (StgPassive && ParticleType[i] == PARTICLE_TYPE_TRACER) ?
++	0 : ParticleMass[i]*MassFactor;
+     ParticleMassPointer = ParticleMassTemp;
+   } else
+     ParticleMassPointer = ParticleMass;
+@@ -151,7 +156,7 @@ int grid::DepositParticlePositionsLocal(FLOAT DepositTime, int DepositField,
+  
+   /* If necessary, delete the particle mass temporary. */
+  
+-  if (MassFactor != 1.0)
++  if (MassFactor != 1.0 || StgPassive)
+     delete [] ParticleMassTemp;
+ 
+   if (BothFlags) {
