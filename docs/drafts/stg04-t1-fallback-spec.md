@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback with a production floor log (draft for Dots, not approved)
 
-Draft 8.1, 2026-12-24 (§7 O-5 updated after Dots' 18:42 UTC review, which accepted draft 8's §2 design for implementation planning; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
+Draft 8.2, 2026-12-24 (§7 O-5 updated after Dots' 18:42 and 19:02 UTC reviews, with two new restart findings from the cosmology fixture; Dots accepted draft 8's §2 design for implementation planning at 18:42 UTC; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
 route at 14:15 UTC ("Floor log"): the fallback without the floor-history patch, with a direct log of
 every floor raise in the production run, the option drafts 2 and 3 listed as "a direct event-only
 diagnostic in the production run". That is a choice of route, not an approval to build, run or
@@ -433,18 +433,38 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   before allocation and post. Any check failing calls `ENZO_FAIL`, which aborts every rank before any SEAL. The
   configuration is refused outside rank 3, periodic faces, PPM, no MHD or random forcing,
   problem types 8, 20, 22, 27, 30, to be bound in the start-up manifest too.
+  **Two more restart findings (2026-12-24, cosmology fixture):** (a) Grackle converts its rate
+  tables to code units with the units at the time it is set up; in a comoving run those depend
+  on the expansion factor, and a restart set it up at the restart time, not the initial
+  redshift's, so a restart diverged first in the chemistry species. With chemistry off the same
+  restart was bitwise equal. `enzo-patch/proposed/stg04-restart-grackle.diff` sets Grackle up at
+  the initial redshift's time on every start (a new run's start time is exactly that time, so a
+  new run is unchanged, measured bitwise). (b) A dump written after the main loop's rebuild (a
+  regular data dump, or the final dump of a run stopped by `StopCPUTime` or `StopCycle`) is
+  rebuilt a second time on restart; in the collapse that second rebuild happened to change
+  nothing, but in the cosmology it does (the subgrid size limits are recomputed from the new
+  level sizes: 110 grids instead of 123 one step later). Production segments stop on
+  `StopCPUTime`, so their dumps were of this kind. The restart-regrid patch now skips the loop
+  rebuild on any stop, as Enzo already does for its scheduled restart dumps, so every stop dump
+  holds the hierarchy that the next start-up rebuild starts from. Regular data dumps written
+  mid-run remain samples and are not restart points; the driver must never resume from one.
   Evidence so far (revision-1 logs are witnesses only, not revision-3 F-05 qualification):
-  - done on the build before the completion checks: 8 ranks with three chained scheduled
-    restarts, and 2 and 1 ranks with one, bitwise equal to the unbroken runs;
-  - done on the build with the completion checks but before the capacity guard: injected
-    wrong count and failed status on rank 1 of 2 abort every rank (exit 1, no output after the
-    first); 8 ranks unbroken bitwise equal to the earlier build, and three chained restarts
-    bitwise equal to it with the joined log's first-raise map unchanged;
-  - to do on the final binary (pinned hash and flags, built without trial hooks): the capacity
-    test at the exact limit and one under it on its trial twin, 1, 2 and 8 ranks again, complete
-    same-time ghost values and flag masks against the start-up policy, the right face,
-    multi-period wrap, a cosmological fixture with the production refinement criteria and
-    floor, and the remaining P5 failure injections.
+  - done on builds before these two fixes: 8 ranks with three chained scheduled restarts, and 2
+    and 1 ranks with one, bitwise equal to the unbroken runs; injected wrong count and failed
+    status abort every rank; capacity at the exact limit runs and one under it stops before
+    the write; complete masks (every top-grid field with ghost zones, every refinement flag) at
+    the restart time identical between the unbroken run's rebuild and the restarted run's
+    start-up rebuild, at 2 ranks (16 grids) and 8 ranks (64 grids) in the collapse and at 2
+    ranks (15 grids) in the cosmology; a tracer moved to exactly the right face, or two periods
+    out on two axes, gives a restart bitwise equal to its hand-wrapped twin;
+  - cosmology fixture: 32³ from Enzo's `inits` (production cosmology, `CellFlaggingMethod 2 4 6`,
+    exponent −0.2, Jeans factor 4, `MaximumRefinementLevel 8`, Grackle with
+    `primordial_chemistry 2`, the pressure floor, tracers, the floor log), with the overdensity
+    threshold lowered to 1.0 so that it refines before z = 120; with both fixes a scheduled
+    restart and a stop-and-resume at cycle 17 are bitwise equal to the unbroken run;
+  - to do on the final binary (both fixes, pinned hash, built without trial hooks): the
+    injections and capacity test again, collapse and cosmology unbroken against a chain of
+    stops at 8, 2 and 1 ranks, and the remaining P5 failure injections.
 - **O-6 weightless tracers with dark matter (cause found; Dots' 17:16 UTC review prefers the
   mass filter with a predeclared rounding envelope):** with dark matter particles (the collapse with
   `CollapseTestUseParticles`, one sealed start with the tracers removed for the other arm),

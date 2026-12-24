@@ -102,4 +102,15 @@ not in `run.py`.
   is an overlap copy, each request is null, the count equals the size posted, and the source and
   tag are the expected ones; afterwards every receive must have been consumed. Under
   `STG04_TRIAL_HOOKS` (trial builds only) `STG04_TRIAL_RECV_FAIL=count|status` injects a
-  completion failure on `STG04_TRIAL_RECV_FAIL_RANK`.
+  completion failure on `STG04_TRIAL_RECV_FAIL_RANK`. Receive-slot capacity is checked before any slot is written, the
+  refresh refuses a non-empty receive stack on entry, and `CommunicationSendRegion`'s size
+  products are checked before they are formed. The loop rebuild is also skipped on any stop
+  (`Stop == TRUE`), not only on a scheduled restart, so a stop dump restarts exactly: a dump
+  written after the loop rebuild is rebuilt again on restart, which in a cosmology run changes
+  the subgrid size limits and the grids.
+- `stg04-restart-grackle.diff` (against 7409c9a; independent of the others): Grackle is set up
+  with the units at the time passed to `GrackleReadParameters`, and its rate tables are
+  converted with them; in a comoving run Enzo passed the restart time on a restart, so the
+  restarted run's chemistry differed from the unbroken run's from the first step. The patch
+  passes the initial redshift's time (`InitialTimeInCodeUnits`) whenever `ComovingCoordinates`
+  is on; a new run's `MetaData.Time` is exactly that time, so a new run is unchanged.
