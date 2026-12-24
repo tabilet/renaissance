@@ -264,7 +264,8 @@ class RepeatedParticles(Fixture):
         ds[k]["data"][2] = ds[k]["data"][1]
         with open(self.src + ".cpu0000", "w") as f:
             json.dump(ds, f)
-        self.assertTrue([d for d in ev.compare_states(tv.FAKE_H5PY, self.src, self.src)
+        self.assertTrue([d for d in ev.compare_states(tv.FAKE_H5PY, self.src, self.src, schema_kw={},
+                                                           scratch=os.path.join(self.scratch, "cmp"))
                          if "repeats particle identities" in d])
 
 

@@ -13,6 +13,7 @@ import numpy as np
 
 from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo, enzo_verify as ev, gates
 from experiments.stg04_3d.driver import run as R
+from experiments.stg04_3d.driver import reload_compare as rc
 from experiments.stg04_3d.driver import test_enzo_chunk as tc
 
 
@@ -26,7 +27,34 @@ class FakeDataset:
     def __getitem__(self, k):
         if self.spec.get("bad"):
             raise OSError("Can't read data (filter returned failure during read)")
-        return np.asarray(self.spec["data"], self.dtype).reshape(self.shape)
+        a = np.asarray(self.spec["data"], self.dtype).reshape(self.shape)
+        return a[()] if k == () else a[k]
+
+
+def ix(data, dtype="i8"):
+    return {"shape": [len(data)], "dtype": dtype, "fletcher32": True, "data": data}
+
+
+def fl(data):
+    return {"shape": [len(data)], "dtype": "f8", "fletcher32": True, "data": data}
+
+
+def rewrite(path, *edits):
+    with open(path) as f:
+        text = f.read()
+    for old, new in edits:
+        assert old in text, old
+        text = text.replace(old, new, 1)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def cmp(d, a, b, schema_kw=None, scratch=None, **kw):
+    kw.setdefault("limits", rc.Limits(reserve_bytes=0))
+    if kw["limits"] is None:
+        kw["limits"] = rc.Limits(reserve_bytes=0)
+    return ev.compare_states(FAKE_H5PY, a, b, schema_kw=schema_kw or {},
+                             scratch=scratch or os.path.join(d, "cmp"), **kw)
 
 
 class FakeFile:
@@ -300,9 +328,9 @@ class Verify(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             a = enzo_like_dump(d, 5, 90, 30.0)
             b = enzo_like_dump(d, 0, 90, 30.0, name="RedshiftOutput", dirname="RD")
-            self.assertEqual(ev.compare_dumps(FAKE_H5PY, a, b), [])
+            self.assertEqual(ev.compare_dumps(FAKE_H5PY, a, b, schema_kw={}), [])
             c = enzo_like_dump(d, 1, 90, 30.0, name="RedshiftOutput", dirname="RD", flagged=())
-            self.assertTrue(ev.compare_dumps(FAKE_H5PY, a, c))
+            self.assertTrue(ev.compare_dumps(FAKE_H5PY, a, c, schema_kw={}))
 
     def test_observed_schema_for_freezing(self):
         with tempfile.TemporaryDirectory() as d:
@@ -346,50 +374,113 @@ class Verify(unittest.TestCase):
 
     def test_particles_are_matched_by_type_and_id(self):
         # Dots' 22:18 UTC review: dark matter and tracer IDs overlap, so the key is (type, ID)
-        def ix(data, dtype="i8"):
-            return {"shape": [len(data)], "dtype": dtype, "fletcher32": True, "data": data}
         with tempfile.TemporaryDirectory() as d:
             a = enzo_like_dump(d, 1, 90, 30.0, extra={"Grid00000001/particle_index": ix([5, 5, 6])})
-            r = ev.particle_rows(FAKE_H5PY, a)                     # types 1, 3, 3: no repeat
-            self.assertEqual((sorted(r["rows"]), r["repeated"], r["problems"]),
-                             ([(1, 5), (3, 5), (3, 6)], [], []))
+            self.assertEqual(cmp(d, a, a), [])                       # types 1, 3, 3: no repeat
             b = enzo_like_dump(d, 2, 90, 30.0, extra={"Grid00000001/particle_index": ix([5, 6, 6])})
-            self.assertEqual(ev.particle_rows(FAKE_H5PY, b)["repeated"], [(3, 6)])
-            self.assertTrue(any("repeats particle identities" in x for x in ev.compare_states(FAKE_H5PY, a, b)))
-            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": {
-                "shape": [2], "dtype": "f8", "fletcher32": True, "data": [0.5, 0.5]}})
-            self.assertTrue(any("do not hold" in x for x in ev.particle_rows(FAKE_H5PY, c)["problems"]))
+            self.assertTrue(any("repeats particle identities" in x for x in cmp(d, b, b)))
+            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": fl([0.5, 0.5])})
+            self.assertTrue(any("particle_mass: shape" in x for x in cmp(d, a, c)))
             e = enzo_like_dump(d, 4, 90, 30.0, drop=["Grid00000001/particle_position_x"])
-            self.assertTrue(any("lacks" in x for x in ev.particle_rows(FAKE_H5PY, e)["problems"]))
+            self.assertTrue(any("particle_position_x missing" in x for x in cmp(d, e, e)))
             f_ = enzo_like_dump(d, 5, 90, 30.0, grids=((1, (4, 3, 2), 3), (2, (4, 3, 2), 0)))
-            with open(f_ + ".hierarchy") as h:
-                text = h.read()
-            with open(f_ + ".hierarchy", "w") as h:                # grid 2 given grid 1's bounds
-                h.write(text.replace("GridLeftEdge = 0.2 0 0", "GridLeftEdge = 0.1 0 0")
-                        .replace("GridRightEdge = 0.7 1 1", "GridRightEdge = 0.6 1 1"))
-            self.assertTrue(any("same bounds" in x for x in ev.particle_rows(FAKE_H5PY, f_)["problems"]))
+            rewrite(f_ + ".hierarchy", ("GridLeftEdge = 0.2 0 0", "GridLeftEdge = 0.1 0 0"),
+                    ("GridRightEdge = 0.7 1 1", "GridRightEdge = 0.6 1 1"))
+            self.assertTrue(any("same bounds" in x for x in cmp(d, f_, f_)))
 
-    def test_bounded_particle_comparison_matches_and_catches(self):
+    def test_the_comparison_is_bounded_and_catches_one_ulp(self):
         with tempfile.TemporaryDirectory() as d:
             a = enzo_like_dump(d, 1, 90, 30.0)
             b = enzo_like_dump(d, 2, 90, 30.0)
+            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": fl(
+                [0.5, 0.5, 0.5000000000000001])})
             sc = os.path.join(d, "scratch")
-            self.assertEqual(ev.compare_particles_bounded(FAKE_H5PY, a, b, sc), [])
-            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": {
-                "shape": [3], "dtype": "f8", "fletcher32": True, "data": [0.5, 0.5, 0.5000000000000001]}})
-            self.assertIn("particle values by (type, ID) differ", ev.compare_particles_bounded(FAKE_H5PY, a, c, sc))
-            e = enzo_like_dump(d, 4, 90, 30.0, extra={"Grid00000001/particle_index": {
-                "shape": [3], "dtype": "i8", "fletcher32": True, "data": [100, 101, 101]}})
-            self.assertTrue(any("repeated particle identities" in x
-                                for x in ev.compare_particles_bounded(FAKE_H5PY, a, e, sc)))
-            self.assertEqual(os.listdir(sc), [])                    # its scratch is removed
-            old = ev.PARTICLE_ROWS_MAX
-            ev.PARTICLE_ROWS_MAX = 0                                # compare_states takes this path
-            try:
-                self.assertEqual(ev.compare_states(FAKE_H5PY, a, b, scratch=sc), [])
-                self.assertTrue(ev.compare_states(FAKE_H5PY, a, c, scratch=sc))
-            finally:
-                ev.PARTICLE_ROWS_MAX = old
+            tiny = rc.Limits(slice_rows=1, buckets=4, bucket_bytes=10 ** 6, reserve_bytes=0)
+            for lim in (None, tiny):
+                self.assertEqual(cmp(d, a, b, limits=lim, scratch=sc), [])
+                self.assertTrue(any("particle values differ by ID" in x
+                                    for x in cmp(d, a, c, limits=lim, scratch=sc)))
+            self.assertEqual(os.listdir(sc), [])                        # its scratch is removed
+            rec = {}
+            cmp(d, a, b, record=rec, scratch=sc)
+            self.assertIn("scratch_needed_bytes", rec)
+            self.assertEqual(len(rec["particles"]), 2)
+
+    def test_limits_refuse_before_or_while_comparing(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0)
+            self.assertTrue(any("row limit" in x for x in cmp(d, a, a, limits=rc.Limits(rows=2))))
+            self.assertTrue(any("bytes free in scratch" in x
+                                for x in cmp(d, a, a, free_bytes=lambda p: 10)))
+            self.assertTrue(any("deadline passed" in x
+                                for x in cmp(d, a, a, deadline=5.0, clock=lambda: 6.0)))
+            many = enzo_like_dump(d, 2, 90, 30.0, grids=((1, (4, 3, 2), 40),),
+                                  extra={"Grid00000001/particle_index": ix([7] * 40),
+                                         "Grid00000001/particle_type": ix([3] * 40, ">i8")})
+            small = rc.Limits(buckets=2, bucket_bytes=200, split_depth=1, reserve_bytes=0)
+            out = cmp(d, many, many, limits=small)
+            self.assertTrue(any("over the 200-byte cap" in x for x in out), out)
+            split = rc.Limits(slice_rows=7, buckets=4, bucket_bytes=1500, split_depth=2, reserve_bytes=0)
+            self.assertEqual(cmp(d, a, a, limits=split), [])               # splits, then equal
+            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": fl(
+                [0.5, 0.5, 0.5000000000000001])})
+            tiny_split = rc.Limits(slice_rows=1, buckets=2, bucket_bytes=150, split_depth=3, reserve_bytes=0)
+            self.assertTrue(any("particle values differ by ID" in x for x in cmp(d, a, c, limits=tiny_split)))
+            ok = rc.Limits(buckets=2, bucket_bytes=1 << 20, reserve_bytes=0)
+            self.assertTrue(any("repeats particle identities (type, ID): 39" in x
+                                for x in cmp(d, many, many, limits=ok)))
+
+    def test_strided_ids_spread_over_buckets(self):
+        ids = np.arange(0, 64 * 4096, 64)
+        b = rc.bucket_of(np.full(len(ids), 3), ids, 0, 64)
+        self.assertEqual(len(np.unique(b)), 64)
+        self.assertLess(np.bincount(b).max(), 2 * len(ids) / 64)
+
+    def test_one_schema_contract_on_both_sides(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0)
+            no_mass = enzo_like_dump(d, 2, 90, 30.0, drop=["Grid00000001/particle_mass"])
+            self.assertTrue(any("particle_mass missing" in x for x in cmp(d, a, no_mass)))
+            no_vel = enzo_like_dump(d, 3, 90, 30.0, drop=["Grid00000001/particle_velocity_y"])
+            self.assertTrue(any("particle_velocity_y missing" in x for x in cmp(d, no_vel, a)))
+            no_attr = enzo_like_dump(d, 4, 90, 30.0, drop=["Grid00000001/metallicity_fraction"])
+            self.assertTrue(any("metallicity_fraction missing" in x for x in cmp(d, a, no_attr)))
+            extra = enzo_like_dump(d, 5, 90, 30.0, extra={"Grid00000001/particle_spin": fl([0.0] * 3)})
+            self.assertTrue(any("particle_spin is not in the schema" in x for x in cmp(d, a, extra)))
+            float_id = enzo_like_dump(d, 6, 90, 30.0, extra={"Grid00000001/particle_index": {
+                "shape": [3], "dtype": "f8", "data": [100.0, 101.0, 102.0]}})
+            self.assertTrue(any("particle_index: kind f" in x for x in cmp(d, a, float_id)))
+            two_d = enzo_like_dump(d, 7, 90, 30.0, extra={"Grid00000001/particle_mass": {
+                "shape": [3, 1], "dtype": "f8", "data": [0.5] * 3}})
+            self.assertTrue(any("particle_mass: shape (3, 1)" in x for x in cmp(d, a, two_d)))
+            # exact dtype from the frozen witness: particle_type is stored big-endian
+            self.assertEqual(cmp(d, a, a, schema_kw={"dtypes": (("particle_type", ">i8"),)}), [])
+            self.assertTrue(any("particle_type: dtype >i8, expected <i8" in x
+                                for x in cmp(d, a, a, schema_kw={"dtypes": (("particle_type", "<i8"),)})))
+            stray = enzo_like_dump(d, 8, 90, 30.0, extra={"Grid00000002/particle_mass": fl([])})
+            self.assertTrue(any("has no particles but holds particle_mass" in x for x in cmp(d, a, stray)))
+
+    def test_owner_change_fails_and_reorder_passes(self):
+        two = ((1, (4, 3, 2), 3), (2, (2, 2, 2), 1))
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0, grids=two)              # IDs 100-102 and 103
+            moved = enzo_like_dump(d, 2, 90, 30.0, grids=two, extra={
+                "Grid00000001/particle_index": ix([100, 101, 103]),
+                "Grid00000002/particle_index": ix([102]),
+                "Grid00000001/particle_type": ix([1, 3, 1], ">i8"),
+                "Grid00000002/particle_type": ix([3], ">i8")})
+            base = enzo_like_dump(d, 3, 90, 30.0, grids=two, extra={
+                "Grid00000001/particle_type": ix([1, 3, 1], ">i8"),
+                "Grid00000002/particle_type": ix([3], ">i8"),
+                "Grid00000001/particle_index": ix([100, 101, 102]),
+                "Grid00000002/particle_index": ix([103])})
+            self.assertTrue(any("particle values differ by ID" in x for x in cmp(d, base, moved)))
+            # the same particles in another order, flags (a non-prefix attribute) included
+            shuffled = enzo_like_dump(d, 4, 90, 30.0, grids=two, extra={
+                "Grid00000001/particle_index": ix([102, 100, 101]),
+                "Grid00000001/particle_type": ix([3, 1, 3], ">i8"),
+                "Grid00000001/creation_time": fl([-99999.0, -99999.0, 1.0])})
+            self.assertEqual(cmp(d, a, shuffled), [])
 
     def test_state_includes_bounds_and_tree(self):
         with tempfile.TemporaryDirectory() as d:
@@ -399,23 +490,54 @@ class Verify(unittest.TestCase):
                 text = f.read()
             with open(b + ".hierarchy", "w") as f:
                 f.write(text.replace("GridLeftEdge = 0.1 0 0", "GridLeftEdge = 0.15 0 0"))
-            self.assertTrue(any("bounds" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
+            self.assertTrue(any("bounds" in x for x in ev.compare_dumps(FAKE_H5PY, a, b, schema_kw={})))
             with open(b + ".hierarchy", "w") as f:
                 f.write(text.replace("Grid[1]->NextGridThisLevel = 2", "Grid[1]->NextGridThisLevel = 0", 1))
-            self.assertTrue(any("tree" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
+            self.assertTrue(any("hierarchy" in x for x in ev.compare_dumps(FAKE_H5PY, a, b, schema_kw={})))
+
+    def test_strict_tree(self):
+        three = ((1, (4, 3, 2), 3), (2, (2, 2, 2), 0), (3, (2, 2, 2), 0))
+        cases = {
+            "loops": ("Grid[3]->NextGridThisLevel = 0", "Grid[3]->NextGridThisLevel = 1"),
+            "pointed to 2 times": ("Grid[3]->NextGridThisLevel = 0",
+                                   "Grid[3]->NextGridThisLevel = 0\nPointer: Grid[1]->NextGridNextLevel = 3"),
+            "not in the hierarchy": ("Grid[3]->NextGridThisLevel = 0", "Grid[3]->NextGridThisLevel = 9"),
+            "given twice": ("Grid[3]->NextGridThisLevel = 0",
+                            "Grid[3]->NextGridThisLevel = 0\nPointer: Grid[3]->NextGridThisLevel = 0"),
+            "malformed pointer": ("Grid[3]->NextGridThisLevel = 0", "Grid[3]->NextGridThisLevel = x"),
+            "not reached": ("Grid[2]->NextGridThisLevel = 3", "Grid[2]->NextGridThisLevel = 0"),
+        }
+        with tempfile.TemporaryDirectory() as d:
+            good = enzo_like_dump(d, 1, 90, 30.0, grids=three)
+            self.assertEqual(cmp(d, good, good), [])
+            for n, (what, edit) in enumerate(sorted(cases.items()), start=2):
+                bad = enzo_like_dump(d, n, 90, 30.0, grids=three)
+                rewrite(bad + ".hierarchy", edit)
+                out = cmp(d, bad, bad)                                   # equal and malformed
+                self.assertTrue(any(what in x for x in out), (what, out))
+            child = enzo_like_dump(d, 20, 90, 30.0, grids=three)          # 3 a child of 2
+            rewrite(child + ".hierarchy", ("Grid[2]->NextGridThisLevel = 3", "Grid[2]->NextGridThisLevel = 0"),
+                    ("Grid[3]->NextGridThisLevel = 0",
+                     "Grid[3]->NextGridThisLevel = 0\nPointer: Grid[2]->NextGridNextLevel = 3"))
+            self.assertEqual(cmp(d, child, child), [])
+            self.assertTrue(any("tree differs" in x for x in cmp(d, good, child)))
 
     def test_reload_time_taken_again_after_setup(self):
         with tempfile.TemporaryDirectory() as d:
             p = enzo_like_dump(d, 3, 40, 61.0)
             t = [900.0]
 
+            calls = []
+
             def free(path):
-                t[0] += 50.0                                       # setup takes time
+                if not calls:
+                    t[0] += 50.0                                   # setup takes time
+                calls.append(path)
                 return 1 << 40
             ex = FakeRestart()
             ok, rec = ev.restart_check("/enzo", 8, p, os.path.join(d, "s"), ex, FAKE_H5PY,
                                        free_bytes=free, deadline=lambda: 1000.0,
-                                       clock=lambda: t[0])
+                                       clock=lambda: t[0], schema_kw={})
             self.assertTrue(ok, rec)
             self.assertEqual(ex.calls[0][2], 50.0)                 # 1000 - 950, not 100
 

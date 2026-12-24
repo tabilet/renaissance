@@ -541,17 +541,40 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   probe line; otherwise it refuses. The resume dump's hashes are taken before it is linked and
   checked after Enzo exits, as before; binding the selected checkpoint to its verified
   manifest and SEAL comes with revision 3's seals (§2.6).
-- **Bounded memory (after Dots' 22:36 UTC review):** above 1,000,000 particles the comparison
-  streams one grid at a time into 64 bucket files by (type, ID), then sorts and hashes one
-  bucket at a time; rows hold (type, ID, owning-grid position index, every one-dimensional
-  dataset of the grid's particle length, little-endian). Every grid must have the same particle
-  schema and the required datasets; a frozen schema can be required exactly; grids are matched
-  by position, and a grid outside the tree or placed twice is a failure. Measured on two
-  synthetic dumps of 256³ = 16,777,216 particles on 64 grids written in opposite orders: equal
-  in 15 s with a peak of 196 MB, about 1.6 GB of scratch per dump, removed afterwards; one value
-  changed by one unit in the last place is reported. The production schema is to be frozen from
-  the sealed build's own first output (the cosmology fixture's is particle_index, _mass,
-  _position_x/y/z, _type and _velocity_x/y/z, all one-dimensional).
+- **Reload comparison (`driver/reload_compare.py`, after Dots' 22:36 and 22:58 UTC reviews):**
+  one bounded path for every size. Both dumps are first validated independently against one
+  contract from the frozen schema of the build and role (DataLabel fields; particle index, type,
+  positions, velocities, mass and the first NumberOfParticleAttributes attributes, non-prefix
+  names such as `creation_time` included; shape (n,), kind, item size, and the exact dtype with
+  byte order frozen from the clean witness; frozen extras): a missing, extra, wrong-shaped or
+  wrong-typed dataset, a missing grid group, or particle data in a grid without particles is a
+  problem before any value is read. `restart_check` takes the schema from the verifier (it is a
+  required argument). The hierarchy is validated strictly before it is compared: every pointer
+  line parses, names known grids and appears once; one head; no loop; no grid pointed to twice;
+  every grid reached once; finite bounds with left < right, a positive shape, no shared geometry.
+  Fields are hashed by grid geometry in slices of at most 64 MB. Particles are streamed per dump
+  in slices of 524,288 rows into 64 bucket files by a splitmix64 mix of (type, ID); a bucket over
+  128 MB is split again with another seed up to 3 times, then refused; each bucket is sorted,
+  checked for repeats and hashed. Before anything is read: at most 2²⁶ rows per dump, and
+  free scratch for rows × width × 2 plus a 1 GiB reserve (`restart_check` now reserves this on
+  top of the reloaded dump); the deadline is checked each slice and each quarter of the buckets;
+  one HDF5 file is open at a time. Tests cover a one-ULP change, repeats, missing mass, velocity
+  or attribute, an extra particle dataset, float IDs, a 2-D dataset, a wrong byte order, an owner
+  change, a reorder with flags, strided IDs, splits, each refusal, and loops, double parents,
+  stray, duplicate and malformed pointers and unreachable grids on equal malformed pairs.
+- **Measured, whole verifier at production size** (`t1/tools/reload_bench.py`: OutputLog,
+  schema, every dataset read with Fletcher32, then the reload check, whose reload is stood in for
+  by hard links under the probe's name with the grids and pointers listed in reverse order;
+  schema frozen from the real cosmology witness, one attribute required): 2 × 256³ =
+  33,554,432 particles (dark matter and tracers sharing IDs, 1 % of tracers flagged) on 12 grids
+  (8 top, 4 children) in 4 files, occupancy 5 % to 13 %: passes in 57 s, peak RSS about 200 MB,
+  2.95 GB scratch per dump (7.0 GB reserved), largest bucket 46 MB. Skewed (one grid holding
+  half, IDs 64 apart): passes in 58 s, largest bucket 46 MB. A one-ULP change in one reloaded
+  particle mass or flag value, or in one density cell, fails it. Forced refusals at that size: a
+  bucket cap of 20 MB with no split refuses; with one split it splits all 64 buckets and passes
+  (this found a bug, now fixed, where a split bucket's file was removed twice); 5 GB free refuses
+  before the reload; a 15 s deadline refuses during the comparison. Real cosmology reloads (2
+  ranks) still compare equal (3 to 4 s), and DD0003 against DD0004 differs in every part.
 - **Measured (real build `5e09d838`, cosmology, 2 ranks):** a `StopCycle` stop dump (phase 1)
   and a mid-run sample (phase 0) each reload as a probe with the same state by that comparison
   (Enzo writes an unrebuilt reload's grids in another order, which the earlier order-sensitive

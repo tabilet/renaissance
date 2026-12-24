@@ -102,7 +102,7 @@ class Fixture(unittest.TestCase):
         budget = kw.pop("budget", RD.Budget({self.tmp.name: 10 ** 8}, {self.tmp.name: 10 ** 3}, 1e9,
                                             clock=lambda: self.t[0], free=lambda p: 10 ** 12))
         return RD.chunk_checks(kw.pop("new_adapter", self.new_adapter()), self.make_verify,
-                               lambda a, b: ev.compare_dumps(tv.FAKE_H5PY, a, b), self.state,
+                               lambda a, b: ev.compare_dumps(tv.FAKE_H5PY, a, b, schema_kw={}, scratch=os.path.join(self.scratch, "cmp")), self.state,
                                problems.Z_CHUNK_END, self.scratch, budget, clock=lambda: self.t[0],
                                corrupt=kw.pop("corrupt", self.corrupt), leg_bytes=10 ** 5, **kw)
 

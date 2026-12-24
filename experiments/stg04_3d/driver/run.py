@@ -113,7 +113,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
     adapter = enzo_chunk.Segment1Enzo(seg, binary, ranks, enzo_text, phases, final_z=30.0,
                                       deadline=deadline,
                                       execute=execute, clock=clock, ic_dir=ic_dir,
-                                      compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b),
+                                      compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
+                                                                                  scratch=os.path.join(out, "evidence", "compare")),
                                       **extra)
     verify = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)),
                                        binary, ranks, os.path.join(out, "evidence"),

@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -101,6 +102,7 @@ class Schema:
     required_fields: tuple = ()   # e.g. ("Floor_Colour",) on the patched build
     min_attributes: int = 0       # e.g. 1: attribute 0 carries the floor flag
     memory_dtypes: tuple = ()     # ((dataset name, numpy dtype), ...): the writer's memory types
+    dtypes: tuple = ()            # ((dataset name, exact dtype str), ...) frozen from the witness
 
     def kind_and_size(self, name):
         if name in POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES:
@@ -177,6 +179,9 @@ def load_schema(frozen, build, role):
     kw["extra"] = tuple(kw["extra"])
     kw["required_fields"] = tuple(kw["required_fields"])
     kw["memory_dtypes"] = tuple(tuple(x) for x in kw["memory_dtypes"])
+    # exact dtypes (byte order included) where the clean witness held one (Dots' 22:58 review)
+    kw["dtypes"] = tuple(sorted((n, v[0]) for n, v in (frozen.get("kinds") or {}).items()
+                                if len(v) == 1))
     return kw
 
 
@@ -353,315 +358,38 @@ def check_file(h5py, path, want, schema, mode, digests=None, seen=None):
     return problems
 
 
-def particle_inventory(h5py, param_path):
-    """{"n": count, "ids": {type: sorted IDs}, "flagged": sorted flagged tracer IDs}, the flag read
-    as readers/hdf5.enzo_tracer_flags reads it (attribute 0, creation_time, at least 0.5)."""
-    ids, flagged, n = {}, [], 0
-    for g in parse_hierarchy(param_path):
-        if not g["n_particles"]:
-            continue
-        grp = f"Grid{g['id']:08d}"
-        with h5py.File(g["particle_file"], "r") as f:
-            idx = np.asarray(f[f"{grp}/particle_index"][()], np.int64)
-            typ = np.asarray(f[f"{grp}/particle_type"][()], int)
-            key = f"{grp}/{hdf5.ENZO_FLAG_DATASET}"
-            ct = np.asarray(f[key][()], float) if key in f else np.full(len(idx), -99999.0)
-        n += len(idx)
-        for t in sorted(set(typ.tolist())):
-            ids.setdefault(t, []).extend(idx[typ == t].tolist())
-        tid, tflag = hdf5.enzo_tracer_flags(typ, idx, ct)
-        flagged.extend(tid[tflag].tolist())
-    return {"n": n, "ids": {t: sorted(v) for t, v in sorted(ids.items())},
-            "flagged": sorted(flagged)}
-
-
-def _pointers(param_path):
-    """The hierarchy's tree (its Pointer lines), which fixes each grid's level and parent."""
-    with open(param_path + ".hierarchy") as f:
-        return tuple(line.strip() for line in f if line.startswith("Pointer:"))
-
-
-def _geometry(g):
-    return (g.get("GridLeftEdge"), g.get("GridRightEdge"), g["shape"])
-
-
-def _tree(param_path, grids):
-    """The refinement tree as a set of (child geometry, parent geometry or None), read from
-    the Pointer lines, so it does not depend on the order or numbers Enzo gives grids when it
-    writes (a reload that has not rebuilt writes the same grids in another order)."""
-    geo = {g["id"]: _geometry(g) for g in grids}
-    this, nxt = {}, {}
-    for line in _pointers(param_path):
-        m = re.match(r"Pointer: Grid\[(\d+)\]->(NextGridThisLevel|NextGridNextLevel) = (\d+)", line)
-        if m:
-            i, kind, j = int(m.group(1)), m.group(2), int(m.group(3))
-            (this if kind == "NextGridThisLevel" else nxt)[i] = j
-    parent = {}
-    for p, k in nxt.items():
-        seen = set()
-        while k and k not in seen:
-            seen.add(k)
-            parent[k] = p
-            k = this.get(k, 0)
-    out, k, seen = [], min(geo) if geo else 0, set()
-    while k and k not in seen:                      # the top-level chain from the first grid
-        seen.add(k)
-        out.append((geo.get(k), "top"))
-        k = this.get(k, 0)
-    for i in sorted(parent):
-        out.append((geo.get(i), geo.get(parent[i])))
-    for i in geo:
-        if i not in seen and i not in parent:
-            out.append((geo[i], "unattached"))
-    return sorted(out, key=repr)
-
-
-def _state(param_path):
-    prm = ec.read_params(param_path)
-    grids = parse_hierarchy(param_path)
-    return {"cycle": int(prm["InitialCycleNumber"]), "time": float(prm["InitialTime"]),
-            "grids": sorted(((_geometry(g), g["n_particles"]) for g in grids), key=repr),
-            "tree": _tree(param_path, grids)}
-
-
-def field_digests(h5py, param_path):
-    """{grid geometry: {dataset: SHA-256 of its bytes}} for every grid's non-particle datasets,
-    so a reload is compared field by field, matched by position, not by grid number."""
-    out = {}
-    for g in parse_hierarchy(param_path):
-        grp = f"Grid{g['id']:08d}"
-        d = {}
-        with h5py.File(g["baryon_file"], "r") as f:
-            if grp in f:
-                for k in sorted(f[grp].keys()):
-                    if k.startswith("particle_") or k == hdf5.ENZO_FLAG_DATASET:
-                        continue
-                    a = np.ascontiguousarray(np.asarray(f[f"{grp}/{k}"][()]))
-                    d[k] = (a.dtype.str, a.shape, hashlib.sha256(a.tobytes()).hexdigest())
-        out[_geometry(g)] = d
-    return out
-
-
-PARTICLE_ROWS_MAX = 1_000_000      # above this, particles are compared in bounded memory
-
-
-def compare_states(h5py, a, b, scratch=None):
-    """What differs between two dumps that must hold the same state: cycle, time, grids,
-    particle count, particle IDs by type and flagged tracer IDs."""
-    diffs = []
-    sa, sb = _state(a), _state(b)
-    if sa["cycle"] != sb["cycle"]:
-        diffs.append(f"cycle {sa['cycle']} against {sb['cycle']}")
-    if sa["time"] != sb["time"]:
-        diffs.append(f"time {sa['time']!r} against {sb['time']!r}")
-    if sa["grids"] != sb["grids"]:
-        diffs.append("grids, their bounds or particle counts differ")
-    if sa["tree"] != sb["tree"]:
-        diffs.append("the refinement tree differs")
-    for what, st in (("first", sa), ("second", sb)):
-        placed = [g for g, _ in st["tree"]]
-        if any(p == "unattached" for _, p in st["tree"]):
-            diffs.append(f"the {what} dump has a grid outside the refinement tree")
-        if len(placed) != len(set(placed)):
-            diffs.append(f"the {what} dump places a grid twice in the refinement tree")
-    fa, fb = field_digests(h5py, a), field_digests(h5py, b)
-    if fa != fb:
-        bad = sorted((repr(k) for k in set(fa) | set(fb) if fa.get(k) != fb.get(k)))
-        diffs.append(f"field values differ on {len(bad)} grids")
-    pa, pb = particle_inventory(h5py, a), particle_inventory(h5py, b)
-    for k, what in (("n", "particle count"), ("ids", "particle IDs by type"),
-                    ("flagged", "flagged tracer IDs")):
-        if pa[k] != pb[k]:
-            diffs.append(f"{what} differ")
-    # every particle's own values, matched by ID, not by count or order (Dots' review of
-    # cf9a3a0, item 2)
-    total = sum(g["n_particles"] for g in parse_hierarchy(a))
-    if total > PARTICLE_ROWS_MAX:
-        # bounded memory for production-sized dumps (Dots' 22:36 UTC review)
-        import tempfile
-        diffs += compare_particles_bounded(h5py, a, b, scratch or tempfile.gettempdir())
-        return diffs
-    ra, rb = particle_rows(h5py, a), particle_rows(h5py, b)
-    for what, r in (("first", ra), ("second", rb)):
-        if r["repeated"]:
-            diffs.append(f"the {what} dump repeats particle identities (type, ID) {r['repeated'][:5]}")
-        for q in r["problems"]:
-            diffs.append(f"the {what} dump: {q}")
-    if ra["rows"] != rb["rows"]:
-        bad = sorted(i for i in set(ra["rows"]) | set(rb["rows"]) if ra["rows"].get(i) != rb["rows"].get(i))
-        diffs.append(f"particle values differ by ID: {bad[:5]}")
-    return diffs
-
-
-PARTICLE_REQUIRED = ("particle_index", "particle_type", "particle_position_x",
-                     "particle_position_y", "particle_position_z")
-
-
-def particle_rows(h5py, param_path):
-    """{"rows": {(type, ID): (owning grid geometry, ((dataset, dtype, bytes), ...))},
-    "repeated": identities seen twice, "problems": [...]}: every particle dataset's exact value
-    for each particle, keyed by (type, ID) because dark matter and tracer IDs overlap, with the
-    geometry of the grid that holds it. A grid geometry listed twice, a missing required
-    dataset, or a dataset whose length is not the grid's particle count is a problem, not a
-    dataset to skip (Dots' 22:18 UTC review)."""
-    rows, repeated, problems, geos = {}, [], [], {}
-    grids = parse_hierarchy(param_path)
-    for g in grids:
-        geo = _geometry(g)
-        if geo in geos:
-            problems.append(f"grids {geos[geo]} and {g['id']} have the same bounds and shape")
-        geos[geo] = g["id"]
-    for g in grids:
-        if not g["n_particles"]:
-            continue
-        grp = f"Grid{g['id']:08d}"
-        with h5py.File(g["particle_file"], "r") as f:
-            keys = sorted(f[grp].keys()) if grp in f else []
-            cols = {k: np.asarray(f[f"{grp}/{k}"][()]) for k in keys
-                    if k.startswith("particle_") or k == hdf5.ENZO_FLAG_DATASET}
-        missing = [k for k in PARTICLE_REQUIRED if k not in cols]
-        if missing:
-            problems.append(f"grid {g['id']} lacks {missing}")
-            continue
-        n = g["n_particles"]
-        short = sorted(k for k, v in cols.items() if v.reshape(-1).shape[0] != n)
-        if short:
-            problems.append(f"grid {g['id']}: datasets {short} do not hold {n} values")
-            continue
-        idx = cols["particle_index"].reshape(-1).astype(np.int64).tolist()
-        typ = cols["particle_type"].reshape(-1).astype(np.int64).tolist()
-        flat = {k: v.reshape(-1) for k, v in cols.items()}
-        for k, (t, i) in enumerate(zip(typ, idx)):
-            key = (t, i)
-            if key in rows:
-                repeated.append(key)
-            rows[key] = (_geometry(g), tuple((name, col.dtype.str, col[k].tobytes())
-                                             for name, col in sorted(flat.items())))
-    return {"rows": rows, "repeated": sorted(set(repeated)), "problems": problems}
-
-
-PARTICLE_BUCKETS = 64
-
-
-def particle_digest(h5py, param_path, scratch, buckets=PARTICLE_BUCKETS):
-    """Every particle's exact values in bounded memory, for dumps too large for particle_rows:
-    one grid at a time, each particle's row (type, ID, owning-grid position index, then every
-    particle dataset's value in a frozen schema, little-endian) is appended to one of `buckets`
-    files in `scratch` chosen by (type, ID); each bucket is then sorted by (type, ID), checked
-    for a repeated identity, and hashed. Returns {"n", "schema", "geometries", "buckets"
-    (SHA-256 per bucket), "repeated" (count), "problems"}. The schema is the set of the
-    grid group's one-dimensional datasets of the grid's particle length, with dtype; every grid
-    with particles must have the same schema and the required datasets."""
+def compare_states(h5py, a, b, *, schema_kw, scratch=None, limits=None, deadline=None,
+                   clock=None, free_bytes=None, record=None):
+    """What differs between two dumps that must hold the same state (driver/reload_compare.py):
+    cycle, time, strictly validated grids and tree, every field's bytes by grid geometry, and
+    every particle's exact values by (type, ID), both dumps checked against one frozen schema
+    (`schema_kw`, required) and compared in bounded memory under `limits`."""
     import tempfile
-    problems, n, schema = [], 0, None
-    grids = parse_hierarchy(param_path)
-    geos = sorted({repr(_geometry(g)) for g in grids})
-    if len(geos) != len(grids):
-        problems.append("two grids have the same bounds and shape")
-    gidx = {repr(_geometry(g)): k for k, g in enumerate(sorted(grids, key=lambda g: repr(_geometry(g))))}
-    os.makedirs(scratch, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix="pdigest-", dir=scratch)
-    files = [open(os.path.join(tmp, f"b{k:03d}"), "wb") for k in range(buckets)]
-    row_dtype, handles = None, {}
-    try:
-        for g in grids:
-            if not g["n_particles"]:
-                continue
-            grp, m = f"Grid{g['id']:08d}", g["n_particles"]
-            f = handles.get(g["particle_file"])
-            if f is None:
-                f = handles.setdefault(g["particle_file"], h5py.File(g["particle_file"], "r"))
-            cols = {}
-            if grp in f:
-                for k in sorted(f[grp].keys()):
-                    obj = f[f"{grp}/{k}"]
-                    if not hasattr(obj, "shape") or len(obj.shape) != 1 or obj.shape[0] != m:
-                        continue
-                    a = np.asarray(obj[()])
-                    cols[k] = a.astype(a.dtype.newbyteorder("<"))
-            here = tuple((k, v.dtype.str) for k, v in sorted(cols.items()))
-            if schema is None:
-                schema = here
-                missing = [k for k in PARTICLE_REQUIRED if k not in cols]
-                if missing:
-                    problems.append(f"grid {g['id']} lacks {missing}")
-                    break
-                row_dtype = np.dtype([("t", "<i8"), ("i", "<i8"), ("g", "<i8")] +
-                                     [(f"c{j}", dt) for j, (_, dt) in enumerate(schema)])
-            elif here != schema:
-                problems.append(f"grid {g['id']}'s particle datasets differ from the first grid's")
-                break
-            rows = np.empty(m, row_dtype)
-            rows["t"] = cols["particle_type"].astype(np.int64)
-            rows["i"] = cols["particle_index"].astype(np.int64)
-            rows["g"] = gidx[repr(_geometry(g))]
-            for j, (k, _) in enumerate(schema):
-                rows[f"c{j}"] = cols[k]
-            b = ((rows["i"].astype(np.uint64) * np.uint64(1000003) + rows["t"].astype(np.uint64))
-                 % np.uint64(buckets)).astype(np.int64)
-            for k in np.unique(b):
-                files[k].write(rows[b == k].tobytes())
-            n += m
-        for fh in files:
-            fh.close()
-        digests, repeated = [], 0
-        if row_dtype is not None and not problems:
-            for k in range(buckets):
-                rows = np.fromfile(os.path.join(tmp, f"b{k:03d}"), dtype=row_dtype)
-                rows = rows[np.lexsort((rows["i"], rows["t"]))]
-                if len(rows) > 1:
-                    same = (rows["t"][1:] == rows["t"][:-1]) & (rows["i"][1:] == rows["i"][:-1])
-                    repeated += int(same.sum())
-                digests.append(hashlib.sha256(rows.tobytes()).hexdigest())
-        if repeated:
-            problems.append(f"{repeated} repeated particle identities (type, ID)")
-        return {"n": n, "schema": schema, "geometries": geos, "buckets": digests,
-                "repeated": repeated, "problems": problems}
-    finally:
-        for fh in files:
-            if not fh.closed:
-                fh.close()
-        for fh in handles.values():
-            try:
-                fh.close()
-            except Exception:
-                pass
-        shutil.rmtree(tmp, ignore_errors=True)
+    from experiments.stg04_3d.driver import reload_compare as rc
+    schemas = (schema_from_params(a, **schema_kw), schema_from_params(b, **schema_kw))
+    return rc.compare(h5py, a, b, schemas, sys.modules[__name__], scratch or tempfile.gettempdir(),
+                      limits=limits, deadline=deadline, clock=clock, free_bytes=free_bytes,
+                      record=record)
 
 
-def compare_particles_bounded(h5py, a, b, scratch, schema=None):
-    """What differs between two dumps' particles, compared in bounded memory; `schema`, when
-    given, is the frozen ((dataset, dtype), ...) both dumps must have exactly."""
-    da, db = particle_digest(h5py, a, scratch), particle_digest(h5py, b, scratch)
-    diffs = [f"the first dump: {q}" for q in da["problems"]] + [f"the second dump: {q}" for q in db["problems"]]
-    if schema is not None:
-        for what, dd in (("first", da), ("second", db)):
-            if dd["schema"] != tuple(schema):
-                diffs.append(f"the {what} dump's particle datasets are not the frozen schema")
-    for k, what in (("n", "particle count"), ("schema", "particle datasets"),
-                    ("geometries", "grid positions"), ("buckets", "particle values by (type, ID)")):
-        if da[k] != db[k]:
-            diffs.append(f"{what} differ")
-    return diffs
-
-
-def content_digests(h5py, param_path):
-    """{group/dataset: SHA-256 of its bytes} over every file of the dump's hierarchy."""
+def content_digests(h5py, param_path, read_bytes=64 << 20):
+    """{group/dataset: SHA-256 of its bytes} over every file of the dump's hierarchy, each
+    dataset read in slices."""
+    from experiments.stg04_3d.driver import reload_compare as rc
     out = {}
     for path in grid_files(param_path):
         with h5py.File(path, "r") as f:
             def visit(name, obj):
                 if hasattr(obj, "shape") and hasattr(obj, "dtype"):
-                    data = obj[()]
-                    out[name.lstrip("/")] = hashlib.sha256(memoryview(np.ascontiguousarray(data)).cast("B")).hexdigest()
+                    out[name.lstrip("/")] = rc._sliced_sha(obj, read_bytes)
             f.visititems(visit)
     return out
 
 
-def compare_dumps(h5py, a, b):
+def compare_dumps(h5py, a, b, *, schema_kw, scratch=None, **kw):
     """Two dumps written from one state (a CPU-time dump and a redshift dump on the same cycle,
     Dots 739e160 item 2): their states and every dataset's bytes must agree."""
-    diffs = compare_states(h5py, a, b)
+    diffs = compare_states(h5py, a, b, schema_kw=schema_kw, scratch=scratch, **kw)
     ca, cb = content_digests(h5py, a), content_digests(h5py, b)
     differ = sorted(k for k in set(ca) | set(cb) if ca.get(k) != cb.get(k))
     if differ:
@@ -670,7 +398,8 @@ def compare_dumps(h5py, a, b):
 
 
 def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_bytes=None,
-                  timeout_s=3600.0, deadline=None, clock=None, sample=None):
+                  timeout_s=3600.0, deadline=None, clock=None, sample=None, *, schema_kw,
+                  limits=None):
     """Enzo loads the dump and takes no step, within `timeout_s` and the attempt's deadline;
     what is left of the deadline is taken again just before Enzo starts, after the hashing and
     linking (Dots ebd2125 third review, item 4). Returns (ok, record)."""
@@ -687,7 +416,13 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
     cycle = int(prm["InitialCycleNumber"])
     size = sum(os.path.getsize(p) for p in ec.dump_files(param_path))
     os.makedirs(scratch_root, exist_ok=True)
-    rec = {"dump_bytes": size, "needed_bytes": int(size * SPACE_FACTOR)}
+    from experiments.stg04_3d.driver import reload_compare as rc
+    n_part = sum(g["n_particles"] for g in parse_hierarchy(param_path))
+    # the reloaded dump and the comparison's particle scratch coexist (Dots' 22:58 review)
+    compare_bytes = rc.scratch_needed(n_part, schema_from_params(param_path, **schema_kw),
+                                      sys.modules[__name__], limits or rc.Limits())
+    rec = {"dump_bytes": size, "compare_bytes": compare_bytes,
+           "needed_bytes": int(size * SPACE_FACTOR) + compare_bytes}
     if free_bytes(scratch_root) < rec["needed_bytes"]:
         rec["problems"] = [f"restart check needs {rec['needed_bytes']} bytes free in scratch"]
         return False, rec
@@ -738,7 +473,13 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
                 rec["reloaded"] = out
                 if eo.is_checkpoint(ec.read_params(out)):
                     problems.append("the probe's reload wrote a restartable checkpoint")
-                problems += compare_states(h5py, param_path, out, scratch=scratch_root)
+                dl = deadline() if deadline is not None else None
+                cmp_rec = {}
+                problems += compare_states(h5py, param_path, out, schema_kw=schema_kw,
+                                           scratch=os.path.join(d, "compare"), limits=limits,
+                                           deadline=dl, clock=clock, free_bytes=free_bytes,
+                                           record=cmp_rec)
+                rec["compare"] = cmp_rec
     except Exception as e:
         problems.append(f"restart check: {e}")
     finally:
@@ -781,7 +522,7 @@ def _keep_text(d):
 
 def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mode,
                   readback_approval=None, schema_kw=None, free_bytes=None, record=None,
-                  restart_timeout_s=3600.0, deadline=None, clock=None, sample=None):
+                  restart_timeout_s=3600.0, deadline=None, clock=None, sample=None, limits=None):
     """verify(param path) -> Verdict for Segment1Runner and the driver. `mode` has no default;
     "readback" needs `readback_approval`, the text of Peter's separate approval. `deadline`,
     when given, returns the attempt's one absolute deadline (clock seconds), which bounds every
@@ -832,7 +573,8 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
             return _done(v, record)
         ok, v.restart = restart_check(binary, ranks, param_path, scratch_root, execute, h5py,
                                       free_bytes, restart_timeout_s, deadline=deadline,
-                                      clock=clock, sample=sample)
+                                      clock=clock, sample=sample, schema_kw=schema_kw or {},
+                                      limits=limits)
         if not ok:
             v.problems += v.restart.get("problems") or ["restart check failed"]
         v.ok = not v.problems

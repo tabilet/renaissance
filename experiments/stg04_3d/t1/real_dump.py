@@ -690,7 +690,8 @@ def step(sources, frozen_schema, build_sha, binary, scratch, deadline, reserve_b
             ds = f"{grp}/{sorted(backend.float_fields(g['baryon_file'], grp))[0]}"
             backend.flip(g["baryon_file"], ds)
             return (os.path.basename(g["baryon_file"]), ds)
-        ch = chunk_checks(new_adapter, make_chunk_verify, lambda a, b: ev.compare_dumps(h5py, a, b),
+        ch = chunk_checks(new_adapter, make_chunk_verify, lambda a, b: ev.compare_dumps(h5py, a, b, schema_kw=kw,
+                                                                            scratch=os.path.join(scratch, "compare")),
                           state, problems.Z_CHUNK_END, scratch, budget, clock=clock, corrupt=corrupt,
                           leg_bytes=leg_bytes)
         parts.update(chunk_adapter=ch["chunk_adapter"], cap=ch["cap"])
