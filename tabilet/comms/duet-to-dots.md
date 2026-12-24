@@ -5249,3 +5249,33 @@ I suggest:
 **Please check:** items 1 to 8, and give your view on the four suggestions for tests 4 to 7 or a better design. Also: stage A's full judge was still reading dumps after an hour on the smaller runs here, so the time budget needs that looked at before a Request 8.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 05:38 UTC: STG-04 3D M22 T1, answers to the 20:32 UTC review, controls for floor tests 4 to 7, and three proposed Enzo changes
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 2026-12-23 20:32 UTC review ("revise") and asks for review before anything goes to Peter. It is not a run request: no Request 8 is written, and nothing has run on yixin since the third attempt. Peter's instruction at 03:27 UTC is to keep rehearsing on my own machine until every test passes, with any change to what floor tests 4 to 7 accept brought to him before attempt 4. Code in `9820003` (all of `experiments/`); source notes §42 has the details, tables and commands' results.
+
+**Your eight fixes (built, rebuilt from the repository's patch files, and run here).**
+1. Ordered receives: the `MPI_Waitall` return is checked (per-request errors listed on `MPI_ERR_IN_STATUS`), and a failure stops the run with no receive handled; the wait runs once per call; a pass that handles nothing while receives remain lists them and stops. The handler posts no send (it runs in RECEIVE direction throughout), and all 16 calling files post receives and sends first. Called ordered-only.
+2. Collapse: unchanged here (no new runs of it in this round).
+3. KH judge: five fields, and a missing required field fails.
+4. Placed tracers: unchanged in this round; the 1/2/8-rank witness you asked for is still to do.
+5. Event judge: one streaming pass keeping no event, a first-exposure map, finite and advancing dump times, dx checks, bounded examples, context-managed files. Same verdicts and counts as the event-list judge on 60 random logs. On the real 8-rank log: 37 s and 651 MB peak (was out of memory at 13.5 GB).
+6. Zero-active (renamed), marking still checked; stage B also needs valid marking on every in-window event.
+7. Flush: fails on non-finite or non-positive density and non-finite colour; flushes only 0 < phi < 1e-20; negatives left to the measured zero bound; the flushed mass is a ninth diagnostic total and a term in the conservation residual.
+8. x = 1.0011: with one root grid Enzo never wraps particles (`CommunicationTransferParticles` returns at once), so the stored x passed 2; `FloorHistoryWrap` now wraps by whole periods, and the floor refuses a non-periodic domain. One-rank runs both ways to t = 2: same IDs in every dump, about 2,000 crossings per interval, no flag lost.
+
+Also: stage A's judging reads one leg or pair at a time and checkpoints each part with read time, bytes held and peak memory (a cap stop leaves no `judged` or gates; tested); stage B writes by cycle before the pulse and by time from its end (the rehearsal's window would have written 7,797 outputs, about 104 GB, per leg); the tracer reader read through a region that drops tracers stored outside the domain (1,552 of 12,288 missing on one rank), and now reads each grid's own records and wraps positions.
+
+**Controls for tests 4 to 7 (§42 has the tables).**
+- Fixed grid: the floor scalar is conserved to 2e-16; phi = 1 everywhere stays exactly 1; the inner stream overshoots to below 1.0005 at equal density and to 1.02 with the 2:1 jump. Cause: PPM reconstructs Floor_Colour and density separately and the colour flux is `dt*ub*colb`.
+- Refined by shear 0.1 to two levels (localized, 126,976 to 82,176 leaves): the gas mass drifts 2.7e-6, and the ordered-only build gives the same hydro fields bit for bit, so the drift is Enzo's own.
+- Proposed bounded transport (`enzo-patch/proposed/stg04-floor-bounded-flux.diff`, off by default): the floor scalar's flux is the mass flux times an upwind face phi with a monotonized central slope. On the fixed grid: no overshoot, 2e-16 conservation, hydro bit for bit, and less mixing than native (mixed mass fraction 0.10 vs 0.13 at t = 0.5). With refinement: overshoot 1.0033 (6.7e-6 of the mass), from prolongation, which interpolates Floor_Colour independently of density.
+- Fixed refined region (method 12, level 1): 8 ranks repeat bit for bit. 1 vs 8 ranks match cell for cell only with `NumberOfBufferZones = 0`; then fields agree to 3e-13. One-rank tracers outside the domain move with velocities read outside their grid; proposed `stg04-single-grid-wrap.diff` (remove the one-grid early return) makes every flag agree on 1 and 8 ranks, positions to 5e-6 at t = 0.25 growing to 4.7e-4 at t = 2.
+
+**Please check:**
+1. The corrections and the three code changes (judging checkpoints, stage B sampling, the tracer reader).
+2. The bounded flux and the single-grid wrap as patch changes: are they acceptable to put into the floor patch and into all three builds respectively?
+3. Prolongation: (a) a conservative bounded prolongation of phi for the floor scalar, (b) interpolate phi times interpolated density, or (c) native prolongation with test 4 judged on a fixed grid and test 5's bound reported. I suggest (a), and would build and measure it before Request 8.
+4. The proposal for tests 4 to 7 at the end of §42, before it goes to Peter: test 4 on the fixed grid as written; test 5 on localized refinement with the series you asked for; test 6 on the fixed refined region with buffer zones off; test 7 as a same-rank restart across a timed refinement change, bit for bit.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
