@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback, offline specification (draft for Dots, not approved)
 
-Draft 1, 2026-12-24. Written at Dots' request (13:47 UTC review) after both scalar transport
+Draft 2, 2026-12-24 (draft 1 at 13:50 UTC; revised after Dots' 13:52 UTC review). Written at Dots' request (13:47 UTC review) after both scalar transport
 schemes failed floor test 4's transport control (source notes §42). **Nothing here is approved.**
 Peter chooses the route; this draft is what he would be choosing. No threshold, budget, accepted
 plan text, build, run sheet or host state changes with it. The failed HS-16 record and the
@@ -34,141 +34,181 @@ production readers refuse the unpatched mode. The fallback therefore needs its o
 - `readers/enzo.Mode` gains `floor="fallback"` for production: MultiSpecies 2, the chemistry,
   inventory and identity checks unchanged; the `Floor_Colour` field must be **absent** (its presence
   means a wrong binary). In PATCHED mode a missing colour still fails.
-- Every reduction that reported φ writes `phi: "inapplicable"` and carries the fallback flags of §3.
+- Every reduction that reported φ writes ## 3. The sampled predicate and its propagation
 
-## 3. The sampled predicate and its propagation
+**Where the floor can act (native, pinned 7409c9a).** `grid::SolveHydroEquations` sets
+`MinimumSupportEnergyCoefficient = 0` and calls `SetMinimumSupport` only if
+`UseMinimumPressureSupport` and `level > MaximumRefinementLevel − 1`, so **only cells on the
+finest allowed level (level 8 in the main run) can be floored**; on every coarser level the
+coefficient is zero. There, `C = G_code / (4π) / (π γ (γ − 1)) / a_code × K × Δx_8²`, with
+G_code Enzo's `GravitationalConstant` in code units, K = `MinimumPressureSupportParameter` = 16,
+Δx_8 the level-8 cell width in code units, and a_code the code-unit expansion factor at the grid's
+time (`CosmologyComputeExpansionFactor` returns a × (1 + InitialRedshift), so a_code is **not**
+1/(1 + z)). `grid::ComputePressure` (ideal-gas branch, lines 149–158 and 229–238) forms
+`p0 = max((γ − 1) ρ e, tiny_number)` and `pmin = C (γ − 1) ρ²`, and raises p0 to pmin iff
+`p0 < pmin`, before the nine-species H₂ γ correction scales the pressure (lines 248–306).
 
-**Floor-capable cell.** Enzo applies the floor in `grid::ComputePressure` as
-`if (pressure < min_pressure) pressure = min_pressure`, with
-`min_pressure = C (γ − 1) ρ²` and, from `grid::SetMinimumSupport`,
-`C = G / (4π) / (π γ (γ − 1)) / a × MinimumPressureSupportParameter × Δx²` (code units, Δx the
-cell's own width, a the expansion factor at the step). In specific internal energy e (the
-pressure's own branch: e from GasEnergy with the dual-energy formalism, otherwise from
-TotalEnergy minus kinetic), the floor acts iff **e < C ρ**, strictly. A sampled cell is
-*floor-capable* (A) iff e < C ρ at that dump with that cell's Δx and the dump's a. Equality is not
-floor-capable, matching Enzo. The floor acts at every level, not only level 8; level 8 is where it
-is meant to act. A is evaluated on every leaf cell and reported by level.
+**Sampled capability A.** At a dump, a leaf cell is *floor-capable* iff it is on the finest
+allowed level, `UseMinimumPressureSupport` is on, ρ, e, Δx and a_code are finite and positive,
+and `p0 < pmin` evaluated with the stored double-precision values and the same operations and
+order as `ComputePressure` (tiny_number included). PPM, the ideal-gas equation of state and no
+magnetic, cosmic-ray or other pressure terms are required, or the reader refuses. A is a
+capability at the sampled state, never a witnessed activation. The witness (§4) records both the
+raise in that branch and the final pressure after the H₂ correction, so the two are told apart.
 
-**Margin.** The plan's "within a factor of 4 of the floor-acting density" is **4 C ρ ≥ e**,
-inclusive (M). After a level change, or across a gap, the conservative coefficient is used:
-C* = the largest C among the levels the gas occupied at the two samples, at the earlier sample's a
-(C grows with Δx² and with 1/a, and a larger C makes the floor act at lower density). The factor 4
-is the plan's provisional value, to be frozen from T2; this draft does not change it.
+**Margin M.** For a prior state with density ρ and energy e (on any level), M iff
+`4 C₈ ρ ≥ e`, inclusive, with C₈ the level-8 coefficient at that state's a_code. This is a
+density margin for that fixed prior energy, not a bound on the evolution. A coarser
+"hypothetical" coefficient would be more conservative, but it is not the floor's coefficient; it
+is listed only as a separate margin change Peter could choose (§7), with its cost in censoring.
 
-**Units of gas.** A tracer carries history between samples. An untraced cell carries none: gas
-in it at sample k has no identity at k − 1. Possible exposure is never inferred clean for gas
-without identity.
+**Two persistent histories per tracer**, both sticky and never reset:
+- **F** (sampled floor capability): set at the first sample with A in the tracer's cell.
+- **U** (possible unseen exposure): set at the first interval (k − 1, k] with any of: M at
+  k − 1; a missing dump or a gap; no prior sample (first detection); a change of level across the
+  interval; missing or non-finite prior ρ, e, a or identity.
 
-**Rules, per tracer, from sample k − 1 to k** (F is the sticky floor-affected flag):
+**First events, per tracer, for each of the two masks (E1 and cooled):**
+- Already in the mask at first detection: **left-censored**, not a first crossing.
+- First crossing at k: **floor-affected** if F was set before k; **uncertain** (unknown for P1
+  and P2) if U was set at any interval up to k, or A at k; **clean** otherwise, and then only for
+  a tracer continuously matched since its first sample.
+- A clean first event stays clean if the floor acts later. Binding and retention labels are
+  censored from the first sample with F; E2 onset and loss likewise.
 
-1. F_k = F_{k−1} or A_k (seen floor-capable now).
-2. Possible exposure in (k − 1, k] (X_k) if: A_{k−1} or M_{k−1} (with C*), or sample k − 1 is
-   missing (gap: the last sample before the gap is used, and any missing dump makes X true), or the
-   tracer has no sample before k (first detection), or its cell changed level and either level
-   gives M under C*.
-3. A first crossing of the E1 mask or the cooled mask at k is:
-   **floor-affected** if F_{k−1}; **uncertain (unknown for P1 and P2)** if X_k or A_k;
-   **clean** otherwise.
-4. Binding and retention labels for gas with F set, and for every descendant unit holding such
-   gas, are censored from that sample on.
-5. A clean first crossing stays clean if the floor acts later; later labels (binding, retention,
-   E2) follow rule 4.
-6. Units: a core's or host's flags are the OR over its linked tracers; a merger's unit takes the
-   OR of its progenitors; a split gives each part the parent's flags. A unit with no linked
-   tracers is **unassessable**, never clean.
-7. §5.1's separate positive through another assessable core is kept.
+**Cores and hosts.** At each dump a core's members are the tracers in its cells at that dump.
+Each member keeps its own F and U; nothing is copied to other members or units on a split or a
+merge, and a unit's record is an aggregate of its members' records at that dump. A core is
+assessable for a first event only if every one of its leaf cells is checked for A at that dump
+(traced or not) and its untraced mass is within the coverage gate (§6.3); untraced mass is
+unknown, never clean. §5.1's separate positive through another independently assessable core is
+kept, and every unknown stays in its denominator.
 
-**Hand-worked cases** (ρ_a = e/C*, the floor-acting density; gas crosses the mask at k):
+**Hand-worked cases** (one tracer, continuously matched unless said; ρ_a = e/C₈ at that sample):
 
-| Case | At k − 1 | At k | First crossing at k |
-|---|---|---|---|
-| a | ρ = 0.2499 ρ_a, not A | not A | clean |
-| b | ρ = 0.25 ρ_a (4Cρ = e) | not A | uncertain |
-| c | ρ = 0.2501 ρ_a | not A | uncertain |
-| d | flagged at j < k − 1, diluted to 0.01 ρ_a | not A | floor-affected |
-| e | no sample (first detection at k) | not A | uncertain |
-| f | dump k − 1 missing, 0.2 ρ_a at k − 2 | not A | uncertain (gap) |
-| g | level 7 at k − 1 with ρ = 0.2 e/C(8); level 8 at k | not A | uncertain: with C(8) alone 4Cρ = 0.8 e (would read clean), but C* = C(7) = 4 C(8) gives 4C*ρ = 3.2 e ≥ e |
-| h | split: parent X true | parts not A | both parts uncertain |
-| i | merge: one progenitor F, one clean | merged unit | floor-affected |
-| j | core with no tracers | any | unassessable |
-| k | untraced gas, brief pulse between samples starting below 0.25 ρ_a | not A | no record: untraced gas gives no crossing; a tracer passing through that cell would read clean (the false clean §6 must measure) |
-| l | clean crossing at k, A at k + 2 | | crossing clean; binding and retention censored from k + 2 |
+| Case | History | First crossing at k |
+|---|---|---|
+| a | 0.2499 ρ_a at k − 1, level 8, not A at k | clean |
+| b | 0.25 ρ_a at k − 1 (4C₈ρ = e) | uncertain |
+| c | 0.2501 ρ_a at k − 1 | uncertain |
+| d | A at j < k − 1, diluted to 0.01 ρ_a | floor-affected |
+| e | first detected at k, not yet in the mask at k − 1 because absent | left side unknown: uncertain |
+| e′ | first detected at k already in the mask | left-censored |
+| f | dump k − 1 missing | uncertain |
+| g | level 7 at k − 1 with ρ = 0.2 e/C₈, level 8 at k | uncertain (level change), though M is false |
+| g′ | the same at level 8 throughout | clean |
+| h | 0.26 ρ_a at k − 2, 0.1 ρ_a at k − 1, crossing at k | uncertain (U set at k − 1 persists) |
+| i | split at k − 1: member tracers keep their own F, U | each member as its own history |
+| j | merge at k − 1 of a core with one F member and one clean member | the F member floor-affected, the clean member clean; the merged core is not wholly clean |
+| k | core with no tracers | unassessable |
+| l | untraced gas in the mask after a pulse between samples | a crossing that exists but is unassessable (untraced) |
+| m | clean crossing at k, A at k + 2 | clean; binding and retention censored from k + 2 |
 
-Each case is a reducer unit test with this expected output, run end to end through the reducer,
-the independent reference and the rebuild.
+Each case, for both masks and for the retention and descendant labels, is a reducer unit test run
+end to end through the reducer, the independent reference and the rebuild.
 
-## 4. The witness (diagnostic only)
+## 4. Builds and the witness
 
-A small diagnostic patch, `stg04-floor-witness.diff`, built only into a witness binary of the
-fallback build: in the hydro solver's call of `ComputePressure` (not the time-step calls), each
-cell where the floor raises the pressure appends `FLOOR t level grid i j k ρ e C mass` to a
-per-rank log, with CHECK lines and counts as the existing event log has, and the tracers in that
-cell at that substep. It changes no field. The sampled path never reads it. Equivalence: the
-witness binary's fields equal the fallback binary's bitwise (as Q-01 does for the diagnostic
-build today).
+- **Production fallback binary:** ordered receives, periodic wrap, restart state, tracer velocity,
+  weightless tracers, and the write-time digest patch HS-01 needs. No floor-history patch, and no
+  reference to its globals, fields or diagnostics; sealed by its own SHA-256.
+- **Witness binary:** the same plus `stg04-floor-witness.diff`. In the hydro call of
+  `ComputePressure` only, each finest-level cell whose pressure is raised appends
+  `t cycle level grid i j k active ρ e p0 pmin p_final mass` (p_final after the H₂ correction),
+  with the tracers in that cell (native IDs), to a per-rank log closed by CHECK lines with counts,
+  as the existing event log has. Ghost cells are logged with `active = 0` and reported apart. A
+  run's log is complete only with every expected CHECK; an empty log with complete CHECKs is
+  "no raises", a missing log is a failure. It changes no field: the witness run's fields equal the
+  production binary's bitwise on matched ICs and parameters (Q-01's analogue).
+- Production analysis refuses dumps whose mode, binary or decision provenance differ, and never
+  mixes modes.
 
-## 5. T1-F hard stops
+## 5. Hard stops and qualification on the fallback route
 
-Rerun unchanged on the fallback build: HS-01, HS-03 to HS-15, HS-17, HS-19, HS-23. Restated:
+Every gate keeps its original reason and evidence; each needs Peter's approval of this mapping.
 
-- HS-02 becomes *the fallback build's hydrodynamics equal Enzo with the same infrastructure
-  patches and no floor patch*, bitwise (floor test 3's runs).
-- HS-16 stays **failed** in the stage A record; T1-F does not rerun or replace it.
-- HS-18 becomes *the floor acted on valid finest-level cells*, judged from the witness log.
-- HS-20 to HS-22 become the same three tracer cases judged on the reducer's fallback flags
-  instead of the patch's decision record.
+| Gate | On T1-F | Evidence |
+|---|---|---|
+| HS-01 write-time digests | restated | the same check with the fallback schema (no Floor_Colour, no history fields; absent-field and payload corruptions instead of φ corruptions) |
+| HS-02 unchanged hydro | restated | witness on vs off against the production fallback binary, bitwise; the infrastructure patches' own changes checked by their own controls (restart, tracer velocity, weightless tracers, wrap) |
+| HS-03 to HS-08, HS-11 to HS-13, HS-15, HS-17 | unchanged | as T1, on the fallback build |
+| HS-09, HS-10 tracer leaf cases | restated | native leaf ownership from the witness and the reducer's fallback flags, without φ |
+| HS-14 yt round trip | restated | fallback schema |
+| HS-16 φ_c | **failed, kept** | the stage A record; not rerun |
+| HS-18 floor physics | restated | witness: raises on active finest-level cells with the floor on; none with it off or on coarser levels; ghosts apart |
+| HS-19 reducer on the pancake | restated | an unpatched pancake |
+| HS-20 to HS-22 native tracer geometry | kept as native checks | ghost source, removed-child seam and right face witnessed natively (ownership and migration), plus the sampled logic on the same runs |
+| HS-23 verifier, adapter, cap | restated | fallback schema with equivalent corruptions |
+| Q-01 to Q-09 | inapplicable | they qualify the history patch, which is not built; their record stays |
+| F-01 to F-05 | new | §6 |
 
 ## 6. Qualification of the fallback (F-01 to F-05)
 
-Fixtures, each with the witness on and a dump at every witness CHECK (the reference cadence):
+**Fixtures** (each with the witness on and a dump at every witness CHECK as the reference):
+- **P1, adversarial pulse:** a periodic box, no gravity, a converging flow v_x = −A sin(2πx/L)
+  whose centre reaches the finest allowed level, where the floor is enabled, and passes ρ_a for a
+  few substeps. Labelled as adversarial: its K and maximum level may differ from production. It is
+  run as **paired histories** with sampled states indistinguishable at the plan cadence, one with
+  a witnessed raise between saves (starting below 0.25 ρ_a at the last save) and one without.
+  E1 and cooling need not occur in it, so deterministic **injected crossing indicators** at known
+  times test the reducer's semantics.
+- **P1-prod:** the same with K = 16 and the production level structure, as a separate witness.
+- **P2, floor test 1's collapse** (gravity, chemistry, 8 levels): natural crossings; identity only
+  through tracers.
+- **P3, the pancake** (comoving): expected no raises; a complete empty log is required.
 
-- **P1, a short pulse:** a periodic box, uniform ρ and T, no gravity, a converging velocity
-  v_x = −A sin(2πx/L), MinimumPressureSupportParameter set so that the central gas passes ρ_a for a
-  few substeps and returns. A and the parameter are tuned once so that the pulse **starts below
-  0.25 ρ_a at the last sample before it and ends before the next**, then frozen. Its gas is
-  1-D Lagrangian, so mass coordinates give an exact identity map; tracers on a lattice.
-- **P2, floor test 1's collapse** (gravity, 8 levels): identity only through tracers; untraced
-  mass reported as unmatched, never as clean.
-- **P3, the pancake** (comoving): the floor should not act; any witness line is reported.
+Positive controls in every fixture: a known exposed trajectory, a known clean one, and an
+untraced one. Schedules: the four plan start and cadence combinations mapped onto each fixture's
+clock where it has one, each with its kept outputs, predeclared before any run.
 
-For each fixture and each cadence (every reference sample, and every 2nd, 4th, 8th and 16th, plus
-the four plan combinations mapped onto a fixture clock where it has one), the sampled path is
-rebuilt from the retained dumps alone and compared with the witness on the same history:
+- **F-01 false clean:** matched tracer histories labelled clean with a witnessed raise before
+  the crossing. **Any at a plan cadence on a qualified matched history stops for Peter**; the
+  margin is never widened automatically. Not evaluable where matched coverage is below the
+  predeclared minimum; zero audited crossings or zero matched mass is not a pass.
+- **F-02 unnecessary censoring:** uncertain or floor-affected with no witnessed raise, where
+  coverage supports it; a cost, reported.
+- **F-03 coverage:** total, matched and unmatched mass per fixture and time, on one denominator,
+  with the minimum matched coverage predeclared.
+- **F-04 activations:** repeated raises and, only where the mass-coordinate mapping supports a
+  union (P1, after its conservation and periodic unwrapping are checked on the discrete grid),
+  unique exposed mass.
+- **F-05 rebuild:** discrete labels, keys and censor histories equal exactly between reducer,
+  reference and rebuild; floats under the existing approved comparisons.
 
-- **F-01 false clean:** mass and first crossings labelled clean whose history holds a witnessed
-  floor event before the crossing. Reported per cadence. **Any at the plan's cadence stops for
-  Peter.** At sparser cadences it is reported, not a pass or fail.
-- **F-02 unnecessary censoring:** mass and crossings labelled uncertain or floor-affected with no
-  witnessed event. Reported per cadence; no threshold.
-- **F-03 unmatched coverage:** mass with no trustworthy identity map, reported apart.
-- **F-04 repeated activations against unique exposed mass**, reported apart.
-- **F-05 rebuild:** reducer, independent reference and rebuild agree exactly on every case of §3
-  and every fixture.
+**Expected outcome, stated beforehand:** P1's paired histories are built to be a counterexample.
+If the plan cadence then gives a false clean, the fallback as written stays blocked. What Peter
+could choose then, each as its own decision: a stronger unknown rule (§7), a denser cadence, a
+direct event-only diagnostic in the production run, or field statistics only.
 
-The §6.3 coverage gate stays separate: report the original denominator and what remains
-assessable. Fewer than five labelled cores, or over half ambiguous or unassessable, at T2 still
-goes to Peter (a costed denser tracer lattice, or field and core feasibility only). Holdout
-failure closes unscored. Replay and retention gates unchanged.
+## 7. Stop rules and Peter's later choices
 
-## 7. Stop rules for Peter
-
-- Any F-01 false clean at the plan's cadence: stop; the margin is not widened quietly.
-- F-05 not exact, or the witness changing any field: stop.
+- Any F-01 false clean at a plan cadence: stop.
+- F-05 not exact, the witness changing any field, an incomplete witness log: stop.
 - Any T1-F hard stop failing: stop, as in T1.
-- The sampled path cannot be shown to bound exposure on P1 at any cadence: stop, and the fallback
+- Insufficient disk or time for the witness at the reference cadence: stop, report; nothing is
+  deleted to fit.
+- Separate choices Peter could make after a stop: a larger margin coefficient (hypothetical
+  coarser level) with its measured censoring cost; a denser cadence; a production event log.
+
+on P1 at any cadence: stop, and the fallback
   is not used.
 
-## 8. Costs (estimates, Duet's machine, 4 cores; yixin roughly 2 to 3 times faster per run)
+## 8. Costs (to be bounded by a small benchmark first)
+
+Estimates from Duet's machine (4 cores); each item gets a cap on wall time, ranks, memory, peak
+disk and retained evidence before it runs, from a short benchmark of the witness at the reference
+cadence, which can write many dumps and log lines across levels.
 
 | Item | Estimate |
 |---|---|
-| Witness patch and fallback builds | about 1 hour of work, 20 minutes of build each |
-| Reader modes and reducer rules with the §3 cases | about half a day |
-| P1 tuning (once) and runs at the reference cadence | about 2 hours |
-| P2 at the reference cadence (40 cycles, 8 ranks) | about 20 minutes per run |
-| P3 | about 1 minute |
-| Rebuilds at five cadences, comparisons | under an hour |
-| T1-F hard stops rerun on the fallback build | about T1 stage A's own time (local rehearsal so far: about 1.5 hours of runs) |
+| Production and witness builds | about 1 hour of work, 20 minutes of build each |
+| Reader modes, reducer rules and the §3 cases | about a day |
+| P1 tuning and paired runs, P1-prod | about half a day |
+| P2 at the reference cadence (40 cycles, 8 ranks) | about 20 minutes per run, plus the log |
+| P3 | minutes |
+| Rebuilds at the four plan schedules and comparisons | about an hour |
+| T1-F hard stops on the fallback build | about stage A's own time |
 
-Scientific cost: fewer assessable cores and wider uncertainty, possibly an unscored result.
+Scientific cost: fewer assessable cores and wider uncertainty, possibly an unscored result, and
+possibly a blocked fallback (§6). No cosmological leakage bound is claimed and no 1% budget is
+relaxed.
