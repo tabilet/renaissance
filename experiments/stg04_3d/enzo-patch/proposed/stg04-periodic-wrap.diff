@@ -15,18 +15,19 @@ index 0356aa9..db67bd3 100644
  				     int ThisGridNum, int TopGridDims[],
  				     int *&NumberToMove, 
 diff --git a/src/enzo/Grid_CommunicationTransferParticlesOpt.C b/src/enzo/Grid_CommunicationTransferParticlesOpt.C
-index 431849c..b622f09 100644
+index 431849c..16ff441 100644
 --- a/src/enzo/Grid_CommunicationTransferParticlesOpt.C
 +++ b/src/enzo/Grid_CommunicationTransferParticlesOpt.C
-@@ -16,6 +16,7 @@
+@@ -16,6 +16,8 @@
  #include <mpi.h>
  #endif
  #include <stdio.h>
 +#include <math.h>
++#include <float.h>
  #include <string.h>
  
  #include "ErrorExceptions.h"
-@@ -324,3 +325,39 @@ int grid::CommunicationTransferParticles(grid* Grids[], int NumberOfGrids,
+@@ -324,3 +326,46 @@ int grid::CommunicationTransferParticles(grid* Grids[], int NumberOfGrids,
  
    return SUCCESS;
  }
@@ -47,9 +48,12 @@ index 431849c..b622f09 100644
 +    if (!Periodic[dim])
 +      continue;
 +    FLOAT L = DomainLeftEdge[dim], R = DomainRightEdge[dim], W = R - L;
-+    if (!(isfinite(L) && isfinite(R) && W > 0))
++    if (!(isfinite(L) && isfinite(R) && isfinite(W) && W > 0))
 +      ENZO_VFAIL("WrapParticlesPeriodic: dimension %"ISYM" has edges %"GOUTSYM
 +		 " and %"GOUTSYM".\n", dim, L, R)
++    /* a wrapped position may land a rounding step outside [L, R); only such a
++       step is taken back to L, anything larger stops the run */
++    FLOAT slack = 4*DBL_EPSILON*fmax(W, fmax(fabs(L), fabs(R)));
 +    for (int i = 0; i < NumberOfParticles; i++) {
 +      FLOAT x = ParticlePosition[dim][i];
 +      if (!isfinite(x))
@@ -57,10 +61,14 @@ index 431849c..b622f09 100644
 +		   " on dimension %"ISYM".\n", ParticleNumber[i], x, dim)
 +      if (x >= R || x < L)
 +	x -= W * floor((x - L) / W);
-+      if (x >= R)
++      if (x >= R && x - R <= slack)
 +	x = L;
-+      if (x < L)
++      if (x < L && L - x <= slack)
 +	x = L;
++      if (!(isfinite(x) && x >= L && x < R))
++	ENZO_VFAIL("WrapParticlesPeriodic: particle %"PISYM" wrapped from %"GOUTSYM
++		   " to %"GOUTSYM", outside [%"GOUTSYM", %"GOUTSYM").\n",
++		   ParticleNumber[i], ParticlePosition[dim][i], x, L, R)
 +      ParticlePosition[dim][i] = x;
 +    }
 +  }

@@ -1,39 +1,65 @@
-diff --git a/src/enzo/EvolveLevel.C b/src/enzo/EvolveLevel.C
-index 7501e8c..7ccd63f 100644
---- a/src/enzo/EvolveLevel.C
-+++ b/src/enzo/EvolveLevel.C
-@@ -351,6 +351,15 @@ int EvolveLevel(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
-       ENZO_FAIL("Error in SetBoundaryConditions (SlowSib)");
- #endif
-   }
-+
-+  /* STG-04 (source notes §42): tracers take their velocities here, from fields
-+     whose ghost zones were just set. Set after the hydro update instead, as
-+     before, a tracer within two cells of a grid edge read stale ghost values,
-+     so its path depended on how the level was split into grids. */
-+  if (TracerParticleOn)
-+    for (grid1 = 0; grid1 < NumberOfGrids; grid1++)
-+      if (Grids[grid1]->GridData->TracerParticleSetVelocity() == FAIL)
-+	ENZO_FAIL("Error in grid->TracerParticleSetVelocity.");
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..c88d02f 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -2704,7 +2704,10 @@ int zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+ /* Routine to set the tracer particle velocities from the grid velocity. */
+ 
+-  int TracerParticleSetVelocity();
++  /* STG-04 (source notes §42): FromOldFields = TRUE samples the velocity from
++     OldBaryonField, the copy (ghost zones included) made just before this
++     substep's hydro update. */
++  int TracerParticleSetVelocity(int FromOldFields = FALSE);
+ 
+ /* Creates tracer particles in this grid. */
+ 
+diff --git a/src/enzo/Grid_TracerParticleSetVelocity.C b/src/enzo/Grid_TracerParticleSetVelocity.C
+index 810580d..29e7052 100644
+--- a/src/enzo/Grid_TracerParticleSetVelocity.C
++++ b/src/enzo/Grid_TracerParticleSetVelocity.C
+@@ -38,7 +38,7 @@ int InterpolateTracerValues(FLOAT *Position[MAX_DIMENSION],
+ 			float *Fields[],
+ 			int NumberOfFieldsToInterpolate, int FillMode);
   
-   Grids[0]->GridData->SetNumberOfColours();
-   /* Clear the boundary fluxes for all Grids (this will be accumulated over
+-int grid::TracerParticleSetVelocity()
++int grid::TracerParticleSetVelocity(int FromOldFields)
+ {
+   if (NumberOfParticles == 0 || NumberOfBaryonFields == 0 ||
+       MyProcessorNumber != ProcessorNumber)
+@@ -59,8 +59,11 @@ int grid::TracerParticleSetVelocity()
+   if ((Vel1Num = FindField(Velocity1, FieldType, NumberOfBaryonFields)) < 0) {
+     ENZO_FAIL("Could not find baryon velocity.\n");
+   }
+-  for (dim = 0; dim < GridRank; dim++)
+-    VelocityFields[dim] = BaryonField[Vel1Num+dim];
++  for (dim = 0; dim < GridRank; dim++) {
++    VelocityFields[dim] = FromOldFields ? OldBaryonField[Vel1Num+dim] : BaryonField[Vel1Num+dim];
++    if (VelocityFields[dim] == NULL)
++      ENZO_FAIL("TracerParticleSetVelocity: no old velocity field for this substep.\n");
++  }
+  
+   /* Interpolate the velocities from the grid for the tracer particles. */
+  
 diff --git a/src/enzo/UpdateParticlePositions.C b/src/enzo/UpdateParticlePositions.C
-index 63a4a72..b6eb706 100644
+index 63a4a72..c5773d5 100644
 --- a/src/enzo/UpdateParticlePositions.C
 +++ b/src/enzo/UpdateParticlePositions.C
-@@ -36,11 +36,9 @@ int UpdateParticlePositions(grid *Grid)
-     ENZO_FAIL("Error in grid->UpdateParticleVelocity./\n");
+@@ -37,10 +37,15 @@ int UpdateParticlePositions(grid *Grid)
    }
   
--  /* If there are any tracer particles (which follow fluid flow),
+   /* If there are any tracer particles (which follow fluid flow),
 -     then set their velocities now (i.e. just before particle push). */
-- 
--  if (TracerParticleOn)
++     then set their velocities now (i.e. just before particle push).
++     STG-04 (source notes §42): from this substep's old fields, whose ghost
++     zones were set before the hydro update; the updated fields' ghost zones
++     are stale here, so a tracer near a grid edge read mixed-time values and
++     its path depended on how the level was split into grids. */
+  
+   if (TracerParticleOn)
 -    Grid->TracerParticleSetVelocity();
-+  /* Tracer particles (which follow fluid flow) had their velocities set in
-+     EvolveLevel, before the hydro update, from fields with current ghost
-+     zones (STG-04, source notes §42). */
++    if (Grid->TracerParticleSetVelocity(TRUE) == FAIL)
++      ENZO_FAIL("Error in grid->TracerParticleSetVelocity.\n");
   
    /* 2) x(n) --> x(n+1) with v(n+1/2)
          (problem 23 is TestGravity, so don't move the particles). */

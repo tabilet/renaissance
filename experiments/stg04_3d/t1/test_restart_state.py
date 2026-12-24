@@ -28,8 +28,23 @@ class RestartState(unittest.TestCase):
         removed = [l for l in self.text.splitlines()
                    if l.startswith("-") and not l.startswith("---")]
         self.assertEqual(removed, ["-    if(CheckpointRestart == TRUE) {",
+                                   "-    if(metadata_group != h5_error) {",
+                                   '-      readAttribute(metadata_group, HDF5_INT, "LevelCycleCount",',
+                                   "-          LevelCycleCount, TRUE);",
+                                   "-    } else if(CheckpointRestart == TRUE) {",
+                                   '-      ENZO_FAIL("Couldn\'t open Metadata!");',
                                    '-#define GOUTSYM ".14g"'])
-        self.assertIn("    {", _added(self.text, "src/enzo/Group_ReadAllData.C"))
+        added = _added(self.text, "src/enzo/Group_ReadAllData.C")
+        self.assertIn("    {", added)
+
+    def test_missing_or_bad_counters_stop_the_restart(self):
+        # Dots' 08:38 UTC review: never a silent zero on a dump without the counters
+        added = "\n".join(_added(self.text, "src/enzo/Group_ReadAllData.C"))
+        for piece in ("if (metadata_group == h5_error)", "if (attr == h5_error)",
+                      "npts == MAX_DEPTH_OF_HIERARCHY", "H5T_INTEGER",
+                      "H5Aread(attr, HDF5_INT, LevelCycleCount) >= 0",
+                      "if (LevelCycleCount[lev] < 0)"):
+            self.assertIn(piece, added)
 
     def test_text_outputs_round_trip(self):
         added = _added(self.text, "src/enzo/macros_and_parameters.h")

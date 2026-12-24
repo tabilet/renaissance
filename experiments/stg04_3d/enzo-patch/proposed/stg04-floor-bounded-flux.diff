@@ -1,8 +1,8 @@
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 8ca9dd1..1b0ffa0 100644
+index 8ca9dd1..bd5e9b0 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -243,3 +243,187 @@ int grid::FloorHistoryFlush(void)
+@@ -243,3 +243,189 @@ int grid::FloorHistoryFlush(void)
    }
    return SUCCESS;
  }
@@ -87,7 +87,7 @@ index 8ca9dd1..1b0ffa0 100644
 +{
 +  int nx = PTDim[0], ny = PTDim[1], nz = PTDim[2];
 +  if (nx < 3 || ny < 3 || nz < 3 || Ref[0] < 1 || Ref[1] < 1 || Ref[2] < 1 ||
-+      TDim[0] < (nx-2)*Ref[0] || TDim[1] < (ny-2)*Ref[1] || TDim[2] < (nz-2)*Ref[2])
++      TDim[0] != (nx-2)*Ref[0] || TDim[1] != (ny-2)*Ref[1] || TDim[2] != (nz-2)*Ref[2])
 +    ENZO_VFAIL("FloorHistoryBoundedProlong: parent block %"ISYM"x%"ISYM"x%"ISYM
 +	       ", refinement %"ISYM" %"ISYM" %"ISYM", fine block %"ISYM"x%"ISYM"x%"ISYM".\n",
 +	       nx, ny, nz, Ref[0], Ref[1], Ref[2], TDim[0], TDim[1], TDim[2])
@@ -156,11 +156,13 @@ index 8ca9dd1..1b0ffa0 100644
 +	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent phi %"GSYM" lies outside [%"GSYM
 +		     ", %"GSYM"] by %"GSYM".\n", phiP, lo, hi, over)
 +	if (over > 0) {
++	  /* every use is logged with its excess scalar mass, so the per-rank
++	     record is complete, not only the worst */
 +	  FloorHistoryProlongToleranceCount++;
-+	  if (over > FloorHistoryProlongToleranceWorst) {
++	  if (over > FloorHistoryProlongToleranceWorst)
 +	    FloorHistoryProlongToleranceWorst = over;
-+	    fprintf(stderr, "PROLONG_TOL %"GSYM" %lld\n", over, FloorHistoryProlongToleranceCount);
-+	  }
++	  fprintf(stderr, "PROLONG_TOL %"ISYM" %.17g %.17g %lld\n", MyProcessorNumber, over,
++		  over*m/(Ref[0]*Ref[1]*Ref[2]), FloorHistoryProlongToleranceCount);
 +	}
 +	{
 +	  double close = m/(Ref[0]*Ref[1]*Ref[2]) - pd[P];

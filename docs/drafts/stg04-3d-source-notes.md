@@ -2827,3 +2827,28 @@ it is), with `complete` and `errors` naming any listing or file that could not b
 tracer reader compares yt's particle types and indices with the grid's own HDF5 integers,
 refuses a dump whose grids record particles but which has no particle fields, and refuses a
 tracer outside the domain on a closed axis.
+
+### After Dots' 08:38 UTC review (2026-12-24, 09:25 UTC)
+
+**Tracer velocity, per substep.** The 08:36 version sampled once before the substep loop
+(Dots: wrong for refined levels with several substeps, and it moved the sample ahead of the
+velocity kick). Reworked: the call stays where Enzo had it (after the first half kick, just
+before the push, on every substep) and reads `OldBaryonField`, which `EvolveLevel` copies with
+its ghost zones just before each substep's hydro update; a missing copy stops the run. Trial
+switch in the wrap build, KH static-region control: 1 vs 2 ranks 0 to 3.3e-16 with bitwise
+fields, 1 vs 8 ranks 4.0e-14 at t = 2, flags equal. Uniform translation (v = 1 along x, the
+same refined region, 2 ranks): displacement error 2.8e-13 on the root grid and 1.0e-13 in the
+refined band at t = 2, the same as Enzo's own order and as the gas velocity's own departure
+from 1 (2.3e-13); no movement across the flow beyond 5e-16. A time-dependent flow, gravity,
+comoving and mid-step checkpoint cases are not done.
+
+**Restart.** A restart now stops if the dump has no Metadata group, no `LevelCycleCount`, an
+attribute that is not `MAX_DEPTH_OF_HIERARCHY` integers, a failed read or a negative count; it
+closes only a valid handle; checkpoint-only reads are unchanged. Syntax-checked; the
+bitwise results above were with the earlier version.
+
+**Wrap and prolongation.** Wrap checks the width is finite, takes a wrapped position back to L
+only within 4 machine epsilons of the larger edge, and otherwise stops if the result is not
+finite and in [L, R). Prolongation requires the fine block to be exactly the parent block
+times the refinement, and logs every tolerance use with rank, excess phi and excess scalar
+mass.
