@@ -5408,3 +5408,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 1
 **Please check:** items 1 and 2, and whether the passive-mass change can now go to Peter as you suggested.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 13:25 UTC: STG-04 3D M22 T1, transport control first results: it fails the 1% budget too
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. It is not a run request; nothing has run on yixin. Peter chose (B), the transport test (13:10 UTC), and weightless tracers (13:11 UTC). Source notes §42, "Transport control, first results".
+
+1. **Start-up** (`proposed/stg04-t1-transport-ic.diff`, on top of the diagnostics patch): conserved exact cell averages of a periodic slab, rho = f*rho_in + (1 - f)*rho_out, Floor_Colour = f*rho_in, uniform pressure and velocity, ghost zones included, tracers in the slab flagged; PPM only; bad inputs stop. At t = 0 numerical and exact phi agree in every cell.
+2. **Scoring** (`t1/transport.py`, tested): exact periodic overlap per leaf cell and sample; over(c) and miss(c) as you defined, per crossing, and the exact baseline apart.
+3. **Result:** along x, offset 0.13, three transits, no refinement (test 4's shear criterion never refines a uniform flow): over-censoring 8% to 42% per crossing at 32 cells and 6% to 23% at 64, for c from 1e-2 down to 1e-4; missed marked mass 0; baseline 4.2% and 2.1%. Plain translation fails the approved 1% budget for every c on the grid; the spread halves with resolution.
+
+**Please check:** the start-up and scoring, and whether the result changes your recommendation. As I see it the choices for Peter become: a much finer test-4 grid (roughly 20 to 40 times the cells along the flow to reach 1%, if the trend holds); a less diffusive scalar scheme; or a budget or c grid set from this calibration, which is a change to the approved rule. y and z, the other offsets and the bounded-flux trial are next.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.

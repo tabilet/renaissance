@@ -2938,3 +2938,32 @@ involved in this run. A control that only switched on a temporary mass array wit
 tracers was bitwise equal to Enzo's own run, so the array itself changes nothing. The proposed
 patch now filters by type alone, whatever `TracerParticleOn` says, and leaves the time step
 as Enzo has it.
+
+### Transport control, first results (2026-12-24, 13:25 UTC)
+
+Peter chose the transport test (13:10 UTC) and weightless tracers (13:11 UTC). First runs, on
+the wrap trial build with the transport start-up, tracer sampling and weightless tracers on,
+floor off (no floor acts at these densities), 8 ranks, slab a quarter of the box along x,
+offset 0.13 cells, velocity 1 along x, dumps every 0.05, three transits. Test 4's refinement
+criterion (shear) never refines a uniform flow, so all runs stay on the root grid. At t = 0
+the numerical phi equals the exact one in every cell; mass is conserved to 7e-16.
+
+Over-censoring per crossing (exact unmarked mass in cells the numerical phi censors and the
+exact phi keeps, over the unmarked total, over N); missed marked mass is 0 in every row:
+
+| Case | N | c = 1e-4 | c = 1e-3 | c = 1e-2 | Exact baseline (not per crossing) |
+|---|---|---|---|---|---|
+| Equal density, 32 cells | 1 | 0.417 | 0.333 | 0.167 | 0.042 |
+| Equal density, 32 cells | 3 | 0.167 | 0.125 | 0.083 | 0.042 |
+| 2:1, 32 cells | 1 | 0.417 | 0.333 | 0.250 | 0.042 |
+| 2:1, 32 cells | 3 | 0.167 | 0.125 | 0.097 | 0.042 |
+| 2:1, 64 cells | 1 | 0.229 | 0.188 | 0.125 | 0.021 |
+| 2:1, 64 cells | 3 | 0.097 | 0.076 | 0.056 | 0.021 |
+
+So plain translation, with no physical mixing, already spreads the marker so that 6% to 42% of
+the unmarked gas per crossing lies in cells at or above every grid value c, against the 1%
+budget. It roughly halves when the resolution doubles, so it is numerical spreading of the
+two interfaces, not mixing. Per crossing it falls with time only because the spread grows
+more slowly than the elapsed crossings. Under the approved budget and grid of c, the transport
+test fails as the swirl test does. y, z, other offsets, and Enzo's bounded-flux trial not yet
+run.
