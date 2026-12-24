@@ -608,3 +608,46 @@ class EventTimesInTheirInterval(unittest.TestCase):
                     E.read_floor_events(d, 1)
                 with self.assertRaises(ValueError):
                     E._scan_floor_events(d, 1, lambda e: None)
+
+
+class PulseSummaryMatchesEvents(unittest.TestCase):
+    """Dots' 05:41 UTC review, item 6: stage B's streaming window summary gives pulse_traced's
+    verdict, tracer count and missing/unflagged lists on random logs."""
+
+    def test_random(self):
+        dx = 1 / 32 / 2 ** 8
+        rng = np.random.default_rng(7)
+        for trial in range(60):
+            dumps = [collect_dump_like(j, rng) for j in range(3)]
+            blocks, n_ev, n_tr = [], 0, 0
+            for j in range(3):
+                lo, hi = (0.0 if j == 0 else float(j)), float(j + 1)
+                for _ in range(int(rng.integers(0, 4))):
+                    t = float(rng.uniform(lo, hi - 1e-3))
+                    ids = sorted(set(rng.integers(1, 3, int(rng.integers(0, 3))).tolist()))
+                    blocks.append(f"EVENT {t!r} {dx!r} 4 2 0.25 1 0 {len(ids)}\n"
+                                  + "".join(f"TRACER {t!r} {i}\n" for i in ids))
+                    n_ev += 1
+                    n_tr += len(ids)
+                blocks.append(f"CHECK {hi!r} {10 * (j + 1)} {n_ev} {n_tr}\n")
+                n_ev = n_tr = 0
+            t0, t1 = sorted(rng.uniform(0, 2.5, 2).tolist())
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "t1floor_events.0000.txt"), "w") as f:
+                    f.write("".join(blocks))
+                ev, _ = E.read_floor_events(d, 1, dumps=dumps)
+                S = E.pulse_window_summary(d, 1, dumps, t0, t1)
+            try:
+                a = E.pulse_traced(dumps, t1, events=ev, t_start=t0)
+            except ValueError as e:                # no output after the pulse
+                with self.assertRaises(ValueError):
+                    E.pulse_traced_from_summary(dumps, t1, S)
+                continue
+            b = E.pulse_traced_from_summary(dumps, t1, S)
+            for k in ("verdict", "why", "tracers", "unflagged", "missing", "events"):
+                self.assertEqual(a.get(k), b.get(k), (trial, k))
+
+
+def collect_dump_like(j, rng):
+    d = collapse_dump(100.0, 1e-6, 1.0, list(rng.random(2) < 0.7), time=float(j + 1), cycle=10 * (j + 1))
+    return d

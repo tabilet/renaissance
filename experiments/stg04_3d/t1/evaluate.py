@@ -726,6 +726,63 @@ def pulse_traced(dumps, t_end, events=None, t_start=None):
                 events=len(inside))
 
 
+def pulse_window_summary(run_dir, ranks, dumps, t_start, t_end, time_rtol=1e-9, examples=10):
+    """A pulse leg's event log in one streaming pass, keeping no event (Dots' 05:41 UTC review,
+    item 6): the structural checks of `read_floor_events` against the judged samples, the count
+    and first examples of events outside [t_start, t_end), and for the events inside it their
+    count, validity (`valid_events`), marking (`_marked`) and the union of tracer IDs they
+    reached."""
+    S = {"outside": 0, "outside_examples": [], "inside": 0, "inside_valid": 0,
+         "inside_zero_active": 0, "inside_other": 0, "inside_unmarked": 0}
+    chunks = []
+
+    def on_event(e):
+        if not (t_start <= e["time"] < t_end):
+            S["outside"] += 1
+            if len(S["outside_examples"]) < examples:
+                S["outside_examples"].append(e["time"])
+            return
+        S["inside"] += 1
+        try:
+            kind = "valid" if _valid_event(e) else ("zero_active" if _zero_active(e) else "other")
+            marked = _marked(e)
+        except KeyError:                           # an event without its counts: not valid
+            kind, marked = "other", False
+        S[f"inside_{kind}"] += 1
+        if not marked:
+            S["inside_unmarked"] += 1
+        if len(e["tracers"]):
+            chunks.append(_ids(e["tracers"]))
+            if len(chunks) > 64:                   # keep the union compact as it grows
+                chunks[:] = [np.unique(np.concatenate(chunks))]
+    _, sequences = _scan_floor_events(run_dir, ranks, on_event)
+    S["checked_until"] = _match_checks(sequences, dumps, time_rtol)
+    S["exposed"] = np.unique(np.concatenate(chunks)) if chunks else _NO_IDS
+    S["outside_examples"].sort()
+    return S
+
+
+def pulse_traced_from_summary(dumps, t_end, S):
+    """`pulse_traced` from `pulse_window_summary` (the same verdicts and counts)."""
+    d = next_output(dumps, t_end)
+    if S["outside"]:
+        return _rec(False, "the floor acted outside the pulse window", cycle=d["cycle"],
+                    outside=S["outside_examples"])
+    exposed = set(S["exposed"].tolist())
+    if not exposed:
+        return _rec(False, "the pulse reached no tracer", cycle=d["cycle"], events=S["inside"])
+    tr = d["tracers"]
+    present = set(np.asarray(tr["id"]).tolist())
+    missing = sorted(exposed - present)
+    unflagged = sorted((exposed & present) - _flagged_ids(d))
+    ok, n_unflagged = judge.pulse_traced(np.array([i not in unflagged for i in sorted(exposed & present)]))
+    ok = ok and not missing
+    return _rec(ok, "every tracer the pulse reached is flagged at the next output" if ok else
+                "a tracer the pulse reached is missing or unflagged", cycle=d["cycle"],
+                tracers=len(exposed), unflagged=unflagged[:20], missing=missing[:20],
+                events=S["inside"])
+
+
 def pulse_untraced(dumps, t_end, phi_c):
     d = next_output(dumps, t_end)
     leaf = d["leaf"]

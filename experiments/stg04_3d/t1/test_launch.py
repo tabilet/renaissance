@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import numpy as np
 from unittest import mock
 
 from experiments.stg04_3d.t1 import run as runmod
@@ -14,6 +16,18 @@ from experiments.stg04_3d.t1 import stages
 
 COMMIT = "a" * 40
 
+
+
+def _feed(events):
+    """A stand-in for the streaming event scan: hands each event to the callback."""
+    def scan(run_dir, ranks, on_event):
+        for e in events:
+            e = dict(e)
+            if isinstance(e.get("tracers"), set):
+                e["tracers"] = np.asarray(sorted(e["tracers"]), np.int64)
+            on_event(e)
+        return [1.5], []
+    return scan
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -422,7 +436,8 @@ class PulseEvidenceRealEvaluator(unittest.TestCase):
                     mock.patch.object(stages.evaluate, "reaches", return_value=True), \
                     mock.patch.object(stages, "covers", return_value=True), \
                     mock.patch.object(stages, "required_samples", return_value={}), \
-                    mock.patch.object(stages.evaluate, "read_floor_events", return_value=(events, 1.5)), \
+                    mock.patch.object(stages.evaluate, "_scan_floor_events", side_effect=_feed(events)), \
+                    mock.patch.object(stages.evaluate, "_match_checks", return_value=1.5), \
                     mock.patch.object(stages.evaluate, "pulse_traced",
                                       side_effect=AssertionError("judged before the window check")), \
                     mock.patch.object(stages.evaluate, "pulse_untraced",
@@ -434,7 +449,8 @@ class PulseEvidenceRealEvaluator(unittest.TestCase):
                     mock.patch.object(stages.evaluate, "reaches", return_value=True), \
                     mock.patch.object(stages, "covers", return_value=True), \
                     mock.patch.object(stages, "required_samples", return_value={}), \
-                    mock.patch.object(stages.evaluate, "read_floor_events", return_value=(None, None)):
+                    mock.patch.object(stages.evaluate, "_scan_floor_events",
+                                      side_effect=ValueError("rank 0 wrote no floor event log")):
                 r, _ = stages._pulse_leg(name, rec, args, {})
             self.assertEqual(r["evidence"], "missing", name)
 
@@ -651,7 +667,8 @@ class EventsInWindow(unittest.TestCase):
                 mock.patch.object(stages.evaluate, "reaches", return_value=True), \
                 mock.patch.object(stages, "covers", return_value=True), \
                 mock.patch.object(stages, "required_samples", return_value={}), \
-                mock.patch.object(stages.evaluate, "read_floor_events", return_value=(events, 1.5)):
+                mock.patch.object(stages.evaluate, "_scan_floor_events", side_effect=_feed(events)), \
+                    mock.patch.object(stages.evaluate, "_match_checks", return_value=1.5):
             return stages._pulse_leg(name, self.rec, self.args, {})[0]
 
     def test_untraced_empty_series_with_marked_mass_stops(self):

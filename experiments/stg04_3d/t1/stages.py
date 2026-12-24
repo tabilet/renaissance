@@ -1220,28 +1220,29 @@ def _pulse_leg(name, rec, args, kw):
         return {"verdict": False, "evidence": "missing", "why": "the leg failed, stopped early or "
                 "lacks a required sample (baseline, end or the output after the pulse)",
                 "contract": contract}, d
-    ev, _ = evaluate.read_floor_events(runmod.run_dir(name, "diag", 8), 8, dumps=d)
-    if ev is None:
-        return {"verdict": None, "evidence": "missing", "why": "no floor event log"}, d
-    outside = evaluate.outside_window(ev, t0, t_end)
-    if outside:
+    # one streaming pass, keeping no event (Dots' 05:41 UTC review, item 6)
+    try:
+        S = evaluate.pulse_window_summary(runmod.run_dir(name, "diag", 8), 8, d, t0, t_end)
+    except (OSError, ValueError) as e:            # no log, or a malformed one: not judged
+        return {"verdict": None, "evidence": "missing", "why": f"floor event log: {e}"}, d
+    if S["outside"]:
         return {"verdict": False, "evidence": "floor_outside_window",
-                "why": "the floor acted outside the pulse window", "outside": outside[:10]}, d
+                "why": "the floor acted outside the pulse window",
+                "outside": S["outside_examples"], "outside_count": S["outside"]}, d
     # both legs: the floor must have acted in the window, by the log's own valid events
     # (evaluate.valid_events: on active uncovered cells, zero-active events allowed beside them,
     # source notes §41), each with a valid finite marking (Dots' 20:32 UTC review item 6; no new
     # threshold); an empty or invalid series beside a
     # positive marked mass is contradictory evidence, never judged (Dots' 21:05 UTC review)
-    inside = [e for e in ev if t0 <= e["time"] < t_end]
-    if not inside or not evaluate.valid_events(inside):
-        return {"verdict": None, "evidence": "missing", "events_in_window": len(inside),
-                "why": "no valid floor event in the pulse window" if not inside else
+    if not S["inside"] or not (S["inside_valid"] > 0 and S["inside_other"] == 0):
+        return {"verdict": None, "evidence": "missing", "events_in_window": S["inside"],
+                "why": "no valid floor event in the pulse window" if not S["inside"] else
                        "a floor event in the pulse window is not a valid action"}, d
-    if not all(evaluate._marked(e) for e in inside):
-        return {"verdict": None, "evidence": "missing", "events_in_window": len(inside),
+    if S["inside_unmarked"]:
+        return {"verdict": None, "evidence": "missing", "events_in_window": S["inside"],
                 "why": "a floor event in the pulse window is not validly marked"}, d
     if name == "pulse_traced":
-        res = evaluate.pulse_traced(d, t_end, events=ev, t_start=t0)
+        res = evaluate.pulse_traced_from_summary(d, t_end, S)
     else:
         res = evaluate.pulse_untraced(d, t_end, args.phi_c)
     res = dict(res)

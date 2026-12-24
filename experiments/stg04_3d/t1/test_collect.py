@@ -257,7 +257,7 @@ class StageB(unittest.TestCase):
         good = [{"cycle": 0, "time": 0.0, "redshift": float("nan")},
                 {"cycle": 9, "time": 7.0, "redshift": float("nan")}]
         with mock.patch.object(stages, "dumps_of", return_value=good), \
-                mock.patch.object(stages.evaluate, "read_floor_events",
+                mock.patch.object(stages.evaluate, "_scan_floor_events",
                                   side_effect=ValueError("rank 3 stopped early")), \
                 mock.patch.object(stages, "tests_1_to_8", return_value=[False] * 8), \
                 mock.patch.object(stages.judge, "patch_accepted", return_value=False):
