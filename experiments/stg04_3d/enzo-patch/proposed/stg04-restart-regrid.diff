@@ -1,5 +1,5 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..5ee59bc 100644
+index bbe0601..38f38cf 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
 @@ -51,6 +51,7 @@
@@ -10,7 +10,7 @@ index bbe0601..5ee59bc 100644
  #include "communication.h"
  #include "CommunicationUtilities.h"
  #ifdef TRANSFER
-@@ -149,6 +150,159 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+@@ -149,6 +150,174 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
  
  
   
@@ -44,6 +44,7 @@ index bbe0601..5ee59bc 100644
 +  return SUCCESS;
 +}
 +
++extern int Stg04ReceiveCapacity;
 +#ifdef USE_MPI
 +extern int Stg04RecvExpectCount[];
 +extern int Stg04RecvExpectSource[];
@@ -133,10 +134,18 @@ index bbe0601..5ee59bc 100644
 +#ifdef FORCE_MSG_PROGRESS
 +  CommunicationBarrier();
 +#endif
-+  CommunicationReceiveIndex = 0;
++  /* The receive stack must be empty on entry; nothing pending is discarded. */
++  if (CommunicationReceiveIndex != 0)
++    ENZO_VFAIL("RefreshTopGridGhostZones: %"ISYM" receives pending on entry.\n",
++	       CommunicationReceiveIndex)
 +#ifdef USE_MPI
 +  for (int i = 0; i < MAX_RECEIVE_BUFFERS; i++)
 +    Stg04RecvExpectCount[i] = -1;
++#endif
++  Stg04ReceiveCapacity = MAX_RECEIVE_BUFFERS;
++#ifdef STG04_TRIAL_HOOKS
++  if (getenv("STG04_TRIAL_RECV_CAP") != NULL)
++    Stg04ReceiveCapacity = atoi(getenv("STG04_TRIAL_RECV_CAP"));
 +#endif
 +  CommunicationDirection = COMMUNICATION_POST_RECEIVE;
 +  CommunicationReceiveCurrentDependsOn = COMMUNICATION_NO_DEPENDENCE;
@@ -154,6 +163,12 @@ index bbe0601..5ee59bc 100644
 +  CommunicationBarrier();
 +#endif
 +  int Stg04Posted = CommunicationReceiveIndex;
++  Stg04ReceiveCapacity = MAX_RECEIVE_BUFFERS;
++#ifdef STG04_TRIAL_HOOKS
++  if (getenv("STG04_TRIAL_RECV_REPORT") != NULL)
++    fprintf(stderr, "STG04 P%"ISYM" refresh posted %"ISYM" receives\n",
++	    MyProcessorNumber, Stg04Posted);
++#endif
 +  if (Stg04CompleteReceives() == FAIL)
 +    ENZO_FAIL("RefreshTopGridGhostZones: a receive failed its completion check.\n");
 +  if (CommunicationReceiveHandler() == FAIL)
@@ -170,7 +185,7 @@ index bbe0601..5ee59bc 100644
  int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
                      ExternalBoundary *Exterior,
  #ifdef TRANSFER
-@@ -603,8 +757,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -603,8 +772,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
@@ -201,10 +216,10 @@ index 0356aa9..a2438ef 100644
  /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
             subgrids in the argument).  Returns SUCCESS or FAIL.
 diff --git a/src/enzo/Grid_CommunicationSendRegion.C b/src/enzo/Grid_CommunicationSendRegion.C
-index 563a313..8648cfb 100644
+index 563a313..6aa4621 100644
 --- a/src/enzo/Grid_CommunicationSendRegion.C
 +++ b/src/enzo/Grid_CommunicationSendRegion.C
-@@ -29,6 +29,14 @@
+@@ -29,6 +29,25 @@
  #include "ExternalBoundary.h"
  #include "Grid.h"
  #include "communication.h"
@@ -216,10 +231,34 @@ index 563a313..8648cfb 100644
 +int Stg04RecvExpectSource[MAX_RECEIVE_BUFFERS];
 +MPI_Datatype Stg04RecvExpectType[MAX_RECEIVE_BUFFERS];
 +#endif /* USE_MPI */
++
++/* STG-04 (restart-regrid): the receive stack's usable capacity (a trial
++   build may lower it to test the limit) and the check made before any
++   receive slot is written. */
++int Stg04ReceiveCapacity = MAX_RECEIVE_BUFFERS;
++int Stg04ReceiveSlotFree()
++{
++  return (Stg04ReceiveCapacity > 0 && Stg04ReceiveCapacity <= MAX_RECEIVE_BUFFERS &&
++	  CommunicationReceiveIndex >= 0 &&
++	  CommunicationReceiveIndex < Stg04ReceiveCapacity);
++}
  #include "CommunicationUtilities.h"
  
  // function prototypes
-@@ -236,8 +244,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -102,6 +121,12 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ 
+   }//if(UseMHDCT)
+ 
++  /* STG-04 (restart-regrid): sizes checked before any allocation or post;
++     an MPI count is a 32-bit int. */
++  if (RegionSize < 0 || TransferSize < 0 || TransferSize > 2147483647)
++    ENZO_VFAIL("CommunicationSendRegion: transfer size %"ISYM" is out of range.\n",
++	       TransferSize)
++
+   // Allocate buffer
+  
+   float *buffer = NULL;
+@@ -236,8 +261,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  	fprintf(tracePtr, "CSR Sending %"ISYM" floats from %"ISYM" to %"ISYM"\n", 
  		TransferSize, MyProcessorNumber, ToProcessor);
  #endif
@@ -232,13 +271,17 @@ index 563a313..8648cfb 100644
      }
  
      if (MyProcessorNumber == ToProcessor) {
-@@ -255,9 +265,15 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -255,9 +282,19 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  //	       "comm index %"ISYM"\n", ProcessorNumber, TransferSize, 
  //	       CommunicationReceiveIndex);
  
 -	MPI_Irecv(buffer, TransferSize, DataType, ProcessorNumber, 
 +	/* STG-04 (restart-regrid): Enzo's MPI error handler returns errors of
-+	   class MPI_ERR_OTHER instead of stopping, so check the status here. */
++	   class MPI_ERR_OTHER instead of stopping, so check the status here;
++	   and never post into a slot past the stack's capacity. */
++	if (!Stg04ReceiveSlotFree())
++	  ENZO_VFAIL("CommunicationSendRegion: receive slot %"ISYM" is past the "
++		     "capacity %"ISYM".\n", CommunicationReceiveIndex, Stg04ReceiveCapacity)
 +	if (MPI_Irecv(buffer, TransferSize, DataType, ProcessorNumber, 
  		  MPI_SENDREGION_TAG, MPI_COMM_WORLD, 
 -		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex);
@@ -250,7 +293,7 @@ index 563a313..8648cfb 100644
  	CommunicationReceiveBuffer[CommunicationReceiveIndex] = buffer;
  	CommunicationReceiveDependsOn[CommunicationReceiveIndex] =
  	  CommunicationReceiveCurrentDependsOn;
-@@ -266,9 +282,17 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -266,9 +303,17 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  
        /* If in send-receive mode, then wait for the message now. */
  
@@ -272,10 +315,31 @@ index 563a313..8648cfb 100644
      } // ENDIF ToProcessor
  
 diff --git a/src/enzo/Grid_CopyZonesFromGrid.C b/src/enzo/Grid_CopyZonesFromGrid.C
-index e0b92e2..7d4b13a 100644
+index e0b92e2..46ce460 100644
 --- a/src/enzo/Grid_CopyZonesFromGrid.C
 +++ b/src/enzo/Grid_CopyZonesFromGrid.C
-@@ -237,9 +237,11 @@ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+@@ -46,6 +46,9 @@ extern "C" void FORTRAN_NAME(copy3drel)(float *source, float *dest,
+ int FindField(int field, int farray[], int numfields);
+ 
+  
++int Stg04ReceiveSlotFree();
++extern int Stg04ReceiveCapacity;
++
+ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+ {
+  
+@@ -218,6 +221,10 @@ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+ #ifdef USE_MPI
+   if (CommunicationDirection == COMMUNICATION_POST_RECEIVE &&
+       MyProcessorNumber == ProcessorNumber) {
++    /* STG-04 (restart-regrid): check the slot before writing to it. */
++    if (!Stg04ReceiveSlotFree())
++      ENZO_VFAIL("CopyZonesFromGrid: receive slot %"ISYM" is past the capacity "
++		 "%"ISYM".\n", CommunicationReceiveIndex, Stg04ReceiveCapacity)
+     CommunicationReceiveGridOne[CommunicationReceiveIndex]  = this;
+     CommunicationReceiveGridTwo[CommunicationReceiveIndex]  = OtherGrid;
+     CommunicationReceiveCallType[CommunicationReceiveIndex] = 2;
+@@ -237,9 +244,11 @@ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
   
    
    if (ProcessorNumber != OtherGrid->ProcessorNumber) {

@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback with a production floor log (draft for Dots, not approved)
 
-Draft 8, 2026-12-24 (drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
+Draft 8.1, 2026-12-24 (§7 O-5 updated after Dots' 18:42 UTC review, which accepted draft 8's §2 design for implementation planning; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
 route at 14:15 UTC ("Floor log"): the fallback without the floor-history patch, with a direct log of
 every floor raise in the production run, the option drafts 2 and 3 listed as "a direct event-only
 diagnostic in the production run". That is a choice of route, not an approval to build, run or
@@ -426,17 +426,25 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   handler compares the raw code with `MPI_ERR_OTHER`, so it is not relied on. In the fallback set
   the native handler is already replaced by the ordered-receives patch, which waits with a
   checked `MPI_Waitall` and stops on failure; upstream's discarded `MPI_Waitsome` return is not in
-  the build. Any check failing calls `ENZO_FAIL`, which aborts every rank before any SEAL. The
+  the build. Receive-stack capacity is checked before any slot is used: `CopyZonesFromGrid`'s
+  bookkeeping (including the same-rank case) and `CommunicationSendRegion`'s post each check
+  0 ≤ index < capacity first, the refresh fails if any receive is pending on entry instead of
+  discarding it, and transfer sizes are checked (non-negative, within the 32-bit MPI count)
+  before allocation and post. Any check failing calls `ENZO_FAIL`, which aborts every rank before any SEAL. The
   configuration is refused outside rank 3, periodic faces, PPM, no MHD or random forcing,
   problem types 8, 20, 22, 27, 30, to be bound in the start-up manifest too.
-  Measured on the build before these completion checks: 8 ranks with three chained scheduled
-  restarts, 2 ranks and 1 rank with one, bitwise equal to the unbroken runs; to be repeated on
-  the final binary, which is qualified separately. F-05's exact gate is unchanged.
-  Still to do before the fix is put to Peter: injected receive failures (count and status) on
-  a trial build showing a collective abort with no SEAL, same-time active ghost values and
-  flag-mask invariance on the intended mesh, the exact right face and
-  multi-period wrap, more than one chunk, a cosmological fixture with the production refinement
-  criteria and floor, and failure injection for the fail-closed paths.
+  Evidence so far (revision-1 logs are witnesses only, not revision-3 F-05 qualification):
+  - done on the build before the completion checks: 8 ranks with three chained scheduled
+    restarts, and 2 and 1 ranks with one, bitwise equal to the unbroken runs;
+  - done on the build with the completion checks but before the capacity guard: injected
+    wrong count and failed status on rank 1 of 2 abort every rank (exit 1, no output after the
+    first); 8 ranks unbroken bitwise equal to the earlier build, and three chained restarts
+    bitwise equal to it with the joined log's first-raise map unchanged;
+  - to do on the final binary (pinned hash and flags, built without trial hooks): the capacity
+    test at the exact limit and one under it on its trial twin, 1, 2 and 8 ranks again, complete
+    same-time ghost values and flag masks against the start-up policy, the right face,
+    multi-period wrap, a cosmological fixture with the production refinement criteria and
+    floor, and the remaining P5 failure injections.
 - **O-6 weightless tracers with dark matter (cause found; Dots' 17:16 UTC review prefers the
   mass filter with a predeclared rounding envelope):** with dark matter particles (the collapse with
   `CollapseTestUseParticles`, one sealed start with the tracers removed for the other arm),
