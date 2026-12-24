@@ -574,9 +574,22 @@ class JudgingCheckpoints(unittest.TestCase):
         self.assertIn("floor_acts", r["judges"])
         for v in r["legs"].values():
             self.assertEqual(set(v), {"read_s", "samples", "bytes_held", "peak_rss_mb",
-                                      "inventory_sha256"})
+                                      "metadata_inventory"})
         self.assertFalse(r["judges"]["floor_acts"]["verdicts"]["verdict"])     # its verdict, kept
         self.assertTrue(r["judges"]["floor_acts"]["verdicts"]["why"])
+
+    def test_inventory_marks_unreadable_listings(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "DD0001"))
+            open(os.path.join(d, "DD0001", "DD0001.cpu0000"), "w").close()
+            ok = stages._inventory([{"path": os.path.join(d, "DD0001", "DD0001")}])
+            self.assertTrue(ok["complete"])
+            self.assertEqual(ok["files"], 1)
+            gone = stages._inventory([{"path": os.path.join(d, "DD0001", "DD0001")},
+                                      {"path": os.path.join(d, "DD0009", "DD0009")}])
+            self.assertFalse(gone["complete"])
+            self.assertEqual(len(gone["errors"]), 1)
+            self.assertIn("DD0009", gone["errors"][0])
 
     def test_bytes_held(self):
         a = np.zeros(10)

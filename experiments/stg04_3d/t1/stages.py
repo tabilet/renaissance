@@ -565,23 +565,31 @@ def _part_verdicts(part, limit=12):
 
 
 def _inventory(dumps):
-    """SHA-256 over each judged sample's files (path, size, mtime in ns), so a checkpoint names
-    the dumps it was judged on."""
+    """A metadata inventory of each judged sample's files (path, size, mtime in ns), not a
+    digest of their bytes, so a checkpoint names the dumps it was judged on (Dots' 07:47 UTC
+    review). Returns {"metadata_sha256", "files", "complete", "errors"}; a listing or file that
+    cannot be read makes it incomplete and is named in errors, never skipped silently."""
     import hashlib
     h = hashlib.sha256()
+    files, errors = 0, []
     for x in dumps:
         base = os.path.dirname(x["path"])
         try:
             names = sorted(os.listdir(base))
-        except OSError:
-            names = []
+        except OSError as e:
+            errors.append(f"{base}: {e.strerror or e}")
+            continue
         for n in names:
+            full = os.path.join(base, n)
             try:
-                st = os.stat(os.path.join(base, n))
-            except OSError:
+                st = os.stat(full)
+            except OSError as e:
+                errors.append(f"{full}: {e.strerror or e}")
                 continue
-            h.update(f"{os.path.join(base, n)} {st.st_size} {st.st_mtime_ns}\n".encode())
-    return h.hexdigest()
+            files += 1
+            h.update(f"{full} {st.st_size} {st.st_mtime_ns}\n".encode())
+    return {"metadata_sha256": h.hexdigest(), "files": files, "complete": not errors,
+            "errors": errors}
 
 
 def _peak_rss_mb():
@@ -618,7 +626,7 @@ def judge_stage_a(runs, progress=None):
         resources["legs"][f"{name} {build} ranks={ranks}{tag}"] = {
             "read_s": round(time.monotonic() - t0, 3), "samples": len(d),
             "bytes_held": _nbytes(d), "peak_rss_mb": round(_peak_rss_mb(), 1),
-            "inventory_sha256": _inventory(d)}
+            "metadata_inventory": _inventory(d)}
         if name == "ic_64":
             end = {}
             ok = leg_ok(runs, (name, build, ranks, tag)) and starts_at(

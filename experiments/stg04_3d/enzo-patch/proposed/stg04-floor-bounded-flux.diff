@@ -1,8 +1,8 @@
 diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
-index 8ca9dd1..871a7fb 100644
+index 8ca9dd1..1b0ffa0 100644
 --- a/src/enzo/Grid_FloorHistory.C
 +++ b/src/enzo/Grid_FloorHistory.C
-@@ -243,3 +243,151 @@ int grid::FloorHistoryFlush(void)
+@@ -243,3 +243,187 @@ int grid::FloorHistoryFlush(void)
    }
    return SUCCESS;
  }
@@ -71,10 +71,26 @@ index 8ca9dd1..871a7fb 100644
 +
 +double FloorHistoryProlongClosureWorst = 0;   /* largest |sum rho_k/r^3 - rho_P|/rho_P seen */
 +
++/* Parents whose phi lies outside [0, 1] or outside its neighbours' range by at
++   most this much are accepted, and every such acceptance is counted and logged
++   (PROLONG_TOL), since such a parent still gives children just outside the
++   bound. The tolerance is a numerical bound to be approved, not a pass
++   (Dots' 07:47 UTC review). */
++const double FloorHistoryProlongPhiTolerance = 1e-12;
++double FloorHistoryProlongToleranceWorst = 0;
++long long FloorHistoryProlongToleranceCount = 0;
++
++static int FloorHistoryGoodDensity(float d) { return isfinite(d) && d > 0; }
++
 +void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
 +				float *pc, float *fd, float *fc, int flat)
 +{
 +  int nx = PTDim[0], ny = PTDim[1], nz = PTDim[2];
++  if (nx < 3 || ny < 3 || nz < 3 || Ref[0] < 1 || Ref[1] < 1 || Ref[2] < 1 ||
++      TDim[0] < (nx-2)*Ref[0] || TDim[1] < (ny-2)*Ref[1] || TDim[2] < (nz-2)*Ref[2])
++    ENZO_VFAIL("FloorHistoryBoundedProlong: parent block %"ISYM"x%"ISYM"x%"ISYM
++	       ", refinement %"ISYM" %"ISYM" %"ISYM", fine block %"ISYM"x%"ISYM"x%"ISYM".\n",
++	       nx, ny, nz, Ref[0], Ref[1], Ref[2], TDim[0], TDim[1], TDim[2])
 +#define PI_(i, j, k) (((k)*ny + (j))*nx + (i))
 +#define FI_(i, j, k) (((k)*TDim[1] + (j))*TDim[0] + (i))
 +  for (int K = 1; K < nz - 1; K++)
@@ -83,15 +99,26 @@ index 8ca9dd1..871a7fb 100644
 +	int P = PI_(I, J, K), nb[3][2] = {{PI_(I-1, J, K), PI_(I+1, J, K)},
 +					    {PI_(I, J-1, K), PI_(I, J+1, K)},
 +					    {PI_(I, J, K-1), PI_(I, J, K+1)}};
-+	float phiP = pc[P]/pd[P], lo = phiP, hi = phiP, s[3];
++	/* every parent and face-neighbour state checked before any division */
++	if (!(FloorHistoryGoodDensity(pd[P]) && isfinite(pc[P])))
++	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent density %"GSYM", scalar %"GSYM".\n",
++		     pd[P], pc[P])
++	for (int d = 0; d < 3; d++)
++	  for (int e = 0; e < 2; e++)
++	    if (!(FloorHistoryGoodDensity(pd[nb[d][e]]) && isfinite(pc[nb[d][e]])))
++	      ENZO_VFAIL("FloorHistoryBoundedProlong: neighbour density %"GSYM", scalar %"GSYM
++			 ".\n", pd[nb[d][e]], pc[nb[d][e]])
++	double phiP = double(pc[P])/pd[P], lo = phiP, hi = phiP, s[3];
 +	for (int d = 0; d < 3; d++) {
-+	  float pm = pc[nb[d][0]]/pd[nb[d][0]], pp = pc[nb[d][1]]/pd[nb[d][1]];
-+	  float a = phiP - pm, b = pp - phiP;
++	  double pm = double(pc[nb[d][0]])/pd[nb[d][0]], pp = double(pc[nb[d][1]])/pd[nb[d][1]];
++	  if (!(isfinite(pm) && isfinite(pp) && isfinite(phiP)))
++	    ENZO_FAIL("FloorHistoryBoundedProlong: a scalar ratio is not finite.\n");
++	  double a = phiP - pm, b = pp - phiP;
 +	  lo = fmin(lo, fmin(pm, pp));
 +	  hi = fmax(hi, fmax(pm, pp));
 +	  s[d] = 0;
 +	  if (a*b > 0) {
-+	    float c = 0.5*(a + b), m2 = 2*((fabs(a) < fabs(b)) ? a : b);
++	    double c = 0.5*(a + b), m2 = 2*((fabs(a) < fabs(b)) ? a : b);
 +	    s[d] = (fabs(c) < fabs(m2)) ? c : m2;
 +	  }
 +	}
@@ -100,19 +127,17 @@ index 8ca9dd1..871a7fb 100644
 +	for (int k = 0; k < Ref[2]; k++)
 +	  for (int j = 0; j < Ref[1]; j++)
 +	    for (int i = 0; i < Ref[0]; i++) {
-+	      double r = fd[FI_(i0+i, j0+j, k0+k)];
++	      float r = fd[FI_(i0+i, j0+j, k0+k)];
++	      if (!FloorHistoryGoodDensity(r))     /* each child, not only their sum */
++		ENZO_VFAIL("FloorHistoryBoundedProlong: child density %"GSYM".\n", r)
 +	      m += r;
 +	      xm[0] += r*((i + 0.5)/Ref[0] - 0.5);
 +	      xm[1] += r*((j + 0.5)/Ref[1] - 0.5);
 +	      xm[2] += r*((k + 0.5)/Ref[2] - 0.5);
 +	    }
 +	for (int d = 0; d < 3; d++)
-+	  xm[d] = (m > 0) ? xm[d]/m : 0;
-+	/* Fine ghost zones take the parent's phi flat (no slope): then a face
-+	   where the coarse cell sends mass into the fine grid carries the coarse
-+	   cell's own phi on both sides, and the coarse cell's flux correction
-+	   keeps its phi (source notes §42: the first excursions were in that
-+	   correction). */
++	  xm[d] /= m;
++	/* Fine ghost zones take the parent's phi flat (no slope). */
 +	if (flat)
 +	  s[0] = s[1] = s[2] = 0;
 +	double dmax = 0, dmin = 0;
@@ -126,11 +151,17 @@ index 8ca9dd1..871a7fb 100644
 +	    }
 +	lo = fmax(lo, 0.0);
 +	hi = fmin(hi, 1.0);
-+	/* phi_P itself may sit a rounding error outside [0, 1]: then theta is 0 */
-+	if (!(isfinite(phiP) && phiP >= lo - 1e-12 && phiP <= hi + 1e-12 && pd[P] > 0 &&
-+	      m > 0 && isfinite(m)))
-+	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent phi %"GSYM", density %"GSYM
-+		     ", children's density sum %"GSYM".\n", phiP, pd[P], m)
++	double over = fmax(phiP - hi, lo - phiP);
++	if (over > FloorHistoryProlongPhiTolerance)
++	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent phi %"GSYM" lies outside [%"GSYM
++		     ", %"GSYM"] by %"GSYM".\n", phiP, lo, hi, over)
++	if (over > 0) {
++	  FloorHistoryProlongToleranceCount++;
++	  if (over > FloorHistoryProlongToleranceWorst) {
++	    FloorHistoryProlongToleranceWorst = over;
++	    fprintf(stderr, "PROLONG_TOL %"GSYM" %lld\n", over, FloorHistoryProlongToleranceCount);
++	  }
++	}
 +	{
 +	  double close = m/(Ref[0]*Ref[1]*Ref[2]) - pd[P];
 +	  if (fabs(close) > FloorHistoryProlongClosureWorst*pd[P]) {
@@ -139,9 +170,12 @@ index 8ca9dd1..871a7fb 100644
 +	  }
 +	}
 +	double alpha = 1;
-+	if (dmax > 0) alpha = fmin(alpha, (hi - phiP)/dmax);
-+	if (dmin < 0) alpha = fmin(alpha, (lo - phiP)/dmin);
-+	if (alpha < 0) alpha = 0;
++	if (over > 0) alpha = 0;
++	else {
++	  if (dmax > 0) alpha = fmin(alpha, (hi - phiP)/dmax);
++	  if (dmin < 0) alpha = fmin(alpha, (lo - phiP)/dmin);
++	  if (alpha < 0) alpha = 0;
++	}
 +	for (int k = 0; k < Ref[2]; k++)
 +	  for (int j = 0; j < Ref[1]; j++)
 +	    for (int i = 0; i < Ref[0]; i++) {
@@ -149,13 +183,15 @@ index 8ca9dd1..871a7fb 100644
 +		s[1]*((j + 0.5)/Ref[1] - 0.5 - xm[1]) + s[2]*((k + 0.5)/Ref[2] - 0.5 - xm[2]);
 +	      int f = FI_(i0+i, j0+j, k0+k);
 +	      fc[f] = fd[f]*(phiP + alpha*dev);
++	      if (!isfinite(fc[f]))
++		ENZO_VFAIL("FloorHistoryBoundedProlong: child scalar %"GSYM".\n", fc[f])
 +	    }
 +      }
 +#undef PI_
 +#undef FI_
 +}
 diff --git a/src/enzo/Grid_InterpolateBoundaryFromParent.C b/src/enzo/Grid_InterpolateBoundaryFromParent.C
-index 88245cd..e7c8d21 100644
+index 88245cd..7137543 100644
 --- a/src/enzo/Grid_InterpolateBoundaryFromParent.C
 +++ b/src/enzo/Grid_InterpolateBoundaryFromParent.C
 @@ -79,6 +79,9 @@ extern "C" void FORTRAN_NAME(combine3d)(
@@ -168,23 +204,28 @@ index 88245cd..e7c8d21 100644
  int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
  {
   
-@@ -382,7 +385,13 @@ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
+@@ -382,7 +385,18 @@ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
  	 is done for the entire current grid, not just it's boundaries.
  	 (skip density since we did it already) */
  
 -      if (FieldType[field] != Density && FieldType[field] != DebugField) {
-+      /* STG-04 §42: the floor scalar by bounded, conservative prolongation */
-+      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour && GridRank == 3 &&
-+	  AccelerationHack != TRUE)   /* the child density is interpolated only then */
++      /* STG-04 §42: the floor scalar by bounded, conservative prolongation.
++	 While the acceleration field is attached its field types replace the
++	 baryon ones, so the floor scalar is not seen then; any other case the
++	 bounded scheme does not cover stops the run rather than falling back. */
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour) {
++	if (GridRank != 3 || AccelerationHack == TRUE)
++	  ENZO_FAIL("FloorHistoryBoundedColour needs a 3D grid with its own fields.\n");
 +	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
 +				   ParentTemp[densfield], ParentTemp[field],
 +				   TemporaryDensityField, TemporaryField, 1);
++      }
 +      else if (FieldType[field] != Density && FieldType[field] != DebugField) {
  	//      if (FieldType[field] != Density) {
  	FORTRAN_NAME(interpolate)(&GridRank,
  				  ParentTemp[field], ParentTempDim,
 diff --git a/src/enzo/Grid_InterpolateFieldValues.C b/src/enzo/Grid_InterpolateFieldValues.C
-index 611da5c..b56a1d1 100644
+index 611da5c..7bf89e0 100644
 --- a/src/enzo/Grid_InterpolateFieldValues.C
 +++ b/src/enzo/Grid_InterpolateFieldValues.C
 @@ -81,6 +81,9 @@ int MakeFieldConservative(field_type field);
@@ -197,16 +238,22 @@ index 611da5c..b56a1d1 100644
  int grid::InterpolateFieldValues(grid *ParentGrid
          , LevelHierarchyEntry * OldFineLevel, TopGridData * MetaData
          )
-@@ -358,7 +361,12 @@ int grid::InterpolateFieldValues(grid *ParentGrid
+@@ -358,7 +361,18 @@ int grid::InterpolateFieldValues(grid *ParentGrid
        
        //      fprintf(stdout, "grid:: InterpolateBoundaryFromParent[4], field = %d\n", field); 
  
 -      if (FieldType[field] != Density && FieldType[field] != DebugField) {
-+      /* STG-04 §42: the floor scalar by bounded, conservative prolongation */
-+      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour && GridRank == 3)
++      /* STG-04 §42: the floor scalar by bounded, conservative prolongation.
++	 While the acceleration field is attached its field types replace the
++	 baryon ones, so the floor scalar is not seen then; any other case the
++	 bounded scheme does not cover stops the run rather than falling back. */
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour) {
++	if (GridRank != 3 || AccelerationHack == TRUE)
++	  ENZO_FAIL("FloorHistoryBoundedColour needs a 3D grid with its own fields.\n");
 +	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
 +				   ParentTemp[densfield], ParentTemp[field],
 +				   TemporaryDensityField, TemporaryField, 0);
++      }
 +      else if (FieldType[field] != Density && FieldType[field] != DebugField) {
  	//      if (FieldType[field] != Density) {
  	FORTRAN_NAME(interpolate)(&GridRank,

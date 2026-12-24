@@ -110,7 +110,12 @@ def _scan_floor_events(run_dir, ranks, on_event):
                     owed -= 1
                     n_tr += 1
                     if owed == 0:
-                        cur["tracers"] = np.unique(np.asarray(ids, np.int64))
+                        arr = np.asarray(ids, np.int64)
+                        u = np.unique(arr)
+                        if len(u) != len(arr):
+                            raise ValueError(f"{path}: an EVENT at {cur['time']!r} lists a tracer "
+                                             f"more than once")
+                        cur["tracers"] = u
                         ids = []
                         on_event(cur)
                 elif kind == "CHECK" and len(parts) == 5:

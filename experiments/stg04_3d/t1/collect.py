@@ -120,6 +120,25 @@ def wrap_periodic(pos, left, right, periodic):
     return pos
 
 
+def _native_particle_ids(g):
+    """The grid's particle types and indices straight from its own HDF5 group, as integers,
+    before yt converts anything (Dots' 07:47 UTC review); None where the grid names no file
+    (a test's stand-in grid). A file or group that is named but cannot be read raises."""
+    fn = getattr(g, "filename", None)
+    if not fn:
+        return None
+    import h5py
+    with h5py.File(fn, "r") as h:
+        grp = h[f"Grid{int(g.id):08d}"]
+        out = []
+        for name in ("particle_type", "particle_index"):
+            d = grp[name]
+            if d.dtype.kind not in "iu":
+                raise ValueError(f"grid {int(g.id)}: {name} is stored as {d.dtype}, not integers")
+            out.append(np.asarray(d[()], np.int64))
+    return out
+
+
 def particles(ds):
     """Tracers by ID; empty where the dump holds no particles (the streaming problem has none).
     Read grid by grid from each grid's own particle records, not through a region: a region
@@ -127,6 +146,11 @@ def particles(ds):
     (source notes §42), so 1,552 of 12,288 tracers went missing by t = 2 in the rehearsal.
     Positions are wrapped into the domain on periodic axes."""
     if ("all", "particle_type") not in ds.field_list:
+        held = sum(int(getattr(g, "NumberOfParticles", 0)) for g in ds.index.grids)
+        if held:
+            # Dots' 07:47 UTC review: no particle fields while the grids record particles is a
+            # broken read, not an empty one
+            raise ValueError(f"the dump records {held} particles but no particle_type field")
         e = np.zeros(0)
         return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3)),
                 "pos_raw": np.zeros((0, 3)), "out_of_domain": 0}
@@ -135,6 +159,7 @@ def particles(ds):
         n = int(getattr(g, "NumberOfParticles", 0))
         if not n:
             continue
+        native = _native_particle_ids(g)
         gt = np.asarray(g[("all", "particle_type")].d)
         gi = np.asarray(g[("all", "particle_index")].d)
         # in code units: yt gives creation_time in seconds (the collapse's TimeUnits is 1e15)
@@ -151,6 +176,11 @@ def particles(ds):
                 raise ValueError(f"grid {int(g.id)}: a particle {name} is not an exact integer")
         if not np.all(np.isfinite(gp)):
             raise ValueError(f"grid {int(g.id)}: a particle position is not finite")
+        if native is not None:
+            nt, ni = native
+            if not (np.array_equal(nt, gt) and np.array_equal(ni, gi)):
+                raise ValueError(f"grid {int(g.id)}: the particle types or indices yt read differ "
+                                 f"from the grid's own HDF5 records")
         tr = gt == hdf5.ENZO_TRACER_TYPE
         code = np.isclose(gc, hdf5.ENZO_UNFLAGGED, rtol=1e-12, atol=0) | \
             np.isclose(gc, hdf5.ENZO_FLAGGED, rtol=1e-12, atol=0)
@@ -178,6 +208,9 @@ def particles(ds):
         raise ValueError(f"tracer {int(uniq[counts > 1][0])} is stored {int(counts.max())} times")
     order = np.argsort(tid, kind="stable")
     out = np.any((raw[sel] < lo) | (raw[sel] >= hi), axis=1)
+    fixed = ~np.asarray(ds.periodicity, bool)
+    if fixed.any() and np.any(((pos[sel] < lo) | (pos[sel] >= hi))[:, fixed]):
+        raise ValueError("a tracer lies outside the domain on an axis that is not periodic")
     return {"id": tid[order], "flag": (ct[sel] >= hdf5.FLAG_AT_LEAST)[order],
             "pos": pos[sel][order], "pos_raw": raw[sel][order], "out_of_domain": int(out.sum())}
 

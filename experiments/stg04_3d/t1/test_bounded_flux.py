@@ -63,6 +63,22 @@ class BoundedFlux(unittest.TestCase):
             self.assertIn(line, text)
         self.assertIn("FloorHistoryBoundedColour        = 0;", text)     # off unless asked for
 
+    def test_prolongation_checks_every_state(self):
+        # Dots' 07:47 UTC review: each parent, neighbour and child density checked before
+        # dividing, finite ratios and outputs, the tolerance counted, no silent fallback
+        with open(DIFF) as f:
+            text = f.read()
+        for line in ("if (!(FloorHistoryGoodDensity(pd[P]) && isfinite(pc[P])))",
+                     "if (!(FloorHistoryGoodDensity(pd[nb[d][e]]) && isfinite(pc[nb[d][e]])))",
+                     "if (!FloorHistoryGoodDensity(r))     /* each child, not only their sum */",
+                     "if (!(isfinite(pm) && isfinite(pp) && isfinite(phiP)))",
+                     "if (over > FloorHistoryProlongPhiTolerance)",
+                     "if (over > 0) alpha = 0;",
+                     "if (!isfinite(fc[f]))",
+                     "if (GridRank != 3 || AccelerationHack == TRUE)"):
+            self.assertIn(line, text)
+        self.assertNotIn("AccelerationHack != TRUE)", text)
+
     def test_bounded_and_conservative(self):
         rng = np.random.default_rng(20261224)
         used = 0

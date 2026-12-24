@@ -610,6 +610,29 @@ class EventTimesInTheirInterval(unittest.TestCase):
                     E._scan_floor_events(d, 1, lambda e: None)
 
 
+class TracerListedTwiceInAnEvent(unittest.TestCase):
+    """Dots' 07:47 UTC review: an EVENT that lists one tracer twice is refused; the same tracer
+    in two events is allowed."""
+
+    def test_duplicate(self):
+        dx = 1 / 32 / 2 ** 8
+        good = (f"CHECK 1.0 10 0 0\nEVENT 1.5 {dx!r} 4 3 0.25 1 0 2\nTRACER 1.5 7\n"
+                f"TRACER 1.5 8\nEVENT 1.6 {dx!r} 4 3 0.25 1 0 1\nTRACER 1.6 7\n"
+                f"CHECK 2.0 20 2 3\n")
+        bad = good.replace("TRACER 1.5 8", "TRACER 1.5 7")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t1floor_events.0000.txt")
+            with open(path, "w") as f:
+                f.write(good)
+            seen = []
+            E._scan_floor_events(d, 1, lambda e: seen.append(e["tracers"].tolist()))
+            self.assertEqual(seen, [[7, 8], [7]])
+            with open(path, "w") as f:
+                f.write(bad)
+            with self.assertRaises(ValueError):
+                E._scan_floor_events(d, 1, lambda e: None)
+
+
 class PulseSummaryMatchesEvents(unittest.TestCase):
     """Dots' 05:41 UTC review, item 6: stage B's streaming window summary gives pulse_traced's
     verdict, tracer count and missing/unflagged lists on random logs."""

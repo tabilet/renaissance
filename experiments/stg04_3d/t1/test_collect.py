@@ -48,7 +48,8 @@ class Samples(unittest.TestCase):
         self.assertEqual(p["TracerParticleOn"], "0")
         self.assertEqual(p["CycleSkipDataDump"], "1000000")
         self.assertEqual((p["RedshiftDumpName"], p["RedshiftDumpDir"]), ("RD", "RD"))
-        ds = types.SimpleNamespace(field_list=[("enzo", "Density")])
+        ds = types.SimpleNamespace(field_list=[("enzo", "Density")],
+                                   index=types.SimpleNamespace(grids=[]))
         tr = collect.particles(ds)
         self.assertEqual((tr["id"].size, tr["pos"].shape), (0, (0, 3)))
 
@@ -336,6 +337,16 @@ class TracerRecords(unittest.TestCase):
         for name, grids in bad.items():
             with self.assertRaises(ValueError, msg=name):
                 collect.particles(_DS(grids))
+        # particles recorded but no particle fields
+        ds = _DS([_G(1, _rec([1]))])
+        ds.field_list = []
+        with self.assertRaises(ValueError):
+            collect.particles(ds)
+        # outside the domain on a closed axis
+        ds = _DS([_G(1, _rec([1], x=[1.25]))])
+        ds.periodicity = (False, True, True)
+        with self.assertRaises(ValueError):
+            collect.particles(ds)
         # a non-tracer's creation time is not a flag code
         tr = collect.particles(_DS([_G(1, _rec([1, 2], types_=[1, 3], flags=[0.25, 1.0]))]))
         self.assertEqual(tr["id"].tolist(), [2])
