@@ -1,56 +1,127 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..9151b14 100644
+index bbe0601..3a1e563 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
-@@ -149,6 +149,38 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+@@ -149,6 +149,70 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
  
  
   
 +
-+/* STG-04 (restart): set the top grid's ghost zones as the start-up does
-+   before the main loop's rebuild from level 0. That rebuild flags cells from
-+   the top grid's values, ghost zones included, and runs just before each
-+   output, so the dump it is followed by is the state it saw. Without this,
-+   the ghost zones still hold what the hydro step left, while a restart from
++/* STG-04 (restart-regrid): set the top grid's ghost-zone field values, as
++   the start-up does, just before the main loop's rebuild from level 0.
++
++   That rebuild flags cells over the whole grid allocation (mass, Jeans and
++   slope flagging read ghost zones), and it runs just before each regular
++   output, so the dump it is followed by is the state it saw. Natively, the
++   ghost zones then still hold what the hydro step left, while a restart from
 +   that dump sets them afresh before its own start-up rebuild; the two
-+   rebuilds can then make different grids (floor test 1's collapse: 7 of 65
-+   grids, from the restart's first step on). The hydro update is unchanged:
-+   each top-grid step sets the ghost zones again before using them. */
++   rebuilds can make different grids (floor test 1's collapse: 7 of 65).
++
++   Fields only: particles are not touched (the periodic-wrap patch handles
++   them). Every failure stops the run: each overlap copy's return is checked
++   here (CopyOverlappingZones prints and continues), and a boundary that is
++   not ready is an error, not prepared on the fly. Only the qualified path
++   is allowed: PPM, no MHD, no random forcing. The hydro update itself is
++   unchanged (each top-grid step sets the ghost zones again before use), but
++   the mesh can change, so runs differ from runs without this. */
++static int Stg04CopyTopOverlaps(grid *CurrentGrid, TopGridData &MetaData,
++				LevelHierarchyEntry *LevelArray[])
++{
++  for (LevelHierarchyEntry *Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++    if (CurrentGrid->CheckForOverlap(Temp->GridData,
++				     MetaData.LeftFaceBoundaryCondition,
++				     MetaData.RightFaceBoundaryCondition,
++				     &grid::CopyZonesFromGrid) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: an overlap copy failed.\n");
++  return SUCCESS;
++}
++
 +static int RefreshTopGridGhostZones(LevelHierarchyEntry *LevelArray[],
 +				    TopGridData &MetaData, ExternalBoundary *Exterior)
 +{
++  if (HydroMethod != PPM_DirectEuler || UseMHD || UseMHDCT || RandomForcing)
++    ENZO_FAIL("RefreshTopGridGhostZones: qualified for PPM without MHD or "
++	      "random forcing only.\n");
 +  LevelHierarchyEntry *Temp;
++#ifdef FORCE_MSG_PROGRESS
++  CommunicationBarrier();
++#endif
 +  CommunicationReceiveIndex = 0;
 +  CommunicationDirection = COMMUNICATION_POST_RECEIVE;
 +  CommunicationReceiveCurrentDependsOn = COMMUNICATION_NO_DEPENDENCE;
 +  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel) {
-+    if (Temp->GridData->SetExternalBoundaryValues(Exterior) == FAIL)
-+      Exterior->Prepare(Temp->GridData);
-+    if (CopyOverlappingZones(Temp->GridData, &MetaData, LevelArray, 0) == FAIL)
-+      ENZO_FAIL("Error in CopyOverlappingZones.");
++    if (Temp->GridData->SetExternalBoundaryValues(Exterior, FALSE) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: SetExternalBoundaryValues failed.\n");
++    if (Stg04CopyTopOverlaps(Temp->GridData, MetaData, LevelArray) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: overlap copy failed.\n");
 +  }
 +  CommunicationDirection = COMMUNICATION_SEND;
 +  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
-+    if (CopyOverlappingZones(Temp->GridData, &MetaData, LevelArray, 0) == FAIL)
-+      ENZO_FAIL("Error in CopyOverlappingZones.");
++    if (Stg04CopyTopOverlaps(Temp->GridData, MetaData, LevelArray) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: overlap copy failed.\n");
++#ifdef FORCE_MSG_PROGRESS
++  CommunicationBarrier();
++#endif
 +  if (CommunicationReceiveHandler() == FAIL)
-+    ENZO_FAIL("Error in CommunicationReceiveHandler.");
++    ENZO_FAIL("RefreshTopGridGhostZones: CommunicationReceiveHandler failed.\n");
++#ifdef FORCE_MSG_PROGRESS
++  CommunicationBarrier();
++#endif
 +  return SUCCESS;
 +}
 +
  int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
                      ExternalBoundary *Exterior,
  #ifdef TRANSFER
-@@ -603,8 +635,11 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -603,8 +667,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
 -    if (ProblemType != 25 && Restart == FALSE)
+-      RebuildHierarchy(&MetaData, LevelArray, 0);
 +    if (ProblemType != 25 && Restart == FALSE) {
 +      if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
 +	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
-       RebuildHierarchy(&MetaData, LevelArray, 0);
++      if (RebuildHierarchy(&MetaData, LevelArray, 0) == FAIL)
++	ENZO_FAIL("Error in RebuildHierarchy.");
 +    }
  
      PrintMemoryUsage("Post loop rebuild");
  
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..a2438ef 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -471,7 +471,9 @@ public:
+ /* Baryons: Update boundary according to the external boundary values
+     (for step #16) */
+ 
+-   int SetExternalBoundaryValues(ExternalBoundary *Exterior);
++   /* STG-04 (restart-regrid): WithParticles FALSE sets the field boundary
++      values only, leaving particles where they are. */
++   int SetExternalBoundaryValues(ExternalBoundary *Exterior, int WithParticles = TRUE);
+ 
+ /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
+            subgrids in the argument).  Returns SUCCESS or FAIL.
+diff --git a/src/enzo/Grid_SetExternalBoundaryValues.C b/src/enzo/Grid_SetExternalBoundaryValues.C
+index 05a9401..35a0feb 100644
+--- a/src/enzo/Grid_SetExternalBoundaryValues.C
++++ b/src/enzo/Grid_SetExternalBoundaryValues.C
+@@ -25,7 +25,7 @@
+ #include "ExternalBoundary.h"
+ #include "Grid.h"
+  
+-int grid::SetExternalBoundaryValues(ExternalBoundary *Exterior)
++int grid::SetExternalBoundaryValues(ExternalBoundary *Exterior, int WithParticles)
+ {
+   int dim, field;
+  
+@@ -140,7 +140,7 @@ int grid::SetExternalBoundaryValues(ExternalBoundary *Exterior)
+ 
+   /* Now we handle the particles (if any). */
+  
+-  if (NumberOfParticles > 0)
++  if (WithParticles && NumberOfParticles > 0)
+  
+     if (Exterior->SetExternalBoundaryParticles(GridRank, NumberOfParticles,
+ 					       ParticlePosition,

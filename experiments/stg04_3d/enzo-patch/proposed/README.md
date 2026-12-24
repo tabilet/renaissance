@@ -74,17 +74,24 @@ not in `run.py`.
   floor at 16 (raises every cell every step at this resolution): 5 dumps bitwise equal, CHECKs
   complete. Pancake with the floor at 1e-12: only CHECK lines.
 - `stg04-restart-regrid.diff` (against 7409c9a; independent of the others; found while testing
-  the floor log's restart join, source notes §42): the main loop's rebuild from level 0
-  (`EvolveHierarchy.C`, just before each output check) flags top-grid cells, ghost zones
-  included, while those ghost zones still hold what the hydro step left; a restart from the dump
-  written right after it sets them afresh before its own start-up rebuild. The two rebuilds can
-  then make different grids. On Duet's machine, floor test 1's collapse restarted from its
-  cycle-35 dump: 7 of 65 grids changed shape and the root grid held 7,964 particles instead of
-  6,066, so the run differed from its second step on, in plain Enzo as with the other patches
-  (the KH restarts were unaffected). The patch sets the top grid's ghost zones, as the start-up
-  does, just before that rebuild. The hydro update is unchanged (each top-grid step sets them
-  again before using them), but regridding decisions near top-grid edges change, so the runs are
-  not bitwise equal to runs without it. With it (trial switch first, then this patch): the
-  restarted collapse is bitwise equal to the unbroken one at the next dump, with the same time
-  steps, and the floor log's joined stretches are equal. Skipping the start-up rebuild instead
-  fails in the first step ("Parent grid not big enough for interpolation").
+  the floor log's restart join, source notes §42; revised after Dots' 16:36 UTC review): the main
+  loop's rebuild from level 0 (`EvolveHierarchy.C`, just before each regular output check) flags
+  cells over the whole grid allocation while the top grid's ghost zones still hold what the hydro
+  step left; a restart from the dump written right after it sets them afresh before its own
+  start-up rebuild, so the two rebuilds can make different grids (floor test 1's collapse
+  restarted from its cycle-35 dump: 7 of 65 grids changed shape, root particles 6,066 vs 7,964,
+  and the run differed from its second step on, in plain Enzo as with the other patches). The
+  patch sets the top grid's ghost-zone **field** values just before that rebuild, as the start-up
+  does: `grid::SetExternalBoundaryValues` gains `WithParticles` (default TRUE, so every native
+  caller is unchanged), and the helper passes FALSE so no particle is moved; it copies overlaps
+  with its own loop that stops the run on any failed copy (`CopyOverlappingZones` prints and
+  returns SUCCESS); a boundary that fails is an error, not prepared on the fly; it refuses any
+  hydro method but PPM, MHD and random forcing; it keeps the native `FORCE_MSG_PROGRESS`
+  barriers; the rebuild's return is now checked. The hydro kernel is unchanged, but the mesh
+  near top-grid edges changes, so runs differ from runs without it: a separately qualified mesh
+  policy change, not a pass of the restart gate. On Duet's machine (8 ranks, the full fallback
+  set): the collapse restarted from its cycle-35 dump, and the collapse stopped by Enzo's own
+  scheduled restart (`CycleSkipRestartDump = 37`, restart dump, resume), are both bitwise equal
+  to the unbroken run at cycle 40 with the same times; a restart that takes no step leaves the
+  dump's grids unchanged; the first version (which also wrapped particles) gave bitwise the same
+  collapse, and its KH control restarted from DD0002 was bitwise equal at DD0004 and DD0008.

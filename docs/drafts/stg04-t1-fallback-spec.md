@@ -304,26 +304,39 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   a measured cost.
 - **O-4 strays:** proposed as a hard stop (HS-F2); the alternative, U for every tracer of that
   rank's stretch, is weaker and not proposed.
-- **O-5 restart (finding and proposed fix, 2026-12-24):** restarting floor test 1's collapse from a
-  dump was not bitwise, in plain Enzo as in the fallback build. The main loop's rebuild from
-  level 0, just before each output, flags top-grid cells while their ghost zones still hold what
-  the hydro step left; a restart sets them afresh before its own start-up rebuild, and here the
-  two rebuilds made different grids (7 of 65 changed shape; root 7,964 particles instead of
-  6,066). `enzo-patch/proposed/stg04-restart-regrid.diff` sets the top grid's ghost zones just
-  before the loop's rebuild, as the start-up does; with it the restarted collapse equals the
-  unbroken one bitwise and the log's joined stretches are equal. It changes regridding near
-  top-grid edges (not the hydro update), so it joins the R2 patch set only on Dots' review and
-  Peter's approval. Skipping the start-up rebuild instead crashes in the first step.
-  Dots' 15:45 UTC review keeps O-5 a block: before the fix is put to Peter, the isolation
-  sequence (ordinary reload vs native checkpoint mode, at the same ranks, decomposition, time
-  step and physics, comparing geometry, ownership, fields, particle IDs and positions, time
-  steps and event histories on the collapse and the KH control) is run on Duet's machine.
-- **O-6 weightless tracers with dark matter:** with dark matter particles (the collapse with
-  `CollapseTestUseParticles`, the same start with tracers removed), tracers change the gas and
-  the dark matter only at rounding level (density 5e-14, positions 3e-16 after 20 cycles, at 1
-  and 8 ranks), with identical time steps and particle order; without dark matter the gas is
-  bitwise equal. The cause of the rounding difference is not found. Whether rounding-level
-  equality is enough for "weightless" is for Dots and Peter.
+- **O-5 restart (finding and proposed fix, 2026-12-24, revised after Dots' 16:36 UTC review):**
+  restarting floor test 1's collapse from a dump was not bitwise, in plain Enzo as in the fallback
+  build: the main loop's rebuild from level 0, just before each output, flags cells while the
+  top grid's ghost zones still hold what the hydro step left; a restart sets them afresh before
+  its own start-up rebuild, and the two rebuilds made different grids (7 of 65; root 7,964
+  particles instead of 6,066). `enzo-patch/proposed/stg04-restart-regrid.diff` sets the top
+  grid's ghost-zone field values (particles untouched) just before the loop's rebuild, fails
+  closed on any copy or boundary failure, and refuses untested setups. With it: the collapse
+  restarted from a regular dump, and the collapse stopped and resumed through Enzo's own
+  scheduled restart dump, are bitwise equal to the unbroken run; a restart that takes no step
+  leaves the dump's grids unchanged. It changes the mesh near top-grid edges, so it is a mesh
+  policy change for Dots' qualification and Peter's approval, not a pass of F-05. Baseline: plain
+  Enzo's own scheduled restart (`CycleSkipRestartDump`) is not exact either. Native checkpoint
+  mode (`FileDirectedOutput` with a `checkpointDump` file) was tried as the control: writing the
+  checkpoint at cycle 35 crashed the run (segmentation fault) and left an empty hierarchy file,
+  so the checkpoint cannot be read back; it is not usable as built, and its code was not debugged.
+  Still to do before the fix is put to Peter: 1, 2 and 8 ranks with the exact right face and
+  multi-period wrap, more than one chunk, a cosmological fixture with the production refinement
+  criteria and floor, and failure injection for the fail-closed paths.
+- **O-6 weightless tracers with dark matter (cause found):** with dark matter particles (the
+  collapse with `CollapseTestUseParticles`, one sealed start with the tracers removed for the
+  other arm), tracers changed the gas and the dark matter at rounding level only (density
+  4.7e-14, dark matter positions 3.3e-16 after 20 cycles, at 1 and 8 ranks), with identical time
+  steps. The first difference is in the gravitational potential after one step. A trace of every
+  particle deposit shows why: on the refined grids, after the start-up rebuild's particle moves,
+  the dark matter positions are the same set in both arms (equal order-independent hash) but in
+  a different order in memory, so the cloud-in-cell deposit adds the same masses in another
+  order. Zero-mass tracers add exactly nothing; skipping tracer-only grids changes nothing. With
+  a test switch that puts each grid's particles in ID order before every deposit
+  (`SortParticlesByNumber`), the two arms are bitwise equal at every dump over 20 cycles at 1 and
+  8 ranks. Options for Peter after Dots: accept the rounding-level difference with a bound
+  declared now, or adopt an ordered deposit (a change to the native summation order, qualified
+  like O-5). In this problem dark matter and tracer IDs overlap; identity is (type, ID).
 
 ## 8. Stop rules and costs
 
