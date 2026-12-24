@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback with a production floor log (draft for Dots, not approved)
 
-Draft 5, 2026-12-24 (drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42 UTC; this one after Dots' 15:45 UTC review: §2b, §3, §5, §6 revised). Peter chose this
+Draft 6, 2026-12-24 (drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42 UTC; draft 5 at 16:36 UTC; this one after Dots' two 17:16 UTC reviews: §2 rewritten as one contract with a precedence table, §3, §6, §7 harmonized). Peter chose this
 route at 14:15 UTC ("Floor log"): the fallback without the floor-history patch, with a direct log of
 every floor raise in the production run, the option drafts 2 and 3 listed as "a direct event-only
 diagnostic in the production run". That is a choice of route, not an approval to build, run or
@@ -33,106 +33,109 @@ failed HS-16 stops for Peter, and the production readers refuse the unpatched mo
 - **R4.** T1-F's hard stops (§5) and qualification (§6) pass and Peter approves the results before
   any T2 run sheet uses the fallback. Nothing promotes T1-F to T2 automatically.
 
-## 2. Data contract (readers)
+## 2. Data contract and the log (revision 3: one contract, after Dots' 17:16 UTC design review)
 
-- `readers/floor.Floor` gains an explicit **FALLBACK** mode beside PATCHED (UNPATCHED stays
-  refused). FALLBACK requires the approved decision's identity (Peter's message and the T1-F record
-  SHA-256), the fallback binary's SHA-256, the run, the cadence, and a **complete floor log** read
-  by `t1/floorlog.read_floor_log` (below). `phi_c` must be `None`; any number is an error.
-- `readers/enzo.Mode` gains `floor="fallback"`: chemistry, inventory and identity checks unchanged;
-  the `Floor_Colour` field must be **absent**; `FloorLog = 1` and `FloorLogCells = 0` must be in
-  every dump's parameters (production); either missing means a wrong run.
-- Every reduction that reported φ writes `phi: "inapplicable"` and carries F and U (§3).
-- The mode is an enumerated value checked by equality; provenance binds Peter's decision, the
-  failed stage A record, T1-F's acceptance, the binary, ICs, configuration, the floor parameters,
-  the run, the cadence, the verified dumps and the log files' SHA-256 per rank. No mixed modes.
+This section is the only log contract; draft 4's schema and draft 5's §2b are withdrawn. Where
+any later section seems to differ, the precedence table at the end of this section decides.
 
-**The log** (one file per rank, `floor_log.<rank>.txt`, appended):
+**2.1 Readers.** `readers/floor.Floor` gains an explicit **FALLBACK** mode beside PATCHED
+(UNPATCHED stays refused). FALLBACK requires the approved decision's identity (Peter's message and
+the T1-F record SHA-256), the fallback binary's SHA-256, the run, the cadence, and a log that
+`t1/floorlog` accepts under §2.6. `phi_c` must be `None`. `readers/enzo.Mode` gains
+`floor="fallback"`: chemistry, inventory and identity checks unchanged; `Floor_Colour` must be
+absent; `FloorLog = 1`, `FloorLogCells = 0` and the cap parameters must be in every dump's
+parameters. Every reduction that reported φ writes `phi: "inapplicable"`. The mode is an
+enumerated value checked by equality; no mixed modes. Particle identity is (type, ID) everywhere.
 
-| Line | When | Fields |
-|---|---|---|
-| START | each start, new or restarted, every rank | t, cycle |
-| FLOOR | each PPM call on a grid where the floor raised some cell | t, dx, raised cells (ghosts included), raised active cells, their mass, tracer hits, strays, CELL lines |
-| CELL | witness only (`FloorLogCells = 1`), one per raised cell | t, x, y, z, active, ρ, p unfloored, p floored |
-| RAISED | before each dump: every tracer raised since the last dump on this rank | id, its earliest raise time |
-| CHECK | each dump, every rank, lines or none | t, cycle, FLOOR, RAISED and CELL counts |
+**2.2 Eligible calls.** An *eligible call* is a call of `SolvePPM_DE` with
+`UseMinimumPressureSupport` on and `level > MaximumRefinementLevel − 1`. Every eligible call writes
+one CALL line, raised cells or none, keyed by: rank, a per-rank counter strictly increasing within
+the segment, level, the level's cycle count (set by `SolveHydroEquations` before the call), the
+grid's left edge and dimensions, its time and dtFixed (17 digits), and its index on the level.
+An independent counter at the `SolveHydroEquations` call site in `EvolveLevel` counts eligible and
+ineligible calls per level and per (level, cycle count); each CHECK carries those counts and the
+log's own, and they must agree per key, not only in total. Before computing anything the call
+validates pointers and array sizes against the grid dimensions, rank 3, positive finite cell
+widths and dt, and finite positive density, finite energy and finite species in **every** cell the
+pressure is computed on (ghost zones included), and both `ComputePressure` returns. The build
+refuses any configuration but the pinned one (ideal gas, PPM, no MHD, cosmic rays or other
+pressure terms, `DualEnergyFormalism` as configured), because only there is the second call
+read-only.
 
-"Raised" is the floored pressure above the same `ComputePressure` with coefficient 0, so the H₂
-γ correction applies to both alike. A tracer hit is a tracer whose position lies in a raised cell
-of its grid at that call, ghost zones included (between the particle push and the next rebuild a
-tracer can sit just outside its grid's active region); a tracer of the grid outside it altogether
-is a **stray**. The reader refuses a missing rank, a line before the first START, a count that
-does not match its CHECK, a FLOOR at or after its CHECK's time or before the previous one, a
-RAISED id out of order or repeated, a RAISED time with no FLOOR line that counts tracers, tracer
-hits without RAISED lines, CELL lines cut short or inconsistent, ranks with different CHECK
-sequences, CHECKs that do not match the dumps one for one, FLOOR lines before the first dump,
-and any non-finite value. A later START must name a CHECK of the segment before it (the restart
-dump); what that segment wrote after that CHECK is dropped and counted. (`t1/test_floorlog.py`,
-16 cases.)
+**2.3 Two predicates per cell.** *Branch*: the native ideal-gas test, evaluated by the logger in
+the build's own types and order (p0 = max((γ − 1) ρ e, tiny) < pmin = C (γ − 1) ρ², before H₂),
+with the actual coefficient C and intermediates written for audit. *Final*: floored pressure above
+unfloored after H₂. The CALL line counts branch-only, final-only and both, active and ghost apart,
+and lists every cell where they differ with its key, both pressures and the branch inputs; no
+cause is assumed. Exposure uses the **union**. The independent oracle (§6, F-01) instruments the
+native conditional itself, not a copy of this formula.
 
-## 2b. Log revision 2 (proposed design after Dots' 15:45 UTC review; not yet code)
+**2.4 Tracer classes at each eligible call.** For every tracer the call's grid holds: **active
+hit** (its cell is an active cell of this grid and raised), **ghost hit** (its cell is a raised
+ghost cell), **ghost-held** (its cell is an unraised ghost cell), **stray** (outside the grid
+allocation). Active and ghost hits keep their own earliest time per ID (RAISED_A, RAISED_G).
+Ghost hits are potential exposure (uncertain), never exact active exposure. A ghost-held tracer is
+**UNRESOLVED** at that call (its containing active source on another grid is not proven unraised
+by this log), so U from that time. A stray is a hard stop. Per call, distinct IDs ≤ hits in each
+class; per stretch, RAISED IDs ≤ hits.
 
-This replaces §2's log once Dots accepts the design. Every item answers a point of the review.
+**2.5 Coarse-held tracers and stale positions.** A tracer held by a grid on level L below the
+finest can enter finest-level gas before the next rebuild moves it, and during level L's step its
+stored position is not at the finest grids' times. Rule: at each level-L particle push, for every
+tracer it holds, the box spanned by its positions before and after the push, widened by one
+finest cell on every side (periodic images included), is tested against every level-(L+1) grid's
+region (fixed during level L's step; the hierarchy is replicated on every rank, so the test needs
+no communication). Any overlap makes the tracer UNRESOLVED from the push's start time. A missing
+or non-finite position, or a tracer whose (type, ID) is missing from or duplicated in the
+census, is a run integrity failure (hard stop), not a clean negative. The test uses a per-rank
+bucket index over the level-(L+1) boxes; its cost and the UNRESOLVED count are benchmarked at
+production occupancy and subcycling before any cap is set (§8).
 
-**Eligible calls and their keys (review item 2).** `grid::SolveHydroEquations` sets two globals
-before its solver call: the level and the level's cycle count. An *eligible call* is a call of
-`SolvePPM_DE` with `UseMinimumPressureSupport` on and `level > MaximumRefinementLevel − 1`; every
-other hydro call is *ineligible* and only counted. Every eligible call writes one CALL line,
-raised cells or none, with its key: rank, a per-rank call counter (strictly increasing), level,
-the level's cycle count, the grid's left edge and dimensions (17 digits), the grid's time and
-dtFixed, and the hierarchy's grid number on that level. Before any access the call checks rank
-3, the dimensions against the field sizes, positive finite cell widths and dt, finite positive
-density and energy in every active cell, and the return of **both** `ComputePressure` calls; the
-build refuses `EOSType` other than the ideal gas, `HydroMethod` other than PPM, cosmic rays,
-magnetic fields and any other pressure term (the second call is read-only only on that path).
-An independent counter in `EvolveLevel` counts eligible and ineligible hydro calls per level;
-each CHECK carries both counts and the log's CALL count, and they must agree.
+**2.6 Segments, seals and reading.**
+- **START** (every rank, each start): segment ID (SHA-256 of the run's identity, the restart
+  manifest digest and the start time), cycle, time, and for a restart the selected dump's name and
+  the SHA-256 of every file Enzo read at start-up, computed by reading them back; the driver
+  verifies those against the selected dump's SEAL before launch, and Enzo checks them again after
+  reading. A new run's START is at cycle 0 with the IC files' digests and the created-ID inventory
+  (count and digest of the sorted (type, ID) list).
+- **CHECK** (every rank, each output, before writing): kind (data, redshift, restart), name,
+  cycle, time, and the per-key counts of §2.2, CALL, RAISED_A, RAISED_G and UNRESOLVED lines since
+  the last CHECK.
+- **SEAL** (after the output, collective): each rank reads back its own written files, computes
+  their SHA-256, and the root gathers them with the shared files' digests and the HS-01 write-time
+  digests; only when every rank reports success does every rank write a SEAL line with the
+  manifest digest, its own files' digests, the byte offset and SHA-256 of its log up to and
+  including the CHECK, and its counters. Any rank's failure stops the run with no SEAL.
+- **Reader:** read-only; requires every configured rank, a first START at cycle 0 with the IC
+  digests and ID inventory, strictly increasing call counters and (cycle, time) keys within a
+  segment, the same START/CHECK/SEAL history on every rank, every required data output present
+  with a SEAL whose manifest matches the files on disk now (all files listed, no extra,
+  substituted or same-size different file), and a final SEAL. A restart segment joins only at a
+  CHECK whose SEAL matches its START's manifest; the earlier segment's lines after that CHECK are
+  quarantined (kept, counted by type, never merged). Restart-kind outputs are segment boundaries,
+  not samples; a data and a restart output at the same time are two outputs, each sealed. Any
+  bytes after the last SEAL are an unclosed tail, counted by type.
+- **Probes:** any verification that runs Enzo (yt reads do not) sets `FloorLog = 0` and runs in a
+  scratch copy; a test checks that the production log's bytes are unchanged afterwards.
 
-**Two predicates per cell (review item 1).** In each eligible call, per cell: *branch*, the
-ideal-gas branch's own test replicated with the build's types and order (p0 = max((γ − 1) ρ e,
-tiny) < pmin = C (γ − 1) ρ², before the H₂ correction), and *final*, the floored pressure above
-the unfloored one after it. The CALL line counts cells with branch only, final only and both,
-active and ghost apart. The censor uses the **union** (branch or final), and any cell with one
-but not the other is also listed (its key, the two pressures and the branch inputs) so that
-rounding cases are seen, not assumed. The dump test (C1) becomes an audit: each mismatch is
-reported with its cause (cell removed or changed before its next call, rounding at equality),
-never waived, and it is not a hard stop.
+**2.7 Caps.** At start the root gives each rank a byte budget from the configured total, less a
+reserve for its CAP and SEAL lines and outstanding output; each rank checks its own budget before
+every append, the root checks free space (and the tracer map's and census's memory per rank)
+collectively at each CHECK. A rank that would cross its budget writes CAP and stops the whole run
+(no SEAL). Nothing is thinned or deleted. All limits are set from the revision-3 logger's own
+benchmark, not from revision 1's 4.7 MB.
 
-**Ownership at every eligible call (review item 2).** Each eligible call counts this grid's
-tracers: in an active cell, in a ghost cell only, outside the grid (stray). Hits are kept in
-two classes: **active** (the tracer's cell is active and raised) and **ghost-only** (its cell is
-a raised ghost cell), each with its own earliest time per ID (RAISED_A and RAISED_G lines before
-each dump). Ghost-only is potential exposure: the tracer's history counts it as uncertain, never
-as clean and never as exact active exposure. **Unresolved ownership:** before each finest-level
-substep, every rank checks the tracers it holds on coarser grids against the finest-level grid
-geometry (the hierarchy is replicated on every rank); each tracer inside a finest-level grid's
-active region but held by a coarser grid gets an UNRESOLVED line (ID, time) and is uncertain
-from then on (U). A stray on any eligible call, raised or not, is a hard stop.
+**2.8 Precedence.**
 
-**Duplicate-ID check (review item 3).** Per CALL, distinct tracer IDs hit ≤ hit count, and per
-stretch the RAISED IDs ≤ total hits; the patch writes both totals and the reader checks them.
-
-**Provenance and seals (review item 3).** START carries the restart dump's name and the SHA-256
-of every file the run read at start-up (computed by the root rank, broadcast, written by every
-rank); a new run's START is at cycle 0 and is followed by the IC CHECK. CHECK is written before
-the dump, so each dump is followed by a SEAL line written after `Group_WriteAllData` returns,
-with the dump's name and per-file sizes; the reader accepts a stretch only when both its CHECK
-and its SEAL are present and match the dump on disk. The reader requires: the first START at
-cycle 0, strictly increasing (cycle, time) keys with only a restart's own CHECK repeated, the
-same START and CHECK history on every rank, the expected rank set from the run's configuration,
-every required dump present and finite, and a final SEAL. Discarded tails count every line type.
-A read-only probe (yt, the verifier) never writes to the log: the log is written only by the
-Enzo binary, and the reader opens it read-only.
-
-**Masses (review item 4).** FLOOR mass is renamed *raised-mass exposure* (summed over calls,
-repeats included) and reported apart from unique mass, which the production log does not
-measure. Untraced raised gas is not bounded by the log, so the all-gas core estimand stays
-**unknown** for any core whose cells were in a raised region's neighbourhood; only the tracer
-estimand can be clean (§3).
-
-**Caps (review item 5).** Before each append, the patch checks the rank's cumulative bytes, the
-map's size and the file system's free space against configured limits; if a limit would be
-crossed it writes a CAP line and stops the run at once (nothing thinned or deleted).
+| Question | Rule that decides |
+|---|---|
+| Is the log complete? | §2.6 reader; any failure is a hard stop (HS-F1) |
+| Was a tracer exposed? | active hit → F at τ; ghost hit → uncertain from τ_G; UNRESOLVED → U from its time |
+| Dump capability A, C1 | audit only, mismatches reported with independently established causes; never a stop, never a label |
+| Clean label | only §3's tracer estimand, only with no F, no ghost hit, no U up to the event |
+| Core or all-gas clean | never from this log; unknown without an approved lineage bound (§3) |
+| Masses | mass-call exposure (summed over calls) only; no unique mass, no spatial bound |
+| Caps | §2.7, before each append |
 
 ## 3. The predicate and its propagation
 
@@ -147,10 +150,11 @@ that call, so it sees every raise there is.
 
 **Two persistent histories per tracer**, both sticky and never reset:
 - **F (witnessed floor exposure):** τ, the tracer's earliest active hit over the run (a grid
-  time at the start of a hydro call; the raise acts on the step that starts there). With §2b,
+  time at the start of a hydro call; the raise acts on the step that starts there). With §2.4,
   τ_G, its earliest ghost-only hit, is kept apart.
 - **U (gap in the evidence):** set from the first stretch (k − 1, k] in which the tracer is not
-  identified at both dumps, has an UNRESOLVED line (§2b), or has a ghost-only hit (from τ_G).
+  identified at both dumps, or from its first UNRESOLVED line (§2.4, §2.5); a ghost hit makes it
+  uncertain from τ_G.
   A missing or unverified required dump, or a log failure of any kind (§2's refusals, a stray,
   dropped lines not covered by a chained restart), is not a U: it is a run integrity failure,
   a hard stop for the whole run (§5).
@@ -181,8 +185,9 @@ without the log) has no verified origin, and every first event in it is uncertai
 (finest level, `e < C ρ` with the build's own arithmetic) is computed per leaf cell. **C1:** every
 tracer in an A cell at dump k is in stretch k + 1's RAISED set (the next hydro call on that cell
 starts from the dump's state). **C2:** RAISED tracers capable at neither end of their stretch are
-counted (the raises a sampled-only path cannot see). C1 failing stops the run; C2 is reported.
-The margin M of draft 3 is dropped.
+counted (the raises a sampled-only path cannot see). Both are audits only (§2.8); a C1 mismatch is
+reported with its independently established cause and is never a stop or a label. The margin M of
+draft 3 is dropped.
 
 **Cores and hosts: two estimands (review item 4).** At each dump a core's members are the tracers
 in its cells. Each member keeps its own F and U; nothing is copied between members on a split or
@@ -194,9 +199,15 @@ a merge; a unit's record aggregates its members' at that dump.
   transport effects, so this estimand is **unknown** for every core unless a defensible local
   coverage or lineage bound is approved later (none is proposed here). A sampled A, a ghost-only
   hit and unknown coverage stay distinct classifications.
-Raised-mass exposure (summed over calls) and unique mass are reported apart. §6.3's tracer gates
-do not bound untraced mass; untraced and identity-missing mass are reported apart. §5.1's
-separate positive through another independently assessable core is kept.
+**Gates.** The tracer estimand is a **diagnostic** carried beside the plan's outcome; it does not
+substitute for the previously approved all-gas event and positive-unit gates (§5.1, §6.3), which
+stay as approved and, with the all-gas estimand unknown, report their units as unassessable rather
+than clean. Nothing here creates a positive. Any use of the tracer estimand for an outcome gate
+would be a plan amendment for Dots' review and Peter's decision. Mass-call exposure (raised mass
+summed over calls, repeats included) is reported as such; it is neither unique mass nor a spatial
+bound. §6.3's tracer gates do not bound untraced mass; untraced and identity-missing mass are
+reported apart. §5.1's separate positive through another independently assessable core is kept,
+and the stop floor (no positive manufactured from unknowns) holds.
 
 **Hand-worked cases** (reducer unit tests, end to end through reducer, reference and rebuild):
 
@@ -246,9 +257,10 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
 | HS-19 reducer on the pancake | restated | an unpatched pancake |
 | HS-20 to HS-22 native tracer geometry | kept | ghost source, removed-child seam, right face, natively |
 | HS-23 verifier, adapter, cap | restated | fallback schema with equivalent corruptions |
-| **HS-F1 log complete** | new | §2b's reader accepts every rank through the final SEAL, and the independent call counts agree; any refusal stops |
+| **HS-F1 log complete** | new | §2.6's reader accepts every rank through the final SEAL, and the independent call counts agree per key; any refusal stops |
 | **HS-F2 no strays** | new | zero strays at every eligible call, raised or not (draft 4's logger: 0 in 57,398 raised calls of the collapse) |
-| **HS-F3 predicates** | new | branch and final flags listed wherever they differ, each with a stated cause; C1 at dumps reported as an audit |
+| **HS-F3 predicates** | new | every branch/final difference listed and audited against the oracle (no cause assumed); C1 at dumps an audit only |
+| **HS-F4 census integrity** | new | no missing or duplicated (type, ID) in any census; no non-finite position; a stray or integrity failure stops |
 | Q-01 to Q-09 | inapplicable | they qualify the history patch, which is not built |
 | F-01 to F-05 | new | §6 |
 
@@ -264,24 +276,31 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
 - **P2, floor test 1's collapse** (gravity, chemistry, 8 levels).
 - **P3, the pancake:** with the floor at 16 (raises everywhere at this resolution) and at 1e-12
   (none: CHECK lines only).
+- **P4, core-label fixtures:** a core with no tracers, a core whose members are all unknown, a
+  mixed core (one exposed, one clean, one unresolved member), and an independently assessable
+  positive unit, each with its expected tracer-estimand and all-gas labels written beforehand.
 
 - **F-01 log against an independent oracle:** a separate witness build (not the logger checking
-  itself) writes, at every eligible call, a census of every tracer in the call's grid with its
-  owner, cell, class (active, ghost, outside) and the branch and final flags of its cell, from
-  its own code path; on P1, P1-prod and P2 the logger's earliest active and ghost-only times per
-  ID must equal the census's exactly, across rank migration, periodic wrap, removed-child seams,
-  overlaps, coarse/fine boundaries and zero-raise calls. The dump audit (C1) is reported with
+  itself) instruments the native pre-H₂ conditional in `ComputePressure` and, at every eligible
+  call and every level-L particle push, writes a census of every tracer with its owner, cell,
+  class and swept box from its own code path and its own copy of the geometry; on P1, P1-prod, P2
+  and P4 the logger's full per-call classes, per-ID earliest times **and UNRESOLVED sets** must
+  equal the census's exactly, in order, across rank migration, periodic wrap and seams,
+  removed-child seams, overlaps, coarse/fine boundaries, zero-raise owners, a tracer held in an
+  unraised ghost of its owner beside a raised active neighbour, and coarse-held tracers whose
+  positions are stale across fine subcycles. The dump audit (C1) is reported with
   causes. Measured so far on P2 at 5-cycle dumps (draft 4's logger): C1 0 misses; 3,884 of 17,576
   tracers raised by cycle 40; 3 stretch entries (2 distinct tracers) raised but capable at neither
   end of their stretch.
 - **F-02 the between-save pulse:** for each tested cadence, injected crossings are scheduled
   after the raise and inside the raise's interval; P1's raised history must then be
   floor-affected or uncertain, a crossing scheduled before the raise must stay clean, and the
-  paired history without a raise must be clean (true negative). Any clean label on a raised
-  history stops.
+  paired history without a raise must be clean (true negative). A clean label on an injected
+  crossing at or after the raise's interval stops; a certified earlier clean crossing stays clean
+  when exposure comes later.
 - **F-03 coverage:** total, matched and unmatched tracer mass per fixture and time, on fixed
   denominators declared before scoring, with an explicit non-vacuity test (enough assessed
-  crossings and matched mass), and raised-mass exposure reported apart from unique mass.
+  crossings and matched mass, a non-empty matched cohort), and mass-call exposure reported as such.
   **The minimum matched coverage (O-1) is predeclared before any outcome**; zero audited crossings
   or zero matched mass is not a pass.
 - **F-04 rebuild:** discrete labels, keys and censor histories equal exactly between reducer,
@@ -298,8 +317,8 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   any outcome is seen. Suggested starting point to argue about: matched tracers carry at least the
   §6.3 gates' share in every assessed core, and runs below it report all first events in the core
   as unassessable.
-- **O-2 caps:** log size per rank and in total, from a benchmark at production scale; on reaching
-  the cap the run stops at the next dump (nothing is thinned or deleted).
+- **O-2 caps:** log size per rank and in total, from a benchmark of the revision-3 logger at production scale; enforced before each append (§2.7): a rank
+  that would cross its budget stops the whole run at once, with no SEAL (nothing is thinned or deleted).
 - **O-3 untraced raised gas:** report only (as above), or add placed CELL lines in production at
   a measured cost.
 - **O-4 strays:** proposed as a hard stop (HS-F2); the alternative, U for every tracer of that
@@ -323,24 +342,30 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   Still to do before the fix is put to Peter: 1, 2 and 8 ranks with the exact right face and
   multi-period wrap, more than one chunk, a cosmological fixture with the production refinement
   criteria and floor, and failure injection for the fail-closed paths.
-- **O-6 weightless tracers with dark matter (cause found):** with dark matter particles (the
-  collapse with `CollapseTestUseParticles`, one sealed start with the tracers removed for the
-  other arm), tracers changed the gas and the dark matter at rounding level only (density
-  4.7e-14, dark matter positions 3.3e-16 after 20 cycles, at 1 and 8 ranks), with identical time
-  steps. The first difference is in the gravitational potential after one step. A trace of every
-  particle deposit shows why: on the refined grids, after the start-up rebuild's particle moves,
-  the dark matter positions are the same set in both arms (equal order-independent hash) but in
-  a different order in memory, so the cloud-in-cell deposit adds the same masses in another
-  order. Zero-mass tracers add exactly nothing; skipping tracer-only grids changes nothing. With
-  a test switch that puts each grid's particles in ID order before every deposit
-  (`SortParticlesByNumber`), the two arms are bitwise equal at every dump over 20 cycles at 1 and
-  8 ranks. Options for Peter after Dots: accept the rounding-level difference with a bound
-  declared now, or adopt an ordered deposit (a change to the native summation order, qualified
-  like O-5). In this problem dark matter and tracer IDs overlap; identity is (type, ID).
+- **O-6 weightless tracers with dark matter (cause found; Dots' 17:16 UTC review prefers the
+  mass filter with a predeclared rounding envelope):** with dark matter particles (the collapse with
+  `CollapseTestUseParticles`, one sealed start with the tracers removed for the other arm),
+  tracers changed the gas and dark matter at rounding level only (density 4.7e-14, positions
+  3.3e-16 after 20 cycles, 1 and 8 ranks), with identical time steps. A per-deposit witness
+  (trial build) shows at every particle deposit of the first step: identical keyed tuples
+  (type, ID, mass, position, velocity) of the non-tracer particles; an identical multiset of
+  (target cell, contribution) pairs; no nonzero contribution from any tracer; only the order of
+  the additions differs (up to 2,008 cells per call, at most 1.2e-15 relative), and in every cell
+  the live-order sum stays within the standard bound γ(n−1) Σ|w| of the long-double sum (largest
+  ratio 0.9992). Sorting particles before each deposit (test switch only) makes the two arms
+  bitwise equal over 20 cycles at 1 and 8 ranks; it is kept as an explanatory control, not
+  proposed for production. **Proposed rounding envelope (not approved), to be frozen before the
+  fresh stress witnesses:** per deposit and cell, |live − reference| ≤ γ(n−1) Σ|w| with n the
+  cell's nonzero contributions and unit roundoff 2⁻⁵³; for whole-run physical fields, a bound
+  derived from that per-step envelope and the run's own step count, with exact equality required
+  for time steps, refinement flags, hierarchy, (type, ID) inventories, eligibility and every
+  discrete label, and near-threshold fixtures to show that a rounding change cannot flip a
+  discrete outcome silently. Results beyond the envelope stop; a qualified ordered deposit view
+  (physical particles only, keyed by (type, ID)) would be a separate proposal.
 
 ## 8. Stop rules and costs
 
-- Any of HS-F1 to HS-F3, F-01 or F-02 failing: stop. F-05 not exact: stop (O-5 decides the build).
+- Any of HS-F1 to HS-F4, F-01 or F-02 failing: stop. F-05 not exact: stop (O-5 decides the build).
 - Caps (O-2) are enforced before each append, counting crash tails, the tracer map's memory, the
   file system's free space and every rank's cumulative bytes.
 - Insufficient disk or time for the log at the cap: stop and report; nothing is deleted to fit.

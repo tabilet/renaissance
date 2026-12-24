@@ -1,8 +1,8 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..3a1e563 100644
+index bbe0601..e22eefc 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
-@@ -149,6 +149,70 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+@@ -149,6 +149,82 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
  
  
   
@@ -39,9 +39,21 @@ index bbe0601..3a1e563 100644
 +static int RefreshTopGridGhostZones(LevelHierarchyEntry *LevelArray[],
 +				    TopGridData &MetaData, ExternalBoundary *Exterior)
 +{
-+  if (HydroMethod != PPM_DirectEuler || UseMHD || UseMHDCT || RandomForcing)
-+    ENZO_FAIL("RefreshTopGridGhostZones: qualified for PPM without MHD or "
-+	      "random forcing only.\n");
++  /* The qualified configuration only: rank 3, periodic on every face, PPM,
++     no MHD, no random forcing, and T1's problem types (KH 8, pancake 20,
++     adiabatic expansion 22, collapse 27, cosmology 30); other problem types
++     set boundary values with side effects of their own. */
++  int Stg04Ok = (MetaData.TopGridRank == 3 && HydroMethod == PPM_DirectEuler &&
++		 !UseMHD && !UseMHDCT && !RandomForcing &&
++		 (ProblemType == 8 || ProblemType == 20 || ProblemType == 22 ||
++		  ProblemType == 27 || ProblemType == 30));
++  for (int d = 0; d < MetaData.TopGridRank && d < MAX_DIMENSION; d++)
++    if (MetaData.LeftFaceBoundaryCondition[d] != periodic ||
++	MetaData.RightFaceBoundaryCondition[d] != periodic)
++      Stg04Ok = FALSE;
++  if (!Stg04Ok)
++    ENZO_FAIL("RefreshTopGridGhostZones: qualified for rank 3, periodic faces, "
++	      "PPM, no MHD or random forcing, problem types 8, 20, 22, 27, 30 only.\n");
 +  LevelHierarchyEntry *Temp;
 +#ifdef FORCE_MSG_PROGRESS
 +  CommunicationBarrier();
@@ -73,7 +85,7 @@ index bbe0601..3a1e563 100644
  int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
                      ExternalBoundary *Exterior,
  #ifdef TRANSFER
-@@ -603,8 +667,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -603,8 +679,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
@@ -103,6 +115,41 @@ index 0356aa9..a2438ef 100644
  
  /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
             subgrids in the argument).  Returns SUCCESS or FAIL.
+diff --git a/src/enzo/Grid_CommunicationSendRegion.C b/src/enzo/Grid_CommunicationSendRegion.C
+index 563a313..49c40ff 100644
+--- a/src/enzo/Grid_CommunicationSendRegion.C
++++ b/src/enzo/Grid_CommunicationSendRegion.C
+@@ -236,8 +236,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ 	fprintf(tracePtr, "CSR Sending %"ISYM" floats from %"ISYM" to %"ISYM"\n", 
+ 		TransferSize, MyProcessorNumber, ToProcessor);
+ #endif
+-      CommunicationBufferedSend(buffer, TransferSize, DataType, ToProcessor, 
+-				MPI_SENDREGION_TAG, MPI_COMM_WORLD, BUFFER_IN_PLACE);
++      /* STG-04 (restart-regrid): a failed send stops the run. */
++      if (CommunicationBufferedSend(buffer, TransferSize, DataType, ToProcessor, 
++				MPI_SENDREGION_TAG, MPI_COMM_WORLD, BUFFER_IN_PLACE) == FAIL)
++	ENZO_FAIL("Error in CommunicationBufferedSend.\n");
+     }
+ 
+     if (MyProcessorNumber == ToProcessor) {
+diff --git a/src/enzo/Grid_CopyZonesFromGrid.C b/src/enzo/Grid_CopyZonesFromGrid.C
+index e0b92e2..7d4b13a 100644
+--- a/src/enzo/Grid_CopyZonesFromGrid.C
++++ b/src/enzo/Grid_CopyZonesFromGrid.C
+@@ -237,9 +237,11 @@ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+  
+   
+   if (ProcessorNumber != OtherGrid->ProcessorNumber) {
+-    OtherGrid->CommunicationSendRegion(OtherGrid, ProcessorNumber,
++    /* STG-04 (restart-regrid): a failed send stops the run. */
++    if (OtherGrid->CommunicationSendRegion(OtherGrid, ProcessorNumber,
+ 				       ALL_FIELDS, NEW_ONLY, StartOther, 
+-				       ShearingCommunicationDims);
++				       ShearingCommunicationDims) == FAIL)
++      ENZO_FAIL("Error in grid->CommunicationSendRegion.\n");
+     
+     if (CommunicationDirection == COMMUNICATION_POST_RECEIVE ||
+ 	CommunicationDirection == COMMUNICATION_SEND)
 diff --git a/src/enzo/Grid_SetExternalBoundaryValues.C b/src/enzo/Grid_SetExternalBoundaryValues.C
 index 05a9401..35a0feb 100644
 --- a/src/enzo/Grid_SetExternalBoundaryValues.C
