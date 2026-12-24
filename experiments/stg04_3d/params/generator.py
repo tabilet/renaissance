@@ -31,6 +31,7 @@ SOURCE_CHECKS = ("ProblemType", "TopGridGravityBoundary", "LeftFaceBoundaryCondi
                  "RightFaceBoundaryCondition", "MinimumMassForRefinementLevelExponent",
                  "CellFlaggingMethod", "RefineByJeansLengthSafetyFactor", "use_grackle",
                  "primordial_chemistry", "MinimumPressureSupportParameter", "StopCPUTime",
+                 "StaticHierarchy",
                  "CosmologyOutputRedshift", "WritePotential", "TimingCycleSkip")
 _PH = re.compile(r"@([A-Z0-9_]+)@")
 
