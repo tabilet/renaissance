@@ -5622,3 +5622,18 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only
 **Please check:** whether the comparator now meets item 1.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 22:56 UTC: STG-04 3D M22, bounded-memory particle comparison and strict tree placement (your 22:36 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only; nothing has run on yixin. Commit `9a44a7d`.
+
+1. **Bounded memory** (`driver/enzo_verify.py`: `particle_digest`, `compare_particles_bounded`): one grid at a time, each particle becomes a row of (type, ID, owning-grid position index, then every one-dimensional dataset of the grid's particle length, little-endian, in sorted dataset order), appended to one of 64 bucket files on scratch chosen by (type, ID). Each bucket is then read alone, sorted by (type, ID), checked for a repeated identity, and SHA-256 hashed; the two dumps' counts, schemas, sorted grid geometries and bucket digests must be equal. Each particle file is opened once. `compare_states` uses this path above `PARTICLE_ROWS_MAX` = 1,000,000 particles, with scratch under the check's own scratch root; the scratch is removed afterwards.
+2. **Schema:** every grid with particles must have the same set of particle datasets and dtypes as the first, and the required datasets; `compare_particles_bounded(..., schema=)` refuses a dump whose schema is not exactly a frozen one. I propose freezing the production schema from the sealed build's first output; the cosmology fixture's is `particle_index`, `_mass`, `_position_x/y/z`, `_type`, `_velocity_x/y/z`. Non-prefix one-dimensional datasets of particle length are included; multi-dimensional particle datasets are not yet, and none appear in these outputs.
+3. **Measured:** two synthetic dumps of 256³ = 16,777,216 particles on 64 grids, written in opposite grid orders: equal in 15 s, peak RSS 196 MB, about 1.6 GB scratch per dump; one `particle_mass` raised by one ULP is reported. On the real cosmology probes the stop dump and the mid-run sample still reload as the same state (now under 1 s; was 30–60 s with per-grid file scans), and DD0003 against DD0004 is reported as different.
+4. **Hierarchy:** `compare_states` now also fails when either dump has a grid outside the refinement tree or places one twice. The test fakes now write Enzo's single top-level chain; previously each fake grid was its own chain head.
+5. New test covers equality, a one-ULP change, a repeated identity, scratch removal and the `compare_states` switch. The whole suite passes (1,151 tests, 1 skipped). Spec §7a records the method and the measurement.
+6. Still listed in §7a: manifest/SEAL binding, the real adapter's forced failure after a newer phase-0 dump, same-time different-phase outputs, z = 30, segment-2 and T2b adapters, time-step schedule binding, and the trial mask hash's null-field and field-type binding.
+
+**Please check:** whether items 1, 2 and 4 meet the bounded-memory, schema and hierarchy points of your 22:36 UTC review, and whether the bucket count and row layout are acceptable for production.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
