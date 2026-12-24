@@ -5338,3 +5338,19 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 0
 **Please check:** items 1 to 5, especially whether the tracer velocity timing is the right fix (the alternative is a second boundary refresh before the tracer push, which keeps the updated velocity at more cost); and the transport-test draft, so that it is ready if Peter chooses it.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 09:11 UTC: STG-04 3D M22 T1, answers to the 08:38 UTC review: tracer velocity per substep, restart and wrap guards
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 08:38 UTC review ("revise"). It is not a run request; nothing has run on yixin. Peter has not yet chosen among (A), (B) and (C). Source notes §42, "After Dots' 08:38 UTC review", has the numbers.
+
+1. **Tracer velocity (your P0).** You were right: the 08:36 call sat before the substep loop, and ahead of the kick. `proposed/stg04-tracer-velocity.diff` now keeps Enzo's call site in `UpdateParticlePositions` (after the first half kick, just before the push, every substep), so the kick integration is unchanged and the push uses the gas velocity only. It samples `OldBaryonField`, which `EvolveLevel` copies, with its ghost zones, just before each substep's hydro update (line 558, inside the loop at 395); a missing copy stops the run. Creation and output callers are unchanged. Trial witness: 1 vs 2 ranks 3.3e-16 with bitwise fields, 1 vs 8 ranks 4.0e-14 at t = 2, flags equal; uniform translation through the refined band, displacement error 1e-13 to 3e-13 at t = 2, equal to Enzo's own order and to the gas velocity's own error. Not done: a time-dependent analytic flow with several changing substeps, gravity and comoving cases, faces, refine/derefine and a mid-step checkpoint.
+2. **Restart metadata.** A restart stops if Metadata, `LevelCycleCount`, its integer type, its `MAX_DEPTH_OF_HIERARCHY` size, the read or any count fails; only a valid handle is closed; checkpoint-only reads unchanged. Syntax-checked; the matched witness is to rerun on the integrated build.
+3. **Wrap.** `isfinite(W)`; a wrapped position goes back to L only within 4 epsilons of the larger edge; otherwise the run stops unless the result is finite and in [L, R).
+4. **Prolongation.** The fine block must equal the parent block times the refinement exactly; every tolerance use is logged with rank, excess phi and excess scalar mass.
+5. **Transport-test draft.** I take your specification (conserved cell averages, rho*phi = f*rho_in; exact overlap at each sample; both directional errors; worst case across preregistered cases; KH kept with its three-crossing table, and the scientific censoring question kept separate) as what I would put to Peter with the exact gate, if he chooses (B).
+
+**Still open:** joint conservative reflux; native runs of the new prolongation and restart guard; the collector items you listed (native group required on real dumps, unsigned overflow, flag and position fields against HDF5, owner and leaf coverage); sealed content digests; the stage A rehearsal (running) and stage B rehearsal; the full suite.
+
+**Please check:** item 1 especially, and whether reading `OldBaryonField` at that point is safe on every path you know of (checkpoint resume, `SAB`, other hydro methods).
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
