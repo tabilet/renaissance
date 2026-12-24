@@ -11,6 +11,7 @@ here, run only on yixin after Peter approves T1."""
 import json
 import math
 import os
+import time
 import shutil
 import sys
 
@@ -535,17 +536,54 @@ def require(rec, legs):
     return rec
 
 
-def judge_stage_a(runs):
+def _nbytes(obj, seen=None):
+    """Bytes held by the numpy arrays inside a judged sample (dicts, lists, tuples)."""
+    seen = set() if seen is None else seen
+    if id(obj) in seen:
+        return 0
+    seen.add(id(obj))
+    if isinstance(obj, np.ndarray):
+        return int(obj.nbytes)
+    if isinstance(obj, dict):
+        return sum(_nbytes(v, seen) for v in obj.values())
+    if isinstance(obj, (list, tuple)):
+        return sum(_nbytes(v, seen) for v in obj)
+    return 0
+
+
+def _peak_rss_mb():
+    import resource
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+
+
+def judge_stage_a(runs, progress=None):
     """Every judge of stage A, each counting only when every run behind it finished at its
-    intended end."""
+    intended end. Samples are read one leg or pair at a time and dropped once judged; each
+    judged part is passed to `progress` as an incomplete checkpoint with the reading time,
+    peak memory and bytes held, so a cap stop leaves a record of what was judged and nothing
+    that reads as stage A's result (Dots' 20:32 UTC review, "Before Request 8")."""
     legs, R = {}, {}
+    resources = {"legs": {}, "judges": {}}
+    clock = [time.monotonic()]
+
+    def mark(part):
+        now = time.monotonic()
+        resources["judges"][part] = {"wall_s": round(now - clock[0], 3),
+                               "peak_rss_mb": round(_peak_rss_mb(), 1)}
+        clock[0] = now
+        if progress is not None:
+            progress({"complete": False, "judged_parts": sorted(R), "resources": resources})
 
     def leg(name, build, ranks, tag="", diag=False, kw=None):
+        t0 = time.monotonic()
         try:
             d = dumps_of(name, build, ranks, tag, diag=diag)
         except Exception as e:                  # a logged dump missing or unreadable: recorded
             d = []
             R.setdefault("missing_samples", {})[f"{name} {build} ranks={ranks}{tag}"] = str(e)
+        resources["legs"][f"{name} {build} ranks={ranks}{tag}"] = {
+            "read_s": round(time.monotonic() - t0, 3), "samples": len(d),
+            "bytes_held": _nbytes(d), "peak_rss_mb": round(_peak_rss_mb(), 1)}
         if name == "ic_64":
             end = {}
             ok = leg_ok(runs, (name, build, ranks, tag)) and starts_at(
@@ -568,6 +606,8 @@ def judge_stage_a(runs):
     except Exception as e:
         R["floor_acts"] = {"verdict": False, "why": f"could not judge: {type(e).__name__}: {e}"}
     R["floor_acts"] = require(R["floor_acts"], [(("floor_acts", "diag", 8, ""), ok_f)])
+    d = S = None
+    mark("floor_acts")
     names = ("Density", "x-velocity", "y-velocity", "z-velocity", "TotalEnergy", "GasEnergy")
     # the sheared flow runs without dual energy (source notes §41), so it writes no GasEnergy:
     # its five hydro fields are compared, and a missing field fails (Dots' 20:32 UTC review)
@@ -578,24 +618,34 @@ def judge_stage_a(runs):
         b, ok_b, _ = leg(name, "diag", 8, diag=True)
         R[name] = judged(lambda: evaluate.compare_fields(a, b, fields, tracers=True, ok_a=ok_a,
                                                          ok_b=ok_b, end=end), [])
+        a = b = None
+        mark(name)
     R["diag_counts"] = bool(R["diag_equivalence"]["verdict"] and R["diag_equivalence_kh"]["verdict"])
-    src, ok_src, _ = leg("unchanged_hydro", "patched", 8)
-    paths = [x["path"] for x in src]
-    R["write_check"] = (judged(lambda: write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check")),
-                               [(("unchanged_hydro", "patched", 8, ""), ok_src)])
-                        if paths else {"verdict": False, "why": "no dump"})
-    R["write_check"]["schemas_published"] = publish_schemas(R["write_check"], ok_src, runmod.OUT)
     d, ok_n, _ = leg("no_floor_control", "patched", 8)
     R["no_floor_control"] = judged(lambda: evaluate.no_floor_control(d),
                                    [(("no_floor_control", "patched", 8, ""), ok_n)])
+    d = None
+    mark("no_floor_control")
+    # unchanged_hydro's patched leg is read once, for the write check and the comparison
     a, ok_a, end = leg("unchanged_hydro", "patched", 8)
+    paths = [x["path"] for x in a]
+    src_paths, ok_src = paths, ok_a
+    R["write_check"] = (judged(lambda: write_check_test(paths[-1], _fresh(f"{runmod.OUT}/write-check")),
+                               [(("unchanged_hydro", "patched", 8, ""), ok_a)])
+                        if paths else {"verdict": False, "why": "no dump"})
+    R["write_check"]["schemas_published"] = publish_schemas(R["write_check"], ok_a, runmod.OUT)
+    mark("write_check")
     b, ok_b, _ = leg("unchanged_hydro", "unpatched", 8)
     R["unchanged_hydro"] = judged(lambda: evaluate.compare_fields(a, b, names, ok_a=ok_a,
                                                                   ok_b=ok_b, end=end), [])
+    a = b = None
+    mark("unchanged_hydro")
     c1, ok1, end = leg("two_rank_clamp", "diag", 1, diag=True)
     c2, ok2, _ = leg("two_rank_clamp", "diag", 2, diag=True)
     R["two_rank_clamp"] = judged(lambda: evaluate.clamp_counters(c1, c2, ok1, ok2, end=end),
                                  [])                                     # diagnostic only
+    c1 = c2 = None
+    mark("two_rank_clamp")
     m, ok_m, _ = leg("mixing_leakage", "diag", 8, diag=True)
     k = [(("mixing_leakage", "diag", 8, ""), ok_m)]
     R["mixing_leakage"] = {"conservation": judged(lambda: evaluate.conservation(m), k),
@@ -603,16 +653,22 @@ def judge_stage_a(runs):
                            "sticky": judged(lambda: evaluate.sticky(m), k)}
     R["mixing_leakage"]["phi_c"] = freeze_phi_c(m, ok_m,
                                                 R["mixing_leakage"]["conservation"].get("verdict"))
+    m = None
+    mark("mixing_leakage")
     rd, ok_r, _ = leg("refine_derefine", "diag", 8, diag=True)
     k = [(("refine_derefine", "diag", 8, ""), ok_r)]
     R["refine_derefine"] = {"conservation": judged(lambda: evaluate.conservation(rd), k),
                             "sticky": judged(lambda: evaluate.sticky(rd), k),
                             "derefined": judged(lambda: evaluate.derefined(rd), k)}
+    rd = None
+    mark("refine_derefine")
     m1, ok1, end = leg("mpi_1_and_8", "diag", 1, diag=True)
     m8, ok8, _ = leg("mpi_1_and_8", "diag", 8, diag=True)
     R["mpi_1_and_8"] = {"identical": judged(lambda: evaluate.mpi_ranks(m1, m8, ok1, ok8, end=end), []),
                         "conservation_8": judged(lambda: evaluate.conservation(m8),
                                                  [(("mpi_1_and_8", "diag", 8, ""), ok8)])}
+    m1 = m8 = None
+    mark("mpi_1_and_8")
     for name, build, diag, positions in (("restart", "diag", True, False),
                                          ("tracer_restart", "patched", False, True)):
         full, ok_u, _ = leg(name, build, 8, diag=diag)
@@ -621,33 +677,48 @@ def judge_stage_a(runs):
         R[name] = judged(lambda: evaluate.restarted(full[-1], res[-1], positions=positions),
                          [((name, build, 8, ""), ok_u), ((name, build, 8, "-half"), ok_h),
                           ((name, build, 8, "-resumed"), ok_s)])
+        full = res = None
+        mark(name)
     pc, ok_p, _ = leg("pancake", "patched", 8)
     samples = {"pancake": (ok_p and bool(pc) and pc[0]["cycle"] == 0, [x["path"] for x in pc])}
     R["pancake"] = judged(lambda: evaluate.pancake_positions(pc, 32, problems.PANCAKE_Z_COLLAPSE),
                           [(("pancake", "patched", 8, ""), ok_p)])
+    pc = None
+    mark("pancake")
     pf, ok_pf, _ = leg("periodic_flow", "patched", 8)
     R["periodic_flow"] = judged(lambda: evaluate.periodic_flow(pf),
                                 [(("periodic_flow", "patched", 8, ""), ok_pf)])
+    pf = None
+    mark("periodic_flow")
     ic_rec = next((r.get("ic") or {} for r in runs if r["problem"] == "ic_64"), {})
     R["ic_a_b"] = ic_rec.get("checks") or {"verdict": False, "why": "IC checks (a) and (b) "
                                            "were not made: MUSIC or CAMB did not finish"}
     ic, ok_ic, _ = leg("ic_64", "patched", 8)
     R["ic_64"] = judged(lambda: evaluate.ic_energy(ic[0]), [(("ic_64", "patched", 8, ""), ok_ic)])
+    ic_path = ic[0]["path"] if ic else None
+    ic = None
+    mark("ic_64")
     sd, ok_sd, _ = leg("streaming_decay", "patched", 1)
     R["streaming_decay"] = judged(lambda: evaluate.streaming_decay(sd),
                                   [(("streaming_decay", "patched", 1, ""), ok_sd)])
+    sd = None
+    mark("streaming_decay")
     phi_c = float(problems.PHI_C_PROVISIONAL)
     ts, ok_ts, _ = leg("tracer_leaf_static", "diag", 8, diag=True)
     samples["tracer_leaf_static"] = (ok_ts and bool(ts) and ts[0]["cycle"] == 0,
                                      [x["path"] for x in ts])
     R["tracer_leaf_static"] = judged(lambda: evaluate.tracer_leaf_static(ts, phi_c),
                                      [(("tracer_leaf_static", "diag", 8, ""), ok_ts)])
+    ts = None
+    mark("tracer_leaf_static")
     moving, oks = {}, {}
     for r in problems.ranks("tracer_leaf_moving"):
         moving[r], oks[r], end = leg("tracer_leaf_moving", "diag", r, diag=True)
     R["tracer_leaf_moving"] = judged(
         lambda: evaluate.tracer_leaf_moving(moving, phi_c, oks=oks, end=end),
         [(("tracer_leaf_moving", "diag", r, ""), ok) for r, ok in sorted(oks.items())])
+    moving = None
+    mark("tracer_leaf_moving")
     # HS-20 to HS-22 (source notes §35): the decision record and the dumps of each rank count
     from experiments.stg04_3d.t1 import leaf_record
 
@@ -668,14 +739,20 @@ def judge_stage_a(runs):
     gs, k_gs = leaf_runs("tracer_ghost_source")
     R["tracer_ghost_source"] = judged(lambda: leaf_record.ghost_source(gs, problems.ranks("tracer_ghost_source")),
                                       k_gs)
+    gs = None
+    mark("tracer_ghost_source")
     sm, k_sm = leaf_runs("tracer_removed_child_seam")
     R["tracer_removed_child_seam"] = judged(
         lambda: leaf_record.removed_child_seam(sm, problems.SEAM_CHILD, problems.ranks("tracer_removed_child_seam")),
         k_sm)
+    sm = None
+    mark("tracer_removed_child_seam")
     rf, k_rf = leaf_runs("tracer_right_face")
     R["tracer_right_face"] = judged(
         lambda: leaf_record.right_face(rf, problems.RIGHT_FACE_TRACERS, problems.RIGHT_FACE_EXPECT,
                                        problems.ranks("tracer_right_face")), k_rf)
+    rf = None
+    mark("tracer_right_face")
     for name, case in (("dump_model_stop", "stop"), ("dump_model_coincident", "coincident")):
         key = (name, "patched", 1, "")
         legs[key] = leg_ok(runs, key)
@@ -687,10 +764,10 @@ def judge_stage_a(runs):
     # HS-23 (source notes §34): the verifier on the real clean dumps, then the chunk_64 legs,
     # which run only with their inputs set in the frozen T1 request
     from experiments.stg04_3d.t1 import real_dump
-    hydro_paths = [x["path"] for x in src] if src else []
+    hydro_paths = list(src_paths)
     fz = (R.get("write_check") or {}).get("frozen_schema", {}).get("T3")
     R["real_dump_checks"] = judged(
-        lambda: real_dump.step([ic[0]["path"]] + hydro_paths, fz, runmod.sha256(runmod.enzo_binary("patched")),
+        lambda: real_dump.step([ic_path] + hydro_paths, fz, runmod.sha256(runmod.enzo_binary("patched")),
                                runmod.enzo_binary("patched"), f"{runmod.OUT}/real-dump-checks",
                                runmod.cap().deadline_s(), real_dump.RESERVE_BYTES, real_dump.REST_OF_T1_BYTES,
                                _execute_reload,
@@ -698,9 +775,11 @@ def judge_stage_a(runs):
                                else None,
                                ic_dir=os.path.join(runmod.run_dir("ic_64", "patched", 8, ""), "ics"),
                                phases=real_dump.CHUNK_PHASES, leg_bytes=real_dump.LEG_BYTES)
-        if ic and fz else {"verdict": False, "why": "no ic_64 dump or no schema frozen by HS-01"},
+        if ic_path and fz else {"verdict": False, "why": "no ic_64 dump or no schema frozen by HS-01"},
         [(("ic_64", "patched", 8, ""), ok_ic), (("unchanged_hydro", "patched", 8, ""), ok_src)])
+    mark("real_dump_checks")
     R["legs"] = {" ".join(map(str, k)): v for k, v in legs.items()}
+    R["resources"] = resources
     R["_round_trip_samples"] = samples
     return R
 
@@ -1066,7 +1145,12 @@ def run_stage(stage, args, execute, out, progress=None):
         progress(rec)
         check, rec["step0"] = onezone_runs(args, out)
         progress(rec)
-        rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"])
+        def judging(p):
+            rec["judging"] = p          # an incomplete checkpoint; never read by the gates
+            progress(rec)
+        rec["judged"] = runmod.cap().bounded("judging stage A", judge_stage_a, rec["runs"],
+                                             progress=judging)
+        rec["judging"] = {"complete": True, "judged_parts": sorted(rec["judged"])}
         rec["judged"]["grackle_check"] = check
         samples = rec["judged"].pop("_round_trip_samples", {})
         progress(rec)

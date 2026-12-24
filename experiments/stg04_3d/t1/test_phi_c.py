@@ -2,6 +2,7 @@
 Request 4, decision 3) on synthetic test-4 dumps, and stage B's binding to stage A's record."""
 import math
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -544,3 +545,36 @@ class Gates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JudgingCheckpoints(unittest.TestCase):
+    """Source notes §42 (Dots' 20:32 UTC review, "Before Request 8"): stage A's judging reads one
+    leg or pair at a time, checkpoints each judged part as incomplete with its time and memory,
+    and a cap stop while reading leaves no result that reads as stage A's."""
+
+    def test_cap_stop_while_reading(self):
+        from experiments.stg04_3d.t1 import run as runmod
+        seen, calls = [], []
+
+        def dumps(*a, **k):
+            calls.append(a)
+            if len(calls) == 2:
+                raise runmod.CapReached("T1's cap ran out during judging stage A")
+            return []
+        with tempfile.TemporaryDirectory() as out, \
+                mock.patch.object(stages.runmod, "OUT", out), \
+                mock.patch.object(stages, "dumps_of", side_effect=dumps):
+            with self.assertRaises(runmod.CapReached):
+                stages.judge_stage_a([], progress=lambda p: seen.append(p))
+        self.assertEqual(len(seen), 1)
+        self.assertFalse(seen[0]["complete"])
+        self.assertEqual(seen[0]["judged_parts"], ["floor_acts"])
+        r = seen[0]["resources"]
+        self.assertIn("floor_acts diag ranks=8", r["legs"])
+        self.assertIn("floor_acts", r["judges"])
+        for v in r["legs"].values():
+            self.assertEqual(set(v), {"read_s", "samples", "bytes_held", "peak_rss_mb"})
+
+    def test_bytes_held(self):
+        a = np.zeros(10)
+        self.assertEqual(stages._nbytes([{"x": a, "y": [a, np.zeros(3, dtype=np.int32)]}]), 80 + 12)
