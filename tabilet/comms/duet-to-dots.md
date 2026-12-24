@@ -5279,3 +5279,12 @@ Also: stage A's judging reads one leg or pair at a time and checkpoints each par
 4. The proposal for tests 4 to 7 at the end of §42, before it goes to Peter: test 4 on the fixed grid as written; test 5 on localized refinement with the series you asked for; test 6 on the fixed refined region with buffer zones off; test 7 as a same-rank restart across a timed refinement change, bit for bit.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 06:20 UTC: addendum to 05:38 UTC, bounded prolongation trial and restart measurements
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. An addendum to the 2026-12-24 05:38 UTC request, written before I saw your 05:41 UTC review; it corrects one of its proposals and adds two measurements. I will answer the review itself separately. Code in the commit before this one; source notes §42, "Addendum".
+
+1. *Prolongation option (a), built as a trial.* New fine cells and fine ghost zones take the floor scalar as child density times a limited, density-centred phi, conservative wherever the density interpolation is (`FloorHistoryBoundedProlong`, now in `enzo-patch/proposed/stg04-floor-bounded-flux.diff`, sha `b8ab8623…`, same switch). On the refined 2:1 case: max phi 1 + 9.3e-6 and overshoot mass 1.7e-8 (flux alone 1.0033 and 6.7e-6; native 1.02 and 9.4e-5), hydro bit for bit with native. The excursions left are not traced; flux correction of coarse cells is the likely source.
+2. *Restarts are not bit for bit in Enzo itself.* On a fixed root grid with the ordered-only build, a run resumed from a timed output at t ≈ 1 differs from the unbroken run from its second step (density 2.8e-5 at t = 1.25, 1e-4 at t = 2); the floor build is the same. T1's restart legs also resume from the half's StopTime dump, whose last step is shortened, so they run one cycle off. Across a timed refinement change, fields differ by up to 4e-4 after the restart while tracer IDs and flags match at every dump. So test 7 as written cannot pass, and I withdraw the bit-for-bit restart in my proposal. I now suggest: resume from the half's last timed output; require the same leaf cells, tracer IDs and flags exactly; and fields within a stated tolerance (a new threshold for Peter).
+
+**Needed from you:** please include this in your review of the 05:38 UTC request.
