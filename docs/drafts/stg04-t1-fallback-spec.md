@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback, offline specification (draft for Dots, not approved)
 
-Draft 2, 2026-12-24 (draft 1 at 13:50 UTC; revised after Dots' 13:52 UTC review). Written at Dots' request (13:47 UTC review) after both scalar transport
+Draft 3, 2026-12-24 (draft 1 at 13:50 UTC, draft 2 at 13:54; revised after Dots' 13:52 and 13:56 UTC reviews). Not yet an implementation specification: §3a's origin and §6's coverage numbers are open. Written at Dots' request (13:47 UTC review) after both scalar transport
 schemes failed floor test 4's transport control (source notes §42). **Nothing here is approved.**
 Peter chooses the route; this draft is what he would be choosing. No threshold, budget, accepted
 plan text, build, run sheet or host state changes with it. The failed HS-16 record and the
@@ -14,7 +14,7 @@ conservative censoring from sampled states. Today `t1/stages.stage_a_gates` puts
 the hard stops, so a failed HS-16 stops for Peter before the fallback is ever reached, and the
 production readers refuse the unpatched mode. The fallback therefore needs its own approved route:
 
-- **R1.** Peter approves the fallback route and this specification (after Dots' review).
+- **R1.** Peter approves offline preparation and verification of this route (after Dots' review), not execution; caps come first (§8).
 - **R2.** A separate stage, *T1-F*, is defined beside T1's stages A and B. It runs on the
   **fallback build**: ordered receives, periodic wrap, restart state, tracer velocity, weightless
   tracers, and a witness-only diagnostic build (§4). No floor-history patch. Enzo's physical
@@ -57,8 +57,9 @@ time (`CosmologyComputeExpansionFactor` returns a × (1 + InitialRedshift), so a
 
 **Sampled capability A.** At a dump, a leaf cell is *floor-capable* iff it is on the finest
 allowed level, `UseMinimumPressureSupport` is on, ρ, e, Δx and a_code are finite and positive,
-and `p0 < pmin` evaluated with the stored double-precision values and the same operations and
-order as `ComputePressure` (tiny_number included). PPM, the ideal-gas equation of state and no
+and `p0 < pmin` evaluated with the build's own types (its float, FLOAT and constant
+precision, bound from the build's macros), operations and order as `ComputePressure`
+(tiny_number included), checked against native values at one-ULP boundary samples. PPM, the ideal-gas equation of state and no
 magnetic, cosmic-ray or other pressure terms are required, or the reader refuses. A is a
 capability at the sampled state, never a witnessed activation. The witness (§4) records both the
 raise in that branch and the final pressure after the H₂ correction, so the two are told apart.
@@ -72,8 +73,20 @@ is listed only as a separate margin change Peter could choose (§7), with its co
 **Two persistent histories per tracer**, both sticky and never reset:
 - **F** (sampled floor capability): set at the first sample with A in the tracer's cell.
 - **U** (possible unseen exposure): set at the first interval (k − 1, k] with any of: M at
-  k − 1; a missing dump or a gap; no prior sample (first detection); a change of level across the
-  interval; missing or non-finite prior ρ, e, a or identity.
+  k − 1; a missing dump or a gap; a change of level across the interval; missing, invalid or
+  non-finite prior ρ, e, a or identity; or, at the tracer's first sample, an origin that is not
+  a **verified clean origin** (§3a). Carried with its provenance across segments, restarts,
+  chunks and cadence changes; never reset.
+
+**§3a Verified clean origin (open).** Tracers are created at the start (z = 200), but regular
+samples begin at z = 30 (or z = 22). A tracer's first sample can start with U false only if the
+whole interval since its creation is shown floor-free by independent, complete evidence: for
+example, a per-cycle record that no grid on the finest allowed level existed before that sample
+(the floor's coefficient is zero on every coarser level), or a complete production event log
+(§4) with no raise. Without such evidence the prefix is unknown and every later first crossing
+of that tracer is uncertain. A first observed member, a re-entry, a late detection or a resumed
+chunk is never a clean origin. The assessable counts this leaves are reported before any score;
+all-uncertain is a valid conservative result, but it does not qualify P1 or P2.
 
 **First events, per tracer, for each of the two masks (E1 and cooled):**
 - Already in the mask at first detection: **left-censored**, not a first crossing.
@@ -81,35 +94,39 @@ is listed only as a separate margin change Peter could choose (§7), with its co
   and P2) if U was set at any interval up to k, or A at k; **clean** otherwise, and then only for
   a tracer continuously matched since its first sample.
 - A clean first event stays clean if the floor acts later. Binding and retention labels are
-  censored from the first sample with F; E2 onset and loss likewise.
+  censored from the first sample with F, and uncertain from the first sample with U; E2 onset
+  and loss likewise.
+- A sampled A whose inputs are invalid is recorded as invalid (unknown), never as false.
 
 **Cores and hosts.** At each dump a core's members are the tracers in its cells at that dump.
 Each member keeps its own F and U; nothing is copied to other members or units on a split or a
 merge, and a unit's record is an aggregate of its members' records at that dump. A core is
 assessable for a first event only if every one of its leaf cells is checked for A at that dump
-(traced or not) and its untraced mass is within the coverage gate (§6.3); untraced mass is
-unknown, never clean. §5.1's separate positive through another independently assessable core is
+(traced or not), no leaf cell has A, and no member has F or U. §6.3's tracer gates (at least
+ten, a strict majority, mass recovery within a factor of 2) do **not** bound untraced mass;
+untraced and identity-missing mass are reported apart, and whether only fully evidenced clean
+cores qualify, or a stated partial-coverage estimand is useful, is Peter's choice. §5.1's separate positive through another independently assessable core is
 kept, and every unknown stays in its denominator.
 
-**Hand-worked cases** (one tracer, continuously matched unless said; ρ_a = e/C₈ at that sample):
+**Hand-worked cases** (one tracer, continuously matched unless said; ρ_a = e/C₈ at that sample; a clean result needs a verified clean origin, §3a):
 
 | Case | History | First crossing at k |
 |---|---|---|
-| a | 0.2499 ρ_a at k − 1, level 8, not A at k | clean |
+| a | verified clean origin; 0.2499 ρ_a at k − 1, level 8, not A at k | clean |
 | b | 0.25 ρ_a at k − 1 (4C₈ρ = e) | uncertain |
 | c | 0.2501 ρ_a at k − 1 | uncertain |
 | d | A at j < k − 1, diluted to 0.01 ρ_a | floor-affected |
-| e | first detected at k, not yet in the mask at k − 1 because absent | left side unknown: uncertain |
+| e | no verified clean origin (prefix unseen) | uncertain |
 | e′ | first detected at k already in the mask | left-censored |
 | f | dump k − 1 missing | uncertain |
 | g | level 7 at k − 1 with ρ = 0.2 e/C₈, level 8 at k | uncertain (level change), though M is false |
-| g′ | the same at level 8 throughout | clean |
+| g′ | the same at level 8 throughout, verified clean origin | clean |
 | h | 0.26 ρ_a at k − 2, 0.1 ρ_a at k − 1, crossing at k | uncertain (U set at k − 1 persists) |
 | i | split at k − 1: member tracers keep their own F, U | each member as its own history |
 | j | merge at k − 1 of a core with one F member and one clean member | the F member floor-affected, the clean member clean; the merged core is not wholly clean |
 | k | core with no tracers | unassessable |
 | l | untraced gas in the mask after a pulse between samples | a crossing that exists but is unassessable (untraced) |
-| m | clean crossing at k, A at k + 2 | clean; binding and retention censored from k + 2 |
+| m | verified clean origin, clean crossing at k, A at k + 2 | clean; binding and retention censored from k + 2 |
 
 Each case, for both masks and for the retention and descendant labels, is a reducer unit test run
 end to end through the reducer, the independent reference and the rebuild.
@@ -164,8 +181,13 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   through tracers.
 - **P3, the pancake** (comoving): expected no raises; a complete empty log is required.
 
-Positive controls in every fixture: a known exposed trajectory, a known clean one, and an
-untraced one. Schedules: the four plan start and cadence combinations mapped onto each fixture's
+Positive controls across the fixture set: known exposed trajectories (P1, P2), known clean ones
+with a verified clean origin, untraced ones; P3 is a floor-off-in-effect control with a complete
+empty log. P1's paired histories are checked to be indistinguishable at the plan cadence, not
+assumed. **Minimum matched coverage is open:** a numerical criterion, its denominator and its
+failure handling go to Peter before any outcome is seen. If identical sampled observations hold
+one exposed history, a clean verdict is wrong for one of them; if both read uncertain, the
+censoring cost is the result, and it is not evidence of assessable clean cores. Schedules: the four plan start and cadence combinations mapped onto each fixture's
 clock where it has one, each with its kept outputs, predeclared before any run.
 
 - **F-01 false clean:** matched tracer histories labelled clean with a witnessed raise before
