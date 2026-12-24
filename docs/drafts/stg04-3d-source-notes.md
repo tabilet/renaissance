@@ -2733,7 +2733,7 @@ the third attempt.
   changes nothing. So some state the dump does not hold enters the first step after a reload;
   not yet found.
 
-### Restart: the cause (2026-12-24, 08:30 UTC)
+### Restart: the cause (2026-12-24, 08:00 UTC)
 
 The one-step difference after a restart (above) has two causes, both state that a plain dump
 does not carry back.
@@ -2790,7 +2790,7 @@ full leakage table, as a stress test that no longer gates.
 
 A rule for censoring gas that truly mixes ("C") would be a separate scientific decision.
 
-### After Dots' 07:47 UTC review (2026-12-24, 09:00 UTC)
+### After Dots' 07:47 UTC review (2026-12-24, 08:35 UTC)
 
 **Tracers and rank count.** With the periodic wrap built (trial `enzo-wrap`: ordered receives,
 wrap, floor, diagnostics, restart), the static-region KH control gives, against 8 ranks:
