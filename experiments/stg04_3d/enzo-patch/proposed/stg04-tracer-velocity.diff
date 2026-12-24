@@ -1,0 +1,39 @@
+diff --git a/src/enzo/EvolveLevel.C b/src/enzo/EvolveLevel.C
+index 7501e8c..7ccd63f 100644
+--- a/src/enzo/EvolveLevel.C
++++ b/src/enzo/EvolveLevel.C
+@@ -351,6 +351,15 @@ int EvolveLevel(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+       ENZO_FAIL("Error in SetBoundaryConditions (SlowSib)");
+ #endif
+   }
++
++  /* STG-04 (source notes §42): tracers take their velocities here, from fields
++     whose ghost zones were just set. Set after the hydro update instead, as
++     before, a tracer within two cells of a grid edge read stale ghost values,
++     so its path depended on how the level was split into grids. */
++  if (TracerParticleOn)
++    for (grid1 = 0; grid1 < NumberOfGrids; grid1++)
++      if (Grids[grid1]->GridData->TracerParticleSetVelocity() == FAIL)
++	ENZO_FAIL("Error in grid->TracerParticleSetVelocity.");
+  
+   Grids[0]->GridData->SetNumberOfColours();
+   /* Clear the boundary fluxes for all Grids (this will be accumulated over
+diff --git a/src/enzo/UpdateParticlePositions.C b/src/enzo/UpdateParticlePositions.C
+index 63a4a72..b6eb706 100644
+--- a/src/enzo/UpdateParticlePositions.C
++++ b/src/enzo/UpdateParticlePositions.C
+@@ -36,11 +36,9 @@ int UpdateParticlePositions(grid *Grid)
+     ENZO_FAIL("Error in grid->UpdateParticleVelocity./\n");
+   }
+  
+-  /* If there are any tracer particles (which follow fluid flow),
+-     then set their velocities now (i.e. just before particle push). */
+- 
+-  if (TracerParticleOn)
+-    Grid->TracerParticleSetVelocity();
++  /* Tracer particles (which follow fluid flow) had their velocities set in
++     EvolveLevel, before the hydro update, from fields with current ghost
++     zones (STG-04, source notes §42). */
+  
+   /* 2) x(n) --> x(n+1) with v(n+1/2)
+         (problem 23 is TestGravity, so don't move the particles). */

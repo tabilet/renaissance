@@ -23,3 +23,13 @@ not in `run.py`.
   with both: a restart repeats the unbroken run exactly (every field and tracer, every dump to
   the end) at 1 rank on a single grid and at 8 ranks with refinement; with either one alone it
   does not.
+- `stg04-tracer-velocity.diff` (against 7409c9a; applies after the five above): Enzo set tracer
+  velocities in `UpdateParticlePositions`, after the hydro update and before the level's ghost
+  zones are set again, so a tracer within two cells of a grid edge read stale ghost values and
+  its path depended on how the level was split into grids (1 rank: one fine grid; 2 or 8
+  ranks: four). The patch sets them in `EvolveLevel` right after the level's boundary
+  conditions are set, before the hydro update, and fails on an error. On Duet's machine
+  (trial build with the wrap, floor, diagnostics and restart patches): tracer positions at
+  1 and 2 ranks agree to 3e-16 (fields bitwise equal), 1 and 8 ranks to 4e-14 (fields to
+  3e-13); without it, 2.3e-5 and 4.7e-4. It changes the tracers' time-centring from the
+  updated velocity to the step's starting velocity; both are first order.

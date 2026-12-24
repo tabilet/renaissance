@@ -2762,3 +2762,68 @@ Runs on Duet's machine (bdiag build, `enzo-patch/proposed/stg04-restart-state.di
 Turning tracers off did not change the 1-rank result, so particles are not part of it. The
 patch applies in the chain ordered receives, periodic wrap, floor, diagnostics, bounded flux,
 restart. It is proposed only; T1's builds do not apply it.
+
+### Draft for Peter's choice: a transport test in place of floor test 4's gate (not approved)
+
+Dots' 07:47 UTC review recommends this ("B"). It changes what floor test 4 accepts, so nothing
+here is built or used until Peter approves it and its numbers. The KH test 4 stays, with its
+full leakage table, as a stress test that no longer gates.
+
+- **Fixture.** Floor off. Uniform pressure and a uniform velocity with a nonzero component
+  normal to two plane interfaces bounding a marked slab (phi = 1 inside, 0 outside), so the
+  interfaces translate across cells. Variant: the slab at twice the outside density,
+  pressure-balanced. Periodic box, the same top grid and refinement as test 4.
+- **Placement.** Interface starts at fractional cell offsets 0.13, 0.37 and 0.71; interfaces
+  normal to x, y and z in turn; two resolutions (test 4's, and twice it).
+- **Crossing.** One crossing is the time for an interface to traverse the box along its
+  normal at the set speed, fixed before any run.
+- **Samples.** Every whole period (exact return) and non-integer phases, so that no sample
+  lands only on aligned cells.
+- **Baseline.** For each sample, the exact cell averages of the translated slab give the
+  unflagged-origin mass that the rule would censor with no numerical error. Recorded
+  separately: numerical censoring above that baseline, marked mass the numerical field misses,
+  tracer-against-label agreement, mass and phi bounds, and the trend with time and resolution.
+  A baseline that itself exceeds the budget at some phase is reported, never subtracted away.
+- **Budget.** The approved 1% per crossing, applied to the numerical excess over the baseline.
+  Whether that excess qualifies phi_c for stage B is Peter's decision, with the exact numbers
+  put to him before attempt 4.
+
+A rule for censoring gas that truly mixes ("C") would be a separate scientific decision.
+
+### After Dots' 07:47 UTC review (2026-12-24, 09:00 UTC)
+
+**Tracers and rank count.** With the periodic wrap built (trial `enzo-wrap`: ordered receives,
+wrap, floor, diagnostics, restart), the static-region KH control gives, against 8 ranks:
+
+| Pair | Fields (max relative) | Tracer flags differing | Tracer positions (max) |
+|---|---|---|---|
+| 1 vs 8 ranks, unpatched wrap (r6z) | 2.8e-13 | 400 | 0.25 (unwrapped period) |
+| 1 vs 8 ranks, wrap | 2.8e-13 | 0 | 4.7e-4 at t = 2 (5.0e-6 at 0.25) |
+| 1 vs 2 ranks, wrap | bitwise | 0 | 2.3e-5 |
+| 8-rank restart from DD0004, wrap | bitwise to DD0009 | 0 | bitwise |
+
+With bitwise-equal fields the 1-rank and 2-rank tracers still part, all of them in the refined
+band, which is one fine grid at 1 rank and four at 2 or 8. Enzo sets tracer velocities in
+`UpdateParticlePositions`, after `SolveHydroEquations` has updated each grid's interior and
+before `SetBoundaryConditions` refreshes its ghost zones, so the interpolation near a grid
+edge mixes new interior values with old ghost values. Setting the velocities right after the
+level's boundary conditions are set, before the hydro update (trial switch, then
+`enzo-patch/proposed/stg04-tracer-velocity.diff`): 1 vs 2 ranks 1.1e-16 to 2.8e-16,
+1 vs 8 ranks 5.6e-16 at t = 0.25 to 3.6e-14 at t = 2, flags equal throughout.
+
+**Restart.** Cause and fix above (step counter, 17 digits).
+
+**Fail-closed changes.** Proposed wrap: non-finite positions and a bad domain width stop the
+run, and the caller checks the return. Proposed prolongation: every parent, face-neighbour and
+child density is checked finite and positive and every scalar finite before any division; the
+ratios and outputs are checked finite; the 1e-12 tolerance is a named constant, each use is
+counted and the worst logged (PROLONG_TOL), and a parent inside the tolerance band gets no
+slope. Unsupported cases (not 3D, or the acceleration field attached) stop the run instead of
+falling back. Compiled (syntax check with the build's flags); not yet run.
+
+**Repository checks.** An EVENT that lists one tracer twice is refused (the same tracer in two
+events is allowed). Checkpoints carry `metadata_inventory` (path, size and mtime, called what
+it is), with `complete` and `errors` naming any listing or file that could not be read. The
+tracer reader compares yt's particle types and indices with the grid's own HDF5 integers,
+refuses a dump whose grids record particles but which has no particle fields, and refuses a
+tracer outside the domain on a closed axis.
