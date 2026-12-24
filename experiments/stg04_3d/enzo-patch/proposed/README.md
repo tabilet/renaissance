@@ -48,3 +48,10 @@ not in `run.py`.
   times, to the same run with no particles at all; without it, it differs by 7e-13 after one
   cycle. Leaving tracers out of the time-step limit changed nothing in this run, with or
   without the filter.
+- `stg04-t1-transport-ic.diff` (a change to `stg04-t1-diagnostics.diff`, applied on top of it):
+  floor test 4's transport control (Peter's 13:10 UTC choice). With `T1TransportOn`, a new
+  run sets every cell, ghost zones included, to the exact cell average of a periodic slab
+  along `T1TransportAxis` between `T1TransportSlab` (density f*rho_in + (1 - f)*rho_out,
+  Floor_Colour f*rho_in, uniform `T1TransportPressure` and `T1TransportVelocity`), and with
+  `T1FloorColourRegionFlagTracers` flags the tracers inside. PPM only; bad inputs stop the run.
+  Scoring is `t1/transport.py`.

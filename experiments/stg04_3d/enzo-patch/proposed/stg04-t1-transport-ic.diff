@@ -1,0 +1,185 @@
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -558,6 +558,21 @@
+ EXTERN FLOAT T1FloorColourRegionLeft[MAX_DIMENSION];
+ EXTERN FLOAT T1FloorColourRegionRight[MAX_DIMENSION];
+ EXTERN int   T1FloorColourRegionFlagTracers;
++/* T1Transport*: floor test 4's transport control (source notes §42, Peter's
++   13:10 UTC choice). At the start of a new run every cell, ghost zones
++   included, gets the exact cell average of a periodic slab along axis
++   T1TransportAxis between T1TransportSlab[0] and [1] (the right end may lie
++   past the domain's right face and wraps): with f the cell's fraction inside,
++   density f*DensityIn + (1-f)*DensityOut, Floor_Colour f*DensityIn (phi is
++   the marked mass fraction), uniform pressure and uniform velocity. With
++   T1FloorColourRegionFlagTracers, tracers inside the slab are flagged. */
++EXTERN int   T1TransportOn;
++EXTERN int   T1TransportAxis;
++EXTERN FLOAT T1TransportSlab[2];
++EXTERN float T1TransportDensityIn;
++EXTERN float T1TransportDensityOut;
++EXTERN float T1TransportPressure;
++EXTERN float T1TransportVelocity[MAX_DIMENSION];
+ EXTERN int   T1ColourOn;
+ EXTERN int   T1ColourRegionOn;
+ EXTERN FLOAT T1ColourRegionLeft[MAX_DIMENSION];
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -678,6 +678,7 @@
+ /* STG-04 T1 diagnostic build (Grid_T1Diagnostics.C). */
+ 
+    int T1DiagSetRegions(void);
++   int T1DiagSetTransport(void);
+    int T1DiagSetCover(int NumberOfCovers, grid *Covers[]);
+    int T1DiagCounts(int i, int j, int k);
+    int T1DiagCountsIndex(int index);
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -568,6 +568,12 @@
+   /* STG-04 T1 diagnostic build */
+   T1FloorColourRegionOn            = FALSE;
+   T1FloorColourRegionFlagTracers   = FALSE;
++  T1TransportOn                    = FALSE;
++  T1TransportAxis                  = 0;
++  T1TransportSlab[0] = T1TransportSlab[1] = 0;
++  T1TransportDensityIn = T1TransportDensityOut = 1;
++  T1TransportPressure              = 1;
++  T1TransportVelocity[0] = T1TransportVelocity[1] = T1TransportVelocity[2] = 0;
+   T1ColourOn                       = FALSE;
+   T1ColourRegionOn                 = FALSE;
+   T1ColourMarkFloored              = FALSE;
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -710,6 +710,15 @@
+ 		  T1FloorColourRegionRight+2);
+     ret += sscanf(line, "T1FloorColourRegionFlagTracers = %"ISYM,
+ 		  &T1FloorColourRegionFlagTracers);
++    ret += sscanf(line, "T1TransportOn = %"ISYM, &T1TransportOn);
++    ret += sscanf(line, "T1TransportAxis = %"ISYM, &T1TransportAxis);
++    ret += sscanf(line, "T1TransportSlab = %"PSYM" %"PSYM, T1TransportSlab,
++		  T1TransportSlab+1);
++    ret += sscanf(line, "T1TransportDensityIn = %"FSYM, &T1TransportDensityIn);
++    ret += sscanf(line, "T1TransportDensityOut = %"FSYM, &T1TransportDensityOut);
++    ret += sscanf(line, "T1TransportPressure = %"FSYM, &T1TransportPressure);
++    ret += sscanf(line, "T1TransportVelocity = %"FSYM" %"FSYM" %"FSYM,
++		  T1TransportVelocity, T1TransportVelocity+1, T1TransportVelocity+2);
+     ret += sscanf(line, "T1ColourOn = %"ISYM, &T1ColourOn);
+     ret += sscanf(line, "T1ColourRegionOn = %"ISYM, &T1ColourRegionOn);
+     ret += sscanf(line, "T1ColourRegionLeft = %"PSYM" %"PSYM" %"PSYM,
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -673,6 +673,15 @@
+ 	  T1FloorColourRegionRight[2]);
+   fprintf(fptr, "T1FloorColourRegionFlagTracers   = %"ISYM"\n",
+ 	  T1FloorColourRegionFlagTracers);
++  fprintf(fptr, "T1TransportOn                    = %"ISYM"\n", T1TransportOn);
++  fprintf(fptr, "T1TransportAxis                  = %"ISYM"\n", T1TransportAxis);
++  fprintf(fptr, "T1TransportSlab                  = %"GOUTSYM" %"GOUTSYM"\n",
++	  T1TransportSlab[0], T1TransportSlab[1]);
++  fprintf(fptr, "T1TransportDensityIn             = %.17g\n", T1TransportDensityIn);
++  fprintf(fptr, "T1TransportDensityOut            = %.17g\n", T1TransportDensityOut);
++  fprintf(fptr, "T1TransportPressure              = %.17g\n", T1TransportPressure);
++  fprintf(fptr, "T1TransportVelocity              = %.17g %.17g %.17g\n",
++	  T1TransportVelocity[0], T1TransportVelocity[1], T1TransportVelocity[2]);
+   fprintf(fptr, "T1ColourOn                       = %"ISYM"\n", T1ColourOn);
+   fprintf(fptr, "T1ColourRegionOn                 = %"ISYM"\n", T1ColourRegionOn);
+   fprintf(fptr, "T1ColourRegionLeft               = %"GOUTSYM" %"GOUTSYM" %"GOUTSYM"\n",
+--- a/src/enzo/FloorHistoryInitialize.C
++++ b/src/enzo/FloorHistoryInitialize.C
+@@ -103,6 +103,12 @@
+      flagged if asked, and T1Colour = 1 in T1ColourRegion. On every grid at
+      every level, ghost zones included, by cell centre. */
+ 
++  if (T1TransportOn)
++    for (level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++)
++      for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
++	if (Temp->GridData->T1DiagSetTransport() == FAIL)
++	  ENZO_FAIL("Error in grid->T1DiagSetTransport.");
++
+   if (T1FloorColourRegionOn || (T1ColourOn && T1ColourRegionOn))
+     for (level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++)
+       for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
+--- a/src/enzo/Grid_T1Diagnostics.C
++++ b/src/enzo/Grid_T1Diagnostics.C
+@@ -90,6 +90,82 @@
+   return SUCCESS;
+ }
+ 
++/* Length of [a, b) inside the periodic slab [s0, s1) on a circle of width W
++   starting at L (s1 may exceed L + W; the slab is not longer than W). */
++static double T1SlabOverlap(double a, double b, double s0, double s1, double L,
++			    double W)
++{
++  double tot = 0;
++  for (int k = -1; k <= 1; k++) {
++    double lo = fmax(a, s0 + k*W), hi = fmin(b, s1 + k*W);
++    if (hi > lo) tot += hi - lo;
++  }
++  return tot;
++}
++
++int grid::T1DiagSetTransport(void)
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++  int ax = T1TransportAxis;
++  double L = DomainLeftEdge[ax], W = DomainRightEdge[ax] - DomainLeftEdge[ax];
++  double s0 = T1TransportSlab[0], s1 = T1TransportSlab[1];
++  if (!(ax >= 0 && ax < GridRank && W > 0 && s1 > s0 && s1 - s0 < W &&
++	s0 >= L && s0 < L + W && T1TransportDensityIn > 0 &&
++	T1TransportDensityOut > 0 && T1TransportPressure > 0))
++    ENZO_FAIL("T1DiagSetTransport: bad axis, slab, densities or pressure.\n");
++
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++  int TENum = FindField(TotalEnergy, FieldType, NumberOfBaryonFields);
++  int GENum = FindField(InternalEnergy, FieldType, NumberOfBaryonFields);
++  int V1Num = FindField(Velocity1, FieldType, NumberOfBaryonFields);
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  int ColNum = FindField(T1Colour, FieldType, NumberOfBaryonFields);
++  if (DensNum < 0 || TENum < 0 || V1Num < 0 || FloorNum < 0)
++    ENZO_FAIL("T1DiagSetTransport: a field is missing.\n");
++  if (HydroMethod != PPM_DirectEuler)
++    ENZO_FAIL("T1DiagSetTransport: PPM only.\n");
++
++  double v2 = 0;
++  for (int dim = 0; dim < GridRank; dim++)
++    v2 += T1TransportVelocity[dim]*T1TransportVelocity[dim];
++  int i, j, k, n, ijk[3];
++  for (k = 0; k < GridDimension[2]; k++)
++    for (j = 0; j < GridDimension[1]; j++)
++      for (i = 0; i < GridDimension[0]; i++) {
++	int index = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	ijk[0] = i; ijk[1] = j; ijk[2] = k;
++	double a = CellLeftEdge[ax][ijk[ax]], b = a + CellWidth[ax][ijk[ax]];
++	double f = T1SlabOverlap(a, b, s0, s1, L, W)/(b - a);
++	if (f > 1) f = 1;
++	double d = f*T1TransportDensityIn + (1 - f)*T1TransportDensityOut;
++	double eint = T1TransportPressure/((Gamma - 1)*d);
++	BaryonField[DensNum][index] = d;
++	BaryonField[FloorNum][index] = f*T1TransportDensityIn;
++	if (ColNum >= 0)
++	  BaryonField[ColNum][index] = 0;
++	for (int dim = 0; dim < GridRank; dim++)
++	  BaryonField[V1Num+dim][index] = T1TransportVelocity[dim];
++	BaryonField[TENum][index] = eint + 0.5*v2;
++	if (GENum >= 0)
++	  BaryonField[GENum][index] = eint;
++      }
++
++  if (T1FloorColourRegionFlagTracers) {
++    if (FloorHistoryTracerAttribute < 0 ||
++	FloorHistoryTracerAttribute >= NumberOfParticleAttributes)
++      ENZO_FAIL("T1DiagSetTransport: flagging tracers needs a tracer attribute.\n");
++    for (n = 0; n < NumberOfParticles; n++) {
++      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	continue;
++      double x = ParticlePosition[ax][n];
++      if ((x >= s0 && x < s1) || (x + W >= s0 && x + W < s1))
++	ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++    }
++  }
++  return SUCCESS;
++}
++
+ int grid::T1DiagSetCover(int NumberOfCovers, grid *Covers[])
+ {
+   delete [] T1Cover;
