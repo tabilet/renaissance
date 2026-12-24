@@ -95,3 +95,11 @@ not in `run.py`.
   to the unbroken run at cycle 40 with the same times; a restart that takes no step leaves the
   dump's grids unchanged; the first version (which also wrapped particles) gave bitwise the same
   collapse, and its KH control restarted from DD0002 was bitwise equal at DD0004 and DD0008.
+  Communication is fail-closed (after Dots' 17:27 and 18:00 UTC reviews): the returns of
+  `CommunicationSendRegion`, `CommunicationBufferedSend`, `MPI_Irecv` and the blocking `MPI_Recv`
+  (with `MPI_Get_count`) are checked; before `CommunicationReceiveHandler` consumes any buffer,
+  the helper completes every receive it posted with a checked `MPI_Waitall` and checks that each
+  is an overlap copy, each request is null, the count equals the size posted, and the source and
+  tag are the expected ones; afterwards every receive must have been consumed. Under
+  `STG04_TRIAL_HOOKS` (trial builds only) `STG04_TRIAL_RECV_FAIL=count|status` injects a
+  completion failure on `STG04_TRIAL_RECV_FAIL_RANK`.

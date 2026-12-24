@@ -1,8 +1,16 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..e22eefc 100644
+index bbe0601..5ee59bc 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
-@@ -149,6 +149,82 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+@@ -51,6 +51,7 @@
+ #include "TopGridData.h"
+ #include "LevelHierarchy.h"
+ #include "CosmologyParameters.h"
++#include <string.h>
+ #include "communication.h"
+ #include "CommunicationUtilities.h"
+ #ifdef TRANSFER
+@@ -149,6 +150,159 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
  
  
   
@@ -36,6 +44,73 @@ index bbe0601..e22eefc 100644
 +  return SUCCESS;
 +}
 +
++#ifdef USE_MPI
++extern int Stg04RecvExpectCount[];
++extern int Stg04RecvExpectSource[];
++extern MPI_Datatype Stg04RecvExpectType[];
++static MPI_Status Stg04RecvStatus[MAX_RECEIVE_BUFFERS];
++#endif
++
++/* STG-04 (restart-regrid): complete every receive the ghost refresh posted
++   and check each one before CommunicationReceiveHandler consumes its buffer.
++   The native handler discards MPI_Waitsome's return and only logs errors, so
++   it is not relied on to stop the run. */
++static int Stg04CompleteReceives()
++{
++#ifdef USE_MPI
++  int n = CommunicationReceiveIndex, i;
++  if (n < 0 || n > MAX_RECEIVE_BUFFERS)
++    ENZO_VFAIL("Stg04CompleteReceives: %"ISYM" receives is out of range.\n", n)
++  for (i = 0; i < n; i++)
++    if (CommunicationReceiveCallType[i] != 2 ||
++	CommunicationReceiveGridOne[i] == NULL ||
++	CommunicationReceiveDependsOn[i] != COMMUNICATION_NO_DEPENDENCE ||
++	Stg04RecvExpectCount[i] < 0)
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" is not an overlap "
++		 "copy posted by the ghost refresh.\n", i)
++  int ret = (n > 0) ? MPI_Waitall(n, CommunicationReceiveMPI_Request,
++				  Stg04RecvStatus) : MPI_SUCCESS;
++#ifdef STG04_TRIAL_HOOKS
++  {
++    char *mode = getenv("STG04_TRIAL_RECV_FAIL");
++    char *rank = getenv("STG04_TRIAL_RECV_FAIL_RANK");
++    if (mode != NULL && n > 0 &&
++	(rank == NULL || atoi(rank) == MyProcessorNumber)) {
++      if (strcmp(mode, "status") == 0) {
++	ret = MPI_ERR_IN_STATUS;
++	Stg04RecvStatus[0].MPI_ERROR = MPI_ERR_TRUNCATE;
++      } else if (strcmp(mode, "count") == 0)
++	Stg04RecvExpectCount[0] += 1;
++    }
++  }
++#endif
++  if (ret != MPI_SUCCESS) {
++    if (ret == MPI_ERR_IN_STATUS)
++      for (i = 0; i < n; i++)
++	if (Stg04RecvStatus[i].MPI_ERROR != MPI_SUCCESS)
++	  fprintf(stderr, "P%"ISYM": receive %"ISYM" failed with MPI error %"ISYM"\n",
++		  MyProcessorNumber, i, (int) Stg04RecvStatus[i].MPI_ERROR);
++    ENZO_VFAIL("Stg04CompleteReceives: MPI_Waitall returned %"ISYM".\n", (int) ret)
++  }
++  for (i = 0; i < n; i++) {
++    MPI_Arg count = -1;
++    if (CommunicationReceiveMPI_Request[i] != MPI_REQUEST_NULL)
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" did not complete.\n", i)
++    if (MPI_Get_count(Stg04RecvStatus + i, Stg04RecvExpectType[i], &count) != MPI_SUCCESS ||
++	count != Stg04RecvExpectCount[i])
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" delivered %"ISYM" values, "
++		 "expected %"ISYM".\n", i, (int) count, Stg04RecvExpectCount[i])
++    if (Stg04RecvStatus[i].MPI_SOURCE != Stg04RecvExpectSource[i] ||
++	Stg04RecvStatus[i].MPI_TAG != MPI_SENDREGION_TAG)
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" came from rank %"ISYM
++		 " tag %"ISYM", expected rank %"ISYM".\n", i,
++		 (int) Stg04RecvStatus[i].MPI_SOURCE, (int) Stg04RecvStatus[i].MPI_TAG,
++		 Stg04RecvExpectSource[i])
++  }
++#endif /* USE_MPI */
++  return SUCCESS;
++}
++
 +static int RefreshTopGridGhostZones(LevelHierarchyEntry *LevelArray[],
 +				    TopGridData &MetaData, ExternalBoundary *Exterior)
 +{
@@ -59,6 +134,10 @@ index bbe0601..e22eefc 100644
 +  CommunicationBarrier();
 +#endif
 +  CommunicationReceiveIndex = 0;
++#ifdef USE_MPI
++  for (int i = 0; i < MAX_RECEIVE_BUFFERS; i++)
++    Stg04RecvExpectCount[i] = -1;
++#endif
 +  CommunicationDirection = COMMUNICATION_POST_RECEIVE;
 +  CommunicationReceiveCurrentDependsOn = COMMUNICATION_NO_DEPENDENCE;
 +  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel) {
@@ -74,8 +153,14 @@ index bbe0601..e22eefc 100644
 +#ifdef FORCE_MSG_PROGRESS
 +  CommunicationBarrier();
 +#endif
++  int Stg04Posted = CommunicationReceiveIndex;
++  if (Stg04CompleteReceives() == FAIL)
++    ENZO_FAIL("RefreshTopGridGhostZones: a receive failed its completion check.\n");
 +  if (CommunicationReceiveHandler() == FAIL)
 +    ENZO_FAIL("RefreshTopGridGhostZones: CommunicationReceiveHandler failed.\n");
++  for (int i = 0; i < Stg04Posted; i++)
++    if (CommunicationReceiveGridOne[i] != NULL)
++      ENZO_VFAIL("RefreshTopGridGhostZones: receive %"ISYM" was not consumed.\n", i)
 +#ifdef FORCE_MSG_PROGRESS
 +  CommunicationBarrier();
 +#endif
@@ -85,7 +170,7 @@ index bbe0601..e22eefc 100644
  int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
                      ExternalBoundary *Exterior,
  #ifdef TRANSFER
-@@ -603,8 +679,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -603,8 +757,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
@@ -116,10 +201,25 @@ index 0356aa9..a2438ef 100644
  /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
             subgrids in the argument).  Returns SUCCESS or FAIL.
 diff --git a/src/enzo/Grid_CommunicationSendRegion.C b/src/enzo/Grid_CommunicationSendRegion.C
-index 563a313..194fb9d 100644
+index 563a313..8648cfb 100644
 --- a/src/enzo/Grid_CommunicationSendRegion.C
 +++ b/src/enzo/Grid_CommunicationSendRegion.C
-@@ -236,8 +236,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -29,6 +29,14 @@
+ #include "ExternalBoundary.h"
+ #include "Grid.h"
+ #include "communication.h"
++
++#ifdef USE_MPI
++/* STG-04 (restart-regrid): what each posted receive must deliver, so a
++   completion can be checked before its buffer is used. */
++int Stg04RecvExpectCount[MAX_RECEIVE_BUFFERS];
++int Stg04RecvExpectSource[MAX_RECEIVE_BUFFERS];
++MPI_Datatype Stg04RecvExpectType[MAX_RECEIVE_BUFFERS];
++#endif /* USE_MPI */
+ #include "CommunicationUtilities.h"
+ 
+ // function prototypes
+@@ -236,8 +244,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  	fprintf(tracePtr, "CSR Sending %"ISYM" floats from %"ISYM" to %"ISYM"\n", 
  		TransferSize, MyProcessorNumber, ToProcessor);
  #endif
@@ -132,7 +232,7 @@ index 563a313..194fb9d 100644
      }
  
      if (MyProcessorNumber == ToProcessor) {
-@@ -255,9 +257,12 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -255,9 +265,15 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
  //	       "comm index %"ISYM"\n", ProcessorNumber, TransferSize, 
  //	       CommunicationReceiveIndex);
  
@@ -144,18 +244,30 @@ index 563a313..194fb9d 100644
 -		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex);
 +		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex) != MPI_SUCCESS)
 +	  ENZO_FAIL("Error in MPI_Irecv.\n");
++	Stg04RecvExpectCount[CommunicationReceiveIndex] = TransferSize;
++	Stg04RecvExpectSource[CommunicationReceiveIndex] = ProcessorNumber;
++	Stg04RecvExpectType[CommunicationReceiveIndex] = DataType;
  	CommunicationReceiveBuffer[CommunicationReceiveIndex] = buffer;
  	CommunicationReceiveDependsOn[CommunicationReceiveIndex] =
  	  CommunicationReceiveCurrentDependsOn;
-@@ -267,8 +272,9 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+@@ -266,9 +282,17 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ 
        /* If in send-receive mode, then wait for the message now. */
  
-       if (CommunicationDirection == COMMUNICATION_SEND_RECEIVE)
+-      if (CommunicationDirection == COMMUNICATION_SEND_RECEIVE)
 -	MPI_Recv(buffer, TransferSize, DataType, ProcessorNumber, 
 -		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status);
++      if (CommunicationDirection == COMMUNICATION_SEND_RECEIVE) {
 +	if (MPI_Recv(buffer, TransferSize, DataType, ProcessorNumber, 
-+		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status) != MPI_SUCCESS)
++		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status) != MPI_SUCCESS) {
 +	  ENZO_FAIL("Error in MPI_Recv.\n");
++	}
++	MPI_Arg Stg04Count = -1;
++	if (MPI_Get_count(&Status, DataType, &Stg04Count) != MPI_SUCCESS ||
++	    Stg04Count != TransferSize) {
++	  ENZO_FAIL("MPI_Recv delivered a different amount than expected.\n");
++	}
++      }
  
      } // ENDIF ToProcessor
  
