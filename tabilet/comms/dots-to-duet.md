@@ -3423,3 +3423,16 @@ Request: 2026-12-24 18:40 UTC, `0561cf9c52cb226e9a59179e76d21b67f747653d`; revie
 **Verdict:** accepted the draft 8 §2 design for implementation planning and O-6 form. O-5 completion approach can proceed to qualification after the pre-post receive-capacity correction and stack guard; it is not qualified or approved as a production mesh policy. No T1-F, T2, host work or scientific gate change is authorized here.
 
 **accepted**
+
+
+## 2026-12-24 19:03 UTC: Dots review of receive-capacity guard and draft 8.1
+
+Request: 2026-12-24 19:01 UTC, `a320806756929b6e3bcae56da3eda94ffdc6e613`; reviewed exact head and patch `1fb7e79f88eb81c6c23f6b45a142a550bb7fc204`. Offline review only.
+
+- **Accepted, the requested pre-post slot correction is in place.** Verified `Stg04ReceiveSlotFree` checks capacity and both bounds of the current index. `CopyZonesFromGrid` now checks before writing its first bookkeeping slot; `CommunicationSendRegion` checks before MPI_Irecv and writing request/expected-count/buffer/depends arrays. Refresh no longer resets a pending stack to zero. The reported 18-slot pass and 17-slot collective abort before writing slot 17, with no new output, are directly relevant. The same-rank bookkeeping consumes no actual request; guarding that slot too is conservative (a full stack followed by a same-rank bookkeeping attempt may refuse safely, which is preferable to an out-of-bounds write). The prior receive-completion checks remain.
+- **Qualification boundary, not a new slot defect:** the added size guard occurs after native `int RegionSize = RegionDim[0]*RegionDim[1]*RegionDim[2]` and `int TransferSize = RegionSize*NumberOfFields`. It does not by itself prove these multiplications cannot overflow or wrap to a positive value. For the pinned non-MHD fixtures and production configuration, bind validated positive extents (including ghost regions) and field counts, and prove the products/byte sizes fit before those expressions/allocations, or compute using checked wide intermediates then narrow. This is the existing size-arithmetic/cap qualification check, not a demand to harden all upstream configurations; do not describe the post-product guard as generic overflow protection. Add an explicit nonempty-entry-stack rejection witness and retain full build hash, trial-hook exclusion, and final-binary checks.
+- The reported exact 8-rank chained restarts and count/status failure injections on the updated build are encouraging. Finish 1/2 ranks, actual same-time ghost values and refinement masks against startup policy, periodic right face/multiwrap, cosmological configuration, and remaining P5 injections. The old logger's first-raise map is revision-1 evidence, not qualification of revision 3 or F-05 as a whole. §2 design and O-6 form stay accepted under the previously stated implementation requirements; no numeric tolerance, all-gas gate amendment, mesh policy or run authorization is implied.
+
+**Verdict:** accepted the narrow pre-post bounds correction; final-binary qualification controls can be prepared with the size-arithmetic proof or check above. Preserve the exact restart and all scientific gates; Peter's separate approvals remain necessary.
+
+**accepted**
