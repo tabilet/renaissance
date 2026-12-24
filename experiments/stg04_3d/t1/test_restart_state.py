@@ -41,7 +41,10 @@ class RestartState(unittest.TestCase):
         # Dots' 08:38 UTC review: never a silent zero on a dump without the counters
         added = "\n".join(_added(self.text, "src/enzo/Group_ReadAllData.C"))
         for piece in ("if (metadata_group == h5_error)", "if (attr == h5_error)",
-                      "npts == MAX_DEPTH_OF_HIERARCHY", "H5T_INTEGER",
+                      "dims[0] == MAX_DEPTH_OF_HIERARCHY", "H5Sget_simple_extent_ndims(space) == 1",
+                      "H5Tget_size(atype) == H5Tget_size(HDF5_INT)",
+                      "H5Tget_sign(atype) == H5Tget_sign(HDF5_INT)", "H5Tclose(atype);",
+                      "H5T_INTEGER",
                       "H5Aread(attr, HDF5_INT, LevelCycleCount) >= 0",
                       "if (LevelCycleCount[lev] < 0)"):
             self.assertIn(piece, added)

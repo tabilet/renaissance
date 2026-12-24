@@ -1,5 +1,5 @@
 diff --git a/src/enzo/Group_ReadAllData.C b/src/enzo/Group_ReadAllData.C
-index 4c7ed2c..199dade 100644
+index 4c7ed2c..bd5ec81 100644
 --- a/src/enzo/Group_ReadAllData.C
 +++ b/src/enzo/Group_ReadAllData.C
 @@ -384,7 +384,10 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
@@ -14,7 +14,7 @@ index 4c7ed2c..199dade 100644
  #ifndef SINGLE_HDF5_OPEN_ON_INPUT
  
      file_id = H5Fopen(groupfilename, H5F_ACC_RDONLY, H5P_DEFAULT);
-@@ -396,9 +399,35 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
+@@ -396,9 +399,50 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
      H5E_BEGIN_TRY{
        metadata_group = H5Gopen(file_id, "Metadata");
      }H5E_END_TRY
@@ -34,11 +34,26 @@ index 4c7ed2c..199dade 100644
 +      }H5E_END_TRY
 +      if (attr == h5_error)
 +        ENZO_VFAIL("Restart: %s has no LevelCycleCount.\n", groupfilename)
++      /* exactly what Group_WriteAllData writes: a rank-1 array of
++         MAX_DEPTH_OF_HIERARCHY integers of HDF5_INT's size and sign, so
++         the read converts nothing and cannot saturate */
++      int shapeok = 0, typeok = 0;
 +      space = H5Aget_space(attr);
-+      hssize_t npts = (space == h5_error) ? -1 : H5Sget_simple_extent_npoints(space);
-+      if (space != h5_error) H5Sclose(space);
-+      int classok = (H5Tget_class(H5Aget_type(attr)) == H5T_INTEGER);
-+      int readok = classok && npts == MAX_DEPTH_OF_HIERARCHY &&
++      if (space != h5_error) {
++        hsize_t dims[2] = {0, 0};
++        shapeok = (H5Sget_simple_extent_ndims(space) == 1 &&
++                   H5Sget_simple_extent_dims(space, dims, NULL) == 1 &&
++                   dims[0] == MAX_DEPTH_OF_HIERARCHY);
++        H5Sclose(space);
++      }
++      hid_t atype = H5Aget_type(attr);
++      if (atype != h5_error) {
++        typeok = (H5Tget_class(atype) == H5T_INTEGER &&
++                  H5Tget_size(atype) == H5Tget_size(HDF5_INT) &&
++                  H5Tget_sign(atype) == H5Tget_sign(HDF5_INT));
++        H5Tclose(atype);
++      }
++      int readok = shapeok && typeok &&
 +        H5Aread(attr, HDF5_INT, LevelCycleCount) >= 0;
 +      H5Aclose(attr);
 +      if (!readok)
@@ -53,7 +68,7 @@ index 4c7ed2c..199dade 100644
        if(CheckpointRestart == TRUE) { // We only need these in a checkpoint
          FLOAT dtThisLevelCopy[MAX_DEPTH_OF_HIERARCHY];
          FLOAT dtThisLevelSoFarCopy[MAX_DEPTH_OF_HIERARCHY];
-@@ -413,8 +442,6 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
+@@ -413,8 +457,6 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
          readAttribute(metadata_group, HDF5_PREC, "Time",
              &MetaData.Time, TRUE);
        }

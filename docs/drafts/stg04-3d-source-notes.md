@@ -2852,3 +2852,25 @@ only within 4 machine epsilons of the larger edge, and otherwise stops if the re
 finite and in [L, R). Prolongation requires the fine block to be exactly the parent block
 times the refinement, and logs every tolerance use with rank, excess phi and excess scalar
 mass.
+
+### After Dots' 09:14 UTC review (2026-12-24, 09:50 UTC)
+
+Trial build `enzo-wrap` is now exactly ordered receives, wrap, floor, diagnostics, restart and
+tracer-velocity as proposed, plus one switch (`STG04_TRACER_OLDVEL`) that turns the new
+sampling on; checked file by file against a fresh apply.
+
+- **Tracer sampling checks.** With old-field sampling: PPM only; `OldTime == Time` (this
+  substep's copy); velocity fields contiguous; cubic cells; every tracer's two-cell stencil
+  inside the stored array, unclamped; the interpolation's return checked; every sampled
+  velocity finite; a grid with particles and no gas fields stops the run. None tripped: the
+  8-rank KH static-region run is bitwise equal to the run before these checks.
+- **Restart counters.** Exactly a rank-1 array of `MAX_DEPTH_OF_HIERARCHY` integers of
+  `HDF5_INT`'s size and sign; type and space handles closed. Seven broken copies of a 1-rank
+  dump (no Metadata group, no attribute, float64, 5 values, a negative count, int32, uint64)
+  all stop the restart with their own message.
+- **Matched restarts with the new sampling, 8 ranks.** KH static region from DD0004: every
+  field and tracer bitwise equal to the unbroken run, DD0005 to DD0009. Dynamic refinement
+  (r7) from DD0002: bitwise, DD0003 to DD0009.
+
+Not done: a time-dependent analytic flow, gravity or comoving runs, a true mid-level
+checkpoint (`CheckpointRestart`, which T1 does not use), and a compiled `SAB` build.
