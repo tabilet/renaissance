@@ -82,6 +82,7 @@ def base(cfg, cosmo=clock.PLAN):
         "with_radiative_cooling": "1",
         "cmb_temperature_floor": "1",
         "Compton_xray_heating": "0",
+        "StaticHierarchy": "0",                   # Enzo's default (TRUE) never refines
         "MaximumRefinementLevel": str(cfg.max_level),
         "CellFlaggingMethod": "2 4 6",            # baryon and DM overdensity, Jeans length
         "MinimumMassForRefinementLevelExponent": "-0.2",   # super-Lagrangian (plan section 1)

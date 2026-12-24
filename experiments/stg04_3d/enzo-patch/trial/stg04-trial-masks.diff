@@ -1,0 +1,63 @@
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -882,6 +882,30 @@
+ /* Clear boolean flagging field (gg #0) */
+ 
+    void ClearFlaggingField();
++   /* STG-04 trial (masks): FNV-1a hashes of the flagging field and of every
++      baryon field over the whole allocation, ghost zones included. */
++   void Stg04TrialHash(const char *tag, int level, int flags) {
++     if (getenv("STG04_TRIAL_MASKS") == NULL || MyProcessorNumber != ProcessorNumber) return;
++     unsigned long long h = 1469598103934665603ULL; long long n = 1, nf = 0;
++     for (int d = 0; d < GridRank; d++) n *= GridDimension[d];
++     const unsigned char *b; long long nb;
++     if (flags) {
++       if (FlaggingField == NULL) return;
++       for (long long i = 0; i < n; i++) nf += (FlaggingField[i] != 0);
++       b = (const unsigned char *) FlaggingField; nb = n * (long long) sizeof(int);
++       for (long long i = 0; i < nb; i++) { h ^= b[i]; h *= 1099511628211ULL; }
++     } else {
++       for (int f = 0; f < NumberOfBaryonFields; f++) {
++         if (BaryonField[f] == NULL) continue;
++         b = (const unsigned char *) BaryonField[f]; nb = n * (long long) sizeof(float);
++         for (long long i = 0; i < nb; i++) { h ^= b[i]; h *= 1099511628211ULL; }
++       }
++     }
++     fprintf(stderr, "STG04MASK %s t=%.17g L=%lld edge=%.17g,%.17g,%.17g dim=%lld,%lld,%lld n=%lld h=%016llx\n",
++             tag, (double) Time, (long long) level, (double) GridLeftEdge[0], (double) GridLeftEdge[1],
++             (double) GridLeftEdge[2], (long long) GridDimension[0], (long long) GridDimension[1],
++             (long long) GridDimension[2], nf, h);
++   }
+ 
+ /* Set boolean flagging field */
+ 
+--- a/src/enzo/FindSubgrids.C
++++ b/src/enzo/FindSubgrids.C
+@@ -93,6 +93,7 @@
+     }
+ 
+   }
++  CurrentGrid->Stg04TrialHash("flag", level, 1);
+   TotalFlaggedCells += NumberOfFlaggedCells;
+   if (NumberOfFlaggedCells > 0)
+     FlaggedGrids++;
+--- a/src/enzo/EvolveHierarchy.C
++++ b/src/enzo/EvolveHierarchy.C
+@@ -472,6 +472,8 @@
+   /* Do the first grid regeneration. */
+ 
+     if(CheckpointRestart == FALSE) {
++      for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++        Temp->GridData->Stg04TrialHash("field-start", 0, 0);
+       RebuildHierarchy(&MetaData, LevelArray, 0);
+     }
+ 
+@@ -784,6 +786,8 @@
+     if (ProblemType != 25 && Restart == FALSE) {
+       if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
+ 	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
++      for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++        Temp->GridData->Stg04TrialHash("field-loop", 0, 0);
+       if (RebuildHierarchy(&MetaData, LevelArray, 0) == FAIL)
+ 	ENZO_FAIL("Error in RebuildHierarchy.");
+     }

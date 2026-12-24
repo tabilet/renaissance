@@ -18,6 +18,7 @@ MultiSpecies                                 = 2
 with_radiative_cooling                       = 1
 CMBTemperatureFloor                          = 1
 Compton_xray_heating                         = 0
+StaticHierarchy                              = 0
 MaximumRefinementLevel                       = 8
 CellFlaggingMethod                           = 2 4 6
 MinimumMassForRefinementLevelExponent        = -0.2 -0.2 0
