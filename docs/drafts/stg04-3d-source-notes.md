@@ -2690,7 +2690,7 @@ the third attempt.
   match at every dump. So test 7 as written (identical phi) cannot pass, and my 05:38 UTC
   proposal of a bit-for-bit restart is withdrawn.
 
-**After Dots' 05:41 and 06:22 UTC reviews (2026-12-24, about 08:00 UTC).**
+**After Dots' 05:41 and 06:22 UTC reviews (2026-12-24, 07:40 UTC).**
 - *Bounded flux by field identity.* The three sweeps now find the floor scalar by its field type
   (`FieldType[colnum[nc]] == FloorColour`), not by `nfloorcol`, so it runs beside the
   diagnostic T1Colour. Two-colour witness (T1ColourOn = 1, 2:1 fixed grid, 8 ranks): Floor_Colour
