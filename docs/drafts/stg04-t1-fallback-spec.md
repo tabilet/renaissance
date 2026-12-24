@@ -541,6 +541,17 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   probe line; otherwise it refuses. The resume dump's hashes are taken before it is linked and
   checked after Enzo exits, as before; binding the selected checkpoint to its verified
   manifest and SEAL comes with revision 3's seals (§2.6).
+- **Bounded memory (after Dots' 22:36 UTC review):** above 1,000,000 particles the comparison
+  streams one grid at a time into 64 bucket files by (type, ID), then sorts and hashes one
+  bucket at a time; rows hold (type, ID, owning-grid position index, every one-dimensional
+  dataset of the grid's particle length, little-endian). Every grid must have the same particle
+  schema and the required datasets; a frozen schema can be required exactly; grids are matched
+  by position, and a grid outside the tree or placed twice is a failure. Measured on two
+  synthetic dumps of 256³ = 16,777,216 particles on 64 grids written in opposite orders: equal
+  in 15 s with a peak of 196 MB, about 1.6 GB of scratch per dump, removed afterwards; one value
+  changed by one unit in the last place is reported. The production schema is to be frozen from
+  the sealed build's own first output (the cosmology fixture's is particle_index, _mass,
+  _position_x/y/z, _type and _velocity_x/y/z, all one-dimensional).
 - **Measured (real build `5e09d838`, cosmology, 2 ranks):** a `StopCycle` stop dump (phase 1)
   and a mid-run sample (phase 0) each reload as a probe with the same state by that comparison
   (Enzo writes an unrebuilt reload's grids in another order, which the earlier order-sensitive

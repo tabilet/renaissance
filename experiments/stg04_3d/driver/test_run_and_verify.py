@@ -47,10 +47,20 @@ class FakeFile:
             fn(name, FakeDataset(self.ds[name]))
 
     def __getitem__(self, name):
-        return FakeDataset(self.ds[name.lstrip("/")])
+        name = name.lstrip("/")
+        if name in self.ds:
+            return FakeDataset(self.ds[name])
+        if any(k.startswith(name + "/") for k in self.ds):          # a group
+            return types.SimpleNamespace(keys=lambda: sorted({k[len(name) + 1:].split("/")[0]
+                                                               for k in self.ds if k.startswith(name + "/")}))
+        raise KeyError(name)
 
     def __contains__(self, name):
-        return name.lstrip("/") in self.ds
+        name = name.lstrip("/")
+        return name in self.ds or any(k.startswith(name + "/") for k in self.ds)
+
+    def close(self):
+        pass
 
 
 FAKE_H5PY = types.SimpleNamespace(File=FakeFile)
@@ -111,7 +121,9 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
         ds.pop(k)
     with open(stem + ".cpu0000", "w") as f:
         json.dump(ds, f)
-    hier += [f"Pointer: Grid[{gid}]->NextGridThisLevel = 0" for gid, _, _ in grids]
+    ids_ = [gid for gid, _, _ in grids]                 # one top-level chain, as Enzo writes it
+    hier += [f"Pointer: Grid[{gid}]->NextGridThisLevel = {ids_[k + 1] if k + 1 < len(ids_) else 0}"
+             for k, gid in enumerate(ids_)]
     with open(stem + ".hierarchy", "w") as f:
         f.write("\n".join(hier) + "\n")
     with open(stem + ".boundary", "w") as f:
@@ -357,6 +369,28 @@ class Verify(unittest.TestCase):
                         .replace("GridRightEdge = 0.7 1 1", "GridRightEdge = 0.6 1 1"))
             self.assertTrue(any("same bounds" in x for x in ev.particle_rows(FAKE_H5PY, f_)["problems"]))
 
+    def test_bounded_particle_comparison_matches_and_catches(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0)
+            b = enzo_like_dump(d, 2, 90, 30.0)
+            sc = os.path.join(d, "scratch")
+            self.assertEqual(ev.compare_particles_bounded(FAKE_H5PY, a, b, sc), [])
+            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": {
+                "shape": [3], "dtype": "f8", "fletcher32": True, "data": [0.5, 0.5, 0.5000000000000001]}})
+            self.assertIn("particle values by (type, ID) differ", ev.compare_particles_bounded(FAKE_H5PY, a, c, sc))
+            e = enzo_like_dump(d, 4, 90, 30.0, extra={"Grid00000001/particle_index": {
+                "shape": [3], "dtype": "i8", "fletcher32": True, "data": [100, 101, 101]}})
+            self.assertTrue(any("repeated particle identities" in x
+                                for x in ev.compare_particles_bounded(FAKE_H5PY, a, e, sc)))
+            self.assertEqual(os.listdir(sc), [])                    # its scratch is removed
+            old = ev.PARTICLE_ROWS_MAX
+            ev.PARTICLE_ROWS_MAX = 0                                # compare_states takes this path
+            try:
+                self.assertEqual(ev.compare_states(FAKE_H5PY, a, b, scratch=sc), [])
+                self.assertTrue(ev.compare_states(FAKE_H5PY, a, c, scratch=sc))
+            finally:
+                ev.PARTICLE_ROWS_MAX = old
+
     def test_state_includes_bounds_and_tree(self):
         with tempfile.TemporaryDirectory() as d:
             a = enzo_like_dump(d, 5, 90, 30.0)
@@ -367,7 +401,7 @@ class Verify(unittest.TestCase):
                 f.write(text.replace("GridLeftEdge = 0.1 0 0", "GridLeftEdge = 0.15 0 0"))
             self.assertTrue(any("bounds" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
             with open(b + ".hierarchy", "w") as f:
-                f.write(text.replace("NextGridThisLevel = 0", "NextGridThisLevel = 2", 1))
+                f.write(text.replace("Grid[1]->NextGridThisLevel = 2", "Grid[1]->NextGridThisLevel = 0", 1))
             self.assertTrue(any("tree" in x for x in ev.compare_dumps(FAKE_H5PY, a, b)))
 
     def test_reload_time_taken_again_after_setup(self):
