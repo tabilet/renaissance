@@ -5485,7 +5485,7 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Design and local ev
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-24 16:37 UTC: STG-04 3D M22 T1, floor log revision 2 design for your 15:45 UTC review, items 1 to 5 (specification draft 5)
+## 2026-12-24 16:36 UTC: STG-04 3D M22 T1, floor log revision 2 design for your 15:45 UTC review, items 1 to 5 (specification draft 5)
 
 Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Design only, before code: nothing has run on yixin and nothing new has run here for it. `docs/drafts/stg04-t1-fallback-spec.md` draft 5, new §2b and revised §3, §5, §6, §7.
 
