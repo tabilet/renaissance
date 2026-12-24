@@ -29,6 +29,8 @@ stg04-t1-diagnostics.diff on top (the phi and colour start boxes, the floor puls
 clipping counters), used for tests 4 to 9 only after `diag_equivalence` shows it matches the
 patched build where its additions are off. Problems run as written here; nothing is filled at
 run time but the threshold phi_c (stage B) and the pulse window (from stage A's record)."""
+import math
+
 from experiments.stg04_3d.params import generator as g
 
 # The cosmological problems' explicit first and last samples (Dots ebd2125 third review, item 1):
@@ -114,6 +116,17 @@ def _collapse(floor, tracer_box=((0.3, 0.3, 0.3), (0.7, 0.7, 0.7)), stop_cycle=C
 
 UNEQUAL = {"TopGridDimensions": "32 24 16", "DomainLeftEdge": "0 0 0",
            "DomainRightEdge": "1 0.75 0.5", "TracerParticleCreationRightEdge": "1 0.75 0.5"}
+
+
+def pulse_first_output_base(t1, w):
+    """TimeLastDataDump for a pulse leg: the largest base whose next timed output, at base + w
+    (Enzo's CheckForOutput), is not before the pulse's end t1."""
+    base = t1 - w
+    while base + w < t1:
+        base = math.nextafter(base, math.inf)
+    while math.nextafter(base, -math.inf) + w >= t1:
+        base = math.nextafter(base, -math.inf)
+    return base
 
 
 def _kh(shear=True, max_level=2, stop_time="3.0", dump_dt="0.25", refine="9"):
@@ -477,11 +490,16 @@ def enzo_params(problem, build, phi_c=None, pulse=None, stop=None, gas_state=Non
         t0, t1 = pulse
         if not (float(t1) > float(t0)):
             raise ValueError("the pulse window must have positive length")
+        w = float(t1) - float(t0)
         p.update({"T1ColourOn": "1", "T1ColourMarkFloored": "1",
                   "T1FloorPulseStart": f"{float(t0):.17g}", "T1FloorPulseEnd": f"{float(t1):.17g}",
-                  # the next output after the pulse, then a few more as the gas mixes
-                  "CycleSkipDataDump": "0", "dtDataDump": f"{float(t1) - float(t0):.17g}",
-                  "StopTime": f"{float(t0) + 6 * (float(t1) - float(t0)):.17g}"})
+                  # Sparse before the pulse, by cycle, as in floor test 1; then by time from the
+                  # pulse's end: the first timed output is the first step at or after t1, then
+                  # one each pulse width as the gas mixes. From t = 0 by time, a pulse 6.6e-4
+                  # wide took 7,797 outputs per leg in the rehearsal (source notes §42).
+                  "CycleSkipDataDump": str(COLLAPSE_DUMP_CYCLES), "dtDataDump": f"{w:.17g}",
+                  "TimeLastDataDump": f"{pulse_first_output_base(float(t1), w):.17g}",
+                  "StopTime": f"{float(t0) + 6 * w:.17g}"})
         p.pop("StopCycle")
     elif problem == "pancake":
         p.update(_pancake())

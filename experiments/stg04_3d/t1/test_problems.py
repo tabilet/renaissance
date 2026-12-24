@@ -190,6 +190,23 @@ class Problems(unittest.TestCase):
         with self.assertRaises(ValueError):
             P.enzo_params("pulse_traced", "patched", phi_c=1e-3, pulse=(1.0, 1.1))
 
+    def test_stage_b_outputs_sparse_before_the_pulse(self):
+        """Source notes §42 (Dots' 20:32 UTC review): timed outputs start at the pulse's end, not
+        at t = 0; before it, outputs come by cycle as in floor test 1."""
+        t0, t1 = 5.1582410054288, 5.1582410054288 + 3 * 2.207e-4       # the rehearsal's window
+        p = P.enzo_params("pulse_traced", "diag", phi_c=1e-3, pulse=(t0, t1))
+        w, base = float(p["dtDataDump"]), float(p["TimeLastDataDump"])
+        self.assertAlmostEqual(w, t1 - t0, places=15)
+        self.assertGreaterEqual(base + w, t1)                    # the first timed output: at t1 or after
+        self.assertLess(math.nextafter(base, -math.inf) + w, t1)  # and no later than needed
+        self.assertEqual(p["CycleSkipDataDump"], str(P.COLLAPSE_DUMP_CYCLES))
+        timed = int((float(p["StopTime"]) - base) / w)
+        self.assertLessEqual(timed, 6)
+        for t1_ in (1.0, 1.25, 1e3 + 1e-9, 7.123456789):
+            b = P.pulse_first_output_base(t1_, 0.1)
+            self.assertGreaterEqual(b + 0.1, t1_)
+            self.assertLess(math.nextafter(b, -math.inf) + 0.1, t1_)
+
     def test_ic64_needs_the_gas_state_and_stops_at_cycle_0(self):
         with self.assertRaises(ValueError):
             P.enzo_params("ic_64", "patched")
