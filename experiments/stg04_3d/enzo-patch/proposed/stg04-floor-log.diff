@@ -1,0 +1,343 @@
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..915c766 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -1866,6 +1866,10 @@ int TransferSubgridActiveParticles(grid* Subgrids[], int NumberOfSubgrids,
+ 		 int NumberOfColours, int colnum[], int bottom,
+ 		 float minsupecoef);
+ 
++/* STG-04 floor log (Grid_FloorLog.C). */
++
++int FloorLogRecord(float *FlooredPressure);
++
+ /* PPM Direct Euler Solver. */
+ 
+ int SolvePPM_DE(int CycleNumber, int NumberOfSubgrids, 
+diff --git a/src/enzo/Grid_FloorLog.C b/src/enzo/Grid_FloorLog.C
+new file mode 100644
+index 0000000..d7098d1
+--- /dev/null
++++ b/src/enzo/Grid_FloorLog.C
+@@ -0,0 +1,203 @@
++/***********************************************************************
++/
++/  GRID CLASS: STG-04 FLOOR LOG
++/
++/  PURPOSE:
++/    With FloorLog (source notes §42; Peter's 2026-12-24 14:15 UTC choice
++/    of the plan §6.2 fallback with a floor log), each call of the PPM
++/    solver whose pressure the minimum-pressure floor raised in some cell
++/    appends to floor_log.<rank>.txt in the run directory:
++/
++/      FLOOR t dx nall nact mact ntr ncell
++/        t, dx: the grid's time and cell width (17 digits)
++/        nall: cells raised, ghost zones included
++/        nact: of them, active cells (the finest allowed level has no
++/              subgrids, so no active cell is covered)
++/        mact: their mass (density times cell volume, code units)
++/        ntr:  TRACER lines that follow, one per tracer in a raised
++/              active cell
++/        ncell: CELL lines that follow (FloorLogCells), one per raised cell
++/      CELL t x y z active density p_unfloored p_floored
++/        (FloorLogCells only; ghost cells included, active 1 or 0)
++/
++/    ntr counts tracer hits in this call, repeats across calls included. The
++/    tracers themselves are not written per call (a collapse logged 21.7
++/    million such lines in 40 cycles): each rank keeps the earliest time each
++/    tracer sat in a raised active cell since its last CHECK, and
++/    FloorLogWriteCheck, called by Group_WriteAllData on every rank before
++/    each dump, writes them as
++/
++/      RAISED id t_first
++/      CHECK t cycle nfloor nraised ncell
++/
++/    sorted by id, and then the CHECK line, which counts this stretch's
++/    FLOOR, RAISED and CELL lines so a missing rank or a cut log is found.
++/
++/    "Raised" compares the pressure ComputePressure returned with the floor
++/    and without it (coefficient 0), so the H2 gamma correction is applied
++/    to both alike. Group_WriteAllData closes each stretch with a CHECK line.
++/    Nothing here changes a field.
++/
++************************************************************************/
++
++#include <stdio.h>
++#include <map>
++#include <math.h>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++
++int FindField(int field, int farray[], int numfields);
++
++static std::map<PINT, double> FloorLogRaised;
++
++int grid::FloorLogRecord(float *FlooredPressure)
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++  if (DensNum < 0)
++    ENZO_FAIL("FloorLogRecord: no density field.\n");
++
++  int i, j, k, n, dim, size = 1;
++  for (dim = 0; dim < GridRank; dim++)
++    size *= GridDimension[dim];
++
++  float *Unfloored = new float[size];
++  if (this->ComputePressure(Time, Unfloored, 0) == FAIL)
++    ENZO_FAIL("Error in grid->ComputePressure.\n");
++
++  double vol = 1;
++  for (dim = 0; dim < GridRank; dim++)
++    vol *= double(CellWidth[dim][0]);
++
++  long long nall = 0, nact = 0;
++  double mact = 0;
++  char *Raised = new char[size];
++  for (k = 0; k < GridDimension[2]; k++)
++    for (j = 0; j < GridDimension[1]; j++)
++      for (i = 0; i < GridDimension[0]; i++) {
++	int idx = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	if (!(isfinite(FlooredPressure[idx]) && isfinite(Unfloored[idx])))
++	  ENZO_VFAIL("FloorLogRecord: pressure %"GSYM" (floored) %"GSYM
++		     " (unfloored) at cell %"ISYM".\n", FlooredPressure[idx],
++		     Unfloored[idx], idx)
++	Raised[idx] = (FlooredPressure[idx] > Unfloored[idx]) ? 1 : 0;
++	if (!Raised[idx])
++	  continue;
++	nall++;
++	int active = (i >= GridStartIndex[0] && i <= GridEndIndex[0] &&
++		      j >= GridStartIndex[1] && j <= GridEndIndex[1] &&
++		      k >= GridStartIndex[2] && k <= GridEndIndex[2]);
++	if (active) {
++	  nact++;
++	  mact += double(BaryonField[DensNum][idx])*vol;
++	}
++      }
++
++  if (nall > 0) {
++    /* tracers in raised active cells, by the cell that holds their position */
++    long long ntr = 0;
++    int *cell = new int[NumberOfParticles > 0 ? NumberOfParticles : 1];
++    for (n = 0; n < NumberOfParticles; n++) {
++      cell[n] = -1;
++      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	continue;
++      int c[3] = {0, 0, 0}, ok = 1;
++      for (dim = 0; dim < GridRank; dim++) {
++	double x = (double(ParticlePosition[dim][n]) - double(GridLeftEdge[dim])) /
++	  double(CellWidth[dim][0]);
++	if (!isfinite(x))
++	  ENZO_VFAIL("FloorLogRecord: tracer %"PISYM" has a non-finite position.\n",
++		     ParticleNumber[n])
++	c[dim] = int(floor(x)) + GridStartIndex[dim];
++	if (c[dim] < GridStartIndex[dim] || c[dim] > GridEndIndex[dim])
++	  ok = 0;
++      }
++      if (!ok)
++	continue;
++      int idx = (c[2]*GridDimension[1] + c[1])*GridDimension[0] + c[0];
++      if (Raised[idx]) {
++	cell[n] = idx;
++	ntr++;
++      }
++    }
++    long long ncell = FloorLogCells ? nall : 0;
++
++    char name[64];
++    snprintf(name, 64, "floor_log.%04"ISYM".txt", MyProcessorNumber);
++    FILE *fp = fopen(name, "a");
++    int bad = (fp == NULL);
++    if (!bad && fprintf(fp, "FLOOR %.17g %.17g %lld %lld %.17g %lld %lld\n",
++			double(Time), double(CellWidth[0][0]), nall, nact, mact,
++			ntr, ncell) < 0)
++      bad = 1;
++    for (n = 0; n < NumberOfParticles; n++)
++      if (cell[n] >= 0) {
++	std::map<PINT, double>::iterator it = FloorLogRaised.find(ParticleNumber[n]);
++	if (it == FloorLogRaised.end())
++	  FloorLogRaised[ParticleNumber[n]] = double(Time);
++	else if (double(Time) < it->second)
++	  it->second = double(Time);
++      }
++    if (FloorLogCells)
++      for (k = 0; k < GridDimension[2] && !bad; k++)
++	for (j = 0; j < GridDimension[1] && !bad; j++)
++	  for (i = 0; i < GridDimension[0] && !bad; i++) {
++	    int idx = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	    if (!Raised[idx])
++	      continue;
++	    int active = (i >= GridStartIndex[0] && i <= GridEndIndex[0] &&
++			  j >= GridStartIndex[1] && j <= GridEndIndex[1] &&
++			  k >= GridStartIndex[2] && k <= GridEndIndex[2]);
++	    double x = CellLeftEdge[0][i] + 0.5*CellWidth[0][i];
++	    double y = (GridRank > 1) ? CellLeftEdge[1][j] + 0.5*CellWidth[1][j] : 0;
++	    double z = (GridRank > 2) ? CellLeftEdge[2][k] + 0.5*CellWidth[2][k] : 0;
++	    if (fprintf(fp, "CELL %.17g %.17g %.17g %.17g %d %.17g %.17g %.17g\n",
++			double(Time), x, y, z, active, double(BaryonField[DensNum][idx]),
++			double(Unfloored[idx]), double(FlooredPressure[idx])) < 0)
++	      bad = 1;
++	  }
++    if (fp != NULL && fclose(fp) != 0)
++      bad = 1;
++    if (bad)
++      ENZO_FAIL("FloorLog: cannot write the floor log.\n");
++    FloorLogEventLines += 1;
++    FloorLogCellLines += ncell;
++    delete [] cell;
++  }
++
++  delete [] Raised;
++  delete [] Unfloored;
++  return SUCCESS;
++}
++
++/* Called by Group_WriteAllData on every rank before each dump. */
++int FloorLogWriteCheck(double t, int cycle)
++{
++  char name[64];
++  snprintf(name, 64, "floor_log.%04"ISYM".txt", MyProcessorNumber);
++  FILE *fp = fopen(name, "a");
++  int bad = (fp == NULL);
++  long long nraised = 0;
++  for (std::map<PINT, double>::iterator it = FloorLogRaised.begin();
++       it != FloorLogRaised.end() && !bad; ++it, nraised++)
++    if (fprintf(fp, "RAISED %"PISYM" %.17g\n", it->first, it->second) < 0)
++      bad = 1;
++  if (!bad && fprintf(fp, "CHECK %.17g %"ISYM" %lld %lld %lld\n", t, cycle,
++		      FloorLogEventLines, nraised, FloorLogCellLines) < 0)
++    bad = 1;
++  if (fp != NULL && fclose(fp) != 0)
++    bad = 1;
++  if (bad)
++    ENZO_FAIL("FloorLog: cannot write the floor log at a dump.\n");
++  FloorLogRaised.clear();
++  FloorLogEventLines = FloorLogTracerLines = FloorLogCellLines = 0;
++  return SUCCESS;
++}
+diff --git a/src/enzo/Grid_SolvePPM_DE.C b/src/enzo/Grid_SolvePPM_DE.C
+index ff97b24..b51b679 100644
+--- a/src/enzo/Grid_SolvePPM_DE.C
++++ b/src/enzo/Grid_SolvePPM_DE.C
+@@ -60,6 +60,12 @@ int grid::SolvePPM_DE(int CycleNumber, int NumberOfSubgrids,
+   float *Pressure = new float[size]();
+   this->ComputePressure(Time, Pressure, MinimumSupportEnergyCoefficient);
+ 
++  /* STG-04 floor log: record where the floor raised this step's pressure
++     (finest allowed level only: the coefficient is zero elsewhere). */
++  if (FloorLog && MinimumSupportEnergyCoefficient > 0)
++    if (this->FloorLogRecord(Pressure) == FAIL)
++      ENZO_FAIL("Error in grid->FloorLogRecord.");
++
+ #ifdef ECUDA
+   cuPPMParameter PPMPara;
+   cuPPMData PPMData;
+diff --git a/src/enzo/Group_WriteAllData.C b/src/enzo/Group_WriteAllData.C
+index 9b4e2c4..aa67b46 100644
+--- a/src/enzo/Group_WriteAllData.C
++++ b/src/enzo/Group_WriteAllData.C
+@@ -61,6 +61,7 @@ int GenerateGridArray(LevelHierarchyEntry *LevelArray[], int level,
+ 		      HierarchyEntry **Grids[]);
+ 
+ int SysMkdir(char *startdir, char *directory);
++int FloorLogWriteCheck(double t, int cycle);
+  
+ void AddLevel(LevelHierarchyEntry *Array[], HierarchyEntry *Grid, int level);
+ int WriteDataCubes(HierarchyEntry *TopGrid, int TDdims[], char *gridbasename, int &GridID, FLOAT WriteTime);
+@@ -820,6 +821,13 @@ int Group_WriteAllData(char *basename, int filenumber,
+       } // ENDWHILE
+   } // ENDIF
+ 
++  /* STG-04 floor log: every rank, with lines or none, writes the tracers
++     raised since its last dump and closes the stretch with a CHECK line
++     (Grid_FloorLog.C), so a missing rank or a cut log is detected. */
++  if (FloorLog)
++    if (FloorLogWriteCheck(double(MetaData.Time), MetaData.CycleNumber) == FAIL)
++      ENZO_FAIL("Error in FloorLogWriteCheck.\n");
++
+   if (Group_WriteDataHierarchy(fptr, MetaData, TempTopGrid,
+             gridbasename, GridID, WriteTime, file_id, CheckpointDump) == FAIL)
+     ENZO_FAIL("Error in Group_WriteDataHierarchy");
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index 7d0a0eb..3171d97 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -692,6 +692,8 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 
+     ret += sscanf(line, "UseMinimumPressureSupport = %"ISYM,
+ 		  &UseMinimumPressureSupport);
++    ret += sscanf(line, "FloorLog = %"ISYM, &FloorLog);
++    ret += sscanf(line, "FloorLogCells = %"ISYM, &FloorLogCells);
+     ret += sscanf(line, "MinimumPressureSupportParameter = %"FSYM,
+ 		  &MinimumPressureSupportParameter);
+     ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
+diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
+index 2b2d30d..b606c76 100644
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -559,6 +559,9 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+   ZEUSLinearArtificialViscosity    = 0.0;
+   ZEUSQuadraticArtificialViscosity = 2.0;
+   UseMinimumPressureSupport        = FALSE;
++  FloorLog                         = FALSE;
++  FloorLogCells                    = FALSE;
++  FloorLogEventLines = FloorLogTracerLines = FloorLogCellLines = 0;
+   MinimumPressureSupportParameter  = 100.0;
+  
+   //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index fab74cf..ac9d79e 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -650,6 +650,8 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+ 	  ZEUSQuadraticArtificialViscosity);
+   fprintf(fptr, "UseMinimumPressureSupport        = %"ISYM"\n",
+ 	  UseMinimumPressureSupport);
++  fprintf(fptr, "FloorLog                         = %"ISYM"\n", FloorLog);
++  fprintf(fptr, "FloorLogCells                    = %"ISYM"\n", FloorLogCells);
+   fprintf(fptr, "MinimumPressureSupportParameter  = %"FSYM"\n",
+ 	  MinimumPressureSupportParameter);
+   fprintf(fptr, "RefineByJeansLengthSafetyFactor  = %"FSYM"\n",
+diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
+index a6d1199..fe0b5e6 100644
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -529,6 +529,19 @@ EXTERN float ZEUSQuadraticArtificialViscosity;
+ /* Parameters for MinimumPressureSupport. */
+ 
+ EXTERN int UseMinimumPressureSupport;
++/* STG-04 floor log (source notes §42, Peter's 14:15 UTC choice of the
++   fallback with a floor log): with FloorLog, every hydro step on a grid
++   where the minimum-pressure floor raised the pressure appends a FLOOR line,
++   and with FloorLogCells
++   one CELL line per raised cell, to floor_log.<rank>.txt; each dump closes
++   the stretch with RAISED lines (each tracer that sat in a raised active
++   cell, with its earliest time) and a CHECK line (Grid_FloorLog.C). It
++   changes no field. */
++EXTERN int FloorLog;
++EXTERN int FloorLogCells;
++EXTERN long long FloorLogEventLines;
++EXTERN long long FloorLogTracerLines;
++EXTERN long long FloorLogCellLines;
+ EXTERN float MinimumPressureSupportParameter;
+ 
+ /* Parameters for statically refined regions. */
+diff --git a/src/enzo/sources.cmake b/src/enzo/sources.cmake
+index 8e0ce1e..5fb235a 100644
+--- a/src/enzo/sources.cmake
++++ b/src/enzo/sources.cmake
+@@ -628,6 +628,7 @@ set(ENZO_CORE_SOURCES
+     Grid_SolveOneZoneFreefall.C
+     Grid_SolveMHD_Li.C
+     Grid_SolvePPM_DE.C
++    Grid_FloorLog.C
+     Grid_SolveRadiativeCooling.C
+     Grid_SolveRateAndCoolEquations.C
+     Grid_SolveRateEquations.C

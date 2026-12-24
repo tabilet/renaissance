@@ -55,3 +55,21 @@ not in `run.py`.
   Floor_Colour f*rho_in, uniform `T1TransportPressure` and `T1TransportVelocity`), and with
   `T1FloorColourRegionFlagTracers` flags the tracers inside. PPM only; bad inputs stop the run.
   Scoring is `t1/transport.py`.
+- `stg04-floor-log.diff` (against 7409c9a; for the fallback route, Peter's 14:15 UTC choice;
+  replaces `stg04-floor-history.diff` and `stg04-t1-diagnostics.diff` in that build, and
+  applies after the restart, wrap, tracer-velocity and tracer-passive patches): with
+  `FloorLog = 1`, each PPM call where the minimum-pressure floor raised a cell's pressure
+  (floored pressure above the same pressure computed with coefficient 0, so the floor can only
+  act on the finest allowed level) appends to `floor_log.<rank>.txt` a line
+  `FLOOR t dx nall nact mact ntr ncell` (cells raised with ghosts, active cells raised, their
+  mass, tracer hits, CELL lines). `FloorLogCells = 1` adds one `CELL t x y z active rho
+  p_unfloored p_floored` line per raised cell (for tests only: 2.6 GB in a 40-cycle collapse).
+  Each rank keeps the earliest time each tracer sat in a raised active cell, and before every
+  dump writes them as `RAISED id t_first` (sorted by id) and closes the stretch with
+  `CHECK t cycle nfloor nraised ncell`, written by every rank even with nothing to report.
+  Write errors and non-finite pressures or tracer positions stop the run. It changes no field.
+  On Duet's machine (8 ranks): floor test 1's collapse to level 8, 40 cycles, log on (with
+  cells) and off: all 9 dumps bitwise equal; 57,398 FLOOR lines, 15.5 million raised cells
+  (5.4 million active), 3,884 tracers raised; CHECK totals equal the lines. Pancake with the
+  floor at 16 (raises every cell every step at this resolution): 5 dumps bitwise equal, CHECKs
+  complete. Pancake with the floor at 1e-12: only CHECK lines.
