@@ -1,5 +1,5 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..83e7a87 100644
+index bbe0601..41e4634 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
 @@ -51,6 +51,7 @@
@@ -10,7 +10,7 @@ index bbe0601..83e7a87 100644
  #include "communication.h"
  #include "CommunicationUtilities.h"
  #ifdef TRANSFER
-@@ -149,6 +150,174 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+@@ -149,6 +150,186 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
  
  
   
@@ -112,6 +112,18 @@ index bbe0601..83e7a87 100644
 +  return SUCCESS;
 +}
 +
++/* STG-04 (restart-regrid): the phase of the outputs written now. 1: written
++   in a cycle whose loop rebuild was skipped because a qualifying stop was
++   known before it (StopTime 1, StopCycle 2, StopCPUTime 3, scheduled restart
++   dump 4: Stg04CheckpointReason), so a restart from it rebuilds once as the
++   unbroken run does; 0: any other output (after the rebuild, or a stop found
++   later); -1: not set (a dump from another build). Written to and read from
++   the parameter file; a restart refuses any dump whose phase is not 1 unless
++   Stg04RestartProbe is set (scratch probes only). */
++int Stg04CheckpointPhase = -1;
++int Stg04CheckpointReason = 0;
++int Stg04RestartProbe = 0;
++
 +static int RefreshTopGridGhostZones(LevelHierarchyEntry *LevelArray[],
 +				    TopGridData &MetaData, ExternalBoundary *Exterior)
 +{
@@ -185,7 +197,60 @@ index bbe0601..83e7a87 100644
  int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
                      ExternalBoundary *Exterior,
  #ifdef TRANSFER
-@@ -603,8 +772,18 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -175,6 +356,8 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+  
+   if (MetaData.Time        >= MetaData.StopTime ) Stop = TRUE;
+   if (MetaData.CycleNumber >= MetaData.StopCycle) Stop = TRUE;
++  Stg04CheckpointPhase = 0;
++  Stg04CheckpointReason = 0;
+   MetaData.StartCPUTime = LastCPUTime = ReturnWallTime();
+   MetaData.LastCycleCPUTime = 0.0;
+ 
+@@ -339,6 +522,9 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+   bool FirstLoop = true;
+   while (!Stop) {
+ 
++    Stg04CheckpointPhase = 0;
++    Stg04CheckpointReason = 0;
++
+   TIMER_START("Total");
+ 
+ #ifdef USE_LCAPERF
+@@ -569,16 +755,19 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+       if (MyProcessorNumber == ROOT_PROCESSOR)
+ 	printf("Stopping on top grid time limit.\n");
+       Stop = TRUE;
++      Stg04CheckpointReason = 1;
+     } else
+     if (MetaData.CycleNumber >= MetaData.StopCycle) {
+       if (MyProcessorNumber == ROOT_PROCESSOR)
+ 	printf("Stopping on top grid cycle limit.\n");
+       Stop = TRUE;
++      Stg04CheckpointReason = 2;
+     } else
+     if (MetaData.CPUTime >= MetaData.StopCPUTime) {
+       if (MyProcessorNumber == ROOT_PROCESSOR)
+ 	printf("Stopping on CPU time limit.\n");
+       Stop = TRUE;
++      Stg04CheckpointReason = 3;
+     } else
+     if ((ReturnWallTime() - MetaData.StartCPUTime >= MetaData.dtRestartDump &&
+ 	 MetaData.dtRestartDump > 0) ||
+@@ -589,11 +778,13 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 	printf("Stopping to restart.\n");
+       Stop = TRUE;
+       Restart = TRUE;
++      Stg04CheckpointReason = 4;
+     }
+     } // ENDIF ROOT_PROCESSOR
+ 
+     CommunicationBroadcastValue(&Stop, ROOT_PROCESSOR);
+     CommunicationBroadcastValue(&Restart, ROOT_PROCESSOR);
++    CommunicationBroadcastValue(&Stg04CheckpointReason, ROOT_PROCESSOR);
+ 
+     /* If not restarting, rebuild the grids from level 0. */
+ 
+@@ -603,8 +794,25 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
@@ -197,6 +262,13 @@ index bbe0601..83e7a87 100644
 +       the unbroken run does here. A dump written after this rebuild would be
 +       rebuilt a second time on restart, which is not repeatable in general
 +       (in a cosmology run the subgrid size limits change). */
++    /* Stop and Restart are known on every rank here; only a stop known now
++       skips the rebuild, and only it marks this cycle's outputs restartable. */
++    if (Stop == TRUE || Restart == TRUE) {
++      if (Stg04CheckpointReason < 1 || Stg04CheckpointReason > 4)
++	ENZO_FAIL("Stg04: a stop before the loop rebuild without a known reason.\n");
++      Stg04CheckpointPhase = 1;
++    }
 +    if (ProblemType != 25 && Restart == FALSE && Stop == FALSE) {
 +      if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
 +	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
@@ -406,3 +478,63 @@ index 05a9401..35a0feb 100644
   
      if (Exterior->SetExternalBoundaryParticles(GridRank, NumberOfParticles,
  					       ParticlePosition,
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index 7d0a0eb..e8c5777 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -106,6 +106,12 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+     ret += sscanf(line, "CheckpointRestart = %"ISYM, &CheckpointRestart);
+     ret += sscanf(line, "StopTime    = %"PSYM, &MetaData.StopTime);
+     ret += sscanf(line, "StopCycle   = %"ISYM, &MetaData.StopCycle);
++    {
++      extern int Stg04CheckpointPhase, Stg04CheckpointReason, Stg04RestartProbe;
++      ret += sscanf(line, "Stg04CheckpointPhase = %"ISYM, &Stg04CheckpointPhase);
++      ret += sscanf(line, "Stg04CheckpointReason = %"ISYM, &Stg04CheckpointReason);
++      ret += sscanf(line, "Stg04RestartProbe = %"ISYM, &Stg04RestartProbe);
++    }
+     ret += sscanf(line, "StopSteps   = %"ISYM, &MetaData.StopSteps);
+     ret += sscanf(line, "StopCPUTime = %"FSYM, &MetaData.StopCPUTime);
+     ret += sscanf(line, "ResubmitOn  = %"ISYM, &MetaData.ResubmitOn);
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index fab74cf..ddee3bb 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -1325,6 +1325,12 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+   }
+   /* Write unique simulation identifier. */
+   fprintf(fptr, "MetaDataSimulationUUID          = %s\n", MetaData.SimulationUUID);
++  /* STG-04 (restart-regrid): the phase of this output (EvolveHierarchy.C). */
++  {
++    extern int Stg04CheckpointPhase, Stg04CheckpointReason;
++    fprintf(fptr, "Stg04CheckpointPhase            = %"ISYM"\n", Stg04CheckpointPhase);
++    fprintf(fptr, "Stg04CheckpointReason           = %"ISYM"\n", Stg04CheckpointReason);
++  }
+ #ifdef USE_UUID
+   /* Give this dataset a unique identifier. */
+   char dset_uuid[MAX_LINE_LENGTH];
+diff --git a/src/enzo/enzo.C b/src/enzo/enzo.C
+index bfb466c..799665c 100644
+--- a/src/enzo/enzo.C
++++ b/src/enzo/enzo.C
+@@ -535,6 +535,21 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
+   }
+ #endif
+ 
++    /* STG-04 (restart-regrid): restart only from a dump written before the
++       loop rebuild on a qualifying stop; a scratch probe may override. */
++    if (restart) {
++      extern int Stg04CheckpointPhase, Stg04CheckpointReason, Stg04RestartProbe;
++      if (Stg04CheckpointPhase != 1 && Stg04RestartProbe != 1)
++	ENZO_VFAIL("Restart refused: %s has checkpoint phase %"ISYM" (reason %"ISYM"); "
++		   "only a dump written before the loop rebuild on a stop restarts "
++		   "exactly (set Stg04RestartProbe = 1 in a scratch copy to probe).\n",
++		   ParameterFile, Stg04CheckpointPhase, Stg04CheckpointReason)
++      if (MyProcessorNumber == ROOT_PROCESSOR)
++	printf("STG04 restart from checkpoint phase %"ISYM" reason %"ISYM"%s\n",
++	       Stg04CheckpointPhase, Stg04CheckpointReason,
++	       (Stg04CheckpointPhase != 1) ? " (probe)" : "");
++    }
++
+     // TA: Changed this:
+     //    if (!ParallelRootGridIO && restart && TopGrid.NextGridThisLevel == NULL) {
+     // thinking that TopGrid.NextGridThisLevel == NULL when was ParallelRootGridIO == 0 

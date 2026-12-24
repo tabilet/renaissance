@@ -64,7 +64,7 @@ FIELDS = ("Density", "TotalEnergy")
 
 def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3), (2, (2, 2, 2), 0)),
                    name="data", dirname="DD", fletcher=True, time_=1.5, ids_from=100,
-                   flagged=(101,), extra=None, drop=None):
+                   flagged=(101,), extra=None, drop=None, phase=1):
     """An Enzo-shaped dump: parameter file with DataLabel and NumberOfParticleAttributes, a
     hierarchy with each grid's indices and particle count, one packed file per dump (JSON for
     the fake h5py), and an OutputLog line for its exact path."""
@@ -77,7 +77,8 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
                 f"CosmologyCurrentRedshift    = {z}\nDataDumpName = data\n"
                 f"RedshiftDumpName = RedshiftOutput\nNumberOfParticleAttributes = 3\n"
                 f"DataLabel[0] = {FIELDS[0]}\nDataLabel[1] = {FIELDS[1]}\n"
-                f"BoundaryConditionName = {dirname}{number:04d}/{base}.boundary\n")
+                f"BoundaryConditionName = {dirname}{number:04d}/{base}.boundary\n"
+                f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n")
     ds, hier, pid = {}, [], ids_from
     for gid, dims, npart in grids:
         hier += [f"Grid = {gid}", "GridStartIndex = 3 3 3", f"GridLeftEdge = {0.1 * gid} 0 0",
@@ -405,8 +406,10 @@ class T3(unittest.TestCase):
                 timeouts.append(timeout)
                 assert os.path.exists(os.path.join(cwd, "GridDensity"))   # ICs linked in
                 plan = chunks.pop(0)
+                top = max(cycle for _, cycle, _ in plan)
                 for number, cycle, z in plan:
-                    enzo_like_dump(cwd, number, cycle, z)
+                    # sealed as the patched build does: only the stopping cycle restarts
+                    enzo_like_dump(cwd, number, cycle, z, phase=1 if cycle == top else 0)
                 return 0
             text = R.enzo_text_for("T3", write_check if write_check != "readback" else None,
                                    gas_state={"T": 400.0, "x_e": 2e-4, "x_h2": 5e-7},

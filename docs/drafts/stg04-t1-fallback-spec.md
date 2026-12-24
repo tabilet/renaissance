@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback with a production floor log (draft for Dots, not approved)
 
-Draft 8.2, 2026-12-24 (§7 O-5 updated after Dots' 18:42 and 19:02 UTC reviews, with two new restart findings from the cosmology fixture; Dots accepted draft 8's §2 design for implementation planning at 18:42 UTC; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
+Draft 8.3, 2026-12-24 (§7 O-5 and the new §7a checkpoint-phase contract after Dots' 20:55 UTC review; draft 8.2 added two restart findings from the cosmology fixture; Dots accepted draft 8's §2 design for implementation planning at 18:42 UTC; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
 route at 14:15 UTC ("Floor log"): the fallback without the floor-history patch, with a direct log of
 every floor raise in the production run, the option drafts 2 and 3 listed as "a direct event-only
 diagnostic in the production run". That is a choice of route, not an approval to build, run or
@@ -511,6 +511,53 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
 - **O-7 in-level outputs:** T1 refuses outputs from inside a level (§2.5). If production needs a
   density stop or an in-level dump, sealing a bounded pending ledger, with earlier overlapping
   samples uncertain until it is finalized, is a separate proposal.
+
+## 7a. Checkpoint phase (after Dots' 20:55 UTC review)
+
+- **Native seal.** Every parameter file Enzo writes carries `Stg04CheckpointPhase` and
+  `Stg04CheckpointReason`. Phase 1 only when the output was written in a cycle whose loop rebuild
+  was skipped because a stop was known before it: reason 1 `StopTime`, 2 `StopCycle`, 3
+  `StopCPUTime`, 4 a scheduled restart dump (`CycleSkipRestartDump` or `dtRestartDump`). Every
+  other output is phase 0: mid-run samples, near-limit CPU-time dumps written on cycles before
+  the stopping one, and anything written after a stop found later in the cycle
+  (`CheckForResubmit`, the memory limit, `NumberOfOutputsBeforeExit`, file-directed stops), or by
+  a restart that took no step. A dump from another build has no phase (−1).
+- **Native refusal.** A restart (`-r`) from a dump whose phase is not 1 stops with an error
+  naming the phase, unless its parameter file sets `Stg04RestartProbe = 1`, which only a scratch
+  probe copy may do; the restart prints the phase and reason it started from.
+- **Driver.** `driver/enzo_chunk.py` reads the seal of every dump it finds; `ChunkOutput`
+  carries the restartable names (none given means none, fail closed); `enzo_output.resume_from`
+  chooses only among verified checkpoints, never a newer phase-0 redshift or CPU-time dump, and
+  refuses a cycle whose verified dumps have different phases; when a chunk leaves no verified
+  checkpoint, `segment1` keeps the earlier resume point and the files stay held; segment 1's end
+  must itself be a checkpoint. Deletion and rollback paths still key on the resume point, which
+  is now always a checkpoint.
+- **Measured (cosmology fixture, 2 ranks, final build with the seal):** `StopCycle` at 17
+  (reason 2), `StopCPUTime` at 40 s (stopped at cycle 20, reason 3; the near-limit CPU-time
+  dumps at cycles 18 and 19 are phase 0) and a scheduled restart at 17 (reason 4) each restart
+  bitwise equal to the unbroken run at cycles 20 and 22; a mid-run sample (cycle 15, phase 0) is
+  refused and runs as a probe with the override; the last dump after
+  `NumberOfOutputsBeforeExit = 3` is phase 0 and refused.
+- **Scientific phase.** A phase-1 dump holds the hierarchy before the loop rebuild; an ordinary
+  sample at the same time in another run holds it after. Rule: comparisons between an
+  uninterrupted and a restarted arm are made only at outputs both arms write after the same
+  single rebuild (the first ordinary output after the restart, and later ones), never between a
+  phase-1 dump and a phase-0 sample of the same time; scientific labels are computed from the
+  same phase in every arm. The plan's kept segment-2 outputs are chunk ends, so they are phase-1
+  stops by construction; segment 1's end at z = 30 is a `StopTime` stop. Whether any other
+  scientific sample (a mid-chunk redshift output, a T2b downsampled record, the floor tests'
+  samples) needs a changed convention is listed below for Dots to confirm; if one does, the
+  amendment and its costs go to Peter before any change.
+- **Still to do:** the forced failure after a newer phase-0 dump in the real adapter (not only
+  the fakes), same-time outputs of different phase, the transition at z = 30, the run-sheet's
+  stop, space and timing models for any extra write, and binding the time-step schedule (dt is
+  clipped at `StopTime` and at output redshifts, so a test with extra outputs or shorter chunks
+  must impose the same schedule in both arms).
+- **Masks:** `t1/maskcmp.py` now takes the exact 17-digit time, fails on any unparsed line,
+  duplicate key, empty category, missing or extra key, count other than the expected top-grid
+  and flag-grid counts, or differing hash, and exits non-zero. The trial hash still skips a null
+  baryon field and does not mix the field's type into the hash; both are to be fixed in the trial
+  patch before the final mask witnesses, with field types and shapes bound.
 
 ## 8. Stop rules and costs
 

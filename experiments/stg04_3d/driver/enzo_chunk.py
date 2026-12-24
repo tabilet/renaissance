@@ -128,7 +128,7 @@ def dumps_in(attempt_dir, final_z):
                 kind = "final"
             else:
                 kind = "cpu"
-            out.append((int(prm["InitialCycleNumber"]), kind, p, z))
+            out.append((int(prm["InitialCycleNumber"]), kind, p, z, eo.is_checkpoint(prm)))
     return sorted(out)
 
 
@@ -461,9 +461,10 @@ class Segment1Enzo:
         if rc != 0:
             raise RuntimeError(f"Enzo exited with {rc} in {d}")
         found = dumps_in(d, self.final_z)
-        end = sorted(p for _, _, p, z in found if same_redshift(z, self.final_z))
-        return ChunkOutput(dumps=[(c, k, p) for c, k, p, _ in found], reached_end=bool(end),
-                           endpoint=end[0] if len(end) == 1 else None, endpoints=end)
+        end = sorted(p for _, _, p, z, _ in found if same_redshift(z, self.final_z))
+        return ChunkOutput(dumps=[(c, k, p) for c, k, p, _, _ in found], reached_end=bool(end),
+                           endpoint=end[0] if len(end) == 1 else None, endpoints=end,
+                           checkpoints=[p for _, _, p, _, ck in found if ck])
 
     def select_endpoint(self, names):
         """The canonical endpoint among verified dumps at the final redshift: they must hold the

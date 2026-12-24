@@ -22,7 +22,7 @@ def seg1_text():
     return g.enzo_file(g.segment1(g.VARIANTS["T2"]), g.VARIANTS["T2"], build="patched")
 
 
-def write_dump(cwd, number, cycle, z, kind="data", grids=2):
+def write_dump(cwd, number, cycle, z, kind="data", grids=2, phase=1):
     dirname, name = ("RD", "RedshiftOutput") if kind == "redshift" else ("DD", "data")
     d = os.path.join(cwd, f"{dirname}{number:04d}")
     os.makedirs(d, exist_ok=True)
@@ -30,7 +30,8 @@ def write_dump(cwd, number, cycle, z, kind="data", grids=2):
     with open(stem, "w") as f:
         f.write(f"InitialCycleNumber  = {cycle}\nCosmologyCurrentRedshift    = {z}\n"
                 f"DataDumpName        = data\nRedshiftDumpName    = RedshiftOutput\n"
-                f"BoundaryConditionName = {dirname}{number:04d}/{name}{number:04d}.boundary\n")
+                f"BoundaryConditionName = {dirname}{number:04d}/{name}{number:04d}.boundary\n"
+                f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n")
     for ext in [".hierarchy", ".boundary"] + [f".cpu{i:04d}" for i in range(grids)]:
         with open(stem + ext, "w") as f:
             f.write("x")
@@ -81,8 +82,10 @@ class FakeEnzo:
             return 1
         if plan == "timeout":
             return ec.TIMEOUT_RC
+        top = max(cycle for _, cycle, _, _ in plan)
         for number, cycle, z, kind in plan:
-            write_dump(cwd, number, cycle, z, kind)
+            # as the patched build seals them: only the stopping cycle's dumps are checkpoints
+            write_dump(cwd, number, cycle, z, kind, phase=1 if cycle == top else 0)
         return 0
 
 

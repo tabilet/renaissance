@@ -5,6 +5,12 @@ from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import segment1 as s1
 
 
+
+def ck(dumps):
+    """The names a real stop marks restartable: the dumps of the stopping (highest) cycle."""
+    top = max(c for c, _, _ in dumps)
+    return [n for c, _, n in dumps if c == top]
+
 class Volume:
     """Measured free space: capacity less the files on it."""
     def __init__(self, capacity, size=10.0):
@@ -52,14 +58,14 @@ class Fake:
         if end and self.end_as == "final":
             self.vol.files.add("transition")
             out.append((10 * k + self.cpu, "final", "transition"))
-            return s1.ChunkOutput(out, end, "transition")
+            return s1.ChunkOutput(out, end, "transition", checkpoints=ck(out))
         if end:
             # the CPU-time rule wrote on the StopTime cycle, so the final writer skipped: the
             # last CPU-time dump is the one at z = 30
             if self.end_bad:
                 self.bad.add(out[-1][2])
-            return s1.ChunkOutput(out, end, out[-1][2])
-        return s1.ChunkOutput(out, end)
+            return s1.ChunkOutput(out, end, out[-1][2], checkpoints=ck(out))
+        return s1.ChunkOutput(out, end, checkpoints=ck(out))
 
     def verify(self, n):
         return n not in self.bad
@@ -367,7 +373,7 @@ class Segment1(unittest.TestCase):
             real_write = enzo.write
 
             def invoke(resume, interval):
-                return s1.ChunkOutput([(0, "final", "t0")], True, "t0")
+                return s1.ChunkOutput([(0, "final", "t0")], True, "t0", checkpoints=["t0"])
 
             def gate():
                 seen["gates"] += 1
@@ -404,7 +410,7 @@ class CoincidentBeforeResume(unittest.TestCase):
 
     def _run(self, agree, one_chunk):
         outs = [s1.ChunkOutput(dumps=[(40, "cpu", "DD1"), (40, "redshift", "RD1")],
-                               reached_end=False, endpoint=None)]
+                               reached_end=False, endpoint=None, checkpoints=["DD1", "RD1"])]
 
         def select(names):
             if not agree:
@@ -441,7 +447,7 @@ class SinglePromotion(unittest.TestCase):
     """Dots' review of c24b518, item 2: the resume point moves only after every check."""
 
     def _runner(self, dumps, verify, clock, pause_at=None, journal=None):
-        outs = [s1.ChunkOutput(dumps=dumps, reached_end=False, endpoint=None)]
+        outs = [s1.ChunkOutput(dumps=dumps, reached_end=False, endpoint=None, checkpoints=ck(dumps))]
 
         def pause(why):
             raise chain.StopRun(why)
@@ -465,6 +471,27 @@ class SinglePromotion(unittest.TestCase):
         self.assertEqual((r.resume, r.lineage[-1:] if r.lineage else []), ("DD0", []))
         self.assertEqual((r.held, r.evidence), (["DD1"], ["DD2"]))
         self.assertEqual(len(spent), 1)                                 # charged once
+
+    def test_a_newer_dump_that_is_no_checkpoint_moves_nothing(self):
+        # Dots' 20:55 UTC review, item 3: a verified dump whose sealed phase is not a
+        # restartable checkpoint (written after the rebuild) never becomes the resume point
+        global spent
+        spent = []
+        outs = [s1.ChunkOutput(dumps=[(10, "cpu", "DD1"), (20, "redshift", "RD1")], reached_end=False,
+                               checkpoints=[])]
+
+        def pause(why):
+            raise chain.StopRun(why)
+        r = s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=lambda n: True,
+                              delete=lambda n: True, gate=lambda: None, pause=pause,
+                              clock=lambda: 0.0, charge=lambda s: spent.append(s),
+                              remaining_s=lambda: 100.0, scan=lambda: set(), one_chunk=False)
+        r.resume = "DD0"
+        with self.assertRaises(chain.Failure) as e:
+            r.write()
+        self.assertIn("no restartable checkpoint", str(e.exception))
+        self.assertEqual(r.resume, "DD0")
+        self.assertEqual(sorted(r.held), ["DD1", "RD1"])               # kept, not released
 
     def test_a_valid_but_late_checkpoint_moves_nothing(self):
         global spent
@@ -509,7 +536,7 @@ class CommitAfterEveryComparison(unittest.TestCase):
                 t[0] += 200.0                     # the endpoint comparison runs past the limit
             return names[-1]
         outs = [s1.ChunkOutput(dumps=[(49, "cpu", "E1"), (50, "redshift", "E2")], reached_end=True,
-                               endpoints=["E1", "E2"])]
+                               endpoints=["E1", "E2"], checkpoints=["E1", "E2"])]
         r = self._make(outs, t, select, None, charges, invokes=invokes)
         r.resume = "DD0"
         with self.assertRaises(chain.StopRun) as e:
@@ -529,7 +556,8 @@ class CommitAfterEveryComparison(unittest.TestCase):
             if st["final"] is not None:
                 raise Died("the process dies right after the promotion is written")
         dumps = [(50, "redshift", "RD1")]
-        outs = [s1.ChunkOutput(dumps=dumps, reached_end=not one_chunk, endpoints=[] if one_chunk else ["RD1"])]
+        outs = [s1.ChunkOutput(dumps=dumps, reached_end=not one_chunk, endpoints=[] if one_chunk else ["RD1"],
+                               checkpoints=["RD1"])]
         r = self._make(outs, t, lambda names: names[0], journal, charges, one_chunk=one_chunk, invokes=invokes)
         r.resume = "DD0"
         with self.assertRaises(Died):
@@ -557,7 +585,7 @@ class DeadlineAfterComparison(unittest.TestCase):
     def test_deadline_checked_after_the_comparison(self):
         t = [0.0]
         outs = [s1.ChunkOutput(dumps=[(40, "cpu", "DD1"), (40, "redshift", "RD1")],
-                               reached_end=False, endpoint=None)]
+                               reached_end=False, endpoint=None, checkpoints=["DD1", "RD1"])]
 
         def select(names):
             t[0] += 200.0                                         # a slow comparison

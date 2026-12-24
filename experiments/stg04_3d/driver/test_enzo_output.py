@@ -49,11 +49,35 @@ class StopDumps(unittest.TestCase):
 
     def test_resume_from_the_latest_verified_and_prefer_the_redshift_dump(self):
         dumps = [(85, "cpu", "DD0010"), (86, "cpu", "DD0011"), (86, "redshift", "RD0004")]
-        self.assertEqual(eo.resume_from(dumps, {"DD0010", "DD0011", "RD0004"})[2], "RD0004")
-        self.assertEqual(eo.resume_from(dumps, {"DD0010", "DD0011"})[2], "DD0011")
-        self.assertEqual(eo.resume_from(dumps, {"DD0010"})[2], "DD0010")   # newer ones unverified
+        every = {"DD0010", "DD0011", "RD0004"}
+        self.assertEqual(eo.resume_from(dumps, {"DD0010", "DD0011", "RD0004"}, every)[2], "RD0004")
+        self.assertEqual(eo.resume_from(dumps, {"DD0010", "DD0011"}, every)[2], "DD0011")
+        self.assertEqual(eo.resume_from(dumps, {"DD0010"}, every)[2], "DD0010")   # newer ones unverified
         with self.assertRaises(ValueError):
-            eo.resume_from(dumps, set())
+            eo.resume_from(dumps, set(), every)
+
+    def test_resume_only_from_restartable_checkpoints(self):
+        # a near-limit CPU-time dump (85) is written after the rebuild; only the stopping
+        # cycle's dumps (86) are checkpoints, and a newer ordinary sample is never chosen
+        dumps = [(80, "final", "DD0009"), (85, "cpu", "DD0010"), (86, "cpu", "DD0011"),
+                 (86, "redshift", "RD0004"), (90, "redshift", "RD0005")]
+        verified = {"DD0009", "DD0010", "DD0011", "RD0004", "RD0005"}
+        ck = {"DD0009", "DD0011", "RD0004"}
+        self.assertEqual(eo.resume_from(dumps, verified, ck)[2], "RD0004")
+        # the stop's dumps failed verification: the previous checkpoint stays, not DD0010
+        self.assertEqual(eo.resume_from(dumps, {"DD0009", "DD0010", "RD0005"}, ck)[2], "DD0009")
+        with self.assertRaises(ValueError):                  # nothing restartable verified
+            eo.resume_from(dumps, {"DD0010", "RD0005"}, ck)
+        with self.assertRaises(ValueError):                  # same cycle, different phase
+            eo.resume_from(dumps, verified, {"DD0009", "DD0011"})
+
+    def test_checkpoint_phase_from_the_parameter_file(self):
+        self.assertTrue(eo.is_checkpoint({"Stg04CheckpointPhase": "1", "Stg04CheckpointReason": "3"}))
+        self.assertFalse(eo.is_checkpoint({"Stg04CheckpointPhase": "0", "Stg04CheckpointReason": "0"}))
+        self.assertFalse(eo.is_checkpoint({"Stg04CheckpointPhase": "1", "Stg04CheckpointReason": "0"}))
+        self.assertFalse(eo.is_checkpoint({"Stg04CheckpointPhase": "1", "Stg04CheckpointReason": "9"}))
+        self.assertFalse(eo.is_checkpoint({}))               # a dump from another build
+        self.assertEqual(eo.checkpoint_phase({}), (None, None))
 
     PH = eo.Phases(startup_s=900.0, compute_s=300.0, post_sample_s=60.0, write_s=200.0,
                    verify_s=400.0, basis="bound")

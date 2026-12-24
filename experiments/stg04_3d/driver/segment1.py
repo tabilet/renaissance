@@ -51,10 +51,14 @@ class ChunkOutput:
     reached_end: bool
     endpoint: str = None
     endpoints: list = None     # every dump at the final redshift; the runner picks among them
+    checkpoints: list = None   # names whose sealed phase makes them restartable (is_checkpoint);
+                               # none given means none is (fail closed)
 
     def __post_init__(self):
         if self.endpoints is None:
             self.endpoints = [self.endpoint] if self.endpoint else []
+        if self.checkpoints is None:
+            self.checkpoints = []
 
 
 @dataclass
@@ -147,8 +151,16 @@ class Segment1Runner:
             (self.held if n in verified else self.evidence).append(n)
             self._save()
         chosen = None
+        newest = None
         if verified:
-            newest = eo.resume_from(out.dumps, set(verified))
+            try:
+                newest = eo.resume_from(out.dumps, set(verified), set(out.checkpoints))
+            except ValueError as e:
+                # no restartable checkpoint among this chunk's verified dumps: they stay as
+                # held files, and the earlier resume point is kept (Dots' 20:55 UTC review)
+                raise chain.Failure(f"segment-1 chunk left no restartable checkpoint ({e}); "
+                                    "the earlier resume point is kept") from e
+        if newest is not None:
             peers = sorted(n for c, _, n in out.dumps if c == newest[0])
             if all(n in verified for n in peers):
                 # coincident dumps (a CPU-time dump and a redshift dump on one cycle) are
@@ -169,6 +181,9 @@ class Segment1Runner:
         end = None
         if out.reached_end and not self.one_chunk:
             ends = [n for n in out.endpoints if n in verified]
+            if any(n not in out.checkpoints for n in ends):
+                raise chain.Failure("segment 1's end is not a restartable checkpoint; segment 2 "
+                                    "could not restart from it exactly")
             if not ends or len(ends) != len(out.endpoints):
                 raise chain.Failure("segment 1 reported its end without every dump at the final "
                                     "redshift verified")

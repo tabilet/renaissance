@@ -68,15 +68,43 @@ def max_cpu_dumps(last_min, last_max):
     return math.floor(2 * last_max / last_min) + 1
 
 
-def resume_from(dumps, verified):
-    """The dump the driver restarts from: the verified dump of the highest cycle; at one cycle
-    a redshift dump (a retained file) is preferred to a CPU-time or final dump of the same
-    state. `dumps` are (cycle, kind, name); `verified` names the verified ones."""
-    ok = [d for d in dumps if d[2] in verified]
+CHECKPOINT_REASONS = {1: "StopTime", 2: "StopCycle", 3: "StopCPUTime", 4: "scheduled restart"}
+
+
+def checkpoint_phase(params):
+    """(phase, reason) a dump's parameter file records (the restart-regrid patch writes
+    Stg04CheckpointPhase and Stg04CheckpointReason); (None, None) when absent."""
+    try:
+        return int(params["Stg04CheckpointPhase"]), int(params["Stg04CheckpointReason"])
+    except (KeyError, ValueError):
+        return None, None
+
+
+def is_checkpoint(params):
+    """True only for a dump written before the loop rebuild on a qualifying stop (phase 1 with
+    a known reason): the only dumps a restart repeats exactly, and the only ones Enzo restarts
+    from without a probe override."""
+    phase, reason = checkpoint_phase(params)
+    return phase == 1 and reason in CHECKPOINT_REASONS
+
+
+def resume_from(dumps, verified, checkpoints):
+    """The dump the driver restarts from: among dumps that are both verified and restartable
+    checkpoints (is_checkpoint), the one of the highest cycle; at one cycle a redshift dump (a
+    retained file) is preferred to a CPU-time or final dump of the same state. A newer dump
+    that is not a checkpoint (an ordinary redshift sample, a near-limit CPU-time dump written
+    after the rebuild) is never chosen, so the previous checkpoint stays. At the chosen cycle
+    every verified dump must be a checkpoint: a same-cycle dump of another phase is an error.
+    `dumps` are (cycle, kind, name); `verified` and `checkpoints` are sets of names."""
+    ok = [d for d in dumps if d[2] in verified and d[2] in checkpoints]
     if not ok:
-        raise ValueError("no verified dump to resume from")
+        raise ValueError("no verified restartable checkpoint to resume from")
     rank = {"redshift": 0, "cpu": 1, "final": 1}
-    return max(ok, key=lambda d: (d[0], -rank[d[1]]))
+    best = max(ok, key=lambda d: (d[0], -rank[d[1]]))
+    mixed = [d[2] for d in dumps if d[0] == best[0] and d[2] in verified and d[2] not in checkpoints]
+    if mixed:
+        raise ValueError(f"dumps of cycle {best[0]} have different phases: {sorted(mixed)}")
+    return best
 
 
 @dataclass(frozen=True)
