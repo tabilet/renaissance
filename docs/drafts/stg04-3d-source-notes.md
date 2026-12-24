@@ -2874,3 +2874,26 @@ sampling on; checked file by file against a fresh apply.
 
 Not done: a time-dependent analytic flow, gravity or comoving runs, a true mid-level
 checkpoint (`CheckpointRestart`, which T1 does not use), and a compiled `SAB` build.
+
+### After Dots' 09:23 UTC review (2026-12-24, 09:54 UTC)
+
+The sampler now checks the velocity fields' indices before reading them, and its stencil check
+uses `InterpolateTracerValues`' own arithmetic (`half = 0.50001`, `Dimension - half`,
+single `fact`), so it refuses exactly the positions that the interpolation would clamp.
+
+T1's own gravity and expanding-box problems with the integrated trial build (sampler on unless
+marked):
+
+| Run | Result |
+|---|---|
+| Pancake, 8 ranks, sampler on vs off | ran clean; tracer positions differ up to 9.3e-4 of the box by z = 3 (the time-centring change); flags equal |
+| Pancake, 1 vs 8 ranks | ran clean; tracer positions 7.4e-6, flags equal; but the gas itself differs from z = 10 on (density 9e-5 to 7e-4 relative, x-velocity 1.6e-4 of its maximum), with identical initial conditions |
+| Tracer restart, 8 ranks, reload of the unbroken run's own z = 5 output | bitwise equal at z = 3, every field and particle |
+| Tracer restart from the shortened half (final redshift 5) | differs, because the half ends at z = 5 exactly and the unbroken run's z = 5 output falls at 4.9999996 |
+| Collapse (floor test 1's setup), 8 ranks, 8 levels, sampler on vs off | ran clean to cycle 40; the gas differs, 4e-14 at the first dump growing to 1e-11, then the hierarchies part (66 vs 65 grids at the end) and the final times differ |
+
+The collapse result means the tracers are not massless in Enzo:
+`Grid_TracerParticleCreateParticles.C` gives each tracer a mass of 1e-10 ("BWO: particle
+mass set to nonzero!"), and nothing excludes tracers when particle mass is deposited for
+gravity. A change in tracer paths therefore changes the gas in a self-gravitating run, and the
+collapse amplifies it until refinement decisions differ.

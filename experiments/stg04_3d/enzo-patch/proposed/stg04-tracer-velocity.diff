@@ -15,7 +15,7 @@ index 0356aa9..c88d02f 100644
  /* Creates tracer particles in this grid. */
  
 diff --git a/src/enzo/Grid_TracerParticleSetVelocity.C b/src/enzo/Grid_TracerParticleSetVelocity.C
-index 810580d..7a0c3d7 100644
+index 810580d..1419e7b 100644
 --- a/src/enzo/Grid_TracerParticleSetVelocity.C
 +++ b/src/enzo/Grid_TracerParticleSetVelocity.C
 @@ -38,11 +38,15 @@ int InterpolateTracerValues(FLOAT *Position[MAX_DIMENSION],
@@ -37,12 +37,16 @@ index 810580d..7a0c3d7 100644
   
    /* Set the left edge of the field and the cellsize. */
   
-@@ -59,15 +63,59 @@ int grid::TracerParticleSetVelocity()
+@@ -59,15 +63,66 @@ int grid::TracerParticleSetVelocity()
    if ((Vel1Num = FindField(Velocity1, FieldType, NumberOfBaryonFields)) < 0) {
      ENZO_FAIL("Could not find baryon velocity.\n");
    }
 -  for (dim = 0; dim < GridRank; dim++)
 -    VelocityFields[dim] = BaryonField[Vel1Num+dim];
++  if (FromOldFields)   /* the velocity fields' indices checked before any use */
++    for (dim = 0; dim < GridRank; dim++)
++      if (Vel1Num + dim >= NumberOfBaryonFields || FieldType[Vel1Num+dim] != Velocity1 + dim)
++	ENZO_FAIL("TracerParticleSetVelocity: velocity fields are not contiguous.\n");
 +  for (dim = 0; dim < GridRank; dim++) {
 +    VelocityFields[dim] = FromOldFields ? OldBaryonField[Vel1Num+dim] : BaryonField[Vel1Num+dim];
 +    if (VelocityFields[dim] == NULL)
@@ -63,17 +67,20 @@ index 810580d..7a0c3d7 100644
 +      ENZO_VFAIL("TracerParticleSetVelocity: old fields are from %"GOUTSYM", the grid is at %"
 +		 GOUTSYM".\n", OldTime, Time)
 +    for (dim = 0; dim < GridRank; dim++) {
-+      if (FieldType[Vel1Num+dim] != Velocity1 + dim)
-+	ENZO_FAIL("TracerParticleSetVelocity: velocity fields are not contiguous.\n");
 +      if (fabs(CellWidth[dim][0] - CellSize) > 1e-12*CellSize)
 +	ENZO_FAIL("TracerParticleSetVelocity: cells are not cubic.\n");
 +    }
++    /* the same arithmetic as InterpolateTracerValues, so the check is that
++       its clamp to [half, Dimension - half] would change nothing */
++    const float half = 0.50001;
++    float fact = 1.0/CellSize;
 +    for (int n = 0; n < NumberOfParticles; n++) {
 +      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
 +	continue;
 +      for (dim = 0; dim < GridRank; dim++) {
-+	FLOAT x = (ParticlePosition[dim][n] - LeftEdge[dim])/CellSize;
-+	if (!(isfinite(x) && x >= 0.5 && x <= GridDimension[dim] - 0.5))
++	float x = (ParticlePosition[dim][n] - LeftEdge[dim])*fact;
++	float edge = float(GridDimension[dim]) - half;
++	if (!(isfinite(x) && x >= half && x <= edge))
 +	  ENZO_VFAIL("TracerParticleSetVelocity: tracer %"PISYM" at %"GOUTSYM
 +		     " on dimension %"ISYM" is outside this grid's stencil.\n",
 +		     ParticleNumber[n], ParticlePosition[dim][n], dim)

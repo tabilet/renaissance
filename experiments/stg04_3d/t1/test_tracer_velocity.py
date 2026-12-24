@@ -20,9 +20,9 @@ class TracerVelocity(unittest.TestCase):
 
     def test_checked_not_trusted(self):
         for piece in ("if (HydroMethod != PPM_DirectEuler)", "if (OldTime != Time)",
-                      "if (FieldType[Vel1Num+dim] != Velocity1 + dim)",
+                      "if (Vel1Num + dim >= NumberOfBaryonFields || FieldType[Vel1Num+dim] != Velocity1 + dim)",
                       "if (fabs(CellWidth[dim][0] - CellSize) > 1e-12*CellSize)",
-                      "x >= 0.5 && x <= GridDimension[dim] - 0.5",
+                      "if (!(isfinite(x) && x >= half && x <= edge))",
                       "VelocityFields, GridRank, 0) == FAIL)",
                       "if (!isfinite(ParticleVelocity[dim][n]))",
                       "particles on a grid with no gas fields"):
