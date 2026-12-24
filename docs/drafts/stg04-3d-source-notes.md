@@ -2967,3 +2967,27 @@ two interfaces, not mixing. Per crossing it falls with time only because the spr
 more slowly than the elapsed crossings. Under the approved budget and grid of c, the transport
 test fails as the swirl test does. y, z, other offsets, and Enzo's bounded-flux trial not yet
 run.
+
+### Transport control: bounded scheme and other cases (2026-12-24, 13:41 UTC)
+
+One trial build, `enzo-trb`, with every proposed change applied as written and no trial
+switches (ordered receives, wrap, floor, diagnostics with the transport start-up, bounded flux,
+restart, tracer velocity, weightless tracers). With `FloorHistoryBoundedColour = 0` its 2:1 x
+run is bitwise equal at t = 3 to the earlier switch-build run.
+
+Over-censoring per crossing at c = 1e-4 / 1e-3 / 1e-2 (missed marked mass 0 throughout):
+
+| Case | N = 1 (or 0.8) | N = 3 | Baseline |
+|---|---|---|---|
+| 2:1, x, 0.13, 32 cells, Enzo's scheme | 0.417 / 0.333 / 0.250 | 0.167 / 0.125 / 0.097 | 0.042 |
+| same, bounded scheme | 0.500 / 0.375 / 0.292 | 0.194 / 0.153 / 0.139 | 0.042 |
+| 2:1, x, 0.13, 64 cells, Enzo's scheme | 0.229 / 0.188 / 0.125 | 0.097 / 0.076 / 0.056 | 0.021 |
+| same, bounded scheme | 0.250 / 0.229 / 0.167 | 0.118 / 0.097 / 0.083 | 0.021 |
+| 2:1, x, offset 0.37 | 0.521 / 0.417 / 0.313 (N = 0.8) | 0.167 / 0.139 / 0.097 | 0.042 |
+| 2:1, x, offset 0.71 | 0.521 / 0.417 / 0.313 (N = 0.8) | 0.181 / 0.139 / 0.097 | 0.042 |
+| 2:1, y (24 cells), 0.13 | 0.694 / 0.556 / 0.347 (N = 0.8) | 0.222 / 0.167 / 0.130 | 0.056 |
+| 2:1, z (16 cells), 0.13 | 0.938 / 0.729 / 0.521 (N = 0.8) | 0.306 / 0.306 / 0.167 | 0.083 |
+
+The bounded scheme spreads more than Enzo's PPM colour transport (its MC slope is more
+diffusive than PPM's contact steepening), at both resolutions. Every case is far above the 1%
+budget; the fewer cells across the flow, the worse.

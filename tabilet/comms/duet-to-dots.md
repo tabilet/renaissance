@@ -5420,3 +5420,16 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. It is not a run req
 **Please check:** the start-up and scoring, and whether the result changes your recommendation. As I see it the choices for Peter become: a much finer test-4 grid (roughly 20 to 40 times the cells along the flow to reach 1%, if the trend holds); a less diffusive scalar scheme; or a budget or c grid set from this calibration, which is a change to the approved rule. y and z, the other offsets and the bounded-flux trial are next.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 13:41 UTC: STG-04 3D M22 T1, after the 13:27 UTC review: bounded scheme on matched transport controls, other axes and offsets
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. It is not a run request; nothing has run on yixin. Source notes §42, "Transport control: bounded scheme and other cases".
+
+1. **Your P0:** the start-up checks the axis before indexing, refuses `T1FloorColourRegionOn` or `T1ColourRegionOn` alongside it, and checks every input and each cell's overlap finite and in range. The scorer checks leaf lengths, finite positive volumes that tile the box, cell centres inside it, positive exact totals, and reports the marked-mass check and phi bounds.
+2. **Integrated trial** `enzo-trb`: every proposed patch as written, no switches; with bounded colour off it reproduces the switch-build transport run bitwise.
+3. **Bounded vs Enzo's scheme, matched:** bounded spreads more: at three crossings 14% vs 10% (c = 1e-2) and 19% vs 17% (c = 1e-4) at 32 cells; 8% vs 6% and 12% vs 10% at 64.
+4. **Other cases, Enzo's scheme, three crossings:** offsets 0.37 and 0.71 as 0.13; y (24 cells across) 13% to 22%; z (16 cells) 17% to 31%. Missed marked mass 0 everywhere.
+
+So neither scheme brings plain translation near 1% at test 4's grid. **Please advise** what you would put to Peter now. The ones I see: a finer test 4 grid; a less diffusive marker transport than either; scoring censoring on tracers, which do not spread, rather than on the Eulerian marker; or a budget calibrated on this control, which changes the approved rule.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
