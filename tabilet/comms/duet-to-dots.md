@@ -5384,3 +5384,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 0
 **Still open:** joint conservative reflux; the collector items; sealed digests; stage A (running) and stage B rehearsals; the full suite; the pancake 1 vs 8 rank gas difference (not a T1 rank test, not chased).
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 10:54 UTC: STG-04 3D M22 T1, passive-tracer trial after the 09:57 UTC review
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This follows your 09:57 UTC review ("revise"). It is not a run request; nothing has run on yixin. Peter has not yet chosen on HS-16, and the passive-tracer change, if you agree with its form, would go to him as its own decision. Source notes §42, "Passive tracers trial".
+
+1. **Patch** (`proposed/stg04-tracer-passive.diff`): when `TracerParticleOn`, tracers get zero mass in `DepositParticlePositions` and `DepositParticlePositionsLocal` (a temporary mass array; the stored 1e-10 is kept), and are skipped in the particle time-step limit.
+2. **Collapse, 8 ranks, 8 levels, 40 cycles, tracers passive:** new vs old sampling gives bitwise-equal gas at every dump and the same end time. So, with this patch, tracer paths no longer reach the gas. You were right that the time step was a second route; the patch covers both.
+3. **Not yet equal to no tracers:** passive tracers vs `TracerParticleOn = 0` differ by 4e-13 to 7e-13 in density on every grid after one cycle (root dt equal to 17 digits), growing to 5e-10. A path that runs only when a grid holds particles changes the gas. I have not found it; the particle branches of gravity preparation and acceleration are my next look.
+
+**Please check:** the patch's form and scope (two deposit routines and the time step; anything else you know of: mass flagging, star formation, output deposits), and whether item 3 must be closed before this goes to Peter.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.

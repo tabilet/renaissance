@@ -36,3 +36,13 @@ not in `run.py`.
   tracers' time-centring from the updated velocity to the substep's starting velocity; both
   are first order. (An earlier version sampled once before the substep loop; Dots' 08:38 UTC
   review found that wrong for refined levels with more than one substep.)
+- `stg04-tracer-passive.diff` (against 7409c9a; independent of the others): Enzo gives each
+  tracer a mass of 1e-10 (`Grid_TracerParticleCreateParticles.C`) and deposits it for gravity
+  like any particle, and tracer velocities limit the particle time step. With this patch, when
+  `TracerParticleOn`, tracers keep that mass as bookkeeping but get zero mass in
+  `DepositParticlePositions` and `DepositParticlePositionsLocal` (gravity and mass flagging),
+  and are skipped in the particle time-step limit. On Duet's machine (trial switch), floor test
+  1's collapse at 8 ranks with the new and the old tracer sampling gives bitwise-equal gas at
+  every dump and the same end time; without the patch the gas differed from the first dump.
+  Against a run with no tracers at all the gas still differs, 4e-13 to 7e-13 in density after
+  one cycle, from a path that runs only when a grid holds particles; not found yet.

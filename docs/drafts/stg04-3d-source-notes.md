@@ -2897,3 +2897,24 @@ The collapse result means the tracers are not massless in Enzo:
 mass set to nonzero!"), and nothing excludes tracers when particle mass is deposited for
 gravity. A change in tracer paths therefore changes the gas in a self-gravitating run, and the
 collapse amplifies it until refinement decisions differ.
+
+### Passive tracers trial (2026-12-24, 10:54 UTC)
+
+Dots' 09:57 UTC review recommends that Peter approve excluding tracers from the physical mass
+and source paths. `enzo-patch/proposed/stg04-tracer-passive.diff` does that for the two
+deposit routines and the particle time-step limit, keeping the 1e-10 bookkeeping mass. Trial
+(switch in the wrap build, floor test 1's collapse, 8 ranks, 8 levels, 40 cycles):
+
+| Pair | Gas |
+|---|---|
+| New vs old tracer sampling, tracers passive | bitwise at all 8 dumps, same end time (t = 5.5664426379459755) |
+| New vs old tracer sampling, Enzo's tracers | 4e-14 at the first dump, then the hierarchies part |
+| Passive tracers vs no tracers | density 4e-13 to 7e-13 relative after one cycle on every grid, 2e-11 at the first dump, 5e-10 by the sixth; end time 5.5664 vs 5.5611 |
+
+`Dark_Matter_Density` is written only on grids that hold particles, so it appears on different
+grids when tracers sit elsewhere; its values agree where both runs write it.
+
+So passive tracers make the gas independent of where the tracers go, but not yet the same as
+with no tracers: some path that runs only when a grid holds particles still changes the gas
+at 1e-12. Not found yet; candidates are the particle branches of the gravity preparation and
+the acceleration routines.
