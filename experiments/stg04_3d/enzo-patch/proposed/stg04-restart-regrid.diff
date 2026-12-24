@@ -1,5 +1,5 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..38f38cf 100644
+index bbe0601..83e7a87 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
 @@ -51,6 +51,7 @@
@@ -185,13 +185,19 @@ index bbe0601..38f38cf 100644
  int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
                      ExternalBoundary *Exterior,
  #ifdef TRANSFER
-@@ -603,8 +772,12 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -603,8 +772,18 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
 -    if (ProblemType != 25 && Restart == FALSE)
 -      RebuildHierarchy(&MetaData, LevelArray, 0);
-+    if (ProblemType != 25 && Restart == FALSE) {
++    /* STG-04 (restart-regrid): on any stop, not only a scheduled restart,
++       skip this rebuild, so the final dump holds the hierarchy the next
++       start-up rebuild starts from, and a restart from it rebuilds once, as
++       the unbroken run does here. A dump written after this rebuild would be
++       rebuilt a second time on restart, which is not repeatable in general
++       (in a cosmology run the subgrid size limits change). */
++    if (ProblemType != 25 && Restart == FALSE && Stop == FALSE) {
 +      if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
 +	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
 +      if (RebuildHierarchy(&MetaData, LevelArray, 0) == FAIL)
