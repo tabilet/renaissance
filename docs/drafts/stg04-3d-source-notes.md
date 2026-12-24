@@ -2689,3 +2689,46 @@ the third attempt.
   through the restart point; afterwards fields differ by up to 4e-4, while tracer IDs and flags
   match at every dump. So test 7 as written (identical phi) cannot pass, and my 05:38 UTC
   proposal of a bit-for-bit restart is withdrawn.
+
+**After Dots' 05:41 and 06:22 UTC reviews (2026-12-24, about 08:00 UTC).**
+- *Bounded flux by field identity.* The three sweeps now find the floor scalar by its field type
+  (`FieldType[colnum[nc]] == FloorColour`), not by `nfloorcol`, so it runs beside the
+  diagnostic T1Colour. Two-colour witness (T1ColourOn = 1, 2:1 fixed grid, 8 ranks): Floor_Colour
+  and every hydro field identical bit for bit to the one-colour bounded run at every dump;
+  T1_Colour keeps Enzo's own transport.
+- *Donor budget, fail closed.* Each sweep stops the run when a cell would send out more than its
+  own mass, or on density not finite and positive, a non-finite floor scalar or a non-finite
+  mass flux. Python replica tests: Dots' counterexample (density 1, phi 1, 0.2 in with phi 0,
+  1.1 out) is refused; of 20,000 adversarial states (two-sided outflow, compensated inflow, a
+  cell at 1e-6 of its neighbours, exact 0/1 states, both orientations) every one that passes
+  the checks stays in [0, 1] and conserves the scalar, and more than 1,000 are refused. No
+  native run here has triggered the check.
+- *Prolongation guards.* Bounds are the neighbours' range intersected with [0, 1]; the parent's
+  phi must lie inside it (to 1e-12), densities finite and positive, else the run stops; the
+  boundary path runs it only when AccelerationHack is off; the parent-children mass closure is
+  recorded: at most 3.4e-16 relative over the refined case. In the refined case this stop fired,
+  correctly, where a parent's phi was already above 1.
+- *Where phi first leaves [0, 1] with refinement.* Instrumented trial (`BOUND` lines after
+  hydro, flux correction, new-grid fill, ghost fill and projection): the first excursion is
+  in the coarse cells' flux correction, at t = 0.6468, grid 3 (dx = 1/64), phi - 1 = 1.0e-12,
+  then about 1,050 more there; ghost fill and projection follow from parents already above 1.
+  Taking phi flat (no slope) in fine ghost zones changed nothing (same cell, time and size),
+  so the slope is not the cause; the likely cause is that fine boundary fluxes use parent states
+  interpolated in time across the fine substeps, so the summed fine colour flux is not the
+  coarse cell's own phi times the summed mass flux. With it, max phi 1 + 9e-6 and overshoot mass
+  2.2e-8 of the scalar at t = 2 (refined 2:1 case; native 1.02 and 9.4e-5).
+- *phi_c rule on the controls (`evaluate.phi_c_rule`, t_cross = 1, N = 2, budget 0.01 per
+  crossing).* Native: ineligible (phi > 1). Bounded transport, fixed grid, per-crossing
+  leakage over the grid 1e-4 .. 1e-2: 2:1 density 0.358 .. 0.286 (U0 = U_end = 0.1322); equal
+  density 0.304 .. 0.238 (U 0.125); 2:1 at twice the resolution (64 × 48 × 32) 0.349 .. 0.277;
+  2:1 with KHPerturbationAmplitude 1e-3 instead of 1e-2: 0.156 .. 0.138; with no perturbation:
+  0 (no flow crosses the interface). So no grid value meets 1% on this fixture, and the
+  leakage does not fall with resolution: it is the flow's own mixing of floored and unfloored
+  gas, which the marker is meant to follow, not numerical smearing. HS-16 as written stops.
+- *Restart.* Two reloads from one checkpoint of the unbroken run repeat bit for bit. A reload
+  from the first dump (cycle 0) matches the unbroken run bit for bit through 165 cycles,
+  including a mid-run write. A reload from the dump at cycle 164 or 656 differs after one step
+  in the last bit of about 40% of cells (TotalEnergy in 5,120 of 12,288), with the same time and
+  dt to 17 digits and the same parameters. Writing all times with 17 digits (GOUTSYM .17g)
+  changes nothing. So some state the dump does not hold enters the first step after a reload;
+  not yet found.

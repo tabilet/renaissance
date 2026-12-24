@@ -155,7 +155,7 @@ index 8ca9dd1..871a7fb 100644
 +#undef FI_
 +}
 diff --git a/src/enzo/Grid_InterpolateBoundaryFromParent.C b/src/enzo/Grid_InterpolateBoundaryFromParent.C
-index 88245cd..8268f5f 100644
+index 88245cd..e7c8d21 100644
 --- a/src/enzo/Grid_InterpolateBoundaryFromParent.C
 +++ b/src/enzo/Grid_InterpolateBoundaryFromParent.C
 @@ -79,6 +79,9 @@ extern "C" void FORTRAN_NAME(combine3d)(
@@ -168,13 +168,14 @@ index 88245cd..8268f5f 100644
  int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
  {
   
-@@ -382,7 +385,12 @@ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
+@@ -382,7 +385,13 @@ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
  	 is done for the entire current grid, not just it's boundaries.
  	 (skip density since we did it already) */
  
 -      if (FieldType[field] != Density && FieldType[field] != DebugField) {
 +      /* STG-04 §42: the floor scalar by bounded, conservative prolongation */
-+      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour && GridRank == 3)
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour && GridRank == 3 &&
++	  AccelerationHack != TRUE)   /* the child density is interpolated only then */
 +	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
 +				   ParentTemp[densfield], ParentTemp[field],
 +				   TemporaryDensityField, TemporaryField, 1);
