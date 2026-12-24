@@ -34,7 +34,14 @@ production readers refuse the unpatched mode. The fallback therefore needs its o
 - `readers/enzo.Mode` gains `floor="fallback"` for production: MultiSpecies 2, the chemistry,
   inventory and identity checks unchanged; the `Floor_Colour` field must be **absent** (its presence
   means a wrong binary). In PATCHED mode a missing colour still fails.
-- Every reduction that reported φ writes ## 3. The sampled predicate and its propagation
+- Every reduction that reported φ writes `phi: "inapplicable"` and carries F and U of §3; no
+  history field is filled with zeros or flags.
+- The mode is an explicit enumerated value checked by equality everywhere; no path takes it as a
+  boolean. Provenance binds Peter's decision, the failed stage A record, T1-F's acceptance, the
+  production and witness binaries, ICs and configuration, units and code version, the floor
+  parameters, the run, the cadence and the verified dumps. Production analysis refuses mixed modes.
+
+## 3. The sampled predicate and its propagation
 
 **Where the floor can act (native, pinned 7409c9a).** `grid::SolveHydroEquations` sets
 `MinimumSupportEnergyCoefficient = 0` and calls `SetMinimumSupport` only if
