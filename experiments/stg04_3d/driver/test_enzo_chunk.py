@@ -128,6 +128,21 @@ class Adapter(unittest.TestCase):
             self.assertTrue(all(os.path.exists(f) for f in ec.dump_files(resume)))
             self.assertLess(a.budgets[1]["stop_s"], 36000)
 
+    def test_a_dump_that_is_not_a_checkpoint_is_refused_before_anything_is_linked(self):
+        # found on the real build (spec §7a): the refusal must leave no links in the attempt
+        with tempfile.TemporaryDirectory() as root:
+            fake = FakeEnzo([[(3, 40, 61.0, "data")]])
+            a = adapter(root, fake)
+            src = os.path.join(root, "elsewhere")
+            resume = write_dump(src, 7, 70, 50.0, phase=0)
+            with self.assertRaisesRegex(RuntimeError, "cannot be restarted"):
+                a.invoke(resume, 3600.0)
+            self.assertEqual(fake.calls, [])                    # Enzo never started
+            d = os.path.join(root, "attempt-001")
+            left = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs]
+            self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
+            self.assertTrue(all(os.access(f, os.W_OK) for f in ec.dump_files(resume)))  # untouched
+
     def test_a_cpu_dump_at_the_final_redshift_is_the_endpoint(self):
         with tempfile.TemporaryDirectory() as root:
             a = adapter(root, FakeEnzo([[(5, 90, 30.0 * (1 + 1e-9), "data")]]))

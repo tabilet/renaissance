@@ -584,8 +584,19 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   not as a cadence miss. Floor and gas fixtures choose one phase and use it, with the same
   time-step schedule, in both paired arms; restart equivalence is compared after the same single
   rebuild in both arms.
-- **Still to do:** the forced failure after a newer phase-0 dump in the real adapter (not only
-  the fakes), same-time outputs of different phase, the transition at z = 30, the run-sheet's
+- **Measured (real adapter and runner, build `5e09d838`, cosmology fixture, 2 ranks;
+  verification stubbed to accept every dump, so only the choice is tested):** chunk 1, its
+  `StopCPUTime` pinned at 8 s, wrote phase-0 dumps at cycles 0, 2, 4, 6 and 7 (7 a near-limit
+  CPU-time dump) and stopped at cycle 8 with a phase-1, reason-3 dump, which became the resume
+  point. Chunk 2 restarted from it and exited on `NumberOfOutputsBeforeExit = 9` after nine
+  phase-0 dumps (cycles 10 to 26); the runner failed with "left no restartable checkpoint" and
+  kept cycle 8 as its resume point, all ten dumps held. With 4 or 5 outputs before exit, chunk
+  1's near-limit dumps used up the count before its stop, so it too left only phase-0 dumps and
+  was refused the same way. Asking the adapter to restart from one of chunk 2's dumps is refused
+  before Enzo starts; that refusal first left the resume dump's hard links in the new attempt
+  directory (where `scan` would list them) and its files read-only, and now comes before any
+  link or permission change (new test).
+- **Still to do:** same-time outputs of different phase, the transition at z = 30, the run-sheet's
   stop, space and timing models for any extra write, and binding the time-step schedule (dt is
   clipped at `StopTime` and at output redshifts, so a test with extra outputs or shorter chunks
   must impose the same schedule in both arms).

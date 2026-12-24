@@ -410,6 +410,11 @@ class Segment1Enzo:
             argv = ["mpirun", "-np", str(self.ranks), self.binary, param]
         else:
             src_dir, name = os.path.split(resume)
+            with open(resume) as f:
+                original = f.read()
+            bad = eo.launch_check(original)
+            if bad:          # before anything is linked or Enzo starts (Dots' 21:49 review)
+                raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
             here = os.path.join(d, os.path.basename(src_dir))
             os.makedirs(here)
             for f in dump_files(resume):
@@ -423,10 +428,8 @@ class Segment1Enzo:
                 os.link(f, dst)
                 links.append(dst)
             with open(resume) as f:
-                original = f.read()
-            bad = eo.launch_check(original)
-            if bad:                                     # before Enzo starts (Dots' 21:49 review)
-                raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
+                if f.read() != original:                # the seal read is the file restarted
+                    raise RuntimeError(f"the resume dump {resume} changed while it was linked")
             param = os.path.join(here, name)
             with open(param, "w") as f:
                 f.write(set_params(original, {"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"}))
