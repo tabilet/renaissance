@@ -36,6 +36,11 @@ class SlabFraction(unittest.TestCase):
         self.assertAlmostEqual(r["M"] / (r["U"] + r["M"]), 0.25*2 / (0.25*2 + 0.75), places=12)
         with self.assertRaises(ValueError):
             T.score({"time": 0.0, "leaf": leaf}, spec, (1e-4,), 1.0)
+        self.assertEqual(r["marked_rel"], 0.0)
+        self.assertTrue(r["phi_in_bounds"])
+        # a box the cells do not tile is refused
+        with self.assertRaises(ValueError):
+            T.score({"time": 0.37, "leaf": leaf}, dict(spec, box=(1.0, 1.0, 1.0)), (1e-4,), 1.0)
 
 
 if __name__ == "__main__":

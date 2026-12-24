@@ -62,11 +62,29 @@ def score(dump, spec, grid, t_cross):
     leaf = dump["leaf"]
     phi = np.asarray(leaf["phi"], float)
     mass = np.asarray(leaf["mass"], float)
+    vol = np.asarray(leaf["volume"], float)
+    if not (phi.shape == mass.shape == vol.shape and phi.size > 0):
+        raise ValueError("the leaf arrays are empty or of different lengths")
     if not (np.all(np.isfinite(phi)) and np.all(np.isfinite(mass)) and np.all(mass > 0)):
         raise ValueError("a leaf mass or phi is not finite and positive")
+    # geometry (Dots' 13:27 UTC review): finite positive volumes that tile the box exactly,
+    # every cell centre inside it
+    if not (np.all(np.isfinite(vol)) and np.all(vol > 0)):
+        raise ValueError("a leaf volume is not finite and positive")
+    box = spec.get("box")
+    if box is not None:
+        if not math.isclose(float(vol.sum()), box[0]*box[1]*box[2], rel_tol=1e-12):
+            raise ValueError("the leaf cells do not tile the box")
+        for k, a in enumerate("xyz"):
+            c = np.asarray(leaf[a], float)
+            if not (np.all(np.isfinite(c)) and np.all(c > 0) and np.all(c < box[k])):
+                raise ValueError(f"a leaf cell centre lies outside the box along {a}")
     ex = exact_cells(leaf, t, spec)
     n = t / t_cross
     U, M = float(ex["unmarked"].sum()), float(ex["marked"].sum())
+    if not (U > 0 and M > 0 and math.isfinite(U) and math.isfinite(M)):
+        raise ValueError("the exact marked or unmarked total is not positive")
+    marked_num = float(np.sum(mass * phi))
     rows = []
     for c in grid:
         num, exa = phi >= c, ex["phi"] >= c
@@ -76,4 +94,6 @@ def score(dump, spec, grid, t_cross):
                      "baseline": float(ex["unmarked"][exa].sum()) / U})
     return {"time": t, "crossings": n, "U": U, "M": M,
             "mass_rel": float(mass.sum()) / (U + M) - 1.0,
+            "marked_rel": marked_num / M - 1.0,
+            "phi_in_bounds": bool(np.all(phi >= 0) and np.all(phi <= 1)),
             "phi_min": float(phi.min()), "phi_max": float(phi.max()), "rows": rows}

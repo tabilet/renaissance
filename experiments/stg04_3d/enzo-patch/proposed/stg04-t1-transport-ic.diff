@@ -100,7 +100,7 @@
        for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
 --- a/src/enzo/Grid_T1Diagnostics.C
 +++ b/src/enzo/Grid_T1Diagnostics.C
-@@ -90,6 +90,82 @@
+@@ -90,6 +90,96 @@
    return SUCCESS;
  }
  
@@ -122,12 +122,24 @@
 +  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
 +    return SUCCESS;
 +  int ax = T1TransportAxis;
++  /* the axis is checked before it indexes anything, and the transport
++     start-up cannot be combined with another start-up box */
++  if (!(ax >= 0 && ax < GridRank))
++    ENZO_FAIL("T1DiagSetTransport: bad axis.\n");
++  if (T1FloorColourRegionOn || T1ColourRegionOn)
++    ENZO_FAIL("T1DiagSetTransport: T1FloorColourRegionOn and T1ColourRegionOn must be off.\n");
 +  double L = DomainLeftEdge[ax], W = DomainRightEdge[ax] - DomainLeftEdge[ax];
 +  double s0 = T1TransportSlab[0], s1 = T1TransportSlab[1];
-+  if (!(ax >= 0 && ax < GridRank && W > 0 && s1 > s0 && s1 - s0 < W &&
-+	s0 >= L && s0 < L + W && T1TransportDensityIn > 0 &&
-+	T1TransportDensityOut > 0 && T1TransportPressure > 0))
-+    ENZO_FAIL("T1DiagSetTransport: bad axis, slab, densities or pressure.\n");
++  int vfinite = 1;
++  for (int dim = 0; dim < GridRank; dim++)
++    vfinite = vfinite && isfinite(T1TransportVelocity[dim]);
++  if (!(isfinite(L) && isfinite(W) && W > 0 && isfinite(s0) && isfinite(s1) &&
++	s1 > s0 && s1 - s0 < W && s0 >= L && s0 < L + W &&
++	isfinite(T1TransportDensityIn) && T1TransportDensityIn > 0 &&
++	isfinite(T1TransportDensityOut) && T1TransportDensityOut > 0 &&
++	isfinite(T1TransportPressure) && T1TransportPressure > 0 && vfinite &&
++	Gamma > 1))
++    ENZO_FAIL("T1DiagSetTransport: bad slab, densities, pressure or velocity.\n");
 +
 +  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
 +  int TENum = FindField(TotalEnergy, FieldType, NumberOfBaryonFields);
@@ -151,6 +163,8 @@
 +	ijk[0] = i; ijk[1] = j; ijk[2] = k;
 +	double a = CellLeftEdge[ax][ijk[ax]], b = a + CellWidth[ax][ijk[ax]];
 +	double f = T1SlabOverlap(a, b, s0, s1, L, W)/(b - a);
++	if (!(isfinite(f) && f >= 0 && f <= 1 + 1e-12))
++	  ENZO_VFAIL("T1DiagSetTransport: overlap %"GSYM" at cell %"ISYM".\n", f, index)
 +	if (f > 1) f = 1;
 +	double d = f*T1TransportDensityIn + (1 - f)*T1TransportDensityOut;
 +	double eint = T1TransportPressure/((Gamma - 1)*d);
