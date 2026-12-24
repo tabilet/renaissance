@@ -424,6 +424,9 @@ class Segment1Enzo:
                 links.append(dst)
             with open(resume) as f:
                 original = f.read()
+            bad = eo.launch_check(original)
+            if bad:                                     # before Enzo starts (Dots' 21:49 review)
+                raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
             param = os.path.join(here, name)
             with open(param, "w") as f:
                 f.write(set_params(original, {"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"}))

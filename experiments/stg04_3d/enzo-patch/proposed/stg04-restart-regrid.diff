@@ -1,5 +1,5 @@
 diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
-index bbe0601..41e4634 100644
+index bbe0601..76ebdac 100644
 --- a/src/enzo/EvolveHierarchy.C
 +++ b/src/enzo/EvolveHierarchy.C
 @@ -51,6 +51,7 @@
@@ -206,7 +206,18 @@ index bbe0601..41e4634 100644
    MetaData.StartCPUTime = LastCPUTime = ReturnWallTime();
    MetaData.LastCycleCPUTime = 0.0;
  
-@@ -339,6 +522,9 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -293,7 +476,9 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 
+   /* Do the first grid regeneration. */
+ 
+-    if(CheckpointRestart == FALSE) {
++    /* STG-04 (restart-regrid): a probe that takes no step writes the state it
++       loaded, before any rebuild, so a read-back compares what was loaded. */
++    if(CheckpointRestart == FALSE && !(Stg04RestartProbe == 1 && Stop == TRUE)) {
+       RebuildHierarchy(&MetaData, LevelArray, 0);
+     }
+ 
+@@ -339,6 +524,9 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
    bool FirstLoop = true;
    while (!Stop) {
  
@@ -216,7 +227,7 @@ index bbe0601..41e4634 100644
    TIMER_START("Total");
  
  #ifdef USE_LCAPERF
-@@ -569,16 +755,19 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -569,16 +757,19 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
        if (MyProcessorNumber == ROOT_PROCESSOR)
  	printf("Stopping on top grid time limit.\n");
        Stop = TRUE;
@@ -236,7 +247,7 @@ index bbe0601..41e4634 100644
      } else
      if ((ReturnWallTime() - MetaData.StartCPUTime >= MetaData.dtRestartDump &&
  	 MetaData.dtRestartDump > 0) ||
-@@ -589,11 +778,13 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -589,11 +780,13 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  	printf("Stopping to restart.\n");
        Stop = TRUE;
        Restart = TRUE;
@@ -250,7 +261,7 @@ index bbe0601..41e4634 100644
  
      /* If not restarting, rebuild the grids from level 0. */
  
-@@ -603,8 +794,25 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+@@ -603,8 +796,26 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
  
      PrintMemoryUsage("Pre loop rebuild");
   
@@ -267,7 +278,8 @@ index bbe0601..41e4634 100644
 +    if (Stop == TRUE || Restart == TRUE) {
 +      if (Stg04CheckpointReason < 1 || Stg04CheckpointReason > 4)
 +	ENZO_FAIL("Stg04: a stop before the loop rebuild without a known reason.\n");
-+      Stg04CheckpointPhase = 1;
++      /* a probe never writes a restartable checkpoint */
++      Stg04CheckpointPhase = (Stg04RestartProbe == 1) ? 0 : 1;
 +    }
 +    if (ProblemType != 25 && Restart == FALSE && Stop == FALSE) {
 +      if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
@@ -513,10 +525,10 @@ index fab74cf..ddee3bb 100644
    /* Give this dataset a unique identifier. */
    char dset_uuid[MAX_LINE_LENGTH];
 diff --git a/src/enzo/enzo.C b/src/enzo/enzo.C
-index bfb466c..799665c 100644
+index bfb466c..4caeddd 100644
 --- a/src/enzo/enzo.C
 +++ b/src/enzo/enzo.C
-@@ -535,6 +535,21 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
+@@ -535,6 +535,23 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
    }
  #endif
  
@@ -524,7 +536,9 @@ index bfb466c..799665c 100644
 +       loop rebuild on a qualifying stop; a scratch probe may override. */
 +    if (restart) {
 +      extern int Stg04CheckpointPhase, Stg04CheckpointReason, Stg04RestartProbe;
-+      if (Stg04CheckpointPhase != 1 && Stg04RestartProbe != 1)
++      int Stg04Known = (Stg04CheckpointPhase == 1 && Stg04CheckpointReason >= 1 &&
++			Stg04CheckpointReason <= 4);
++      if (!Stg04Known && Stg04RestartProbe != 1)
 +	ENZO_VFAIL("Restart refused: %s has checkpoint phase %"ISYM" (reason %"ISYM"); "
 +		   "only a dump written before the loop rebuild on a stop restarts "
 +		   "exactly (set Stg04RestartProbe = 1 in a scratch copy to probe).\n",
@@ -532,7 +546,7 @@ index bfb466c..799665c 100644
 +      if (MyProcessorNumber == ROOT_PROCESSOR)
 +	printf("STG04 restart from checkpoint phase %"ISYM" reason %"ISYM"%s\n",
 +	       Stg04CheckpointPhase, Stg04CheckpointReason,
-+	       (Stg04CheckpointPhase != 1) ? " (probe)" : "");
++	       (Stg04RestartProbe == 1) ? " (probe)" : "");
 +    }
 +
      // TA: Changed this:

@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from experiments.stg04_3d.driver import enzo_chunk as ec
+from experiments.stg04_3d.driver import enzo_output as eo
 from experiments.stg04_3d.readers import hdf5
 
 FNV_OFFSET, FNV_PRIME = 0xcbf29ce484222325, 0x100000001b3
@@ -380,12 +381,65 @@ def _pointers(param_path):
         return tuple(line.strip() for line in f if line.startswith("Pointer:"))
 
 
+def _geometry(g):
+    return (g.get("GridLeftEdge"), g.get("GridRightEdge"), g["shape"])
+
+
+def _tree(param_path, grids):
+    """The refinement tree as a set of (child geometry, parent geometry or None), read from
+    the Pointer lines, so it does not depend on the order or numbers Enzo gives grids when it
+    writes (a reload that has not rebuilt writes the same grids in another order)."""
+    geo = {g["id"]: _geometry(g) for g in grids}
+    this, nxt = {}, {}
+    for line in _pointers(param_path):
+        m = re.match(r"Pointer: Grid\[(\d+)\]->(NextGridThisLevel|NextGridNextLevel) = (\d+)", line)
+        if m:
+            i, kind, j = int(m.group(1)), m.group(2), int(m.group(3))
+            (this if kind == "NextGridThisLevel" else nxt)[i] = j
+    parent = {}
+    for p, k in nxt.items():
+        seen = set()
+        while k and k not in seen:
+            seen.add(k)
+            parent[k] = p
+            k = this.get(k, 0)
+    out, k, seen = [], min(geo) if geo else 0, set()
+    while k and k not in seen:                      # the top-level chain from the first grid
+        seen.add(k)
+        out.append((geo.get(k), "top"))
+        k = this.get(k, 0)
+    for i in sorted(parent):
+        out.append((geo.get(i), geo.get(parent[i])))
+    for i in geo:
+        if i not in seen and i not in parent:
+            out.append((geo[i], "unattached"))
+    return sorted(out, key=repr)
+
+
 def _state(param_path):
     prm = ec.read_params(param_path)
+    grids = parse_hierarchy(param_path)
     return {"cycle": int(prm["InitialCycleNumber"]), "time": float(prm["InitialTime"]),
-            "grids": [(g["id"], g["shape"], g["n_particles"], g.get("GridLeftEdge"),
-                       g.get("GridRightEdge")) for g in parse_hierarchy(param_path)],
-            "tree": _pointers(param_path)}
+            "grids": sorted(((_geometry(g), g["n_particles"]) for g in grids), key=repr),
+            "tree": _tree(param_path, grids)}
+
+
+def field_digests(h5py, param_path):
+    """{grid geometry: {dataset: SHA-256 of its bytes}} for every grid's non-particle datasets,
+    so a reload is compared field by field, matched by position, not by grid number."""
+    out = {}
+    for g in parse_hierarchy(param_path):
+        grp = f"Grid{g['id']:08d}"
+        d = {}
+        with h5py.File(g["baryon_file"], "r") as f:
+            if grp in f:
+                for k in sorted(f[grp].keys()):
+                    if k.startswith("particle_") or k == hdf5.ENZO_FLAG_DATASET:
+                        continue
+                    a = np.ascontiguousarray(np.asarray(f[f"{grp}/{k}"][()]))
+                    d[k] = (a.dtype.str, a.shape, hashlib.sha256(a.tobytes()).hexdigest())
+        out[_geometry(g)] = d
+    return out
 
 
 def compare_states(h5py, a, b):
@@ -401,6 +455,10 @@ def compare_states(h5py, a, b):
         diffs.append("grids, their bounds or particle counts differ")
     if sa["tree"] != sb["tree"]:
         diffs.append("the refinement tree differs")
+    fa, fb = field_digests(h5py, a), field_digests(h5py, b)
+    if fa != fb:
+        bad = sorted((repr(k) for k in set(fa) | set(fb) if fa.get(k) != fb.get(k)))
+        diffs.append(f"field values differ on {len(bad)} grids")
     pa, pb = particle_inventory(h5py, a), particle_inventory(h5py, b)
     for k, what in (("n", "particle count"), ("ids", "particle IDs by type"),
                     ("flagged", "flagged tracer IDs")):
@@ -505,9 +563,13 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
             text = f.read()
         p = os.path.join(here, name)
         with open(p, "w") as f:
+            # a scratch probe (Dots' 21:49 UTC review, item 2): the patched build reloads
+            # any dump with the override, writes the loaded state before any rebuild, never
+            # writes a restartable checkpoint, and logs no floor events
             f.write(ec.set_params(text, {"StopCycle": str(cycle), "StopCPUTime": "1e9",
                                          "CycleSkipDataDump": "1", "DataDumpDir": "RC",
-                                         "DataDumpName": "rcheck"}))
+                                         "DataDumpName": "rcheck", eo.PROBE_KEY: "1",
+                                         "FloorLog": "0"}))
         limit = left()
         if limit <= 0:
             raise RuntimeError("no time left before the attempt's deadline after setting up the reload")
@@ -526,6 +588,8 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
                 problems.append("Enzo wrote no dump after loading")
             else:
                 rec["reloaded"] = out
+                if eo.is_checkpoint(ec.read_params(out)):
+                    problems.append("the probe's reload wrote a restartable checkpoint")
                 problems += compare_states(h5py, param_path, out)
     except Exception as e:
         problems.append(f"restart check: {e}")

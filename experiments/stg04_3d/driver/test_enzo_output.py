@@ -71,6 +71,16 @@ class StopDumps(unittest.TestCase):
         with self.assertRaises(ValueError):                  # same cycle, different phase
             eo.resume_from(dumps, verified, {"DD0009", "DD0011"})
 
+    def test_launch_check(self):
+        ok = "InitialCycleNumber = 5\nStg04CheckpointPhase = 1\nStg04CheckpointReason = 3\n"
+        self.assertEqual(eo.launch_check(ok), [])
+        self.assertTrue(eo.launch_check(ok + "Stg04RestartProbe = 1\n"))        # probe override
+        self.assertTrue(eo.launch_check(ok + "Stg04CheckpointPhase = 1\n"))     # duplicate
+        self.assertTrue(eo.launch_check("Stg04CheckpointPhase = 1\n"))          # no reason
+        self.assertTrue(eo.launch_check(ok.replace("Reason = 3", "Reason = 7")))  # unknown reason
+        self.assertTrue(eo.launch_check(ok.replace("Phase = 1", "Phase = 0")))    # a sample
+        self.assertTrue(eo.launch_check("InitialCycleNumber = 5\n"))           # another build
+
     def test_checkpoint_phase_from_the_parameter_file(self):
         self.assertTrue(eo.is_checkpoint({"Stg04CheckpointPhase": "1", "Stg04CheckpointReason": "3"}))
         self.assertFalse(eo.is_checkpoint({"Stg04CheckpointPhase": "0", "Stg04CheckpointReason": "0"}))

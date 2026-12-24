@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback with a production floor log (draft for Dots, not approved)
 
-Draft 8.3, 2026-12-24 (§7 O-5 and the new §7a checkpoint-phase contract after Dots' 20:55 UTC review; draft 8.2 added two restart findings from the cosmology fixture; Dots accepted draft 8's §2 design for implementation planning at 18:42 UTC; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
+Draft 8.4, 2026-12-24 (§7a probe, launch and scientific-phase rules after Dots' 21:49 UTC review; draft 8.3 added §7a after the 20:55 UTC review; draft 8.2 added two restart findings from the cosmology fixture; Dots accepted draft 8's §2 design for implementation planning at 18:42 UTC; drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26; draft 7 at 17:56 UTC; this one after Dots' 18:00 UTC review: §2.4 ownership, §2.5 split into the time-window ledger (2.5) and an exact census (2.5a), §2.6 chain rules, §6 P5, §7 O-5 and O-6, §8 revised). Peter chose this
 route at 14:15 UTC ("Floor log"): the fallback without the floor-history patch, with a direct log of
 every floor raise in the production run, the option drafts 2 and 3 listed as "a direct event-only
 diagnostic in the production run". That is a choice of route, not an approval to build, run or
@@ -522,9 +522,27 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   the stopping one, and anything written after a stop found later in the cycle
   (`CheckForResubmit`, the memory limit, `NumberOfOutputsBeforeExit`, file-directed stops), or by
   a restart that took no step. A dump from another build has no phase (−1).
-- **Native refusal.** A restart (`-r`) from a dump whose phase is not 1 stops with an error
-  naming the phase, unless its parameter file sets `Stg04RestartProbe = 1`, which only a scratch
-  probe copy may do; the restart prints the phase and reason it started from.
+- **Native refusal.** A restart (`-r`) from a dump that is not phase 1 with a known reason (1
+  to 4) stops with an error naming both, unless its parameter file sets `Stg04RestartProbe = 1`,
+  which only a scratch probe copy may do; the restart prints the phase and reason it started
+  from, and "(probe)" for a probe. A probe never writes a phase-1 output, and a probe that takes
+  no step skips the start-up rebuild, so its dump is the state it loaded.
+- **Probe and launch in the driver.** `enzo_verify.restart_check` writes its scratch copy with
+  `Stg04RestartProbe = 1` and `FloorLog = 0`, fails if the probe's output is a checkpoint, and
+  compares the loaded state with the original: cycle, time, every grid's bounds, shape and
+  particle count as a set, the refinement tree as (child, parent) by position (top-level chain
+  included), every non-particle dataset's dtype, shape and SHA-256 matched by grid position,
+  and every particle's values by ID; the original's hashes must be unchanged. A real launch
+  (`enzo_chunk`, before Enzo starts) runs `enzo_output.launch_check` on the resume dump's
+  parameter text: exactly one phase line and one reason line, phase 1, a known reason, and no
+  probe line; otherwise it refuses. The resume dump's hashes are taken before it is linked and
+  checked after Enzo exits, as before; binding the selected checkpoint to its verified
+  manifest and SEAL comes with revision 3's seals (§2.6).
+- **Measured (real build `5e09d838`, cosmology, 2 ranks):** a `StopCycle` stop dump (phase 1)
+  and a mid-run sample (phase 0) each reload as a probe with the same state by that comparison
+  (Enzo writes an unrebuilt reload's grids in another order, which the earlier order-sensitive
+  comparison would have reported); a copy with one density value changed by one part in 10¹⁵
+  is reported as a field difference.
 - **Driver.** `driver/enzo_chunk.py` reads the seal of every dump it finds; `ChunkOutput`
   carries the restartable names (none given means none, fail closed); `enzo_output.resume_from`
   chooses only among verified checkpoints, never a newer phase-0 redshift or CPU-time dump, and
@@ -538,16 +556,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   bitwise equal to the unbroken run at cycles 20 and 22; a mid-run sample (cycle 15, phase 0) is
   refused and runs as a probe with the override; the last dump after
   `NumberOfOutputsBeforeExit = 3` is phase 0 and refused.
-- **Scientific phase.** A phase-1 dump holds the hierarchy before the loop rebuild; an ordinary
-  sample at the same time in another run holds it after. Rule: comparisons between an
-  uninterrupted and a restarted arm are made only at outputs both arms write after the same
-  single rebuild (the first ordinary output after the restart, and later ones), never between a
-  phase-1 dump and a phase-0 sample of the same time; scientific labels are computed from the
-  same phase in every arm. The plan's kept segment-2 outputs are chunk ends, so they are phase-1
-  stops by construction; segment 1's end at z = 30 is a `StopTime` stop. Whether any other
-  scientific sample (a mid-chunk redshift output, a T2b downsampled record, the floor tests'
-  samples) needs a changed convention is listed below for Dots to confirm; if one does, the
-  amendment and its costs go to Peter before any change.
+- **Scientific phase (proposed convention, for Peter's decision with the tests and limits;
+  Dots recommends it, 21:49 UTC):** every planned scientific sample in the chunked production
+  method is a synchronized pre-rebuild phase-1 stop dump: the z = 30 transition, every transient
+  1.1 and 4.4 Myr point, each kept redshift, the endpoint and every dense T2b point. The plan
+  (§2) already makes these chunk-end stops, so no extra files are written. Each such endpoint
+  must take the pre-rebuild `StopTime` branch itself (not an ordinary redshift output at the
+  target before another stop); a planned sample that is missing or not phase 1 is rejected,
+  never replaced by a mid-chunk or near-limit phase-0 dump, which stay engineering evidence; an
+  unplanned early phase-1 checkpoint is a restart point only. T2b's cadence test downsamples
+  one dense trajectory at the shared times and the same phase; T2b's outputs shared with T2 are
+  compared separately, and any time-step or schedule-dependent difference is reported as such,
+  not as a cadence miss. Floor and gas fixtures choose one phase and use it, with the same
+  time-step schedule, in both paired arms; restart equivalence is compared after the same single
+  rebuild in both arms.
 - **Still to do:** the forced failure after a newer phase-0 dump in the real adapter (not only
   the fakes), same-time outputs of different phase, the transition at z = 30, the run-sheet's
   stop, space and timing models for any extra write, and binding the time-step schedule (dt is

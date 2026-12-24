@@ -88,6 +88,32 @@ def is_checkpoint(params):
     return phase == 1 and reason in CHECKPOINT_REASONS
 
 
+SEAL_KEYS = ("Stg04CheckpointPhase", "Stg04CheckpointReason")
+PROBE_KEY = "Stg04RestartProbe"
+
+
+def launch_check(text):
+    """Problems that stop a real restart from this parameter file text: exactly one phase line
+    and one reason line, phase 1 with a known reason, and no probe override (a probe flag is
+    for scratch reload checks only and must never reach a real launch)."""
+    problems, seen = [], {}
+    for line in text.splitlines():
+        if "=" not in line or line.lstrip().startswith("#"):
+            continue
+        k, v = (x.strip() for x in line.split("=", 1))
+        if k in SEAL_KEYS or k == PROBE_KEY:
+            seen.setdefault(k, []).append(v)
+    for k in SEAL_KEYS:
+        if len(seen.get(k, [])) != 1:
+            problems.append(f"{k} appears {len(seen.get(k, []))} times")
+    if PROBE_KEY in seen:
+        problems.append(f"{PROBE_KEY} is set; a probe override never reaches a real launch")
+    if not problems and not is_checkpoint({k: seen[k][0] for k in SEAL_KEYS}):
+        problems.append(f"not a restartable checkpoint (phase {seen['Stg04CheckpointPhase'][0]}, "
+                        f"reason {seen['Stg04CheckpointReason'][0]})")
+    return problems
+
+
 def resume_from(dumps, verified, checkpoints):
     """The dump the driver restarts from: among dumps that are both verified and restartable
     checkpoints (is_checkpoint), the one of the highest cycle; at one cycle a redshift dump (a

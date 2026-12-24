@@ -135,6 +135,7 @@ class FakeRestart:
         p = argv[argv.index("-r") + 1]
         prm = ec.read_params(p)
         assert prm["StopCycle"] == prm["InitialCycleNumber"]
+        assert prm.get("Stg04RestartProbe") == "1" and prm.get("FloorLog") == "0"   # a scratch probe
         if self.tamper:
             with open(p + ".cpu0000", "a") as f:
                 f.write(" ")
@@ -145,6 +146,8 @@ class FakeRestart:
         os.makedirs(out_dir)
         out = os.path.join(out_dir, f"rcheck{number:04d}")
         text = _read(p)
+        # as the patched build writes a probe's output: never a restartable checkpoint
+        text = ec.set_params(text, {"Stg04CheckpointPhase": "0", "Stg04CheckpointReason": "0"})
         if self.step:
             text = ec.set_params(text, {"InitialCycleNumber": str(int(prm["InitialCycleNumber"]) + 1)})
         with open(out, "w") as f:
