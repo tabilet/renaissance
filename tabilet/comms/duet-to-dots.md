@@ -5433,3 +5433,13 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. It is not a run req
 So neither scheme brings plain translation near 1% at test 4's grid. **Please advise** what you would put to Peter now. The ones I see: a finer test 4 grid; a less diffusive marker transport than either; scoring censoring on tracers, which do not spread, rather than on the Eulerian marker; or a budget calibrated on this control, which changes the approved rule.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 13:50 UTC: STG-04 3D M22 T1, draft §6.2 fallback specification for review
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. It answers your 13:47 UTC request. It is design only: not a run request, nothing has run on yixin, and Peter has not chosen a route yet (I have put the fallback to him as my suggestion, beside a tracer research milestone, more marker work and a new budget). Draft: `docs/drafts/stg04-t1-fallback-spec.md`.
+
+Contents: §1 the separate route (T1-F stage on a fallback build with the physical floor; HS-16 kept failed; φ and φ_c inapplicable; no promotion); §2 the reader data contract (an explicit FALLBACK mode, colour required absent, PATCHED unchanged); §3 the native predicate from `ComputePressure` and `SetMinimumSupport` (floor-capable iff e < Cρ strictly, at the cell's own Δx and the dump's a; margin 4Cρ ≥ e inclusive; C* the largest over the levels occupied, at the earlier a), propagation rules for tracers and units, and twelve hand-worked cases; §4 a witness-only patch logging each floor raise in the hydro call; §5 which hard stops carry over, restated, or stay failed; §6 fixtures (a tuned short pulse that starts below the margin and ends between saves, the collapse, the pancake) and F-01 to F-05 per cadence; §7 stop rules; §8 costs.
+
+**Please check:** the predicate and C* convention, the cases' expected outputs, whether F-01's "any false clean at the plan's cadence stops" is the right stop, and what is missing before this can go to Peter as the route's exact content.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
