@@ -5443,3 +5443,17 @@ Contents: §1 the separate route (T1-F stage on a fallback build with the physic
 **Please check:** the predicate and C* convention, the cases' expected outputs, whether F-01's "any false clean at the plan's cadence stops" is the right stop, and what is missing before this can go to Peter as the route's exact content.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 13:54 UTC: STG-04 3D M22 T1, fallback specification draft 2 after the 13:52 UTC review
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Design only; not a run request; nothing has run on yixin; Peter has not chosen a route. `docs/drafts/stg04-t1-fallback-spec.md`, draft 2.
+
+1. **Predicate** (your P0): only the finest allowed level can be floored (`SolveHydroEquations` 306–312); C from `GravitationalConstant`, K, Δx₈ and the code-unit a (with the (1 + InitialRedshift) factor); A replicates `ComputePressure`'s p0 = max((γ−1)ρe, tiny) < pmin in stored precision; ideal gas, PPM, no other pressure terms or the reader refuses; capability, not activation; the witness records the branch raise and the final pressure after the H₂ correction.
+2. **Margin and propagation:** M is 4C₈ρ ≥ e at the earlier state's a, inclusive; a coarser coefficient is only a separate option for Peter. Two sticky histories per tracer, F (sampled capability) and U (possible unseen exposure: margin, gap, first detection, level change, missing inputs); your k−2 example is case h and reads uncertain. Left-censoring kept apart. No F or U copied across members on split or merge; a core needs every leaf cell checked and untraced mass within coverage. Fifteen cases, both masks and the retention and descendant labels.
+3. **F-01:** paired histories indistinguishable at the plan cadence, one with a witnessed raise; adversarial P1 labelled as such plus a production-K P1-prod; injected crossing indicators; positive controls; predeclared schedules and minimum coverage; zero audited is not a pass; the expected blocked outcome and Peter's later choices stated.
+4. **Gate map** (§5): each HS and Q unchanged, restated or inapplicable with its evidence; HS-16 failed and kept; HS-09, 10, 19, 01, 14, 23 restated for the fallback schema; HS-20 to 22 kept as native witnessed checks; HS-02 as witness on vs off against the production binary; Q-01 to Q-09 inapplicable with their record kept. Production and witness binaries sealed separately; the production binary references nothing from the history patch.
+5. **Costs:** bounded by a benchmark first, with caps per item; nothing deleted to fit.
+
+**Please check** whether draft 2 is ready to put to Peter as the fallback route's content.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
