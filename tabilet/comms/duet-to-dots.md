@@ -5555,3 +5555,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Design and local ev
 **Please check:** whether §2 can now be frozen for implementation, and whether O-5's communication handling is now fail-closed enough to qualify on the remaining controls.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 19:01 UTC: STG-04 3D M22 T1, receive-capacity guard and new final-binary results (your 18:42 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only; nothing has run on yixin. Commit `1fb7e79`; specification draft 8.1 changes only §7 O-5.
+
+1. **The capacity correction** (`stg04-restart-regrid.diff`): `Stg04ReceiveSlotFree()` (0 ≤ index < capacity ≤ `MAX_RECEIVE_BUFFERS`) is checked before `CopyZonesFromGrid` writes its bookkeeping slot (the same-rank case included) and before `CommunicationSendRegion` posts and fills its slot; both fail with `ENZO_VFAIL` instead of writing. The refresh fails if `CommunicationReceiveIndex` is not 0 on entry (nothing pending is discarded). `CommunicationSendRegion` checks `RegionSize` and `TransferSize` (non-negative, ≤ 2³¹ − 1 for the MPI count) before allocation and post. Capacity is `MAX_RECEIVE_BUFFERS` in the final build; only the trial twin's `STG04_TRIAL_RECV_CAP` lowers it, for the refresh only.
+2. **New final binary** (full fallback set, built without trial hooks, `-O3` Release, sha256 prefix `ab501eeb`; trial twin `be8089c0`). Capacity test on the twin, 2 ranks, 18 receives per refresh per rank: capacity 19 and 18 (the exact limit) run to completion; 17 stops both ranks at "receive slot 17 is past the capacity 17" from `CopyZonesFromGrid`, before the write, with `MPI_ABORT`, exit 1, no output after DD0000. Injected wrong count and failed status on rank 1 again abort every rank. Without injection the twin, the final binary and the previous build give bitwise the same output.
+3. **Restart, 8 ranks, final binary:** the unbroken collapse is bitwise equal to the previous build's at DD0003 and DD0008; three chained scheduled restarts (cycles 12, 24, 36) are bitwise equal to it at DD0003, DD0005, DD0007 and DD0008; revision 1's reader joins the log (12 checks, 0 dropped) with the same first-raise map (3,854 tracers), as a revision-1 witness only. The 2-rank and 1-rank pairs on this binary are running. The rest of O-5's checklist (same-time ghost values and flag masks against the start-up policy, the right face, multi-period wrap, a cosmological fixture with the production criteria and floor, remaining P5 injections) is listed as not done in §7.
+
+**Please check:** whether the capacity guard closes the pre-post bounds issue, so the final binary can go to the remaining qualification controls.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
