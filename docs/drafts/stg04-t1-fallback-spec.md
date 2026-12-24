@@ -1,6 +1,6 @@
 # STG-04 T1: the §6.2 fallback with a production floor log (draft for Dots, not approved)
 
-Draft 6, 2026-12-24 (drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42 UTC; draft 5 at 16:36 UTC; this one after Dots' two 17:16 UTC reviews: §2 rewritten as one contract with a precedence table, §3, §6, §7 harmonized). Peter chose this
+Draft 7, 2026-12-24 (drafts 1 to 3 at 13:50, 13:54 and 13:58 UTC, sampled-only; draft 4 at 15:42; draft 5 at 16:36; draft 6 at 17:26 UTC; this one after Dots' 17:27 UTC review: §2.4 to §2.7, §3 case g, §7 O-6, §8 revised). Peter chose this
 route at 14:15 UTC ("Floor log"): the fallback without the floor-history patch, with a direct log of
 every floor raise in the production run, the option drafts 2 and 3 listed as "a direct event-only
 diagnostic in the production run". That is a choice of route, not an approval to build, run or
@@ -71,59 +71,83 @@ cause is assumed. Exposure uses the **union**. The independent oracle (§6, F-01
 native conditional itself, not a copy of this formula.
 
 **2.4 Tracer classes at each eligible call.** For every tracer the call's grid holds: **active
-hit** (its cell is an active cell of this grid and raised), **ghost hit** (its cell is a raised
-ghost cell), **ghost-held** (its cell is an unraised ghost cell), **stray** (outside the grid
-allocation). Active and ghost hits keep their own earliest time per ID (RAISED_A, RAISED_G).
+hit** (its cell is an active cell of this grid and raised by either predicate), **active nonhit**
+(an active cell of this grid, raised by neither predicate, and that cell proven the tracer's only
+active leaf at this call: not covered by another grid's active region, at a seam owned exactly
+once), **ghost hit** (a raised ghost cell), **ghost-held** (an unraised ghost cell), **stray**
+(outside the grid allocation). Only an active nonhit is a direct negative; an active cell whose
+unique ownership is not proven counts as ghost-held. Active and ghost hits keep their own earliest time per ID (RAISED_A, RAISED_G).
 Ghost hits are potential exposure (uncertain), never exact active exposure. A ghost-held tracer is
 **UNRESOLVED** at that call (its containing active source on another grid is not proven unraised
 by this log), so U from that time. A stray is a hard stop. Per call, distinct IDs ≤ hits in each
 class; per stretch, RAISED IDs ≤ hits.
 
 **2.5 Coarse-held tracers and stale positions.** A tracer held by a grid on level L below the
-finest can enter finest-level gas before the next rebuild moves it, and during level L's step its
-stored position is not at the finest grids' times. Rule: at each level-L particle push, for every
-tracer it holds, the box spanned by its positions before and after the push, widened by one
-finest cell on every side (periodic images included), is tested against every level-(L+1) grid's
-region (fixed during level L's step; the hierarchy is replicated on every rank, so the test needs
-no communication). Any overlap makes the tracer UNRESOLVED from the push's start time. A missing
-or non-finite position, or a tracer whose (type, ID) is missing from or duplicated in the
-census, is a run integrity failure (hard stop), not a clean negative. The test uses a per-rank
-bucket index over the level-(L+1) boxes; its cost and the UNRESOLVED count are benchmarked at
-production occupancy and subcycling before any cap is set (§8).
+finest can enter finest-level gas before the next rebuild moves it, and its stored position is
+not at the finest grids' times. Native `EvolveLevel` pushes level L's particles before it
+recurses to L + 1, and rebuilds descendants within L's subcycles. Rule:
+- At each level-L push (the tracer push itself, not the temporary drift used for deposits), the
+  box spanned by the tracer's position before the push and before + the push's own unwrapped
+  displacement, rounded outward, closed, and widened by one finest cell, with every periodic
+  image the true path touches (a path longer than the box, or a non-finite path, fails closed),
+  is tested against the **union of every level-(L+1) grid region that exists at any time during
+  that level-L step**, recorded as the descendants are rebuilt; any overlap (touching included)
+  makes the tracer UNRESOLVED from the start time of that level-L step, whether or not any raise
+  occurs.
+- A native check at each level-L step asserts that every finest-level grid existing during the
+  step lies inside that union; if it fails, every tracer level L holds is UNRESOLVED for the step.
+- U carries its time interval (start and end of the level-L step) so the reducer orders it
+  against dumps and first crossings exactly; the order in which it was processed does not count.
+- **Global census per finest-level substep:** each rank writes the count and the SHA-256 of its
+  sorted (type, ID) list of tracers held, by class; the root's CHECK holds their combination and
+  the reader requires the union to equal the created inventory exactly once (no ID missing, none
+  on two ranks). A missing or duplicated tracer, or a non-finite position or geometry, is a run
+  integrity failure (HS-F4), never a clean negative.
+- The test uses a per-rank bucket index over the union of boxes; its cost and the UNRESOLVED
+  count are benchmarked at production occupancy and subcycling before any cap is set (§8).
 
 **2.6 Segments, seals and reading.**
 - **START** (every rank, each start): segment ID (SHA-256 of the run's identity, the restart
-  manifest digest and the start time), cycle, time, and for a restart the selected dump's name and
-  the SHA-256 of every file Enzo read at start-up, computed by reading them back; the driver
-  verifies those against the selected dump's SEAL before launch, and Enzo checks them again after
-  reading. A new run's START is at cycle 0 with the IC files' digests and the created-ID inventory
+  manifest digest, the start time and a per-attempt nonce from the driver, so a retry of the same
+  restart has a new ID), the parent segment ID and the selected output's unique key, cycle, time,
+  and the SHA-256 of every file Enzo read at start-up computed from the bytes it actually read
+  (the driver stages the selected dump read-only, verifies it against its SEAL before launch, and
+  Enzo's digests must match it). A new run's START is at cycle 0 with the IC files' digests and the created-ID inventory
   (count and digest of the sorted (type, ID) list).
-- **CHECK** (every rank, each output, before writing): kind (data, redshift, restart), name,
-  cycle, time, and the per-key counts of §2.2, CALL, RAISED_A, RAISED_G and UNRESOLVED lines since
-  the last CHECK.
-- **SEAL** (after the output, collective): each rank reads back its own written files, computes
-  their SHA-256, and the root gathers them with the shared files' digests and the HS-01 write-time
-  digests; only when every rank reports success does every rank write a SEAL line with the
-  manifest digest, its own files' digests, the byte offset and SHA-256 of its log up to and
-  including the CHECK, and its counters. Any rank's failure stops the run with no SEAL.
+- **CHECK** (every rank, each output, before writing): a unique ordered output key, kind (data,
+  redshift, restart), name, its logical sample alias if it is a sample, cycle, time, and the
+  per-key counts of §2.2, CALL, RAISED_A, RAISED_G and UNRESOLVED lines since the last CHECK.
+- **SEAL** (after the output, collective): each rank closes and reads back its own written files
+  and computes their SHA-256; the root gathers them with the shared files' digests and the HS-01
+  write-time digests into a canonical manifest (its hash domain excludes the SEAL itself); only
+  after a collective success does every rank write a SEAL line with the manifest digest, its rank,
+  its own files' digests, the byte offset and SHA-256 of its log up to and including the CHECK,
+  and its counters. Any rank's failure in any phase stops the run with no SEAL.
 - **Reader:** read-only; requires every configured rank, a first START at cycle 0 with the IC
-  digests and ID inventory, strictly increasing call counters and (cycle, time) keys within a
-  segment, the same START/CHECK/SEAL history on every rank, every required data output present
-  with a SEAL whose manifest matches the files on disk now (all files listed, no extra,
-  substituted or same-size different file), and a final SEAL. A restart segment joins only at a
+  digests and ID inventory, strictly increasing call counters and output keys within a segment,
+  the same START/CHECK/SEAL history on every rank, and a final SEAL. Two validation modes per
+  output: **live** (the files exist and match the manifest now: all listed, no extra, substituted
+  or same-size different file) and **retired** (a transient dump the accepted driver deleted
+  after the paired reducer and reference passed: accepted only with its retained manifest, the
+  reducer and reference records bound to it, and the driver's deletion receipt under the gate;
+  a missing file without all three is a failure, never a pass). A selected restart dump must
+  always validate live. A restart segment joins only at a
   CHECK whose SEAL matches its START's manifest; the earlier segment's lines after that CHECK are
-  quarantined (kept, counted by type, never merged). Restart-kind outputs are segment boundaries,
+  quarantined (kept, counted by type, never merged) only when that restart is the verified chosen
+  one; a final unselected tail means the run did not finish. Restart-kind outputs are segment boundaries,
   not samples; a data and a restart output at the same time are two outputs, each sealed. Any
   bytes after the last SEAL are an unclosed tail, counted by type.
 - **Probes:** any verification that runs Enzo (yt reads do not) sets `FloorLog = 0` and runs in a
   scratch copy; a test checks that the production log's bytes are unchanged afterwards.
 
-**2.7 Caps.** At start the root gives each rank a byte budget from the configured total, less a
-reserve for its CAP and SEAL lines and outstanding output; each rank checks its own budget before
-every append, the root checks free space (and the tracer map's and census's memory per rank)
-collectively at each CHECK. A rank that would cross its budget writes CAP and stops the whole run
-(no SEAL). Nothing is thinned or deleted. All limits are set from the revision-3 logger's own
-benchmark, not from revision 1's 4.7 MB.
+**2.7 Caps.** At start the root gives each rank a byte budget and a memory budget from the
+configured totals, less reserves for its CAP and SEAL lines, read-back buffers, retained evidence
+and outstanding output. Each rank checks its byte budget before every append and its memory
+budget before every allocation or growth of the tracer map, census, index and read-back buffers;
+the root checks the file system's free space collectively at each CHECK against the remaining
+reserve of all ranks. A rank that would cross a budget writes CAP and the run stops collectively
+with no SEAL. Nothing is thinned or deleted. All limits come from the revision-3 logger's own
+benchmark.
 
 **2.8 Precedence.**
 
@@ -220,7 +244,7 @@ and the stop floor (no positive manufactured from unknowns) holds.
 | e | raised at j < k − 1 and moved far from any raised cell | floor-affected |
 | e′ | in the mask at its first sample | left-censored |
 | f | a required dump missing or unverified | run integrity failure (hard stop), not a per-tracer label |
-| g | not identified at dump k − 1 (identity missing), identified again at k | uncertain |
+| g | its core membership not identified at dump k − 1 (the tracer itself is in the census), identified again at k | uncertain; a tracer missing from the census is HS-F4, a hard stop |
 | h | ghost-only hit at τ_G < t(k − 1), no active hit | uncertain (potential exposure), never clean |
 | h′ | ghost-only hit with t(k − 1) ≤ τ_G < t(k) | uncertain |
 | h″ | active hit at τ < t(k − 1) and U onset earlier | floor-affected, with the earlier unknown onset stated |
@@ -277,8 +301,13 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
 - **P3, the pancake:** with the floor at 16 (raises everywhere at this resolution) and at 1e-12
   (none: CHECK lines only).
 - **P4, core-label fixtures:** a core with no tracers, a core whose members are all unknown, a
-  mixed core (one exposed, one clean, one unresolved member), and an independently assessable
-  positive unit, each with its expected tracer-estimand and all-gas labels written beforehand.
+  mixed core (one exposed, one clean, one unresolved member), each with its expected
+  tracer-estimand and all-gas labels written beforehand (all-gas unassessable); an independently
+  assessable all-gas positive only where the fixture itself supplies certified lineage.
+- **P5, failure injection:** one rank failing in each phase before SEAL (append, read-back,
+  gather), a same-size substituted dump file, a cut log prefix, a repeated retry of one restart,
+  a transient dump deleted with and without its receipt, a memory spike past budget, a tracer
+  duplicated across ranks and one missing; each must stop or refuse as §2 says.
 
 - **F-01 log against an independent oracle:** a separate witness build (not the logger checking
   itself) instruments the native pre-H₂ conditional in `ComputePressure` and, at every eligible
@@ -307,9 +336,11 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   reference and rebuild; floats under the existing approved comparisons.
 - **F-05 restart:** a run stopped after a dump and restarted from an earlier dump gives a log the
   reader joins, with the crashed lines dropped and counted, and the restarted stretches equal to
-  the unbroken run's. Measured: without O-5's fix the join works (54,092 lines dropped) but the
-  stretches after the restart differ, because the run does; with it, they are equal (59,477
-  lines dropped) and the next dump is bitwise equal.
+  the unbroken run's in their scientific event histories (per-ID first times and classes,
+  UNRESOLVED sets, per-key counts), not in attempt-specific segment IDs or hashes. Measured with
+  revision 1: without O-5's fix the join works (54,092 lines dropped) but the stretches differ,
+  because the run does; with it they are equal (59,477 lines dropped), and over three chained
+  scheduled restarts at 8 ranks the joined first-raise map equals the unbroken run's.
 
 ## 7. Open items for Peter (each a separate decision, after Dots' review)
 
@@ -339,7 +370,13 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   mode (`FileDirectedOutput` with a `checkpointDump` file) was tried as the control: writing the
   checkpoint at cycle 35 crashed the run (segmentation fault) and left an empty hierarchy file,
   so the checkpoint cannot be read back; it is not usable as built, and its code was not debugged.
-  Still to do before the fix is put to Peter: 1, 2 and 8 ranks with the exact right face and
+  Also checked now: `CommunicationSendRegion`'s and `CommunicationBufferedSend`'s returns, and
+  the `MPI_Irecv`/`MPI_Recv` statuses in `CommunicationSendRegion` (Enzo's MPI error handler stops
+  the run for every error class except `MPI_ERR_OTHER`, which it returns), and the configuration is
+  refused outside rank 3, periodic faces, PPM, no MHD or random forcing, problem types 8, 20, 22,
+  27, 30 (to be bound in the start-up manifest too). Measured: 8 ranks with three chained
+  scheduled restarts and 2 ranks with one, bitwise equal to the unbroken runs.
+  Still to do before the fix is put to Peter: 1 rank, the exact right face and
   multi-period wrap, more than one chunk, a cosmological fixture with the production refinement
   criteria and floor, and failure injection for the fail-closed paths.
 - **O-6 weightless tracers with dark matter (cause found; Dots' 17:16 UTC review prefers the
@@ -354,14 +391,27 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   the live-order sum stays within the standard bound γ(n−1) Σ|w| of the long-double sum (largest
   ratio 0.9992). Sorting particles before each deposit (test switch only) makes the two arms
   bitwise equal over 20 cycles at 1 and 8 ranks; it is kept as an explanatory control, not
-  proposed for production. **Proposed rounding envelope (not approved), to be frozen before the
-  fresh stress witnesses:** per deposit and cell, |live − reference| ≤ γ(n−1) Σ|w| with n the
-  cell's nonzero contributions and unit roundoff 2⁻⁵³; for whole-run physical fields, a bound
-  derived from that per-step envelope and the run's own step count, with exact equality required
-  for time steps, refinement flags, hierarchy, (type, ID) inventories, eligibility and every
-  discrete label, and near-threshold fixtures to show that a rounding change cannot flip a
-  discrete outcome silently. Results beyond the envelope stop; a qualified ordered deposit view
-  (physical particles only, keyed by (type, ID)) would be a separate proposal.
+  proposed for production. **Two separate criteria, both to be frozen before fresh stress witnesses (not approved):**
+  (i) *Arithmetic witness bound*, per deposit call and cell, valid only in its stated domain:
+  real*8 storage and arithmetic (`CONFIG_BFLOAT_8`, compiled without fused multiply-add: the
+  sealed build's `cic_deposit` object contains no FMA instructions, checked by disassembly),
+  finite normal values, sequential addition. For a field cell starting at s₀ (the native field is
+  not cleared by the call) receiving n represented contributions w_i, |computed − exact| ≤
+  γ_n(|s₀| + Σ|w_i|) with γ_n = n u/(1 − n u), u = 2⁻⁵³ (γ_{n−1} only when s₀ = 0 exactly); the
+  contributions' own product rounding is bounded separately by witnessing the exact operands and
+  operation sequence; the reference is an exact or certified-enclosure sum, not a long double
+  assumed exact; a difference between the two arms uses the sum of their two bounds. Cases n = 0
+  and 1, zero and subnormal contributions, signed cancellation, a seeded nonzero field, several
+  grids into one target and MPI-combined targets are tested. (ii) *Whole-run engineering
+  equivalence criterion*: not derived from (i) times a step count, which does not bound a
+  nonlinear coupled evolution; instead, per matched output, absolute and relative thresholds for
+  each physical field with near-zero handling, set from independent solver-precision and
+  sensitivity controls on held-out fixtures, plus exact equality of time steps, refinement flags,
+  hierarchy, (type, ID) inventories, eligibility and every discrete label; near-threshold
+  fixtures show that a rounding change cannot flip a discrete outcome silently. No claim of a
+  formal total roundoff bound. Results beyond either criterion stop; no relaxation afterwards; a
+  qualified ordered deposit view would be a separate proposal. The 20-cycle pilot is development
+  evidence only.
 
 ## 8. Stop rules and costs
 
@@ -374,10 +424,10 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
 
 | Item | Estimate (Duet's machine, 4 cores) |
 |---|---|
-| Floor log patch and reader | done (this draft) |
+| Floor log revision 1 patch and reader | written and tested locally (draft 4); revision 3 is design only, to be implemented and remeasured |
 | Reducer rules and the §3 cases | about a day |
 | P1 tuning and paired runs, P1-prod | about half a day |
-| P2 (40 cycles, 8 ranks) | about 9 minutes per run; log 4.7 MB without CELL lines |
+| P2 (40 cycles, 8 ranks) | about 9 minutes per run with revision 1 (log 4.7 MB without CELL lines); revision 3's cost and size remeasured before caps |
 | P3 | seconds |
 | Rebuilds at the four plan schedules and comparisons | about an hour |
 | T1-F hard stops on the fallback build | about stage A's own time |

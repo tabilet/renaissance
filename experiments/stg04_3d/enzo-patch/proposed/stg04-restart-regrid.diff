@@ -116,7 +116,7 @@ index 0356aa9..a2438ef 100644
  /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
             subgrids in the argument).  Returns SUCCESS or FAIL.
 diff --git a/src/enzo/Grid_CommunicationSendRegion.C b/src/enzo/Grid_CommunicationSendRegion.C
-index 563a313..49c40ff 100644
+index 563a313..194fb9d 100644
 --- a/src/enzo/Grid_CommunicationSendRegion.C
 +++ b/src/enzo/Grid_CommunicationSendRegion.C
 @@ -236,8 +236,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
@@ -132,6 +132,33 @@ index 563a313..49c40ff 100644
      }
  
      if (MyProcessorNumber == ToProcessor) {
+@@ -255,9 +257,12 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ //	       "comm index %"ISYM"\n", ProcessorNumber, TransferSize, 
+ //	       CommunicationReceiveIndex);
+ 
+-	MPI_Irecv(buffer, TransferSize, DataType, ProcessorNumber, 
++	/* STG-04 (restart-regrid): Enzo's MPI error handler returns errors of
++	   class MPI_ERR_OTHER instead of stopping, so check the status here. */
++	if (MPI_Irecv(buffer, TransferSize, DataType, ProcessorNumber, 
+ 		  MPI_SENDREGION_TAG, MPI_COMM_WORLD, 
+-		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex);
++		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex) != MPI_SUCCESS)
++	  ENZO_FAIL("Error in MPI_Irecv.\n");
+ 	CommunicationReceiveBuffer[CommunicationReceiveIndex] = buffer;
+ 	CommunicationReceiveDependsOn[CommunicationReceiveIndex] =
+ 	  CommunicationReceiveCurrentDependsOn;
+@@ -267,8 +272,9 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+       /* If in send-receive mode, then wait for the message now. */
+ 
+       if (CommunicationDirection == COMMUNICATION_SEND_RECEIVE)
+-	MPI_Recv(buffer, TransferSize, DataType, ProcessorNumber, 
+-		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status);
++	if (MPI_Recv(buffer, TransferSize, DataType, ProcessorNumber, 
++		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status) != MPI_SUCCESS)
++	  ENZO_FAIL("Error in MPI_Recv.\n");
+ 
+     } // ENDIF ToProcessor
+ 
 diff --git a/src/enzo/Grid_CopyZonesFromGrid.C b/src/enzo/Grid_CopyZonesFromGrid.C
 index e0b92e2..7d4b13a 100644
 --- a/src/enzo/Grid_CopyZonesFromGrid.C
