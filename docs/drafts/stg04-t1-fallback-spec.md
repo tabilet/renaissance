@@ -13,7 +13,8 @@ What changed from draft 3: F is now a witnessed history from the log (§3), not 
 capability; the verified clean origin (§3a, open in draft 3) is the log itself from the first
 START; the margin M and the sampled capability A become cross-checks; the witness is the
 production binary with one more parameter (§4); P1's paired histories become the log's positive
-and negative controls; first coverage numbers are measured (§6); a restart finding is open (§7).
+and negative controls; first coverage numbers are measured (§6); a restart finding with a
+proposed fix, and a weightless-tracer finding with dark matter, are in §7 (O-5, O-6).
 
 ## 1. The route (plan §4 and §6.2)
 
@@ -197,8 +198,9 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   reference and rebuild; floats under the existing approved comparisons.
 - **F-05 restart:** a run stopped after a dump and restarted from an earlier dump gives a log the
   reader joins, with the crashed lines dropped and counted, and the restarted stretches equal to
-  the unbroken run's. Measured: the join works (54,092 lines dropped); the stretches after the
-  restart do not match, because the restarted collapse is not bitwise (§7, O-5).
+  the unbroken run's. Measured: without O-5's fix the join works (54,092 lines dropped) but the
+  stretches after the restart differ, because the run does; with it, they are equal (59,477
+  lines dropped) and the next dump is bitwise equal.
 
 ## 7. Open items for Peter (each a separate decision, after Dots' review)
 
@@ -212,20 +214,26 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   a measured cost.
 - **O-4 strays:** proposed as a hard stop (HS-F2); the alternative, U for every tracer of that
   rank's stretch, is weaker and not proposed.
-- **O-5 restart (new finding, 2026-12-24):** restarting floor test 1's collapse from a dump is not
-  bitwise, in plain Enzo as in the fallback build: at start-up from a dump Enzo rebuilds the
-  hierarchy from level 0 once more (`EvolveHierarchy.C:296`), and here that rebuild changes the
-  grids (7 of 65 change shape, root holds 7,964 particles instead of 6,066), so the first step
-  after the restart differs. The KH restarts were bitwise because their rebuild did not change
-  them. A trial that skipped that one rebuild when restarting from a regular dump (a dump is
-  always written right after a rebuild from level 0) failed in the first step ("Parent grid not
-  big enough for interpolation"), so that rebuild also sets up state the first step needs, and
-  the cause of the changed grids is not found yet. Until it is, a restarted production segment
-  is a valid continuation but not a bitwise one, and F-05 can only check the log's join.
+- **O-5 restart (finding and proposed fix, 2026-12-24):** restarting floor test 1's collapse from a
+  dump was not bitwise, in plain Enzo as in the fallback build. The main loop's rebuild from
+  level 0, just before each output, flags top-grid cells while their ghost zones still hold what
+  the hydro step left; a restart sets them afresh before its own start-up rebuild, and here the
+  two rebuilds made different grids (7 of 65 changed shape; root 7,964 particles instead of
+  6,066). `enzo-patch/proposed/stg04-restart-regrid.diff` sets the top grid's ghost zones just
+  before the loop's rebuild, as the start-up does; with it the restarted collapse equals the
+  unbroken one bitwise and the log's joined stretches are equal. It changes regridding near
+  top-grid edges (not the hydro update), so it joins the R2 patch set only on Dots' review and
+  Peter's approval. Skipping the start-up rebuild instead crashes in the first step.
+- **O-6 weightless tracers with dark matter:** with dark matter particles (the collapse with
+  `CollapseTestUseParticles`, the same start with tracers removed), tracers change the gas and
+  the dark matter only at rounding level (density 5e-14, positions 3e-16 after 20 cycles, at 1
+  and 8 ranks), with identical time steps and particle order; without dark matter the gas is
+  bitwise equal. The cause of the rounding difference is not found. Whether rounding-level
+  equality is enough for "weightless" is for Dots and Peter.
 
 ## 8. Stop rules and costs
 
-- Any of HS-F1 to HS-F3, F-01 or F-02 failing: stop. F-05 not exact: stop until O-5 is decided.
+- Any of HS-F1 to HS-F3, F-01 or F-02 failing: stop. F-05 not exact: stop (O-5 decides the build).
 - Insufficient disk or time for the log at the cap: stop and report; nothing is deleted to fit.
 - If the log route fails its qualification, Peter chooses among a denser cadence, field and core
   feasibility only, or ending the fallback.

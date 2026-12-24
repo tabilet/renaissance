@@ -73,3 +73,18 @@ not in `run.py`.
   (5.4 million active), 3,884 tracers raised; CHECK totals equal the lines. Pancake with the
   floor at 16 (raises every cell every step at this resolution): 5 dumps bitwise equal, CHECKs
   complete. Pancake with the floor at 1e-12: only CHECK lines.
+- `stg04-restart-regrid.diff` (against 7409c9a; independent of the others; found while testing
+  the floor log's restart join, source notes §42): the main loop's rebuild from level 0
+  (`EvolveHierarchy.C`, just before each output check) flags top-grid cells, ghost zones
+  included, while those ghost zones still hold what the hydro step left; a restart from the dump
+  written right after it sets them afresh before its own start-up rebuild. The two rebuilds can
+  then make different grids. On Duet's machine, floor test 1's collapse restarted from its
+  cycle-35 dump: 7 of 65 grids changed shape and the root grid held 7,964 particles instead of
+  6,066, so the run differed from its second step on, in plain Enzo as with the other patches
+  (the KH restarts were unaffected). The patch sets the top grid's ghost zones, as the start-up
+  does, just before that rebuild. The hydro update is unchanged (each top-grid step sets them
+  again before using them), but regridding decisions near top-grid edges change, so the runs are
+  not bitwise equal to runs without it. With it (trial switch first, then this patch): the
+  restarted collapse is bitwise equal to the unbroken one at the next dump, with the same time
+  steps, and the floor log's joined stretches are equal. Skipping the start-up rebuild instead
+  fails in the first step ("Parent grid not big enough for interpolation").

@@ -1,0 +1,56 @@
+diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
+index bbe0601..9151b14 100644
+--- a/src/enzo/EvolveHierarchy.C
++++ b/src/enzo/EvolveHierarchy.C
+@@ -149,6 +149,38 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+ 
+ 
+  
++
++/* STG-04 (restart): set the top grid's ghost zones as the start-up does
++   before the main loop's rebuild from level 0. That rebuild flags cells from
++   the top grid's values, ghost zones included, and runs just before each
++   output, so the dump it is followed by is the state it saw. Without this,
++   the ghost zones still hold what the hydro step left, while a restart from
++   that dump sets them afresh before its own start-up rebuild; the two
++   rebuilds can then make different grids (floor test 1's collapse: 7 of 65
++   grids, from the restart's first step on). The hydro update is unchanged:
++   each top-grid step sets the ghost zones again before using them. */
++static int RefreshTopGridGhostZones(LevelHierarchyEntry *LevelArray[],
++				    TopGridData &MetaData, ExternalBoundary *Exterior)
++{
++  LevelHierarchyEntry *Temp;
++  CommunicationReceiveIndex = 0;
++  CommunicationDirection = COMMUNICATION_POST_RECEIVE;
++  CommunicationReceiveCurrentDependsOn = COMMUNICATION_NO_DEPENDENCE;
++  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel) {
++    if (Temp->GridData->SetExternalBoundaryValues(Exterior) == FAIL)
++      Exterior->Prepare(Temp->GridData);
++    if (CopyOverlappingZones(Temp->GridData, &MetaData, LevelArray, 0) == FAIL)
++      ENZO_FAIL("Error in CopyOverlappingZones.");
++  }
++  CommunicationDirection = COMMUNICATION_SEND;
++  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++    if (CopyOverlappingZones(Temp->GridData, &MetaData, LevelArray, 0) == FAIL)
++      ENZO_FAIL("Error in CopyOverlappingZones.");
++  if (CommunicationReceiveHandler() == FAIL)
++    ENZO_FAIL("Error in CommunicationReceiveHandler.");
++  return SUCCESS;
++}
++
+ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+                     ExternalBoundary *Exterior,
+ #ifdef TRANSFER
+@@ -603,8 +635,11 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 
+     PrintMemoryUsage("Pre loop rebuild");
+  
+-    if (ProblemType != 25 && Restart == FALSE)
++    if (ProblemType != 25 && Restart == FALSE) {
++      if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
++	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
+       RebuildHierarchy(&MetaData, LevelArray, 0);
++    }
+ 
+     PrintMemoryUsage("Post loop rebuild");
+ 
