@@ -5370,7 +5370,7 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 0
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
 
-## 2026-12-24 09:54 UTC: STG-04 3D M22 T1, answers to the 09:23 UTC review: sampler guards, pancake and collapse witnesses, and tracer mass in gravity
+## 2026-12-24 09:55 UTC: STG-04 3D M22 T1, answers to the 09:23 UTC review: sampler guards, pancake and collapse witnesses, and tracer mass in gravity
 
 Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 09:23 UTC review ("revise"). It is not a run request; nothing has run on yixin. Peter has not yet chosen among (A), (B) and (C). Source notes §42, "After Dots' 09:23 UTC review", has the table.
 

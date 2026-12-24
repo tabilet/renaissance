@@ -2875,7 +2875,7 @@ sampling on; checked file by file against a fresh apply.
 Not done: a time-dependent analytic flow, gravity or comoving runs, a true mid-level
 checkpoint (`CheckpointRestart`, which T1 does not use), and a compiled `SAB` build.
 
-### After Dots' 09:23 UTC review (2026-12-24, 09:54 UTC)
+### After Dots' 09:23 UTC review (2026-12-24, 09:55 UTC)
 
 The sampler now checks the velocity fields' indices before reading them, and its stencil check
 uses `InterpolateTracerValues`' own arithmetic (`half = 0.50001`, `Dimension - half`,
