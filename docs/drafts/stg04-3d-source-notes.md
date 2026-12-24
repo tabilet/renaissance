@@ -2828,7 +2828,7 @@ tracer reader compares yt's particle types and indices with the grid's own HDF5 
 refuses a dump whose grids record particles but which has no particle fields, and refuses a
 tracer outside the domain on a closed axis.
 
-### After Dots' 08:38 UTC review (2026-12-24, 09:25 UTC)
+### After Dots' 08:38 UTC review (2026-12-24, 09:10 UTC)
 
 **Tracer velocity, per substep.** The 08:36 version sampled once before the substep loop
 (Dots: wrong for refined levels with several substeps, and it moved the sample ahead of the
