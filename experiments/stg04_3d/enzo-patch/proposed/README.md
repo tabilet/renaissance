@@ -8,6 +8,18 @@ not in `run.py`.
   with `FloorHistoryBoundedColour = 1` (default 0), each sweep replaces the floor scalar's flux
   by the mass flux times an upwind face value of phi = Floor_Colour/density with a monotonized
   central slope, so phi stays within its neighbours' range; no hydro flux changes.
-- `stg04-single-grid-wrap.diff` (against 7409c9a): removes the one-grid early return in
-  `CommunicationTransferParticles`, so a run with one root grid wraps its particles across the
-  periodic boundaries as a run with several grids does.
+- `stg04-periodic-wrap.diff` (against 7409c9a; applies in the order ordered receives, this,
+  floor, diagnostics, bounded flux): adds `grid::WrapParticlesPeriodic`, which moves each
+  particle on its owner processor back into the domain by whole periods (half-open, as the floor
+  patch does), and calls it on every level-0 grid in `RebuildHierarchy` before particles are
+  transferred, for periodic dimensions only. A run with one root grid then wraps its particles
+  as a run with several grids does. It replaces the earlier single-grid-wrap trial.
+- `stg04-restart-state.diff` (against 7409c9a; applies after the four above): a restart that is
+  not a checkpoint restart left `LevelCycleCount` at zero, and that counter sets the hydro sweep
+  order (cycle modulo rank), so the first step after a restart swept in a different order; and
+  text outputs wrote times with 14 significant digits (`GOUTSYM ".14g"`), so the restarted time
+  was not the time the run had reached. The patch reads `LevelCycleCount` from the dump's
+  Metadata group on every restart and writes text values with 17 digits. On Duet's machine,
+  with both: a restart repeats the unbroken run exactly (every field and tracer, every dump to
+  the end) at 1 rank on a single grid and at 8 ranks with refinement; with either one alone it
+  does not.

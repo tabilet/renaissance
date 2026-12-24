@@ -2732,3 +2732,33 @@ the third attempt.
   dt to 17 digits and the same parameters. Writing all times with 17 digits (GOUTSYM .17g)
   changes nothing. So some state the dump does not hold enters the first step after a reload;
   not yet found.
+
+### Restart: the cause (2026-12-24, 08:30 UTC)
+
+The one-step difference after a restart (above) has two causes, both state that a plain dump
+does not carry back.
+
+1. `LevelCycleCount`. Enzo writes it to each dump's Metadata group but reads it back only on a
+   checkpoint restart (`Group_ReadAllData.C`, inside `if (CheckpointRestart == TRUE)`). On any
+   other restart it stays at zero. `SolvePPM_DE` picks the sweep order as
+   `CycleNumber % GridRank` from it, so a restart at cycle 164 or 656 (both 2 mod 3) sweeps in
+   another order than the unbroken run. A restart from cycle 0 agrees because the counter is
+   zero there anyway. This is why reloads from the same dump repeat each other bitwise and
+   still differ from the unbroken run.
+2. Text precision. `GOUTSYM ".14g"` writes the hierarchy and parameter times with 14
+   significant digits. The r7 dump time 0.49999756822120112 comes back as 0.4999975682212.
+
+Runs on Duet's machine (bdiag build, `enzo-patch/proposed/stg04-restart-state.diff`):
+
+| Case | Counter read | 17 digits | Restart vs unbroken |
+|---|---|---|---|
+| 1 rank, one grid, from cycle 164 | no | yes | 160 / 5,424 / 4,896 cells differ (density / energy / x-velocity) |
+| same | yes | yes | bitwise |
+| 8 ranks, no refinement, from cycle 164 | yes | yes | bitwise |
+| 8 ranks, refinement, from DD0002 written with 14 digits | yes | no | differs from DD0003 on |
+| 8 ranks, refinement, from cycle 328 (not a timed dump) | yes | yes | bitwise for two cycles |
+| 8 ranks, refinement, from DD0002 written with 17 digits | yes | yes | bitwise, every field and tracer, DD0003 to DD0009 |
+
+Turning tracers off did not change the 1-rank result, so particles are not part of it. The
+patch applies in the chain ordered receives, periodic wrap, floor, diagnostics, bounded flux,
+restart. It is proposed only; T1's builds do not apply it.

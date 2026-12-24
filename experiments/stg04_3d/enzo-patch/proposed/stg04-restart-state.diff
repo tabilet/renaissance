@@ -1,0 +1,29 @@
+diff --git a/src/enzo/Group_ReadAllData.C b/src/enzo/Group_ReadAllData.C
+index 4c7ed2c..c610855 100644
+--- a/src/enzo/Group_ReadAllData.C
++++ b/src/enzo/Group_ReadAllData.C
+@@ -384,7 +384,10 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
+   if(LoadGridDataAtStart){
+     // can close HDF5 file here
+ 
+-    if(CheckpointRestart == TRUE) {
++    /* STG04: read LevelCycleCount on every restart, not only on a
++       checkpoint restart.  It sets the hydro sweep order (cycle % rank),
++       so a restart that leaves it at zero takes a different step. */
++    {
+ #ifndef SINGLE_HDF5_OPEN_ON_INPUT
+ 
+     file_id = H5Fopen(groupfilename, H5F_ACC_RDONLY, H5P_DEFAULT);
+diff --git a/src/enzo/macros_and_parameters.h b/src/enzo/macros_and_parameters.h
+index bb15fd8..241b182 100644
+--- a/src/enzo/macros_and_parameters.h
++++ b/src/enzo/macros_and_parameters.h
+@@ -298,7 +298,7 @@ typedef long long int   HDF5_hid_t;
+ #define PEXP exp
+ #define PSYM "lf"
+ #define GSYM "g"
+-#define GOUTSYM ".14g"
++#define GOUTSYM ".17g" // STG04: round-trip doubles in text outputs
+ #define MY_MPIFLOAT MPI_DOUBLE
+ #define FLOATDataType MPI_DOUBLE
+ #define HDF5_PREC HDF5_R8
