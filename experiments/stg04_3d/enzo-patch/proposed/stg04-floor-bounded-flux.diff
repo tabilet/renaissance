@@ -1,0 +1,169 @@
+diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
+index 8ca9dd1..4102bca 100644
+--- a/src/enzo/Grid_FloorHistory.C
++++ b/src/enzo/Grid_FloorHistory.C
+@@ -243,3 +243,34 @@ int grid::FloorHistoryFlush(void)
+   }
+   return SUCCESS;
+ }
++
++/* STG-04 source notes §42: consistent, bounded transport of the floor scalar
++   (FloorHistoryBoundedColour = 1). PPM reconstructs the floor scalar and the
++   density separately and the Riemann solver takes the colour flux as the face
++   velocity times the colour face state, so phi = Floor_Colour/density can leave
++   [0, 1] where the density varies. Here the floor scalar's flux is the mass
++   flux times an upwind face value of phi with a minmod slope (Larrouturou
++   1991), so each sweep keeps phi within its neighbours' range under the
++   Courant limit. Only the floor scalar's flux changes; no hydro flux does. */
++
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx)
++{
++  for (int j = 0; j < jdim; j++) {
++    float *d = dslice + j*idim, *c = cslice + j*idim, *m = df + j*idim, *f = cf + j*idim;
++    for (int i = is - 1; i <= ie; i++) {       /* face i lies between cells i-1 and i */
++      int u = (m[i] >= 0) ? i - 1 : i;
++      float pu = c[u]/d[u], a = pu - c[u-1]/d[u-1], b = c[u+1]/d[u+1] - pu;
++      /* monotonized central slope: minmod(2a, 2b, (a+b)/2) */
++      float s = 0;
++      if (a*b > 0) {
++	float c = 0.5*(a + b), m2 = 2*((fabs(a) < fabs(b)) ? a : b);
++	s = (fabs(c) < fabs(m2)) ? c : m2;
++      }
++      float nu = fabs(m[i])/d[u];
++      if (nu > 1) nu = 1;
++      float pf = pu + ((m[i] >= 0) ? 0.5 : -0.5)*(1 - nu)*s;
++      f[i] = m[i]*dx[i]*pf;
++    }
++  }
++}
+diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
+index 6021bf6..954eb95 100644
+--- a/src/enzo/Grid_xEulerSweep.C
++++ b/src/enzo/Grid_xEulerSweep.C
+@@ -30,6 +30,9 @@
+ #include "euler_sweep.h"
+ //#include "fortran.def"
+ 
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx);
++
+ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
+ 		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+@@ -292,6 +295,12 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+   } // ENDCASE
+ 
++  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
++  if (nfloorcol == 1 && FloorHistoryBoundedColour)
++    FloorHistoryBoundedFlux(GridDimension[0], GridDimension[1], is, ie, dslice,
++			    colslice + (NumberOfColours-1)*size, df,
++			    colf + (NumberOfColours-1)*size, CellWidthTemp[0]);
++
+   /* Compute Eulerian fluxes and update zone-centered quantities */
+ 
+   FORTRAN_NAME(euler)(dslice, eslice, grslice, geslice, uslice, vslice, wslice,
+diff --git a/src/enzo/Grid_yEulerSweep.C b/src/enzo/Grid_yEulerSweep.C
+index 284449b..e9edb01 100644
+--- a/src/enzo/Grid_yEulerSweep.C
++++ b/src/enzo/Grid_yEulerSweep.C
+@@ -30,6 +30,9 @@
+ #include "euler_sweep.h"
+ //#include "fortran.def"
+ 
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx);
++
+ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
+ 		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+@@ -292,6 +295,12 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+   } // ENDCASE
+ 
++  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
++  if (nfloorcol == 1 && FloorHistoryBoundedColour)
++    FloorHistoryBoundedFlux(GridDimension[1], GridDimension[2], is, ie, dslice,
++			    colslice + (NumberOfColours-1)*size, df,
++			    colf + (NumberOfColours-1)*size, CellWidthTemp[1]);
++
+ 
+   /* Compute Eulerian fluxes and update zone-centered quantities */
+ 
+diff --git a/src/enzo/Grid_zEulerSweep.C b/src/enzo/Grid_zEulerSweep.C
+index 9104bda..cef1753 100644
+--- a/src/enzo/Grid_zEulerSweep.C
++++ b/src/enzo/Grid_zEulerSweep.C
+@@ -30,6 +30,9 @@
+ #include "euler_sweep.h"
+ //#include "fortran.def"
+ 
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx);
++
+ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
+ 		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+@@ -289,6 +292,12 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+   } // ENDCASE
+ 
++  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
++  if (nfloorcol == 1 && FloorHistoryBoundedColour)
++    FloorHistoryBoundedFlux(GridDimension[2], GridDimension[0], is, ie, dslice,
++			    colslice + (NumberOfColours-1)*size, df,
++			    colf + (NumberOfColours-1)*size, CellWidthTemp[2]);
++
+   /* Compute Eulerian fluxes and update zone-centered quantities */
+ 
+   FORTRAN_NAME(euler)(dslice, eslice, grslice, geslice, uslice, vslice, wslice,
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index a55b642..161701c 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -696,6 +696,7 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 		  &MinimumPressureSupportParameter);
+     ret += sscanf(line, "FloorHistory = %"ISYM, &FloorHistory);
+     ret += sscanf(line, "FloorHistoryThreshold = %"FSYM, &FloorHistoryThreshold);
++    ret += sscanf(line, "FloorHistoryBoundedColour = %"ISYM, &FloorHistoryBoundedColour);
+     ret += sscanf(line, "FloorHistoryTracerAttribute = %"ISYM,
+ 		  &FloorHistoryTracerAttribute);
+     ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
+diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
+index 675bd7a..9f3f947 100644
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -562,6 +562,7 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+   MinimumPressureSupportParameter  = 100.0;
+   FloorHistory                     = FALSE;
+   FloorHistoryThreshold            = 1.0e-3;
++  FloorHistoryBoundedColour        = 0;
+   FloorHistoryTracerAttribute      = -1;
+   WriteFletcher32                  = FALSE;
+   WriteDatasetDigests              = FALSE;
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index b7b28fe..2ddd5a2 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -656,6 +656,8 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+ 	  FloorHistory);
+   fprintf(fptr, "FloorHistoryThreshold            = %"GSYM"\n",
+ 	  FloorHistoryThreshold);
++  fprintf(fptr, "FloorHistoryBoundedColour        = %"ISYM"\n",
++	  FloorHistoryBoundedColour);
+   fprintf(fptr, "FloorHistoryTracerAttribute      = %"ISYM"\n",
+ 	  FloorHistoryTracerAttribute);
+   fprintf(fptr, "WriteFletcher32                  = %"ISYM"\n",
+diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
+index 6a7142b..9a9abb7 100644
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -537,6 +537,7 @@ EXTERN float MinimumPressureSupportParameter;
+ 
+ EXTERN int FloorHistory;
+ EXTERN float FloorHistoryThreshold;
++EXTERN int FloorHistoryBoundedColour;   /* §42: consistent bounded floor scalar flux */
+ EXTERN int FloorHistoryTracerAttribute;
+ EXTERN int WriteFletcher32;
+ EXTERN int WriteDatasetDigests;

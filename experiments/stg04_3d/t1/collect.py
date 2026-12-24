@@ -102,17 +102,49 @@ def tracer_cells(grid_list, pos):
     return gid, cell
 
 
+def wrap_periodic(pos, left, right, periodic):
+    """Positions wrapped by whole periods into [left, right) on each periodic axis (the floor
+    patch's FloorHistoryWrap, source notes §42). A run with one root grid never wraps its
+    particles, so on one rank a tracer's stored position can be several periods outside."""
+    pos = np.array(pos, float, copy=True).reshape(-1, 3)
+    for a in range(3):
+        if not periodic[a]:
+            continue
+        lo, hi = float(left[a]), float(right[a])
+        w = hi - lo
+        x = pos[:, a]
+        out = (x >= hi) | (x < lo)
+        x[out] -= w * np.floor((x[out] - lo) / w)
+        x[x >= hi] = lo
+        x[x < lo] = lo
+    return pos
+
+
 def particles(ds):
-    """Tracers by ID; empty where the dump holds no particles (the streaming problem has none)."""
+    """Tracers by ID; empty where the dump holds no particles (the streaming problem has none).
+    Read grid by grid from each grid's own particle records, not through a region: a region
+    leaves out particles stored outside the domain, and on one rank Enzo never wraps them
+    (source notes §42), so 1,552 of 12,288 tracers went missing by t = 2 in the rehearsal.
+    Positions are wrapped into the domain on periodic axes."""
     if ("all", "particle_type") not in ds.field_list:
         e = np.zeros(0)
         return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3))}
-    ad = ds.all_data()
-    t = np.asarray(ad[("all", "particle_type")].d, int)
-    ids = np.asarray(ad[("all", "particle_index")].d, np.int64)
-    ct = np.asarray(ad[("all", hdf5.ENZO_FLAG_DATASET)].d, float)
-    pos = np.stack([np.asarray(ad[("all", f"particle_position_{a}")].in_units("code_length").d)
-                    for a in "xyz"], axis=1)
+    t, ids, ct, pos = [], [], [], []
+    for g in ds.index.grids:
+        if not int(getattr(g, "NumberOfParticles", 0)):
+            continue
+        t.append(np.asarray(g[("all", "particle_type")].d, int))
+        ids.append(np.asarray(g[("all", "particle_index")].d, np.int64))
+        ct.append(np.asarray(g[("all", hdf5.ENZO_FLAG_DATASET)].d, float))
+        pos.append(np.stack([np.asarray(g[("all", f"particle_position_{a}")].in_units("code_length").d)
+                             for a in "xyz"], axis=1))
+    if not t:
+        e = np.zeros(0)
+        return {"id": e.astype(np.int64), "flag": e.astype(bool), "pos": np.zeros((0, 3))}
+    t, ids, ct, pos = (np.concatenate(t), np.concatenate(ids), np.concatenate(ct),
+                       np.concatenate(pos))
+    pos = wrap_periodic(pos, ds.domain_left_edge.in_units("code_length").d,
+                        ds.domain_right_edge.in_units("code_length").d, ds.periodicity)
     sel = t == hdf5.ENZO_TRACER_TYPE
     order = np.argsort(ids[sel], kind="stable")
     return {"id": ids[sel][order], "flag": (ct[sel] >= hdf5.FLAG_AT_LEAST)[order],

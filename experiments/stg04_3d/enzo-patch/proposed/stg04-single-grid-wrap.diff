@@ -1,0 +1,17 @@
+diff --git a/src/enzo/CommunicationTransferParticlesOpt.C b/src/enzo/CommunicationTransferParticlesOpt.C
+index 65113f0..b1c9f6c 100644
+--- a/src/enzo/CommunicationTransferParticlesOpt.C
++++ b/src/enzo/CommunicationTransferParticlesOpt.C
+@@ -51,8 +51,10 @@ int CommunicationTransferParticles(grid *GridPointer[], int NumberOfGrids,
+ 				   int TopGridDims[])
+ {
+ 
+-  if (NumberOfGrids == 1)
+-    return SUCCESS;
++  /* STG-04 T1 (source notes §42): with one root grid, Enzo returned here and
++     never wrapped particles across the periodic boundaries, so on one rank a
++     tracer outside the domain was moved with velocities read outside its grid.
++     The general path below wraps them as with several grids. */
+  
+   int i, j, jstart, jend, dim, grid, proc, DisplacementCount, ThisCount;
+   float ExactDims, ExactCount;

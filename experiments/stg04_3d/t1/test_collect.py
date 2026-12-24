@@ -6,6 +6,8 @@ import os
 import tempfile
 import types
 import unittest
+
+import numpy as np
 from unittest import mock
 
 from experiments.stg04_3d.t1 import collect, problems, run as runmod, stages
@@ -261,6 +263,21 @@ class StageB(unittest.TestCase):
                 mock.patch.object(stages.judge, "patch_accepted", return_value=False):
             out = stages._judge_stage_b(self._rec(), a, self._args())
         self.assertIn("rank 3", out["judged"]["pulse_traced"]["why"])
+
+
+class WrapPeriodic(unittest.TestCase):
+    """Source notes §42: one-rank tracers stored outside the domain are kept and wrapped."""
+
+    def test_wrap(self):
+        pos = [[2.0010738427522803, 0.5, 0.25], [-0.9813, 0.8, -0.01], [1.0, 0.75, 0.5]]
+        w = collect.wrap_periodic(pos, (0, 0, 0), (1, 0.75, 0.5), (True, True, True))
+        np.testing.assert_allclose(w, [[0.0010738427522803, 0.5, 0.25], [0.0187, 0.05, 0.49],
+                                       [0.0, 0.0, 0.0]], atol=1e-12)
+        self.assertTrue(np.all((w >= 0) & (w < [1, 0.75, 0.5])))
+        same = collect.wrap_periodic(pos, (0, 0, 0), (1, 0.75, 0.5), (False, False, False))
+        np.testing.assert_array_equal(same, np.asarray(pos))
+        self.assertTrue(np.isnan(collect.wrap_periodic([[np.nan, 0, 0]], (0, 0, 0), (1, 1, 1),
+                                                       (True,) * 3)[0, 0]))
 
 
 if __name__ == "__main__":

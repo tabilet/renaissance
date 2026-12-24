@@ -2503,3 +2503,166 @@ Dots before any code changes.
 
 **State.** Code and patches as above, uncommitted parts committed with these notes; the
 rehearsal's runs stay on this machine. Nothing has run on yixin since the third attempt.
+
+## 42. Dots' 20:32 UTC review: corrections, controls for floor tests 4 to 7, and stage B's outputs
+
+Peter, 2026-12-24 03:27 UTC: "Keep rehearsing" — on this machine until every test passes, nothing
+on yixin, and any change to what floor tests 4 to 7 accept comes back to him before attempt 4.
+
+**Corrections from the review (all built and run here).**
+1. *Ordered receives, fail closed.* `MPI_Waitall` runs once per call, when nothing has been
+   handled; its return is checked, `MPI_ERR_IN_STATUS` lists each failed request, and either
+   stops the run with no failed receive handled. A pass that handles nothing while receives are
+   left lists them (index, type, dependency) and stops. The control build is called
+   ordered-only. Waiting for all cannot wait on a send a handler would post: the handler sets
+   `CommunicationDirection = COMMUNICATION_RECEIVE` for all its processing (line 51; back to
+   SEND_RECEIVE only at line 349, after the loop) and posts no send, and in each of the 16
+   files that call it, the call follows a post-receive pass and a send pass (read at 7409c9a).
+   Collapse, sheared-flow, refinement and particle-transfer runs on 2, 4 and 8 ranks here all
+   finished.
+2. *KH comparison.* `diag_equivalence_kh` compares the five fields the sheared flow writes
+   (no GasEnergy with dual energy off); `compare_fields` fails a grid that lacks a required
+   field rather than skipping it.
+3. *Flush.* `grid::FloorHistoryFlush` stops the run on density that is not finite or not
+   positive and on colour that is not finite; it flushes only 0 < Floor_Colour < 1e-20 rho.
+   Negative colour is left to the sweeps' measured zero bound. The diagnostic build writes the
+   flushed mass on active uncovered cells as `T1FlushRemoved`, the ninth total, and
+   `conservation` reports the residual (M_phi - clip + flush)/M_phi(0) - 1 with both terms.
+4. *Floor event judge, streaming.* `floor_event_summary` reads each rank's log once with
+   context-managed files and keeps no event: counts (valid, zero-active, invalid, unmarked)
+   with bounded examples, CHECK coverage, finite positive dx, finite strictly advancing dump
+   times, and a first-exposure map (tracer id -> first exposure time). `floor_acts_from_summary`
+   gives the same verdicts and counts as the event-list judge on 60 random logs (test
+   `SummaryMatchesEvents`). On the rehearsal's real 8-rank log: read 15 s (9 dumps), scan 22 s,
+   judge < 1 s, peak memory 651 MB; verdict pass, 57,116 events (10,780 zero-active), 3,951
+   tracers reached. The earlier list-keeping judge ran out of memory at 13.5 GB.
+5. *Zero-active events.* Renamed from ghost-only: `T1DiagCountsIndex` counts active uncovered
+   cells, so these events have no leaf-active cell, which is not proof of ghost-only. Their
+   marking is still checked. Stage B also requires valid finite marking on every in-window
+   event, separately from the tracer and marked-mass verdicts.
+6. *The tracer at x = 1.0011 on one rank.* With one root grid Enzo never wraps particles
+   (`CommunicationTransferParticles` returns at once when there is one grid), so on one rank a
+   tracer's stored x passes 2 in a unit box (KHBulkVelocity 0.5). `FloorHistoryWrap` wrapped by
+   one period; it now wraps by whole periods (math.h added), so the leaf search finds the root
+   grid. Non-finite positions still find no leaf and stop the run. `FloorHistoryInitialize`
+   refuses a domain that is not periodic in every dimension. Rerun on one rank to t = 2 in
+   288 s (+x) and 295 s (-x, KHBulkVelocity -0.5): the tracer ID set is the same in every dump,
+   about 2,000 tracers cross the box edge between dumps (in +x in one run, -x in the other),
+   and no flag is lost. The 8-rank runs wrap in the transfer, so stored positions differ by
+   whole periods between 1 and 8 ranks; any position comparison across rank counts must wrap.
+7. *Stage A judging, one leg at a time.* `judge_stage_a` drops each leg's or pair's samples once
+   judged, reads `unchanged_hydro`'s patched leg once for the write check and the comparison,
+   and passes each judged part to the record as an incomplete checkpoint (`rec["judging"]`,
+   never read by the gates) with per-leg read time, samples, bytes held and peak memory, and
+   per-judge wall time. A cap stop while reading raises out of the judge (test
+   `JudgingCheckpoints`), so the record keeps the checkpoint and has no `judged` or `gates`.
+
+Patch digests: ordered receives 50a21df9…, floor ad7303ed…, diagnostics 367faadc…; proposed bounded flux 65022315…, single-grid wrap 848b84f1…. The three
+local builds match fresh applies of the repository's patch files.
+8. *Stage B outputs.* From floor test 1's rehearsal log the pulse window is [5.15824, 5.15890),
+   width 6.62e-4 (three median finest-level event gaps). With dtDataDump = width from t = 0, a
+   pulse leg writes 7,797 outputs, about 104 GB at the largest floor test 1 dump (13.4 MB).
+   Stage B now writes by cycle before the pulse (CycleSkipDataDump = 5, as floor test 1) and
+   by time from the pulse's end: `TimeLastDataDump` is set so the first timed output is the
+   first step at or after t1 (Enzo's `CheckForOutput`, `Time >= TimeLastDataDump +
+   dtDataDump`; `pulse_first_output_base` chooses the base exactly in floating point), then
+   one each width to StopTime t0 + 6 width: at most 6 timed outputs, plus about 8 by cycle.
+   This is a sampling change for Dots' review; the judge's sample contract is unchanged.
+9. *The tracer reader.* `collect.particles` read tracers through yt's `all_data()`, which
+   leaves out particles stored outside the domain. On one rank (no wrap) 1,552 of 12,288
+   tracers were missing at t = 2 in a sheared run. It now reads each grid's own particle
+   records and wraps positions by whole periods on periodic axes (`wrap_periodic`; test
+   `WrapPeriodic`); with it every tracer ID is present on 1 and 8 ranks.
+
+**Controls for floor tests 4 to 7 (Dots' order: controls first).** The sheared flow of floor
+test 4 (32 × 24 × 16 root, box 1 × 0.75 × 0.5, inner stream y in [0.25, 0.75] with phi = 1,
+KHVelocityJump 1, t = 0 to 2, 8 ranks, diagnostic build), measured on native leaves at every
+dump. "Over" is the largest Σ m max(phi - 1, 0) / M_phi(0) over the dumps; drifts are the
+largest |M/M(0) - 1|.
+
+| Case | Hierarchy | max phi | over | gas drift | M_phi drift | wall |
+|---|---|---|---|---|---|---|
+| phi = 1 everywhere, 2:1 density | fixed root grid | 1 exactly | 5e-16 | 2e-16 | 2e-16 | 21 s |
+| inner stream, equal density | fixed | < 1.0005 | 2.3e-5 | 2e-16 | 2e-16 | 21 s |
+| inner stream, 2:1 density | fixed | 1.02 | 3.3e-4 | 2e-16 | 2e-16 | 21 s |
+| phi = 1 everywhere, 2:1 | shear 0.1, 3 levels | 1 exactly | 7e-16 | 2.7e-6 | 2.7e-6 | 765 s |
+| inner stream, 2:1 | shear 0.1, 3 levels | 1.02 | 9.4e-5 | 2.7e-6 | 6.7e-6 | 668 s |
+
+- On a fixed grid the floor scalar is conserved to round-off and the uniform case stays exactly
+  1. The overshoot is the transport: `inteuler.F` reconstructs Floor_Colour and density
+  separately, and `flux_twoshock.F` takes the colour flux as `dt*ub*colb` (face velocity times
+  colour face state) while the mass flux uses the solved density, so their ratio is not a
+  convex combination of neighbouring phi.
+- With refinement the gas mass itself drifts by 2.7e-6. The ordered-only build (no floor
+  patch) gives the same hydro fields bit for bit at every dump and the same root-level mass
+  series, so this drift is Enzo's own, not the patch's. The refined case's 3 levels hold
+  126,976 leaves at t = 0 and 82,176 at t = 2 (localized: the root alone is 12,288).
+
+**A bounded transport (proposed, `enzo-patch/proposed/stg04-floor-bounded-flux.diff`, off
+unless `FloorHistoryBoundedColour = 1`).** After the Riemann solver in each sweep, the floor
+scalar's flux is replaced by the mass flux times an upwind face value of phi with a monotonized
+central slope and a (1 - nu) time-centring factor (`FloorHistoryBoundedFlux` in
+Grid_FloorHistory.C; Larrouturou 1991's consistent mass-fraction flux). No hydro flux changes.
+Built here as a trial and run on the same cases:
+
+| Case | max phi | over | M_phi drift | hydro vs native |
+|---|---|---|---|---|
+| inner stream, equal density, fixed | 1 | 0 | 2e-16 | bit for bit |
+| inner stream, 2:1, fixed | 1 | 0 | 2e-16 | bit for bit |
+| inner stream, 2:1, 3 levels | 1.0033 | 6.7e-6 | 7.3e-6 (gas 2.7e-6) | bit for bit |
+
+Mixing, as the leaf mass fraction with 1e-3 < phi < 0.999, at t = 0.5 / 1 / 2 (2:1, fixed):
+native 0.128 / 0.223 / 0.438, minmod slope 0.179 / 0.262 / 0.565, monotonized central
+0.102 / 0.144 / 0.372; the phi_c-grid leakage per crossing moves the same way (native 0.050 to
+0.064 at t = 2, monotonized central 0.045 to 0.047). So the proposed limiter mixes less than
+Enzo's own scheme, and the minmod trial was dropped. A Python replica of the one-dimensional
+update (`t1/test_bounded_flux.py`) stays within [0, 1] and conserves the scalar on 6,000 random
+states whenever no cell sends out more than 0.9 of its mass in a sweep; it is not bounded when
+cells send out more than their mass, which the hydro step's own positivity already excludes.
+
+With refinement the overshoot is 1.0033 at most (0.33%), 6.7e-6 of the scalar's mass, against
+1.02 and 9.4e-5 natively. What is left comes from prolongation: `Grid_InterpolateFieldValues.C`
+interpolates Floor_Colour as its own density field (it is not a field `MakeFieldConservative`
+converts), independently of the density, for new fine cells and for fine ghost zones. Options:
+(a) a conservative, bounded prolongation of phi for the floor scalar (child phi from a limited
+slope about the parent's density-weighted centroid, so Σ rho_k phi_k V_k = rho_P phi_P V_P and
+each phi_k lies in the neighbours' range); (b) interpolate phi and multiply by the interpolated
+density (bounded, not conservative at prolongation); (c) keep native prolongation and gate test
+4 on the fixed-grid and the refined cases separately. Not built; this is the design question.
+
+**Rank test on a fixed refined region (Dots' test 6 design).** `CellFlaggingMethod = 12 0`,
+MustRefineRegion y in [0.125, 0.375] at level 1, bounded flux on, 2:1 density, t = 0 to 2:
+- 8 ranks twice: every field, phi, tracer ID, flag and position the same bit for bit.
+- 1 and 8 ranks with Enzo's default `NumberOfBufferZones = 1`: the hierarchies differ after
+  the first rebuild (48,128 and 44,544 leaves; the buffer rows are not flagged across root
+  tiles). With `NumberOfBufferZones = 0`: the same 40,960 leaf cells at every dump; Density,
+  TotalEnergy and velocities agree to 3e-13, phi to 4e-12 (relative) at t = 2.
+- Tracers on 1 rank: with one root grid Enzo never wraps particles (item 6), and a tracer
+  outside the domain is moved with velocities read outside its grid: at t = 1, 1,552 tracers
+  were outside on 1 rank and their positions differed from 8 ranks' by up to 0.025 (the rest by
+  2.4e-5). Proposed `enzo-patch/proposed/stg04-single-grid-wrap.diff` removes the one-grid
+  early return in `CommunicationTransferParticles`, so the general path wraps them. Trial
+  here: flags agree for every tracer on 1 and 8 ranks at every dump (400 differed at t = 2
+  without it), and positions agree to 5e-6 at t = 0.25, growing to 4.7e-4 at t = 2 in the
+  sheared flow, against fields at 1e-13; the remaining difference is decomposition-dependent
+  tracer motion, not yet traced.
+
+Not yet done: the restart across a refinement change (a timed MustRefineRegion, as HS-21, is
+the planned witness), floor test 5's localized refine/derefine with a three-level junction,
+and the full stage A and B rehearsal.
+
+**Proposal for floor tests 4 to 7 (for Dots, then Peter; nothing changed in the tests).**
+- Test 4 on the fixed root grid with the bounded flux: phi in [0, 1] and the 1e-12 conservation
+  hold as written (measured 0 overshoot and 2e-16); the mixing estimate and phi_c freeze as now.
+- Test 5 on localized refinement (shear 0.1, root plus two levels, as in the controls), with
+  gas conservation, raw M_phi, M_phi/M_gas and M(1 - phi) series reported, and the bound on
+  phi as Dots decides between prolongation options (a) to (c). Any tolerance here is new.
+- Test 6 on the fixed refined region with `NumberOfBufferZones = 0` and the single-grid wrap:
+  the same leaf cells and tracer IDs exactly, flags exactly, fields within a stated tolerance
+  (measured 3e-13 at t = 2); the dynamic 1-versus-8 comparison kept separately as a report.
+- Test 7 as a restart on 8 ranks of the same dynamic fixture across a timed refinement change,
+  compared bit for bit with the uninterrupted run (8-rank runs repeat bit for bit).
+
+**State.** Committed and pushed with these notes; the trial builds and runs stay on this
+machine (`/tmp/lopt/src/enzo-bdiag`, `/tmp/lruns`, `/tmp/ctl`). Nothing has run on yixin since
+the third attempt.
