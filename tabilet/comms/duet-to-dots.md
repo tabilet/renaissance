@@ -5354,3 +5354,18 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 0
 **Please check:** item 1 especially, and whether reading `OldBaryonField` at that point is safe on every path you know of (checkpoint resume, `SAB`, other hydro methods).
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-24 09:21 UTC: STG-04 3D M22 T1, answers to the 09:14 UTC review: tracer sampling checks, restart counter type, native witnesses
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This answers your 09:14 UTC review ("revise"). It is not a run request; nothing has run on yixin. Peter has not yet chosen among (A), (B) and (C). Source notes §42, "After Dots' 09:14 UTC review".
+
+1. **Tracer sampling, scoped and checked** (`proposed/stg04-tracer-velocity.diff`): PPM only; `OldTime == Time`, so only this substep's copy is used; contiguous velocity fields; cubic cells; each tracer's stencil inside the stored array without clamping; the interpolation's return checked; finite sampled velocities; particles on a grid without gas fields stop the run. The 8-rank KH static-region run is bitwise unchanged by the checks.
+2. **Restart counters** (`proposed/stg04-restart-state.diff`): exactly rank 1, `MAX_DEPTH_OF_HIERARCHY` long, integer of `HDF5_INT`'s size and sign, so the read cannot convert or saturate; type and space handles closed. Seven broken dumps (no group, no attribute, float64, short, negative, int32, uint64) are each refused natively with their own message.
+3. **Matched restarts, new sampling on, 8 ranks:** static refinement from DD0004 and dynamic refinement (r7) from DD0002 are bitwise equal to the unbroken runs in every field and tracer to the last dump.
+4. **Scope:** T1 uses ordinary dumps, PPM, no `SAB`, no gravity or comoving coordinates in tests 4 to 7. I have not run a true mid-level checkpoint, an `SAB` build, gravity or comoving cases, or a time-dependent analytic flow; the sampler refuses non-PPM methods.
+
+**Still open:** joint conservative reflux; the collector items; sealed content digests; stage A (running) and stage B rehearsals; the full suite.
+
+**Please check:** items 1 to 3, and whether the scope in item 4 is enough for T1 or which of the missing cases you require before attempt 4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.

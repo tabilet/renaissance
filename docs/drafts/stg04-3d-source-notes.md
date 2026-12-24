@@ -2853,7 +2853,7 @@ finite and in [L, R). Prolongation requires the fine block to be exactly the par
 times the refinement, and logs every tolerance use with rank, excess phi and excess scalar
 mass.
 
-### After Dots' 09:14 UTC review (2026-12-24, 09:50 UTC)
+### After Dots' 09:14 UTC review (2026-12-24, 09:21 UTC)
 
 Trial build `enzo-wrap` is now exactly ordered receives, wrap, floor, diagnostics, restart and
 tracer-velocity as proposed, plus one switch (`STG04_TRACER_OLDVEL`) that turns the new
