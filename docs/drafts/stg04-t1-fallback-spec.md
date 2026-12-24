@@ -532,7 +532,10 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   compares the loaded state with the original: cycle, time, every grid's bounds, shape and
   particle count as a set, the refinement tree as (child, parent) by position (top-level chain
   included), every non-particle dataset's dtype, shape and SHA-256 matched by grid position,
-  and every particle's values by ID; the original's hashes must be unchanged. A real launch
+  and every particle's exact bytes in every particle dataset with its owning grid's position,
+  keyed by (type, ID) because dark matter and tracer IDs overlap; a repeated identity, two
+  grids with the same bounds and shape, a missing required particle dataset or one whose length
+  is not the grid's particle count is a failure; the original's hashes must be unchanged. A real launch
   (`enzo_chunk`, before Enzo starts) runs `enzo_output.launch_check` on the resume dump's
   parameter text: exactly one phase line and one reason line, phase 1, a known reason, and no
   probe line; otherwise it refuses. The resume dump's hashes are taken before it is linked and

@@ -469,18 +469,34 @@ def compare_states(h5py, a, b):
     ra, rb = particle_rows(h5py, a), particle_rows(h5py, b)
     for what, r in (("first", ra), ("second", rb)):
         if r["repeated"]:
-            diffs.append(f"the {what} dump repeats particle IDs {r['repeated'][:5]}")
+            diffs.append(f"the {what} dump repeats particle identities (type, ID) {r['repeated'][:5]}")
+        for q in r["problems"]:
+            diffs.append(f"the {what} dump: {q}")
     if ra["rows"] != rb["rows"]:
         bad = sorted(i for i in set(ra["rows"]) | set(rb["rows"]) if ra["rows"].get(i) != rb["rows"].get(i))
         diffs.append(f"particle values differ by ID: {bad[:5]}")
     return diffs
 
 
+PARTICLE_REQUIRED = ("particle_index", "particle_type", "particle_position_x",
+                     "particle_position_y", "particle_position_z")
+
+
 def particle_rows(h5py, param_path):
-    """{"rows": {particle ID: ((dataset, value), ...)}, "repeated": IDs seen twice}: every
-    particle dataset's value for each particle, matched by its ID."""
-    rows, repeated = {}, []
-    for g in parse_hierarchy(param_path):
+    """{"rows": {(type, ID): (owning grid geometry, ((dataset, dtype, bytes), ...))},
+    "repeated": identities seen twice, "problems": [...]}: every particle dataset's exact value
+    for each particle, keyed by (type, ID) because dark matter and tracer IDs overlap, with the
+    geometry of the grid that holds it. A grid geometry listed twice, a missing required
+    dataset, or a dataset whose length is not the grid's particle count is a problem, not a
+    dataset to skip (Dots' 22:18 UTC review)."""
+    rows, repeated, problems, geos = {}, [], [], {}
+    grids = parse_hierarchy(param_path)
+    for g in grids:
+        geo = _geometry(g)
+        if geo in geos:
+            problems.append(f"grids {geos[geo]} and {g['id']} have the same bounds and shape")
+        geos[geo] = g["id"]
+    for g in grids:
         if not g["n_particles"]:
             continue
         grp = f"Grid{g['id']:08d}"
@@ -488,13 +504,27 @@ def particle_rows(h5py, param_path):
             names = []
             f.visititems(lambda n, o: names.append(n.lstrip("/"))
                          if hasattr(o, "shape") and n.lstrip("/").startswith(grp + "/") else None)
-            idx = np.asarray(f[f"{grp}/particle_index"][()], np.int64).tolist()
-            cols = {n.split("/", 1)[1]: np.asarray(f[n][()]).reshape(-1).tolist() for n in sorted(names)}
-        for k, i in enumerate(idx):
-            if i in rows:
-                repeated.append(i)
-            rows[i] = tuple((name, col[k]) for name, col in sorted(cols.items()) if len(col) == len(idx))
-    return {"rows": rows, "repeated": sorted(set(repeated))}
+            cols = {n.split("/", 1)[1]: np.asarray(f[n][()]) for n in sorted(names)}
+        cols = {k: v for k, v in cols.items() if k.startswith("particle_") or k == hdf5.ENZO_FLAG_DATASET}
+        missing = [k for k in PARTICLE_REQUIRED if k not in cols]
+        if missing:
+            problems.append(f"grid {g['id']} lacks {missing}")
+            continue
+        n = g["n_particles"]
+        short = sorted(k for k, v in cols.items() if v.reshape(-1).shape[0] != n)
+        if short:
+            problems.append(f"grid {g['id']}: datasets {short} do not hold {n} values")
+            continue
+        idx = cols["particle_index"].reshape(-1).astype(np.int64).tolist()
+        typ = cols["particle_type"].reshape(-1).astype(np.int64).tolist()
+        flat = {k: v.reshape(-1) for k, v in cols.items()}
+        for k, (t, i) in enumerate(zip(typ, idx)):
+            key = (t, i)
+            if key in rows:
+                repeated.append(key)
+            rows[key] = (_geometry(g), tuple((name, col.dtype.str, col[k].tobytes())
+                                             for name, col in sorted(flat.items())))
+    return {"rows": rows, "repeated": sorted(set(repeated)), "problems": problems}
 
 
 def content_digests(h5py, param_path):

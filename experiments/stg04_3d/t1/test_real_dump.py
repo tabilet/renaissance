@@ -259,10 +259,13 @@ class RepeatedParticles(Fixture):
         with open(self.src + ".cpu0000") as f:
             ds = json.load(f)
         k = next(k for k in ds if k.endswith("particle_index"))
-        ds[k]["data"][1] = ds[k]["data"][0]
+        # two tracers (type 3) with one ID; a dark matter particle and a tracer may share an
+        # ID, since the identity is (type, ID) (Dots' 22:18 UTC review)
+        ds[k]["data"][2] = ds[k]["data"][1]
         with open(self.src + ".cpu0000", "w") as f:
             json.dump(ds, f)
-        self.assertTrue([d for d in ev.compare_states(tv.FAKE_H5PY, self.src, self.src) if "repeats particle IDs" in d])
+        self.assertTrue([d for d in ev.compare_states(tv.FAKE_H5PY, self.src, self.src)
+                         if "repeats particle identities" in d])
 
 
 class ReviewE38c714(Fixture):

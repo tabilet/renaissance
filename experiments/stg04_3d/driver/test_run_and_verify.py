@@ -332,6 +332,31 @@ class Verify(unittest.TestCase):
             self.assertFalse(v)
             self.assertTrue(any("kind f, expected i" in x for x in v.problems))
 
+    def test_particles_are_matched_by_type_and_id(self):
+        # Dots' 22:18 UTC review: dark matter and tracer IDs overlap, so the key is (type, ID)
+        def ix(data, dtype="i8"):
+            return {"shape": [len(data)], "dtype": dtype, "fletcher32": True, "data": data}
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0, extra={"Grid00000001/particle_index": ix([5, 5, 6])})
+            r = ev.particle_rows(FAKE_H5PY, a)                     # types 1, 3, 3: no repeat
+            self.assertEqual((sorted(r["rows"]), r["repeated"], r["problems"]),
+                             ([(1, 5), (3, 5), (3, 6)], [], []))
+            b = enzo_like_dump(d, 2, 90, 30.0, extra={"Grid00000001/particle_index": ix([5, 6, 6])})
+            self.assertEqual(ev.particle_rows(FAKE_H5PY, b)["repeated"], [(3, 6)])
+            self.assertTrue(any("repeats particle identities" in x for x in ev.compare_states(FAKE_H5PY, a, b)))
+            c = enzo_like_dump(d, 3, 90, 30.0, extra={"Grid00000001/particle_mass": {
+                "shape": [2], "dtype": "f8", "fletcher32": True, "data": [0.5, 0.5]}})
+            self.assertTrue(any("do not hold" in x for x in ev.particle_rows(FAKE_H5PY, c)["problems"]))
+            e = enzo_like_dump(d, 4, 90, 30.0, drop=["Grid00000001/particle_position_x"])
+            self.assertTrue(any("lacks" in x for x in ev.particle_rows(FAKE_H5PY, e)["problems"]))
+            f_ = enzo_like_dump(d, 5, 90, 30.0, grids=((1, (4, 3, 2), 3), (2, (4, 3, 2), 0)))
+            with open(f_ + ".hierarchy") as h:
+                text = h.read()
+            with open(f_ + ".hierarchy", "w") as h:                # grid 2 given grid 1's bounds
+                h.write(text.replace("GridLeftEdge = 0.2 0 0", "GridLeftEdge = 0.1 0 0")
+                        .replace("GridRightEdge = 0.7 1 1", "GridRightEdge = 0.6 1 1"))
+            self.assertTrue(any("same bounds" in x for x in ev.particle_rows(FAKE_H5PY, f_)["problems"]))
+
     def test_state_includes_bounds_and_tree(self):
         with tempfile.TemporaryDirectory() as d:
             a = enzo_like_dump(d, 5, 90, 30.0)
