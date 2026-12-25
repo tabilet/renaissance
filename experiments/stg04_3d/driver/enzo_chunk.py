@@ -492,6 +492,11 @@ class Segment1Enzo:
             self._sealed_ok[name] = files
         return bad
 
+    def authenticate_files(self, name, digest):
+        """(problems, the sealed file names) for a dump about to be released."""
+        bad, files = dump_seal.authenticate(self.root, name, digest, self.binary_sha256())
+        return bad, (sorted(files) if files else None)
+
     def launched_before(self):
         """True once any attempt directory exists: a launch was at least begun (durable)."""
         return any(re.fullmatch(r"attempt-\d{3}", d) for d in os.listdir(self.root))

@@ -893,6 +893,22 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   deleted only after promotion and a fresh seal check, with a receipt; a failed deletion keeps it
   held. Tested offline at five crash points (inventory, verify, seal, promotion, release), each
   reloaded from the journal file and run to the end with nothing lost.
+- **Segment-2 runner, after Dots' 14:29 UTC review:** the same native predicates at start, load
+  and every step: the transition (phase 1, reason 1, z = 30, time equal to its stop, cycle and time
+  as journaled), each save (`dump_problems` against the previous save's cycle and time, now also
+  requiring a strictly later time, plus its journaled cycle and time) and a checkpoint resume (a
+  phase-1 DD cycle or CPU-time stop inside the next chunk, only that slot pending at that save,
+  its stop at that save, its time strictly between the last save's and its own stop, its redshift
+  between theirs); load also refuses a done list past the schedule, a checkpoint after the last
+  save, a repeated path and an adapter of another build. `complete()` reconciles an attempt left
+  open after the last promotion (charged once by key, then closed) and inventories the volume. A
+  release journals its intent (path, digest, sealed file names) before deleting; a crash between
+  is reconciled from what is on the volume (all gone: deleted; all present: kept; some: partial,
+  kept, never resumed). After a launch the attempt is scanned and any unrecognised output is
+  evidence and refuses the launch; a gate or resume check that uses up the deadline stops before
+  the launch. Tested with sealed but ineligible checkpoints, an edited earlier save, a sample
+  earlier than its source, a partial HDF5 file, a slow gate, death after the last promotion and
+  after its charge with a keyed ledger on disk, and death after or partway through a deletion.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

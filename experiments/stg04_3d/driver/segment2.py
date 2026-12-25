@@ -34,7 +34,7 @@ from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as 
 from experiments.stg04_3d.driver import sample_schedule as ss
 
 STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
-         "interrupted")
+         "interrupted", "releasing")
 Z30_TOL = 1e-9
 
 
@@ -68,6 +68,72 @@ class Segment2Runner:
     evidence: list = field(default_factory=list)
     released: list = field(default_factory=list)
     interrupted: list = field(default_factory=list)
+    releasing: dict = None     # a deletion begun: {path, digest, files}, until its receipt
+
+    # -- native metadata, the same predicates at start, load and every step (Dots 14:29 UTC) ---
+    def _transition_problems(self, e):
+        prm = ec.read_params(self._abs(e["path"]))
+        z, t, st = (ss._float(prm.get(k)) for k in ("CosmologyCurrentRedshift", "InitialTime", "StopTime"))
+        p = []
+        if not (prm.get("Stg04CheckpointPhase", "").strip() == "1" and prm.get("Stg04CheckpointReason", "").strip() == "1"):
+            p.append("the transition is not a phase-1 redshift stop")
+        if z is None or not abs(z - 30.0) <= Z30_TOL:
+            p.append("the transition is not at z = 30")
+        if t is None or st is None or t != st:
+            p.append("the transition's time is not its own stop")
+        if prm.get("InitialCycleNumber") != str(e.get("cycle")) or prm.get("InitialTime") != e.get("time"):
+            p.append("the transition's cycle or time is not the journal's")
+        return p
+
+    def _save_problems(self, e, prev):
+        if e.get("i") == 0:
+            return self._transition_problems(e)
+        prm = ec.read_params(self._abs(e["path"]))
+        p = ss.dump_problems(self.sched, e.get("i"), prm, e["path"], prev["cycle"], prev["time"])
+        if prm.get("InitialCycleNumber") != str(e.get("cycle")) or prm.get("InitialTime") != e.get("time"):
+            p.append(f"save {e.get('i')}'s cycle or time is not the journal's")
+        return p
+
+    def _checkpoint_problems(self, i, path, prev, prm=None):
+        """A DD written inside chunk i after save i - 1 (prev): its eligibility to resume chunk i."""
+        prm = prm if prm is not None else ec.read_params(self._abs(path))
+        z = float(self.sched["saves"][i]["z"])
+        p = []
+        if not path.split("/")[-2].startswith("DD"):
+            p.append("not a DD dump")
+        if prm.get("Stg04CheckpointPhase", "").strip() != "1" or prm.get("Stg04CheckpointReason", "").strip() not in ("2", "3"):
+            p.append("not a phase-1 cycle or CPU-time stop")
+        if ss._float(prm.get("CosmologyFinalRedshift")) != z:
+            p.append("its stop is not save i's")
+        slots = {k: v for k, v in prm.items() if ss._SLOT.match(k)}
+        if set(slots) != {f"CosmologyOutputRedshift[{i}]"} or ss._float(slots.get(f"CosmologyOutputRedshift[{i}]")) != z:
+            p.append(f"its pending slots {slots} are not slot {i} at save {i}")
+        t, stop = ss._float(prm.get("InitialTime")), ss._float(prm.get("StopTime"))
+        tp = ss._float(prev["time"])
+        if t is None or stop is None or tp is None or not tp < t < stop:
+            p.append("its time is not strictly between the last save's and its own stop")
+        zc = ss._float(prm.get("CosmologyCurrentRedshift"))
+        zp = ss._float(ec.read_params(self._abs(prev["path"])).get("CosmologyCurrentRedshift"))
+        if zc is None or zp is None or not (z < zc < zp):
+            p.append("its redshift is not between the last save's and save i's")
+        cyc = prm.get("InitialCycleNumber", "")
+        if not cyc.isdigit() or int(cyc) <= prev["cycle"]:
+            p.append("its cycle does not follow the last save's")
+        return p
+
+    def _resume_problems(self, r, a=None):
+        """The resume's live seal, its native metadata against the journal, and its eligibility;
+        with the launching adapter, its authenticated snapshot is the one the launch uses."""
+        a = a or self.adapter_for(min(max(r.get("i", 0), 1), len(self.sched["saves"]) - 1))
+        bad = a.check_seal(self._abs(r["path"]), r.get("digest"))
+        if bad:
+            return bad
+        prm = ec.read_params(self._abs(r["path"]))
+        if prm.get("InitialCycleNumber") != str(r.get("cycle")) or prm.get("InitialTime") != r.get("time"):
+            return ["its cycle or time is not the journal's"]
+        if r.get("kind") == "checkpoint":
+            return self._checkpoint_problems(r["i"], r["path"], self.done[-1], prm)
+        return []
 
     # -- bookkeeping ----------------------------------------------------------------------
     def _schedule_problems(self):
@@ -84,7 +150,8 @@ class Segment2Runner:
                 "resume": dict(self.resume) if self.resume else None, "pending": list(self.pending),
                 "verified": {k: dict(v) for k, v in self.verified.items()}, "held": list(self.held),
                 "evidence": list(self.evidence), "released": [dict(x) for x in self.released],
-                "interrupted": [dict(x) for x in self.interrupted]}
+                "interrupted": [dict(x) for x in self.interrupted],
+                "releasing": dict(self.releasing) if self.releasing else None}
 
     def _save(self):
         self.journal(self._state())
@@ -111,15 +178,11 @@ class Segment2Runner:
             raise ValueError("segment 2 has already started")
         bad = self._schedule_problems()
         a = self.adapter_for(1)
+        if a.binary_sha256() != self.identity.get("binary_sha256"):
+            bad.append("the adapter's build is not the run's")
         bad += a.check_seal(self._abs(transition["path"]), transition.get("digest"))
-        prm = ec.read_params(self._abs(transition["path"])) if not bad else {}
-        z = ss._float(prm.get("CosmologyCurrentRedshift"))
-        if not bad and not (prm.get("Stg04CheckpointPhase", "").strip() == "1"
-                            and prm.get("Stg04CheckpointReason", "").strip() == "1"
-                            and z is not None and abs(z - 30.0) <= Z30_TOL
-                            and prm.get("InitialCycleNumber") == str(transition.get("cycle"))
-                            and prm.get("InitialTime") == transition.get("time")):
-            bad.append("the transition dump is not the sealed phase-1 z = 30 redshift stop it is said to be")
+        if not bad:
+            bad += self._transition_problems(dict(transition, i=0))
         if bad:
             raise ValueError("segment 2 cannot start: " + "; ".join(bad))
         t = {k: transition[k] for k in ("path", "digest", "cycle", "time")}
@@ -136,32 +199,39 @@ class Segment2Runner:
             raise ValueError("the journal is another run's (identity)")
         bad = self._schedule_problems()
         done, resume = state["done"], state["resume"]
-        if not done or [x["i"] for x in done] != list(range(len(done))):
-            bad.append("the saves done are not 0, 1, 2, ... in order")
+        n = len(self.sched["saves"])
+        if not done or len(done) > n or [x.get("i") for x in done] != list(range(len(done))):
+            bad.append("the saves done are not 0, 1, 2, ... in order within the schedule")
+        paths = [x.get("path") for x in done] + ([resume.get("path")] if resume and resume.get("kind") == "checkpoint" else [])
+        if len(set(paths)) != len(paths):
+            bad.append("a path appears twice")
         cycles = [x.get("cycle") for x in done]
         if any(not isinstance(c, int) for c in cycles) or any(b <= a for a, b in zip(cycles, cycles[1:])):
             bad.append("the saves' cycles do not increase")
         if not resume:
             bad.append("no resume point")
         elif resume.get("kind") == "save":
-            if {k: resume.get(k) for k in ("i", "path", "digest", "cycle", "time")} != done[-1]:
+            if done and {k: resume.get(k) for k in ("i", "path", "digest", "cycle", "time")} != done[-1]:
                 bad.append("the resume is not the last save")
         elif resume.get("kind") == "checkpoint":
-            if resume.get("i") != len(done) or not isinstance(resume.get("cycle"), int) \
-                    or resume["cycle"] <= done[-1]["cycle"]:
+            if resume.get("i") != len(done) or len(done) >= n:
                 bad.append("the resume checkpoint is not inside the next chunk")
         else:
             bad.append("the resume has no kind")
         if not bad:
-            a = self.adapter_for(min(len(done), len(self.sched["saves"]) - 1))
-            bad += a.check_seal(self._abs(resume["path"]), resume["digest"])
+            a = self.adapter_for(min(len(done), n - 1))
+            if a.binary_sha256() != self.identity.get("binary_sha256"):
+                bad.append("the adapter's build is not the run's")
+            prev = None
             for x in done:
-                bad += [f"save {x['i']}: {p}" for p in a.check_seal(self._abs(x["path"]), x["digest"])] \
-                    if x["path"] != resume["path"] else []
-            if not bad:
-                prm = ec.read_params(self._abs(resume["path"]))
-                if prm.get("InitialCycleNumber") != str(resume["cycle"]) or prm.get("InitialTime") != resume["time"]:
-                    bad.append("the resume's cycle or time is not its sealed dump's")
+                seal = a.check_seal(self._abs(x["path"]), x.get("digest"))
+                bad += [f"save {x['i']}: {q}" for q in seal]
+                if not seal:
+                    bad += [f"save {x['i']}: {q}" for q in self._save_problems(x, prev)]
+                prev = x
+        if not bad:
+            self.done = [dict(x) for x in done]           # the predicates read the last save
+            bad += [f"resume: {q}" for q in self._resume_problems(resume)]
         if bad:
             raise ValueError("the segment-2 journal cannot be resumed: " + "; ".join(bad))
         self.done = [dict(x) for x in done]
@@ -172,10 +242,12 @@ class Segment2Runner:
             setattr(self, k, list(state[k]))
         self.released = [dict(x) for x in state["released"]]
         self.interrupted = [dict(x) for x in state["interrupted"]]
+        self.releasing = dict(state["releasing"]) if state["releasing"] else None
         return self
 
     # -- one launch ------------------------------------------------------------------------
     def _recover(self, a):
+        self._finish_release(a)
         found = a.reconcile()
         if found:
             if found["attempt"] not in [x.get("attempt") for x in self.interrupted]:
@@ -195,8 +267,18 @@ class Segment2Runner:
         if found:
             a.close_attempt()
 
+    def complete(self):
+        """True once every save is done and nothing is left open: an attempt a crash left after
+        the last promotion is reconciled, charged once and closed, and the volume inventoried."""
+        a = self.adapter_for(len(self.sched["saves"]) - 1)
+        self._recover(a)
+        return len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
+            and self.releasing is None
+
     def step(self):
         """One launch. Returns the save index completed, or None when only a checkpoint moved."""
+        if len(self.done) >= len(self.sched["saves"]):
+            raise ValueError("every save is done; call complete()")
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
         self._recover(a)
@@ -212,13 +294,11 @@ class Segment2Runner:
         deadline = t0 + min(left, self.interval_s)
         r = self.resume
         src = self._abs(r["path"])
-        bad = a.check_seal(src, r["digest"])
-        if not bad:
-            prm = ec.read_params(src)
-            if prm.get("InitialCycleNumber") != str(r["cycle"]) or prm.get("InitialTime") != r["time"]:
-                bad = ["its cycle or time is not the journal's"]
+        bad = self._resume_problems(r, a)
         if bad:
-            self.pause(f"segment-2 resume {r['path']} does not match its seal: {'; '.join(bad)}")
+            self.pause(f"segment-2 resume {r['path']} cannot be resumed from: {'; '.join(bad)}")
+        if self.clock() >= deadline:
+            self.pause("the gate and the resume's checks used up the time left")
         key = None
         crashed = False
         try:
@@ -232,8 +312,15 @@ class Segment2Runner:
                 raise chain.Failure(f"segment-2 chunk {i} failed: {e}") from e
             key = a.current_attempt()
             self.pending = [self._rel(p) for _, _, p in out.dumps]
+            # anything else the launch left in the volume (a partial or unrecognised dump): kept
+            # as evidence, and the launch cannot be promoted (Dots' 14:29 UTC review, item 5)
+            known = self._known()
+            extra = sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+            self.evidence += extra
             self._save()                                  # the inventory, before anything else
             self._hook("inventory")
+            if extra:
+                raise chain.Failure(f"segment-2 chunk {i} left unrecognised output {extra}")
             failed = []
             for rel in list(self.pending):
                 h = None
@@ -292,6 +379,7 @@ class Segment2Runner:
             if not crashed:
                 if self.charge is not None and key is not None:
                     self.charge(self.clock() - t0, key)
+                self._hook("charged")
                 a.close_attempt()
 
     def _hold_verified(self):
@@ -301,19 +389,44 @@ class Segment2Runner:
 
     def _release(self, a, old):
         """Delete the chunk's obsolete checkpoint after promotion, if its seal still
-        authenticates; record a receipt either way. A failed deletion keeps it held."""
-        bad = a.check_seal(self._abs(old["path"]), old["digest"])
-        ok = False
-        if not bad:
-            self._hook("release")
-            try:
-                ok = bool(self.delete(self._abs(old["path"])))
-            except Exception:
-                ok = False
-        self.released.append({"path": old["path"], "digest": old["digest"], "deleted": ok,
-                              "problems": bad, "at": self.clock()})
-        if ok:
-            self.held.remove(old["path"])
+        authenticates: the intent (path, digest, sealed files) is journaled first, then the
+        files are deleted, then the receipt; a crash in between is finished by _finish_release.
+        A failed deletion keeps it held. Never evidence, never a save."""
+        if old["path"] in {x["path"] for x in self.done} or old["path"] in self.evidence:
+            return
+        bad, files = a.authenticate_files(self._abs(old["path"]), old["digest"]) \
+            if hasattr(a, "authenticate_files") else (a.check_seal(self._abs(old["path"]), old["digest"]), None)
+        if bad:
+            self.released.append({"path": old["path"], "digest": old["digest"], "deleted": False,
+                                  "problems": bad, "at": self.clock()})
+            self._save()
+            return
+        self.releasing = {"path": old["path"], "digest": old["digest"], "files": sorted(files or [])}
+        self._save()
+        self._hook("release")
+        try:
+            ok = bool(self.delete(self._abs(old["path"])))
+        except SimulatedCrash:
+            raise
+        except Exception:
+            ok = False
+        self._finish_release(a, attempted=ok)
+
+    def _finish_release(self, a, attempted=None):
+        """Close a release intent from what is on the volume now: all sealed files gone is
+        deleted; all present is kept held; some gone is partial, kept held, never resumed."""
+        rel = self.releasing
+        if not rel:
+            return
+        d = os.path.dirname(self._abs(rel["path"]))
+        left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
+        state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
+        self.released.append({"path": rel["path"], "digest": rel["digest"], "deleted": state == "deleted",
+                              "state": state, "left": left, "reconciled": attempted is None,
+                              "at": self.clock()})
+        if state == "deleted" and rel["path"] in self.held:
+            self.held.remove(rel["path"])
+        self.releasing = None
         self._save()
 
     # -- selection ---------------------------------------------------------------------------
@@ -344,7 +457,7 @@ class Segment2Runner:
             return None
         if rds:
             x = rds[0]
-            bad = ss.dump_problems(self.sched, i, prms[x], x, r["cycle"])
+            bad = ss.dump_problems(self.sched, i, prms[x], x, r["cycle"], r["time"])
             if cyc[x] != last:
                 bad.append("a dump was written after the sample")
             p = peers_ok(x)
@@ -358,23 +471,10 @@ class Segment2Runner:
         if not at_last:
             raise chain.Failure(f"segment-2 chunk {i} left no phase-1 checkpoint at its last cycle")
         x = sorted(at_last)[0]
-        p, bad = prms[x], []
-        if p.get("Stg04CheckpointReason", "").strip() not in ("2", "3"):
-            bad.append("not a cycle or CPU-time stop")
-        if ss._float(p.get("CosmologyFinalRedshift")) != z:
-            bad.append("its stop is not save i's")
-        slots = {k: v for k, v in p.items() if ss._SLOT.match(k)}
-        if set(slots) != {f"CosmologyOutputRedshift[{i}]"} or ss._float(slots.get(f"CosmologyOutputRedshift[{i}]")) != z:
-            bad.append(f"its pending slots {slots} are not slot {i} at save {i}")
-        t, tr = ss._float(p.get("InitialTime")), ss._float(r["time"])
-        zc = ss._float(p.get("CosmologyCurrentRedshift"))
-        zr = ss._float(ec.read_params(self._abs(r["path"])).get("CosmologyCurrentRedshift"))
-        if t is None or tr is None or not t > tr:
-            bad.append("its time does not follow the resume's")
-        if zc is None or zr is None or not (z < zc < zr):
-            bad.append("its redshift is not between the resume's and save i's")
-        if cyc[x] <= r["cycle"]:
-            bad.append("its cycle does not follow the resume's")
+        p = prms[x]
+        bad = self._checkpoint_problems(i, x, self.done[-1], p)
+        if cyc[x] <= r["cycle"] or not (ss._float(p.get("InitialTime")) or 0) > (ss._float(r["time"]) or 0):
+            bad.append("it does not follow the resume")
         q = peers_ok(x)
         if q:
             bad.append(q)
@@ -423,3 +523,19 @@ def journal_file(path):
         with open(path) as f:
             return json.load(f)
     return write, read
+
+
+def delete_sealed(path, files):
+    """Delete a sealed dump's listed files, then its directory, syncing the parent: the
+    runner's release callback for disposable checkpoints (partial on a crash, reconciled)."""
+    from experiments.stg04_3d.driver import dump_seal
+    d = os.path.dirname(path)
+    for f in files:
+        p = os.path.join(d, f)
+        if os.path.lexists(p):
+            os.chmod(d, 0o755)
+            os.remove(p)
+    if not os.listdir(d):
+        os.rmdir(d)
+    dump_seal._fsync_dir(os.path.dirname(d))
+    return True

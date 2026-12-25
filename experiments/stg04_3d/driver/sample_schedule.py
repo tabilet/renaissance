@@ -141,9 +141,10 @@ def next_index(sched, done):
     return len(done)
 
 
-def dump_problems(sched, i, prm, rel_path, source_cycle):
+def dump_problems(sched, i, prm, rel_path, source_cycle, source_time=None):
     """Problems with taking a dump as save i: prm is its parameter file as read, rel_path its
-    path under the run root, source_cycle the cycle of the dump the chunk started from."""
+    path under the run root, source_cycle (and source_time, when given) the cycle and time of the
+    dump the chunk started from: the sample's must be strictly later."""
     if not _index(sched, i):
         return [f"{i!r} is not one of the schedule's saves after the transition"]
     z = float(sched["saves"][i]["z"])
@@ -165,4 +166,8 @@ def dump_problems(sched, i, prm, rel_path, source_cycle):
     cyc = prm.get("InitialCycleNumber", "")
     if not (isinstance(source_cycle, int) and re.fullmatch(r"[0-9]+", cyc) and int(cyc) > source_cycle):
         p.append(f"the dump's cycle {cyc!r} is not past its source's {source_cycle!r}")
+    if source_time is not None:
+        st = _float(source_time)
+        if t is None or st is None or not t > st:
+            p.append(f"the dump's time {prm.get('InitialTime')} does not follow its source's {source_time}")
     return p
