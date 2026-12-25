@@ -1221,6 +1221,29 @@ class Segment2Bounds(Segment2Wiring):
             runner.step()
         self.assertEqual(self.launches, [])
 
+    def test_the_executable_check_uses_the_attempt_deadline(self):
+        runner, _ = self.build()
+        timeouts = []
+        ex0 = self.ex
+
+        def ex(argv, cwd, timeout=None, on_start=None):
+            timeouts.append(timeout)
+            return ex0(argv, cwd, timeout, on_start)
+        self.ex = ex
+        real = ec.sha256
+
+        def slow(path, *a, **k):                       # hashing the executable takes all the time
+            if path == self.binary and runner.deadline_now is not None:
+                self.now[0] = runner.deadline_now + 1.0
+            return real(path, *a, **k)
+        runner, _ = self.build()
+        with mock.patch.object(ec, "sha256", slow):
+            with self.assertRaises(chain.Failure) as e:
+                runner.step()
+        self.assertIn("deadline", str(e.exception))
+        self.assertEqual(self.launches, [])
+        self.assertEqual([x["i"] for x in runner.done], [0])
+
     def test_a_resumed_run_with_another_cap_or_phases_is_refused(self):
         runner, _ = self.build()
         runner.step()

@@ -283,16 +283,25 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
             finally:
                 os.close(fd)
 
-    def checked(argv, cwd, *a, **k):
+    def rehash(timeout):
+        """The executable's bytes, then what is left of the attempt's deadline after hashing them:
+        the timeout given was computed before the hash (Dots' 15:47 UTC review, item 3)."""
         if enzo_chunk.sha256(binary) != binary_sha256:
             raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
-        return execute(argv, cwd, *a, **k)
+        d = deadline()
+        if d is None:
+            return timeout
+        left = d - clock()
+        if left <= 0:
+            raise chain.Failure("the attempt's deadline passed while the executable was checked")
+        return left if timeout is None else min(timeout, left)
     import inspect
     if "marker" in inspect.signature(execute).parameters:
-        def checked(argv, cwd, timeout=None, on_start=None, marker=None, _ex=execute):   # noqa: F811
-            if enzo_chunk.sha256(binary) != binary_sha256:
-                raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
-            return _ex(argv, cwd, timeout=timeout, on_start=on_start, marker=marker)
+        def checked(argv, cwd, timeout=None, on_start=None, marker=None):
+            return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start, marker=marker)
+    else:
+        def checked(argv, cwd, timeout=None, on_start=None):
+            return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start)
     extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
 
     def adapter_for(i):
