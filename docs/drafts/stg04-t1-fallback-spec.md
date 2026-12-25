@@ -689,6 +689,25 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   particle. The earlier 1-, 2- and 8-rank chains and mask witnesses were on the build without it
   and are to be rerun on it. Also seen: a stop that falls on a cycle with a regular dump (cycle 90
   with dumps every 10, cycle 97 with dumps every cycle) writes one dump, phase 1, reason 2.
+- **Revision after Dots' 03:12 UTC review:** the canonical sort now also runs on entry to
+  `RebuildHierarchy` and just before its particle mass flagging deposit, as well as at its end
+  and in the writers; it scans first and returns without allocating when the grid is already
+  in strictly increasing (type, number) order, and stops the run on a repeated (type, number)
+  in one grid, both in the scan and after sorting. Build `35853876`: to cycle 92, no dumps,
+  dumps every 10 cycles, and a stop at 90 resumed to 92 are again bitwise equal. The sealed
+  configuration must have `OutputParticleTypeGrouping = 0` and no active particles (to be bound
+  in the generator's checks).
+- **Staging guard (replaces the counter-only fix):** `enzo_chunk.staging_guard` resolves the
+  directories Enzo will write from the resume dump's own parameters (DataDumpDir with
+  DataDumpNumber counting up, RestartDumpDir with RestartDumpNumber, RedshiftDumpDir with the
+  index of each pending CosmologyOutputRedshift slot) against the staged directory's name:
+  the data and restart counters are raised past it in the restart's own copy; a pending
+  redshift slot that resolves to it, a custom redshift output name, a missing counter, or a
+  `GlobalDir` other than "." (which Enzo writes itself), `LocalDir` or extra dumps are refused
+  before anything is linked. Through the real adapter on the patched build: a `StopCycle = 6`
+  stop with no regular dump that cycle wrote `DD0001` with `DataDumpNumber = 1`; the restart
+  from it wrote `DD0002`, all 8 resume files hashed before the restart are unchanged, and the
+  runner kept `DD0001` as its resume point (the zero-step restart's own dump is phase 0).
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose
