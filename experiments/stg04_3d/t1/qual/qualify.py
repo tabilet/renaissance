@@ -389,7 +389,7 @@ def strict_gate(rec, records_dir=None, verify_files=True):
                 pr.append(f"the {arm} arm was not staged from an exact copy of the start source")
         for arm, X in (("unbroken", A), ("stopped", B)):
             z = X.get(E["end"], {}).get("redshift")
-            if z is None or abs(float(z) - E["end_redshift"]) > 1e-9:
+            if z is None or not (abs(float(z) - E["end_redshift"]) <= 1e-9):     # NaN fails too
                 pr.append(f"{arm} does not end at z = {E['end_redshift']}")
     # dumps only one arm wrote: each at its own arm's logged time for that cycle
     for arm, X, m in (("unbroken", A, ma), ("stopped", B, mb)):

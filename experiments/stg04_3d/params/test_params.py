@@ -144,7 +144,7 @@ class SourceNames(unittest.TestCase):
                    "CosmologySimulationNumberOfInitialGrids", "ParallelRootGridIO", "ParallelParticleIO",
                    "CycleSkipDataDump", "RadiativeCooling", "HydrogenFractionByMass", "SelfGravity",
                    "GravitationalConstant", "NumberOfParticleAttributes", "StopCPUTime",
-                   "CosmologyOutputRedshift[0]", "InitialCPUTime",
+                   "CosmologyOutputRedshift[1]", "InitialCPUTime",
                    "CosmologySimulationInitialTemperature", "CosmologySimulationInitialFractionHII",
                    "CosmologySimulationInitialFractionH2I")
     PATCH = ("FloorHistory", "FloorHistoryThreshold", "FloorHistoryTracerAttribute",
@@ -164,7 +164,7 @@ class SourceNames(unittest.TestCase):
 
     def test_every_key_is_one_read_from_the_source_or_the_patch(self):
         for text, patch_ok in ((g.enzo_file(g.segment1(g.MAIN), g.MAIN), True),
-                               (g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN), True),
+                               (g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN, slot=1), True),
                                (g.enzo_file(g.segment1(g.MAIN), g.MAIN, build="unpatched"), False),
                                (g.enzo_file(g.segment1(g.MAIN), g.MAIN, gas_state=self.GAS), True)):
             ks = self.keys(text)
@@ -174,7 +174,7 @@ class SourceNames(unittest.TestCase):
                 self.assertIn(k, allowed, k)
 
     def test_driver_keys_are_comments_and_placeholders_left_are_only_the_open_ones(self):
-        text = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN)
+        text = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN, slot=1)
         for k in g.DRIVER_KEYS:
             self.assertNotIn(k, self.keys(text))
         self.assertIn("# Segment = 2", text)
@@ -209,10 +209,10 @@ class SourceNames(unittest.TestCase):
         self.assertNotIn("FloorHistory", unpatched)              # vanilla Enzo reads none
         self.assertNotIn("Write", unpatched.replace("WritePotential", ""))
         self.assertIn("NumberOfParticleAttributes                   = 1", unpatched)
-        chunk = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN)
+        chunk = g.enzo_file(g.chunks(g.MAIN)[0], g.MAIN, slot=1)
         self.assertEqual(chunk.count("CosmologyFinalRedshift"), 1)
         z = g.chunks(g.MAIN)[0]["ChunkStopRedshift"]
-        self.assertIn(f"CosmologyOutputRedshift[0]                   = {z}", chunk)
+        self.assertIn(f"CosmologyOutputRedshift[1]                   = {z}", chunk)
         self.assertEqual(g.BUILD_CMAKE["ENZO_IO_PRECISION"], "64")
         # Dots' install-list review: radiative transfer off, Grackle's package path, serial MUSIC
         self.assertEqual(g.BUILD_CMAKE["ENZO_TRANSFER"], "OFF")
@@ -273,7 +273,7 @@ class SourceNames(unittest.TestCase):
         so a chunk stops at its own remaining budget and earlier chunks are not charged twice."""
         n = len(g.chunks(g.MAIN))
         cs = g.chunks(g.MAIN, [1800.0] * n, segment1_s=86400.0)
-        f1, f2 = (g.enzo_file(c, g.MAIN) for c in cs[:2])
+        f1, f2 = (g.enzo_file(c, g.MAIN, slot=i + 1) for i, c in enumerate(cs[:2]))
         for f, budget in ((f1, 6 * 86400), (f2, 6 * 86400 - 1800)):
             kv = dict((ln.split(" = ")[0].strip(), ln.split(" = ")[1]) for ln in f.splitlines()
                       if ln and not ln.startswith("#"))

@@ -9,7 +9,7 @@ GAS = {"T": 400.0, "x_e": 2e-4, "x_h2": 5e-7}
 
 def chunk_text(cfg, i):
     sv = grid.schedule(cfg.option, cfg.combination)
-    return g.enzo_file(g.chunk(cfg, sv[i - 1], sv[i]), cfg, gas_state=GAS)
+    return g.enzo_file(g.chunk(cfg, sv[i - 1], sv[i]), cfg, gas_state=GAS, slot=i)
 
 
 class Schedule(unittest.TestCase):
@@ -34,7 +34,10 @@ class Schedule(unittest.TestCase):
         for i in range(1, len(self.s["saves"])):
             self.assertEqual(ss.chunk_problems(self.s, i, chunk_text(self.cfg, i)), [], i)
         self.assertTrue(ss.chunk_problems(self.s, 2, chunk_text(self.cfg, 1)))     # the wrong save
-        for bad in (0, len(self.s["saves"]), True, "1"):
+        with self.assertRaises(ValueError):
+            g.enzo_file(g.chunk(self.cfg, self.s and grid.schedule("A")[0], grid.schedule("A")[1]),
+                        self.cfg, gas_state=GAS)                                  # no slot
+        for bad in (0, len(self.s["saves"]), True, "1", 1.0):
             self.assertTrue(ss.chunk_problems(self.s, bad, chunk_text(self.cfg, 1)))
 
     def test_launched_text_negatives(self):
@@ -45,8 +48,14 @@ class Schedule(unittest.TestCase):
             "a stop rounded differently": t.replace(line, f"CosmologyFinalRedshift = {float(z):.5f}"),
             "a second slot": t + "CosmologyOutputRedshift[1] = 20.0\n",
             "a custom name": t + "CosmologyOutputRedshiftName[0] = sample\n",
-            "slot 0 elsewhere": t.replace(f"CosmologyOutputRedshift[0]                   = {z}",
-                                          "CosmologyOutputRedshift[0] = 22.0"),
+            "slot 3 elsewhere": t.replace(f"CosmologyOutputRedshift[3]                   = {z}",
+                                          "CosmologyOutputRedshift[3] = 22.0"),
+            "the sample in slot 0": t.replace("CosmologyOutputRedshift[3]", "CosmologyOutputRedshift[0]"),
+            "an active interval behind an indented off copy": t + "dtDataDump = 0.5\n dtDataDump = 0\n",
+            "periodic cycles behind an indented off copy": t.replace(
+                "CycleSkipDataDump                            = 1000000000", "CycleSkipDataDump = 10")
+                + " CycleSkipDataDump = 1000000000\n",
+            "a repeated cycle skip": t + "CycleSkipDataDump = 1000000000\n",
             "periodic dumps": t.replace("CycleSkipDataDump                            = 1000000000",
                                         "CycleSkipDataDump = 10"),
             "a time-interval dump": t + "dtDataDump = 0.5\n",
@@ -58,6 +67,32 @@ class Schedule(unittest.TestCase):
                 self.assertNotEqual(text, t, why)
                 self.assertTrue(ss.chunk_problems(self.s, 3, text), why)
 
+    def test_consecutive_samples_pass_the_native_staging_guard(self):
+        # save i-1's sample RD{i-1} staged, chunk i asking for slot i: the guard accepts; the old
+        # slot-0 convention, or a slot equal to the staged number, is refused (Dots' 13:20 UTC)
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import write_dump
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for i in (1, 2, 3, 158, 159):
+                src = write_dump(d, i - 1, 100 + i, 30.0, kind="redshift") if i > 1 else \
+                    write_dump(d, 0, 95, 30.0, kind="redshift")
+                with open(src) as f:
+                    dump = f.read()
+                z = self.s["saves"][i]["z"]
+                launched = ec.set_params(dump, {"CosmologyFinalRedshift": z,
+                                                f"CosmologyOutputRedshift[{i}]": z})
+                rd, name = ss.sample_name(i - 1)
+                self.assertEqual(ss.staging_problems(self.s, i, rd, name, launched), [], i)
+                self.assertTrue(ss.staging_problems(self.s, i, rd, name, ec.set_params(
+                    dump, {f"CosmologyOutputRedshift[{i - 1}]": z})), i)
+            # a CPU-time stop inside chunk 5 (a DD dump with slot 5 still pending) restarts too
+            cpu = write_dump(d, 7, 300, 26.0)
+            with open(cpu) as f:
+                launched = ec.set_params(f.read(), {"CosmologyOutputRedshift[5]": self.s["saves"][5]["z"]})
+            raised, bad = ec.staging_guard("DD0007", "DD0007", ec.read_params_text(launched))
+            self.assertEqual(bad, [])
+
     def test_segment1_and_order_and_dumps(self):
         s1 = g.enzo_file(g.segment1(self.cfg), self.cfg, gas_state=GAS)
         self.assertEqual(ss.segment1_problems(s1), [])
@@ -68,15 +103,27 @@ class Schedule(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ss.next_index(self.s, bad)
         z = self.s["saves"][5]["z"]
-        good = {"CosmologyCurrentRedshift": f"{float(z):.17g}", "Stg04CheckpointPhase": "1",
-                "Stg04CheckpointReason": "1"}
-        self.assertEqual(ss.dump_problems(self.s, 5, good), [])
+        good = {"CosmologyCurrentRedshift": f"{float(z):.17g}", "CosmologyFinalRedshift": f"{float(z):.17g}",
+                "InitialTime": "21.5", "StopTime": "21.5", "InitialCycleNumber": "310",
+                "Stg04CheckpointPhase": "1", "Stg04CheckpointReason": "1"}
+        path = "attempt-004/RD0005/RedshiftOutput0005"
+        self.assertEqual(ss.dump_problems(self.s, 5, good, path, 300), [])
         for why, change in {"another save": {"CosmologyCurrentRedshift": self.s["saves"][6]["z"]},
+                            "off by 1e-8": {"CosmologyCurrentRedshift": repr(float(z) + 1e-8)},
                             "no redshift": {"CosmologyCurrentRedshift": None},
+                            "NaN redshift": {"CosmologyCurrentRedshift": "nan"},
+                            "another stop": {"CosmologyFinalRedshift": "15"},
+                            "time short of the stop": {"InitialTime": "21.4999"},
+                            "no stop time": {"StopTime": None},
                             "a CPU-time stop": {"Stg04CheckpointReason": "2"},
-                            "phase 0": {"Stg04CheckpointPhase": "0"}}.items():
+                            "phase 0": {"Stg04CheckpointPhase": "0"},
+                            "the source's cycle": {"InitialCycleNumber": "300"}}.items():
             with self.subTest(why):
-                self.assertTrue(ss.dump_problems(self.s, 5, dict(good, **change)), why)
+                self.assertTrue(ss.dump_problems(self.s, 5, dict(good, **change), path, 300), why)
+        for bad_path in ("attempt-004/RD0000/RedshiftOutput0000", "attempt-004/DD0005/DD0005", None):
+            self.assertTrue(ss.dump_problems(self.s, 5, good, bad_path, 300))
+        for bad_i in (0, True, 160, "5"):
+            self.assertTrue(ss.dump_problems(self.s, bad_i, good, path, 300))
 
 
 if __name__ == "__main__":

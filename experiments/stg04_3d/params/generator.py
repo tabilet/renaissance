@@ -358,7 +358,7 @@ def gas_settings(gas_state, cosmo=clock.PLAN):
 
 
 def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletcher32",
-              cosmo=clock.PLAN):
+              cosmo=clock.PLAN, slot=None):
     """The parameter file Enzo reads: each key that holds a placeholder alone is replaced by the
     settings it stands for, renamed keys take their Enzo names, the plan's added settings are
     present, the mass exponents follow CellFlaggingMethod, segment 1's 24-hour restart dumps
@@ -410,8 +410,13 @@ def enzo_file(params, cfg, build="patched", gas_state=None, write_check="fletche
         if k == "StopCPUTime" and "RestartDumpEveryWallHours" in params:
             continue
         if k == "ChunkStopRedshift":
+            # the sample of save i is written by output slot i, so it is RD{i:04d} and never
+            # collides with the staged source RD{i-1:04d} (Dots' 13:20 UTC review; the staging
+            # guard refuses a pending slot equal to the staged RD number)
+            if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot < 500:
+                raise ValueError(f"a segment-2 chunk needs its save's output slot 1..499, not {slot!r}")
             out["CosmologyFinalRedshift"] = v
-            out["CosmologyOutputRedshift[0]"] = v
+            out[f"CosmologyOutputRedshift[{slot}]"] = v
             continue
         if k == "CosmologyFinalRedshift" and is_chunk:
             continue

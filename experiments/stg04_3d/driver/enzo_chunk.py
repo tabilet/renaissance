@@ -239,6 +239,7 @@ def redshift_slots(prm, problems):
 # after a second triple-quote line and splits lines over 511 characters, so both are refused.
 GRAMMAR_KEYS = (tuple(OUTPUT_LAYOUT) + OUTPUT_MODES_OFF + ORDER_OFF + UNSUPPORTED_OUTPUT_KEYS
                 + ("ParallelRootGridIO", "ParallelParticleIO", "NumberOfParticleAttributes")
+                + ("CycleSkipDataDump", "dtDataDump")
                 + ("GlobalDir", "DataDumpNumber", "RestartDumpNumber", "StopCycle", "StopTime",
                    "StopCPUTime", "InitialCPUTime", "CosmologyFinalRedshift", "InitialCycleNumber")
                 + eo.SEAL_KEYS + (eo.PROBE_KEY,))
@@ -445,7 +446,8 @@ class Segment1Enzo:
     def __init__(self, root, binary, ranks, enzo_text, phases, final_z, execute=None,
                  redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
                  alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
-                 deadline=None, stop_s_for=None, require_seal=False, binary_sha256=None):
+                 deadline=None, stop_s_for=None, require_seal=False, binary_sha256=None,
+                 restart_edits=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
@@ -464,6 +466,9 @@ class Segment1Enzo:
         # with require_seal a restart is launched only from a dump whose seal check_seal has just
         # passed, and the hashes taken at launch must equal the sealed files (driver/dump_seal)
         self.require_seal, self._binary_sha256, self._sealed_ok = require_seal, binary_sha256, {}
+        # (resume) -> {key: value} set in the restart's parameter copy as well, before the guard
+        # rechecks it: a segment-2 chunk's stop and output slot (driver/sample_schedule)
+        self.restart_edits = restart_edits
         os.makedirs(root, exist_ok=True)
 
     # -- seals ----------------------------------------------------------------------------
@@ -659,9 +664,12 @@ class Segment1Enzo:
                 raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
             here = os.path.join(d, os.path.basename(src_dir))
             os.makedirs(here)
-            for f in dump_files(resume):
-                os.chmod(f, 0o444)                      # shared inode: links are read-only too
+            if not self.require_seal:
+                for f in dump_files(resume):
+                    os.chmod(f, 0o444)                  # shared inode: links are read-only too
             if self.require_seal:
+                # nothing is changed in the source before it is checked (Dots' 13:20 UTC): the
+                # seal made it read-only, and a writable file or a link is a refusal
                 # the snapshot authenticated just before, used once: the whole directory again,
                 # regular read-only files only, exactly the sealed sizes and hashes
                 snap = self._sealed_ok.pop(resume, None)
@@ -675,19 +683,27 @@ class Segment1Enzo:
             else:
                 before = hashes(resume)
             self._inflight(resume_sha256=before)
-            for f in dump_files(resume):
+            for f in (sorted(os.path.join(src_dir, x) for x in before) if self.require_seal
+                      else dump_files(resume)):        # only the authenticated inventory
                 if os.path.basename(f) == name:
                     continue
                 dst = os.path.join(here, os.path.basename(f))
                 os.link(f, dst)
                 links.append(dst)
+                if self.require_seal and (os.stat(dst).st_ino != os.lstat(f).st_ino
+                                          or os.path.islink(f)):
+                    for p in links:
+                        os.remove(p)
+                    os.rmdir(here)
+                    raise RuntimeError(f"the staged link {dst} is not the authenticated file")
             with open(resume) as f:
                 if f.read() != original:                # the seal read is the file restarted
                     raise RuntimeError(f"the resume dump {resume} changed while it was linked")
             param = os.path.join(here, name)
             with open(param, "w") as f:
                 f.write(set_params(original, dict({"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"},
-                                                  **raised)))
+                                                  **raised, **(self.restart_edits(resume)
+                                                               if self.restart_edits else {}))))
             links.append(param)
             with open(param) as f:
                 launched = f.read()
