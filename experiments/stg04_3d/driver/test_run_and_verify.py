@@ -12,6 +12,7 @@ import unittest
 
 import numpy as np
 
+from unittest import mock
 from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo, enzo_verify as ev, gates
 from experiments.stg04_3d.driver import run as R
 from experiments.stg04_3d.driver import reload_compare as rc
@@ -1003,6 +1004,8 @@ class Segment2Wiring(unittest.TestCase):
         self.restart = FakeRestart()
         self.launches = []
         self.peer = None                 # None, "equal" or "different": a DD at the sample's cycle
+        self.now = [1.0e6]
+        self.advance = 0.0               # seconds a launch takes on the injected clock
 
     def tearDown(self):
         for dp, dn, fn in os.walk(self.out):
@@ -1023,6 +1026,7 @@ class Segment2Wiring(unittest.TestCase):
             return self.restart(argv, cwd, timeout)
         prm = ec.read_params(os.path.join(cwd, argv[argv.index("-r") + 1]))
         self.launches.append(prm)
+        self.now[0] += self.advance
         z = prm["CosmologyFinalRedshift"]
         i = int(next(k for k in prm if k.startswith("CosmologyOutputRedshift["))[24:-1])
         c0, t0 = int(prm["InitialCycleNumber"]), float(prm["InitialTime"])
@@ -1053,7 +1057,7 @@ class Segment2Wiring(unittest.TestCase):
     def build(self, **kw):
         args = dict(write_check="fletcher32", memory_plan=self.plan(), sizes=gates.Sizes(transient=1.0, retained=1.0),
                     binary_sha256=self.B, measure=lambda p: 1000.0, h5py=FAKE_H5PY, fixture=True,
-                    free_bytes=lambda p: 10 ** 12, phases=self.PH)
+                    free_bytes=lambda p: 10 ** 12, phases=self.PH, clock=lambda: self.now[0])
         args.update(kw)
         return R.build_segment2("T2", self.out, self.binary, args.pop("ranks", 8), self.sched,
                                 {"path": self.src, "digest": self.d0, "cycle": 95, "time": "10.0"},
@@ -1139,3 +1143,103 @@ class Segment2Wiring(unittest.TestCase):
             with self.subTest(why):
                 with self.assertRaises(ValueError):
                     self.build(**kw)
+
+    def test_log_records_are_attributable(self):
+        runner, ctx = self.build()
+        runner.step()
+        lines = [json.loads(x) for x in open(ctx["log"])]
+        digests = {x["identity_sha256"] for x in lines}
+        self.assertEqual(len(digests), 1)
+        self.assertIsNotNone(next(iter(digests)))
+        v = [x for x in lines if x["kind"] == "verdict"]
+        self.assertTrue(v and all(x["path"].startswith("attempt-") and x["attempt"] == x["path"].split("/")[0]
+                                  for x in v))
+        b = [x for x in lines if x["kind"] == "stop_budget"]
+        self.assertTrue(b and all(x["chunk"] == 1 and x["attempt"].startswith("attempt-") for x in b))
+
+
+class Segment2Bounds(Segment2Wiring):
+    """Dots' 15:27 UTC review: the cap bounds the runner, the comparison is bounded by the
+    attempt's deadline, pins are fixture-only, and the build, the cap and phases are bound."""
+    test_two_saves_unpinned_with_the_real_verifier_then_complete = None
+    test_a_budget_too_short_never_launches = None
+    test_same_cycle_peers_are_compared = None
+    test_refusals_before_any_launch = None
+    test_a_resumed_run_with_another_plan_or_rank_count_is_refused = None
+    test_log_records_are_attributable = None
+
+    def test_a_shorter_cap_bounds_the_attempt_and_promotion(self):
+        self.advance = 4000.0                          # past a one-hour cap, well within a day
+        runner, _ = self.build(wall_cap_s=3600.0)
+        self.assertEqual(runner.interval_s, 3600.0)
+        with self.assertRaises((chain.Failure, chain.StopRun)):
+            runner.step()
+        self.assertEqual([x["i"] for x in runner.done], [0])
+        self.assertLessEqual(runner.deadline_now - (self.now[0] - 4000.0), 3600.0)
+        self.tearDown()
+        self.setUp()
+        self.advance = 4000.0                          # the same launch under the day cap passes
+        runner, _ = self.build()
+        self.assertEqual(runner.step(), 1)
+
+    def test_bad_caps_are_refused(self):
+        for cap in (0, -1.0, float("nan"), float("inf"), eo.DAY_S + 1, True, "3600"):
+            with self.subTest(cap=cap):
+                with self.assertRaises(ValueError):
+                    self.build(wall_cap_s=cap)
+
+    def test_a_production_pin_is_refused(self):
+        with self.assertRaises(ValueError) as e:
+            self.build(fixture=False, cfg=object(), stop_s_for=lambda k: 3000.0)
+        self.assertIn("fixtures only", str(e.exception))
+
+    def test_the_comparison_is_bounded_by_the_attempt_deadline(self):
+        self.peer = "equal"
+        runner, ctx = self.build()
+        orig = ev.compare_dumps
+        seen = []
+
+        def late(*a, **kw):                                # only the peer comparison runs late
+            seen.append(kw)
+            self.now[0] = runner.deadline_now + 1.0        # the comparison outlives the attempt
+            return orig(*a, **kw)
+        with mock.patch.object(ev, "compare_dumps", late):
+            with self.assertRaises(chain.Failure):
+                runner.step()
+        self.assertEqual(seen[0]["deadline"], runner.deadline_now)
+        self.assertIsNotNone(seen[0]["free_bytes"])
+        self.assertEqual([x["i"] for x in runner.done], [0])
+        comps = [y for y in map(json.loads, open(ctx["log"])) if y["kind"] == "compare"]
+        self.assertTrue(comps and any(d.startswith("refused:") for d in comps[-1]["differences"]))
+
+    def test_a_changed_executable_is_refused_before_launch(self):
+        runner, _ = self.build()
+        os.chmod(self.binary, 0o644)
+        with open(self.binary, "a") as f:
+            f.write(" changed")
+        with self.assertRaises(chain.Failure):
+            runner.step()
+        self.assertEqual(self.launches, [])
+
+    def test_a_resumed_run_with_another_cap_or_phases_is_refused(self):
+        runner, _ = self.build()
+        runner.step()
+        for why, kw in (("another cap", {"wall_cap_s": 3600.0}),
+                        ("other phases", {"phases": eo.Phases(301.0, 30.0, 10.0, 60.0, 120.0)})):
+            with self.subTest(why):
+                with self.assertRaises(ValueError):
+                    self.build(**kw)
+
+    def test_a_journal_whose_first_save_is_not_the_transition_is_refused(self):
+        runner, _ = self.build()
+        runner.step()
+        path = os.path.join(self.out, "segment2.json")
+        with open(path) as f:
+            st = json.load(f)
+        st["done"][0]["digest"] = "0" * 64
+        os.chmod(path, 0o644)
+        with open(path, "w") as f:
+            json.dump(st, f)
+        with self.assertRaises(ValueError) as e:
+            self.build()
+        self.assertIn("transition", str(e.exception))

@@ -949,6 +949,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   for another plan, build, executable, fixture schedule in production, missing phases, a short
   scratch volume, a plan that changes to 4 ranks after build, an allowance-only plan, and resumed
   runs with another plan, rank count or write check.
+- **Segment-2 bounds, after Dots' 15:27 UTC review:** the wall cap (finite, positive, at most a
+  day) also sets the runner's interval, so it bounds each attempt's absolute deadline and the
+  promotion check; a pinned StopCPUTime is refused outside a fixture; the cap, the phases (with
+  their basis) and whether the stop is pinned are in the run identity. The comparator gets the
+  attempt's absolute deadline, the clock, the free-space source and the limits, and its own guard
+  checks the deadline before reading and uses the free-space source, so a comparison that reaches
+  the deadline is refused and nothing is promoted. The executable's SHA-256 is checked again
+  before every launch and reload. A journal whose first save is not the identity's transition
+  (path and seal digest) is refused. Every log record carries the run identity's digest, and
+  verdicts, comparisons and stop budgets their attempt, chunk and dump paths; a new log's
+  directory is synced. Tested: a one-hour cap refusing a launch that a day cap promotes, bad
+  caps, a production pin, a comparison at the deadline, a changed executable, a resumed run with
+  another cap or phases, and a journal with another first save. Still open with the measured
+  plan, reader and CLI: the measurement record and topology binding, the role's own generator
+  config and full schema provenance in production, and the volumes' real usage limits.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

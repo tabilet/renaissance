@@ -201,7 +201,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                    memory_plan, sizes, binary_sha256, phases=None, cfg=None, fixture=False,
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
-                   wall_cap_s=eo.DAY_S):
+                   wall_cap_s=eo.DAY_S, limits=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -209,8 +209,10 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     - The run's keyed ledger on disk; the runner's one absolute deadline per attempt bounds the
       adapter's launch and the verifier's reloads.
     - Each chunk's StopCPUTime from stop_budget with the measured phases (verify_s covering
-      verification and sealing) against the wall cap, shortened by the time left; a pinned
-      stop_s_for is for fixtures only.
+      verification and sealing) against the wall cap, shortened by the time left; the same cap
+      bounds the runner's attempt deadline and promotion check. A pinned stop_s_for is refused
+      outside a fixture. The cap, the phases and whether the stop is pinned are in the identity.
+    - The executable's SHA-256 is checked again immediately before every launch and reload.
     - The real verifier (its hashes seal each chosen dump) and the real comparator, with the
       same frozen schema and scratch, for same-cycle peers.
     - The memory plan: its static part (all but the fresh RAM and in-use readings) is fixed at
@@ -220,7 +222,10 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
       allowance.
     - Space: free space on the run's volume and the scratch volume for two samples (one may be a
       coincident peer), one checkpoint and one partial write, above the 20 GB margin.
-    - A durable log (out/segment2-log.jsonl) of every verdict and stop budget.
+    - A durable log (out/segment2-log.jsonl, its directory synced on creation) of every verdict
+      and stop budget, each with the chunk, attempt, dump path and the run identity's digest.
+    - The comparator gets the attempt's absolute deadline, the clock, the free-space source and
+      the limits the verifier gets, so a long comparison is bounded, not only checked after.
     - The schedule must be the generator's (cfg) unless fixture=True, a fixture schedule.
     The reducer and reference pass are not wired here (they need the Enzo snapshot reader)."""
     import hashlib
@@ -233,6 +238,13 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
         raise ValueError("a launch needs the sealed memory plan (driver/memory_budget)")
     if stop_s_for is None and phases is None:
         raise ValueError("segment 2 needs the measured chunk phases for its stop budget")
+    if stop_s_for is not None and not fixture:
+        raise ValueError("a pinned StopCPUTime is for fixtures only")
+    import math
+    if not (isinstance(wall_cap_s, (int, float)) and not isinstance(wall_cap_s, bool)
+            and math.isfinite(wall_cap_s) and 0 < wall_cap_s <= eo.DAY_S):
+        raise ValueError(f"the wall cap must be finite, positive and at most {eo.DAY_S:g} s")
+    cap = float(wall_cap_s)
     if not os.path.isfile(binary) or enzo_chunk.sha256(binary) != binary_sha256:
         raise ValueError("the executable is not the build named (its SHA-256)")
     live = lambda p: {k: v for k, v in p.items() if k not in ("ram_bytes", "others_bytes")}
@@ -255,18 +267,38 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     log_path = os.path.join(out, "segment2-log.jsonl")
     holder = []
     deadline = lambda: holder[0].deadline_now if holder else None
+    ident = {}
 
     def log(kind, rec):
+        fresh = not os.path.exists(log_path)
         with open(log_path, "a") as f:
-            f.write(json.dumps({"kind": kind, **rec}, sort_keys=True) + "\n")
+            f.write(json.dumps({"kind": kind, "identity_sha256": ident.get("digest"), **rec},
+                               sort_keys=True) + "\n")
             f.flush()
             os.fsync(f.fileno())
+        if fresh:
+            fd = os.open(out, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+
+    def checked(argv, cwd, *a, **k):
+        if enzo_chunk.sha256(binary) != binary_sha256:
+            raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
+        return execute(argv, cwd, *a, **k)
+    import inspect
+    if "marker" in inspect.signature(execute).parameters:
+        def checked(argv, cwd, timeout=None, on_start=None, marker=None, _ex=execute):   # noqa: F811
+            if enzo_chunk.sha256(binary) != binary_sha256:
+                raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
+            return _ex(argv, cwd, timeout=timeout, on_start=on_start, marker=marker)
     extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
 
     def adapter_for(i):
-        a = s2.chunk_adapter(root, binary, ranks, None, sched, i, binary_sha256, execute=execute,
+        a = s2.chunk_adapter(root, binary, ranks, None, sched, i, binary_sha256, execute=checked,
                              stop_s_for=stop_s_for, clock=clock, deadline=deadline, phases=phases,
-                             wall_cap_s=wall_cap_s)
+                             wall_cap_s=cap)
         for k, v in extra.items():
             setattr(a, k, v)
         inv = a.invoke
@@ -276,25 +308,31 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                 return inv(resume, interval)
             finally:
                 if a.budgets:
-                    log("stop_budget", {"chunk": i, **a.budgets[-1]})
+                    att = a.current_attempt() if hasattr(a, "current_attempt") else None
+                    log("stop_budget", {"chunk": i, "attempt": att and os.path.basename(str(att)),
+                                        **a.budgets[-1]})
         a.invoke = invoke
         return a
-    reload_exec = adapter_for(1).reload_execute(execute)
+    reload_exec = adapter_for(1).reload_execute(checked)
     verify0 = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)), binary, ranks,
                                         scratch, reload_exec, mode=write_check,
                                         readback_approval=readback_approval, schema_kw=schema_kw,
                                         free_bytes=free_bytes, clock=clock, deadline=deadline,
-                                        record=lambda v: log("verdict", {"ok": v.ok, "problems": v.problems,
-                                                                         "hashes": v.hashes,
-                                                                         "restart": getattr(v, "restart", None)}))
+                                        limits=limits)
 
     def verify(p):
         v = verify0(p)
+        rel = os.path.relpath(p, root)
+        log("verdict", {"path": rel, "attempt": rel.split(os.sep)[0], "ok": v.ok, "problems": v.problems,
+                        "hashes": v.hashes, "restart": getattr(v, "restart", None)})
         return dict(v.hashes) if v.ok and v.hashes else None
 
     def compare(a, b):
-        return enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
-                                         scratch=os.path.join(scratch, "compare"))
+        d = enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
+                                      scratch=os.path.join(scratch, "compare"), deadline=deadline(),
+                                      clock=clock, free_bytes=free_bytes, limits=limits)
+        log("compare", {"a": os.path.relpath(a, root), "b": os.path.relpath(b, root), "differences": d})
+        return d
 
     def pause(why):
         raise chain.StopRun(why)
@@ -324,10 +362,14 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                 "sizes": {"transient": sizes.transient, "retained": sizes.retained},
                 "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
                 "transition": {k: transition.get(k) for k in ("path", "digest")},
-                "fixture_schedule": bool(fixture)}
+                "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
+                "phases": None if phases is None else {k: getattr(phases, k) for k in
+                                                       ("startup_s", "compute_s", "post_sample_s",
+                                                        "write_s", "verify_s", "basis")}}
+    ident["digest"] = digest(identity)
     runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
                                pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
-                               remaining_s=ledger.remaining_s, compare=compare)
+                               remaining_s=ledger.remaining_s, compare=compare, interval_s=cap)
     holder.append(runner)
     if os.path.exists(os.path.join(out, "segment2.json")):
         runner.load(read())

@@ -512,8 +512,10 @@ def compare_dumps(h5py, a, b, *, schema_kw, scratch=None, **kw):
     diffs = compare_states(h5py, a, b, schema_kw=schema_kw, scratch=scratch, **kw)
     if any(d.startswith("refused:") for d in diffs):
         return diffs
-    guard = rc.Guard(kw.get("limits") or rc.Limits(), kw.get("deadline"), kw.get("clock"))
+    guard = rc.Guard(kw.get("limits") or rc.Limits(), kw.get("deadline"), kw.get("clock"),
+                     free_bytes=kw.get("free_bytes"), scratch=scratch)
     try:
+        guard.time()
         rb_ = (kw.get("limits") or rc.Limits()).read_bytes
         ca = content_digests(h5py, a, read_bytes=rb_, guard=guard)
         cb = content_digests(h5py, b, read_bytes=rb_, guard=guard)

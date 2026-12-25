@@ -221,6 +221,9 @@ class Segment2Runner:
             raise ValueError("the journal is another run's (identity)")
         bad = self._schedule_problems()
         done, resume = state["done"], state["resume"]
+        tr = self.identity.get("transition")
+        if tr is not None and (not done or {k: done[0].get(k) for k in ("path", "digest")} != tr):
+            bad.append("the first save is not the run's transition dump (path and seal digest)")
         n = len(self.sched["saves"])
         if not done or len(done) > n or [x.get("i") for x in done] != list(range(len(done))):
             bad.append("the saves done are not 0, 1, 2, ... in order within the schedule")
