@@ -452,7 +452,7 @@ def pair(name, binary, out):
     if free < RESERVE_GB + PAIR_GB:
         raise SystemExit(f"{name}: {free:.1f} GB free, under the {RESERVE_GB + PAIR_GB} GB budget; not started")
     rev = subprocess.run(["git", "-C", "/home/claude/renaissance", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = subprocess.run(["git", "-C", "/home/claude/renaissance", "status", "--porcelain", "experiments"],
+    dirty = subprocess.run(["git", "-C", "/home/claude/renaissance", "status", "--porcelain", "--untracked-files=no", "experiments"],
                            capture_output=True, text=True).stdout.strip()
     rec["source_revision"] = {"head": rev, "uncommitted_experiment_changes": bool(dirty)}
     rec["expected"] = EXPECT[name]

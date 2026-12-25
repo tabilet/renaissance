@@ -111,7 +111,7 @@ def one(binary, case, n, out):
         os.rename(root, f"{root}.kept-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}")
     full, cut = os.path.join(root, "unbroken"), os.path.join(root, "stopped")
     rev = subprocess.run(["git", "-C", "/home/claude/renaissance", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = bool(subprocess.run(["git", "-C", "/home/claude/renaissance", "status", "--porcelain", "experiments"],
+    dirty = bool(subprocess.run(["git", "-C", "/home/claude/renaissance", "status", "--porcelain", "--untracked-files=no", "experiments"],
                                 capture_output=True, text=True).stdout.strip())
     rec = {"case": case, "ranks": n, "stop": stop, "final": final, "binary": binary, "binary_sha256": sha(binary),
            "fixture": fixture, "fixture_sha256": sha(fixture), "script_sha256": sha(__file__),
