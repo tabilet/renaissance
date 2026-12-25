@@ -192,6 +192,60 @@ class Adapter(unittest.TestCase):
             left = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs]
             self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
 
+    def test_settings_are_read_as_enzo_reads_them(self):
+        # Dots' 06:45 UTC review: Enzo reads each line with sscanf from its first character, the
+        # last match wins; read_params strips, so an indented copy would be seen only here
+        gp = ec.grammar_problems
+        self.assertEqual(gp("DataDumpNumber = 5\nDataDumpDir = DD\nTopGridRank = 3\n  Foo = 1\n"), [])
+        for why, text in {
+            "indented second copy": "DataDumpNumber = 5\n DataDumpNumber = 6\n",
+            "indented only": "\tDataDumpNumber = 6\n",
+            "stated twice": "DataDumpNumber = 5\nDataDumpNumber = 6\n",
+            "trailing comment": "DataDumpNumber = 5 // 6\n",
+            "two tokens": "DataDumpDir = DD x\n",
+            "slot spelled twice": "CosmologyOutputRedshift[1] = 27\nCosmologyOutputRedshift[01] = 26\n",
+            "triple quote": 'TopGridRank = 3\n"""\nDataDumpNumber = 5\n',
+            "long line": "DataDumpNumber = 5" + " " * 600 + "\n",
+        }.items():
+            with self.subTest(why):
+                self.assertTrue(gp(text), why)
+        slots = lambda prm: (lambda p: (ec.redshift_slots(prm, p), p))([])
+        self.assertEqual(slots({"CosmologyOutputRedshift[499]": "25"}), ([(499, 25.0)], []))
+        for k, v in (("CosmologyOutputRedshift[500]", "25"), ("CosmologyOutputRedshift[9999]", "25"),
+                     ("CosmologyOutputRedshift[01]", "25"), ("CosmologyOutputRedshift[1]", "-inf"),
+                     ("CosmologyOutputRedshift[1]", "-2"), ("CosmologyOutputRedshift[1]", "inf")):
+            with self.subTest(k + v):
+                self.assertTrue(slots({k: v})[1])
+        self.assertTrue(ec.mode_is_off("dtRestartDump", "-99999"))
+        for k, v in (("dtRestartDump", "-inf"), ("dtRestartDump", "-1"), ("CycleSkipRestartDump", "-1"),
+                     ("CycleSkipRestartDump", "0.0")):
+            with self.subTest(k + v):
+                self.assertFalse(ec.mode_is_off(k, v))
+        # first chunk: same grammar, layout where stated, slot bounds
+        self.assertTrue(ec.first_chunk_problems("DataDumpDir = ./DD\n"))
+        self.assertTrue(ec.first_chunk_problems("CosmologyOutputRedshift[500] = 25\n"))
+        self.assertTrue(ec.first_chunk_problems("dtHistoryDump = 1\n"))
+        self.assertEqual(ec.first_chunk_problems("CosmologyOutputRedshift[0] = 30\nTopGridRank = 3\n"), [])
+
+    def test_an_indented_counter_is_refused_with_nothing_linked(self):
+        # Dots' 06:45 UTC counterexample: the guard would see 6, Enzo 5, and overwrite DD0005
+        with tempfile.TemporaryDirectory() as root:
+            fake = FakeEnzo([[(3, 40, 61.0, "data")]])
+            a = adapter(root, fake)
+            resume = write_dump(os.path.join(root, "elsewhere"), 5, 50, 50.0)
+            with open(resume) as f:
+                text = f.read()
+            with open(resume, "w") as f:
+                f.write(ec.set_params(text, {"DataDumpNumber": "5"}) + " DataDumpNumber = 6\n")
+            before = ec.hashes(resume)
+            with self.assertRaisesRegex(RuntimeError, "cannot be restarted"):
+                a.invoke(resume, 3600.0)
+            self.assertEqual(fake.calls, [])
+            d = os.path.join(root, "attempt-001")
+            left = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs]
+            self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
+            self.assertEqual(ec.hashes(resume), before)
+
     def test_a_restart_never_writes_into_its_staged_dump(self):
         g = ec.staging_guard
         base = dict(ec.OUTPUT_LAYOUT, GlobalDir=".", RestartDumpNumber="0",
@@ -249,8 +303,10 @@ class Adapter(unittest.TestCase):
             a = adapter(root, fake)
             first = a.invoke(None, 86400.0)
             resume = first.dumps[0][2]
-            with open(resume, "a") as f:
-                f.write("DataDumpNumber = 3\n")
+            with open(resume) as f:
+                text = f.read()
+            with open(resume, "w") as f:
+                f.write(ec.set_params(text, {"DataDumpNumber": "3"}))
             seen = []
             real = fake.__call__
 

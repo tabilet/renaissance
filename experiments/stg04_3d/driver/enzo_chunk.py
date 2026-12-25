@@ -118,10 +118,22 @@ def same_redshift(a, b):
 OUTPUT_LAYOUT = {"DataDumpDir": "DD", "DataDumpName": "DD",
                  "RedshiftDumpDir": "RD", "RedshiftDumpName": "RedshiftOutput",
                  "RestartDumpDir": "RS", "RestartDumpName": "restart"}
-# Output modes that would write under other names: each must be stated and switched off (<= 0).
-OUTPUT_MODES_OFF = ("dtRestartDump", "CycleSkipRestartDump", "dtHistoryDump", "CycleSkipHistoryDump",
-                    "dtTracerParticleDump", "dtInterpolatedDataDump", "CycleSkipGlobalDataDump",
+# Output modes that would write under other names: each must be stated and switched off, at the
+# native type's own disabled values (Dots' 06:45 UTC review): an int mode exactly 0; a float
+# interval 0 or Enzo's FLOAT_UNDEFINED sentinel -99999, nothing else (not -inf, not -1).
+OUTPUT_MODES_INT = ("CycleSkipRestartDump", "CycleSkipHistoryDump", "CycleSkipGlobalDataDump",
                     "SubcycleSkipDataDump", "OutputOnDensity", "OutputFirstTimeAtLevel")
+OUTPUT_MODES_FLOAT = ("dtRestartDump", "dtHistoryDump", "dtTracerParticleDump", "dtInterpolatedDataDump")
+OUTPUT_MODES_OFF = OUTPUT_MODES_FLOAT + OUTPUT_MODES_INT
+MAX_OUTPUT_REDSHIFTS = 500   # MAX_NUMBER_OF_OUTPUT_REDSHIFTS, macros_and_parameters.h
+_NUMBER = r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?"
+
+
+def mode_is_off(k, v):
+    """True when output mode `k` has one of its native disabled values."""
+    if k in OUTPUT_MODES_INT:
+        return v == "0"
+    return re.fullmatch(_NUMBER, v or "") is not None and float(v) in (0.0, -99999.0)
 UNSUPPORTED_OUTPUT_KEYS = ("LocalDir", "ExtraDumpName", "ExtraDumpDir")
 COUNTER_MAX = 9000          # names are %04d: leave room for the dumps one chunk can write
 
@@ -173,11 +185,7 @@ def staging_guard(resume_dir, name, prm):
         if k in prm:
             problems.append(f"the resume dump sets {k}, an output layout this guard does not model")
     for k in OUTPUT_MODES_OFF:
-        try:
-            off = float(prm[k]) <= 0
-        except (KeyError, ValueError):
-            off = False
-        if not off:
+        if not mode_is_off(k, prm.get(k)):
             problems.append(f"{k} is {prm.get(k)!r}: that output mode must be stated and off")
     counters = {}
     for k in ("DataDumpNumber", "RestartDumpNumber"):
@@ -194,22 +202,92 @@ def staging_guard(resume_dir, name, prm):
                         f"RD####/RedshiftOutput####")
     if kind == "DD" and "DataDumpNumber" in counters and counters["DataDumpNumber"] <= num:
         raised["DataDumpNumber"] = str(num + 1)
+    for i, z in redshift_slots(prm, problems):
+        if z != -1 and kind == "RD" and i == num:
+            problems.append(f"pending redshift output slot {i} would be written into the "
+                            f"staged directory {resume_dir}")
+    return raised, problems
+
+
+def redshift_slots(prm, problems):
+    """[(slot, z)] for every CosmologyOutputRedshift[i] in `prm`, appending to `problems` any
+    custom output name or any slot that is not a canonical integer 0..499 (Enzo indexes its
+    500-slot array with it unchecked) with -1 or a finite z >= 0."""
+    out = []
     for k, v in prm.items():
         if k.startswith("CosmologyOutputRedshiftName"):
             problems.append(f"{k} is a custom output name, which this guard does not resolve")
         elif k.startswith("CosmologyOutputRedshift"):
-            mm = re.fullmatch(r"CosmologyOutputRedshift\[(\d{1,4})\]", k)
-            try:
-                z = float(v)
-                finite = z == z and abs(z) != float("inf")
-            except ValueError:
-                finite = False
-            if not mm or not finite:
-                problems.append(f"{k} = {v!r} is not a redshift slot this guard can resolve")
-            elif z != -1 and kind == "RD" and int(mm.group(1)) == num:
-                problems.append(f"pending redshift output slot {mm.group(1)} would be written into the "
-                                f"staged directory {resume_dir}")
-    return raised, problems
+            mm = re.fullmatch(r"CosmologyOutputRedshift\[(0|[1-9]\d{0,2})\]", k)
+            ok = mm is not None and int(mm.group(1)) < MAX_OUTPUT_REDSHIFTS \
+                and re.fullmatch(_NUMBER, v) is not None
+            z = float(v) if ok else None
+            if not ok or not (z == -1 or 0 <= z < 1e6):
+                problems.append(f"{k} = {v!r} is not a redshift slot 0..{MAX_OUTPUT_REDSHIFTS - 1} "
+                                f"with -1 or a redshift of 0 or more")
+            else:
+                out.append((int(mm.group(1)), z))
+    return out
+
+
+# Settings the guards read: each must be written once, at the start of its line, as
+# "Key = value" with one plain token, because Enzo reads each line with sscanf from its first
+# character and the last matching line wins, while read_params strips and so would see an
+# indented or trailing copy that Enzo ignores (Dots' 06:45 UTC review). Enzo also stops reading
+# after a second triple-quote line and splits lines over 511 characters, so both are refused.
+GRAMMAR_KEYS = (tuple(OUTPUT_LAYOUT) + OUTPUT_MODES_OFF + ORDER_OFF + UNSUPPORTED_OUTPUT_KEYS
+                + ("GlobalDir", "DataDumpNumber", "RestartDumpNumber", "StopCycle", "StopTime",
+                   "StopCPUTime", "InitialCPUTime", "CosmologyFinalRedshift", "InitialCycleNumber")
+                + eo.SEAL_KEYS + (eo.PROBE_KEY,))
+GRAMMAR_FAMILIES = ("CosmologyOutputRedshift", "CosmologyOutputRedshiftName", "AppendActiveParticleType",
+                    "RebuildHierarchyCycleSkip")
+
+
+def grammar_problems(text):
+    """Problems with how the parameter text states the settings the guards read."""
+    problems, seen = [], {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if '"""' in line:
+            problems.append(f"line {n} has a triple quote, after which Enzo reads no further")
+        if len(line) >= 511:
+            problems.append(f"line {n} is {len(line)} characters; Enzo splits lines past 511")
+        m = re.match(r"\s*([A-Za-z_]\w*)", line)
+        if not m:
+            continue
+        base = m.group(1)
+        if base not in GRAMMAR_KEYS and base not in GRAMMAR_FAMILIES:
+            continue
+        mm = re.fullmatch(r"([A-Za-z_]\w*)(\[(0|[1-9]\d*)\])?[ \t]*=[ \t]*(\S+)[ \t]*", line)
+        if not mm or mm.group(1) != base:
+            problems.append(f"line {n} states {base} in a form Enzo and this guard could read "
+                            f"differently: {line[:80]!r}")
+            continue
+        key = base + (mm.group(2) or "")
+        if key in seen:
+            problems.append(f"{key} is stated twice (lines {seen[key]} and {n})")
+        seen.setdefault(key, n)
+    return problems
+
+
+def first_chunk_problems(text):
+    """The checks a first chunk's generated parameters must pass before anything is linked:
+    the grammar, the native layout and off modes where stated (Enzo's defaults are those),
+    redshift slot bounds, and the particle-order preconditions."""
+    prm = read_params_text(text)
+    problems = grammar_problems(text) + order_problems(prm, stated=False)
+    for k, v in OUTPUT_LAYOUT.items():
+        if k in prm and prm[k] != v:
+            problems.append(f"{k} is {prm[k]!r}, not the native {v!r} this guard accepts")
+    if "GlobalDir" in prm and prm["GlobalDir"] != ".":
+        problems.append(f"GlobalDir is {prm['GlobalDir']!r}, not '.'")
+    for k in UNSUPPORTED_OUTPUT_KEYS:
+        if k in prm:
+            problems.append(f"the parameters set {k}, an output layout this guard does not model")
+    for k in OUTPUT_MODES_OFF:
+        if k in prm and not mode_is_off(k, prm[k]):
+            problems.append(f"{k} is {prm[k]!r}: that output mode must be off")
+    redshift_slots(prm, problems)
+    return problems
 
 
 def dumps_in(attempt_dir, final_z):
@@ -504,7 +582,7 @@ class Segment1Enzo:
         links = []
         before = None
         if resume is None:
-            bad = order_problems(read_params_text(text), stated=False)
+            bad = first_chunk_problems(text)
             if bad:          # before any initial-condition file is linked
                 raise RuntimeError(f"the first chunk's parameters cannot be launched: {'; '.join(bad)}")
             if self.ic_dir:
@@ -522,8 +600,8 @@ class Segment1Enzo:
             src_dir, name = os.path.split(resume)
             with open(resume) as f:
                 original = f.read()
-            bad = eo.launch_check(original)
-            raised, clash = staging_guard(os.path.basename(src_dir), name, read_params(resume))
+            bad = eo.launch_check(original) + grammar_problems(original)
+            raised, clash = staging_guard(os.path.basename(src_dir), name, read_params_text(original))
             bad += clash
             if bad:          # before anything is linked or Enzo starts (Dots' 21:49 review)
                 raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
@@ -547,7 +625,10 @@ class Segment1Enzo:
                 f.write(set_params(original, dict({"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"},
                                                   **raised)))
             links.append(param)
-            again, left_bad = staging_guard(os.path.basename(src_dir), name, read_params(param))
+            with open(param) as f:
+                launched = f.read()
+            again, left_bad = staging_guard(os.path.basename(src_dir), name, read_params_text(launched))
+            left_bad = grammar_problems(launched) + left_bad
             if again or left_bad:          # the copy Enzo reads must itself pass, with nothing left to raise
                 for p in links:
                     if os.path.exists(p):
