@@ -851,6 +851,19 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   `check_sealed` recomputes it. Each chunk's launched text must stop at its save byte for byte,
   with only output slot 0 and no periodic or other output; saves go in order; a dump is taken as
   a save only at that redshift, phase 1, reason 1. All 159 generated chunks pass.
+- **Output slots and two native samples (after Dots' 13:20 UTC review):** save i is written by
+  output slot i, so its sample is RD{i:04d} and the next chunk, staged from it, asks for slot
+  i + 1 only; the staging guard passes for consecutive saves and refuses the old slot-0 form.
+  `CycleSkipDataDump` and `dtDataDump` are in the native grammar. A sample is bound to its time
+  equal to its StopTime, its own stop redshift equal to the save's, its redshift within 10⁻⁹, its
+  slot's directory and name, and a cycle past its source's. Native witness on build 025602ad
+  (`t1/tools/segment2_witness.py`, record `segment2_witness.json`; fixture schedule z = 30 → 28
+  → 26): a sealed z = 30 redshift source (cycle 95), chunk 1 to RD0001 (cycle 99, z = 28) and
+  chunk 2 to RD0002 (cycle 103), each launched through the real adapter with `require_seal`,
+  each launched copy passing `chunk_problems` and the staging guard, each sample passing
+  `dump_problems` and sealed before the next launch; and chunk 2 split at a StopCycle checkpoint
+  (DD0020, cycle 101, phase 1 reason 2, slot 2 still pending), resumed from its seal to RD0002,
+  equal to the unsplit RD0002 in all 819 datasets. Every source was unchanged by hash.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
