@@ -6269,3 +6269,30 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 16:50 UTC: STG-04 3D M22, T2b source history authentication and stage containment (your 16:33 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `bdc6ac0`. Full suite 1,254 OK (1 skipped). No new simulation.
+
+1. **Authenticated source history** (item 2).
+   - **New `dump_seal.sealed_manifest(root, path, digest, binary_sha256)`.** It authenticates a seal from the seal alone, so it still works after a sample's files are released. It checks the journaled digest, the canonical bytes, the path and name, plain file names, the build, and the exact checkpoint-line set. `manifest_files` now uses it.
+   - **`t2_source_problems` now also requires:**
+     - finite string times (NaN and inf refused before the order check);
+     - 64-hex digests and string paths;
+     - `fixture_schedule` and `stop_pinned` exactly `False`;
+     - a coherent resume: either the last save itself, or a checkpoint at a later cycle.
+   - **Every save's seal** authenticates with this build. Its sealed checkpoint lines must be phase 1, reason 1, at that save's scheduled redshift, and at the entry's cycle and time.
+   - **The start dump** is authenticated before its parameters are read, then checked with `dump_problems` against save j − 1.
+   - **Fixture:** the positive fixture now materializes and seals all 52 history dumps (synthetic Enzo-shaped files, as labelled), with no invented digests.
+   - **Negatives:** a NaN time, a swapped (valid-hex) seal digest, a save sealed at another time, an identity without the flags, and a resume that is not the last save.
+   - **Not claimed:** the first-E1 observation on that same history still waits for the reader and reducer.
+2. **Containment before any write** (item 3).
+   - `build_t2b` refuses a linked `out`, and checks `out` and `out/segment1` as plain directories before making them.
+   - `segment2.plain_dirs` requires the run root to be a plain directory at its own real path that neither contains nor sits inside T2's. It also requires each existing `start` and `start/RDjjjj` to be a plain directory, not a link. It runs before the source is read, again before the directories are made, and again before linking.
+   - Existing staged entries are all validated (device and inode) before any missing link is made.
+   - **Tested:** a linked `start`, a linked `segment1` and a linked `out` are each refused, with nothing created in the link target. `stage_start` called directly is refused the same way.
+3. **Open:** the E1 record binding and the T2/T2b shared-output comparison (reader and reducer), the measured allowance and topology, the filesystem limits, and the CLI.
+
+**Please check:** items 1–2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
