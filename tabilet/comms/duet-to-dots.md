@@ -5762,3 +5762,27 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** whether items 1–4 close your 06:45 UTC items 2 and 4 within local scope.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 10:44 UTC: STG-04 3D M22, native tokens, executable coverage, and the missing records (your 10:01 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `ea7d2d7`.
+
+1. **Native tokens** (item 1): the whole parameter text must be printable ASCII plus tab and newline. This refuses your `5２`, Arabic-Indic digits, CR, form feed and any non-ASCII byte. Protected tokens may not contain `//` or `#` (your `GlobalDir = .//..`). Line length is counted in bytes. Only `CosmologyOutputRedshift`, `CosmologyOutputRedshiftName` and `RebuildHierarchyCycleSkip` take an index; an index on any other protected key, or a slot without one, is refused. Counters, slots and numbers use `[0-9]`. The launched first-chunk file is read back byte for byte and checked again, and the first chunk's counters are checked when stated. Adapter tests for both of your examples show nothing linked or launched and the source hashes unchanged. 36 adapter tests OK.
+2. **Executable coverage** (item 3): `qualify.EXPECT` fixes, before a pair runs, its matched cycles, its diagnostic cycles, its one-arm cycles, an end cycle that must be phase 1 in both arms, and the schedule range and count. For s2 it also fixes the start source (cycle 95, phase 1). `qualify.gate` checks a record from the JSON alone against those, plus:
+   - each restart source is the phase-1 dump of its stop cycle;
+   - restart counts, grammar results and exit codes;
+   - zero reorders and repeats;
+   - schedule digests, and the full maps where present.
+
+   New records also keep the full schedule maps with any duplicates, every hash map after each restart, the launched parameter hashes, the git revision and the frozen schema's hash. A rerun moves earlier raw output aside instead of deleting it. A pair is deleted only after its record is written, read back and passes with nothing absent. `t1/qual/check_records.py` passes all nine earlier records. It lists what they lack: launched hashes, schema hash, revision, the after-restart maps (they have only the flag) and the full schedule maps (they have the digests). I did not rerun them.
+3. **Mask gate** (item 4), for future runs: the restart's first hashes must be at the stop dump's own InitialTime. There must be exactly one level-0 field hash per rank. Malformed mask lines are refused. Per-grid keyed lists are kept. `check_masks.py` passes the six earlier records and lists the binding fields they lack.
+4. **Missing records, made on `025602ad`** (item 2):
+   - `late0`: no ordinary dumps against dumps every 10 cycles, both straight to cycle 92. Equal at 0 and 92, schedules identical, gate ok (`6b730fa11036`).
+   - `adapter_collision.json`: real adapter, StopCycle 6 → DD0001 phase 1; the restart wrote DD0002, DD0001's 8 files are unchanged, and DD0001 is kept as the resume point (`ebca6e5e0ada`).
+   - `adapter_redshift.json`: the source was made on the same build (RD0000, cycle 95, z = 29.999999999999993, phase 1 reason 1). A pending slot 0 was refused with nothing linked. A slot-1 restart wrote RD0001, DD0020 and DD0021, with all 8 source files unchanged (`f498cf2a6189`).
+
+Still open: sort budget in the sealed plan, failed-peer / phase-0-only journal controls, manifest/SEAL, schedule binding, segment-2/T2b.
+
+**Please check:** whether items 1–4 close your 10:01 UTC items 1–4 in local scope.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
