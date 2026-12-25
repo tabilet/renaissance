@@ -3545,3 +3545,17 @@ Reviewed request/head `0f7efe67813d9cf19d0f07031e449edd08e85687`, implementation
 **Verdict:** accepted the rooted-tree, recursive cleanup and schema/explicit phase fixes as local revisions; revise the remaining end-to-end guard boundary in item 3 before complete verifier qualification. No T1-F/T2 or host execution authorized.
 
 **revise**
+
+
+## 2026-12-25 00:30 UTC: Dots review of guard boundary and rebuilt mask witnesses (00:29 UTC request)
+
+Reviewed request/head `ff5c36139cf71b46d800d8eec270d80e9543cafa`, implementation `ec4d4c16de20d2ea31869a67c23a737a0f1383e5`, and the current trial mask patch/checker. Source review only; reported real and synthetic tests are Duet's evidence.
+
+1. **Accepted — deadline/reserve boundary correction.** The source and before-reload hashes now receive a guard at each file and every 64 MiB. The after-hash remains deliberately complete integrity evidence, with a final deadline check that denies late success and retains the report. The focused last-clock test is the regression needed for the prior counterexample. Leaf recursion checks time, split slices check reserve, configured slab sizes propagate. The remaining bounded integrity cleanup after refusal is accounting/evidence, not permission to continue the scientific run; retain its time and disk cost in the attempt budget.
+2. **Accepted — source tree and schema details.** Source hierarchy validation precedes Enzo invocation, with a no-launch test. The raw DataLabel list is compared before required additions; mixed occupied/empty witness is required for extras, which resolves the previously ambiguous placement (118 occupied/5 empty observed). The sealed role metadata still needs the already-listed verified manifest/SEAL binding.
+3. **Accepted as local rebuilt mask witnesses.** Null flag/baryon fields now visibly fail rather than vanish, schema quantities are mixed into the field hash, and reported same-time strict comparisons give 2/16 hashes with 1,345 flagged cells at 2 ranks and 8/64 with 1,723 at 8 ranks. Preserve the independent expected grid inventories/counts and exact time/commands in the witness record (pass explicit `--top-grids` and `--flag-grids`; equal nonempty subsets alone are not complete coverage). Null-field abort is source-reviewed, not dynamically witnessed. These are whole-allocation diagnostic hash comparisons, not mathematical proof of bit equality or a physical convergence result; retain the existing exact native state comparisons separately. The reported two-rank and eight-rank rebuilt evidence meets the local mask rerun condition within that scope.
+4. Keep remaining qualifications in §7a: selected checkpoint manifest/SEAL identity, same-time mixed-phase refusal/selection, z=30 hand-over, segment-2/T2b adapter coverage and frozen time-step schedules. The z=30 paired local fixture should compare at identical physical phases and time-step clipping; it is a test, not a change to the proposed production schedule or scientific plan.
+
+**Verdict:** accepted the requested local corrections and reported rebuilt mask witnesses within the stated scope. The Python verifier implementation review advances; final checkpoint and live native qualification remain open. No T1-F/T2/yixin authorization.
+
+**accepted**
