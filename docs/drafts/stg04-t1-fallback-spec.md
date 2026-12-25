@@ -876,6 +876,23 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   cycle 103, equal both ways under `compare_dumps` to the earlier unsplit RD0002 from the same
   source bytes. The earlier two-sample witness's endpoints are also equal both ways under the
   same comparator (`segment2_witness_compare.json`), every dataset bit for bit.
+- **Segment-2 runner, after Dots' 14:15 UTC review:** the journal (identity: schedule digest,
+  build, run) holds done, resume, pending, verified-but-unpromoted, held, evidence, deletion
+  receipts and interrupted attempts; a verified dump stays journaled as verified until the single
+  promotion write; the launch's inventory is journaled before the attempt is closed, and a failed
+  launch's partial dumps are scanned into evidence; each step first reconciles an attempt a crash
+  left open (charged once), keeps pending as evidence, verified as held and anything unknown on
+  the volume as evidence, then runs the gate, one absolute deadline, and a live seal and metadata
+  check of the resume; all wall time is charged once per attempt before it is closed. Selection
+  refuses any redshift output but slot i's, a sample with a later dump or a same-cycle peer that is
+  not phase 1 and state-equal, and a checkpoint that is not a phase-1 DD stop at the last cycle
+  with only slot i pending at save i, its stop at save i and its time and redshift strictly
+  between the resume's and the save's. start checks the transition's seal and its phase-1 reason-1
+  z = 30 metadata; load refuses another run's journal, a changed schedule, a stale cycle or time,
+  a foreign or unauthenticated resume or save, and broken order. An obsolete checkpoint is
+  deleted only after promotion and a fresh seal check, with a receipt; a failed deletion keeps it
+  held. Tested offline at five crash points (inventory, verify, seal, promotion, release), each
+  reloaded from the journal file and run to the end with nothing lost.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
