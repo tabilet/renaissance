@@ -198,12 +198,6 @@ class Segment1Runner:
                 raise chain.Failure("segment 1 reported its end without every dump at the final "
                                     "redshift verified")
             end = chosen[1] if set(ends) == chosen[0] else self._choose(ends)
-        wall = self.clock() - launch                      # after every verification and comparison
-        if not eo.checkpoint_in_time(wall, interval):
-            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
-                       f"{interval / 3600:.2f} h interval")
-        if self.deadline is not None and self.clock() > self.deadline:
-            self.pause("the attempt's deadline passed while its dumps were verified and compared")
         resume = end if end is not None else chosen[1]
         seals = dict(self.seals)
         if self.seal is not None:
@@ -217,6 +211,15 @@ class Segment1Runner:
                 self._save()
                 raise chain.Failure(f"segment-1 dump {resume} could not be sealed ({e}); the "
                                     "earlier resume point is kept") from e
+        # after every verification, comparison and the seal's own hashing (Dots' 13:02 UTC
+        # review): a late seal stops here, with the earlier resume point and every file kept
+        wall = self.clock() - launch
+        if not eo.checkpoint_in_time(wall, interval):
+            self.pause(f"segment-1 checkpoint {wall / 3600:.2f} h after launch, over the "
+                       f"{interval / 3600:.2f} h interval")
+        if self.deadline is not None and self.clock() > self.deadline:
+            self.pause("the attempt's deadline passed while its dumps were verified, compared "
+                       "and sealed")
         lineage = self.lineage + [chosen[1]]
         if end is not None and lineage[-1] != end:
             lineage.append(end)

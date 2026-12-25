@@ -773,6 +773,7 @@ GiB = 2 ** 30
 def t3_memory(**kw):
     """A sealed memory plan as T3 would carry it (synthetic figures), with fresh host readings."""
     p = {"ranks": 8, "root_rank": 0, "parallel_root_grid_io": True, "combined_cells": 0,
+         "binary_sha256": "e" * 64,
          "baryon_fields": 15, "attributes": 1, "new_and_old": True, "derived_output_fields": 0,
          "write_scratch_bytes": 0, "running": [1.5 * GiB] * 8, "running_source": "allowance",
          "largest_grid_particles": [2 * 256 ** 3 // 8] * 8, "largest_grid_cells": [134 ** 3] * 8,
@@ -874,11 +875,55 @@ class T3(unittest.TestCase):
         with self.assertRaises(ValueError):                             # bound to the launched file
             self._run(lambda p: 1000.0, [[(1, 50, 150.0)]],
                       memory=t3_memory(parallel_root_grid_io=False, tiles=[[0, 10, 10]], combined_cells=10))
+        with self.assertRaises(ValueError):          # a one-rank plan for an eight-rank launch
+            self._run(lambda p: 1000.0, [[(1, 50, 150.0)]],
+                      memory=t3_memory(ranks=1, running=[1.5 * GiB], largest_grid_particles=[10],
+                                       largest_grid_cells=[10]))
+        with self.assertRaises(ValueError):          # another build
+            self._run(lambda p: 1000.0, [[(1, 50, 150.0)]], memory=t3_memory(binary_sha256="f" * 64))
+
+    def test_a_restarted_driver_after_a_failed_first_launch_needs_measured_peaks(self):
+        # the first launch may use the allowance; once an attempt exists on disk, a new driver
+        # process (a fresh runner from the journal) may not (Dots' 13:02 UTC review)
+        from experiments.stg04_3d.driver.segment1 import Segment1Runner
+        with tempfile.TemporaryDirectory() as out:
+            ics = os.path.join(out, "ics")
+            os.makedirs(ics)
+            open(os.path.join(ics, "GridDensity"), "w").close()
+            calls = []
+
+            def crash(argv, cwd, timeout=None, on_start=None):
+                calls.append(cwd)
+                return 1
+            text = R.enzo_text_for("T3", "fletcher32", gas_state={"T": 400.0, "x_e": 2e-4, "x_h2": 5e-7})
+            ph = eo.Phases(300.0, 30.0, 10.0, 60.0, 120.0)
+            t = [0.0]
+
+            def clock():
+                t[0] += 3.0
+                return t[0]
+
+            def build():
+                return R.build_runner("T3", out, "/enzo", 8, ph, self.SIZES, 3, crash, text,
+                                      measure=lambda p: 1000.0, clock=clock, ic_dir=ics,
+                                      h5py=FAKE_H5PY, write_check="fletcher32",
+                                      free_bytes=lambda p: 10 ** 12, binary_sha256="e" * 64,
+                                      memory_plan=t3_memory())
+            runner, ctx = build()
+            with self.assertRaises(chain.Failure):
+                runner.write()
+            self.assertEqual(len(calls), 1)
+            runner, ctx = build()                          # a new process, same disk
+            self.assertIsNone(runner.resume)
+            with self.assertRaises(chain.StopRun) as e:
+                runner.write()
+            self.assertIn("measured peaks", str(e.exception))
+            self.assertEqual(len(calls), 1)                # nothing launched the second time
 
     def test_cli_refusals(self):
         base = ["--binary", "x", "--binary-sha256", "y", "--ranks", "8", "--phases", "{}",
                 "--sizes", "{}", "--cycle-min-s", "1", "--cycle-max-s", "2", "--gas-state", "{}",
-                "--ics", "/x", "--memory-plan", "/x.json"]
+                "--ics", "/x", "--memory-plan", "/x.json", "--memory-plan-sha256", "0" * 64]
         for role in ("T2", "T2b", "main"):
             with self.assertRaises(SystemExit):
                 R.main([role, "--build", "patched", "--write-check", "fletcher32"] + base)
@@ -902,7 +947,8 @@ class T3(unittest.TestCase):
             base = ["T3", "--binary", binary, "--binary-sha256", sha, "--build", "patched",
                     "--write-check", "fletcher32", "--ranks", "8", "--phases", "{}",
                     "--sizes", "{}", "--cycle-min-s", "1", "--cycle-max-s", "2",
-                    "--gas-state", "{}", "--ics", d, "--memory-plan", os.path.join(d, "m.json")]
+                    "--gas-state", "{}", "--ics", d, "--memory-plan", os.path.join(d, "m.json"),
+                    "--memory-plan-sha256", "0" * 64]
             with self.assertRaises(SystemExit):
                 R.main(base)                                           # no --schema at all
             p = enzo_like_dump(d, 3, 40, 61.0)

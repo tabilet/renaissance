@@ -831,6 +831,29 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   the adapter refuses a restart that was not checked just before or whose launch-time hashes
   differ from the sealed files. A dump that cannot be sealed is evidence and nothing is promoted
   (`driver/dump_seal`, `test_dump_seal`).
+- **After Dots' 13:02 UTC review.** Memory: the plan must name the build and the exact MPI rank
+  count launched (`build_runner` refuses otherwise), every running peak and grid size positive;
+  `ParallelRootGridIO`, `ParallelParticleIO` and `NumberOfParticleAttributes` are in the native
+  grammar, and the plan's I/O setting and attribute count must be stated, exactly, in the file
+  Enzo reads at each launch (the generated text first, the resume dump's file later). Whether a
+  launch is the first is read from disk (any attempt directory), so a driver restarted after a
+  failed first launch needs measured peaks; a measurement carries the full plan it was taken
+  under, a record hash, the same build and ranks and running peaks, and its high-water is
+  compared with the projection computed here, never a given one. The plan file is bound by its
+  SHA-256 on the command line. Seals: the wall and deadline checks now come after sealing; a seal
+  is made only from the verifier's own hashes of exactly the bytes that passed; it names the dump
+  by its full path under the run's root (two attempts' DD0001 are two seals; outside or linked
+  paths refuse); `check_seal` keeps the file map from the very bytes it authenticated, and the
+  launch uses that snapshot once, listing the whole directory again; dump files and directories,
+  the manifest and the journal's directory are synced before anything is released.
+- **Exact sample schedule:** `driver/sample_schedule.sealed` takes every segment-2 save from
+  `common/grid.schedule` with the exact stop string the generator writes, and a digest;
+  `check_sealed` recomputes it. Each chunk's launched text must stop at its save byte for byte,
+  with only output slot 0 and no periodic or other output; saves go in order; a dump is taken as
+  a save only at that redshift, phase 1, reason 1. All 159 generated chunks pass.
+- **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
+  format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
+  within 10⁻⁹, and both staged copies must equal it before any edit or launch.
 - **Failed-chunk controls (Dots' 03:12, 01:07 UTC):** through the real scanner and runner, a
   same-cycle pair whose redshift copy fails verification, mid-segment and at the end, and a
   chunk ending on phase-0 saves only (one or two at that cycle), each raise, keep the earlier

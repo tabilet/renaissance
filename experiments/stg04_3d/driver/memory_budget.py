@@ -101,6 +101,10 @@ def plan_problems(plan, build=BUILD):
             p.append(f"{k} needs one entry per rank ({ranks})")
         elif not all((_size if k == "running" else _count)(x) for x in v):
             p.append(f"{k} has an entry that is not a finite non-negative number")
+        elif k != "largest_grid_particles" and not all(x > 0 for x in v):
+            p.append(f"{k} has an entry of zero; every rank holds memory and a grid")
+        elif k == "largest_grid_particles" and sum(v) == 0:
+            p.append("no rank holds a particle")
     tiles = plan.get("tiles")
     if plan.get("parallel_root_grid_io") is True and tiles is None:
         pass                                           # no combined copy, no tiles needed
@@ -115,6 +119,8 @@ def plan_problems(plan, build=BUILD):
         else:
             if _count(plan.get("combined_cells")) and sum(t[2] for t in tiles) > plan["combined_cells"]:
                 p.append("the tiles hold more cells than the combined grid")
+    if not (isinstance(plan.get("binary_sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", plan["binary_sha256"])):
+        p.append("binary_sha256 must name the build")
     if plan.get("running_source") not in SOURCES:
         p.append(f"running_source must be one of {SOURCES}")
     return p
@@ -160,15 +166,25 @@ def launch_problems(plan, build=BUILD, first_launch=False, binary_sha256=None):
         return p
     if plan["running_source"] == "allowance" and not first_launch:
         return ["only a first launch may use the plan's allowance; this one needs measured peaks"]
+    if binary_sha256 is None or plan["binary_sha256"] != binary_sha256:
+        return ["the plan is not for this build"]
     if plan["running_source"] == "measured":
         m = plan.get("measured") or {}
-        if m.get("binary_sha256") != binary_sha256 or binary_sha256 is None:
+        mp = m.get("plan")
+        if not isinstance(mp, dict) or plan_problems(mp, build):
+            return ["the measurement must carry the full plan it was taken under, itself valid"]
+        if mp["binary_sha256"] != binary_sha256 or m.get("binary_sha256") != binary_sha256:
             return ["the measured peaks are not from this build"]
-        if m.get("ranks") != plan["ranks"]:
+        if mp["ranks"] != plan["ranks"] or m.get("ranks") != plan["ranks"]:
             return ["the measured peaks are not from this rank count"]
-        hw, proj = m.get("write_high_water_bytes"), m.get("projected_write_extra")
-        if not (_size(hw) and _size(proj)):
-            return ["the measured write high-water and its projection must be finite numbers"]
+        if not (isinstance(m.get("record_sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", m["record_sha256"])):
+            return ["the measurement names no record (its SHA-256)"]
+        if mp["running"] != plan["running"]:
+            return ["the running peaks are not the measured ones"]
+        hw = m.get("write_high_water_bytes")
+        proj = phases(mp, build)["write_extra"]           # computed here, never taken as given
+        if not (_size(hw) and hw > 0):
+            return ["the measured write high-water must be a positive finite number"]
         if hw > proj:
             return [f"the measured write high-water {hw / 2**30:.2f} GiB passed the model's "
                     f"{proj / 2**30:.2f} GiB; the model is wrong"]
@@ -215,12 +231,14 @@ def parameter_problems(plan, enzo_text):
         for k in ("ParallelRootGridIO", "NumberOfParticleAttributes"):
             if line.startswith(k + " ") or line.startswith(k + "="):
                 seen[k] = line.split("=", 1)[1].strip()
-    p = []
+    from experiments.stg04_3d.driver import enzo_chunk as ec     # the native grammar first
+    p = ec.grammar_problems(enzo_text)
     if seen.get("ParallelRootGridIO") != ("1" if plan.get("parallel_root_grid_io") is True else "0"):
         p.append(f"the plan's parallel_root_grid_io does not match the launched file's "
                  f"ParallelRootGridIO {seen.get('ParallelRootGridIO')!r}")
-    if "NumberOfParticleAttributes" in seen and seen["NumberOfParticleAttributes"] != str(plan.get("attributes")):
-        p.append("the plan's attribute count does not match the launched file")
+    if seen.get("NumberOfParticleAttributes") != str(plan.get("attributes")):
+        p.append(f"the plan's attribute count does not match the launched file's "
+                 f"{seen.get('NumberOfParticleAttributes')!r}")
     return p
 
 

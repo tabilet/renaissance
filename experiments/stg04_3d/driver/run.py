@@ -103,7 +103,12 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
         raise ValueError(f"{role} needs the driver's full write gate and segment 2 (not written)")
     if memory_plan is None:
         raise ValueError("a launch needs the sealed memory plan (driver/memory_budget)")
-    bad = memory_budget.parameter_problems(memory_plan(), enzo_text)
+    plan0 = memory_plan()
+    bad = memory_budget.parameter_problems(plan0, enzo_text)
+    if plan0.get("ranks") != int(ranks):           # the MPI rank count actually launched
+        bad.append(f"the plan is for {plan0.get('ranks')!r} ranks, the launch uses {ranks}")
+    if binary_sha256 is not None and plan0.get("binary_sha256") != binary_sha256:
+        bad.append("the plan names another build")
     if bad:
         raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
     h5 = h5py or _h5py()
@@ -145,16 +150,37 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
     limit = eo.wall_cap_s(enzo_text)
     space_gate = gate
     # the first chunk may use the plan's allowance; any later launch, a retry included, needs
-    # measured peaks from this build and rank count (Dots' 12:40 UTC review)
-    memory_gate = memory_budget.gate(memory_plan,
-                                     lambda: holder[0].invocations == 0 and holder[0].resume is None,
+    # measured peaks from this build and rank count (Dots' 12:40 UTC review). "Later" is read
+    # from the disk, not from the process: any attempt directory means a launch was begun
+    # (Dots' 13:02 UTC review), so a restarted driver after a failed first launch needs them too.
+    memory_gate = memory_budget.gate(memory_plan, lambda: not adapter.launched_before(),
                                      binary_sha256 or adapter.binary_sha256(), pause)
+
+    def launched_text():
+        r = holder[0].resume
+        if r is None:
+            return enzo_text
+        with open(r) as f:
+            return f.read()
 
     def gate():
         space_gate()
+        bad = memory_budget.parameter_problems(memory_plan(), launched_text())
+        if bad:                                    # the file Enzo will actually read
+            pause("memory budget: " + "; ".join(bad))
         memory_gate()
 
-    runner = Segment1Runner(invoke=adapter.invoke, verify=verify, delete=delete, gate=gate,
+    verified_hashes = {}
+
+    def verify_and_keep(name):
+        """The verifier, keeping the hashes it took of each dump that passed, for its seal."""
+        n0 = len(verdicts)
+        ok = verify(name)
+        if ok and len(verdicts) > n0 and verdicts[-1].get("hashes"):
+            verified_hashes[name] = dict(verdicts[-1]["hashes"])
+        return ok
+
+    runner = Segment1Runner(invoke=adapter.invoke, verify=verify_and_keep, delete=delete, gate=gate,
                             pause=pause, clock=clock, charge=ledger.charge,
                             remaining_s=ledger.remaining_s, scan=adapter.scan,
                             journal=enzo_chunk.journal_writer(seg), limit_s=limit,
@@ -162,7 +188,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                             close_attempt=adapter.close_attempt,
                             current_attempt=adapter.current_attempt, keyed_charge=True,
                             select_endpoint=adapter.select_endpoint,
-                            seal=adapter.seal, check_seal=adapter.check_seal)
+                            seal=lambda n: adapter.seal(n, verified_hashes.get(n)),
+                            check_seal=adapter.check_seal)
     holder.append(runner)
     enzo_chunk.load_state(seg, runner)
     return runner, {"adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
@@ -205,6 +232,7 @@ def main(argv=None):
     ap.add_argument("--memory-plan", required=True,
                     help="the sealed memory plan, JSON for driver/memory_budget (RAM and other "
                          "resident memory are read fresh before every launch)")
+    ap.add_argument("--memory-plan-sha256", required=True, help="the sealed plan's SHA-256")
     ap.add_argument("--execute", action="store_true")
     a = ap.parse_args(argv)
     if (a.build == "unpatched") != (a.write_check == "readback"):
@@ -235,6 +263,8 @@ def main(argv=None):
         print(json.dumps({"role": a.role, "out": out, "cpu_dumps_per_stop": n,
                           "budget_h": BUDGET_H[a.role], "wall_cap_s": eo.wall_cap_s(text)}, indent=1))
         return 0
+    if t1run.sha256(a.memory_plan) != a.memory_plan_sha256:
+        sys.exit("the memory plan is not the sealed one (its SHA-256)")
     with open(a.memory_plan) as f:
         static = json.load(f)
     runner, ctx = build_runner(a.role, out, a.binary, a.ranks, phases, sizes, n,

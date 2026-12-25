@@ -157,11 +157,26 @@ class StartSource(unittest.TestCase):
             self.prior = json.load(f)
         self.end = copy.deepcopy(self.prior["dumps"]["unbroken"][-1])
         self.build = self.prior["binary_sha256"]
+        self.sha = q.sha(os.path.join(HERE, "records-025602ad", "l2.json"))
 
     def test_both_ways_of_naming_it_pass(self):
-        self.assertEqual(q.start_source_problems(self.prior, self.end, self.build, "l2"), [])
-        named = dict(self.prior, z30_source=self.end["path"])
-        self.assertEqual(q.start_source_problems(named, self.end, self.build, "l2"), [])
+        self.assertEqual(self.sha, q.ACCEPTED_PRIORS["l2"])
+        self.assertEqual(q.start_source_problems(self.prior, self.end, self.build, "l2", self.sha), [])
+        named = dict(self.prior, z30_source=self.end["path"])     # a record that names it
+        self.assertEqual(q.start_source_problems(named, self.end, self.build, "l2", "n" * 64,
+                                                 accepted={"l2": "n" * 64}), [])
+
+    def test_the_prior_must_be_the_accepted_record_and_a_z30_redshift_stop(self):
+        bad_end = lambda **kw: dict(self.prior, dumps=dict(self.prior["dumps"], unbroken=self.prior["dumps"]["unbroken"][:-1] + [dict(self.end, **kw)]))
+        cases = {"no bytes hash": (self.prior, None), "other bytes": (self.prior, "f" * 64),
+                 "a CPU-time end": (bad_end(reason="2"), self.sha),
+                 "z = 29": (bad_end(redshift="29.0"), self.sha), "z NaN": (bad_end(redshift="nan"), self.sha),
+                 "z infinite": (bad_end(redshift="inf"), self.sha), "no z": (bad_end(redshift=None), self.sha),
+                 "a format-3 prior failing the strict check": (dict(self.prior, format=q.FORMAT), self.sha)}
+        for why, (prior, sha) in cases.items():
+            with self.subTest(why):
+                end = prior["dumps"]["unbroken"][-1]
+                self.assertTrue(q.start_source_problems(prior, end, self.build, "l2", sha), why)
 
     def test_wrong_sources_fail(self):
         mid = self.prior["dumps"]["unbroken"][-2]
@@ -179,7 +194,7 @@ class StartSource(unittest.TestCase):
         cases["no source at all"] = (self.prior, None, self.build)
         for why, (prior, entry, build) in cases.items():
             with self.subTest(why):
-                self.assertTrue(q.start_source_problems(prior, entry, build, "l2"), why)
+                self.assertTrue(q.start_source_problems(prior, entry, build, "l2", self.sha), why)
 
 
 if __name__ == "__main__":

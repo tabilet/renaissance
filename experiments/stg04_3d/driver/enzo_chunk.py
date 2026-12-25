@@ -238,6 +238,7 @@ def redshift_slots(prm, problems):
 # indented or trailing copy that Enzo ignores (Dots' 06:45 UTC review). Enzo also stops reading
 # after a second triple-quote line and splits lines over 511 characters, so both are refused.
 GRAMMAR_KEYS = (tuple(OUTPUT_LAYOUT) + OUTPUT_MODES_OFF + ORDER_OFF + UNSUPPORTED_OUTPUT_KEYS
+                + ("ParallelRootGridIO", "ParallelParticleIO", "NumberOfParticleAttributes")
                 + ("GlobalDir", "DataDumpNumber", "RestartDumpNumber", "StopCycle", "StopTime",
                    "StopCPUTime", "InitialCPUTime", "CosmologyFinalRedshift", "InitialCycleNumber")
                 + eo.SEAL_KEYS + (eo.PROBE_KEY,))
@@ -471,14 +472,21 @@ class Segment1Enzo:
             self._binary_sha256 = sha256(self.binary)
         return self._binary_sha256
 
-    def seal(self, name):
-        return dump_seal.seal(self.root, name, self.binary_sha256())
+    def seal(self, name, expected=None):
+        """Seal the dump from the hashes the verifier took (driver/dump_seal.seal)."""
+        return dump_seal.seal(self.root, name, self.binary_sha256(), expected)
 
     def check_seal(self, name, digest):
-        bad = dump_seal.check(self.root, name, digest, self.binary_sha256())
+        """Authenticate the seal and keep the file map from those very bytes for the launch."""
+        bad, files = dump_seal.authenticate(self.root, name, digest, self.binary_sha256())
+        self._sealed_ok.pop(name, None)
         if not bad:
-            self._sealed_ok[name] = dump_seal.files_of(self.root, name)
+            self._sealed_ok[name] = files
         return bad
+
+    def launched_before(self):
+        """True once any attempt directory exists: a launch was at least begun (durable)."""
+        return any(re.fullmatch(r"attempt-\d{3}", d) for d in os.listdir(self.root))
 
     # -- the in-flight record -------------------------------------------------------------
     def _inflight_path(self):
@@ -653,11 +661,19 @@ class Segment1Enzo:
             os.makedirs(here)
             for f in dump_files(resume):
                 os.chmod(f, 0o444)                      # shared inode: links are read-only too
-            before = hashes(resume)
-            if self.require_seal and before != self._sealed_ok.pop(resume, None):
-                os.rmdir(here)
-                raise RuntimeError(f"the resume dump {resume} was not checked against its seal "
-                                   "just before launch, or changed since")
+            if self.require_seal:
+                # the snapshot authenticated just before, used once: the whole directory again,
+                # regular read-only files only, exactly the sealed sizes and hashes
+                snap = self._sealed_ok.pop(resume, None)
+                files, listed = dump_seal.listing(resume)
+                writable = [f for f in files if os.lstat(os.path.join(src_dir, f)).st_mode & 0o222]
+                if snap is None or listed or writable or files != snap:
+                    os.rmdir(here)
+                    raise RuntimeError(f"the resume dump {resume} was not checked against its seal "
+                                       "just before launch, or changed since")
+                before = {f: v["sha256"] for f, v in files.items()}
+            else:
+                before = hashes(resume)
             self._inflight(resume_sha256=before)
             for f in dump_files(resume):
                 if os.path.basename(f) == name:
@@ -861,6 +877,7 @@ def journal_writer(root):
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
+        dump_seal._fsync_dir(root)        # the rename itself is durable before anything is released
     return write
 
 
