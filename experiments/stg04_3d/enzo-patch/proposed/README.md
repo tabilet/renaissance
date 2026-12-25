@@ -114,3 +114,23 @@ not in `run.py`.
   restarted run's chemistry differed from the unbroken run's from the first step. The patch
   passes the initial redshift's time (`InitialTimeInCodeUnits`) whenever `ComovingCoordinates`
   is on; a new run's `MetaData.Time` is exactly that time, so a new run is unchanged.
+
+## stg04-particle-order.diff (proposed, after the restart-grackle patch)
+
+Found on the real build, cosmology fixture (spec §7a): every dump write re-sorts each grid's
+particles in memory with `SortParticlesByNumber`, a quicksort on the particle number alone.
+Dark matter and tracer numbers overlap, so the sort is not canonical, and the new order changes
+the rounding of later particle sums (deposition). Early in a run this did not show; by cycle 92
+(z ≈ 32) an uninterrupted run that writes a dump every 10 cycles differs from one that writes
+none, and a restart from a phase-1 stop differs from the run it was stopped from (up to about
+2 × 10⁻⁸ relative in a trace species, 3 × 10⁻⁹ in velocities, 2 × 10⁻¹³ in energies, same grids
+and tree). Two identical runs are bitwise equal, so the build is deterministic.
+
+The patch adds `grid::Stg04SortParticlesCanonical`, a stable merge sort of an index permutation
+by (type, number), which is a strict order (numbers are unique within a type), applied to every
+particle array. `RebuildHierarchy` calls it on every grid of every rebuilt level after the grid
+IDs are set, and the dump writers call it in place of `SortParticlesByNumber` (unless
+`OutputParticleTypeGrouping`), so a write after a rebuild finds the order already canonical
+and changes nothing, and a restart's start-up rebuild reaches the same order as the
+uninterrupted run's loop rebuild. It changes only the order of particles in memory and in the
+files, never a value; results differ from the unpatched build in the last bits.

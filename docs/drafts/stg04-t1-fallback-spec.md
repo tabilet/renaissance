@@ -669,6 +669,34 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   3.6 × 10⁻⁴ relative. So a paired comparison that crosses a planned sample must stop exactly
   there in both arms (the proposed phase-1 stop convention); an ordinary redshift output is not
   at the same time as a stop at that redshift.
+- **Late restarts and the particle order (build `5e09d838`, cosmology fixture, 2 ranks):** a
+  matched-schedule control (segment 2 from the z = 30 stop, stopped by `StopCycle = 100` and
+  resumed to z = 25, against segment 2 run straight through) was not bitwise equal, and with a
+  dump every cycle the two already differed one step after the cycle-100 restart (same grids and
+  tree; at most 2 × 10⁻⁸ relative in HeIII, 3 × 10⁻⁹ in velocities, 2 × 10⁻¹³ in energies; no
+  floor events). The same held for a second segment-2 restart at 97, for a segment-1 restart at
+  cycle 90 (z ≈ 33) compared at the z = 30 stop, and at cycle 92 with Grackle on and with it
+  off. Two identical runs are bitwise equal at every dump to cycle 92, but a run that writes a
+  dump every 10 cycles differs at 92 from one that writes none. Cause: every dump write re-sorts
+  each grid's particles in memory with `SortParticlesByNumber`, a quicksort on the number alone,
+  and dark matter and tracer numbers overlap, so the order (and with it the rounding of later
+  deposition sums) depends on whether and when a dump was written or read. The earlier exact
+  chains were all early (cycles 10 to 40). Proposed `stg04-particle-order.diff` keeps particles
+  in one canonical order by (type, number) after every rebuild and in the writers. Build
+  `0b4b6197` (fallback set plus the grackle patch plus this one): to cycle 92, no dumps, dumps
+  every 10 cycles, and a stop at 90 resumed to 92 are all bitwise equal (`compare_dumps`, state
+  and every dataset); at cycles 10 and 40 it holds the same state as before, particle by
+  particle. The earlier 1-, 2- and 8-rank chains and mask witnesses were on the build without it
+  and are to be rerun on it. Also seen: a stop that falls on a cycle with a regular dump (cycle 90
+  with dumps every 10, cycle 97 with dumps every cycle) writes one dump, phase 1, reason 2.
+- **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
+  unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
+  dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose
+  restart wrote `DD0001` again). In the adapter's layout that name is the directory the resume
+  dump is hard-linked into. `enzo_chunk.next_numbers` now raises `DataDumpNumber` or
+  `RedshiftDumpNumber` in the restart's own copy of the parameters past the resume dump's number
+  (file names only; new test). The adapter's time-limit stops were written by CheckForOutput in
+  the real runs and were not affected.
 - **Same-time mixed phase, synthetic negative control** (Dots, 01:07 UTC): the real adapter's
   scanner and the real runner, with a fake Enzo that forces a phase-1 data dump and a phase-0
   redshift dump on one cycle, once mid-segment and once at the final redshift: the runner fails

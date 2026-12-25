@@ -1,0 +1,115 @@
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -1651,6 +1651,9 @@
+ /* Particles: sort particle data in ascending order by number (id) or type. */
+ 
+ void SortParticlesByNumber();
++/* STG-04: one fixed particle order, by (type, number), stable and canonical, so that
++   writing a dump or restarting from one does not change the order later sums see */
++void Stg04SortParticlesCanonical();
+ void SortActiveParticlesByNumber();
+ void SortParticlesByType();
+ 
+--- a/src/enzo/Grid_Group_WriteGrid.C
++++ b/src/enzo/Grid_Group_WriteGrid.C
+@@ -1170,7 +1170,7 @@
+     if (OutputParticleTypeGrouping)
+       this->SortParticlesByType();
+     else
+-      this->SortParticlesByNumber();
++      this->Stg04SortParticlesCanonical();   /* STG-04: the order memory already holds */
+  
+     /* Create a temporary buffer (64 bit). */
+  
+--- a/src/enzo/Grid_SortParticlesByNumber.C
++++ b/src/enzo/Grid_SortParticlesByNumber.C
+@@ -70,3 +70,62 @@
+  
+   return;
+ }
++
++
++/* STG-04: sort this grid's particles by (type, number), a strict order since numbers are
++   unique within a type, with a merge sort of an index permutation, then apply it to every
++   particle array. The result depends only on the particles, never on their order before. */
++
++static int Stg04Before(const int *t, const PINT *n, int a, int b)
++{
++  if (t[a] != t[b]) return t[a] < t[b];
++  return n[a] < n[b];
++}
++
++void grid::Stg04SortParticlesCanonical()
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfParticles <= 1)
++    return;
++  int n = NumberOfParticles, i, dim, j;
++  int *idx = new int[n], *tmp = new int[n];
++  for (i = 0; i < n; i++) idx[i] = i;
++  for (int width = 1; width < n; width *= 2)
++    for (int lo = 0; lo < n; lo += 2*width) {
++      int mid = min(lo + width, n), hi = min(lo + 2*width, n), a = lo, b = mid, k = lo;
++      while (a < mid && b < hi)
++        tmp[k++] = Stg04Before(ParticleType, ParticleNumber, idx[b], idx[a]) ? idx[b++] : idx[a++];
++      while (a < mid) tmp[k++] = idx[a++];
++      while (b < hi) tmp[k++] = idx[b++];
++      for (k = lo; k < hi; k++) idx[k] = tmp[k];
++    }
++  delete [] tmp;
++  int sorted = 1;
++  for (i = 0; i < n; i++) if (idx[i] != i) { sorted = 0; break; }
++  if (!sorted) {
++    FLOAT *bufF = new FLOAT[n];
++    float *buff = new float[n];
++    for (dim = 0; dim < GridRank; dim++) {
++      for (i = 0; i < n; i++) bufF[i] = ParticlePosition[dim][idx[i]];
++      for (i = 0; i < n; i++) ParticlePosition[dim][i] = bufF[i];
++      for (i = 0; i < n; i++) buff[i] = ParticleVelocity[dim][idx[i]];
++      for (i = 0; i < n; i++) ParticleVelocity[dim][i] = buff[i];
++    }
++    for (i = 0; i < n; i++) buff[i] = ParticleMass[idx[i]];
++    for (i = 0; i < n; i++) ParticleMass[i] = buff[i];
++    for (j = 0; j < NumberOfParticleAttributes; j++) {
++      for (i = 0; i < n; i++) buff[i] = ParticleAttribute[j][idx[i]];
++      for (i = 0; i < n; i++) ParticleAttribute[j][i] = buff[i];
++    }
++    PINT *bufN = new PINT[n];
++    for (i = 0; i < n; i++) bufN[i] = ParticleNumber[idx[i]];
++    for (i = 0; i < n; i++) ParticleNumber[i] = bufN[i];
++    delete [] bufN;
++    int *bufT = new int[n];
++    for (i = 0; i < n; i++) bufT[i] = ParticleType[idx[i]];
++    for (i = 0; i < n; i++) ParticleType[i] = bufT[i];
++    delete [] bufT;
++    delete [] bufF;
++    delete [] buff;
++  }
++  delete [] idx;
++}
+--- a/src/enzo/New_Grid_WriteGrid.C
++++ b/src/enzo/New_Grid_WriteGrid.C
+@@ -757,7 +757,7 @@
+     if (OutputParticleTypeGrouping)
+       this->SortParticlesByType();
+     else
+-      this->SortParticlesByNumber();
++      this->Stg04SortParticlesCanonical();   /* STG-04: the order memory already holds */
+ 
+     this->SortActiveParticlesByNumber();
+ 
+--- a/src/enzo/RebuildHierarchy.C
++++ b/src/enzo/RebuildHierarchy.C
+@@ -727,6 +727,13 @@
+     for (Temp = LevelArray[i], j = 0; Temp; Temp = Temp->NextGridThisLevel, j++)
+       Temp->GridData->SetGridID(j);
+ 
++  /* STG-04: every rebuilt grid's particles in the one canonical order, so the order later
++     sums see does not depend on whether a dump was written or read before this rebuild */
++
++  for (i = level; i < MAX_DEPTH_OF_HIERARCHY-1; i++)
++    for (Temp = LevelArray[i]; Temp; Temp = Temp->NextGridThisLevel)
++      Temp->GridData->Stg04SortParticlesCanonical();
++
+ #ifdef DEBUG_AP
+   for (i = level; i < MAX_DEPTH_OF_HIERARCHY-1; i++)
+     for (Temp = LevelArray[i], j = 0; Temp; Temp = Temp->NextGridThisLevel, j++)
