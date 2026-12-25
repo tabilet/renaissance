@@ -62,7 +62,8 @@ EXPECT = {
                schedule=[0, 94, 95]),
     "late": dict(matched=_r(0, 80, 10) + [92], diagnostic=[90], cuts=[], end=92, schedule=[0, 91, 92]),
     "late0": dict(matched=[0, 92], diagnostic=[], cuts=_r(10, 90, 10), end=92, schedule=[0, 91, 92]),
-    "s2": dict(matched=[104], diagnostic=[100], cuts=[97], end=104, schedule=[95, 103, 9], start=[95, "1"]),
+    "s2": dict(matched=[104], diagnostic=[100], cuts=[97], end=104, schedule=[95, 103, 9], start=[95, "1"],
+               end_redshift=25.0),
 }
 END_REASON = {"l2": "1", "s2": "1"}     # z = 30 and z = 25 are StopTime stops; the rest stop on StopCycle
 FORMAT = 3
@@ -136,6 +137,38 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 
 def _digest(m):
     return hashlib.sha256(json.dumps({int(k): v for k, v in m.items()}, sort_keys=True).encode()).hexdigest()
+
+
+SOURCE_KEYS = ("path", "cycle", "phase", "reason", "time", "redshift", "files")
+
+
+def start_source_entry(prior):
+    """The dump a z = 30 -> 25 pair starts from: the prior pair's named redshift dump when it
+    recorded one, else its unbroken run's last dump; either way taken from the prior record's
+    own unbroken inventory (Dots' 12:31 UTC review: one rule, whichever branch)."""
+    inv = (prior.get("dumps") or {}).get("unbroken") or []
+    want = prior.get("z30_source") or (inv[-1]["path"] if inv else None)
+    return next((x for x in inv if x.get("path") == want), None)
+
+
+def start_source_problems(prior, entry_now, binary_sha, start_name):
+    """Problems binding a start source to the prior pair's accepted end on the same build."""
+    pr = []
+    ref = start_source_entry(prior)
+    if prior.get("verdict") != "pass":
+        pr.append(f"{start_name}'s record did not pass")
+    if ref is None:
+        return pr + [f"{start_name}'s record names no start source in its inventory"]
+    if ref is not (prior["dumps"]["unbroken"] or [None])[-1]:
+        pr.append(f"{start_name}'s start source is not its unbroken run's end dump")
+    if ref.get("phase") != "1" or ref.get("cycle") != EXPECT[start_name]["end"]:
+        pr.append(f"{start_name}'s start source is not the phase-1 end at cycle {EXPECT[start_name]['end']}")
+    if prior.get("binary_sha256") != binary_sha:
+        pr.append(f"{start_name} was made on another build")
+    if entry_now is None or any(entry_now.get(k) != ref.get(k) for k in SOURCE_KEYS):
+        pr.append(f"the start source does not match {start_name}'s recorded end dump in "
+                  f"{[k for k in SOURCE_KEYS if (entry_now or {}).get(k) != ref.get(k)]}")
+    return pr
 
 
 def planned_logs(name):
@@ -319,10 +352,25 @@ def strict_gate(rec, records_dir=None, verify_files=True):
         if records_dir is None or not os.path.exists(os.path.join(records_dir, f"{P['start']}.json")):
             pr.append(f"no {P['start']} record to bind the start source to")
         else:
-            prior = json.load(open(os.path.join(records_dir, f"{P['start']}.json")))
-            end = (prior.get("dumps", {}).get("unbroken") or [{}])[-1]
-            if prior.get("verdict") != "pass" or end.get("files") != st.get("files") or end.get("path") != st.get("path"):
-                pr.append(f"start source is not {P['start']}'s passing phase-1 end dump")
+            with open(os.path.join(records_dir, f"{P['start']}.json")) as f:
+                prior = json.load(f)
+            pr += start_source_problems(prior, st, rec.get("binary_sha256"), P["start"])
+        staged = rec.get("staged") or {}
+        pf = os.path.basename(st.get("path", ""))
+        for arm in ("unbroken", "stopped"):
+            got = staged.get(arm) or {}
+            if sorted(got) != sorted(st.get("files") or {}) or any(got[k] != st["files"][k] for k in got if k != pf) \
+                    or got.get(pf) != (st.get("files") or {}).get(pf):
+                pr.append(f"the {arm} arm was not staged from an exact copy of the start source")
+        for arm, X in (("unbroken", A), ("stopped", B)):
+            z = X.get(E["end"], {}).get("redshift")
+            if z is None or abs(float(z) - E["end_redshift"]) > 1e-9:
+                pr.append(f"{arm} does not end at z = {E['end_redshift']}")
+    # dumps only one arm wrote: each at its own arm's logged time for that cycle
+    for arm, X, m in (("unbroken", A, ma), ("stopped", B, mb)):
+        for c in sorted(set(X) - set(common)):
+            if c < E["end"] and (m.get(str(c)) is None or float(m[str(c)][1]) != float(X[c].get("time", "nan"))):
+                pr.append(f"the {arm} dump at cycle {c} is not at its logged time")
     if rec.get("problems"):
         pr.append(f"the record lists problems: {rec['problems'][:3]}")
     return pr
@@ -508,25 +556,23 @@ def pair(name, binary, out):
         rec["earlier_output_kept"] = os.path.relpath(kept, RUNS)
     full, chain = os.path.join(root, "unbroken"), os.path.join(root, "stopped")
     if start:
-        prior = json.load(open(os.path.join(out, f"{start}.json")))
-        src = prior.get("z30_source")
-        if not src:      # no redshift output: the unbroken run's own phase-1 end-of-run dump at z = 30
-            last = prior["dumps"]["unbroken"][-1]
-            if last["phase"] != "1":
-                raise RuntimeError(f"{start}'s unbroken run did not end on a phase-1 dump")
-            src = last["path"]
-            if {os.path.basename(f): sha(f) for f in sorted(ec.dump_files(os.path.join(RUNS, src)))} != last["files"]:
-                raise RuntimeError(f"{src} no longer matches its recorded hashes")
-            now = dump_record(os.path.join(RUNS, src))
-            if prior.get("verdict") != "pass" or prior.get("binary_sha256") != sha(binary) or \
-                    [now[k] for k in ("cycle", "phase", "reason", "time", "redshift")] != \
-                    [last[k] for k in ("cycle", "phase", "reason", "time", "redshift")]:
-                raise RuntimeError(f"{src} is not {start}'s passing end dump on this build")
+        with open(os.path.join(out, f"{start}.json")) as f:
+            prior = json.load(f)
+        ref = start_source_entry(prior)
+        if ref is None:
+            raise RuntimeError(f"{start}'s record names no start source")
+        src = ref["path"]
+        now = dump_record(os.path.join(RUNS, src))
+        bad = start_source_problems(prior, now, sha(binary), start)
+        if bad:                          # before anything is staged, whichever branch named it
+            raise RuntimeError("; ".join(bad))
         src_abs = os.path.join(RUNS, src)
         rec["start_source"] = dump_record(src_abs)
         for d in (full, chain):
             os.makedirs(d)
         a = stage_from(full, src_abs); b = stage_from(chain, src_abs)
+        rec["staged"] = {arm: {os.path.basename(f): sha(f) for f in sorted(ec.dump_files(p))}
+                         for arm, p in (("unbroken", a), ("stopped", b))}   # before any edit
         for p in (a, b):
             edit_file(p, {"CosmologyFinalRedshift": "25", "StopCycle": "100000"})
         a_launch = sha(a)                # taken before the launch, as Enzo reads it

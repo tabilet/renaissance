@@ -150,5 +150,37 @@ class MaskGate(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
 
 
+class StartSource(unittest.TestCase):
+    """The z = 30 -> 25 source rule, for both ways a prior record can name it (Dots' 12:31 UTC)."""
+    def setUp(self):
+        with open(os.path.join(HERE, "records-025602ad", "l2.json")) as f:
+            self.prior = json.load(f)
+        self.end = copy.deepcopy(self.prior["dumps"]["unbroken"][-1])
+        self.build = self.prior["binary_sha256"]
+
+    def test_both_ways_of_naming_it_pass(self):
+        self.assertEqual(q.start_source_problems(self.prior, self.end, self.build, "l2"), [])
+        named = dict(self.prior, z30_source=self.end["path"])
+        self.assertEqual(q.start_source_problems(named, self.end, self.build, "l2"), [])
+
+    def test_wrong_sources_fail(self):
+        mid = self.prior["dumps"]["unbroken"][-2]
+        cases = {
+            "a named source that is not the end dump": (dict(self.prior, z30_source=mid["path"]), mid, self.build),
+            "a named source missing from the inventory": (dict(self.prior, z30_source="l2/unbroken/RD0000/RedshiftOutput0000"), self.end, self.build),
+            "another build": (self.prior, self.end, "0" * 64),
+            "the prior did not pass": (dict(self.prior, verdict="fail"), self.end, self.build),
+        }
+        for k in ("time", "reason", "redshift", "cycle", "phase", "path"):
+            e = dict(self.end); e[k] = "x"
+            cases[f"source {k} differs"] = (self.prior, e, self.build)
+        e = copy.deepcopy(self.end); e["files"][next(iter(e["files"]))] = "c" * 64
+        cases["a source file hash differs"] = (self.prior, e, self.build)
+        cases["no source at all"] = (self.prior, None, self.build)
+        for why, (prior, entry, build) in cases.items():
+            with self.subTest(why):
+                self.assertTrue(q.start_source_problems(prior, entry, build, "l2"), why)
+
+
 if __name__ == "__main__":
     unittest.main()

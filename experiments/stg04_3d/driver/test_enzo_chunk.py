@@ -588,6 +588,57 @@ class JournalAndRunner(unittest.TestCase):
                 fresh = ec.load_state(root, Segment1Runner(*[None] * 8))   # and so journaled
                 self.assertTrue(fresh.resume.endswith("DD0001"))
 
+    def _runner(self, root, fake, verify):
+        a = adapter(root, fake)
+        deleted = []
+
+        def pause(why):
+            raise chain.StopRun(why)
+        run = Segment1Runner(invoke=a.invoke, verify=verify,
+                             delete=lambda n: deleted.append(n) or True, gate=lambda: None,
+                             pause=pause, clock=lambda: 0.0, charge=lambda s: None,
+                             remaining_s=lambda: 36 * 3600.0, scan=a.scan,
+                             journal=ec.journal_writer(root), select_endpoint=a.select_endpoint)
+        return run, deleted
+
+    def _kept_earlier(self, root, run, deleted, names):
+        self.assertTrue(run.resume.endswith("DD0001"))                   # the earlier point kept
+        self.assertEqual([os.path.basename(x) for x in run.lineage], ["DD0001"])
+        self.assertIsNone(run.final)
+        self.assertEqual(deleted, [])                                      # nothing released
+        self.assertEqual(sorted(os.path.basename(x) for x in run.held + run.evidence), names)
+        for x in run.held + run.evidence:
+            self.assertTrue(os.path.exists(x))                             # every file kept
+        fresh = ec.load_state(root, Segment1Runner(*[None] * 8))           # and so journaled
+        self.assertTrue(fresh.resume.endswith("DD0001"))
+        self.assertEqual([os.path.basename(x) for x in fresh.lineage], ["DD0001"])
+        self.assertIsNone(fresh.final)
+        self.assertEqual(sorted(os.path.basename(x) for x in fresh.held + fresh.evidence), names)
+
+    def test_a_same_cycle_peer_that_fails_verification_stops_the_cycle(self):
+        # Dots' 03:12 and 01:07 UTC reviews: two same-phase saves of one state, one failing its
+        # verification, mid-segment and at the end: the cycle is not used, nothing is promoted
+        for second in ([(2, 50, 55.0, "data", 1), (0, 50, 55.0, "redshift", 1)],
+                       [(2, 90, 30.0, "data", 1), (0, 90, 30.0, "redshift", 1)]):
+            with self.subTest(cycle=second[0][1]), tempfile.TemporaryDirectory() as root:
+                fake = FakeEnzo([[(1, 40, 61.0, "data")], second])
+                run, deleted = self._runner(root, fake, lambda n: "RedshiftOutput" not in n)
+                with self.assertRaises(chain.Failure):
+                    run.write()
+                self._kept_earlier(root, run, deleted, ["DD0001", "DD0002", "RedshiftOutput0000"])
+
+    def test_a_chunk_ending_on_phase_0_saves_only_is_never_promoted(self):
+        # the endpoint written with phase 0 only (no restartable stop at z = 30)
+        for second in ([(2, 90, 30.0, "data", 0)], [(2, 90, 30.0, "data", 0), (0, 90, 30.0, "redshift", 0)]):
+            with self.subTest(n=len(second)), tempfile.TemporaryDirectory() as root:
+                fake = FakeEnzo([[(1, 40, 61.0, "data")], second])
+                run, deleted = self._runner(root, fake, lambda n: True)
+                with self.assertRaises(chain.Failure) as cm:
+                    run.write()
+                self.assertIn("no restartable checkpoint", str(cm.exception))
+                names = ["DD0001", "DD0002"] + (["RedshiftOutput0000"] if len(second) == 2 else [])
+                self._kept_earlier(root, run, deleted, sorted(names))
+
     def test_interrupted_attempt_charged_and_rescanned(self):
         with tempfile.TemporaryDirectory() as root:
             t = [10000.0]
