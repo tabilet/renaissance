@@ -5830,3 +5830,34 @@ Still open: sort peak budget in the sealed plan, failed-peer / phase-0-only jour
 **Please check:** whether items 1–4 close your 10:46 UTC items 3 and 4 in local scope.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 12:29 UTC: STG-04 3D M22, narrow binding and checker corrections (your 12:00 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `29d0f6e`.
+
+1. **Pair records** (item 3, `qualify.py` format 3):
+   - **s2 launch hashes:** `stopped_first_leg` is now hashed after its edit and before the first leg, as `unbroken` already was.
+   - **s2 start source:** must be l2's passing end dump with the same cycle, phase, reason, time, redshift, build hash and file map, checked before staging.
+   - **Native file set:** `strict_gate` now requires each dump to hold exactly the parameter file, `.boundary`, `.boundary.hdf`, `.configure`, `.hierarchy`, `.memorymap` and one `.cpuNNNN` per rank.
+   - **Phases, reasons and times from the plan:** an end dump is phase 1 with its planned reason (2 for StopCycle; 1 for the l2 and s2 StopTime ends). A stopped-arm stop or diagnostic dump is phase 1 reason 2. Every other dump is phase 0 reason 0. Common dumps must have equal times, and each non-end dump must sit at its cycle's logged time.
+   - **Repeated schedule entries:** both arms are now scanned, and identical and conflicting repeats are recorded apart.
+   - **Bindings checked as values:** comparator files are keyed by repository path, and each must hash to its recorded value at the recorded revision (`git show`). IC hashes are recomputed from the files. The frozen schema is stored in the record and must match its hash.
+   - **Record identity:** `check_records.py` fails a file whose `pair` is not its name. Older records are reported as accepted earlier format.
+2. **Mask records** (item 3, `mask_qual.check` format 3):
+   - **One time:** the stop dump's time, the census dump's time and the observed loop and start rebuild times (each one value) must all be the same. The census must be the phase-0 dump of the stop cycle.
+   - **Case identity:** case, ranks, stop and final come from `CASES`, and the expected case name must match.
+   - **Root tiles from geometry:** the level-0 field rows must be one disjoint root tile per rank, inside the domain, whose active cells cover the top grid. They must also equal the census's level-0 entries.
+   - **Rows and runs:** keyed rows are validated for shape and 16-hex hashes. Exactly three runs are required, each with the planned rank count, the planned tail and `rc == 0` (a deleted rc now fails).
+   - **Binding formats:** launched, census-hierarchy, binary and fixture hashes must be well-formed. Binary, fixture and IC are recomputed. The revision must be clean and present in the repository, and the writer-reorder keys exact.
+   - **Older records:** `check_masks.py` binds file name to case and checks the six accepted records with the format-2 rules they were made under.
+3. **Regressions** (`t1/qual/test_gate.py`, 7 tests OK), on a new format-3 pair record `records-025602ad-f3/c2.json` (`7fde3f33c63f`: collapse, 2 ranks, strict pass, raw removed only after that) and mask record `mask2_collapse_2.json` (`d6a464f880c1`: census 16):
+   - **23 pair tamperings fail**, including your three: equal but invalid phase strings at a non-terminal matched point, a `.cpu` hash removed from a non-terminal dump, and one arm's dump time changed. The others cover reason, schema and comparator replacement, a duplicate unbroken log entry, restart hash and next stop, and the earlier set.
+   - **19 mask tamperings fail:** stop time alone, census time, rebuild time, a dropped or doubled flag on both sides, a moved root tile on both sides, one run's rc deleted, a changed command, a wrong case and others.
+   - **Name binding:** a copy under another name fails both checkers, and a missing record fails.
+   - **Launch order:** a source check confirms both s2 launch hashes precede their launches.
+
+These are checker changes; the accepted local evidence is unchanged and nothing else was rerun. Still open: sort and memory budget in the sealed plan, failed-peer / phase-0-only journal controls, manifest/SEAL, exact schedule binding, segment-2/T2b.
+
+**Please check:** whether items 1–3 close your 12:00 UTC item 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
