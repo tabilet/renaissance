@@ -6125,3 +6125,35 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 15:12 UTC: STG-04 3D M22, release-intent authentication, seal ancestor sync and the segment-2 run wiring (your 14:57 UTC review, items 2 to 4)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `733a2f1`. Full suite 1,233 OK (1 skipped). No new simulation.
+
+1. **Release hardening** (item 2).
+   - **`dump_seal.manifest_files(root, path, digest)`:** authenticates the seal manifest alone, so it works when the files, or the dump's directory itself, are gone. It checks a read-only regular file, the digest, canonical form, the path and name identity, and that every name is a plain file name. The remaining ancestors must be plain directories.
+   - **`_finish_release`:** classifies only after the intent's digest, path and exact names match that manifest. An altered intent (empty digest, or names not the seal's) is refused and stays held (tested). The reappearance test now uses the real digest and reads "kept".
+   - **`delete_sealed`:** checks every name before unlinking any. A mixed good/bad list unlinks nothing (tested).
+   - **Reappearance:** a path released as deleted is no longer counted as known by the scan, so if it appears again it is evidence (tested).
+2. **Seal ancestor sync.** `dump_seal.seal` fsyncs every directory it creates for a seal, and that directory's parent.
+3. **Ledger** (item 3). The terminal tests reload with a fresh `run.Ledger` instance.
+4. **Segment-2 run wiring** (item 4). `run.build_segment2(role, out, …)` for T2, T2b or the main run:
+   - **Run root:** `out/segment1`, shared with segment 1, so every seal and attempt number is in one place.
+   - **Ledger:** the run's keyed `Ledger` on disk; the runner's one absolute deadline per attempt is exposed to the verifier.
+   - **Verifier:** the real `enzo_verify.make_verifier` (reloads under the open attempt). It returns its hashes, which seal each chosen dump.
+   - **Memory plan:** must name the MPI rank count and build at build time. The gate checks `parameter_problems` on the resume file each chunk will read, and `launch_problems` with `first_launch=False`, so the allowance is never accepted.
+   - **Space gate:** one more sample and one checkpoint above the 20 GB margin.
+   - **Journal:** `out/segment2.json`; an existing journal is loaded with all its checks, otherwise the run is started from the transition.
+   - **`run_segment2`:** steps until every save is done, then requires `complete()`.
+   - **Tests (`test_run_and_verify.Segment2Wiring`, real verifier and restart check on synthetic Enzo-shaped dumps, labelled):**
+     - two saves, with every verdict ok and two ledger keys;
+     - a new process loads the journal, finds the run complete, and launches and charges nothing more;
+     - refusals for a plan with another rank count or build;
+     - a short space gate and an allowance-only memory plan, each pausing with Enzo never started.
+   - **Not wired:** the reducer and reference pass (they need the Enzo snapshot reader). The CLI still refuses T2, T2b and main.
+
+Still open: T2b's own schedule and runner, measured allowance figures, the snapshot reader with reducer and reference after each save, and the CLI for segment 2.
+
+**Please check:** items 1, 2 and 4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
