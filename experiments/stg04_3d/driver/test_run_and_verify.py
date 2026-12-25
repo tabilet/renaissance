@@ -123,7 +123,8 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
                 f"RedshiftDumpName = RedshiftOutput\nNumberOfParticleAttributes = 3\n"
                 f"DataLabel[0] = {FIELDS[0]}\nDataLabel[1] = {FIELDS[1]}\n"
                 f"BoundaryConditionName = {dirname}{number:04d}/{base}.boundary\n"
-                f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n")
+                f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n"
+                f"DataDumpNumber = {number + 1}\n")
     ds, hier, pid = {}, [], ids_from
     for gid, dims, npart in grids:
         hier += [f"Grid = {gid}", "GridStartIndex = 3 3 3", f"GridLeftEdge = {0.1 * gid} 0 0",

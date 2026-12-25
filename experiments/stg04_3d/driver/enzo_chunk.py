@@ -105,20 +105,45 @@ def same_redshift(a, b):
     return abs(a - b) <= Z_RTOL * (1 + abs(b))
 
 
-def next_numbers(name, prm):
-    """The output counters a restart from dump `name` must start past. Enzo's end-of-run dump
-    (EvolveHierarchy.C, "do one last one") is written with DataDumpNumber not incremented,
-    unlike CheckForOutput's (DataDumpNumber++), so a restart from it writes its first dump under
-    the resume dump's own name, into the directory the adapter has hard-linked the resume
-    dump into (found on the real build, spec §7a). Returns the counters to raise, if any; it
-    changes only file numbering."""
-    out = {}
-    for key, base in (("DataDumpNumber", prm.get("DataDumpName", "data")),
-                      ("RedshiftDumpNumber", prm.get("RedshiftDumpName", "RedshiftOutput"))):
-        m = re.fullmatch(re.escape(base) + r"(\d+)", name)
-        if m and key in prm and int(prm[key]) <= int(m.group(1)):
-            out[key] = str(int(m.group(1)) + 1)
-    return out
+UNSUPPORTED_OUTPUT_KEYS = ("GlobalDir", "LocalDir", "ExtraDumpName", "ExtraDumpDir")
+
+
+def staging_guard(resume_dir, name, prm):
+    """(raised counters, problems) for restarting from dump `name` staged in a directory named
+    `resume_dir` (the dump's own directory name, as the adapter links it). Enzo names its dump
+    directories by kind: DataDumpDir + DataDumpNumber (counted up from the parameter file's
+    value), RedshiftDumpDir + the index i of each CosmologyOutputRedshift[i] still pending (a
+    custom CosmologyOutputRedshiftName[i] has no number), RestartDumpDir + RestartDumpNumber
+    (CheckForOutput.C, Group_WriteAllData.C). Its end-of-run dump keeps DataDumpNumber at its
+    own number, so a restart from it would write its first dump into the staged directory
+    (found on the real build, spec §7a). The data and restart counters are raised past the
+    staged number in the restart's own parameter copy (file names only); a pending redshift slot
+    or a custom output name that resolves to the staged directory, or an output layout this
+    guard does not model, is refused before anything is linked (Dots' 03:12 UTC review)."""
+    raised, problems = {}, []
+    for k in UNSUPPORTED_OUTPUT_KEYS:
+        if k == "GlobalDir" and prm.get(k, ".").strip() in (".", "./"):
+            continue                     # Enzo writes "GlobalDir = ." itself: the working directory
+        if k in prm:
+            problems.append(f"the resume dump sets {k}, an output layout this guard does not model")
+    m = re.fullmatch(r"(.*?)(\d{4,})", resume_dir)
+    stem, num = (m.group(1), int(m.group(2))) if m else (resume_dir, None)
+    for key, dkey, ddef in (("DataDumpNumber", "DataDumpDir", "DD"),
+                            ("RestartDumpNumber", "RestartDumpDir", "RS")):
+        if num is not None and prm.get(dkey, ddef) == stem:
+            if key not in prm:
+                problems.append(f"the resume dump states no {key}")
+            elif int(prm[key]) <= num:
+                raised[key] = str(num + 1)
+    for k, v in prm.items():
+        mm = re.fullmatch(r"CosmologyOutputRedshift\[(\d+)\]", k)
+        if mm and float(v) != -1 and num is not None and prm.get("RedshiftDumpDir", "RD") == stem \
+                and int(mm.group(1)) == num:
+            problems.append(f"pending redshift output slot {mm.group(1)} would be written into the "
+                            f"staged directory {resume_dir}")
+        if re.fullmatch(r"CosmologyOutputRedshiftName\[(\d+)\]", k):
+            problems.append(f"{k} is a custom output name, which this guard does not resolve")
+    return raised, problems
 
 
 def dumps_in(attempt_dir, final_z):
@@ -429,6 +454,8 @@ class Segment1Enzo:
             with open(resume) as f:
                 original = f.read()
             bad = eo.launch_check(original)
+            raised, clash = staging_guard(os.path.basename(src_dir), name, read_params(resume))
+            bad += clash
             if bad:          # before anything is linked or Enzo starts (Dots' 21:49 review)
                 raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
             here = os.path.join(d, os.path.basename(src_dir))
@@ -449,7 +476,7 @@ class Segment1Enzo:
             param = os.path.join(here, name)
             with open(param, "w") as f:
                 f.write(set_params(original, dict({"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"},
-                                                  **next_numbers(name, read_params(resume)))))
+                                                  **raised)))
             links.append(param)
             argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
         self._inflight(argv=argv)

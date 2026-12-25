@@ -31,7 +31,8 @@ def write_dump(cwd, number, cycle, z, kind="data", grids=2, phase=1):
         f.write(f"InitialCycleNumber  = {cycle}\nCosmologyCurrentRedshift    = {z}\n"
                 f"DataDumpName        = data\nRedshiftDumpName    = RedshiftOutput\n"
                 f"BoundaryConditionName = {dirname}{number:04d}/{name}{number:04d}.boundary\n"
-                f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n")
+                f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n"
+                f"DataDumpNumber = {number + 1}\n")
     for ext in [".hierarchy", ".boundary"] + [f".cpu{i:04d}" for i in range(grids)]:
         with open(stem + ext, "w") as f:
             f.write("x")
@@ -146,15 +147,23 @@ class Adapter(unittest.TestCase):
             self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
             self.assertTrue(all(os.access(f, os.W_OK) for f in ec.dump_files(resume)))  # untouched
 
-    def test_a_restart_never_reuses_the_resume_dumps_number(self):
-        # Enzo's end-of-run dump keeps DataDumpNumber at its own number (spec §7a)
-        self.assertEqual(ec.next_numbers("data0005", {"DataDumpName": "data", "DataDumpNumber": "5"}),
-                         {"DataDumpNumber": "6"})
-        self.assertEqual(ec.next_numbers("data0005", {"DataDumpName": "data", "DataDumpNumber": "6"}), {})
-        self.assertEqual(ec.next_numbers("RedshiftOutput0000", {"RedshiftDumpName": "RedshiftOutput",
-                                                                "RedshiftDumpNumber": "0",
-                                                                "DataDumpNumber": "0"}),
-                         {"RedshiftDumpNumber": "1"})
+    def test_a_restart_never_writes_into_its_staged_dump(self):
+        g = ec.staging_guard
+        self.assertEqual(g("DD0005", "DD0005", {"DataDumpNumber": "5"}), ({"DataDumpNumber": "6"}, []))
+        self.assertEqual(g("DD0005", "DD0005", {"DataDumpNumber": "6"}), ({}, []))
+        self.assertEqual(g("DD0005", "data0005", {"DataDumpDir": "DD", "DataDumpNumber": "2"}),
+                         ({"DataDumpNumber": "6"}, []))
+        self.assertTrue(g("DD0005", "DD0005", {})[1])                     # no counter stated
+        # a pending redshift slot 0 resolves to RD0000, the staged directory: refused
+        self.assertTrue(g("RD0000", "RedshiftOutput0000", {"CosmologyOutputRedshift[0]": "30.0",
+                                                           "DataDumpNumber": "3"})[1])
+        # the consumed slot is omitted from the restart parameters, as Enzo writes them
+        self.assertEqual(g("RD0000", "RedshiftOutput0000", {"CosmologyOutputRedshift[1]": "25.0"}), ({}, []))
+        self.assertTrue(g("RD0000", "x", {"CosmologyOutputRedshiftName[1]": "z25"})[1])
+        self.assertTrue(g("DD0005", "DD0005", {"DataDumpNumber": "9", "GlobalDir": "/x"})[1])
+        self.assertEqual(g("DD0005", "DD0005", {"DataDumpNumber": "9", "GlobalDir": "."}), ({}, []))
+        self.assertEqual(g("RS0002", "restart0002", {"RestartDumpNumber": "2", "DataDumpNumber": "7"}),
+                         ({"RestartDumpNumber": "3"}, []))
         with tempfile.TemporaryDirectory() as root:
             fake = FakeEnzo([[(3, 40, 61.0, "data")], [(4, 90, 30.0, "data")]])
             a = adapter(root, fake)
@@ -171,6 +180,10 @@ class Adapter(unittest.TestCase):
             a.execute = spy
             a.invoke(resume, 3600.0)
             self.assertEqual(seen, ["4"])
+            with open(resume, "a") as f:
+                f.write("GlobalDir = /elsewhere\n")
+            with self.assertRaisesRegex(RuntimeError, "GlobalDir"):
+                a.invoke(resume, 3600.0)
 
     def test_a_cpu_dump_at_the_final_redshift_is_the_endpoint(self):
         with tempfile.TemporaryDirectory() as root:

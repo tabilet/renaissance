@@ -23,7 +23,7 @@
   
 --- a/src/enzo/Grid_SortParticlesByNumber.C
 +++ b/src/enzo/Grid_SortParticlesByNumber.C
-@@ -70,3 +70,62 @@
+@@ -70,3 +70,74 @@
   
    return;
  }
@@ -44,6 +44,16 @@
 +  if (ProcessorNumber != MyProcessorNumber || NumberOfParticles <= 1)
 +    return;
 +  int n = NumberOfParticles, i, dim, j;
++  /* fast path: already strictly increasing, nothing allocated or moved; an equal key is a
++     repeated identity, which the canonical order cannot place, so it is refused */
++  int ordered = 1;
++  for (i = 1; i < n; i++) {
++    if (ParticleType[i-1] == ParticleType[i] && ParticleNumber[i-1] == ParticleNumber[i])
++      ENZO_VFAIL("STG04: particle (type %"ISYM", number %"PISYM") appears twice in one grid\n",
++                 ParticleType[i], ParticleNumber[i]);
++    if (Stg04Before(ParticleType, ParticleNumber, i, i-1)) { ordered = 0; break; }
++  }
++  if (ordered) return;
 +  int *idx = new int[n], *tmp = new int[n];
 +  for (i = 0; i < n; i++) idx[i] = i;
 +  for (int width = 1; width < n; width *= 2)
@@ -56,9 +66,11 @@
 +      for (k = lo; k < hi; k++) idx[k] = tmp[k];
 +    }
 +  delete [] tmp;
-+  int sorted = 1;
-+  for (i = 0; i < n; i++) if (idx[i] != i) { sorted = 0; break; }
-+  if (!sorted) {
++  for (i = 1; i < n; i++)
++    if (ParticleType[idx[i-1]] == ParticleType[idx[i]] && ParticleNumber[idx[i-1]] == ParticleNumber[idx[i]])
++      ENZO_VFAIL("STG04: particle (type %"ISYM", number %"PISYM") appears twice in one grid\n",
++                 ParticleType[idx[i]], ParticleNumber[idx[i]]);
++  {
 +    FLOAT *bufF = new FLOAT[n];
 +    float *buff = new float[n];
 +    for (dim = 0; dim < GridRank; dim++) {
@@ -99,7 +111,33 @@
  
 --- a/src/enzo/RebuildHierarchy.C
 +++ b/src/enzo/RebuildHierarchy.C
-@@ -727,6 +727,13 @@
+@@ -173,6 +173,13 @@
+         Temp->GridData->SetNumberOfActiveParticles(0);
+       }
+ 
++  /* STG-04: the canonical particle order on entry, before anything in the rebuild sums over
++     particles (Dots' 03:12 UTC review) */
++
++  for (i = level; i < MAX_DEPTH_OF_HIERARCHY; i++)
++    for (Temp = LevelArray[i]; Temp; Temp = Temp->NextGridThisLevel)
++      Temp->GridData->Stg04SortParticlesCanonical();
++
+   /* The dynamic grids should be distributed enough to store the
+      particles on each grid, so we'll collect the particles at the
+      finest static subgrid level, which we find here. */
+@@ -409,6 +416,11 @@
+       ParticlesAreLocal = (i > MaximumStaticSubgridLevel);
+       MoveParticles = (ParticlesAreLocal) ? TRUE : FALSE;
+ 
++      /* STG-04: particles collected here are deposited in the canonical order */
++      for (int k = level; k < MAX_DEPTH_OF_HIERARCHY; k++)
++        for (LevelHierarchyEntry *T2 = LevelArray[k]; T2; T2 = T2->NextGridThisLevel)
++          T2->GridData->Stg04SortParticlesCanonical();
++
+       tt0 = ReturnWallTime();
+       DepositParticleMassFlaggingField(LevelArray, i, ParticlesAreLocal);
+       tt1 = ReturnWallTime();
+@@ -727,6 +739,13 @@
      for (Temp = LevelArray[i], j = 0; Temp; Temp = Temp->NextGridThisLevel, j++)
        Temp->GridData->SetGridID(j);
  
