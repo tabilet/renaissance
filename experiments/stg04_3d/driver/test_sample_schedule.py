@@ -128,3 +128,79 @@ class Schedule(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class T2bSchedule(unittest.TestCase):
+    """T2b's sealed schedule from T2's (Dots' open item: T2b's schedule and runner)."""
+
+    def setUp(self):
+        self.cfg = g.VARIANTS["T2"]
+        self.t2 = ss.sealed(self.cfg)
+        self.e1 = 156.0                                   # after T2's kept save 52 (155.18 Myr)
+        self.s = ss.t2b_from_t2(self.t2, self.cfg, self.e1)
+
+    def test_from_t2s_kept_save_on_the_dense_grid(self):
+        s, t2 = self.s, self.t2
+        self.assertEqual(s["source"], {"run": "T2", "schedule_digest": t2["digest"], "save": 52})
+        self.assertEqual(s["slot_offset"], 52)
+        self.assertEqual({k: s["saves"][0][k] for k in ("t_myr", "z")}, {k: t2["saves"][52][k] for k in ("t_myr", "z")})
+        self.assertEqual(s["saves"][0]["kind"], "start")
+        t0 = float(t2["saves"][0]["t_myr"])
+        ts = [float(x["t_myr"]) for x in s["saves"][1:]]
+        self.assertTrue(all(abs((t - t0) / g.T2B_DT_MYR - round((t - t0) / g.T2B_DT_MYR)) < 1e-6 for t in ts))
+        self.assertGreater(ts[0], float(t2["saves"][52]["t_myr"]))
+        self.assertGreaterEqual(ts[-1], self.e1 + g.T2B_SPAN_MYR - g.T2B_DT_MYR)
+        # every T2 1.1 Myr point in range is one of T2b's (k divisible by 4)
+        shared = [x for x in t2["saves"] if ts[0] - 1e-6 <= float(x["t_myr"]) <= ts[-1] + 1e-6]
+        self.assertTrue(shared)
+        for x in shared:
+            self.assertTrue(any(abs(float(x["t_myr"]) - t) < 1e-6 for t in ts), x)
+        self.assertEqual(ss.check_sealed_t2b(s, t2, self.cfg), [])
+        self.assertEqual(ss.slot(s, 1), 53)
+        self.assertEqual(ss.sample_name(1, s), ("RD0053", "RedshiftOutput0053"))
+        self.assertEqual(ss.sample_name(1), ("RD0001", "RedshiftOutput0001"))
+
+    def test_from_the_transition(self):
+        s = ss.t2b_from_t2(self.t2, self.cfg, 100.0)
+        self.assertEqual((s["source"]["save"], s["slot_offset"], s["saves"][0]["z"]), (0, 0, "30"))
+
+    def test_a_changed_schedule_is_refused(self):
+        bad = dict(self.s, saves=[dict(x) for x in self.s["saves"]])
+        bad["saves"][3]["z"] = "26.000000"
+        self.assertTrue(ss.check_sealed_t2b(bad, self.t2, self.cfg))      # the digest
+        body = {k: v for k, v in bad.items() if k != "digest"}
+        bad["digest"] = ss._digest(body)
+        self.assertTrue(ss.check_sealed_t2b(bad, self.t2, self.cfg))      # not the plan's
+        other = dict(self.s, first_e1_myr="160.000000")
+        other["digest"] = ss._digest({k: v for k, v in other.items() if k != "digest"})
+        self.assertTrue(ss.check_sealed_t2b(other, self.t2, self.cfg))
+        t2x = dict(self.t2, digest="0" * 64)
+        self.assertTrue(ss.check_sealed_t2b(self.s, t2x, self.cfg))
+        with self.assertRaises(ValueError):
+            ss.sealed_t2b(dict(self.t2, run="main"), 52, self.e1, [156.0], 98.878665)
+        with self.assertRaises(ValueError):
+            ss.sealed_t2b(self.t2, 5, self.e1, [106.0], 98.878665)        # a transient start
+        with self.assertRaises(ValueError):
+            ss.sealed_t2b(self.t2, 52, self.e1, [155.3], 98.878665)       # off the grid
+
+    def test_chunks_and_staging_use_the_offset_slot(self):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import write_dump
+        import tempfile
+        s = self.s
+        with tempfile.TemporaryDirectory() as d:
+            for i in (1, 2, len(s["saves"]) - 1):
+                src = write_dump(d, 52 + i - 1, 500 + i, float(s["saves"][i - 1]["z"]), kind="redshift")
+                with open(src) as f:
+                    dump = f.read()
+                z = s["saves"][i]["z"]
+                k = ss.slot(s, i)
+                launched = ec.set_params(dump, {"CosmologyFinalRedshift": z, f"CosmologyOutputRedshift[{k}]": z})
+                rd, name = ss.sample_name(i - 1, s)
+                self.assertEqual(rd, f"RD{52 + i - 1:04d}")
+                self.assertEqual(ss.staging_problems(s, i, rd, name, launched), [], i)
+                self.assertEqual(ss.chunk_problems(s, i, launched), [], i)
+                wrong = ec.set_params(dump, {"CosmologyFinalRedshift": z, f"CosmologyOutputRedshift[{i}]": z})
+                self.assertTrue(ss.chunk_problems(s, i, wrong), i)             # T2's own numbering
+                self.assertTrue(ss.staging_problems(s, i, rd, name, ec.set_params(
+                    dump, {f"CosmologyOutputRedshift[{k - 1}]": z})), i)

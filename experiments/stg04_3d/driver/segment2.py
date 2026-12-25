@@ -54,6 +54,7 @@ class Segment2Runner:
     journal: object            # (state) -> None, atomic and durable
     identity: dict             # {"schedule_digest", "binary_sha256", "run"}
     cfg: object = None         # the generator's run config; None only for a fixture schedule
+    source: object = None      # T2b only: (T2's sealed schedule, T2's run config)
     gate: object = None        # () -> None or raises chain.StopRun (space and memory)
     charge: object = None      # (seconds, key) -> False when that key was already charged
     remaining_s: object = None  # () -> seconds left on the run's ledger
@@ -78,8 +79,9 @@ class Segment2Runner:
         p = []
         if not (prm.get("Stg04CheckpointPhase", "").strip() == "1" and prm.get("Stg04CheckpointReason", "").strip() == "1"):
             p.append("the transition is not a phase-1 redshift stop")
-        if z is None or not abs(z - 30.0) <= Z30_TOL:
-            p.append("the transition is not at z = 30")
+        z0 = float(self.sched["saves"][0]["z"])       # 30, or a T2b start's own save
+        if z is None or not abs(z - z0) <= Z30_TOL:
+            p.append(f"the transition is not at z = {self.sched['saves'][0]['z']}")
         if t is None or st is None or t != st:
             p.append("the transition's time is not its own stop")
         if prm.get("InitialCycleNumber") != str(e.get("cycle")) or prm.get("InitialTime") != e.get("time"):
@@ -107,8 +109,9 @@ class Segment2Runner:
         if ss._float(prm.get("CosmologyFinalRedshift")) != z:
             p.append("its stop is not save i's")
         slots = {k: v for k, v in prm.items() if ss._SLOT.match(k)}
-        if set(slots) != {f"CosmologyOutputRedshift[{i}]"} or ss._float(slots.get(f"CosmologyOutputRedshift[{i}]")) != z:
-            p.append(f"its pending slots {slots} are not slot {i} at save {i}")
+        key = f"CosmologyOutputRedshift[{ss.slot(self.sched, i)}]"
+        if set(slots) != {key} or ss._float(slots.get(key)) != z:
+            p.append(f"its pending slots {slots} are not slot {ss.slot(self.sched, i)} at save {i}")
         t, stop = ss._float(prm.get("InitialTime")), ss._float(prm.get("StopTime"))
         tp = ss._float(prev["time"])
         if t is None or stop is None or tp is None or not tp < t < stop:
@@ -160,7 +163,12 @@ class Segment2Runner:
     def _schedule_problems(self):
         body = {k: v for k, v in self.sched.items() if k != "digest"}
         p = [] if ss._digest(body) == self.sched.get("digest") else ["the schedule's digest does not match"]
-        if self.cfg is not None:
+        if "source" in self.sched:
+            if self.source is None:
+                p.append("a T2b schedule needs T2's schedule and run config to be checked")
+            else:
+                p += ss.check_sealed_t2b(self.sched, *self.source)
+        elif self.cfg is not None:
             p += ss.check_sealed(self.sched, self.cfg)
         if self.identity.get("schedule_digest") != self.sched.get("digest"):
             p.append("the run identity names another schedule")
@@ -484,7 +492,7 @@ class Segment2Runner:
                for x, p in prms.items()}
         if self.pending or not self.verified:
             raise chain.Failure(f"segment-2 chunk {i}: a dump failed verification or none was written")
-        d, n = ss.sample_name(i)
+        d, n = ss.sample_name(i, self.sched)
         rds = [x for x in self.verified if x.split("/")[-2].startswith("RD")]
         stray = [x for x in rds if x.split("/")[-2:] != [d, n]]
         if stray:
@@ -537,7 +545,7 @@ def chunk_adapter(root, binary, ranks, enzo_text, sched, i, binary_sha256, execu
     stop, its slot, periodic dumps off), and chunk_problems plus staging_problems on the copy Enzo
     will read, before it starts."""
     z = sched["saves"][i]["z"]
-    edits = {"CosmologyFinalRedshift": z, f"CosmologyOutputRedshift[{i}]": z,
+    edits = {"CosmologyFinalRedshift": z, f"CosmologyOutputRedshift[{ss.slot(sched, i)}]": z,
              "CycleSkipDataDump": "1000000000", "dtDataDump": "0"}
 
     def check(text, resume):
@@ -598,3 +606,42 @@ def delete_sealed(path, files):
         os.rmdir(d)
     dump_seal._fsync_dir(os.path.dirname(d))
     return True
+
+
+def stage_start(src_root, src_entry, binary_sha256, dst_root):
+    """T2b's save 0 from T2's journaled save src_entry {path, digest, cycle, time}: T2's seal is
+    authenticated, the dump's files are hard-linked (never copied: the same bytes, inode checked)
+    into dst_root/start/<its RD directory>, and the copy is sealed in T2b's root with the
+    authenticated hashes, which the seal recomputes. Idempotent for an identical staged copy.
+    Returns T2b's transition entry {path, digest, cycle, time}."""
+    import errno
+    from experiments.stg04_3d.driver import dump_seal as ds
+    src = os.path.join(src_root, src_entry["path"])
+    p, files = ds.authenticate(src_root, src, src_entry.get("digest"), binary_sha256)
+    if p:
+        raise ValueError("T2's start dump does not authenticate: " + "; ".join(p))
+    prm = ec.read_params(src)
+    if prm.get("InitialCycleNumber") != str(src_entry.get("cycle")) or prm.get("InitialTime") != src_entry.get("time"):
+        raise ValueError("T2's start dump is not its journal entry (cycle or time)")
+    d = os.path.basename(os.path.dirname(src))
+    dst_dir = os.path.join(dst_root, "start", d)
+    dst = os.path.join(dst_dir, os.path.basename(src))
+    if not os.path.isdir(dst_dir):
+        os.makedirs(dst_dir)
+        for name in sorted(files):
+            if os.sep in name or name in ("", ".", ".."):
+                raise ValueError(f"T2's seal names a file {name!r} that is not plain")
+            a, b = os.path.join(os.path.dirname(src), name), os.path.join(dst_dir, name)
+            try:
+                os.link(a, b)
+            except OSError as e:
+                if e.errno == errno.EXDEV:
+                    raise ValueError("T2b's run root is not on T2's filesystem: its start cannot be linked") from e
+                raise
+            if os.stat(a).st_ino != os.stat(b).st_ino:
+                raise ValueError(f"the link to {name} is not T2's file")
+        for x in (dst_dir, os.path.dirname(dst_dir), dst_root):
+            ds._fsync_dir(x)
+    digest = ds.seal(dst_root, dst, binary_sha256, {n: v["sha256"] for n, v in files.items()})
+    return {"path": os.path.relpath(dst, dst_root), "digest": digest, "cycle": src_entry["cycle"],
+            "time": src_entry["time"]}

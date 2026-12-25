@@ -201,7 +201,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                    memory_plan, sizes, binary_sha256, phases=None, cfg=None, fixture=False,
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
-                   wall_cap_s=eo.DAY_S, limits=None):
+                   wall_cap_s=eo.DAY_S, limits=None, source=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -226,12 +226,16 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
       and stop budget, each with the chunk, attempt, dump path and the run identity's digest.
     - The comparator gets the attempt's absolute deadline, the clock, the free-space source and
       the limits the verifier gets, so a long comparison is bounded, not only checked after.
-    - The schedule must be the generator's (cfg) unless fixture=True, a fixture schedule.
+    - The schedule must be the generator's (cfg) unless fixture=True, a fixture schedule. A T2b
+      schedule is checked against T2's (source = (T2's schedule, T2's config, T2's seal digest
+      of the start save)), which the identity names.
     The reducer and reference pass are not wired here (they need the Enzo snapshot reader)."""
     import hashlib
     from experiments.stg04_3d.driver import segment2 as s2
     if role not in ("T2", "T2b", "main"):
         raise ValueError(f"{role} has no segment 2")
+    if (role == "T2b") != ("source" in sched) or (role == "T2b") != (source is not None):
+        raise ValueError("T2b, and only T2b, runs a schedule from T2's, with T2's schedule as its source")
     if cfg is None and not fixture:
         raise ValueError("a production segment 2 needs the generator's run config for its schedule")
     if memory_plan is None:
@@ -372,19 +376,54 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                 "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
                 "transition": {k: transition.get(k) for k in ("path", "digest")},
                 "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
+                "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2]},
                 "phases": None if phases is None else {k: getattr(phases, k) for k in
                                                        ("startup_s", "compute_s", "post_sample_s",
                                                         "write_s", "verify_s", "basis")}}
     ident["digest"] = digest(identity)
     runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
                                pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
-                               remaining_s=ledger.remaining_s, compare=compare, interval_s=cap)
+                               remaining_s=ledger.remaining_s, compare=compare, interval_s=cap,
+                               source=None if source is None else tuple(source[:2]))
     holder.append(runner)
     if os.path.exists(os.path.join(out, "segment2.json")):
         runner.load(read())
     else:
         runner.start(transition)
     return runner, {"ledger": ledger, "need_gb": need, "journal": read, "log": log_path}
+
+
+def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, **kw):
+    """T2b (plan section 4) from T2's own run: T2's sealed schedule (the generator's for T2), T2's
+    segment-2 journal (T2's identity, the same build), the generator's T2b plan for the first
+    sampled E1 time, and T2's journaled save at the plan's start, staged by hard links into T2b's
+    own run root and resealed there. T2b keeps its own journal, ledger (8 hours) and log in out.
+    The E1 time is an input here: its binding to T2's reduced record waits for the reducer."""
+    from experiments.stg04_3d.driver import sample_schedule as ss
+    from experiments.stg04_3d.driver import segment2 as s2
+    from experiments.stg04_3d.params import generator as g
+    if getattr(t2_cfg, "name", None) != "T2":
+        raise ValueError("T2b runs from T2's configuration")
+    t2_sched = ss.sealed(t2_cfg)
+    _, read = s2.journal_file(os.path.join(out_t2, "segment2.json"))
+    if not os.path.exists(os.path.join(out_t2, "segment2.json")):
+        raise ValueError("T2 has no segment-2 journal")
+    st = read()
+    idt = st.get("identity", {})
+    if idt.get("run") != "T2" or idt.get("schedule_digest") != t2_sched["digest"]:
+        raise ValueError("the journal is not T2's on the generator's T2 schedule")
+    if idt.get("binary_sha256") != kw.get("binary_sha256"):
+        raise ValueError("T2 ran another build")
+    sched = ss.t2b_from_t2(t2_sched, t2_cfg, first_e1_myr)
+    j = sched["source"]["save"]
+    entry = next((x for x in st.get("done", []) if x.get("i") == j), None)
+    if entry is None:
+        raise ValueError(f"T2 has not verified its save {j}, T2b's start")
+    root = os.path.join(out, "segment1")
+    os.makedirs(root, exist_ok=True)
+    transition = s2.stage_start(os.path.join(out_t2, "segment1"), entry, kw["binary_sha256"], root)
+    return build_segment2("T2b", out, binary, ranks, sched, transition, execute, cfg=g.VARIANTS["T2b"],
+                          source=(t2_sched, t2_cfg, entry["digest"]), **kw)
 
 
 def run_segment2(runner):

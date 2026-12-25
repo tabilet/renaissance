@@ -964,6 +964,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   another cap or phases, and a journal with another first save. Still open with the measured
   plan, reader and CLI: the measurement record and topology binding, the role's own generator
   config and full schema provenance in production, and the volumes' real usage limits.
+- **T2b schedule and runner (local):** `sample_schedule.t2b_from_t2` builds T2b's sealed
+  schedule from T2's sealed schedule and the first sampled E1 time through the generator's
+  `t2b_plan`: save 0 is T2's transition or last kept save before the event, then a dense save at
+  each 0.275 Myr point to about 10 Myr past it (every T2 1.1 Myr point in range included). It
+  names its source (T2's schedule digest and save) and the E1 time, and its output slots start
+  after the source's index, so chunk 1, staged from T2's RD of that index, never asks for the
+  staged number. `check_sealed_t2b` rebuilds it from those inputs. `run.build_t2b` reads T2's
+  journal (T2's identity on the generator's T2 schedule, the same build), takes T2's journaled
+  save at the plan's start, authenticates its seal, hard-links its files (never copies; inode
+  checked, another filesystem refused) into T2b's own run root and reseals them there, then runs
+  segment 2 with T2b's own journal, 8-hour ledger and log; the identity names T2's schedule,
+  save and seal digest. Tested: a full T2b run (39 saves) from T2's kept save 52 with an
+  idempotent restart, T2's files untouched; refusals for another run's journal, another config
+  or build, an unverified start, a changed T2 dump, and a T2b schedule outside T2b. Open: binding
+  the E1 time to T2's reduced record, and comparing T2b's outputs shared with T2.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

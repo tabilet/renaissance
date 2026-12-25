@@ -1266,3 +1266,106 @@ class Segment2Bounds(Segment2Wiring):
         with self.assertRaises(ValueError) as e:
             self.build()
         self.assertIn("transition", str(e.exception))
+
+
+class T2bWiring(Segment2Wiring):
+    """run.build_t2b: T2b from T2's journaled, sealed kept save, through the generator's schedules,
+    with the real verifier, comparator, seals, journal and ledger (synthetic Enzo-shaped dumps)."""
+    for _n in [n for n in dir(Segment2Wiring) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def setUp(self):
+        from experiments.stg04_3d.driver import sample_schedule as ss, segment2 as s2, dump_seal as ds
+        from experiments.stg04_3d.params import generator as g
+        super().setUp()
+        self.g, self.ss, self.s2, self.ds = g, ss, s2, ds
+        self.t2cfg = g.VARIANTS["T2"]
+        self.t2 = ss.sealed(self.t2cfg)
+        self.t2out = os.path.join(self.out, "t2")
+        self.t2root = os.path.join(self.t2out, "segment1")
+        att = os.path.join(self.t2root, "attempt-053")
+        os.makedirs(att)
+        z52 = self.t2["saves"][52]["z"]
+        p = enzo_like_dump(att, 52, 400, float(z52), name="RedshiftOutput", dirname="RD", time_=50.0)
+        with open(p) as f:
+            text = f.read()
+        with open(p, "w") as f:
+            f.write(ec.set_params(text, {"Stg04CheckpointReason": "1", "StopTime": "50.0",
+                                         "CosmologyFinalRedshift": z52, "ParallelRootGridIO": "1"}))
+        self.t2dump = p
+        d = ds.seal(self.t2root, p, self.B, ec.hashes(p))
+        self.entry = {"i": 52, "path": os.path.relpath(p, self.t2root), "digest": d, "cycle": 400, "time": "50.0"}
+        self.write_t2()
+
+    def write_t2(self, **ident):
+        write, _ = self.s2.journal_file(os.path.join(self.t2out, "segment2.json"))
+        identity = {"run": "T2", "schedule_digest": self.t2["digest"], "binary_sha256": self.B, **ident}
+        write({"identity": identity, "done": [self.entry]})
+
+    def t2b(self, out=None, **kw):
+        args = dict(write_check="fletcher32", memory_plan=self.plan(), sizes=gates.Sizes(transient=1.0, retained=1.0),
+                    binary_sha256=self.B, measure=lambda p: 1000.0, h5py=FAKE_H5PY,
+                    free_bytes=lambda p: 10 ** 12, phases=self.PH, clock=lambda: self.now[0])
+        args.update(kw)
+        return R.build_t2b(self.t2out, out or os.path.join(self.out, "t2b"), self.binary,
+                           args.pop("ranks", 8), args.pop("t2_cfg", self.t2cfg), args.pop("e1", 156.0),
+                           self.ex, **args)
+
+    def test_t2b_runs_from_t2s_kept_save_to_its_end(self):
+        before = {n: os.stat(os.path.join(os.path.dirname(self.t2dump), n)) for n in os.listdir(os.path.dirname(self.t2dump))}
+        runner, ctx = self.t2b()
+        start = os.path.join(self.out, "t2b", "segment1", runner.done[0]["path"])
+        self.assertEqual(runner.done[0]["path"], "start/RD0052/RedshiftOutput0052")
+        for n, st in before.items():                      # hard links to T2's very files
+            self.assertEqual(os.stat(os.path.join(os.path.dirname(start), n)).st_ino, st.st_ino)
+        self.assertEqual(runner.step(), 1)
+        self.assertEqual(runner.done[1]["path"].split("/")[-2:], ["RD0053", "RedshiftOutput0053"])
+        self.assertEqual(self.launches[-1]["CosmologyFinalRedshift"], runner.sched["saves"][1]["z"])
+        again, _ = self.t2b()                              # a new process: staging is idempotent
+        self.assertEqual([x["i"] for x in again.done], [0, 1])
+        done = R.run_segment2(again)
+        n = len(runner.sched["saves"])
+        self.assertEqual([x["i"] for x in done], list(range(n)))
+        self.assertEqual(done[-1]["path"].split("/")[-2], f"RD{52 + n - 1:04d}")
+        self.assertEqual(self.ds.check(self.t2root, self.t2dump, self.entry["digest"], self.B), [])
+        for n_, st in before.items():                     # T2's files are untouched
+            st2 = os.stat(os.path.join(os.path.dirname(self.t2dump), n_))
+            self.assertEqual((st2.st_ino, st2.st_size, st2.st_mtime_ns), (st.st_ino, st.st_size, st.st_mtime_ns))
+        idt = json.load(open(os.path.join(self.out, "t2b", "segment2.json")))["identity"]
+        self.assertEqual(idt["source"], {"run": "T2", "schedule_digest": self.t2["digest"], "save": 52,
+                                         "t2_seal_digest": self.entry["digest"]})
+        self.assertEqual(idt["run"], "T2b")
+
+    def test_refusals(self):
+        cases = []
+        self.write_t2(run="main")
+        cases.append(("not T2's journal", {}))
+        for why, kw in cases:
+            with self.subTest(why), self.assertRaises(ValueError):
+                self.t2b(**kw)
+        self.write_t2()
+        with self.assertRaises(ValueError):
+            self.t2b(t2_cfg=self.g.VARIANTS["main"])           # not T2's configuration
+        self.write_t2(binary_sha256="f" * 64)
+        with self.assertRaises(ValueError):
+            self.t2b()                                         # T2 ran another build
+        self.entry = dict(self.entry, i=51)
+        self.write_t2()
+        with self.assertRaises(ValueError):
+            self.t2b()                                         # T2 has not verified save 52
+        self.entry = dict(self.entry, i=52)
+        self.write_t2()
+        with self.assertRaises(ValueError):
+            self.t2b(e1=180.0)                                 # the plan starts from save 73
+        os.chmod(self.t2dump, 0o644)
+        with open(self.t2dump, "a") as f:
+            f.write("# edited\n")
+        with self.assertRaises(ValueError):
+            self.t2b()                                         # T2's dump no longer authenticates
+        self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1", "start")))
+        with self.assertRaises(ValueError):                    # T2b's schedule outside T2b, and back
+            R.build_segment2("T2", self.out, self.binary, 8, self.ss.t2b_from_t2(self.t2, self.t2cfg, 156.0),
+                             {}, self.ex, write_check="fletcher32", memory_plan=self.plan(),
+                             sizes=gates.Sizes(1.0, 1.0), binary_sha256=self.B, phases=self.PH,
+                             cfg=self.g.VARIANTS["T2"])
