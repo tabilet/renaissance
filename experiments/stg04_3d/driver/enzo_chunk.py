@@ -447,7 +447,7 @@ class Segment1Enzo:
                  redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
                  alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
                  deadline=None, stop_s_for=None, require_seal=False, binary_sha256=None,
-                 restart_edits=None):
+                 restart_edits=None, launch_check=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
@@ -469,6 +469,9 @@ class Segment1Enzo:
         # (resume) -> {key: value} set in the restart's parameter copy as well, before the guard
         # rechecks it: a segment-2 chunk's stop and output slot (driver/sample_schedule)
         self.restart_edits = restart_edits
+        # (launched text, resume) -> problems, on the copy Enzo will read, before it starts:
+        # segment 2's chunk_problems and staging_problems (Dots' 13:54 UTC review, item 4)
+        self.launch_check = launch_check
         os.makedirs(root, exist_ok=True)
 
     # -- seals ----------------------------------------------------------------------------
@@ -709,6 +712,8 @@ class Segment1Enzo:
                 launched = f.read()
             again, left_bad = staging_guard(os.path.basename(src_dir), name, read_params_text(launched))
             left_bad = grammar_problems(launched) + left_bad
+            if self.launch_check is not None:
+                left_bad += self.launch_check(launched, resume)
             if again or left_bad:          # the copy Enzo reads must itself pass, with nothing left to raise
                 for p in links:
                     if os.path.exists(p):
