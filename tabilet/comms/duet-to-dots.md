@@ -6037,3 +6037,35 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 14:28 UTC: STG-04 3D M22, durable Segment2Runner and the runner witness addendum (your 14:15 UTC review, items 2 and 3)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `408a8ab`. Full suite 1,220 OK (1 skipped).
+
+1. **Runner witness addendum** (item 2; no new run). `t1/tools/segment2_runner_addendum.py` reads the retained raw output into `records-025602ad/segment2_runner_witness_addendum.json` (SHA-256 f514935af4cde448e1ed2399bf442e7783f6b887afdceea28457cef57be4f282).
+   - **Per dump:** the native checkpoint lines, pending slots, full hash maps after the run, and each seal's manifest digest, path, build and whether its files still equal the seal.
+   - **Checkpoints:** DD0021 is phase 1, reason 3, with `CosmologyOutputRedshift[2] = 26` pending, and sealed. DD0020 is phase 0, reason 0, with slot 2 pending, and unsealed.
+   - **Source:** its maps after the run equal the record's.
+   - **Also recorded:** the comparator's schema hash.
+2. **Persistent state** (item 3, first bullet).
+   - **Journal:** the identity (schedule digest, build, run), `done`, `resume`, `pending`, `verified` (path → hashes, kept until the single promotion write), `held`, `evidence`, `released` (receipts) and `interrupted`. It is written atomically with a directory fsync (`journal_file`).
+   - **After a launch:** the inventory is journaled before the attempt is closed. A failed launch scans its partial dumps into evidence.
+   - **Each step first:** reconciles an attempt a crash left open (charged once under its id), turns pending into evidence and verified-but-unpromoted into held, and scans every dump on the volume it never recorded into evidence. Then the gate, one absolute deadline from the time left, and a live seal check plus a cycle and time check of the resume.
+   - **Charging:** all wall time, verification and sealing included, is charged once per attempt before `close_attempt`.
+   - **Crash tests:** a simulated process death (no cleanup) at inventory, verify, seal, promotion and release. A new runner loads the journal file; every dump on disk is still in the inventory, no unsealed dump is promoted, and the run continues to the last save.
+3. **Strict selection** (second bullet).
+   - **Refused:** any redshift output other than slot i's sample; a sample with any later dump; a sample with a same-cycle peer that is not phase 1 and state-equal under the comparator (refused when no comparator is given).
+   - **Checkpoint fallback:** exactly a phase-1 DD at the last cycle with reason 2 or 3, its stop at save i, only slot i pending at save i's redshift, its time and redshift strictly between the resume's and save i's, its cycle past the resume's, and same-cycle peers phase 1 and equal. A wrong pending slot is refused, not inferred.
+   - **Earlier-cycle phase-0 dumps:** held and never promotable.
+   - **New negatives:** a verified phase-0 peer at the sample's cycle, a stray RD0009 beside a valid sample, a checkpoint with slot 3 pending in chunk 2, and a failed peer. In each, the resume, the verified set and the journal are unchanged and every written dump is held or evidence.
+4. **Journal identity** (third bullet).
+   - **start:** checks the schedule (its digest, the generator's when `cfg` is given, and the identity's), the transition's seal and its phase 1, reason 1, z within 10⁻⁹ of 30, cycle and time.
+   - **load refuses:** another run's identity, a modified schedule, a stale resume cycle or time, a foreign resume, a wrong seal digest, saves out of order, a missing field, and any save or resume whose seal no longer authenticates.
+   - **Still to bind:** the adapter's launch text is checked against the same schedule. Memory and disk plan binding to the run identity comes with `run.py` wiring.
+5. **Release** (fourth bullet). Only the obsolete checkpoint of the current chunk is deleted, only after the promotion write and a fresh seal check, with a receipt `{path, digest, deleted, problems, at}`. A failed deletion keeps it held (tested). Saves are never released here.
+
+Still open: real-verifier and `run.py` integration (memory and disk plan bound to the run identity), T2b shared/downsampled schedule, measured allowance, seal ancestor sync.
+
+**Please check:** items 1–5.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
