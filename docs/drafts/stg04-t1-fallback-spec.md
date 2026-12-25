@@ -718,6 +718,28 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   resume point (the zero-step restart's own dump is phase 0). `t1/tools/adapter_collision.py`
   writes `evidence.json` on every leg, success or failure, with the commands and the source
   hashes before and after.
+- **Witnesses on the revised patch (Dec 25, local only):** build `7d3382ce` (long long merge
+  indices, writer reorders counted): both fixtures stopped and resumed on 8, 2 and 1 ranks
+  (collapse 12/24/36/40 and 37/40, cosmology 10/20/30 and 17/30) equal the unbroken runs at
+  every common dump; a 2-rank cosmology chain stopped at 30, 60 and 90 and run to the z = 30
+  stop equals the unbroken run at every common dump except the stop cycles 60 and 90, where
+  the stop's phase-1 dump is written before the loop rebuild and the unbroken run's scheduled
+  dump after it (by design); z = 30 → 25 from the segment-1 stop, interrupted at 97 and 100,
+  equals the straight run at z = 25 (cycle 104). Writer reorders were reported only on 2 and 8
+  ranks, all on the temporary combined top grid that `CommunicationCombineGrids` builds for
+  output (`ParallelRootGridIO = 0`), never on 1 rank; build `025602ad` sorts that grid where it
+  is built: 40 collapse cycles on 8 ranks with no writer reorder and every dump equal in value
+  to `7d3382ce`'s. Through the real adapter on `025602ad`, restarting the z = 30 dump
+  `RD0000/RedshiftOutput0000`: a pending slot 0 (which resolves to RD0000) is refused before
+  anything is linked; with slot 0 consumed and slot 1 at z = 27, Enzo wrote `RD0001`, `DD0010`
+  and `DD0011` in new directories and all source files are unchanged by hash
+  (`t1/tools/adapter_redshift.py`, which writes `evidence.json`). Sort cost
+  (`t1/tools/sort_bench.cc`, the same algorithm, one core shared with other runs): an
+  already-ordered grid of 67 million particles is checked in 0.1 s with no allocation; a fully
+  shuffled one sorts in 50 s with 12 bytes per particle of extra memory, as designed. Late
+  tests on `025602ad` (cosmology, 2 ranks, to cycle 92): no dumps, dumps every 10 cycles, and
+  a stop at 90 resumed to 92 are bitwise equal, with no writer reorder and no repeated
+  identity in any log.
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose
