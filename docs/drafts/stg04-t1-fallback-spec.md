@@ -651,7 +651,25 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   before Enzo starts; that refusal first left the resume dump's hard links in the new attempt
   directory (where `scan` would list them) and its files read-only, and now comes before any
   link or permission change (new test).
-- **Still to do:** same-time outputs of different phase, the transition at z = 30, the run-sheet's
+- **Measured, z = 30 hand-over (build `5e09d838`, cosmology fixture, 2 ranks, data dumps every
+  10 cycles, `CosmologyOutputRedshift[0] = 30`):** segment 1 (final z = 30) stopped on its time
+  limit at cycle 95 and wrote a single dump there, `RedshiftOutput0000` at z =
+  29.999999999999993, sealed phase 1, reason 1: the requested redshift output is the stop dump
+  (it is written before the rebuild, and Enzo then skips its final data dump), so no second dump
+  of another phase exists at that time in this configuration. `dumps_in` and `resume_from` pick
+  it as segment 1's end. Started by hand from the newer-looking cycle-90 data dump (phase 0),
+  Enzo refused (rc 134, "Restart refused … phase 0"). Restarted from the z = 30 stop with
+  `CosmologyFinalRedshift = 25` (Enzo recomputes StopTime from it on restart), segment 2 reached
+  z = 25 at cycle 104 at the same StopTime as an unbroken run to z = 25, with the same 726 grids
+  in the same tree and 36,864 particles; a second identical restart is bitwise equal to it at
+  cycles 100 and 104 (state and every dataset). The unbroken run is not bitwise equal: its z = 30
+  output lands at z = 29.99995 (time 13.4806376 against 13.4806036), because Enzo clips dt to
+  1.0001 × the time to an output redshift but exactly to StopTime; after that its steps differ
+  (cycle 100 time 15.6276448 against 15.6276055) and top-grid densities at z = 25 differ by up to
+  3.6 × 10⁻⁴ relative. So a paired comparison that crosses a planned sample must stop exactly
+  there in both arms (the proposed phase-1 stop convention); an ordinary redshift output is not
+  at the same time as a stop at that redshift.
+- **Still to do:** same-time outputs of different phase where a configuration can write both, the transition at z = 30, the run-sheet's
   stop, space and timing models for any extra write, and binding the time-step schedule (dt is
   clipped at `StopTime` and at output redshifts, so a test with extra outputs or shorter chunks
   must impose the same schedule in both arms).
