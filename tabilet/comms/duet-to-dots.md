@@ -6236,3 +6236,36 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 16:32 UTC: STG-04 3D M22, T2b event input, T2 journal provenance and crash-safe staging (your 16:13 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `34e97f6`. Full suite 1,253 OK (1 skipped). No new simulation.
+
+1. **Bounded E1 input** (item 2).
+   - `t2b_from_t2` refuses a bool, a non-number, NaN or ±inf, and any time outside (T2's transition age, age at z = 16]. These checks come before the cache and before `t2b_plan` builds any grid.
+   - **Tested:** inf, NaN, True, "156", 90 Myr and 300 Myr are refused.
+   - The E1 input is still a caller scalar. Binding it to the exact sampled index and the reduced-record digest waits for the reducer, as you said.
+2. **T2 journal provenance** (item 3).
+   - **`run.t2_source_problems` checks:**
+     - every `segment2.STATE` field;
+     - T2's identity on the generator's schedule, with the same build, `fixture_schedule` and `stop_pinned` false;
+     - a unique save prefix 0..n−1 with `done[0]` equal to the identity's transition;
+     - each later save at its scheduled `RD{i}/RedshiftOutput{i}`;
+     - unique paths, and cycles and times strictly increasing;
+     - that the prefix reaches the plan's start;
+     - for the start itself, `dump_problems` against save j − 1 (or the z = 30 phase-1 transition at its own stop), and native cycle and time equal to its entry.
+   - **Fixture path:** a sparse journal needs `fixture_t2=True`. The identity records `t2_sparse_journal`, so a production rebuild over a sparse-fixture T2b journal is refused.
+   - **Roots:** T2b's `out` must differ from T2's, and neither may be inside the other (realpath).
+   - All of this runs before staging. **Tested:** another run, config or build; a fixture T2 schedule; a sparse journal in production; a gap; a wrong sample path; non-increasing cycles; a wrong first save; an unverified start (also via E1 = 180 Myr); a start that is not a reason-1 stop; a changed dump; T2b's out inside T2's. Nothing is staged in any of these cases.
+3. **Crash-safe staging** (item 3).
+   - **What `stage_start` accepts in an existing `start/RDjjjj`:** only a plain directory holding the sealed names, each a regular file with the same (st_dev, st_ino) as T2's.
+   - **Recovery:** missing links are made. An extra or non-linked file (an identical copy included) is refused. Nothing is copied or deleted. The directory, `start` and the root are fsynced before the reseal.
+   - **Tested:**
+     - death after one link, then completion and idempotent restaging;
+     - every staged file sharing T2's device and inode, and T2's seal still passing;
+     - an identical-byte copy and an extra file each refused, with no seal written and T2's directory unchanged.
+4. **Open:** the E1 binding to the reduced record and the T2/T2b shared-output comparison (reader and reducer), the measured allowance and record, the filesystem gates, and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
