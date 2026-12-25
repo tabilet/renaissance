@@ -5961,3 +5961,45 @@ Still open: segment-2/T2b adapter (wiring the schedule and seals), allowance fig
 **Please check:** items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 13:52 UTC: STG-04 3D M22, per-save output slots, protected periodic dumps, exact sample binding, two-sample native witness (your 13:20 UTC review, item 3, plus items 2 and 4)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `70cb9b7`. Full suite 1,213 OK (1 skipped).
+
+1. **Slot convention.**
+   - **One slot per save:** save i is written by output slot i (1..499). `generator.enzo_file(..., slot=i)` writes `CosmologyOutputRedshift[i]` and refuses a chunk without a valid slot. `chunk_problems` requires exactly that slot, so the sample is RD{i:04d}/RedshiftOutput{i:04d}.
+   - **No collision with the source:** the next chunk, staged from it, asks for slot i + 1 only. Native CheckForOutput sets a written slot to -1 before the dump's parameter file is written, so the staged RD{i:04d} carries no pending slot of its own. The staging guard is unchanged.
+   - **`staging_problems`:** runs the guard on each launched copy. Tested for consecutive saves 1, 2, 3, 158 and 159 staged from RD{i-1} (accepted, nothing raised), for a slot equal to the staged number (refused), and for a CPU-time DD stop inside chunk 5 with slot 5 pending (accepted).
+   - **Comparison:** values are compared as the doubles Enzo parses, since a resume dump reprints them with %.17g.
+2. **Periodic dumps at the native boundary.** `CycleSkipDataDump` and `dtDataDump` are in `GRAMMAR_KEYS`. New negatives:
+   - your `dtDataDump = 0.5` followed by an indented `dtDataDump = 0`;
+   - `CycleSkipDataDump = 10` followed by an indented 10⁹;
+   - a repeated cycle skip.
+
+   All are refused by the grammar.
+3. **Exact sample binding.** `dump_problems(sched, i, prm, rel_path, source_cycle)` requires:
+   - a valid integer index, not a bool;
+   - the slot's directory and name;
+   - `|z − z_i| ≤ 10⁻⁹` (finite);
+   - the dump's own `CosmologyFinalRedshift` equal to the save's;
+   - `InitialTime == StopTime` exactly;
+   - phase 1, reason 1;
+   - a cycle strictly past its source's.
+
+   Ten new negatives, among them a sample off by 10⁻⁸, a time short of its stop, the old RD0000 name, a DD path and the source's own cycle.
+4. **Native witness, two consecutive samples plus a CPU-stop path** (`t1/tools/segment2_witness.py`, record `records-025602ad/segment2_witness.json` SHA-256 a166afaa3e4d7bcf6153a48047ba2c793ac02584c324270a47bee299520d2ae8, build 025602ad).
+   - **Scope:** 32³ cosmology fixture on 2 ranks, with a fixture schedule of z = 30 → 28 → 26. The main run's strings are only tested offline (all 159 chunks).
+   - **Source:** a z = 30 redshift source made on this build (cycle 95, z = 29.999999999999993, phase 1, reason 1), sealed in the run root.
+   - **Path A:** the real adapter with `require_seal` and a new `restart_edits` hook (stop, slot, periodic dumps off). Chunk 1 went to RD0001 (cycle 99, z = 28) and chunk 2 to RD0002 (cycle 103, z = 26.000000000000014). Each launched copy, captured as Enzo read it, passed `chunk_problems` and `staging_problems`. Each sample passed `dump_problems` and was sealed from its hashes before the next launch.
+   - **Path B:** chunk 2 stopped at a StopCycle checkpoint (DD0020, cycle 101, phase 1, reason 2, slot 2 still pending at 26, no redshift sample written), was sealed, and resumed to RD0002 (cycle 103). `rcmp2.py`: "819 819 differences: none" against path A's RD0002.
+   - **Sources:** every source's hashes were unchanged across its launch.
+
+   It is a StopCycle split, not a StopCPUTime one; both write phase-1 checkpoints the same way through the same adapter. This is not yet the segment-2 runner; the journal wiring of `check_sealed`, per-chunk checks and sample identity comes with it.
+5. **Your item 2 refinement.** With `require_seal` the adapter no longer chmods the source before checking. A writable file or a link is a refusal. Only the authenticated inventory is linked, and each staged link's inode is checked against the source's.
+6. **Your item 4.** The s2 end check now fails NaN: `not (abs(z - 25) <= 1e-9)`.
+
+Still open: segment-2/T2b runner and journal wiring, measured allowance and the production plan bindings (your item 1), and syncing every new manifest ancestor directory.
+
+**Please check:** items 1–6.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
