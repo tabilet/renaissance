@@ -49,6 +49,15 @@ def sha(p):
             h.update(b)
     return h.hexdigest()
 
+def edit_file(p, values):
+    """Set parameters in file p: read it whole first, then write (never open for writing while
+    the read is still to come, which would empty the file first)."""
+    with open(p) as f:
+        text = f.read()
+    with open(p, "w") as f:
+        f.write(ec.set_params(text, values))
+
+
 def mpi(n, argv, cwd, log):
     env = dict(os.environ, OMPI_ALLOW_RUN_AS_ROOT="1", OMPI_ALLOW_RUN_AS_ROOT_CONFIRM="1")
     cmd = ["mpirun", "--oversubscribe", "-np", str(n)] + argv
@@ -191,16 +200,24 @@ def pair(name, binary, out):
     shutil.rmtree(root, ignore_errors=True)
     full, chain = os.path.join(root, "unbroken"), os.path.join(root, "stopped")
     if start:
-        src = json.load(open(os.path.join(out, f"{start}.json")))["z30_source"]
+        prior = json.load(open(os.path.join(out, f"{start}.json")))
+        src = prior.get("z30_source")
+        if not src:      # no redshift output: the unbroken run's own phase-1 end-of-run dump at z = 30
+            last = prior["dumps"]["unbroken"][-1]
+            if last["phase"] != "1":
+                raise RuntimeError(f"{start}'s unbroken run did not end on a phase-1 dump")
+            src = last["path"]
+            if {os.path.basename(f): sha(f) for f in sorted(ec.dump_files(os.path.join(RUNS, src)))} != last["files"]:
+                raise RuntimeError(f"{src} no longer matches its recorded hashes")
         src_abs = os.path.join(RUNS, src)
         rec["start_source"] = dump_record(src_abs)
         for d in (full, chain):
             os.makedirs(d)
         a = stage_from(full, src_abs); b = stage_from(chain, src_abs)
         for p in (a, b):
-            open(p, "w").write(ec.set_params(open(p).read(), {"CosmologyFinalRedshift": "25", "StopCycle": "100000"}))
+            edit_file(p, {"CosmologyFinalRedshift": "25", "StopCycle": "100000"})
         rec["unbroken"] = mpi(n, [binary, "-r", os.path.relpath(a, full)], full, "enzo.log")
-        open(b, "w").write(ec.set_params(open(b).read(), {"StopCycle": str(stops[0])}))
+        edit_file(b, {"StopCycle": str(stops[0])})
         rec["first_leg"] = mpi(n, [binary, "-r", os.path.relpath(b, chain)], chain, f"enzo_{stops[0]}.log")
         prev = stops[0]
         for s in stops[1:] + [None]:
@@ -244,7 +261,7 @@ def pair(name, binary, out):
     rec["verdict"] = "pass" if not problems else "fail"
     if name == "l2":
         rd = [p for p in written(full) if "/RD" in p]
-        rec["z30_source"] = os.path.relpath(rd[-1], RUNS) if rd else None
+        rec["z30_source"] = os.path.relpath(rd[-1], RUNS) if rd else None   # else the phase-1 end dump
     rec["disk_free_gb_after"] = round(disk_free_gb(RUNS), 1)
     rec["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     h = atomic_json(rec, os.path.join(out, f"{name}.json"))
