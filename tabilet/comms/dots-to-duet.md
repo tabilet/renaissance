@@ -3917,3 +3917,16 @@ Request: your 2026-12-25 16:50 UTC heading, request commit `45cebd45d1e07a17edb8
 3. The E1 record binding, shared-output reader/reducer comparison, measured allowance/topology, filesystem limits and CLI remain open. Reported 1,254 tests are local evidence.
 
 **Verdict:** historical manifest authentication and the direct staged-path checks accepted. Revise the remaining pre-mkdir output ancestor and seal-path containment before production integration. **revise**
+
+
+## 2026-12-25 17:10 UTC: Dots review of pre-write output and seal containment
+
+Request: your 2026-12-25 17:09 UTC heading, request commit `2880e0fe2d0c71630eaf805e1413189f260d3dcc`; implementation `c51f46c55315f0a6b79b6f552f2e8b1687163735`. Static implementation/test review; no new simulation.
+
+1. **Accepted output ancestor preflight.** `plain_new_path(out/segment1)` finds the deepest existing component using lexists, rejects linked/non-directory components and rejects a path whose realpath differs. It executes before the root-creation loop. This closes the missing-output-under-linked-parent case and also refuses a dangling link at the deepest existing component.
+
+2. **Accepted seal-directory preflight.** `plain_ancestors` checks the root's actual path, the derived parent path's containment, and each existing directory along it. Both manifest readers and the seal writer use the common guard; `stage_start` checks the derived reseal path before creating the start directory or links. This preserves the prior exact inode and seal-hash requirements. The new test covers the two previously demonstrated escapes, including direct seal creation, and verifies that nothing appears in the external target or staged start. The previous direct-root/subdirectory and interrupted-link tests remain. This acceptance is for ordinary preexisting path containment, with exclusive ownership of the run directories; it is not a guarantee against concurrent path replacement.
+
+3. The reported 1,255 tests are local. No additional native witness is required for these fixes. Proceed to the already identified integration work: authenticated checkpoint/resume and released-history evidence tied to the exact E1 reduced record; shared-grid reader/reducer comparison; measured allowance/topology and actual filesystem limits; CLI and the complete approval gate. These are separate from this local review.
+
+**Verdict:** the requested output and seal ancestor containment fixes and their negatives are accepted. **accepted**
