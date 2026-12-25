@@ -932,6 +932,23 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   finds the run complete and charges nothing again; refusals for another rank count or build in
   the plan, a short space gate and an allowance-only memory plan, with Enzo never started. The
   reducer and reference pass are not wired (they need the Enzo snapshot reader).
+- **Segment-2 production wiring, after Dots' 15:14 UTC review:** each chunk's StopCPUTime comes
+  from `stop_budget` with the measured chunk phases (`verify_s` covering verification and
+  sealing) against the wall cap and the time left, and the runner's absolute deadline bounds the
+  adapter's launch as well as the verifier; an unpinned chunk with no phases is refused, and a
+  pinned stop is for fixtures only. The real comparator (same frozen schema and scratch) checks
+  same-cycle peers. The executable's SHA-256 is computed and must equal the named build. The
+  memory plan's static part (all but the fresh RAM and in-use readings) is fixed at build: every
+  gate checks the live plan against it and the launched rank count. The run identity in the
+  journal binds the schedule, build, role, ranks, plan digest, sizes, schema digest, write check,
+  transition and whether the schedule is a fixture, so a resumed run with another plan, rank
+  count or write check is refused. Space is checked on the run and scratch volumes for two
+  samples, one checkpoint and one partial write above the margin. Every verdict (with its restart
+  result) and stop budget is appended to a durable log. Tested: two unpinned saves with recorded
+  budgets, a budget too short (no launch), an equal and a differing same-cycle peer, refusals
+  for another plan, build, executable, fixture schedule in production, missing phases, a short
+  scratch volume, a plan that changes to 4 ranks after build, an allowance-only plan, and resumed
+  runs with another plan, rank count or write check.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

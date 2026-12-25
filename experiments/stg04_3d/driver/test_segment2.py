@@ -448,7 +448,7 @@ class Successive(Base):
         self.assertIn(ck, r.evidence)
 
     def test_attempt_numbers_past_999(self):
-        a = s2.chunk_adapter(self.root, "/opt/enzo", 2, "", SCHED, 1, B)
+        a = s2.chunk_adapter(self.root, "/opt/enzo", 2, "", SCHED, 1, B, stop_s_for=lambda k: 3000.0)
         os.makedirs(os.path.join(self.root, "attempt-999"))
         self.assertTrue(a._fresh_attempt().endswith("attempt-1000"))
         self.assertTrue(a._fresh_attempt().endswith("attempt-1001"))

@@ -198,23 +198,46 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
 
 
 def build_segment2(role, out, binary, ranks, sched, transition, execute, *, write_check,
-                   memory_plan, sizes, binary_sha256, cfg=None, measure=free_gb, clock=time.time,
-                   h5py=None, readback_approval=None, schema_kw=None, free_bytes=None,
-                   stop_s_for=None, alive=None):
-    """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump: one run
-    root shared with segment 1 (out/segment1, so every seal and attempt is in one place), the
-    run's keyed ledger on disk (one absolute deadline per attempt from the time left), the real
-    verifier (its hashes seal each chosen dump), the memory budget on the file each chunk will
-    read and never with the first-launch allowance, and a space gate for one more sample and one
-    checkpoint above the 20 GB margin. The journal is out/segment2.json; run_segment2 steps until
-    every save is done and complete() is true. The reducer and reference pass are not wired here
-    (they need the Enzo snapshot reader, still to write): saves are kept, never released."""
+                   memory_plan, sizes, binary_sha256, phases=None, cfg=None, fixture=False,
+                   measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
+                   schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
+                   wall_cap_s=eo.DAY_S):
+    """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
+
+    - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
+    - The binary's SHA-256 is computed from the file and must equal binary_sha256.
+    - The run's keyed ledger on disk; the runner's one absolute deadline per attempt bounds the
+      adapter's launch and the verifier's reloads.
+    - Each chunk's StopCPUTime from stop_budget with the measured phases (verify_s covering
+      verification and sealing) against the wall cap, shortened by the time left; a pinned
+      stop_s_for is for fixtures only.
+    - The real verifier (its hashes seal each chosen dump) and the real comparator, with the
+      same frozen schema and scratch, for same-cycle peers.
+    - The memory plan: its static part (all but the fresh RAM and in-use readings) is fixed at
+      build and its digest is in the run identity, with the ranks, the build, the sizes, the
+      schema, the write check and the transition; every gate checks the live plan against it, the
+      rank count actually launched, the file the chunk will read, and never the first-launch
+      allowance.
+    - Space: free space on the run's volume and the scratch volume for two samples (one may be a
+      coincident peer), one checkpoint and one partial write, above the 20 GB margin.
+    - A durable log (out/segment2-log.jsonl) of every verdict and stop budget.
+    - The schedule must be the generator's (cfg) unless fixture=True, a fixture schedule.
+    The reducer and reference pass are not wired here (they need the Enzo snapshot reader)."""
+    import hashlib
     from experiments.stg04_3d.driver import segment2 as s2
     if role not in ("T2", "T2b", "main"):
         raise ValueError(f"{role} has no segment 2")
+    if cfg is None and not fixture:
+        raise ValueError("a production segment 2 needs the generator's run config for its schedule")
     if memory_plan is None:
         raise ValueError("a launch needs the sealed memory plan (driver/memory_budget)")
+    if stop_s_for is None and phases is None:
+        raise ValueError("segment 2 needs the measured chunk phases for its stop budget")
+    if not os.path.isfile(binary) or enzo_chunk.sha256(binary) != binary_sha256:
+        raise ValueError("the executable is not the build named (its SHA-256)")
+    live = lambda p: {k: v for k, v in p.items() if k not in ("ram_bytes", "others_bytes")}
     plan0 = memory_plan()
+    static = json.loads(json.dumps(live(plan0), sort_keys=True))
     bad = []
     if plan0.get("ranks") != int(ranks):
         bad.append(f"the plan is for {plan0.get('ranks')!r} ranks, the launch uses {ranks}")
@@ -222,59 +245,95 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
         bad.append("the plan names another build")
     if bad:
         raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
+    digest = lambda x: hashlib.sha256(json.dumps(x, sort_keys=True, default=repr).encode()).hexdigest()
     h5 = h5py or _h5py()
     root = os.path.join(out, "segment1")
+    scratch = os.path.join(out, "evidence")
     os.makedirs(root, exist_ok=True)
+    os.makedirs(scratch, exist_ok=True)
     ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
-    verdicts, holder = [], []
-    deadline = lambda: holder[0].deadline_now if holder and getattr(holder[0], "deadline_now", None) else None
+    log_path = os.path.join(out, "segment2-log.jsonl")
+    holder = []
+    deadline = lambda: holder[0].deadline_now if holder else None
+
+    def log(kind, rec):
+        with open(log_path, "a") as f:
+            f.write(json.dumps({"kind": kind, **rec}, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
     extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
 
     def adapter_for(i):
         a = s2.chunk_adapter(root, binary, ranks, None, sched, i, binary_sha256, execute=execute,
-                             stop_s_for=stop_s_for, clock=clock)
+                             stop_s_for=stop_s_for, clock=clock, deadline=deadline, phases=phases,
+                             wall_cap_s=wall_cap_s)
         for k, v in extra.items():
             setattr(a, k, v)
+        inv = a.invoke
+
+        def invoke(resume, interval):
+            try:
+                return inv(resume, interval)
+            finally:
+                if a.budgets:
+                    log("stop_budget", {"chunk": i, **a.budgets[-1]})
+        a.invoke = invoke
         return a
     reload_exec = adapter_for(1).reload_execute(execute)
     verify0 = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)), binary, ranks,
-                                        os.path.join(out, "evidence"), reload_exec, mode=write_check,
+                                        scratch, reload_exec, mode=write_check,
                                         readback_approval=readback_approval, schema_kw=schema_kw,
                                         free_bytes=free_bytes, clock=clock, deadline=deadline,
-                                        record=lambda v: verdicts.append(
-                                            {"ok": v.ok, "problems": v.problems, "hashes": v.hashes}))
+                                        record=lambda v: log("verdict", {"ok": v.ok, "problems": v.problems,
+                                                                         "hashes": v.hashes,
+                                                                         "restart": getattr(v, "restart", None)}))
 
     def verify(p):
         v = verify0(p)
         return dict(v.hashes) if v.ok and v.hashes else None
 
+    def compare(a, b):
+        return enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
+                                         scratch=os.path.join(scratch, "compare"))
+
     def pause(why):
         raise chain.StopRun(why)
-    need = sizes.transient + sizes.retained + gates.MARGIN_GB
+    need = 2 * sizes.retained + 2 * sizes.transient + gates.MARGIN_GB
 
     def gate():
-        have = measure(out)
-        if have < need:
-            raise chain.StopRun(f"segment-2 write gate: {have:.1f} GB free, {need:.1f} GB needed")
+        for where in (out, scratch):
+            have = measure(where)
+            if have < need:
+                raise chain.StopRun(f"segment-2 write gate on {where}: {have:.1f} GB free, {need:.1f} GB needed")
         r = holder[0].resume
         with open(os.path.join(root, r["path"])) as f:
             text = f.read()
         plan = memory_plan()
-        bad = memory_budget.parameter_problems(plan, text) + memory_budget.launch_problems(
+        bad = []
+        if json.loads(json.dumps(live(plan), sort_keys=True)) != static:
+            bad.append("the live plan is not the sealed one")
+        if plan.get("ranks") != int(ranks):
+            bad.append(f"the live plan is for {plan.get('ranks')!r} ranks, the launch uses {ranks}")
+        bad += memory_budget.parameter_problems(plan, text) + memory_budget.launch_problems(
             plan, first_launch=False, binary_sha256=binary_sha256)
         if bad:
             raise chain.StopRun("memory budget: " + "; ".join(bad))
     write, read = s2.journal_file(os.path.join(out, "segment2.json"))
-    identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role}
+    identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role,
+                "ranks": int(ranks), "memory_plan_sha256": digest(static),
+                "sizes": {"transient": sizes.transient, "retained": sizes.retained},
+                "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
+                "transition": {k: transition.get(k) for k in ("path", "digest")},
+                "fixture_schedule": bool(fixture)}
     runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
                                pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
-                               remaining_s=ledger.remaining_s)
+                               remaining_s=ledger.remaining_s, compare=compare)
     holder.append(runner)
     if os.path.exists(os.path.join(out, "segment2.json")):
         runner.load(read())
     else:
         runner.start(transition)
-    return runner, {"ledger": ledger, "verdicts": verdicts, "need_gb": need, "journal": read}
+    return runner, {"ledger": ledger, "need_gb": need, "journal": read, "log": log_path}
 
 
 def run_segment2(runner):

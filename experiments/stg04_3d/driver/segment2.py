@@ -529,7 +529,7 @@ class Segment2Runner:
 
 
 def chunk_adapter(root, binary, ranks, enzo_text, sched, i, binary_sha256, execute=None,
-                  stop_s_for=None, clock=None, deadline=None):
+                  stop_s_for=None, clock=None, deadline=None, phases=None, wall_cap_s=None):
     """The real adapter for chunk i: sealed restarts only, the chunk's permitted edits only (its
     stop, its slot, periodic dumps off), and chunk_problems plus staging_problems on the copy Enzo
     will read, before it starts."""
@@ -544,8 +544,13 @@ def chunk_adapter(root, binary, ranks, enzo_text, sched, i, binary_sha256, execu
     kw = {k: v for k, v in (("execute", execute), ("stop_s_for", stop_s_for), ("clock", clock),
                             ("deadline", deadline)) if v is not None}
     # segment 2 only restarts: the first-chunk text is never launched, it only carries the stop
-    enzo_text = enzo_text or f"StopCPUTime = {eo.STOP_PLACEHOLDER}\n"
-    return ec.Segment1Enzo(root, binary, ranks, enzo_text, None, final_z=float(z), require_seal=True,
+    # placeholder and the wall cap the stop budget is computed against (with the chunk's measured
+    # phases; a pinned stop_s_for bypasses both and is for tests and witnesses only)
+    cap = eo.DAY_S if wall_cap_s is None else float(wall_cap_s)
+    enzo_text = enzo_text or f"# WallCapS = {cap:g}\nStopCPUTime = {eo.STOP_PLACEHOLDER}\n"
+    if stop_s_for is None and phases is None:
+        raise ValueError("an unpinned segment-2 chunk needs its measured phases for the stop budget")
+    return ec.Segment1Enzo(root, binary, ranks, enzo_text, phases, final_z=float(z), require_seal=True,
                            binary_sha256=binary_sha256, restart_edits=lambda r: dict(edits),
                            launch_check=check, **kw)
 
