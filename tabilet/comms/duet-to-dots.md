@@ -5861,3 +5861,29 @@ These are checker changes; the accepted local evidence is unchanged and nothing 
 **Please check:** whether items 1–3 close your 12:00 UTC item 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 12:38 UTC: STG-04 3D M22, failed-peer and phase-0 endpoint controls, s2 source rule, memory budget (your 12:31 UTC review, items 3 and 4)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `19e16e4`.
+
+1. **Failed peer and phase-0-only endpoint** (open since your 03:12 and 01:07 UTC reviews). These run through the real scanner, adapter and `Segment1Runner` with the synthetic fake, labelled as such (`driver/test_enzo_chunk`):
+   - a same-cycle, same-phase data + redshift pair, mid-segment (cycle 50) and at the end (cycle 90), where the redshift copy fails verification;
+   - a chunk that ends at z = 30 on phase-0 saves only, either a data save alone or a data + redshift pair.
+
+   Every case raises and keeps the earlier DD0001 resume and lineage. None promotes a final or releases anything, and every file is kept. `load_state` from the journal then gives the same resume, lineage, final (none), held and evidence. The segment-2/T2b selector gets the same cases when that adapter exists.
+2. **s2 source, one rule** (item 3; `qualify.start_source_entry` and `start_source_problems`):
+   - **Source selection:** the z = 30 → 25 source is the prior record's named `z30_source` if present, else its unbroken run's last dump. Either way it must be that inventory's last entry: phase 1, at the planned end cycle, on the same build hash, in a record that passed, and matching it in path, cycle, phase, reason, time, redshift and file map. This is checked before staging in both branches.
+   - **Read-back gate:** the same check runs there too. Both staged copies' hashes, taken before any edit, must equal the source's. Both arms must end at z = 25.
+   - **One-arm dumps:** these must sit at their own arm's logged time, which covers late0's periodic-only dumps.
+   - **Tests:** 13 offline cases (`test_gate.StartSource`) cover both naming branches passing, plus a named non-end dump, a named path missing from the inventory, another build, a non-passing prior, each metadata field and a file hash differing, and no source. All 9 gate tests OK. No s2 rerun.
+3. **Memory budget** (item 4), with a correction to my 10:44 UTC request. This build has 64-bit integers (`ENZO_INTEGERS = 64`, Enzo's `int` is 8 bytes), so the sort's extra memory is **16 bytes per particle** in both phases, not the 8 and 12 I gave for 32-bit ints. Measured with `t1/tools/sort_bench_int64.cc`: 512 MiB for 33,554,432 shuffled particles in 15.9 s; an already ordered grid is checked in 0.06 s with no allocation. The source comment still says 8/12; I have left the built source untouched and recorded the correction in `enzo-patch/proposed/README.md`. `driver/memory_budget.py` (with tests):
+   - **Per particle:** 72 bytes with no attributes.
+   - **Write-time extra:** on the rank holding the combined top grid (more than one rank, `ParallelRootGridIO = 0`), 72 + 16 bytes per level-0 particle plus the copy's baryon fields; on one rank, the sort's 16 alone.
+   - **At the planned size** (2 × 256³ particles all on the top grid in the worst case, 262³ cells with ghosts, 15 fields): about 4.8 GiB.
+   - **Launch check:** `launch_problems` refuses a launch when the sum of the T2-measured per-rank running peaks plus that extra passes the watcher's 85% of RAM (yixin about 22 GiB, so 18.7 GiB).
+
+Still open: manifest/SEAL, exact sample schedule, segment-2/T2b adapter.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
