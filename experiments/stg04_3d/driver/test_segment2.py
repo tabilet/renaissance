@@ -328,7 +328,8 @@ class Terminal(Base):
                 r.step(); r.step()
                 with self.assertRaises(s2.SimulatedCrash):
                     r.step()
-                again = self.runner(fake, charge=led).load(self.read())
+                led2 = R.Ledger(lp, 168.0).charge           # a fresh ledger instance, as a new process
+                again = self.runner(fake, charge=led2).load(self.read())
                 self.assertEqual([x["i"] for x in again.done], [0, 1, 2, 3])
                 self.assertTrue(again.complete())           # reconciled, charged once, closed
                 self.assertEqual(count(), 3)
@@ -412,17 +413,39 @@ class Successive(Base):
         again._finish_release(again.adapter_for(3))
         self.assertEqual(again.released[-1]["state"], "refused")
         self.assertEqual(again.resume, st["resume"])
-        # files all back after an intent: kept, not deleted
-        intent = dict(st, releasing={"path": ck, "digest": "", "files": sorted(
-            os.path.basename(f) for f in ec.dump_files(os.path.join(self.root, ck)))})
-        again = self.runner(FakeEnzo([])).load(intent)
+        # an intent authenticated against its seal with every file still there: kept
+        digest = next(x["digest"] for x in r.released if x["path"] == ck)
+        names = sorted(os.path.basename(f) for f in ec.dump_files(os.path.join(self.root, ck)))
+        again = self.runner(FakeEnzo([])).load(dict(st, releasing={"path": ck, "digest": digest, "files": names}))
         again._finish_release(again.adapter_for(3))
         self.assertEqual((again.released[-1]["state"], ck in again.held), ("kept", True))
+        # an altered intent (no digest, or names not the seal's): refused, nothing classified
+        for why, intent in (("no digest", {"path": ck, "digest": "", "files": names}),
+                            ("other names", {"path": ck, "digest": digest, "files": names[:-1]})):
+            with self.subTest(why):
+                again = self.runner(FakeEnzo([])).load(dict(st, releasing=intent))
+                again._finish_release(again.adapter_for(3))
+                self.assertEqual((again.released[-1]["state"], ck in again.held), ("refused", True))
 
     def test_delete_sealed_refuses_an_empty_or_odd_list(self):
-        for files in ([], ["../x"], [".."]):
+        p = os.path.join(self.root, self.src)
+        before = sorted(os.listdir(os.path.dirname(p)))
+        for files in ([], ["../x"], [".."], [os.path.basename(p), "../escape"]):     # the last mixed
             with self.assertRaises(ValueError):
-                s2.delete_sealed(os.path.join(self.root, self.src), files)
+                s2.delete_sealed(p, files)
+        self.assertEqual(sorted(os.listdir(os.path.dirname(p))), before)           # nothing unlinked
+
+    def test_a_released_path_that_appears_again_is_evidence(self):
+        fake = FakeEnzo([["sample"], ["checkpoint"], ["sample"], ["sample"]])
+        r = self.started(fake)
+        r.step(); r.step()
+        ck = r.resume["path"]
+        r.step()
+        self.assertEqual(r.released[-1]["state"], "deleted")
+        dump(os.path.join(self.root, os.path.dirname(os.path.dirname(ck))), "data",
+             int(ck.split("/")[-1][2:]), 1, 27.0, 1, 3, "26.000000", 1.0)        # back again
+        r.step()
+        self.assertIn(ck, r.evidence)
 
     def test_attempt_numbers_past_999(self):
         a = s2.chunk_adapter(self.root, "/opt/enzo", 2, "", SCHED, 1, B)

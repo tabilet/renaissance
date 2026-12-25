@@ -187,9 +187,10 @@ class Segment2Runner:
         return os.path.relpath(p, self.root)
 
     def _known(self):
+        """Everything the journal accounts for on the volume. A path released as deleted is not
+        here: if it appears again it is evidence, never freed capacity (Dots' 14:57 UTC)."""
         return ({x["path"] for x in self.done} | set(self.pending) | set(self.verified) | set(self.held)
-                | set(self.evidence) | {x["path"] for x in self.released if x.get("deleted")}
-                | ({self.resume["path"]} if self.resume else set()))
+                | set(self.evidence) | ({self.resume["path"]} if self.resume else set()))
 
     # -- start and reload -----------------------------------------------------------------
     def start(self, transition):
@@ -449,7 +450,11 @@ class Segment2Runner:
             return
         path = rel.get("path")
         protected = {x["path"] for x in self.done} | set(self.evidence) | {self.resume["path"]}
-        if not rel.get("files") or path in protected or path not in self.held:
+        # the intent is authenticated against its seal manifest alone (the files may be gone):
+        # the digest, the path and exactly the names (Dots' 14:57 UTC review)
+        auth, names = dump_seal.manifest_files(self.root, self._abs(path), rel.get("digest")) \
+            if path else (["no path"], None)
+        if auth or names != sorted(rel.get("files") or []) or path in protected or path not in self.held:
             state, left = "refused", None
         else:
             d = os.path.dirname(self._abs(path))
@@ -571,9 +576,10 @@ def delete_sealed(path, files):
     if not files:
         raise ValueError("no authenticated file list to delete")
     d = os.path.dirname(path)
+    bad = [f for f in files if not isinstance(f, str) or "/" in f or f in ("", ".", "..")]
+    if bad:                                   # every name checked before anything is unlinked
+        raise ValueError(f"{bad} are not file names")
     for f in files:
-        if "/" in f or f in ("", ".", ".."):
-            raise ValueError(f"{f!r} is not a file name")
         p = os.path.join(d, f)
         if os.path.lexists(p):
             os.remove(p)

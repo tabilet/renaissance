@@ -126,7 +126,15 @@ def seal(root, param_path, binary_sha256, expected):
     body = canonical(m)
     digest = hashlib.sha256(body).hexdigest()
     target = seal_path(root, param_path)
+    # every directory made for the seal is synced, and so is its parent (Dots' 13:20 UTC review)
+    made, d = [], os.path.dirname(target)
+    while not os.path.isdir(d):
+        made.append(d)
+        d = os.path.dirname(d)
     os.makedirs(os.path.dirname(target), exist_ok=True)
+    for x in made:
+        _fsync_dir(x)
+        _fsync_dir(os.path.dirname(x))
     if os.path.lexists(target):
         if _read(target) != body:
             raise SealError(f"{param_path} already has a different seal; the dump changed")
@@ -221,3 +229,39 @@ def _authenticate(root, param_path, digest, binary_sha256):
         if twice or params != m.get("params"):
             problems.append(f"{param_path}'s checkpoint lines differ from its seal")
     return problems, m
+
+
+
+def manifest_files(root, param_path, digest):
+    """(problems, the sealed file names) from the seal manifest alone, whether or not the dump's
+    files are still there: the release intent's authentication after a crash."""
+    if os.path.isdir(os.path.dirname(param_path)):
+        try:
+            rel = relative(root, param_path)
+        except SealError as e:
+            return [str(e)], None
+    else:                                  # the dump's directory itself was removed
+        rel = os.path.relpath(os.path.abspath(param_path), os.path.abspath(root))
+        if rel.startswith("..") or os.path.isabs(rel):
+            return ["the dump is not inside the run root"], None
+        try:
+            relative(root, os.path.join(os.path.dirname(os.path.dirname(param_path)), "x"))
+        except SealError as e:             # what is left of its path is plain directories
+            return [str(e)], None
+    target = os.path.join(root, SEAL_DIR, rel + ".json")
+    try:
+        st = os.lstat(target)
+    except FileNotFoundError:
+        return ["the seal is missing"], None
+    if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o222:
+        return ["the seal is not a read-only regular file"], None
+    body = _read(target)
+    if not digest or hashlib.sha256(body).hexdigest() != digest:
+        return ["the seal does not match the intent's digest"], None
+    m = json.loads(body)
+    if canonical(m) != body or m.get("path") != rel or m.get("name") != os.path.basename(param_path):
+        return ["the seal names another dump"], None
+    names = sorted(m.get("files") or {})
+    if not names or any("/" in f or f in ("", ".", "..") for f in names):
+        return ["the seal's file names are not plain names"], None
+    return [], names
