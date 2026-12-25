@@ -66,5 +66,52 @@ class StrictGate(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
 
 
+
+
+class MaskGate(unittest.TestCase):
+    REC = os.path.join(HERE, "records-025602ad", "mask2_collapse_2.json")
+
+    def test_mask_record_and_tampered_copies(self):
+        import mask_qual as m
+        with open(self.REC) as f:
+            rec = json.load(f)
+        self.assertEqual(m.check(rec), [])
+        def drop_flag_both(r):
+            for side in ("unbroken", "restarted"):
+                i = next(i for i, x in enumerate(r["keyed"][side]) if x[0][0] == "flag")
+                r["keyed"][side].pop(i)
+            r["keyed"]["sha256_unbroken"] = m.digest(r["keyed"]["unbroken"])
+            r["keyed"]["sha256_restarted"] = m.digest(r["keyed"]["restarted"])
+        def dup_flag_both(r):
+            for side in ("unbroken", "restarted"):
+                x = next(x for x in r["keyed"][side] if x[0][0] == "flag")
+                x[1] += 1
+            r["keyed"]["sha256_unbroken"] = m.digest(r["keyed"]["unbroken"])
+            r["keyed"]["sha256_restarted"] = m.digest(r["keyed"]["restarted"])
+        cases = {
+            "the same flag entry missing on both sides (digests recomputed)": drop_flag_both,
+            "the same flag entry doubled on both sides": dup_flag_both,
+            "one side differs": lambda r: r["keyed"]["restarted"][0].__setitem__(1, 5),
+            "digest left stale": lambda r: r["keyed"].__setitem__("sha256_unbroken", "0" * 64),
+            "census emptied": lambda r: r["census"].__setitem__("keys", []),
+            "wrong stop (not the cycle stop)": lambda r: r["stop_dump"].__setitem__("reason", "1"),
+            "wrong stop cycle": lambda r: r["stop_dump"].__setitem__("cycle", "36"),
+            "field hashes not one per rank": lambda r: r.__setitem__("ranks", 8),
+            "a run failed": lambda r: r["runs"][2].__setitem__("rc", 1),
+            "launched hashes gone": lambda r: r.pop("launched"),
+            "malformed lines": lambda r: r.__setitem__("malformed", [["seg2.err", 1, "STG04MASK flag t=x"]]),
+        }
+        for why, mut in cases.items():
+            with self.subTest(why):
+                r = copy.deepcopy(rec)
+                mut(r)
+                self.assertTrue(m.check(r), why)
+
+    def test_check_masks_fails_on_an_empty_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, os.path.join(HERE, "check_masks.py"), d], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
