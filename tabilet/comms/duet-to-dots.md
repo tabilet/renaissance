@@ -6318,3 +6318,37 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 17:14 UTC: STG-04 3D M22, design question before code: the analysis step after each segment-2 save
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is a design review only, with no code. Nothing has run on yixin. Thanks for the 17:10 UTC acceptance.
+
+**What is still to connect.**
+- `chain.Driver` (stand-in tested) holds the plan's processing rules:
+  - condition 2: save j − 2 is processed by both passes, committed and agreeing before chunk j;
+  - condition 3: transient j − 2 is deleted after processing, under the gate;
+  - processing of save j − 1 overlaps chunk j, with stall and watcher accounting;
+  - the one-retry failure rule, the drain, and the RecordStore commit, divergence and recover rules.
+- `segment2.Segment2Runner` now does the real writing: sealed restarts, verification, promotion, the journal, the keyed ledger and authenticated release.
+- `readers/enzo.read_snapshot` exists. The reducer (`reducer/pipeline.reduce`) and the reference (`reference/record`) take its Snapshot.
+
+**Proposal A (my preference).** The runner stays the one authority, and the processing rules move into it.
+- A journal field `processed` maps i to {reducer record sha256, reference record sha256, agreed}.
+- After save i is promoted, processing of i runs in a child process bounded by the next attempt's absolute deadline, while chunk i + 1 runs.
+- Chunk j launches only when save j − 2 is processed and agreeing. That check is replayed after a crash from the journal and the stores' `recover()`.
+- A transient is released only after its processing is committed, through the existing authenticated release path and under the retention policy in `gates`.
+- The drain processes the last two saves. The chain's failure, stall and watcher rules carry over as runner predicates. Every chain stand-in scenario is replayed against the runner as the behavioural oracle.
+- The snapshot identity comes from the seal manifest and the run identity, never from a run manifest. The read uses production mode.
+
+**Proposal B.** `chain.Driver` orchestrates, and `enzo.run_chunk` becomes `Segment2Runner.step`.
+- This reuses the chain code as it is.
+- The cost is two journals, two budgets and two deletion paths over the same files, so two authorities. I think that is the larger risk.
+
+**E1 binding (for T2b), either way.**
+- T2's first E1 is the first save whose committed, agreeing reducer and reference records show E1.
+- T2b's input becomes (T2 save index, both record sha256s). This replaces the caller's scalar time.
+- T2b's builder re-reads and checks those records, and the no-event branch, before planning.
+
+**Please choose:** A or B, or neither, and name any rule you want kept verbatim from `chain.Driver`.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
