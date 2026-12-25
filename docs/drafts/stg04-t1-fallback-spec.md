@@ -647,9 +647,12 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   must impose the same schedule in both arms).
 - **Masks:** `t1/maskcmp.py` now takes the exact 17-digit time, fails on any unparsed line,
   duplicate key, empty category, missing or extra key, count other than the expected top-grid
-  and flag-grid counts, or differing hash, and exits non-zero. The trial hash still skips a null
-  baryon field and does not mix the field's type into the hash; both are to be fixed in the trial
-  patch before the final mask witnesses, with field types and shapes bound.
+  and flag-grid counts, or differing hash, and exits non-zero. The trial hash now aborts on a null
+  flagging or baryon field instead of skipping it, and mixes the grid rank and dimensions, the
+  field count and each field's type and element size into the hash. Rerun on the rebuilt trial
+  build (collapse fixture, scheduled restart): 2 ranks, 2 top-grid field hashes, 16 flag hashes
+  and 1,345 flagged cells equal; 8 ranks, 8, 64 and 1,723 equal; no FAIL line in any run. The
+  null-field abort itself is not exercised by these runs.
 
 ## 8. Stop rules and costs
 
