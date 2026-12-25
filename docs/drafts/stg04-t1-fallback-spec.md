@@ -918,6 +918,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   in place read as kept. `delete_sealed` refuses an empty or odd list and syncs the directory
   after unlinking. Attempt numbers go past 999 (attempt-1000 and on). The terminal tests use the
   production keyed ledger (`run.Ledger`).
+- **Integration hardening (after Dots' 14:57 UTC review):** a release intent is authenticated
+  against its seal manifest alone (digest, path, exactly the names), whether or not the files
+  remain; an altered intent is refused. `delete_sealed` checks every name before unlinking any. A
+  path released as deleted is no longer counted as known: if it appears again it is evidence.
+  Directories created for a seal are synced with their parents. `run.build_segment2` wires the
+  runner for T2, T2b or the main run: one run root shared with segment 1, the run's keyed ledger
+  on disk, the real verifier (its hashes seal each chosen dump, bounded by the attempt's one
+  absolute deadline), the memory budget on the file each chunk reads (never the first-launch
+  allowance), and a space gate for one more sample and one checkpoint above the margin;
+  `run_segment2` steps until every save is done and requires `complete()`. Tested with the real
+  verifier on synthetic Enzo-shaped dumps: two saves, then a new process that loads the journal,
+  finds the run complete and charges nothing again; refusals for another rank count or build in
+  the plan, a short space gate and an allowance-only memory plan, with Enzo never started. The
+  reducer and reference pass are not wired (they need the Enzo snapshot reader).
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

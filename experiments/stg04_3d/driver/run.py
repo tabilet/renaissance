@@ -197,6 +197,95 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                     "readback_approval": readback_approval}
 
 
+def build_segment2(role, out, binary, ranks, sched, transition, execute, *, write_check,
+                   memory_plan, sizes, binary_sha256, cfg=None, measure=free_gb, clock=time.time,
+                   h5py=None, readback_approval=None, schema_kw=None, free_bytes=None,
+                   stop_s_for=None, alive=None):
+    """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump: one run
+    root shared with segment 1 (out/segment1, so every seal and attempt is in one place), the
+    run's keyed ledger on disk (one absolute deadline per attempt from the time left), the real
+    verifier (its hashes seal each chosen dump), the memory budget on the file each chunk will
+    read and never with the first-launch allowance, and a space gate for one more sample and one
+    checkpoint above the 20 GB margin. The journal is out/segment2.json; run_segment2 steps until
+    every save is done and complete() is true. The reducer and reference pass are not wired here
+    (they need the Enzo snapshot reader, still to write): saves are kept, never released."""
+    from experiments.stg04_3d.driver import segment2 as s2
+    if role not in ("T2", "T2b", "main"):
+        raise ValueError(f"{role} has no segment 2")
+    if memory_plan is None:
+        raise ValueError("a launch needs the sealed memory plan (driver/memory_budget)")
+    plan0 = memory_plan()
+    bad = []
+    if plan0.get("ranks") != int(ranks):
+        bad.append(f"the plan is for {plan0.get('ranks')!r} ranks, the launch uses {ranks}")
+    if plan0.get("binary_sha256") != binary_sha256:
+        bad.append("the plan names another build")
+    if bad:
+        raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
+    h5 = h5py or _h5py()
+    root = os.path.join(out, "segment1")
+    os.makedirs(root, exist_ok=True)
+    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
+    verdicts, holder = [], []
+    deadline = lambda: holder[0].deadline_now if holder and getattr(holder[0], "deadline_now", None) else None
+    extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
+
+    def adapter_for(i):
+        a = s2.chunk_adapter(root, binary, ranks, None, sched, i, binary_sha256, execute=execute,
+                             stop_s_for=stop_s_for, clock=clock)
+        for k, v in extra.items():
+            setattr(a, k, v)
+        return a
+    reload_exec = adapter_for(1).reload_execute(execute)
+    verify0 = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)), binary, ranks,
+                                        os.path.join(out, "evidence"), reload_exec, mode=write_check,
+                                        readback_approval=readback_approval, schema_kw=schema_kw,
+                                        free_bytes=free_bytes, clock=clock, deadline=deadline,
+                                        record=lambda v: verdicts.append(
+                                            {"ok": v.ok, "problems": v.problems, "hashes": v.hashes}))
+
+    def verify(p):
+        v = verify0(p)
+        return dict(v.hashes) if v.ok and v.hashes else None
+
+    def pause(why):
+        raise chain.StopRun(why)
+    need = sizes.transient + sizes.retained + gates.MARGIN_GB
+
+    def gate():
+        have = measure(out)
+        if have < need:
+            raise chain.StopRun(f"segment-2 write gate: {have:.1f} GB free, {need:.1f} GB needed")
+        r = holder[0].resume
+        with open(os.path.join(root, r["path"])) as f:
+            text = f.read()
+        plan = memory_plan()
+        bad = memory_budget.parameter_problems(plan, text) + memory_budget.launch_problems(
+            plan, first_launch=False, binary_sha256=binary_sha256)
+        if bad:
+            raise chain.StopRun("memory budget: " + "; ".join(bad))
+    write, read = s2.journal_file(os.path.join(out, "segment2.json"))
+    identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role}
+    runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
+                               pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
+                               remaining_s=ledger.remaining_s)
+    holder.append(runner)
+    if os.path.exists(os.path.join(out, "segment2.json")):
+        runner.load(read())
+    else:
+        runner.start(transition)
+    return runner, {"ledger": ledger, "verdicts": verdicts, "need_gb": need, "journal": read}
+
+
+def run_segment2(runner):
+    """Every save in order, then complete(): returns the done list, or raises."""
+    while len(runner.done) < len(runner.sched["saves"]):
+        runner.step()
+    if not runner.complete():
+        raise chain.StopRun("segment 2 is not complete: an attempt or a release is still open")
+    return runner.done
+
+
 def _h5py():
     import h5py  # the approved venv on yixin
     return h5py

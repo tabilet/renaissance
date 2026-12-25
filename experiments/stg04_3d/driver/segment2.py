@@ -69,6 +69,7 @@ class Segment2Runner:
     released: list = field(default_factory=list)
     interrupted: list = field(default_factory=list)
     releasing: dict = None     # a deletion begun: {path, digest, files}, until its receipt
+    deadline_now: float = None  # the current attempt's one absolute deadline, for the verifier
 
     # -- native metadata, the same predicates at start, load and every step (Dots 14:29 UTC) ---
     def _transition_problems(self, e):
@@ -313,6 +314,7 @@ class Segment2Runner:
         if self.gate is not None:
             self.gate()
         deadline = t0 + min(left, self.interval_s)
+        self.deadline_now = deadline
         r = self.resume
         src = self._abs(r["path"])
         bad = self._resume_problems(r, a)

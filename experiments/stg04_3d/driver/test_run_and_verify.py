@@ -4,6 +4,7 @@ patch writes, Enzo's own load in a scratch directory that is removed, the ledger
 T3's gate, and T3 end to end: one chunk, its dump verified, nothing released, the record's
 basis; T2, T2b and the main run refused."""
 import json
+import shutil
 import os
 import tempfile
 import types
@@ -972,3 +973,104 @@ class T3(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Segment2Wiring(unittest.TestCase):
+    """run.build_segment2 with the real verifier on synthetic Enzo-shaped dumps (labelled as such),
+    the real adapter, seals, journal and keyed ledger."""
+    BODY = {"format": 1, "run": "T2", "option": "-", "combination": "-",
+            "saves": [{"i": 0, "kind": "transition", "k": 0, "t_myr": "-", "z": "30"},
+                      {"i": 1, "kind": "transient", "k": 1, "t_myr": "-", "z": "28.000000"},
+                      {"i": 2, "kind": "transient", "k": 2, "t_myr": "-", "z": "26.000000"}]}
+
+    def setUp(self):
+        from experiments.stg04_3d.driver import sample_schedule as ss
+        self.sched = dict(self.BODY, digest=ss._digest(self.BODY))
+        self.out = tempfile.mkdtemp()
+        self.root = os.path.join(self.out, "segment1")
+        att = os.path.join(self.root, "attempt-001")
+        os.makedirs(att)
+        p = enzo_like_dump(att, 0, 95, 30.0, name="RedshiftOutput", dirname="RD", time_=10.0)
+        self._native(p, 1, "30", 10.0)
+        from experiments.stg04_3d.driver import dump_seal as ds
+        self.d0 = ds.seal(self.root, p, "e" * 64, ec.hashes(p))
+        self.src = os.path.relpath(p, self.root)
+        self.restart = FakeRestart()
+        self.launches = []
+
+    def tearDown(self):
+        for dp, dn, fn in os.walk(self.out):
+            for x in dn + fn:
+                os.chmod(os.path.join(dp, x), 0o755)
+        shutil.rmtree(self.out)
+
+    @staticmethod
+    def _native(p, reason, stop_z, stop_t):
+        with open(p) as f:
+            text = f.read()
+        with open(p, "w") as f:
+            f.write(ec.set_params(text, {"Stg04CheckpointReason": str(reason), "StopTime": repr(stop_t),
+                                         "CosmologyFinalRedshift": stop_z, "ParallelRootGridIO": "1"}))
+
+    def ex(self, argv, cwd, timeout=None, on_start=None):
+        if "restart-check" in cwd:
+            return self.restart(argv, cwd, timeout)
+        prm = ec.read_params(os.path.join(cwd, argv[argv.index("-r") + 1]))
+        self.launches.append(prm)
+        z = prm["CosmologyFinalRedshift"]
+        i = int(next(k for k in prm if k.startswith("CosmologyOutputRedshift["))[24:-1])
+        c0, t0 = int(prm["InitialCycleNumber"]), float(prm["InitialTime"])
+        T = t0 + 2.0
+        p = enzo_like_dump(cwd, i, c0 + 4, float(z), name="RedshiftOutput", dirname="RD", time_=T)
+        self._native(p, 1, z, T)
+        return 0
+
+    def plan(self, **kw):
+        GiB = 2 ** 30
+        base = {"ranks": 8, "root_rank": 0, "parallel_root_grid_io": True, "combined_cells": 0,
+                "binary_sha256": "e" * 64, "baryon_fields": 15, "attributes": 3, "new_and_old": True,
+                "derived_output_fields": 0, "write_scratch_bytes": 0, "running": [GiB] * 8,
+                "largest_grid_particles": [1000] * 8, "largest_grid_cells": [1000] * 8,
+                "ram_bytes": 22 * GiB, "others_bytes": GiB}
+        from experiments.stg04_3d.driver import memory_budget as mb
+        measured = {"binary_sha256": "e" * 64, "ranks": 8, "plan": dict(base, running_source="allowance"),
+                    "record_sha256": "c" * 64, "write_high_water_bytes": 1000}
+        p = dict(base, running_source="measured", measured=measured)
+        p.update(kw)
+        return lambda: p
+
+    def build(self, **kw):
+        return R.build_segment2("T2", self.out, "/enzo", 8, self.sched,
+                                {"path": self.src, "digest": self.d0, "cycle": 95, "time": "10.0"},
+                                self.ex, write_check="fletcher32", memory_plan=kw.pop("memory", self.plan()),
+                                sizes=gates.Sizes(transient=1.0, retained=1.0), binary_sha256="e" * 64,
+                                measure=kw.pop("measure", lambda p: 1000.0), h5py=FAKE_H5PY,
+                                free_bytes=lambda p: 10 ** 12, stop_s_for=lambda k: 3000.0, **kw)
+
+    def test_two_saves_with_the_real_verifier_then_complete(self):
+        runner, ctx = self.build()
+        done = R.run_segment2(runner)
+        self.assertEqual([x["i"] for x in done], [0, 1, 2])
+        self.assertTrue(all(v["ok"] for v in ctx["verdicts"]))
+        self.assertEqual(len(ctx["ledger"].keys), 2)                 # two attempts, charged once each
+        again, ctx2 = self.build()                                   # a new process: loads, already complete
+        self.assertEqual(R.run_segment2(again), done)
+        self.assertEqual(len(R.Ledger(os.path.join(self.out, R.LEDGER), R.BUDGET_H["T2"]).keys), 2)
+        self.assertEqual(len(self.launches), 2)
+
+    def test_refusals_before_any_launch(self):
+        with self.assertRaises(ValueError):
+            self.build(memory=self.plan(ranks=4))
+        with self.assertRaises(ValueError):
+            self.build(memory=self.plan(binary_sha256="f" * 64))
+        runner, _ = self.build(measure=lambda p: 5.0)
+        with self.assertRaises(chain.StopRun):
+            runner.step()                                            # the space gate
+        self.assertEqual(self.launches, [])
+        self.tearDown()
+        self.setUp()
+        runner, _ = self.build(memory=self.plan(running_source="allowance"))
+        with self.assertRaises(chain.StopRun) as e:
+            runner.step()                                            # never the first-launch allowance
+        self.assertIn("measured", str(e.exception))
+        self.assertEqual(self.launches, [])
