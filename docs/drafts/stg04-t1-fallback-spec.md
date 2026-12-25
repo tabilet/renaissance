@@ -1005,6 +1005,14 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   any missing link is made. Tested: the positive run over 52 sealed history dumps; a NaN time,
   a swapped seal digest, a save sealed at another time, an identity without the flags, a resume
   that is not the last save; and a linked `start`, run root or out, with nothing made outside.
+- **Pre-write path containment, after Dots' 16:51 UTC review:** `dump_seal.plain_new_path` is
+  checked before T2b's out and run root are made (the deepest existing ancestor must be at its
+  own real path, so nothing is created through a linked parent), and `dump_seal.plain_ancestors`
+  before any seal directory or seal is written or read (the run root at its own real path, every
+  existing directory below it on the seal's path plain); `stage_start` checks the reseal's path
+  before any link. Tested: a missing out under a linked parent and a linked seal directory are
+  refused with nothing made in either target, and the shared seal helper refuses a linked seal
+  directory.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

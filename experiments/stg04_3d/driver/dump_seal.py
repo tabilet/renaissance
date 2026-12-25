@@ -107,6 +107,37 @@ def seal_path(root, param_path):
     return os.path.join(root, SEAL_DIR, relative(root, param_path) + ".json")
 
 
+def plain_ancestors(root, path):
+    """Refuse unless root is a directory at its own real path and every existing directory from
+    root down to path's directory is a plain directory, not a link (Dots' 16:51 UTC review): the
+    containment check before any directory or seal is made below root, and before a seal is read."""
+    r = os.path.abspath(root)
+    if os.path.islink(r) or not os.path.isdir(r) or os.path.realpath(r) != r:
+        raise SealError(f"{root} is not a plain directory at its own path")
+    rel = os.path.relpath(os.path.abspath(os.path.dirname(path)), r)
+    if rel.startswith("..") or os.path.isabs(rel):
+        raise SealError(f"{path} is not below {root}")
+    cur = r
+    for part in ([] if rel == "." else rel.split(os.sep)):
+        cur = os.path.join(cur, part)
+        if not os.path.lexists(cur):
+            break
+        if os.path.islink(cur) or not os.path.isdir(cur):
+            raise SealError(f"{cur} is not a plain directory")
+
+
+def plain_new_path(path):
+    """Refuse unless the deepest existing ancestor of path is at its own real path (no link
+    anywhere above it) and whatever of path already exists is a plain directory: checked before
+    makedirs(path), so nothing is created through a linked parent."""
+    a = os.path.abspath(path)
+    cur = a
+    while not os.path.lexists(cur):
+        cur = os.path.dirname(cur)
+    if os.path.islink(cur) or not os.path.isdir(cur) or os.path.realpath(cur) != cur:
+        raise SealError(f"{path} would be made through {cur}, which is not a plain directory at its own path")
+
+
 def _fsync_dir(d):
     fd = os.open(d, os.O_RDONLY)
     try:
@@ -126,6 +157,7 @@ def seal(root, param_path, binary_sha256, expected):
     body = canonical(m)
     digest = hashlib.sha256(body).hexdigest()
     target = seal_path(root, param_path)
+    plain_ancestors(root, target)                 # no linked seal directory, before any write
     # every directory made for the seal is synced, and so is its parent (Dots' 13:20 UTC review)
     made, d = [], os.path.dirname(target)
     while not os.path.isdir(d):
@@ -187,6 +219,7 @@ def _authenticate(root, param_path, digest, binary_sha256):
     try:
         target = seal_path(root, param_path)
         rel = relative(root, param_path)
+        plain_ancestors(root, target)
     except SealError as e:
         return [str(e)], None
     if not digest:
@@ -257,6 +290,10 @@ def sealed_manifest(root, param_path, digest, binary_sha256=None):
         except SealError as e:             # what is left of its path is plain directories
             return [str(e)], None
     target = os.path.join(root, SEAL_DIR, rel + ".json")
+    try:
+        plain_ancestors(root, target)
+    except SealError as e:
+        return [str(e)], None
     try:
         st = os.lstat(target)
     except FileNotFoundError:

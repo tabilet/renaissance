@@ -543,6 +543,11 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
             raise ValueError("T2's journal does not give T2b's start: " + "; ".join(bad))
         entry = st["done"][j]
     root = os.path.join(out, "segment1")
+    from experiments.stg04_3d.driver import dump_seal as ds
+    try:
+        ds.plain_new_path(root)                    # no linked ancestor of out, before makedirs
+    except ds.SealError as e:
+        raise ValueError(str(e)) from e
     for x in (out, root):                          # plain directories before anything is made
         if os.path.lexists(x) and (os.path.islink(x) or not os.path.isdir(x)):
             raise ValueError(f"{x} is not a plain directory")

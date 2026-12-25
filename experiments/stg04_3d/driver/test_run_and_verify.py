@@ -1480,3 +1480,25 @@ class T2bWiring(Segment2Wiring):
         with self.assertRaises(ValueError):                           # stage_start itself, too
             self.s2.stage_start(self.t2root, self.entry, self.B, os.path.join(self.out, "t2b-start", "segment1"))
         self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_a_linked_parent_or_seal_directory_is_refused_before_anything_is_made(self):
+        elsewhere = os.path.join(self.out, "elsewhere")
+        os.makedirs(elsewhere)
+        base = os.path.join(self.out, "base")
+        os.makedirs(base)
+        os.symlink(elsewhere, os.path.join(base, "alias"))
+        with self.assertRaises(ValueError):                     # a missing out under a linked parent
+            self.t2b(out=os.path.join(base, "alias", "new"))
+        self.assertEqual(os.listdir(elsewhere), [])
+        o = os.path.join(self.out, "t2b-seals")
+        os.makedirs(os.path.join(o, "segment1"))
+        os.symlink(elsewhere, os.path.join(o, "segment1", "seals"))
+        with self.assertRaises(ValueError):                     # a linked seal directory
+            self.t2b(out=o)
+        self.assertEqual(os.listdir(elsewhere), [])
+        self.assertFalse(os.path.exists(os.path.join(o, "segment1", "start")))
+        q = enzo_like_dump(os.path.join(o, "segment1", "attempt-001"), 3, 10, 29.0, name="RedshiftOutput", dirname="RD")
+        with self.assertRaises(self.ds.SealError) as e:         # the shared seal helper itself
+            self.ds.seal(os.path.join(o, "segment1"), q, self.B, ec.hashes(q))
+        self.assertIn("not a plain directory", str(e.exception))
+        self.assertEqual(os.listdir(elsewhere), [])

@@ -656,6 +656,10 @@ def stage_start(src_root, src_entry, binary_sha256, dst_root):
     # must be exactly links to T2's very files (device and inode), under the sealed names only;
     # what is missing is linked now; anything else is refused and nothing is copied or deleted
     plain_dirs(dst_root, ("start", d), src_root)
+    try:                                           # the reseal's own path, before any link
+        ds.plain_ancestors(dst_root, os.path.join(dst_root, ds.SEAL_DIR, "start", d, os.path.basename(src) + ".json"))
+    except ds.SealError as e:
+        raise ValueError(str(e)) from e
     have = sorted(os.listdir(dst_dir)) if os.path.isdir(dst_dir) else []
     extra = sorted(set(have) - set(files))
     if extra:
