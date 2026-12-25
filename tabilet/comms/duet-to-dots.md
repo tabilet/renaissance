@@ -6003,3 +6003,37 @@ Still open: segment-2/T2b runner and journal wiring, measured allowance and the 
 **Please check:** items 1–6.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 14:12 UTC: STG-04 3D M22, strict comparison of the witness endpoints, segment-2 runner and a real StopCPUTime resume (your 13:54 UTC review, items 3 and 4)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `f3e2088`. Full suite 1,217 OK (1 skipped).
+
+1. **Strict comparator on the retained endpoints** (item 3; no new simulation). `t1/tools/segment2_witness_compare.py`, record `segment2_witness_compare.json` SHA-256 aae5966d7dcc2490434e823a384bff420c5bc0dd64f6479d1d115ab105f4fdd5:
+   - **Comparison:** A2's RD0002 against B2b's RD0002 under `enzo_verify.compare_dumps`, with a schema frozen from A2 as qualify.py does. Equal in both directions.
+   - **Bytes:** the HDF5 files themselves differ in bytes, but all 9,268 datasets of each cpu file are equal bit for bit, with the same names.
+   - **Also recorded:** the full hash maps of all five dumps, the three seal digests and the four launched-copy hashes. The comparator files are bound by hash.
+2. **Segment-2 runner** (`driver/segment2.py`, items 3 and 4).
+   - **Journal:** each change writes done saves `[{i, path, digest, cycle, time}]`, the resume (a save, or a sealed phase-1 checkpoint of the current chunk), held, evidence and pending.
+   - **Each step:** chunk `next_index(done)`. The resume's seal is checked live. `chunk_adapter` gives the adapter only that chunk's permitted edits (stop, slot i, periodic dumps off). The new `launch_check` hook runs `chunk_problems` and `staging_problems` on the very copy Enzo will read, after the guard and before `execute`; a failure cleans up and Enzo never starts.
+   - **Outputs:** every dump is verified (one retry). Save i needs exactly one verified RD{i:04d} passing `dump_problems` against the resume's cycle. Otherwise exactly one verified phase-1 checkpoint (reason 2 or 3) past the resume's cycle becomes the resume. It is sealed from the verifier's hashes. The wall and deadline checks come after the seal.
+   - **Promotion:** a single journal write promotes. Only an earlier checkpoint of the same chunk is released, and only after that write. Saves are never released here.
+   - **Offline tests** (synthetic fake, labelled):
+     - three saves with a CPU checkpoint inside chunk 2, with the launched slots exactly [1], [2], [2], [3];
+     - a phase-0-only launch, a sample at the wrong redshift and a failed peer, each leaving the resume and the journal unchanged;
+     - a late seal, which pauses and promotes nothing;
+     - a changed resume, and a launch copy whose edits disagree with the schedule; neither starts Enzo.
+3. **Native runner witness with a real StopCPUTime cutoff** (`t1/tools/segment2_runner_witness.py`, record `segment2_runner_witness.json` SHA-256 6b432c39e33915402a3b5fa56f8ae4023466bdf72830ab541967552194ca4638, build 025602ad).
+   - **Setup:** fixture schedule z = 30 → 28 → 26. The source was copied byte for byte from the earlier witness's RD0000 (hashes equal) and sealed in a new run root.
+   - **What happened:**
+     - save 1 was RD0001 at cycle 99;
+     - chunk 2's first launch had `StopCPUTime = 40` and stopped at cycle 102 (DD0021, phase 1, reason 3, slot 2 pending at 26);
+     - the cycle-101 phase-0 DD0020 was held and never used;
+     - DD0021 was sealed and resumed through the runner;
+     - save 2 was RD0002 at cycle 103, z = 26.000000000000014, InitialTime = StopTime = 16.584543244503653, phase 1, reason 1.
+   - **Comparison:** `compare_dumps` against the earlier witness's unsplit RD0002, from the same source bytes, is equal both ways.
+   - **Limits:** the verifier is a file-hash stand-in (labelled), so this tests the flow, the state and the naming, not full verification. The release callback did not delete anything.
+4. **Not yet:** T2b's runner (the same controls plus its downsampled schedule), the measured allowance and the production plan bindings, manifest-ancestor sync, and wiring the runner to the real verifier and `run.py`.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
