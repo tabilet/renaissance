@@ -121,6 +121,26 @@ class Segment2Runner:
             p.append("its cycle does not follow the last save's")
         return p
 
+    def _follows_resume(self, x, p, r, sample=False):
+        """Against the immediate resume (Dots' 14:44 UTC review): a later cycle and time, a lower
+        redshift, and, from a checkpoint of the same chunk, the same stop time."""
+        rp = ec.read_params(self._abs(r["path"]))
+        bad = []
+        c = p.get("InitialCycleNumber", "")
+        if not c.isdigit() or int(c) <= r["cycle"]:
+            bad.append("its cycle does not follow the resume's")
+        t, tr = ss._float(p.get("InitialTime")), ss._float(rp.get("InitialTime"))
+        if t is None or tr is None or not t > tr:
+            bad.append("its time does not follow the resume's")
+        z, zr = ss._float(p.get("CosmologyCurrentRedshift")), ss._float(rp.get("CosmologyCurrentRedshift"))
+        if z is None or zr is None or not z < zr:
+            bad.append("its redshift is not below the resume's")
+        if r.get("kind") == "checkpoint":
+            st, sr = ss._float(p.get("StopTime")), ss._float(rp.get("StopTime"))
+            if st is None or sr is None or st != sr:
+                bad.append("its stop time is not the chunk's")
+        return bad
+
     def _resume_problems(self, r, a=None):
         """The resume's live seal, its native metadata against the journal, and its eligibility;
         with the launching adapter, its authenticated snapshot is the one the launch uses."""
@@ -388,24 +408,30 @@ class Segment2Runner:
         self._save()
 
     def _release(self, a, old):
-        """Delete the chunk's obsolete checkpoint after promotion, if its seal still
-        authenticates: the intent (path, digest, sealed files) is journaled first, then the
-        files are deleted, then the receipt; a crash in between is finished by _finish_release.
-        A failed deletion keeps it held. Never evidence, never a save."""
-        if old["path"] in {x["path"] for x in self.done} or old["path"] in self.evidence:
+        """Delete the chunk's obsolete checkpoint after promotion: its seal must authenticate and
+        give a nonempty file list; the intent (path, digest, those names) is journaled first, the
+        deletion callback gets exactly those names, then the receipt. A crash in between is
+        finished by _finish_release. A failed deletion keeps it held. Never evidence, never a
+        save, never the resume."""
+        p = old["path"]
+        if p in {x["path"] for x in self.done} or p in self.evidence or p == self.resume["path"]:
             return
-        bad, files = a.authenticate_files(self._abs(old["path"]), old["digest"]) \
-            if hasattr(a, "authenticate_files") else (a.check_seal(self._abs(old["path"]), old["digest"]), None)
+        if not hasattr(a, "authenticate_files"):
+            bad, files = ["the adapter cannot give the sealed file list"], None
+        else:
+            bad, files = a.authenticate_files(self._abs(p), old["digest"])
+        if not bad and not files:
+            bad = ["the seal lists no files"]
         if bad:
-            self.released.append({"path": old["path"], "digest": old["digest"], "deleted": False,
+            self.released.append({"path": p, "digest": old["digest"], "deleted": False, "state": "refused",
                                   "problems": bad, "at": self.clock()})
             self._save()
             return
-        self.releasing = {"path": old["path"], "digest": old["digest"], "files": sorted(files or [])}
+        self.releasing = {"path": p, "digest": old["digest"], "files": list(files)}
         self._save()
         self._hook("release")
         try:
-            ok = bool(self.delete(self._abs(old["path"])))
+            ok = bool(self.delete(self._abs(p), list(files)))
         except SimulatedCrash:
             raise
         except Exception:
@@ -413,19 +439,30 @@ class Segment2Runner:
         self._finish_release(a, attempted=ok)
 
     def _finish_release(self, a, attempted=None):
-        """Close a release intent from what is on the volume now: all sealed files gone is
-        deleted; all present is kept held; some gone is partial, kept held, never resumed."""
+        """Close a release intent from what is on the volume now, after syncing the directory and
+        its parent: all the authenticated names gone is deleted; all present is kept; some gone is
+        partial, kept held, never resumed. An intent that names a save, the resume, evidence, or
+        lists no names is refused and changes nothing."""
+        from experiments.stg04_3d.driver import dump_seal
         rel = self.releasing
         if not rel:
             return
-        d = os.path.dirname(self._abs(rel["path"]))
-        left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
-        state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
-        self.released.append({"path": rel["path"], "digest": rel["digest"], "deleted": state == "deleted",
+        path = rel.get("path")
+        protected = {x["path"] for x in self.done} | set(self.evidence) | {self.resume["path"]}
+        if not rel.get("files") or path in protected or path not in self.held:
+            state, left = "refused", None
+        else:
+            d = os.path.dirname(self._abs(path))
+            for x in (d, os.path.dirname(d)):
+                if os.path.isdir(x):
+                    dump_seal._fsync_dir(x)
+            left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
+            state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
+        self.released.append({"path": path, "digest": rel.get("digest"), "deleted": state == "deleted",
                               "state": state, "left": left, "reconciled": attempted is None,
                               "at": self.clock()})
-        if state == "deleted" and rel["path"] in self.held:
-            self.held.remove(rel["path"])
+        if state == "deleted":
+            self.held.remove(path)
         self.releasing = None
         self._save()
 
@@ -458,6 +495,8 @@ class Segment2Runner:
         if rds:
             x = rds[0]
             bad = ss.dump_problems(self.sched, i, prms[x], x, r["cycle"], r["time"])
+            if r.get("kind") == "checkpoint":
+                bad += self._follows_resume(x, prms[x], r, sample=True)
             if cyc[x] != last:
                 bad.append("a dump was written after the sample")
             p = peers_ok(x)
@@ -473,8 +512,7 @@ class Segment2Runner:
         x = sorted(at_last)[0]
         p = prms[x]
         bad = self._checkpoint_problems(i, x, self.done[-1], p)
-        if cyc[x] <= r["cycle"] or not (ss._float(p.get("InitialTime")) or 0) > (ss._float(r["time"]) or 0):
-            bad.append("it does not follow the resume")
+        bad += self._follows_resume(x, p, r)
         q = peers_ok(x)
         if q:
             bad.append(q)
@@ -526,15 +564,20 @@ def journal_file(path):
 
 
 def delete_sealed(path, files):
-    """Delete a sealed dump's listed files, then its directory, syncing the parent: the
-    runner's release callback for disposable checkpoints (partial on a crash, reconciled)."""
+    """Delete exactly the authenticated file names of a sealed dump, syncing its directory, then
+    remove the directory if empty and sync the parent: the runner's release callback for
+    disposable checkpoints. Refuses an empty list."""
     from experiments.stg04_3d.driver import dump_seal
+    if not files:
+        raise ValueError("no authenticated file list to delete")
     d = os.path.dirname(path)
     for f in files:
+        if "/" in f or f in ("", ".", ".."):
+            raise ValueError(f"{f!r} is not a file name")
         p = os.path.join(d, f)
         if os.path.lexists(p):
-            os.chmod(d, 0o755)
             os.remove(p)
+    dump_seal._fsync_dir(d)
     if not os.listdir(d):
         os.rmdir(d)
     dump_seal._fsync_dir(os.path.dirname(d))

@@ -45,26 +45,32 @@ class FakeEnzo:
         i = int(slot[24:-1])
         c0, t0 = int(prm["InitialCycleNumber"]), float(prm["InitialTime"])
         zf = float(z)
+        T = 47.5 + (30.0 - zf) * 10.0          # the chunk's stop time, a function of its target
+        tc = (t0 + T) / 2                      # a checkpoint's time, inside the chunk
         for what in self.plans.pop(0):
             if what == "sample":
-                dump(cwd, "redshift", i, c0 + 4, zf, 1, 1, z, t0 + 4)
+                dump(cwd, "redshift", i, c0 + 4, zf, 1, 1, z, T)
             elif what == "sample-and-phase0-peer":
-                dump(cwd, "redshift", i, c0 + 4, zf, 1, 1, z, t0 + 4)
-                dump(cwd, "data", 70 + c0, c0 + 4, zf, 0, 0, z, t0 + 4)
+                dump(cwd, "redshift", i, c0 + 4, zf, 1, 1, z, T)
+                dump(cwd, "data", 70 + c0, c0 + 4, zf, 0, 0, z, T)
             elif what == "stray-rd":
-                dump(cwd, "redshift", 9, c0 + 3, zf + 0.5, 1, 1, z, t0 + 3)
+                dump(cwd, "redshift", 9, c0 + 3, zf + 0.5, 1, 1, z, tc)
             elif what == "checkpoint":
-                dump(cwd, "data", 50 + c0, c0 + 2, zf + 0.5, 1, 3, z, t0 + 2, 99.0, {slot: z})
+                dump(cwd, "data", 50 + c0, c0 + 2, zf + 0.5, 1, 3, z, tc, T, {slot: z})
+            elif what == "checkpoint-higher-z":                # later, but back up in redshift
+                dump(cwd, "data", 50 + c0, c0 + 2, zf + 0.8, 1, 3, z, tc, T, {slot: z})
+            elif what == "checkpoint-other-stop":
+                dump(cwd, "data", 50 + c0, c0 + 2, zf + 0.3, 1, 3, z, tc, T - 1.0, {slot: z})
             elif what == "checkpoint-wrong-slot":
-                dump(cwd, "data", 50 + c0, c0 + 2, zf + 0.5, 1, 3, z, t0 + 2, 99.0,
+                dump(cwd, "data", 50 + c0, c0 + 2, zf + 0.5, 1, 3, z, tc, T,
                      {f"CosmologyOutputRedshift[{i + 1}]": z})
             elif what == "phase0":
-                dump(cwd, "data", 60 + c0, c0 + 1, zf + 0.7, 0, 0, z, t0 + 1, 99.0)
+                dump(cwd, "data", 60 + c0, c0 + 1, zf + 0.7, 0, 0, z, (t0 + tc) / 2, T)
             elif what == "partial":                            # an HDF5 file with no dump
                 os.makedirs(os.path.join(cwd, "DD0077"))
                 open(os.path.join(cwd, "DD0077", "DD0077.cpu0000"), "w").close()
             elif what == "wrong-z":
-                dump(cwd, "redshift", i, c0 + 4, zf + 1e-6, 1, 1, z, t0 + 4)
+                dump(cwd, "redshift", i, c0 + 4, zf + 1e-6, 1, 1, z, T)
         return 0
 
 
@@ -93,9 +99,9 @@ class Base(unittest.TestCase):
         self.t[0] += 1.0
         return self.t[0]
 
-    def really_delete(self, p):
+    def really_delete(self, p, files):
         self.deleted.append(p)
-        return s2.delete_sealed(p, [os.path.basename(f) for f in ec.dump_files(p)])
+        return s2.delete_sealed(p, files)
 
     def runner(self, fake, verify=None, delete=None, hook=None, sched=SCHED, ident=IDENT, compare=None,
                charge=None, gate=None):
@@ -147,7 +153,7 @@ class Flow(Base):
         self.assertEqual(fresh.done, r.done)
 
     def test_a_failed_deletion_keeps_the_checkpoint_held(self):
-        r = self.started(FakeEnzo([["sample"], ["checkpoint"], ["sample"]]), delete=lambda p: False)
+        r = self.started(FakeEnzo([["sample"], ["checkpoint"], ["sample"]]), delete=lambda p, f: False)
         r.step(); r.step()
         ck = r.resume["path"]
         r.step()
@@ -300,32 +306,16 @@ class Semantics(Base):
         self.assertEqual(fake.launched, [])
 
 
-class Ledger:
-    """A keyed ledger on disk: a key charged once is never charged again."""
-    def __init__(self, path):
-        self.path = path
-
-    def keys(self):
-        import json
-        return json.load(open(self.path)) if os.path.exists(self.path) else {}
-
-    def __call__(self, seconds, key):
-        import json
-        k = self.keys()
-        if key in k:
-            return False
-        k[key] = seconds
-        json.dump(k, open(self.path, "w"))
-        return True
-
-
 class Terminal(Base):
     def test_death_after_the_last_promotion_or_after_its_charge(self):
         for point in ("promotion", "charged"):
             with self.subTest(point):
                 self.tearDown()
                 self.setUp()
-                led = Ledger(os.path.join(self.root, "ledger.json"))
+                from experiments.stg04_3d.driver import run as R     # the production keyed ledger
+                lp = os.path.join(self.root, "ledger.json")
+                led = R.Ledger(lp, 168.0).charge
+                count = lambda: len(R.Ledger(lp, 168.0).keys)
                 fake = FakeEnzo([["sample"], ["sample"], ["sample"]])
                 cut = {"n": 0}
 
@@ -341,9 +331,9 @@ class Terminal(Base):
                 again = self.runner(fake, charge=led).load(self.read())
                 self.assertEqual([x["i"] for x in again.done], [0, 1, 2, 3])
                 self.assertTrue(again.complete())           # reconciled, charged once, closed
-                self.assertEqual(len(led.keys()), 3)
+                self.assertEqual(count(), 3)
                 self.assertTrue(again.complete())
-                self.assertEqual(len(led.keys()), 3)
+                self.assertEqual(count(), 3)
 
 
 class Releases(Base):
@@ -354,8 +344,8 @@ class Releases(Base):
         return r, fake, r.resume["path"]
 
     def test_death_after_deleting_before_the_receipt(self):
-        def delete(p):
-            self.really_delete(p)
+        def delete(p, files):
+            self.really_delete(p, files)
             raise s2.SimulatedCrash("after deletion")
         r, fake, ck = self._to_release(delete)
         with self.assertRaises(s2.SimulatedCrash):
@@ -369,10 +359,8 @@ class Releases(Base):
         self.assertNotIn(ck, again.held)
 
     def test_a_partial_deletion_is_kept_and_recorded(self):
-        def delete(p):
-            fs = [os.path.basename(f) for f in ec.dump_files(p)]
-            os.chmod(os.path.dirname(p), 0o755)
-            os.remove(os.path.join(os.path.dirname(p), fs[-1]))
+        def delete(p, files):
+            os.remove(os.path.join(os.path.dirname(p), files[-1]))
             raise s2.SimulatedCrash("partway")
         r, fake, ck = self._to_release(delete)
         with self.assertRaises(s2.SimulatedCrash):
@@ -382,6 +370,66 @@ class Releases(Base):
         self.assertEqual([(x["path"], x["state"]) for x in again.released], [(ck, "partial")])
         self.assertIn(ck, again.held)
         self.assertNotIn(ck, [x["path"] for x in again.done])
+
+
+class Successive(Base):
+    def test_a_second_checkpoint_must_be_below_the_first_and_share_its_stop(self):
+        for why, second in (("back up in redshift", "checkpoint-higher-z"),
+                            ("another stop time", "checkpoint-other-stop")):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                r = self.started(FakeEnzo([["sample"], ["checkpoint"], [second]]))
+                r.step(); r.step()
+                first = dict(r.resume)
+                with self.assertRaises(chain.Failure):
+                    r.step()
+                self.assertEqual(r.resume, first)
+
+    def test_release_refusals_and_reappearance(self):
+        # an adapter that cannot give the authenticated list: refused, kept held
+        r = self.started(FakeEnzo([["sample"], ["checkpoint"], ["sample"]]))
+        r.step(); r.step()
+        ck = r.resume["path"]
+        base = r.adapter_for
+
+        class NoList:
+            def __init__(self, a):
+                self._a = a
+
+            def __getattr__(self, k):
+                if k == "authenticate_files":
+                    raise AttributeError(k)
+                return getattr(self._a, k)
+        r.adapter_for = lambda i: NoList(base(i))
+        r.step()
+        self.assertEqual((r.released[-1]["state"], ck in r.held), ("refused", True))
+        # an intent that names the resume, on reload: refused, nothing changes
+        st = self.read()
+        bad = dict(st, releasing={"path": st["resume"]["path"], "digest": st["resume"]["digest"],
+                                  "files": ["x"]})
+        again = self.runner(FakeEnzo([])).load(bad)
+        again._finish_release(again.adapter_for(3))
+        self.assertEqual(again.released[-1]["state"], "refused")
+        self.assertEqual(again.resume, st["resume"])
+        # files all back after an intent: kept, not deleted
+        intent = dict(st, releasing={"path": ck, "digest": "", "files": sorted(
+            os.path.basename(f) for f in ec.dump_files(os.path.join(self.root, ck)))})
+        again = self.runner(FakeEnzo([])).load(intent)
+        again._finish_release(again.adapter_for(3))
+        self.assertEqual((again.released[-1]["state"], ck in again.held), ("kept", True))
+
+    def test_delete_sealed_refuses_an_empty_or_odd_list(self):
+        for files in ([], ["../x"], [".."]):
+            with self.assertRaises(ValueError):
+                s2.delete_sealed(os.path.join(self.root, self.src), files)
+
+    def test_attempt_numbers_past_999(self):
+        a = s2.chunk_adapter(self.root, "/opt/enzo", 2, "", SCHED, 1, B)
+        os.makedirs(os.path.join(self.root, "attempt-999"))
+        self.assertTrue(a._fresh_attempt().endswith("attempt-1000"))
+        self.assertTrue(a._fresh_attempt().endswith("attempt-1001"))
+        self.assertTrue(a.launched_before())
 
 
 class Crashes(Base):

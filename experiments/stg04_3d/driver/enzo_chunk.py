@@ -499,7 +499,7 @@ class Segment1Enzo:
 
     def launched_before(self):
         """True once any attempt directory exists: a launch was at least begun (durable)."""
-        return any(re.fullmatch(r"attempt-\d{3}", d) for d in os.listdir(self.root))
+        return any(re.fullmatch(r"attempt-\d{3,}", d) for d in os.listdir(self.root))
 
     # -- the in-flight record -------------------------------------------------------------
     def _inflight_path(self):
@@ -610,7 +610,7 @@ class Segment1Enzo:
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
-                     if (m := re.fullmatch(r"attempt-(\d{3})", d))] or [0])
+                     if (m := re.fullmatch(r"attempt-(\d{3,})", d))] or [0])
         d = os.path.join(self.root, f"attempt-{n:03d}")
         os.makedirs(d)                                  # refuses an existing directory
         return d
@@ -789,7 +789,7 @@ class Segment1Enzo:
         not already know as evidence after a crash. The attempt's own bookkeeping is not listed."""
         out = set()
         for d in sorted(os.listdir(self.root)):
-            if not re.fullmatch(r"attempt-\d{3}", d):
+            if not re.fullmatch(r"attempt-\d{3,}", d):
                 continue
             top = os.path.join(self.root, d)
             for root, _, files in os.walk(top):

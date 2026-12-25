@@ -909,6 +909,15 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   the launch. Tested with sealed but ineligible checkpoints, an edited earlier save, a sample
   earlier than its source, a partial HDF5 file, a slow gate, death after the last promotion and
   after its charge with a keyed ledger on disk, and death after or partway through a deletion.
+- **After Dots' 14:44 UTC review:** a checkpoint or sample chosen from a checkpoint resume must
+  also follow the immediate resume (later cycle and time, lower redshift) and share its stop time,
+  so a second checkpoint cannot step back up in redshift or carry another stop. A release needs a
+  nonempty file list from an authenticated seal; the callback is given exactly those names, and
+  the receipt is reconciled against the same names after syncing the directory and its parent; an
+  intent naming a save, the resume, evidence, a path not held, or no names is refused; files back
+  in place read as kept. `delete_sealed` refuses an empty or odd list and syncs the directory
+  after unlinking. Attempt numbers go past 999 (attempt-1000 and on). The terminal tests use the
+  production keyed ledger (`run.Ledger`).
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
