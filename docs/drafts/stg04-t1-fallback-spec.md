@@ -763,6 +763,22 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   (`enzo-patch/trial/stg04-trial-masks-on-final.diff`), both fixtures on 1, 2 and 8 ranks: the
   unbroken loop-rebuild and restarted start-up-rebuild hashes are equal as multisets (flagged
   cells 1,588 / 1,345 / 1,723 collapse, 170,052 / 170,095 / 170,130 cosmology).
+- **Native tokens and executable coverage (after Dots' 10:01 UTC review):** the whole
+  parameter text must be printable ASCII with tabs and newlines (a full-width digit that Python
+  reads and sscanf does not, a carriage return or other control byte, is refused); a protected
+  token may not hold `//` or `#` (read_params cuts at `//`, `%s` does not: `GlobalDir = .//..`);
+  line length is counted in bytes; only the indexed families take an index; counters and slots
+  use ASCII digits. The launched first-chunk file is read back and checked as written.
+  `qualify.EXPECT` fixes each pair's matched, diagnostic and one-arm cycles, end cycle and
+  schedule range before it runs; `qualify.gate` checks a record against them (also offline,
+  `t1/qual/check_records.py`, which passes the nine earlier records and lists the fields they
+  lack), new records keep the full schedule maps, every hash map after each restart, the
+  launched parameter hashes, the source revision and the frozen schema's hash, and a rerun
+  moves an earlier pair's output aside instead of deleting it. New records on `025602ad`: no
+  ordinary dumps against dumps every 10 cycles, both to cycle 92, equal at 0 and 92 (`late0`);
+  the real adapter's DD collision regression and its z = 30 redshift regression (source made on
+  the same build: RD0000 at cycle 95, phase 1 reason 1; pending slot 0 refused before linking,
+  slot 1 restart wrote RD0001 and new DD folders), source hashes unchanged.
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose

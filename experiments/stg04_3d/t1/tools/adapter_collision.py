@@ -21,7 +21,7 @@ pins = {0: 600.0, 1: 600.0}
 def run_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
     log = open(os.path.join(cwd, "enzo.log"), "w")
     return ec.execute_enzo(argv, cwd, timeout=timeout, on_start=on_start, marker=marker)
-a = ec.Segment1Enzo(root, "/tmp/lopt/bin-fb13/enzo", 2, text, None, final_z=15.0,
+a = ec.Segment1Enzo(root, sys.argv[3] if len(sys.argv) > 3 else "/tmp/lopt/bin-fb15/enzo", 2, text, None, final_z=15.0,
                     ic_dir="/tmp/lruns/cosmo_ic", stop_s_for=lambda k: pins.get(k))
 r = s1.Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
                       gate=lambda: None, pause=lambda why: (_ for _ in ()).throw(chain.StopRun(why)),
