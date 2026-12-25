@@ -206,6 +206,16 @@ class Adapter(unittest.TestCase):
             "slot spelled twice": "CosmologyOutputRedshift[1] = 27\nCosmologyOutputRedshift[01] = 26\n",
             "triple quote": 'TopGridRank = 3\n"""\nDataDumpNumber = 5\n',
             "long line": "DataDumpNumber = 5" + " " * 600 + "\n",
+            "full-width digit (Dots' 10:01 UTC)": "DataDumpNumber = 5\uff12\n",
+            "Arabic-Indic digit": "DataDumpNumber = \u0665\n",
+            "comment mark in a path (Dots' 10:01 UTC)": "GlobalDir = .//..\n",
+            "hash in a token": "DataDumpDir = DD#x\n",
+            "carriage return": "DataDumpNumber = 5\r\n",
+            "form feed": "DataDumpNumber = 5\x0c\n",
+            "non-ASCII anywhere": "TopGridRank = 3 \u00e9\nDataDumpNumber = 5\n",
+            "index on a plain key": "DataDumpNumber[0] = 5\n",
+            "slot without index": "CosmologyOutputRedshift = 25\n",
+            "wide byte line": "DataDumpNumber = 5 " + "\u00e9" * 300 + "\n",
         }.items():
             with self.subTest(why):
                 self.assertTrue(gp(text), why)
@@ -226,6 +236,30 @@ class Adapter(unittest.TestCase):
         self.assertTrue(ec.first_chunk_problems("CosmologyOutputRedshift[500] = 25\n"))
         self.assertTrue(ec.first_chunk_problems("dtHistoryDump = 1\n"))
         self.assertEqual(ec.first_chunk_problems("CosmologyOutputRedshift[0] = 30\nTopGridRank = 3\n"), [])
+
+    def test_a_wide_digit_or_a_hidden_path_is_refused_with_nothing_linked(self):
+        # Dots' 10:01 UTC examples: Python reads 52 and ".", Enzo reads 5 and ".//.."
+        for tail in ("DataDumpNumber = 5\uff12\n", "GlobalDir = .//..\n"):
+            with self.subTest(tail), tempfile.TemporaryDirectory() as root:
+                fake = FakeEnzo([[(3, 40, 61.0, "data")]])
+                a = adapter(root, fake)
+                resume = write_dump(os.path.join(root, "elsewhere"), 5, 50, 50.0)
+                with open(resume) as f:
+                    lines = [l for l in f.read().splitlines(True)
+                             if not l.startswith(tail.split(" =")[0] + " ")]
+                with open(resume, "w") as f:
+                    f.write("".join(lines) + tail)
+                before = ec.hashes(resume)
+                with self.assertRaisesRegex(RuntimeError, "cannot be restarted"):
+                    a.invoke(resume, 3600.0)
+                self.assertEqual(fake.calls, [])
+                d = os.path.join(root, "attempt-001")
+                left = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs]
+                self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
+                self.assertEqual(ec.hashes(resume), before)
+        self.assertTrue(ec.first_chunk_problems("DataDumpNumber = 5\uff12\n"))
+        self.assertTrue(ec.first_chunk_problems("GlobalDir = .//..\n"))
+        self.assertTrue(ec.first_chunk_problems("DataDumpNumber = 9999\n"))
 
     def test_an_indented_counter_is_refused_with_nothing_linked(self):
         # Dots' 06:45 UTC counterexample: the guard would see 6, Enzo 5, and overwrite DD0005

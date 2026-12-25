@@ -7,8 +7,12 @@ and selection are what is tested, not full qualification). Writes evidence.json 
 root on every leg, success or failure: commands, source hashes before and after, outcome."""
 import os, re, sys, shutil, time
 sys.path.insert(0, "/home/claude/renaissance")
+import subprocess
 from experiments.stg04_3d.driver import enzo_chunk as ec, segment1 as s1, chain, enzo_output as eo
-root = sys.argv[1]; shutil.rmtree(root, ignore_errors=True)
+root = sys.argv[1]
+record = sys.argv[2] if len(sys.argv) > 2 else os.path.join(root, "evidence.json")   # durable copy
+if os.path.exists(root):          # never remove an earlier run's output
+    os.rename(root, root + ".kept-" + __import__("time").strftime("%Y%m%dT%H%M%S"))
 text = open("/home/claude/renaissance/experiments/stg04_3d/t1/fixtures_cosmo32.enzo").read()
 text = re.sub(r"StopCycle\s*=.*", "StopCycle = 6", text)
 text = re.sub(r"CycleSkipDataDump\s*=.*", "CycleSkipDataDump = 1000", text)
@@ -27,11 +31,14 @@ r = s1.Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: T
 import hashlib, json
 def hz(p):
     return {os.path.basename(f): hashlib.sha256(open(f,"rb").read()).hexdigest() for f in ec.dump_files(p)}
-evidence = {"binary": a.binary, "binary_sha256": hashlib.sha256(open(a.binary, "rb").read()).hexdigest(),
+evidence = {"source_revision": subprocess.run(["git", "-C", "/home/claude/renaissance", "rev-parse", "HEAD"],
+                                               capture_output=True, text=True).stdout.strip(),
+            "script_sha256": hashlib.sha256(open(__file__, "rb").read()).hexdigest(), "binary": a.binary, "binary_sha256": hashlib.sha256(open(a.binary, "rb").read()).hexdigest(),
             "legs": []}
+sys.path.insert(0, "/home/claude/renaissance/experiments/stg04_3d/t1/qual")
+from qualify import atomic_json
 def save():
-    with open(os.path.join(root, "evidence.json"), "w") as f:
-        json.dump(evidence, f, indent=1)
+    atomic_json(evidence, record)
 for leg in (1, 2):
     src = r.resume
     rec = {"leg": leg, "source": src, "source_sha256_before": hz(src) if src else None}

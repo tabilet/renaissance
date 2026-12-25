@@ -29,8 +29,19 @@ def stage(d, fixture, stop):
         for f in glob.glob(IC + "/Grid*") + glob.glob(IC + "/Particle*"):
             os.symlink(f, os.path.join(d, os.path.basename(f)))
 
-def lines(p):
-    return [m.groups() for m in (PAT.search(l) for l in open(p, errors="replace")) if m]
+def lines(p, malformed=None):
+    """Every STG04MASK line of a log; a line that mentions STG04MASK and does not parse goes to
+    `malformed` (Dots' 10:01 UTC review: missing or malformed lines are refused, not skipped)."""
+    out = []
+    for n, l in enumerate(open(p, errors="replace"), 1):
+        if "STG04MASK" not in l:
+            continue
+        m = PAT.search(l)
+        if m:
+            out.append(m.groups())
+        elif malformed is not None:
+            malformed.append([os.path.basename(p), n, l[:120]])
+    return out
 
 def summary(c):
     items = sorted((repr(k), v) for k, v in c.items())
@@ -39,7 +50,8 @@ def summary(c):
 def one(binary, case, n, out):
     fixture, stop, final = CASES[case]
     root = os.path.join(RUNS, f"{case}_{n}")
-    shutil.rmtree(root, ignore_errors=True)
+    if os.path.exists(root):          # never remove an earlier case's raw output on a rerun
+        os.rename(root, f"{root}.kept-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}")
     full, cut = os.path.join(root, "unbroken"), os.path.join(root, "stopped")
     stage(full, fixture, final); stage(cut, fixture, stop)
     rec = {"case": case, "ranks": n, "stop": stop, "final": final, "binary": binary, "binary_sha256": sha(binary),
@@ -57,13 +69,22 @@ def one(binary, case, n, out):
         edits["DataDumpNumber"] = str(int(m.group(1)) + 1)
     edit_file(src, edits)
     rec["runs"].append(mpi(n, [binary, "-r", os.path.relpath(src, cut)], cut, "seg2"))
-    s1, s2 = lines(os.path.join(full, "seg1.err")), lines(os.path.join(cut, "seg2.err"))
+    bad_lines = []
+    s1 = lines(os.path.join(full, "seg1.err"), bad_lines)
+    s2 = lines(os.path.join(cut, "seg2.err"), bad_lines)
     starts = [x[1] for x in s2 if x[0] == "field-start"]
     problems = [f"exit {r['rc']}" for r in rec["runs"] if r["rc"]]
+    if bad_lines:
+        problems.append(f"{len(bad_lines)} malformed mask lines")
+        rec["malformed"] = bad_lines[:20]
+    rec["stop_dump"]["time"] = prm.get("InitialTime")
     if rec["stop_dump"]["cycle"] != str(stop) or rec["stop_dump"]["phase"] != "1":
         problems.append("the restart was not from the phase-1 stop dump")
     if not starts:
         problems.append("the restart printed no start-up hashes")
+    elif float(starts[0]) != float(prm.get("InitialTime", "nan")):
+        problems.append(f"the restart's first hashes are at t={starts[0]}, not the stop dump's time "
+                        f"{prm.get('InitialTime')}")
     else:
         T = starts[0]
         pick = lambda s, kinds: collections.Counter(
@@ -74,12 +95,21 @@ def one(binary, case, n, out):
         for k in ("field", "flag"):
             ak = collections.Counter({x: c for x, c in a.items() if x[0] == k})
             bk = collections.Counter({x: c for x, c in b.items() if x[0] == k})
-            rec[k] = {"unbroken": summary(ak), "restarted": summary(bk), "equal": ak == bk}
+            rec[k] = {"unbroken": summary(ak), "restarted": summary(bk), "equal": ak == bk,
+                      "keyed": sorted([list(x), c] for x, c in ak.items()),
+                      "keyed_restarted": sorted([list(x), c] for x, c in bk.items())}
             if k == "flag":
                 rec[k]["flagged_cells"] = [sum(int(x[4]) * c for x, c in ak.items()),
                                            sum(int(x[4]) * c for x, c in bk.items())]
             if ak != bk or not ak:
                 problems.append(f"{k} hashes {'differ' if ak else 'absent'} at t={T}")
+        # independent expectation: one level-0 field hash per root tile, and with
+        # ParallelRootGridIO 0 and one tile per processor there are as many tiles as ranks
+        nf = sum(c for x, c in a.items() if x[0] == "field")
+        if nf != n or any(x[1] != "0" for x in a if x[0] == "field"):
+            problems.append(f"{nf} level-0 field hashes, expected one per rank ({n})")
+        rec["expected"] = {"field_entries": n, "basis": "one root tile per rank, level 0 only",
+                           "time": prm.get("InitialTime")}
     rec["writer_reorders"] = {f"{os.path.basename(d)}/{t}": open(os.path.join(d, t + ".err"), errors="replace").read().count("STG04: writer reordered")
                               for d in (full, cut) for t in ("seg1", "seg2") if os.path.exists(os.path.join(d, t + ".err"))}
     problems += [f"writer reorder in {k}" for k, v in rec["writer_reorders"].items() if v]

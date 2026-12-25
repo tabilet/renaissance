@@ -30,17 +30,103 @@ RESERVE_GB, PAIR_GB = 6.0, 6.0
 
 def cosmo_skip(n):
     return lambda t: re.sub(r"(?m)^CycleSkipDataDump\s*=.*$", f"CycleSkipDataDump = {n}", t)
-PAIRS = {   # name: (fixture, ranks, final StopCycle (None: to the fixture's end), stops, edit, start)
-    "c8": (COLLAPSE, 8, 40, [12, 24, 36], None, None),
-    "c2": (COLLAPSE, 2, 40, [37], None, None),
-    "c1": (COLLAPSE, 1, 40, [37], None, None),
-    "z8": (COSMO, 8, 30, [10, 20], None, None),
-    "z2": (COSMO, 2, 30, [17], None, None),
-    "z1": (COSMO, 1, 30, [17], None, None),
-    "l2": (COSMO, 2, 100000, [30, 60, 90], cosmo_skip(10), None),
-    "late": (COSMO, 2, 92, [90], cosmo_skip(10), None),
-    "s2": (None, 2, None, [97, 100], None, "l2"),     # z = 30 -> 25 from l2's unbroken z = 30 dump
+PAIRS = {   # arm a is "unbroken", arm b "stopped"; b's edit defaults to a's
+    "c8": dict(fixture=COLLAPSE, ranks=8, final=40, stops=[12, 24, 36]),
+    "c2": dict(fixture=COLLAPSE, ranks=2, final=40, stops=[37]),
+    "c1": dict(fixture=COLLAPSE, ranks=1, final=40, stops=[37]),
+    "z8": dict(fixture=COSMO, ranks=8, final=30, stops=[10, 20]),
+    "z2": dict(fixture=COSMO, ranks=2, final=30, stops=[17]),
+    "z1": dict(fixture=COSMO, ranks=1, final=30, stops=[17]),
+    "l2": dict(fixture=COSMO, ranks=2, final=100000, stops=[30, 60, 90], edit=cosmo_skip(10)),
+    "late": dict(fixture=COSMO, ranks=2, final=92, stops=[90], edit=cosmo_skip(10)),
+    # no ordinary dumps against dumps every 10 cycles, both straight to cycle 92
+    "late0": dict(fixture=COSMO, ranks=2, final=92, stops=[], edit=cosmo_skip(1000), edit_b=cosmo_skip(10)),
+    "s2": dict(fixture=None, ranks=2, final=None, stops=[97, 100], start="l2"),   # z = 30 -> 25 from l2's end
 }
+
+# What each pair must show, fixed before it runs (Dots' 10:01 UTC review, item 3): the cycles
+# compared as matched (same phase, must be equal) and as diagnostics (a stop on a scheduled dump
+# cycle: phase 1 before the rebuild against phase 0 after it), the cycles only one arm wrote,
+# the end cycle (phase 1 in both), and the logged (dt, time) schedule's first, last and count.
+def _r(a, b, s):
+    return list(range(a, b + 1, s))
+EXPECT = {
+    "c8": dict(matched=_r(0, 40, 5), diagnostic=[], cuts=[12, 24, 36], end=40, schedule=[0, 39, 40]),
+    "c2": dict(matched=_r(0, 40, 5), diagnostic=[], cuts=[37], end=40, schedule=[0, 39, 40]),
+    "c1": dict(matched=_r(0, 40, 5), diagnostic=[], cuts=[37], end=40, schedule=[0, 39, 40]),
+    "z8": dict(matched=[0, 5, 15, 25, 30], diagnostic=[10, 20], cuts=[], end=30, schedule=[0, 29, 30]),
+    "z2": dict(matched=_r(0, 30, 5), diagnostic=[], cuts=[17], end=30, schedule=[0, 29, 30]),
+    "z1": dict(matched=_r(0, 30, 5), diagnostic=[], cuts=[17], end=30, schedule=[0, 29, 30]),
+    "l2": dict(matched=[0, 10, 20, 40, 50, 70, 80, 95], diagnostic=[30, 60, 90], cuts=[], end=95,
+               schedule=[0, 94, 95]),
+    "late": dict(matched=_r(0, 80, 10) + [92], diagnostic=[90], cuts=[], end=92, schedule=[0, 91, 92]),
+    "late0": dict(matched=[0, 92], diagnostic=[], cuts=_r(10, 90, 10), end=92, schedule=[0, 91, 92]),
+    "s2": dict(matched=[104], diagnostic=[100], cuts=[97], end=104, schedule=[95, 103, 9], start=[95, "1"]),
+}
+
+
+def gate(rec):
+    """Problems with a record against its pair's expectations and the run checks; works on the
+    JSON record alone, so it also checks records written before it existed (fields they lack
+    are reported in `absent`, never assumed)."""
+    E, problems, absent = EXPECT[rec["pair"]], [], []
+    pts = rec.get("points", [])
+    got = {k: sorted(p["cycle"] for p in pts if p["kind"] == k) for k in ("matched", "diagnostic")}
+    for k in ("matched", "diagnostic"):
+        if got[k] != sorted(E[k]):
+            problems.append(f"{k} cycles {got[k]}, expected {sorted(E[k])}")
+    if sorted(rec.get("unpaired_cycles", [])) != sorted(E["cuts"]):
+        problems.append(f"cycles in one arm only {rec.get('unpaired_cycles')}, expected {E['cuts']}")
+    problems += [f"matched cycle {p['cycle']} differs" for p in pts if p["kind"] == "matched" and not p["equal"]]
+    problems += [f"matched cycle {p['cycle']} has phases {p['phases']}" for p in pts
+                 if p["kind"] == "matched" and p["phases"][0] != p["phases"][1]]
+    for arm in ("unbroken", "stopped"):
+        d = rec["dumps"][arm]
+        cyc = [x["cycle"] for x in d]
+        if len(cyc) != len(set(cyc)):
+            problems.append(f"{arm} wrote more than one dump at a cycle: {cyc}")
+        if not d or d[-1]["cycle"] != E["end"] or d[-1]["phase"] != "1":
+            problems.append(f"{arm} does not end on the phase-1 dump of cycle {E['end']}")
+    stops = list(rec.get("stops", []))
+    for r, want in zip(rec.get("restarts", []), stops):
+        src = next((x for x in rec["dumps"]["stopped"] if x["path"] == r["source"]), None)
+        if src is None or src["cycle"] != want or src["phase"] != "1":
+            problems.append(f"restart source {r['source']} is not the phase-1 stop of cycle {want}")
+        if r.get("grammar"):
+            problems.append(f"restart parameters fail the grammar: {r['grammar']}")
+        if "sha_after_restart" in r:
+            if r["sha_after_restart"] != r["sha_after_edit"]:
+                problems.append(f"restart changed its source {r['source']}")
+        else:
+            absent.append("sha_after_restart (only the unchanged_by_restart flag)")
+            if not r.get("unchanged_by_restart"):
+                problems.append(f"restart changed its source {r['source']}")
+    if len(rec.get("restarts", [])) != len(stops):
+        problems.append(f"{len(rec.get('restarts', []))} restarts for {len(stops)} stops")
+    sc = rec.get("schedule", {})
+    if sc.get("sha256_unbroken") != sc.get("sha256_stopped"):
+        problems.append("the two arms' logged schedules differ")
+    if [*sc.get("cycles", []), sc.get("n")] != E["schedule"]:
+        problems.append(f"schedule covers {sc.get('cycles')} ({sc.get('n')}), expected {E['schedule']}")
+    if "unbroken_map" not in sc:
+        absent.append("the full schedule maps (digests, range and count only)")
+    elif sc["unbroken_map"] != sc["stopped_map"] or sc.get("duplicates"):
+        problems.append("the schedule maps differ or a cycle was logged twice with other values")
+    runs = [rec.get("unbroken", {}), rec.get("first_leg", {})] + [r["run"] for r in rec.get("restarts", [])]
+    problems += [f"exit {r.get('rc')}: {' '.join(r.get('cmd', [])[-2:])}" for r in runs if r.get("rc") != 0]
+    for arm, logs in rec.get("counts", {}).items():
+        for log, v in logs.items():
+            if v["writer_reorders"] or v["repeated_identity"]:
+                problems.append(f"{arm}/{log}: writer reorders {v['writer_reorders']}, repeats {v['repeated_identity']}")
+    if "start" in E:
+        st = rec.get("start_source", {})
+        if [st.get("cycle"), st.get("phase")] != E["start"]:
+            problems.append(f"start source is cycle {st.get('cycle')} phase {st.get('phase')}, expected {E['start']}")
+    for k in ("source_revision", "schema_sha256", "launched"):
+        if k not in rec:
+            absent.append(k)
+    return problems, absent
+
 
 def sha(p):
     h = hashlib.sha256()
@@ -83,13 +169,18 @@ def dump_record(p):
             "phase": prm.get("Stg04CheckpointPhase"), "reason": prm.get("Stg04CheckpointReason"),
             "files": {os.path.basename(f): sha(f) for f in sorted(ec.dump_files(p))}}
 
-def schedule(d):
+def schedule(d, dups=None):
+    """{cycle: [dt, time]} as each leg's log printed it; a cycle logged again by a later leg with
+    other values goes to `dups`."""
     out = {}
-    for log in sorted(glob.glob(os.path.join(d, "enzo*.log"))):
+    for log in sorted(glob.glob(os.path.join(d, "enzo*.log")), key=os.path.getmtime):
         for line in open(log, errors="replace"):
-            m = re.match(r"TopGrid dt = (\S+)\s+time = (\S+)\s+cycle = (\d+)", line)
+            m = re.match(r"TopGrid dt = (\S+)\s+time = (\S+)\s+cycle = ([0-9]+)", line)
             if m:
-                out[int(m.group(3))] = [m.group(1), m.group(2)]
+                c, v = int(m.group(3)), [m.group(1), m.group(2)]
+                if c in out and out[c] != v and dups is not None:
+                    dups.append([os.path.basename(log), c, out[c], v])
+                out[c] = v
     return out
 
 def counts(d):
@@ -139,7 +230,7 @@ def restart(d, n, binary, src, stop, rec):
     run = mpi(n, [binary, "-r", os.path.relpath(src, d)], d, f"enzo_{stop}.log")
     after = {os.path.basename(f): sha(f) for f in ec.dump_files(src)}
     rec["restarts"].append({"source": os.path.relpath(src, RUNS), "edits": edits, "grammar": gp,
-                            "sha_before_edit": before, "sha_after_edit": edited,
+                            "sha_before_edit": before, "sha_after_edit": edited, "sha_after_restart": after,
                             "unchanged_by_restart": after == edited, "run": run})
     return run
 
@@ -187,7 +278,9 @@ def atomic_json(obj, path):
     return sha(path)
 
 def pair(name, binary, out):
-    fixture, n, final, stops, edit, start = PAIRS[name]
+    P = PAIRS[name]
+    fixture, n, final, stops, start = P["fixture"], P["ranks"], P["final"], P["stops"], P.get("start")
+    edit = P.get("edit"); edit_b = P.get("edit_b", edit)
     free = disk_free_gb(RUNS)
     rec = {"pair": name, "binary": binary, "binary_sha256": sha(binary), "ranks": n, "final_stop": final,
            "stops": stops, "fixture": fixture, "fixture_sha256": sha(fixture) if fixture else None,
@@ -196,8 +289,16 @@ def pair(name, binary, out):
            "disk_free_gb_before": round(free, 1), "restarts": [], "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     if free < RESERVE_GB + PAIR_GB:
         raise SystemExit(f"{name}: {free:.1f} GB free, under the {RESERVE_GB + PAIR_GB} GB budget; not started")
+    rev = subprocess.run(["git", "-C", "/home/claude/renaissance", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "-C", "/home/claude/renaissance", "status", "--porcelain", "experiments"],
+                           capture_output=True, text=True).stdout.strip()
+    rec["source_revision"] = {"head": rev, "uncommitted_experiment_changes": bool(dirty)}
+    rec["expected"] = EXPECT[name]
     root = os.path.join(RUNS, name)
-    shutil.rmtree(root, ignore_errors=True)
+    if os.path.exists(root):          # an earlier pair's raw output is never removed by a rerun
+        kept = f"{root}.kept-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}"
+        os.rename(root, kept)
+        rec["earlier_output_kept"] = os.path.relpath(kept, RUNS)
     full, chain = os.path.join(root, "unbroken"), os.path.join(root, "stopped")
     if start:
         prior = json.load(open(os.path.join(out, f"{start}.json")))
@@ -218,27 +319,36 @@ def pair(name, binary, out):
             edit_file(p, {"CosmologyFinalRedshift": "25", "StopCycle": "100000"})
         rec["unbroken"] = mpi(n, [binary, "-r", os.path.relpath(a, full)], full, "enzo.log")
         edit_file(b, {"StopCycle": str(stops[0])})
+        a_launch = sha(a)
         rec["first_leg"] = mpi(n, [binary, "-r", os.path.relpath(b, chain)], chain, f"enzo_{stops[0]}.log")
         prev = stops[0]
         for s in stops[1:] + [None]:
             restart(chain, n, binary, stop_dump(chain, prev), s, rec); prev = s
+        rec["launched"] = {"unbroken": a_launch, "stopped_first_leg": sha(b)}
     else:
-        rec["param_sha256"] = stage_fixture(full, fixture, edit, final)
-        stage_fixture(chain, fixture, edit, stops[0])
+        first_stop = stops[0] if stops else final
+        rec["launched"] = {"unbroken": stage_fixture(full, fixture, edit, final),
+                           "stopped_first_leg": stage_fixture(chain, fixture, edit_b, first_stop)}
         rec["unbroken"] = mpi(n, [binary, "run.enzo"], full, "enzo.log")
-        rec["first_leg"] = mpi(n, [binary, "run.enzo"], chain, f"enzo_{stops[0]}.log")
-        prev = stops[0]
-        for s in stops[1:] + [final]:
+        rec["first_leg"] = mpi(n, [binary, "run.enzo"], chain, f"enzo_{first_stop}.log")
+        prev = first_stop
+        for s in stops[1:] + ([final] if stops else []):
             restart(chain, n, binary, stop_dump(chain, prev), s, rec); prev = s
     rec["dumps"] = {"unbroken": [dump_record(p) for p in written(full)],
                     "stopped": [dump_record(p) for p in written(chain)]}
     first = next((p for p in written(full) if dump_record(p)["cycle"] > 0), written(full)[0])
-    kw = ev.load_schema(json.loads(json.dumps(ev.freeze_schema(h5py, first, "q", "q"))), "q", "q")
+    frozen = json.loads(json.dumps(ev.freeze_schema(h5py, first, "q", "q"), sort_keys=True))
+    rec["schema_sha256"] = hashlib.sha256(json.dumps(frozen, sort_keys=True).encode()).hexdigest()
+    kw = ev.load_schema(frozen, "q", "q")
     rec["points"], rec["unpaired_cycles"] = compare(written(full), written(chain), kw, os.path.join(root, "scratch"))
-    sa, sb = schedule(full), schedule(chain)
+    dups = []
+    sa, sb = schedule(full), schedule(chain, dups)
     common = sorted(set(sa) & set(sb))
     rec["schedule"] = {"cycles": [common[0], common[-1]] if common else [], "n": len(common),
-                       "mismatch": [c for c in common if sa[c] != sb[c]][:10],
+                       "mismatch": [c for c in common if sa[c] != sb[c]][:10], "duplicates": dups,
+                       "only_one_arm": sorted(set(sa) ^ set(sb)),
+                       "unbroken_map": {str(k): v for k, v in sorted(sa.items())},
+                       "stopped_map": {str(k): v for k, v in sorted(sb.items())},
                        "sha256_unbroken": hashlib.sha256(json.dumps(sa, sort_keys=True).encode()).hexdigest(),
                        "sha256_stopped": hashlib.sha256(json.dumps(sb, sort_keys=True).encode()).hexdigest()}
     rec["counts"] = {"unbroken": counts(full), "stopped": counts(chain)}
@@ -257,12 +367,20 @@ def pair(name, binary, out):
         problems.append("the two runs do not end at one matched point")
     if not [p for p in rec["points"] if p["kind"] == "matched"]:
         problems.append("no matched point compared")
-    rec["problems"] = problems
-    rec["verdict"] = "pass" if not problems else "fail"
+    if rec["schedule"]["only_one_arm"]:
+        problems.append(f"cycles logged by one arm only: {rec['schedule']['only_one_arm'][:10]}")
+    g, absent = gate(rec)
+    rec["problems"] = problems + g
+    rec["absent"] = absent
+    problems = rec["problems"]
+    rec["verdict"] = "pass" if not problems and not absent else "fail"
     if name == "l2":
         rd = [p for p in written(full) if "/RD" in p]
         rec["z30_source"] = os.path.relpath(rd[-1], RUNS) if rd else None   # else the phase-1 end dump
     rec["disk_free_gb_after"] = round(disk_free_gb(RUNS), 1)
+    if rec["disk_free_gb_after"] < 1.0:
+        rec["problems"].append("under 1 GB free after the pair; the record may not be written safely")
+        rec["verdict"] = "fail"
     rec["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     h = atomic_json(rec, os.path.join(out, f"{name}.json"))
     keep = (name == "l2") or rec["verdict"] != "pass"     # l2's z = 30 dump is s2's source

@@ -126,7 +126,7 @@ OUTPUT_MODES_INT = ("CycleSkipRestartDump", "CycleSkipHistoryDump", "CycleSkipGl
 OUTPUT_MODES_FLOAT = ("dtRestartDump", "dtHistoryDump", "dtTracerParticleDump", "dtInterpolatedDataDump")
 OUTPUT_MODES_OFF = OUTPUT_MODES_FLOAT + OUTPUT_MODES_INT
 MAX_OUTPUT_REDSHIFTS = 500   # MAX_NUMBER_OF_OUTPUT_REDSHIFTS, macros_and_parameters.h
-_NUMBER = r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?"
+_NUMBER = r"[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?"   # ASCII digits only, as sscanf
 
 
 def mode_is_off(k, v):
@@ -190,11 +190,11 @@ def staging_guard(resume_dir, name, prm):
     counters = {}
     for k in ("DataDumpNumber", "RestartDumpNumber"):
         v = prm.get(k, "")
-        if not re.fullmatch(r"\d{1,6}", v) or int(v) > COUNTER_MAX:
+        if not re.fullmatch(r"[0-9]{1,6}", v) or int(v) > COUNTER_MAX:
             problems.append(f"{k} is {v!r}, not a whole number from 0 to {COUNTER_MAX}")
         else:
             counters[k] = int(v)
-    m = re.fullmatch(r"(DD|RD)(\d{4})", resume_dir)
+    m = re.fullmatch(r"(DD|RD)([0-9]{4})", resume_dir)
     kind, num = (m.group(1), int(m.group(2))) if m else (None, None)
     want = {"DD": f"DD{resume_dir[2:]}", "RD": f"RedshiftOutput{resume_dir[2:]}"}.get(kind)
     if want is None or name != want:
@@ -218,7 +218,7 @@ def redshift_slots(prm, problems):
         if k.startswith("CosmologyOutputRedshiftName"):
             problems.append(f"{k} is a custom output name, which this guard does not resolve")
         elif k.startswith("CosmologyOutputRedshift"):
-            mm = re.fullmatch(r"CosmologyOutputRedshift\[(0|[1-9]\d{0,2})\]", k)
+            mm = re.fullmatch(r"CosmologyOutputRedshift\[(0|[1-9][0-9]{0,2})\]", k)
             ok = mm is not None and int(mm.group(1)) < MAX_OUTPUT_REDSHIFTS \
                 and re.fullmatch(_NUMBER, v) is not None
             z = float(v) if ok else None
@@ -243,22 +243,36 @@ GRAMMAR_FAMILIES = ("CosmologyOutputRedshift", "CosmologyOutputRedshiftName", "A
                     "RebuildHierarchyCycleSkip")
 
 
+GRAMMAR_INDEXED = ("CosmologyOutputRedshift", "CosmologyOutputRedshiftName", "RebuildHierarchyCycleSkip")
+_ALLOWED = set(map(chr, range(0x20, 0x7f))) | {"\t", "\n"}
+
+
 def grammar_problems(text):
-    """Problems with how the parameter text states the settings the guards read."""
+    """Problems with how the parameter text states the settings the guards read. The whole text
+    must be printable ASCII with tabs and newlines (no carriage return or other control byte, no
+    non-ASCII digit that Python would read and sscanf would not, Dots' 10:01 UTC review); each
+    protected setting once, at column 0, as Key = token, where the token has no comment mark
+    (read_params cuts at //, sscanf %s does not) and only the indexed families take an index."""
     problems, seen = [], {}
-    for n, line in enumerate(text.splitlines(), 1):
+    bad = sorted({c for c in text if c not in _ALLOWED})
+    if bad:
+        first = min(n for n, l in enumerate(text.split("\n"), 1) if any(c in l for c in bad))
+        problems.append(f"the parameter text holds characters outside printable ASCII "
+                        f"({', '.join(repr(c) for c in bad[:5])}; first on line {first})")
+    for n, line in enumerate(text.split("\n"), 1):
         if '"""' in line:
             problems.append(f"line {n} has a triple quote, after which Enzo reads no further")
-        if len(line) >= 511:
-            problems.append(f"line {n} is {len(line)} characters; Enzo splits lines past 511")
-        m = re.match(r"\s*([A-Za-z_]\w*)", line)
+        if len(line.encode("utf-8")) >= 511:
+            problems.append(f"line {n} is {len(line.encode('utf-8'))} bytes; Enzo splits lines past 511")
+        m = re.match(r"[ \t]*([A-Za-z_][A-Za-z0-9_]*)", line)
         if not m:
             continue
         base = m.group(1)
         if base not in GRAMMAR_KEYS and base not in GRAMMAR_FAMILIES:
             continue
-        mm = re.fullmatch(r"([A-Za-z_]\w*)(\[(0|[1-9]\d*)\])?[ \t]*=[ \t]*(\S+)[ \t]*", line)
-        if not mm or mm.group(1) != base:
+        mm = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)(\[(0|[1-9][0-9]*)\])?[ \t]*=[ \t]*([!-~]+)[ \t]*", line)
+        if not mm or mm.group(1) != base or "//" in mm.group(4) or "#" in mm.group(4) \
+                or (mm.group(2) is not None) != (base in GRAMMAR_INDEXED):
             problems.append(f"line {n} states {base} in a form Enzo and this guard could read "
                             f"differently: {line[:80]!r}")
             continue
@@ -286,6 +300,9 @@ def first_chunk_problems(text):
     for k in OUTPUT_MODES_OFF:
         if k in prm and not mode_is_off(k, prm[k]):
             problems.append(f"{k} is {prm[k]!r}: that output mode must be off")
+    for k in ("DataDumpNumber", "RestartDumpNumber"):
+        if k in prm and (not re.fullmatch(r"[0-9]{1,6}", prm[k]) or int(prm[k]) > COUNTER_MAX):
+            problems.append(f"{k} is {prm[k]!r}, not a whole number from 0 to {COUNTER_MAX}")
     redshift_slots(prm, problems)
     return problems
 
@@ -595,6 +612,13 @@ class Segment1Enzo:
             param = os.path.join(d, "segment1.enzo")
             with open(param, "w") as f:
                 f.write(text)
+            with open(param, "rb") as f:
+                written = f.read()
+            if written != text.encode("utf-8") or first_chunk_problems(written.decode("utf-8", "replace")):
+                for p in links:
+                    os.remove(p)
+                os.remove(param)
+                raise RuntimeError(f"the first chunk's parameter file {param} as written does not pass")
             argv = ["mpirun", "-np", str(self.ranks), self.binary, param]
         else:
             src_dir, name = os.path.split(resume)
