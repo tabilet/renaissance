@@ -142,8 +142,12 @@ no `RebuildHierarchyCycleSkip`, `ConductionDynamicRebuildHierarchy = 0`) and aga
 returns with no allocation when (type, number) is already strictly increasing; a repeated
 (type, number) in one grid stops the run, in the scan and after sorting (identity across grids
 is the census's separate check). Merge indices are `long long`, so `2*width` and `lo + 2*width`
-cannot overflow; extra memory is 8 bytes per particle during the merge, then 12 (one index
-array and one buffer of the widest particle field, with 8-byte FLOAT and PINT). A writer's call
+cannot overflow; extra memory is two index arrays during the merge, then one index array and
+one buffer of the widest particle field. **Correction (Dec 25):** the production build has
+64-bit integers (`ENZO_INTEGERS = 64`, so Enzo's `int` is 8 bytes), which makes this 16 bytes per
+particle in both phases, not the 8 and 12 that the source comment and my 10:44 UTC request gave
+for 32-bit ints (measured 512 MiB for 33,554,432 shuffled particles, `t1/tools/sort_bench_int64.cc`;
+`driver/memory_budget.py` carries the figures into the launch budget). A writer's call
 that finds a grid out of order prints `STG04: writer reordered grid …` to stderr and counts it,
 so a run's logs show whether writer normalization ever had to move anything. On more than one
 rank with `ParallelRootGridIO = 0`, the writers write a temporary combined top grid that

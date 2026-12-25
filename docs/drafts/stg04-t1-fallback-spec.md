@@ -799,6 +799,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   rebuild; stops moved to scheduled cycles 35 and 15), plus one root tile per rank whose active
   cells cover the top grid. Six new records on `c00f956c` pass (`mask2_*`; census 8 / 16 / 64
   collapse, 166 / 190 / 252 cosmology); 11 tampered copies of one fail.
+- **Memory budget (sealed plan input):** with the production build's 64-bit integers, the
+  canonical sort's extra memory is 16 bytes per particle of the grid being sorted (correcting the
+  12 stated earlier for 32-bit ints; 512 MiB measured for 33,554,432 shuffled particles). A write
+  on more than one rank adds, on the rank holding the temporary combined top grid, 72 bytes per
+  level-0 particle for the copy, 16 for its sort, and the copy's baryon fields: at the planned
+  size (2 × 256³ particles, all on the top grid in the worst case, 262³ cells with ghosts, 15
+  fields) about 4.8 GiB. `driver/memory_budget.launch_problems` refuses a launch when the sum of
+  the per-rank running peaks measured in T2 plus that write extra passes the watcher's 85% of RAM
+  (yixin: about 22 GiB, so 18.7 GiB). T2 measures the running peaks and the top grid's particle
+  count at the planned ranks.
+- **Failed-chunk controls (Dots' 03:12, 01:07 UTC):** through the real scanner and runner, a
+  same-cycle pair whose redshift copy fails verification, mid-segment and at the end, and a
+  chunk ending on phase-0 saves only (one or two at that cycle), each raise, keep the earlier
+  resume and lineage, promote no final, release nothing, keep every file, and reload the same
+  state from the journal (`test_enzo_chunk`).
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose
