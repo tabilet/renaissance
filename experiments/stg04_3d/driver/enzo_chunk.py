@@ -105,6 +105,22 @@ def same_redshift(a, b):
     return abs(a - b) <= Z_RTOL * (1 + abs(b))
 
 
+def next_numbers(name, prm):
+    """The output counters a restart from dump `name` must start past. Enzo's end-of-run dump
+    (EvolveHierarchy.C, "do one last one") is written with DataDumpNumber not incremented,
+    unlike CheckForOutput's (DataDumpNumber++), so a restart from it writes its first dump under
+    the resume dump's own name, into the directory the adapter has hard-linked the resume
+    dump into (found on the real build, spec §7a). Returns the counters to raise, if any; it
+    changes only file numbering."""
+    out = {}
+    for key, base in (("DataDumpNumber", prm.get("DataDumpName", "data")),
+                      ("RedshiftDumpNumber", prm.get("RedshiftDumpName", "RedshiftOutput"))):
+        m = re.fullmatch(re.escape(base) + r"(\d+)", name)
+        if m and key in prm and int(prm[key]) <= int(m.group(1)):
+            out[key] = str(int(m.group(1)) + 1)
+    return out
+
+
 def dumps_in(attempt_dir, final_z):
     """[(cycle, kind, path, redshift)] for every finished dump in an attempt directory: a
     directory holding a parameter file of its own name with a cycle and a redshift."""
@@ -432,7 +448,8 @@ class Segment1Enzo:
                     raise RuntimeError(f"the resume dump {resume} changed while it was linked")
             param = os.path.join(here, name)
             with open(param, "w") as f:
-                f.write(set_params(original, {"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"}))
+                f.write(set_params(original, dict({"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"},
+                                                  **next_numbers(name, read_params(resume)))))
             links.append(param)
             argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
         self._inflight(argv=argv)

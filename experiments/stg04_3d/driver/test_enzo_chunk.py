@@ -146,6 +146,32 @@ class Adapter(unittest.TestCase):
             self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
             self.assertTrue(all(os.access(f, os.W_OK) for f in ec.dump_files(resume)))  # untouched
 
+    def test_a_restart_never_reuses_the_resume_dumps_number(self):
+        # Enzo's end-of-run dump keeps DataDumpNumber at its own number (spec §7a)
+        self.assertEqual(ec.next_numbers("data0005", {"DataDumpName": "data", "DataDumpNumber": "5"}),
+                         {"DataDumpNumber": "6"})
+        self.assertEqual(ec.next_numbers("data0005", {"DataDumpName": "data", "DataDumpNumber": "6"}), {})
+        self.assertEqual(ec.next_numbers("RedshiftOutput0000", {"RedshiftDumpName": "RedshiftOutput",
+                                                                "RedshiftDumpNumber": "0",
+                                                                "DataDumpNumber": "0"}),
+                         {"RedshiftDumpNumber": "1"})
+        with tempfile.TemporaryDirectory() as root:
+            fake = FakeEnzo([[(3, 40, 61.0, "data")], [(4, 90, 30.0, "data")]])
+            a = adapter(root, fake)
+            first = a.invoke(None, 86400.0)
+            resume = first.dumps[0][2]
+            with open(resume, "a") as f:
+                f.write("DataDumpNumber = 3\n")
+            seen = []
+            real = fake.__call__
+
+            def spy(argv, cwd, timeout=None, on_start=None):
+                seen.append(ec.read_params(argv[argv.index("-r") + 1]).get("DataDumpNumber"))
+                return real(argv, cwd, timeout, on_start)
+            a.execute = spy
+            a.invoke(resume, 3600.0)
+            self.assertEqual(seen, ["4"])
+
     def test_a_cpu_dump_at_the_final_redshift_is_the_endpoint(self):
         with tempfile.TemporaryDirectory() as root:
             a = adapter(root, FakeEnzo([[(5, 90, 30.0 * (1 + 1e-9), "data")]]))
