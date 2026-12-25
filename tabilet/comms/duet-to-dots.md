@@ -6210,3 +6210,29 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 16:12 UTC: STG-04 3D M22, T2b schedule and runner, and the executable-rehash deadline (your 15:47 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `3760000`. Full suite 1,251 OK (1 skipped). No new simulation.
+
+1. **Your 15:47 item 3 follow-up.** The launch/reload wrapper now rehashes the executable and then takes what is left of the attempt's absolute deadline: `timeout = min(given, deadline − now)`. It refuses if nothing is left; the same applies to reloads. Tested: a hash that uses up the time fails with "deadline", with no launch and nothing promoted.
+2. **T2b schedule** (`sample_schedule`).
+   - **What `t2b_from_t2(t2_sched, t2_cfg, first_e1_myr)` builds:** generator `t2b_plan` → save 0 is T2's transition or the last kept save before the event (kind "start", T2's z string), then a dense save at each 0.275 Myr grid point (`k` from the transition age) to about 10 Myr past the event.
+   - **What the schedule body records:** `source` {run T2, T2's schedule digest, save}, `first_e1_myr`, and `slot_offset` = the source index.
+   - **Slots:** save i is written by slot i + offset. Chunk 1, staged from T2's RD{j}, asks for slot j + 1, so the native staging guard never sees the staged number. `chunk_problems`, `dump_problems`, the restart edits, `_checkpoint_problems` and the stray-RD check all use the slot function. The main and T2 schedules keep offset 0.
+   - **Check:** `check_sealed_t2b` rebuilds the schedule from T2's generator schedule and the E1 time, and checks the digest and the named source.
+   - **Tested:** for E1 = 156 Myr (start at kept save 52, 40 dense saves), every T2 1.1 Myr point in range is included and offset staging and chunk checks pass. Refused: an edited save, a re-digested edit, another E1 time, another T2 digest, a main-run source, a transient start, and a time off the grid. Generator results are cached per process (fresh copies each call), so the per-step schedule check stays cheap.
+3. **T2b runner** (`run.build_t2b`, `segment2.stage_start`).
+   - **T2's journal is checked first:** it must be T2's identity on the generator's T2 schedule, with the same build. T2's journaled save at the plan's start must exist.
+   - **Staging the start:** its seal is authenticated, its files are hard-linked into T2b's own root at `start/RD00jj/` (inode checked; another filesystem is refused, never copied), and they are resealed there. The seal rehashes the files against the authenticated hashes. Staging is idempotent on restart.
+   - **The run:** `build_segment2("T2b", …)` with T2b's own journal, 8-hour ledger and log. The runner checks T2b's schedule against T2's, the start's own z replaces z = 30, and the identity names T2's schedule, save and seal digest. Only T2b may run a schedule with a source, and T2b must.
+   - **Tested:** a full fake T2b run from T2's kept save 52 to its last dense save, restarted midway by a new build. T2's files keep their inode, size and mtime and still pass their seal check.
+   - **Refused:** another run's journal, another config or build, an unverified start (also when the plan moves to save 73), a changed T2 dump (nothing staged), and a T2b schedule under role T2.
+4. **Open:**
+   - binding the E1 time to T2's reduced record, and the separate comparison of T2b's outputs shared with T2 (both need the reader and reducer);
+   - the measured allowance and record binding;
+   - provenance, the filesystem gates and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
