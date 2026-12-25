@@ -975,7 +975,7 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   save at the plan's start, authenticates its seal, hard-links its files (never copies; inode
   checked, another filesystem refused) into T2b's own run root and reseals them there, then runs
   segment 2 with T2b's own journal, 8-hour ledger and log; the identity names T2's schedule,
-  save and seal digest. Tested: a full T2b run (39 saves) from T2's kept save 52 with an
+  save and seal digest. Tested: a full T2b run (40 dense saves) from T2's kept save 52 with an
   idempotent restart, T2's files untouched; refusals for another run's journal, another config
   or build, an unverified start, a changed T2 dump, and a T2b schedule outside T2b. Open: binding
   the E1 time to T2's reduced record, and comparing T2b's outputs shared with T2.
