@@ -5887,3 +5887,40 @@ Still open: manifest/SEAL, exact sample schedule, segment-2/T2b adapter.
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 12:59 UTC: STG-04 3D M22, memory envelope redone and the dump manifest/SEAL (your 12:40 UTC review, items 3 and 4)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `beb04b0`. Full suite 1,202 OK (1 skipped).
+
+1. **Memory envelope (item 3).** You are right about the combined-grid construction peak. I checked it against Grid_CommunicationSendParticles.C, Grid_CommunicationReceiveRegion.C, CommunicationCombineGrids.C and CommunicationBufferedSend.C on the pinned source. One fact changes which path applies: **production sets `ParallelRootGridIO = 1`** (`params/generator.py`, golden T2 and main segment-1 files). `CommunicationCombineGrids` then returns at line 36, so no combined copy is ever built. The fixtures used `ParallelRootGridIO = 0`. `driver/memory_budget.py` now models both paths.
+   - **Word sizes, measured:** 72 + 8A bytes per particle; `sizeof(particle_data)` = 120 bytes, measured with a compiled struct of the pinned types (no WINDS, so 4 attribute slots); 16 bytes per particle for the canonical sort.
+   - **`ParallelRootGridIO = 0`:** the root's construction, the combined sort and the write are bounded separately and the maximum is taken. Construction counts:
+     - the combined fields, twice for data and restart dumps (NEW_AND_OLD);
+     - each tile's region buffer;
+     - at each tile, the 120-byte records plus the old and the reallocated combined arrays together, in hierarchy order.
+
+     Every sender's region and particle buffers are counted live for the whole write, plus the other ranks' own subgrid writes. Your eight-tile example is a regression: arrays 72 × (7N/8 + N) + one 15-field 262³ copy = 6.23 GiB; with the last tile's buffer the construction is 6.70 GiB. The full write extra is 11.62 GiB, or 15.27 GiB for a dump, which would not fit yixin.
+   - **`ParallelRootGridIO = 1` (production):** the extra is summed over ranks, because all ranks write at once. Per rank it is the writer's sort of its largest grid (16 bytes per particle) plus `Grid_WriteGrid`'s `temp`/`tempPINT`/`tempint` particle buffers (24 bytes per particle) and 8 bytes per cell for the field buffer and each derived output field. That is 1.5 GiB for 8 equal tiles at the planned size.
+   - **Rank-local rebuild sorts:** these never overlap a write, so they are a separate maximum.
+   - **`launch_problems` refuses bad inputs:** non-finite, negative, fractional or boolean counts and sizes, a missing or extra rank entry, tiles off the topology or larger than the grid, too many attributes, a root that is not a rank, an unknown peak source, or word sizes other than the pinned build's.
+   - **`parameter_problems`:** binds the plan's `ParallelRootGridIO` and attribute count to the launched file; `build_runner` refuses a mismatch before anything starts.
+   - **`live_plan`:** reads RAM (the smaller of MemTotal and cgroup `memory.max`) and memory already in use (MemTotal − MemAvailable) fresh before every launch.
+   - **Running peaks:** either the sealed plan's allowance, accepted only for the run's first launch (a retry included needs measured peaks), or measured peaks from the same build hash and rank count, with the measured write high-water not above the model's projection.
+   - **Wiring:** `driver/run.py` runs this in the gate before every chunk, and `--memory-plan` is required. The T3 test shows the pause with Enzo never invoked, a short rank list refused, and a plan saying `ParallelRootGridIO = 0` against the launched `1` refused at build.
+   - **Not yet done:** the allowance figures themselves, and the measured same-build write and communication high-water evidence, are still to come in the sealed plan.
+2. **Dump manifest/SEAL (item 4).** `driver/dump_seal.py`:
+   - **When:** a dump is sealed once, just before it becomes the resume point.
+   - **What it covers:** the whole directory is listed (only regular files of that dump; a stray, a foreign file, a link or a subdirectory refuses), with every file's size and SHA-256, the five checkpoint lines (refused if missing or repeated) and the build hash, in a canonical manifest.
+   - **Created once:** a new name is linked into place, so an existing seal is never overwritten, and a second seal must match byte for byte. The manifest and the dump files are made read-only, and the manifest's SHA-256 is journaled (`seals` in the runner state and `STATE_FIELDS`).
+   - **Before every restart:** `Segment1Runner` checks it live against the journal: manifest bytes, canonical form, identity, build, exactly the listed files, sizes, hashes, no write bit and the checkpoint lines. A problem pauses with nothing launched.
+   - **Adapter:** with `require_seal` (on in `run.py`), `Segment1Enzo.invoke` refuses a restart that was not checked just before, or whose launch-time hashes differ from the sealed files, before anything is linked.
+   - **Unsealable dumps:** a dump that cannot be sealed becomes evidence; nothing is promoted, and the journal reloads that state.
+   - **Tests (`test_dump_seal`):** 11 post-seal mutations, noncanonical and missing seals, sealing refusals, and four real-adapter/runner cases with the synthetic fake.
+
+   The prior-manifest binding for s2 (your item 2) and the exact sample schedule come next.
+
+Still open: exact sample schedule, the s2 source conditions from your item 2, segment-2/T2b adapter, allowance figures and measured high-water.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
