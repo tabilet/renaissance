@@ -76,14 +76,19 @@ STRAY_RC = 86                  # Enzo's leader exited but left processes of its 
 
 def read_params(path):
     """An Enzo parameter file as {key: value string}; the last value of a key wins."""
-    out = {}
     with open(path) as f:
-        for line in f:
-            line = line.split("//", 1)[0].strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = (s.strip() for s in line.split("=", 1))
-            out[k] = v
+        return read_params_text(f.read())
+
+
+def read_params_text(text):
+    """read_params for parameter file text."""
+    out = {}
+    for line in text.splitlines():
+        line = line.split("//", 1)[0].strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = (s.strip() for s in line.split("=", 1))
+        out[k] = v
     return out
 
 
@@ -105,44 +110,105 @@ def same_redshift(a, b):
     return abs(a - b) <= Z_RTOL * (1 + abs(b))
 
 
-UNSUPPORTED_OUTPUT_KEYS = ("GlobalDir", "LocalDir", "ExtraDumpName", "ExtraDumpDir")
+# The one native output layout the adapter accepts (Dots' 03:53 UTC review): Enzo builds each
+# dump's path as GlobalDir + "/" + <kind>DumpDir + %04d number + "/" + <kind>DumpName + number
+# (Group_WriteAllData.C:307-315) and tells the kinds apart by substring checks on the names, so
+# anything but these literal, non-overlapping values (a "./DD" alias, a path, a shared prefix)
+# is refused rather than modelled.
+OUTPUT_LAYOUT = {"DataDumpDir": "DD", "DataDumpName": "DD",
+                 "RedshiftDumpDir": "RD", "RedshiftDumpName": "RedshiftOutput",
+                 "RestartDumpDir": "RS", "RestartDumpName": "restart"}
+# Output modes that would write under other names: each must be stated and switched off (<= 0).
+OUTPUT_MODES_OFF = ("dtRestartDump", "CycleSkipRestartDump", "dtHistoryDump", "CycleSkipHistoryDump",
+                    "dtTracerParticleDump", "dtInterpolatedDataDump", "CycleSkipGlobalDataDump",
+                    "SubcycleSkipDataDump", "OutputOnDensity", "OutputFirstTimeAtLevel")
+UNSUPPORTED_OUTPUT_KEYS = ("LocalDir", "ExtraDumpName", "ExtraDumpDir")
+COUNTER_MAX = 9000          # names are %04d: leave room for the dumps one chunk can write
+
+
+# What the proposed particle-order patch relies on (Dots' 03:12 and 03:53 UTC reviews): the
+# writers and RebuildHierarchy sort only the plain particle arrays, so particles grouped by
+# type on output, star particles created between rebuilds, active particles, and a rebuild
+# that returns early (cycle skip, conduction-driven rebuilds) are outside what was shown.
+ORDER_OFF = ("OutputParticleTypeGrouping", "StarParticleCreation", "ConductionDynamicRebuildHierarchy")
+
+
+def order_problems(prm, stated):
+    """Problems with the particle-order preconditions in parameters `prm`; `stated` requires each
+    ORDER_OFF key to be written (a dump writes them all; a generated first-chunk file may rely on
+    Enzo's default of 0)."""
+    problems = []
+    for k in ORDER_OFF:
+        if k not in prm:
+            if stated:
+                problems.append(f"{k} is not stated; the particle-order patch needs it 0")
+        elif prm[k].strip() != "0":
+            problems.append(f"{k} is {prm[k]!r}; the particle-order patch needs it 0")
+    for k in prm:
+        if k.startswith("AppendActiveParticleType"):
+            problems.append(f"{k} is set; the particle-order patch covers no active particles")
+        if k.startswith("RebuildHierarchyCycleSkip"):
+            problems.append(f"{k} is set; every rebuild must run for the particle order to hold")
+    return problems
 
 
 def staging_guard(resume_dir, name, prm):
     """(raised counters, problems) for restarting from dump `name` staged in a directory named
-    `resume_dir` (the dump's own directory name, as the adapter links it). Enzo names its dump
-    directories by kind: DataDumpDir + DataDumpNumber (counted up from the parameter file's
-    value), RedshiftDumpDir + the index i of each CosmologyOutputRedshift[i] still pending (a
-    custom CosmologyOutputRedshiftName[i] has no number), RestartDumpDir + RestartDumpNumber
-    (CheckForOutput.C, Group_WriteAllData.C). Its end-of-run dump keeps DataDumpNumber at its
-    own number, so a restart from it would write its first dump into the staged directory
-    (found on the real build, spec §7a). The data and restart counters are raised past the
-    staged number in the restart's own parameter copy (file names only); a pending redshift slot
-    or a custom output name that resolves to the staged directory, or an output layout this
-    guard does not model, is refused before anything is linked (Dots' 03:12 UTC review)."""
-    raised, problems = {}, []
+    `resume_dir` (the dump's own directory name, as the adapter links it). Only the native layout
+    in OUTPUT_LAYOUT is accepted, with GlobalDir exactly "." (Enzo writes it itself), the other
+    output modes off, and the staged dump named exactly DD####/DD#### or RD####/RedshiftOutput####.
+    Enzo's end-of-run dump keeps DataDumpNumber at its own number, so a restart from it would
+    write its first dump into the staged directory (found on the real build, spec §7a): the data
+    counter is raised past the staged number in the restart's own parameter copy (file names
+    only). A pending CosmologyOutputRedshift[i] whose slot index i is the staged RD number, a
+    custom CosmologyOutputRedshiftName[i], or any missing, malformed or out-of-range value is
+    refused before anything is linked."""
+    raised, problems = {}, order_problems(prm, stated=True)
+    for k, v in OUTPUT_LAYOUT.items():
+        if prm.get(k) != v:
+            problems.append(f"{k} is {prm.get(k)!r}, not the native {v!r} this guard accepts")
+    if prm.get("GlobalDir") != ".":
+        problems.append(f"GlobalDir is {prm.get('GlobalDir')!r}, not '.'")
     for k in UNSUPPORTED_OUTPUT_KEYS:
-        if k == "GlobalDir" and prm.get(k, ".").strip() in (".", "./"):
-            continue                     # Enzo writes "GlobalDir = ." itself: the working directory
         if k in prm:
             problems.append(f"the resume dump sets {k}, an output layout this guard does not model")
-    m = re.fullmatch(r"(.*?)(\d{4,})", resume_dir)
-    stem, num = (m.group(1), int(m.group(2))) if m else (resume_dir, None)
-    for key, dkey, ddef in (("DataDumpNumber", "DataDumpDir", "DD"),
-                            ("RestartDumpNumber", "RestartDumpDir", "RS")):
-        if num is not None and prm.get(dkey, ddef) == stem:
-            if key not in prm:
-                problems.append(f"the resume dump states no {key}")
-            elif int(prm[key]) <= num:
-                raised[key] = str(num + 1)
+    for k in OUTPUT_MODES_OFF:
+        try:
+            off = float(prm[k]) <= 0
+        except (KeyError, ValueError):
+            off = False
+        if not off:
+            problems.append(f"{k} is {prm.get(k)!r}: that output mode must be stated and off")
+    counters = {}
+    for k in ("DataDumpNumber", "RestartDumpNumber"):
+        v = prm.get(k, "")
+        if not re.fullmatch(r"\d{1,6}", v) or int(v) > COUNTER_MAX:
+            problems.append(f"{k} is {v!r}, not a whole number from 0 to {COUNTER_MAX}")
+        else:
+            counters[k] = int(v)
+    m = re.fullmatch(r"(DD|RD)(\d{4})", resume_dir)
+    kind, num = (m.group(1), int(m.group(2))) if m else (None, None)
+    want = {"DD": f"DD{resume_dir[2:]}", "RD": f"RedshiftOutput{resume_dir[2:]}"}.get(kind)
+    if want is None or name != want:
+        problems.append(f"the staged dump {resume_dir}/{name} is not named DD####/DD#### or "
+                        f"RD####/RedshiftOutput####")
+    if kind == "DD" and "DataDumpNumber" in counters and counters["DataDumpNumber"] <= num:
+        raised["DataDumpNumber"] = str(num + 1)
     for k, v in prm.items():
-        mm = re.fullmatch(r"CosmologyOutputRedshift\[(\d+)\]", k)
-        if mm and float(v) != -1 and num is not None and prm.get("RedshiftDumpDir", "RD") == stem \
-                and int(mm.group(1)) == num:
-            problems.append(f"pending redshift output slot {mm.group(1)} would be written into the "
-                            f"staged directory {resume_dir}")
-        if re.fullmatch(r"CosmologyOutputRedshiftName\[(\d+)\]", k):
+        if k.startswith("CosmologyOutputRedshiftName"):
             problems.append(f"{k} is a custom output name, which this guard does not resolve")
+        elif k.startswith("CosmologyOutputRedshift"):
+            mm = re.fullmatch(r"CosmologyOutputRedshift\[(\d{1,4})\]", k)
+            try:
+                z = float(v)
+                finite = z == z and abs(z) != float("inf")
+            except ValueError:
+                finite = False
+            if not mm or not finite:
+                problems.append(f"{k} = {v!r} is not a redshift slot this guard can resolve")
+            elif z != -1 and kind == "RD" and int(mm.group(1)) == num:
+                problems.append(f"pending redshift output slot {mm.group(1)} would be written into the "
+                                f"staged directory {resume_dir}")
     return raised, problems
 
 
@@ -438,6 +504,9 @@ class Segment1Enzo:
         links = []
         before = None
         if resume is None:
+            bad = order_problems(read_params_text(text), stated=False)
+            if bad:          # before any initial-condition file is linked
+                raise RuntimeError(f"the first chunk's parameters cannot be launched: {'; '.join(bad)}")
             if self.ic_dir:
                 for f in sorted(os.listdir(self.ic_dir)):
                     src = os.path.join(self.ic_dir, f)
@@ -478,6 +547,14 @@ class Segment1Enzo:
                 f.write(set_params(original, dict({"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"},
                                                   **raised)))
             links.append(param)
+            again, left_bad = staging_guard(os.path.basename(src_dir), name, read_params(param))
+            if again or left_bad:          # the copy Enzo reads must itself pass, with nothing left to raise
+                for p in links:
+                    if os.path.exists(p):
+                        os.remove(p)
+                os.rmdir(here)
+                raise RuntimeError(f"the restart's parameter copy {param} does not pass the staging "
+                                   f"guard: {'; '.join(left_bad) or again}")
             argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
         self._inflight(argv=argv)
         left = end - self.clock()                      # setup (links, hashes) came out of it

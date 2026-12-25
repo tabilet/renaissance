@@ -693,21 +693,31 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   `RebuildHierarchy` and just before its particle mass flagging deposit, as well as at its end
   and in the writers; it scans first and returns without allocating when the grid is already
   in strictly increasing (type, number) order, and stops the run on a repeated (type, number)
-  in one grid, both in the scan and after sorting. Build `35853876`: to cycle 92, no dumps,
+  in one grid, both in the scan and after sorting (revised again after the 03:53 UTC review:
+  `long long` merge indices, 12 bytes per particle of extra memory, writer reorders printed and
+  counted; see `enzo-patch/proposed/README.md`). Build `35853876`: to cycle 92, no dumps,
   dumps every 10 cycles, and a stop at 90 resumed to 92 are again bitwise equal. The sealed
   configuration must have `OutputParticleTypeGrouping = 0` and no active particles (to be bound
   in the generator's checks).
-- **Staging guard (replaces the counter-only fix):** `enzo_chunk.staging_guard` resolves the
-  directories Enzo will write from the resume dump's own parameters (DataDumpDir with
-  DataDumpNumber counting up, RestartDumpDir with RestartDumpNumber, RedshiftDumpDir with the
-  index of each pending CosmologyOutputRedshift slot) against the staged directory's name:
-  the data and restart counters are raised past it in the restart's own copy; a pending
-  redshift slot that resolves to it, a custom redshift output name, a missing counter, or a
-  `GlobalDir` other than "." (which Enzo writes itself), `LocalDir` or extra dumps are refused
-  before anything is linked. Through the real adapter on the patched build: a `StopCycle = 6`
-  stop with no regular dump that cycle wrote `DD0001` with `DataDumpNumber = 1`; the restart
-  from it wrote `DD0002`, all 8 resume files hashed before the restart are unchanged, and the
-  runner kept `DD0001` as its resume point (the zero-step restart's own dump is phase 0).
+- **Staging guard (replaces the counter-only fix; tightened after Dots' 03:53 UTC review):**
+  `enzo_chunk.staging_guard` accepts only Enzo's native output layout, literally:
+  DataDumpDir/Name `DD`/`DD`, RedshiftDumpDir/Name `RD`/`RedshiftOutput`, RestartDumpDir/Name
+  `RS`/`restart`, `GlobalDir = .` exactly, no LocalDir or extra dumps, every other output mode
+  stated and off (restart, history, tracer, interpolated, global, subcycle, density and
+  first-time-at-level dumps), whole-number counters up to 9000, finite redshift slots with
+  integer indices, and a staged dump named exactly `DD####/DD####` or
+  `RD####/RedshiftOutput####`. Aliases such as `./DD` (which Enzo would join to the same
+  directory), paths, shared or digit-ending name prefixes and custom redshift names are refused
+  before anything is linked. The data counter is raised past a staged DD number in the
+  restart's own copy, and a pending redshift slot whose index is the staged RD number is
+  refused. The copy Enzo reads is checked again after it is written and must pass with nothing
+  left to raise, or nothing starts. The same guard requires the particle-order preconditions
+  (`order_problems`). Through the real adapter on the patched build: a `StopCycle = 6` stop
+  with no regular dump that cycle wrote `DD0001` with `DataDumpNumber = 1`; the restart from it
+  wrote `DD0002`, all 8 resume files are unchanged by hash, and the runner kept `DD0001` as its
+  resume point (the zero-step restart's own dump is phase 0). `t1/tools/adapter_collision.py`
+  writes `evidence.json` on every leg, success or failure, with the commands and the source
+  hashes before and after.
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose

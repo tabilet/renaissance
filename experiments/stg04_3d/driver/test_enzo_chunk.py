@@ -23,13 +23,15 @@ def seg1_text():
 
 
 def write_dump(cwd, number, cycle, z, kind="data", grids=2, phase=1):
-    dirname, name = ("RD", "RedshiftOutput") if kind == "redshift" else ("DD", "data")
+    dirname, name = ("RD", "RedshiftOutput") if kind == "redshift" else ("DD", "DD")
     d = os.path.join(cwd, f"{dirname}{number:04d}")
     os.makedirs(d, exist_ok=True)
     stem = os.path.join(d, f"{name}{number:04d}")
     with open(stem, "w") as f:
         f.write(f"InitialCycleNumber  = {cycle}\nCosmologyCurrentRedshift    = {z}\n"
-                f"DataDumpName        = data\nRedshiftDumpName    = RedshiftOutput\n"
+                + "".join(f"{k} = {v}\n" for k, v in ec.OUTPUT_LAYOUT.items())
+                + "GlobalDir = .\n" + "".join(f"{k} = 0\n" for k in ec.OUTPUT_MODES_OFF)
+                + "RestartDumpNumber = 0\n" + "".join(f"{k} = 0\n" for k in ec.ORDER_OFF) +
                 f"BoundaryConditionName = {dirname}{number:04d}/{name}{number:04d}.boundary\n"
                 f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n"
                 f"DataDumpNumber = {number + 1}\n")
@@ -74,12 +76,12 @@ class FakeEnzo:
         if plan == "crash":
             d = os.path.join(cwd, "DD9999")
             os.makedirs(d)
-            open(os.path.join(d, "data9999"), "w").close()
+            open(os.path.join(d, "DD9999"), "w").close()
             return 1
         if plan == "partial":                # an HDF5 file alone, no parameter file
             d = os.path.join(cwd, "DD9998")
             os.makedirs(d)
-            open(os.path.join(d, "data9998.cpu0003"), "w").close()
+            open(os.path.join(d, "DD9998.cpu0003"), "w").close()
             return 1
         if plan == "timeout":
             return ec.TIMEOUT_RC
@@ -147,23 +149,101 @@ class Adapter(unittest.TestCase):
             self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
             self.assertTrue(all(os.access(f, os.W_OK) for f in ec.dump_files(resume)))  # untouched
 
+    def test_an_aliased_output_layout_is_refused_before_anything_is_linked(self):
+        # Dots' 03:53 UTC example: DataDumpDir "./DD" writes the same directory as "DD"
+        for key, value in (("DataDumpDir", "./DD"), ("RedshiftDumpDir", "./RD"), ("GlobalDir", "./")):
+            with self.subTest(key), tempfile.TemporaryDirectory() as root:
+                fake = FakeEnzo([[(3, 40, 61.0, "data")]])
+                a = adapter(root, fake)
+                resume = write_dump(os.path.join(root, "elsewhere"), 5, 50, 50.0)
+                before = ec.hashes(resume)
+                with open(resume) as f:
+                    text = f.read()
+                with open(resume, "w") as f:
+                    f.write(ec.set_params(text, {key: value}))
+                before = ec.hashes(resume)
+                with self.assertRaisesRegex(RuntimeError, "cannot be restarted"):
+                    a.invoke(resume, 3600.0)
+                self.assertEqual(fake.calls, [])
+                d = os.path.join(root, "attempt-001")
+                left = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs]
+                self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
+                self.assertEqual(ec.hashes(resume), before)
+
+    def test_the_parameter_copy_enzo_reads_is_checked_again(self):
+        # the guard binds the copy actually launched, not only the dump it came from
+        with tempfile.TemporaryDirectory() as root:
+            fake = FakeEnzo([[(3, 40, 61.0, "data")]])
+            a = adapter(root, fake)
+            resume = write_dump(os.path.join(root, "elsewhere"), 5, 50, 50.0)
+            with open(resume) as f:
+                text = f.read()
+            with open(resume, "w") as f:
+                f.write(ec.set_params(text, {"DataDumpNumber": "5"}))
+            real = ec.set_params
+            ec.set_params = lambda t, kv: real(t, {k: v for k, v in kv.items() if k != "DataDumpNumber"})
+            try:
+                with self.assertRaisesRegex(RuntimeError, "does not pass the staging guard"):
+                    a.invoke(resume, 3600.0)
+            finally:
+                ec.set_params = real
+            self.assertEqual(fake.calls, [])
+            d = os.path.join(root, "attempt-001")
+            left = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs]
+            self.assertEqual(sorted(left), ["attempt.json"] if "attempt.json" in left else [])
+
     def test_a_restart_never_writes_into_its_staged_dump(self):
         g = ec.staging_guard
-        self.assertEqual(g("DD0005", "DD0005", {"DataDumpNumber": "5"}), ({"DataDumpNumber": "6"}, []))
-        self.assertEqual(g("DD0005", "DD0005", {"DataDumpNumber": "6"}), ({}, []))
-        self.assertEqual(g("DD0005", "data0005", {"DataDumpDir": "DD", "DataDumpNumber": "2"}),
-                         ({"DataDumpNumber": "6"}, []))
-        self.assertTrue(g("DD0005", "DD0005", {})[1])                     # no counter stated
-        # a pending redshift slot 0 resolves to RD0000, the staged directory: refused
-        self.assertTrue(g("RD0000", "RedshiftOutput0000", {"CosmologyOutputRedshift[0]": "30.0",
-                                                           "DataDumpNumber": "3"})[1])
-        # the consumed slot is omitted from the restart parameters, as Enzo writes them
-        self.assertEqual(g("RD0000", "RedshiftOutput0000", {"CosmologyOutputRedshift[1]": "25.0"}), ({}, []))
-        self.assertTrue(g("RD0000", "x", {"CosmologyOutputRedshiftName[1]": "z25"})[1])
-        self.assertTrue(g("DD0005", "DD0005", {"DataDumpNumber": "9", "GlobalDir": "/x"})[1])
-        self.assertEqual(g("DD0005", "DD0005", {"DataDumpNumber": "9", "GlobalDir": "."}), ({}, []))
-        self.assertEqual(g("RS0002", "restart0002", {"RestartDumpNumber": "2", "DataDumpNumber": "7"}),
-                         ({"RestartDumpNumber": "3"}, []))
+        base = dict(ec.OUTPUT_LAYOUT, GlobalDir=".", RestartDumpNumber="0",
+                    **{k: "0" for k in ec.OUTPUT_MODES_OFF + ec.ORDER_OFF})
+        P = lambda **kw: dict(base, **kw)
+        self.assertEqual(g("DD0005", "DD0005", P(DataDumpNumber="5")), ({"DataDumpNumber": "6"}, []))
+        self.assertEqual(g("DD0005", "DD0005", P(DataDumpNumber="6")), ({}, []))
+        self.assertEqual(g("RD0000", "RedshiftOutput0000", P(DataDumpNumber="0",
+                           **{"CosmologyOutputRedshift[1]": "25.0"})), ({}, []))   # consumed slot omitted
+        refused = {
+            "no counter": ("DD0005", "DD0005", base),
+            "a pending slot is the staged RD": ("RD0000", "RedshiftOutput0000",
+                                                P(DataDumpNumber="3", **{"CosmologyOutputRedshift[0]": "30.0"})),
+            "custom redshift name": ("RD0000", "RedshiftOutput0000",
+                                     P(DataDumpNumber="3", **{"CosmologyOutputRedshiftName[1]": "z25"})),
+            "./DD alias (Dots' 03:53 UTC example)": ("DD0005", "DD0005", P(DataDumpNumber="5", DataDumpDir="./DD")),
+            "./RD alias": ("RD0000", "RedshiftOutput0000", P(DataDumpNumber="3", RedshiftDumpDir="./RD",
+                                                             **{"CosmologyOutputRedshift[0]": "30.0"})),
+            "stem ending in digits": ("DD10005", "DD10005", P(DataDumpNumber="5", DataDumpDir="DD1",
+                                                              DataDumpName="DD1")),
+            "overlapping names": ("DD0005", "DD0005", P(DataDumpNumber="9", RestartDumpName="DD")),
+            "GlobalDir a path": ("DD0005", "DD0005", P(DataDumpNumber="9", GlobalDir="/x")),
+            "GlobalDir ./": ("DD0005", "DD0005", P(DataDumpNumber="9", GlobalDir="./")),
+            "GlobalDir missing": ("DD0005", "DD0005", {k: v for k, v in P(DataDumpNumber="9").items()
+                                                       if k != "GlobalDir"}),
+            "LocalDir": ("DD0005", "DD0005", P(DataDumpNumber="9", LocalDir="/scratch")),
+            "history dumps on": ("DD0005", "DD0005", P(DataDumpNumber="9", dtHistoryDump="0.1")),
+            "output mode not stated": ("DD0005", "DD0005", {k: v for k, v in P(DataDumpNumber="9").items()
+                                                            if k != "OutputOnDensity"}),
+            "counter not a number": ("DD0005", "DD0005", P(DataDumpNumber="5.0")),
+            "counter too large": ("DD0005", "DD0005", P(DataDumpNumber="9999")),
+            "slot not finite": ("RD0001", "RedshiftOutput0001", P(DataDumpNumber="3",
+                                                                  **{"CosmologyOutputRedshift[0]": "nan"})),
+            "slot index malformed": ("RD0001", "RedshiftOutput0001", P(DataDumpNumber="3",
+                                                                       **{"CosmologyOutputRedshift[x]": "25"})),
+            "staged name not native": ("DD0005", "data0005", P(DataDumpNumber="9")),
+            "staged dir not native": ("out/DD0005", "DD0005", P(DataDumpNumber="9")),
+            "restart dump staged": ("RS0002", "restart0002", P(DataDumpNumber="7")),
+            "particles grouped by type": ("DD0005", "DD0005", P(DataDumpNumber="9", OutputParticleTypeGrouping="1")),
+            "star formation on": ("DD0005", "DD0005", P(DataDumpNumber="9", StarParticleCreation="2")),
+            "grouping not stated": ("DD0005", "DD0005", {k: v for k, v in P(DataDumpNumber="9").items()
+                                                         if k != "OutputParticleTypeGrouping"}),
+            "active particles": ("DD0005", "DD0005", P(DataDumpNumber="9",
+                                                       **{"AppendActiveParticleType": "PopIII"})),
+            "rebuild skipped": ("DD0005", "DD0005", P(DataDumpNumber="9",
+                                                      **{"RebuildHierarchyCycleSkip[0]": "2"})),
+            "conduction rebuilds": ("DD0005", "DD0005", P(DataDumpNumber="9",
+                                                          ConductionDynamicRebuildHierarchy="1")),
+        }
+        for why, args in refused.items():
+            with self.subTest(why):
+                self.assertTrue(g(*args)[1], why)
         with tempfile.TemporaryDirectory() as root:
             fake = FakeEnzo([[(3, 40, 61.0, "data")], [(4, 90, 30.0, "data")]])
             a = adapter(root, fake)
@@ -217,8 +297,8 @@ class Adapter(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 a.invoke(None, 86400.0)
             found = a.scan()
-            self.assertTrue(any(p.endswith("DD9999/data9999") for p in found))
-            self.assertTrue(any(p.endswith("DD9998/data9998") for p in found))   # HDF5 alone
+            self.assertTrue(any(p.endswith("DD9999/DD9999") for p in found))
+            self.assertTrue(any(p.endswith("DD9998/DD9998") for p in found))   # HDF5 alone
 
     def test_inflight_written_before_start_and_timeout(self):
         with tempfile.TemporaryDirectory() as root:
@@ -380,7 +460,7 @@ class JournalAndRunner(unittest.TestCase):
                                  remaining_s=lambda: 36 * 3600.0, scan=a.scan,
                                  journal=ec.journal_writer(root))
             final = run.write()
-            self.assertTrue(final.endswith("data0002"))
+            self.assertTrue(final.endswith("DD0002"))
             self.assertEqual(len(run.lineage), 2)
             self.assertEqual(len(deleted), 1)                 # the first chunk's dump released
             fresh = ec.load_state(root, Segment1Runner(*[None] * 8))
@@ -407,16 +487,16 @@ class JournalAndRunner(unittest.TestCase):
                     run.write()
                 self.assertIn("no restartable checkpoint", str(cm.exception))
                 self.assertIn("different phases", str(cm.exception))
-                self.assertTrue(run.resume.endswith("data0001"))           # the earlier point kept
-                self.assertEqual([os.path.basename(x) for x in run.lineage], ["data0001"])
+                self.assertTrue(run.resume.endswith("DD0001"))           # the earlier point kept
+                self.assertEqual([os.path.basename(x) for x in run.lineage], ["DD0001"])
                 self.assertIsNone(run.final)
                 self.assertEqual(deleted, [])                              # nothing released
                 names = sorted(os.path.basename(x) for x in run.held + run.evidence)
-                self.assertEqual(names, ["RedshiftOutput0000", "data0001", "data0002"])
+                self.assertEqual(names, ["DD0001", "DD0002", "RedshiftOutput0000"])
                 for x in run.held + run.evidence:
                     self.assertTrue(os.path.exists(x))                     # every file kept
                 fresh = ec.load_state(root, Segment1Runner(*[None] * 8))   # and so journaled
-                self.assertTrue(fresh.resume.endswith("data0001"))
+                self.assertTrue(fresh.resume.endswith("DD0001"))
 
     def test_interrupted_attempt_charged_and_rescanned(self):
         with tempfile.TemporaryDirectory() as root:
@@ -433,7 +513,7 @@ class JournalAndRunner(unittest.TestCase):
             # a crash of the driver left attempt-001 open, with an HDF5-only partial
             d1 = os.path.join(root, "attempt-001", "DD0001")
             os.makedirs(d1)
-            open(os.path.join(d1, "data0001.cpu0000"), "w").close()
+            open(os.path.join(d1, "DD0001.cpu0000"), "w").close()
             a._inflight(attempt=os.path.dirname(d1), state="running", started=5000.0,
                         deadline=90000.0, pid=99)
             charged = []
@@ -447,10 +527,10 @@ class JournalAndRunner(unittest.TestCase):
                                  reconcile=a.reconcile, close_attempt=a.close_attempt,
                                  select_endpoint=a.select_endpoint)
             final = run.write()
-            self.assertTrue(final.endswith("data0002"))
+            self.assertTrue(final.endswith("DD0002"))
             self.assertAlmostEqual(charged[0], 10060.0 - 5000.0)   # run time and downtime
             self.assertEqual(run.interrupted[0]["ran_s"], 1200.0)
-            self.assertTrue(any(e.endswith("DD0001/data0001") for e in run.evidence))
+            self.assertTrue(any(e.endswith("DD0001/DD0001") for e in run.evidence))
             self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
 
     def test_crash_between_charge_and_close_charges_once(self):

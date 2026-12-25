@@ -1,7 +1,10 @@
-"""Real-adapter forced failure (spec §7a): chunk 1 stops on StopCPUTime (phase 1); chunk 2 exits
-on NumberOfOutputsBeforeExit, so its newest dumps are phase 0. The runner must keep chunk 1's
-stop dump as its resume point and fail. Real build, real adapter, real runner; verification is
-a stub that accepts every dump (selection is what is tested)."""
+"""Real-adapter save-name collision (spec §7a, Dots' 03:12 and 03:53 UTC reviews): chunk 1 is
+stopped by StopCycle = 6 with no regular dump that cycle, so its end-of-run dump keeps its own
+DataDumpNumber; chunk 2 restarts from it. The restart must write a new directory, leave every
+source file unchanged by hash, and the runner must not promote the zero-step phase-0 dump.
+Real build, real adapter, real runner; verification is a stub that accepts every dump (naming
+and selection are what is tested, not full qualification). Writes evidence.json in the run
+root on every leg, success or failure: commands, source hashes before and after, outcome."""
 import os, re, sys, shutil, time
 sys.path.insert(0, "/home/claude/renaissance")
 from experiments.stg04_3d.driver import enzo_chunk as ec, segment1 as s1, chain, enzo_output as eo
@@ -21,23 +24,43 @@ r = s1.Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: T
                       clock=time.time, charge=lambda s, key=None: None, remaining_s=lambda: 3600.0,
                       reconcile=a.reconcile, close_attempt=a.close_attempt,
                       current_attempt=a.current_attempt, select_endpoint=a.select_endpoint)
-import hashlib
+import hashlib, json
 def hz(p):
-    return {f: hashlib.sha256(open(f,"rb").read()).hexdigest() for f in ec.dump_files(p)}
+    return {os.path.basename(f): hashlib.sha256(open(f,"rb").read()).hexdigest() for f in ec.dump_files(p)}
+evidence = {"binary": a.binary, "binary_sha256": hashlib.sha256(open(a.binary, "rb").read()).hexdigest(),
+            "legs": []}
+def save():
+    with open(os.path.join(root, "evidence.json"), "w") as f:
+        json.dump(evidence, f, indent=1)
 for leg in (1, 2):
-    before = hz(r.resume) if r.resume else None
+    src = r.resume
+    rec = {"leg": leg, "source": src, "source_sha256_before": hz(src) if src else None}
+    evidence["legs"].append(rec); save()
     try:
         r._attempt(time.time())
-        print(f"leg {leg}: resume {r.resume}")
-        if before is not None:
-            print("  source dump unchanged:", before == hz(r.lineage[-2]), "new resume distinct:", r.resume != r.lineage[-2])
+        rec["outcome"] = "ok"
     except chain.Failure as e:
-        print(f"leg {leg}: Failure: {e}")
+        rec["outcome"] = f"Failure: {e}"
     finally:
         r.close_attempt()
+        rec["resume_after"] = r.resume
+        if src:
+            rec["source_sha256_after"] = hz(src)
+            rec["source_unchanged"] = rec["source_sha256_after"] == rec["source_sha256_before"]
+        att = sorted(d for d in os.listdir(root) if d.startswith("attempt-"))[-1]
+        try:
+            rec["attempt"] = json.load(open(os.path.join(root, att, "attempt.json")))
+        except (OSError, ValueError) as e:
+            rec["attempt"] = f"unreadable: {e}"
+        rec["dumps"] = [(d, c, k, os.path.relpath(p, root), ck) for d in sorted(os.listdir(root))
+                        if d.startswith("attempt-") for c, k, p, z, ck in ec.dumps_in(os.path.join(root, d), 15.0)]
+        save()
+    print(f"leg {leg}: {rec['outcome']}; source unchanged: {rec.get('source_unchanged')}")
     for d in sorted(os.listdir(root)):
         if d.startswith("attempt-"):
             for c, k, p, z, ck in ec.dumps_in(os.path.join(root, d), 15.0):
                 prm = ec.read_params(p)
                 print(f"  {d} cycle {c} {k} phase {prm.get('Stg04CheckpointPhase')} reason {prm.get('Stg04CheckpointReason')} checkpoint {ck}")
+evidence["final"] = {"resume": r.resume, "lineage": r.lineage, "held": len(r.held), "evidence": r.evidence}
+save()
 print("final resume", r.resume, "lineage", r.lineage, "held", len(r.held), "evidence", r.evidence)

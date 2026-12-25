@@ -134,3 +134,18 @@ IDs are set, and the dump writers call it in place of `SortParticlesByNumber` (u
 and changes nothing, and a restart's start-up rebuild reaches the same order as the
 uninterrupted run's loop rebuild. It changes only the order of particles in memory and in the
 files, never a value; results differ from the unpatched build in the last bits.
+
+Revised after Dots' 03:12 and 03:53 UTC reviews: the sort also runs on entry to
+`RebuildHierarchy` (after its two early returns, which the sealed configuration must not take:
+no `RebuildHierarchyCycleSkip`, `ConductionDynamicRebuildHierarchy = 0`) and again just before
+`DepositParticleMassFlaggingField`, besides the end of the rebuild. It first scans the grid and
+returns with no allocation when (type, number) is already strictly increasing; a repeated
+(type, number) in one grid stops the run, in the scan and after sorting (identity across grids
+is the census's separate check). Merge indices are `long long`, so `2*width` and `lo + 2*width`
+cannot overflow; extra memory is 8 bytes per particle during the merge, then 12 (one index
+array and one buffer of the widest particle field, with 8-byte FLOAT and PINT). A writer's call
+that finds a grid out of order prints `STG04: writer reordered grid …` to stderr and counts it,
+so a run's logs show whether writer normalization ever had to move anything. The adapter
+refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
+`ConductionDynamicRebuildHierarchy` other than 0, any `AppendActiveParticleType`, or any
+`RebuildHierarchyCycleSkip` (`enzo_chunk.order_problems`).

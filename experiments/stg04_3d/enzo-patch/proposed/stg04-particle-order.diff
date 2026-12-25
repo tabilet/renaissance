@@ -6,7 +6,7 @@
  void SortParticlesByNumber();
 +/* STG-04: one fixed particle order, by (type, number), stable and canonical, so that
 +   writing a dump or restarting from one does not change the order later sums see */
-+void Stg04SortParticlesCanonical();
++void Stg04SortParticlesCanonical(int writer = 0);
  void SortActiveParticlesByNumber();
  void SortParticlesByType();
  
@@ -17,13 +17,13 @@
        this->SortParticlesByType();
      else
 -      this->SortParticlesByNumber();
-+      this->Stg04SortParticlesCanonical();   /* STG-04: the order memory already holds */
++      this->Stg04SortParticlesCanonical(1);   /* STG-04: the order memory already holds; a reorder is counted */
   
      /* Create a temporary buffer (64 bit). */
   
 --- a/src/enzo/Grid_SortParticlesByNumber.C
 +++ b/src/enzo/Grid_SortParticlesByNumber.C
-@@ -70,3 +70,74 @@
+@@ -70,3 +70,85 @@
   
    return;
  }
@@ -31,7 +31,16 @@
 +
 +/* STG-04: sort this grid's particles by (type, number), a strict order since numbers are
 +   unique within a type, with a merge sort of an index permutation, then apply it to every
-+   particle array. The result depends only on the particles, never on their order before. */
++   particle array. The result depends only on the particles, never on their order before.
++   Index arithmetic is done in long long, so no intermediate (2*width, lo + 2*width) can
++   overflow; the grid's own count is an int. Extra memory: two int index arrays during the
++   merge (8 bytes per particle), then the index array and one buffer of the widest particle
++   field (sizeof(int) + max(sizeof FLOAT, PINT, float, int) bytes per particle, 12 with
++   8-byte FLOAT and PINT). A call from a writer (writer != 0) that finds the grid out of order
++   reports it on stderr and counts it, so a run can show that writer normalization never had
++   to move anything. */
++
++int Stg04WriterReorders = 0;
 +
 +static int Stg04Before(const int *t, const PINT *n, int a, int b)
 +{
@@ -39,7 +48,14 @@
 +  return n[a] < n[b];
 +}
 +
-+void grid::Stg04SortParticlesCanonical()
++template <class T> static void Stg04Permute(T *v, const int *idx, int n, void *buf)
++{
++  T *b = (T *) buf;
++  for (int i = 0; i < n; i++) b[i] = v[idx[i]];
++  for (int i = 0; i < n; i++) v[i] = b[i];
++}
++
++void grid::Stg04SortParticlesCanonical(int writer)
 +{
 +  if (ProcessorNumber != MyProcessorNumber || NumberOfParticles <= 1)
 +    return;
@@ -54,11 +70,17 @@
 +    if (Stg04Before(ParticleType, ParticleNumber, i, i-1)) { ordered = 0; break; }
 +  }
 +  if (ordered) return;
++  if (writer) {
++    Stg04WriterReorders++;
++    fprintf(stderr, "STG04: writer reordered grid %"ISYM" (%"ISYM" particles), reorder %"ISYM"\n",
++            ID, n, Stg04WriterReorders);
++  }
 +  int *idx = new int[n], *tmp = new int[n];
 +  for (i = 0; i < n; i++) idx[i] = i;
-+  for (int width = 1; width < n; width *= 2)
-+    for (int lo = 0; lo < n; lo += 2*width) {
-+      int mid = min(lo + width, n), hi = min(lo + 2*width, n), a = lo, b = mid, k = lo;
++  const long long N = n;
++  for (long long width = 1; width < N; width *= 2)
++    for (long long lo = 0; lo < N; lo += 2*width) {
++      long long mid = min(lo + width, N), hi = min(lo + 2*width, N), a = lo, b = mid, k = lo;
 +      while (a < mid && b < hi)
 +        tmp[k++] = Stg04Before(ParticleType, ParticleNumber, idx[b], idx[a]) ? idx[b++] : idx[a++];
 +      while (a < mid) tmp[k++] = idx[a++];
@@ -70,32 +92,21 @@
 +    if (ParticleType[idx[i-1]] == ParticleType[idx[i]] && ParticleNumber[idx[i-1]] == ParticleNumber[idx[i]])
 +      ENZO_VFAIL("STG04: particle (type %"ISYM", number %"PISYM") appears twice in one grid\n",
 +                 ParticleType[idx[i]], ParticleNumber[idx[i]]);
-+  {
-+    FLOAT *bufF = new FLOAT[n];
-+    float *buff = new float[n];
-+    for (dim = 0; dim < GridRank; dim++) {
-+      for (i = 0; i < n; i++) bufF[i] = ParticlePosition[dim][idx[i]];
-+      for (i = 0; i < n; i++) ParticlePosition[dim][i] = bufF[i];
-+      for (i = 0; i < n; i++) buff[i] = ParticleVelocity[dim][idx[i]];
-+      for (i = 0; i < n; i++) ParticleVelocity[dim][i] = buff[i];
-+    }
-+    for (i = 0; i < n; i++) buff[i] = ParticleMass[idx[i]];
-+    for (i = 0; i < n; i++) ParticleMass[i] = buff[i];
-+    for (j = 0; j < NumberOfParticleAttributes; j++) {
-+      for (i = 0; i < n; i++) buff[i] = ParticleAttribute[j][idx[i]];
-+      for (i = 0; i < n; i++) ParticleAttribute[j][i] = buff[i];
-+    }
-+    PINT *bufN = new PINT[n];
-+    for (i = 0; i < n; i++) bufN[i] = ParticleNumber[idx[i]];
-+    for (i = 0; i < n; i++) ParticleNumber[i] = bufN[i];
-+    delete [] bufN;
-+    int *bufT = new int[n];
-+    for (i = 0; i < n; i++) bufT[i] = ParticleType[idx[i]];
-+    for (i = 0; i < n; i++) ParticleType[i] = bufT[i];
-+    delete [] bufT;
-+    delete [] bufF;
-+    delete [] buff;
++  size_t w = sizeof(FLOAT);
++  if (sizeof(PINT) > w) w = sizeof(PINT);
++  if (sizeof(float) > w) w = sizeof(float);
++  if (sizeof(int) > w) w = sizeof(int);
++  void *buf = (void *) new char[w * (size_t) n];
++  for (dim = 0; dim < GridRank; dim++) {
++    Stg04Permute(ParticlePosition[dim], idx, n, buf);
++    Stg04Permute(ParticleVelocity[dim], idx, n, buf);
 +  }
++  Stg04Permute(ParticleMass, idx, n, buf);
++  for (j = 0; j < NumberOfParticleAttributes; j++)
++    Stg04Permute(ParticleAttribute[j], idx, n, buf);
++  Stg04Permute(ParticleNumber, idx, n, buf);
++  Stg04Permute(ParticleType, idx, n, buf);
++  delete [] (char *) buf;
 +  delete [] idx;
 +}
 --- a/src/enzo/New_Grid_WriteGrid.C
@@ -105,7 +116,7 @@
        this->SortParticlesByType();
      else
 -      this->SortParticlesByNumber();
-+      this->Stg04SortParticlesCanonical();   /* STG-04: the order memory already holds */
++      this->Stg04SortParticlesCanonical(1);   /* STG-04: the order memory already holds; a reorder is counted */
  
      this->SortActiveParticlesByNumber();
  
