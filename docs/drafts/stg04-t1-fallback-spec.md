@@ -578,6 +578,16 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   each extra's placement is sealed (every grid, or exactly the grids with particles, as Enzo
   writes `Dark_Matter_Density`); an extra missing where sealed, or present where not, fails in
   both the source check and the comparison. The probe's reload must be marked phase 0.
+- **After Dots' 00:08 UTC review:** the guard's deadline also covers the verifier's file
+  hashes and the restart check's before-hash (per file and every 64 MiB); the after-hash runs to
+  the end as integrity evidence, and a deadline passed at any point, including only during that
+  rehash, fails the check with its evidence kept, never a late success. Every bucket at every
+  depth checks the deadline on entry, every split slice checks the reserve before it is written,
+  and the reserve is checked again after the scratch is removed, before the verdict. The source
+  dump's hierarchy goes through the same strict validation before Enzo is started. `check_file`
+  and the endpoint content pass use the configured slab size. The seal records the raw DataLabel
+  list (required additions come after the comparison), and a witness with extras must hold
+  grids both with and without particles, or the placement cannot be told and sealing is refused.
 - **Measured after that revision** (schema sealed from the synthetic dump itself, one
   attribute): pass in 68 s, peak RSS about 200 MB, scratch peak 2.95 GB; a one-ULP mass change
   fails; a 500 kB bucket cap with two split levels passes (4,160 splits, scratch peak 3.0 GB, 114

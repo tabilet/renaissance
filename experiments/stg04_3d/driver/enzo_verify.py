@@ -70,7 +70,26 @@ def fnv1a64(data, h=FNV_OFFSET):
     return h
 
 
-sha256, hashes = ec.sha256, ec.hashes
+sha256 = ec.sha256
+
+
+def hashes(param_path, guard=None, block=1 << 20, check_every=64):
+    """{file name: SHA-256} of every file of the dump, the guard's deadline checked before each
+    file and every `check_every` blocks within it (Dots' 00:08 UTC review, item 3)."""
+    out = {}
+    for p in ec.dump_files(param_path):
+        if guard is not None:
+            guard.time()
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            k = 0
+            while chunk := f.read(block):
+                h.update(chunk)
+                k += 1
+                if guard is not None and k % check_every == 0:
+                    guard.time()
+        out[os.path.basename(p)] = h.hexdigest()
+    return out
 
 
 @dataclass
@@ -140,13 +159,13 @@ def schema_from_params(param_path, **kw):
     if not labels:
         raise ValueError(f"{os.path.basename(param_path)} lists no DataLabel")
     fields = tuple(v for _, v in labels)
+    sealed = tuple(kw.get("sealed_fields", ()))
+    if sealed and fields != sealed:          # the raw header list, before any addition
+        raise ValueError(f"{os.path.basename(param_path)} lists fields {list(fields)}, the sealed "
+                         f"schema {list(sealed)}")
     required = tuple(kw.get("required_fields", ()))
     fields += tuple(f for f in required if f not in fields)       # a missing flag field fails
     n_attr = max(int(prm.get("NumberOfParticleAttributes", "0")), int(kw.get("min_attributes", 0)))
-    sealed = tuple(kw.get("sealed_fields", ()))
-    if sealed and fields != sealed:
-        raise ValueError(f"{os.path.basename(param_path)} lists fields {list(fields)}, the sealed "
-                         f"schema {list(sealed)}")
     s_attr = int(kw.get("sealed_attributes", -1))
     if s_attr >= 0:
         own = int(prm.get("NumberOfParticleAttributes", "0"))
@@ -196,6 +215,7 @@ def freeze_schema(h5py, param_path, build, role, declared=None, required_fields=
             raise ValueError(f"{name} has more than one dtype in the witness: {kinds}")
     sch = schema_from_params(param_path, required_fields=tuple(required_fields),
                              min_attributes=int(min_attributes))
+    raw_labels = schema_from_params(param_path).fields
     # where each extra is written, as the witness shows it: every grid, or exactly the grids
     # with particles (Enzo writes Dark_Matter_Density only there); anything else is refused
     held = {x: [] for x in o["extra"]}
@@ -208,6 +228,10 @@ def freeze_schema(h5py, param_path, build, role, declared=None, required_fields=
                     raise ValueError(f"the extra {x} does not have the grid's shape; only "
                                      "grid-shaped extras are supported")
                 held[x].append((there, g["n_particles"] > 0))
+    occ = {p for g in parse_hierarchy(param_path) for p in [g["n_particles"] > 0]}
+    if held and occ != {True, False}:
+        raise ValueError("the witness has extras but no grids both with and without particles, so "
+                         "it cannot tell where each extra belongs; seal from a mixed witness")
     placement = {}
     for x, rows in held.items():
         if all(t for t, _ in rows):
@@ -219,7 +243,7 @@ def freeze_schema(h5py, param_path, build, role, declared=None, required_fields=
                              "can seal")
     out.update(extra=list(o["extra"]), required_fields=list(required_fields),
                min_attributes=int(min_attributes), memory_dtypes=[list(x) for x in memory_dtypes],
-               kinds=o["kinds"], fields=list(sch.fields), n_attributes=sch.n_attributes,
+               kinds=o["kinds"], fields=list(raw_labels), n_attributes=sch.n_attributes,
                extra_placement=placement)
     return out
 
@@ -490,7 +514,9 @@ def compare_dumps(h5py, a, b, *, schema_kw, scratch=None, **kw):
         return diffs
     guard = rc.Guard(kw.get("limits") or rc.Limits(), kw.get("deadline"), kw.get("clock"))
     try:
-        ca, cb = content_digests(h5py, a, guard=guard), content_digests(h5py, b, guard=guard)
+        rb_ = (kw.get("limits") or rc.Limits()).read_bytes
+        ca = content_digests(h5py, a, read_bytes=rb_, guard=guard)
+        cb = content_digests(h5py, b, read_bytes=rb_, guard=guard)
         guard.time()
     except rc.Refused as e:
         return diffs + [f"refused: {e}"]
@@ -519,11 +545,11 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
     cycle = int(prm["InitialCycleNumber"])
     size = sum(os.path.getsize(p) for p in ec.dump_files(param_path))
     os.makedirs(scratch_root, exist_ok=True)
-    from experiments.stg04_3d.driver import reload_compare as rc
+    from experiments.stg04_3d.driver import reload_compare as rcmp
     n_part = sum(g["n_particles"] for g in parse_hierarchy(param_path))
     # the reloaded dump and the comparison's particle scratch coexist (Dots' 22:58 review)
-    compare_bytes = rc.scratch_needed(n_part, schema_from_params(param_path, **schema_kw),
-                                      sys.modules[__name__], limits or rc.Limits())
+    compare_bytes = rcmp.scratch_needed(n_part, schema_from_params(param_path, **schema_kw),
+                                      sys.modules[__name__], limits or rcmp.Limits())
     rec = {"dump_bytes": size, "compare_bytes": compare_bytes,
            "needed_bytes": int(size * SPACE_FACTOR) + compare_bytes}
     if free_bytes(scratch_root) < rec["needed_bytes"]:
@@ -533,8 +559,16 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
     d = os.path.join(scratch_root, f"restart-check-{n + 1:04d}")
     os.makedirs(d)
     rec["dir"] = d
-    before = hashes(param_path)
+    lim = limits or rcmp.Limits()
+    guard = rcmp.Guard(lim, deadline() if deadline is not None else None, clock)
     problems, links = [], []
+    try:
+        before = hashes(param_path, guard)
+    except rcmp.Refused as e:
+        shutil.rmtree(d, ignore_errors=True)
+        rec.pop("dir")
+        rec["problems"] = [f"refused: {e}"]
+        return False, rec
     try:
         here = os.path.join(d, os.path.basename(os.path.dirname(param_path)))
         os.makedirs(here)
@@ -592,8 +626,14 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
         for q in links:
             if os.path.exists(q):
                 os.remove(q)
+    # the integrity rehash is evidence either way; it runs to the end even past the deadline,
+    # and a deadline passed at any point makes the check fail, never a late success
     if hashes(param_path) != before:
         problems.append("the original dump's files changed during the restart check")
+    try:
+        guard.time()
+    except rcmp.Refused as e:
+        problems.append(f"refused: {e} (at the end of the restart check)")
     rec["problems"] = problems
     if not problems:
         shutil.rmtree(d, ignore_errors=True)
@@ -650,10 +690,22 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
         except Exception as e:
             v.problems.append(f"schema: {e}")
             return _done(v, record)
+        from experiments.stg04_3d.driver import reload_compare as rc
+        lim = limits or rc.Limits()
+        guard = rc.Guard(lim, deadline() if deadline is not None else None, clock)
         try:
-            v.hashes = hashes(param_path)
+            v.hashes = hashes(param_path, guard)
+        except rc.Refused as e:
+            v.problems.append(f"refused: {e}")
+            return _done(v, record)
         except OSError as e:
             v.problems.append(f"hash: {e}")
+        # the source's hierarchy is validated before Enzo is given it (Dots' 00:08 review, item 1)
+        try:
+            _, tree_problems = rc.hierarchy(param_path, parse_hierarchy(param_path))
+        except Exception as e:
+            tree_problems = [str(e)]
+        v.problems += [f"hierarchy: {q}" for q in tree_problems]
         digests = None
         if mode == "digest":
             try:
@@ -661,8 +713,6 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
             except Exception as e:
                 v.problems.append(f"digests: {e}")
                 digests = {}
-        from experiments.stg04_3d.driver import reload_compare as rc
-        guard = rc.Guard(limits or rc.Limits(), deadline() if deadline is not None else None, clock)
         seen = set()
         stem = os.path.basename(param_path) + ".cpu"
         for path in sorted(want):
@@ -674,7 +724,8 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
                 v.problems.append(f"{os.path.basename(path)}: missing file")
                 continue
             try:
-                v.problems += check_file(h5py, path, datasets, schema, mode, digests, seen, guard)
+                v.problems += check_file(h5py, path, datasets, schema, mode, digests, seen, guard,
+                                         read_bytes=lim.read_bytes)
             except rc.Refused as e:
                 v.problems.append(f"refused: {e}")
                 return _done(v, record)

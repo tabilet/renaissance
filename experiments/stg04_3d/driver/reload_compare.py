@@ -508,6 +508,7 @@ def particles(h5py, param_path, grids, schema, ev, scratch, limits, guard=None):
 def _digest(path, size, row_dtype, depth, limits, guard, peak):
     """(digest, repeats) for one bucket file, split again while it is over the cap. Each call
     removes its own input file, and only its own, once it has read it."""
+    guard.time()                             # every bucket, at every depth
     if size <= limits.bucket_bytes:
         rows = np.fromfile(path, dtype=row_dtype)
         os.remove(path)
@@ -532,6 +533,7 @@ def _digest(path, size, row_dtype, depth, limits, guard, peak):
                 rows = np.fromfile(src, dtype=row_dtype, count=limits.slice_rows)
                 if not len(rows):
                     break
+                guard.room(rows.nbytes)          # before each split slice is written
                 b = bucket_of(rows["t"], rows["i"], depth, B)
                 for k in np.unique(b).tolist():
                     chunk = rows[b == k].tobytes()
@@ -603,6 +605,7 @@ def compare(h5py, a, b, schemas, ev, scratch, limits=None, deadline=None, clock=
         for p, gg, sc in ((a, grids[0], sa), (b, grids[1], sb)):
             res.append(particles(h5py, p, gg, sc, ev, scratch, limits, guard))
             guard.room(0)
+        guard.room(0)                             # and the reserve, after the scratch is gone
         guard.time()                              # the verdict itself is inside the deadline
     except Refused as e:
         return diffs + [f"refused: {e}"]

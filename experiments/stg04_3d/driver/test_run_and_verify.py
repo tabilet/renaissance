@@ -563,6 +563,85 @@ class Verify(unittest.TestCase):
                                    limits=rc.Limits(reserve_bytes=0), deadline=5.0, clock=late(10 ** 6))
             self.assertEqual(out, [])
 
+    def test_a_deadline_passed_only_in_the_final_rehash_fails(self):
+        # Dots' 00:08 UTC review, item 3: no late success
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            n = [0]
+
+            def counting():
+                n[0] += 1
+                return 0.0
+            ok, rec = ev.restart_check("/enzo", 8, p, os.path.join(d, "s"), FakeRestart(), FAKE_H5PY,
+                                       free_bytes=lambda q: 1 << 40, deadline=lambda: 5.0,
+                                       clock=counting, schema_kw={})
+            self.assertTrue(ok, rec)
+            last = n[0]
+            n[0] = 0
+
+            def late():
+                n[0] += 1
+                return 0.0 if n[0] < last else 10.0       # only the very last look is late
+            ok, rec = ev.restart_check("/enzo", 8, p, os.path.join(d, "s2"), FakeRestart(), FAKE_H5PY,
+                                       free_bytes=lambda q: 1 << 40, deadline=lambda: 5.0,
+                                       clock=late, schema_kw={})
+            self.assertFalse(ok)
+            self.assertTrue(any("at the end of the restart check" in x for x in rec["problems"]), rec)
+            self.assertTrue(os.path.exists(os.path.join(rec["dir"], "report.json")))   # evidence kept
+
+    def test_every_bucket_and_split_slice_is_guarded(self):
+        with tempfile.TemporaryDirectory() as d:
+            dt = np.dtype(rc.KEY_DTYPE + [("particle_mass", "<f8")])
+            rows = np.zeros(40, dt)
+            rows["i"] = np.arange(40)
+            path = os.path.join(d, "b000")
+            rows.tofile(path)
+            lim = rc.Limits(slice_rows=4, buckets=2, bucket_bytes=100, split_depth=3, reserve_bytes=10)
+            late = rc.Guard(lim, deadline=5.0, clock=lambda: 10.0)
+            with self.assertRaises(rc.Refused):              # a leaf, past the deadline
+                rc._digest(path, rows.nbytes, dt, 3, rc.Limits(bucket_bytes=1 << 20), late, {})
+            looks = []
+
+            def drops(q):
+                looks.append(q)
+                return 10 ** 9 if len(looks) == 1 else 5      # room to start the split, then none
+            g = rc.Guard(lim, free_bytes=drops, scratch=d)
+            with self.assertRaisesRegex(rc.Refused, "reserve"):
+                rc._digest(path, rows.nbytes, dt, 1, lim, g, {})
+            self.assertGreaterEqual(len(looks), 2)
+
+    def test_the_source_tree_is_checked_before_enzo_starts(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0)
+            rewrite(p + ".hierarchy", ("Grid[2]->NextGridThisLevel = 0", "Grid[2]->NextGridThisLevel = 1"))
+            ex = FakeRestart()
+            v = verifier(d, ex=ex)(p) if "ex" in verifier.__code__.co_varnames else None
+            if v is None:
+                v = ev.make_verifier(FAKE_H5PY, lambda q: d, "/enzo", 8, os.path.join(d, "ev"), ex,
+                                     mode="fletcher32")(p)
+            self.assertFalse(v)
+            self.assertTrue(any(x.startswith("hierarchy:") for x in v.problems), v.problems)
+            self.assertEqual(ex.calls, [])
+
+    def test_a_witness_without_mixed_occupancy_cannot_seal_extras(self):
+        with tempfile.TemporaryDirectory() as d:
+            full = ((1, (4, 3, 2), 3), (2, (2, 2, 2), 2))
+            p = enzo_like_dump(d, 1, 90, 30.0, grids=full, extra={
+                "Grid00000001/Temperature": {"shape": [2, 3, 4], "dtype": "f8", "data": [1.0] * 24},
+                "Grid00000002/Temperature": {"shape": [2, 2, 2], "dtype": "f8", "data": [1.0] * 8}})
+            with self.assertRaisesRegex(ValueError, "mixed witness"):
+                ev.freeze_schema(FAKE_H5PY, p, "b", "r")
+            q = enzo_like_dump(d, 2, 90, 30.0, grids=full)           # no extras: nothing to place
+            ev.freeze_schema(FAKE_H5PY, q, "b", "r")
+
+    def test_the_seal_is_the_raw_label_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0)
+            fz = ev.freeze_schema(FAKE_H5PY, a, "b", "r", required_fields=("Density",))
+            self.assertEqual(fz["fields"], list(FIELDS))
+            kw = ev.load_schema(json.loads(json.dumps(fz)), "b", "r")
+            self.assertEqual(cmp(d, a, a, schema_kw=kw), [])
+
     def test_malformed_metadata_is_refused_before_it_is_read(self):
         with tempfile.TemporaryDirectory() as d:
             p = enzo_like_dump(d, 3, 40, 61.0, extra={"Grid00000001/particle_mass": {
