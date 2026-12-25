@@ -740,6 +740,29 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   tests on `025602ad` (cosmology, 2 ranks, to cycle 92): no dumps, dumps every 10 cycles, and
   a stop at 90 resumed to 92 are bitwise equal, with no writer reorder and no repeated
   identity in any log.
+- **Parameter grammar and durable qualification (after Dots' 06:45 UTC review):** the guards
+  read the settings they check only from canonical lines (`enzo_chunk.grammar_problems`): each
+  at column 0 as `Key = token`, stated once, with no triple quote (after which Enzo stops
+  reading) and no line of 511 characters or more (Enzo splits them); redshift slots are
+  canonical integers 0..499 (`MAX_NUMBER_OF_OUTPUT_REDSHIFTS`) with -1 or a finite z ≥ 0; output
+  modes are off only at their native disabled values (int 0; float 0 or -99999). The same checks
+  run on the resume dump, on the parameter copy Enzo reads, and on a first chunk's text before
+  anything is linked. The restart matrix was rerun on `025602ad` with
+  `t1/qual/qualify.py`, one pair at a time inside a disk budget, each restart from the phase-1
+  dump the run's own OutputLog names for its stop cycle; every record
+  (`t1/qual/records-025602ad/`, written atomically and read back before raw output is removed)
+  holds commands, binary, fixture and IC hashes, every dump's file hashes, cycle, time,
+  redshift and phase, both runs' per-cycle (dt, time) schedules, the restart sources' hashes
+  around each edit and restart, per-log writer-reorder and repeated-identity counts, and the
+  `compare_dumps` verdict at every common cycle (same phase: matched and required equal;
+  different phase: diagnostic). All nine pairs pass (collapse and cosmology on 1, 2 and 8 ranks,
+  the late chain to z = 30, the late test to cycle 92, z = 30 → 25 interrupted at 97 and 100):
+  every matched point equal, schedules identical, sources unchanged by their restarts, no
+  writer reorder or repeated identity. Mask witnesses (`t1/qual/mask_qual.py`) on `c00f956c`,
+  which is `025602ad`'s source plus only the trial mask hashes
+  (`enzo-patch/trial/stg04-trial-masks-on-final.diff`), both fixtures on 1, 2 and 8 ranks: the
+  unbroken loop-rebuild and restarted start-up-rebuild hashes are equal as multisets (flagged
+  cells 1,588 / 1,345 / 1,723 collapse, 170,052 / 170,095 / 170,130 cosmology).
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose

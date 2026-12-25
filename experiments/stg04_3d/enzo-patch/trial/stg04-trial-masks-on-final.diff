@@ -1,0 +1,81 @@
+--- enzo-fb5/src/enzo/EvolveHierarchy.C
++++ enzo-fbm16/src/enzo/EvolveHierarchy.C
+@@ -488,6 +488,8 @@
+     /* STG-04 (restart-regrid): a probe that takes no step writes the state it
+        loaded, before any rebuild, so a read-back compares what was loaded. */
+     if(CheckpointRestart == FALSE && !(Stg04RestartProbe == 1 && Stop == TRUE)) {
++      for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++        Temp->GridData->Stg04TrialHash("field-start", 0, 0);
+       RebuildHierarchy(&MetaData, LevelArray, 0);
+     }
+ 
+@@ -822,6 +824,8 @@
+     if (ProblemType != 25 && Restart == FALSE && Stop == FALSE) {
+       if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
+ 	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
++      for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++        Temp->GridData->Stg04TrialHash("field-loop", 0, 0);
+       if (RebuildHierarchy(&MetaData, LevelArray, 0) == FAIL)
+ 	ENZO_FAIL("Error in RebuildHierarchy.");
+     }
+--- enzo-fb5/src/enzo/FindSubgrids.C
++++ enzo-fbm16/src/enzo/FindSubgrids.C
+@@ -93,6 +93,7 @@
+     }
+ 
+   }
++  CurrentGrid->Stg04TrialHash("flag", level, 1);
+   TotalFlaggedCells += NumberOfFlaggedCells;
+   if (NumberOfFlaggedCells > 0)
+     FlaggedGrids++;
+--- enzo-fb5/src/enzo/Grid.h
++++ enzo-fbm16/src/enzo/Grid.h
+@@ -882,6 +882,48 @@
+ /* Clear boolean flagging field (gg #0) */
+ 
+    void ClearFlaggingField();
++   /* STG-04 trial (masks): FNV-1a hashes of the flagging field and of every
++      baryon field over the whole allocation, ghost zones included. */
++   void Stg04TrialHash(const char *tag, int level, int flags) {
++     if (getenv("STG04_TRIAL_MASKS") == NULL || MyProcessorNumber != ProcessorNumber) return;
++     unsigned long long h = 1469598103934665603ULL; long long n = 1, nf = 0;
++     for (int d = 0; d < GridRank; d++) n *= GridDimension[d];
++     const unsigned char *b; long long nb;
++     /* bind the shape, and for fields the count, each field's type and element size, so a
++        dropped, reordered or retyped field changes the hash (Dots' 20:55 UTC review) */
++     long long head[4] = {(long long) GridRank, (long long) GridDimension[0],
++                          (long long) GridDimension[1], (long long) GridDimension[2]};
++     b = (const unsigned char *) head;
++     for (long long i = 0; i < (long long) sizeof(head); i++) { h ^= b[i]; h *= 1099511628211ULL; }
++     if (flags) {
++       if (FlaggingField == NULL) {      /* refused, never skipped */
++         fprintf(stderr, "STG04MASK %s FAIL no flagging field\n", tag);
++         ENZO_FAIL("STG04MASK: no flagging field");
++       }
++       for (long long i = 0; i < n; i++) nf += (FlaggingField[i] != 0);
++       b = (const unsigned char *) FlaggingField; nb = n * (long long) sizeof(int);
++       for (long long i = 0; i < nb; i++) { h ^= b[i]; h *= 1099511628211ULL; }
++     } else {
++       long long nbf = NumberOfBaryonFields;
++       b = (const unsigned char *) &nbf;
++       for (long long i = 0; i < (long long) sizeof(nbf); i++) { h ^= b[i]; h *= 1099511628211ULL; }
++       for (int f = 0; f < NumberOfBaryonFields; f++) {
++         if (BaryonField[f] == NULL) {   /* refused, never skipped */
++           fprintf(stderr, "STG04MASK %s FAIL field %d is null\n", tag, f);
++           ENZO_FAIL("STG04MASK: a baryon field is null");
++         }
++         long long ty[2] = {(long long) FieldType[f], (long long) sizeof(float)};
++         b = (const unsigned char *) ty;
++         for (long long i = 0; i < (long long) sizeof(ty); i++) { h ^= b[i]; h *= 1099511628211ULL; }
++         b = (const unsigned char *) BaryonField[f]; nb = n * (long long) sizeof(float);
++         for (long long i = 0; i < nb; i++) { h ^= b[i]; h *= 1099511628211ULL; }
++       }
++     }
++     fprintf(stderr, "STG04MASK %s t=%.17g L=%lld edge=%.17g,%.17g,%.17g dim=%lld,%lld,%lld n=%lld h=%016llx\n",
++             tag, (double) Time, (long long) level, (double) GridLeftEdge[0], (double) GridLeftEdge[1],
++             (double) GridLeftEdge[2], (long long) GridDimension[0], (long long) GridDimension[1],
++             (long long) GridDimension[2], nf, h);
++   }
+ 
+ /* Set boolean flagging field */
+ 
