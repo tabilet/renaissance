@@ -65,7 +65,7 @@ EXPECT = {
 }
 
 
-def gate(rec):
+def gate(rec):   # legacy scope: summary checks, also for records written before strict_gate
     """Problems with a record against its pair's expectations and the run checks; works on the
     JSON record alone, so it also checks records written before it existed (fields they lack
     are reported in `absent`, never assumed)."""
@@ -126,6 +126,163 @@ def gate(rec):
         if k not in rec:
             absent.append(k)
     return problems, absent
+
+
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def _digest(m):
+    return hashlib.sha256(json.dumps({int(k): v for k, v in m.items()}, sort_keys=True).encode()).hexdigest()
+
+
+def planned_logs(name):
+    """The leg logs each arm must have, from the plan (PAIRS), never from the record."""
+    P = PAIRS[name]
+    stops, final = P["stops"], P["final"]
+    first = stops[0] if stops else final
+    later = (stops[1:] + [final]) if stops else []
+    return {"unbroken": ["enzo.log"], "stopped": [f"enzo_{first}.log"] + [f"enzo_{s}.log" for s in later]}
+
+
+def strict_gate(rec, records_dir=None, verify_files=True):
+    """Problems with a new record, checked against the plan and recomputed from the record's own
+    inventories rather than its summaries (Dots' 10:46 UTC review, item 3). A record passes only
+    if this returns no problems; only then may its raw output be removed."""
+    name = rec.get("pair")
+    if name not in PAIRS:
+        return [f"unknown pair {name!r}"]
+    P, E, pr = PAIRS[name], EXPECT[name], []
+    stops = P["stops"]
+    for k, want in (("ranks", P["ranks"]), ("stops", stops), ("final_stop", P["final"])):
+        if rec.get(k) != want:
+            pr.append(f"{k} is {rec.get(k)!r}, the plan says {want!r}")
+    # inventories
+    D = {}
+    for arm in ("unbroken", "stopped"):
+        inv = rec.get("dumps", {}).get(arm) or []
+        if not inv:
+            pr.append(f"{arm} has no dump inventory")
+        cyc = [x.get("cycle") for x in inv]
+        if len(cyc) != len(set(cyc)):
+            pr.append(f"{arm} has more than one dump at a cycle")
+        for x in inv:
+            f = x.get("files") or {}
+            base = os.path.basename(x.get("path", ""))
+            if not f or base not in f or base + ".hierarchy" not in f or \
+                    not all(_HEX64.fullmatch(v or "") for v in f.values()):
+                pr.append(f"{arm} dump {x.get('path')} has an incomplete file hash inventory")
+        D[arm] = {x.get("cycle"): x for x in inv}
+    A, B = D.get("unbroken", {}), D.get("stopped", {})
+    common = sorted(set(A) & set(B))
+    matched = [c for c in common if A[c]["phase"] == B[c]["phase"]]
+    diag = [c for c in common if A[c]["phase"] != B[c]["phase"]]
+    if matched != sorted(E["matched"]) or diag != sorted(E["diagnostic"]):
+        pr.append(f"from the dumps: matched {matched}, diagnostic {diag}; expected {E['matched']}, {E['diagnostic']}")
+    if sorted(set(A) ^ set(B)) != sorted(E["cuts"]):
+        pr.append(f"from the dumps: one-arm cycles {sorted(set(A) ^ set(B))}, expected {E['cuts']}")
+    pts = {}
+    for p in rec.get("points", []):
+        if p.get("cycle") in pts:
+            pr.append(f"two comparison points at cycle {p.get('cycle')}")
+        pts[p.get("cycle")] = p
+    if sorted(pts) != common:
+        pr.append(f"comparison points at {sorted(pts)}, dumps in common at {common}")
+    for c in common:
+        p = pts.get(c)
+        if p is None:
+            continue
+        kind = "matched" if c in matched else "diagnostic"
+        if p.get("a") != A[c]["path"] or p.get("b") != B[c]["path"] or \
+                p.get("phases") != [A[c]["phase"], B[c]["phase"]] or p.get("kind") != kind:
+            pr.append(f"comparison point at cycle {c} does not match the dump inventories")
+        if kind == "matched" and (p.get("equal") is not True or p.get("differences") != []):
+            pr.append(f"matched cycle {c} is not equal")
+    for arm, X in (("unbroken", A), ("stopped", B)):
+        if not X or max(X) != E["end"] or X[max(X)]["phase"] != "1":
+            pr.append(f"{arm} does not end on the phase-1 dump of cycle {E['end']}")
+    # schedules, recomputed
+    sc = rec.get("schedule", {})
+    ma, mb = sc.get("unbroken_map") or {}, sc.get("stopped_map") or {}
+    lo, hi, n = E["schedule"]
+    want_keys = [str(c) for c in range(lo, hi + 1)]
+    for arm, m, dg in (("unbroken", ma, sc.get("sha256_unbroken")), ("stopped", mb, sc.get("sha256_stopped"))):
+        if sorted(m, key=int) != want_keys or len(m) != n:
+            pr.append(f"{arm} schedule covers {len(m)} cycles, expected {lo}..{hi} ({n})")
+        if not m or _digest(m) != dg:
+            pr.append(f"{arm} schedule digest does not match its map")
+        if not all(isinstance(v, list) and len(v) == 2 and all(re.fullmatch(r"[-+0-9.eE]+", x) for x in v)
+                   for v in m.values()):
+            pr.append(f"{arm} schedule has malformed entries")
+    if ma != mb:
+        pr.append("the two arms' schedules differ")
+    if sc.get("duplicates") != [] or sc.get("only_one_arm") != []:
+        pr.append("a cycle was logged twice with other values, or by one arm only")
+    # logs, from the plan
+    logs = planned_logs(name)
+    cn = rec.get("counts", {})
+    for arm in ("unbroken", "stopped"):
+        if sorted(cn.get(arm, {})) != sorted(logs[arm]):
+            pr.append(f"{arm} logs {sorted(cn.get(arm, {}))}, planned {logs[arm]}")
+        for log, v in cn.get(arm, {}).items():
+            if not isinstance(v, dict) or v.get("writer_reorders") != 0 or v.get("repeated_identity") != 0:
+                pr.append(f"{arm}/{log}: writer reorders or repeats not zero ({v})")
+    # restarts, from the plan
+    rs = rec.get("restarts", [])
+    later = (stops[1:] + [P["final"]]) if stops else []
+    if len(rs) != len(later):
+        pr.append(f"{len(rs)} restarts, the plan has {len(later)}")
+    for i, (r, nxt) in enumerate(zip(rs, later)):
+        src = B.get(stops[i])
+        if src is None or r.get("source") != src["path"] or src["phase"] != "1" or src.get("reason") != "2":
+            pr.append(f"restart {i + 1} is not from the phase-1 cycle-stop dump of cycle {stops[i]}")
+        elif mb.get(str(stops[i])) is None or float(src["time"]) != float(mb[str(stops[i])][1]):
+            pr.append(f"restart {i + 1} source time does not match the logged time of cycle {stops[i]}")
+        if r.get("edits", {}).get("StopCycle") != str(nxt if nxt is not None else 100000):
+            pr.append(f"restart {i + 1} did not set the planned next stop {nxt}")
+        ae, ar, be = r.get("sha_after_edit") or {}, r.get("sha_after_restart") or {}, r.get("sha_before_edit") or {}
+        if not ae or ae != ar or (src is not None and ae != src["files"]):
+            pr.append(f"restart {i + 1}: the source's hashes changed across the restart or differ from the inventory")
+        pf = os.path.basename(r.get("source", ""))
+        if sorted(be) != sorted(ae) or any(be[k] != ae[k] for k in be if k != pf):
+            pr.append(f"restart {i + 1}: the edit changed more than the parameter file")
+        if r.get("grammar") != [] or r.get("run", {}).get("rc") != 0:
+            pr.append(f"restart {i + 1}: grammar {r.get('grammar')}, exit {r.get('run', {}).get('rc')}")
+    for leg in ("unbroken", "first_leg"):
+        if rec.get(leg, {}).get("rc") != 0:
+            pr.append(f"{leg} exit {rec.get(leg, {}).get('rc')}")
+    # bindings, as values
+    for k in ("binary_sha256", "schema_sha256"):
+        if not _HEX64.fullmatch(rec.get(k) or ""):
+            pr.append(f"{k} is not a sha256")
+    la = rec.get("launched") or {}
+    if sorted(la) != ["stopped_first_leg", "unbroken"] or not all(_HEX64.fullmatch(v or "") for v in la.values()):
+        pr.append("launched parameter hashes missing or malformed")
+    sr = rec.get("source_revision") or {}
+    if not re.fullmatch(r"[0-9a-f]{40}", sr.get("head", "")) or sr.get("uncommitted_experiment_changes") is not False:
+        pr.append("source revision missing or not a clean commit")
+    if verify_files:
+        if not os.path.exists(rec.get("binary", "")) or sha(rec["binary"]) != rec.get("binary_sha256"):
+            pr.append("binary hash cannot be recomputed or differs")
+        if re.fullmatch(r"[0-9a-f]{40}", sr.get("head", "")) and subprocess.run(
+                ["git", "-C", "/home/claude/renaissance", "cat-file", "-e", sr["head"]]).returncode != 0:
+            pr.append("source revision is not in the repository")
+        if rec.get("fixture"):
+            if not os.path.exists(rec["fixture"]) or sha(rec["fixture"]) != rec.get("fixture_sha256"):
+                pr.append("fixture hash cannot be recomputed or differs")
+    if "start" in E:
+        st = rec.get("start_source") or {}
+        if [st.get("cycle"), st.get("phase")] != E["start"]:
+            pr.append(f"start source is cycle {st.get('cycle')} phase {st.get('phase')}")
+        if records_dir is None or not os.path.exists(os.path.join(records_dir, f"{P['start']}.json")):
+            pr.append(f"no {P['start']} record to bind the start source to")
+        else:
+            prior = json.load(open(os.path.join(records_dir, f"{P['start']}.json")))
+            end = (prior.get("dumps", {}).get("unbroken") or [{}])[-1]
+            if prior.get("verdict") != "pass" or end.get("files") != st.get("files") or end.get("path") != st.get("path"):
+                pr.append(f"start source is not {P['start']}'s passing phase-1 end dump")
+    if rec.get("problems"):
+        pr.append(f"the record lists problems: {rec['problems'][:3]}")
+    return pr
 
 
 def sha(p):
@@ -273,6 +430,11 @@ def atomic_json(obj, path):
         json.dump(obj, f, indent=1, sort_keys=True)
         f.flush(); os.fsync(f.fileno())
     os.replace(tmp, path)
+    dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
     back = json.load(open(path))
     assert back == json.loads(json.dumps(obj, sort_keys=True)), "record did not read back"
     return sha(path)
@@ -317,9 +479,9 @@ def pair(name, binary, out):
         a = stage_from(full, src_abs); b = stage_from(chain, src_abs)
         for p in (a, b):
             edit_file(p, {"CosmologyFinalRedshift": "25", "StopCycle": "100000"})
+        a_launch = sha(a)                # taken before the launch, as Enzo reads it
         rec["unbroken"] = mpi(n, [binary, "-r", os.path.relpath(a, full)], full, "enzo.log")
         edit_file(b, {"StopCycle": str(stops[0])})
-        a_launch = sha(a)
         rec["first_leg"] = mpi(n, [binary, "-r", os.path.relpath(b, chain)], chain, f"enzo_{stops[0]}.log")
         prev = stops[0]
         for s in stops[1:] + [None]:
@@ -383,8 +545,13 @@ def pair(name, binary, out):
         rec["verdict"] = "fail"
     rec["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     h = atomic_json(rec, os.path.join(out, f"{name}.json"))
-    keep = (name == "l2") or rec["verdict"] != "pass"     # l2's z = 30 dump is s2's source
-    if not keep:
+    back = json.load(open(os.path.join(out, f"{name}.json")))
+    strict = strict_gate(back, out)
+    if strict and rec["verdict"] == "pass":
+        rec["verdict"], rec["problems"] = "fail", rec["problems"] + strict
+        h = atomic_json(rec, os.path.join(out, f"{name}.json"))
+    keep = (name == "l2") or rec["verdict"] != "pass" or strict or disk_free_gb(out) < 1.0
+    if not keep:                     # only a record that reads back and passes the strict gate
         shutil.rmtree(root)
     print(f"{name}: {rec['verdict']} ({len(rec['points'])} points, "
           f"{sum(p['kind'] == 'matched' for p in rec['points'])} matched) record sha256 {h[:12]}"

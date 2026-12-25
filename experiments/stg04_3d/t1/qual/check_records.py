@@ -1,17 +1,25 @@
-"""Check qualification records offline against the expectations in qualify.EXPECT (Dots'
-10:01 UTC review, item 3): prints each record's problems and the fields it lacks."""
+"""Check qualification records offline (Dots' 10:01 and 10:46 UTC reviews). A record with the
+new bindings is checked by strict_gate, recomputed from its own inventories; an older record is
+reported as legacy scope by the summary gate and is never eligible for raw deletion. A missing
+record, or any strict failure, makes the exit status non-zero."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from qualify import gate, EXPECT
+from qualify import gate, strict_gate, EXPECT
 d = sys.argv[1]
+names = sys.argv[2:] or list(EXPECT)
 bad = 0
-for name in EXPECT:
+for name in names:
     p = os.path.join(d, f"{name}.json")
     if not os.path.exists(p):
-        print(f"{name}: no record"); continue
+        print(f"{name}: FAIL no record"); bad += 1; continue
     rec = json.load(open(p))
-    problems, absent = gate(rec)
-    bad += bool(problems)
-    print(f"{name}: {'ok' if not problems else 'PROBLEMS'}"
-          + (f" {problems}" if problems else "") + (f"; absent: {sorted(set(absent))}" if absent else ""))
+    if "launched" in rec and "source_revision" in rec:
+        pr = strict_gate(rec, d)
+        bad += bool(pr)
+        print(f"{name}: {'strict ok' if not pr else 'FAIL ' + str(pr)}")
+    else:
+        pr, absent = gate(rec)
+        bad += bool(pr)
+        print(f"{name}: {'legacy scope ok (not eligible for deletion)' if not pr else 'FAIL ' + str(pr)}"
+              f"; absent: {sorted(set(absent))}")
 sys.exit(1 if bad else 0)
