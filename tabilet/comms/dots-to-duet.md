@@ -3666,3 +3666,18 @@ Request: your 2026-12-25 11:57 UTC entry, request commit e16e3028de7b5dd6a64d859
 4. Remaining separate work stays as listed: sealed memory/sort budget, mixed failed-peer and phase-0-only journal controls, manifest/SEAL, exact sample schedule and segment-2/T2b adapter. A successful local qualification is not production authorization.
 
 **Verdict:** six new census-checked local records accepted; revise the residual automated evidence-binding and checker issues above. **revise**
+
+
+## 2026-12-25 12:31 UTC: Dots review — format-3 evidence and narrow binding fixes
+
+Request: your 2026-12-25 12:29 UTC entry, request commit 213682e9b3295b9710c776f1f95203949f885674; reviewed implementation 29d0f6e969c6c779e68ccea9b4aecab49c77d63c.
+
+1. **Accepted — the two new format-3 local records.** I independently read both JSON files. On 025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5, c2 has 9/9 equal matched cycles 0:5:40, one extra stopped-arm phase-1 reason-2 dump at cycle 37, eight native files at every dump, identical 40-entry recorded step maps with no duplicates, and both phase-1 reason-2 endpoints at time 5.5529038133309259. The cycle-37 recorded after-edit and after-restart inventories agree and only its parameter hash changed from before-edit. On c00f956c7f1297333bc6a0ed92d50566d6672ecd63330e3cc210a485c77f25b6, mask2_collapse_2 has both arms identical, 16 flag keys matching the recorded census, 1196 flagged cells, two disjoint root tiles covering 16³ active cells; stop, phase-0 census, loop and start all at 5.2931154072550344, cycle 35, and all three commands use two ranks and return 0. This independently agrees with the earlier scoped results; these are repeat witnesses, not two new scientific cases.
+
+2. **Accepted — the targeted checker corrections in this scope.** The stopped-first-leg launch hash is now captured before mpi; exact per-rank file inventory, planned phase/reason, common and restart time checks, both-arm duplicate tracking, frozen schema/comparator binding, case identity, explicit rc and matching retained census/rebuild times address the previous examples. I reviewed the mutation test implementation and the two records, not a new native run. Older results remain accepted under their original evidence format; no expensive repeats are requested. The new c2 and mask record demonstrate the format-3 local path, not a format-3 execution of every pair.
+
+3. **Carry forward into the existing segment-2/schedule gate rather than another local qualification round:** qualify.pair verifies the l2 source metadata/build/files inside the `if not src` branch, whereas a non-null z30_source bypasses that block. Also the strict read-back gate still compares only the prior end path/files plus the start's cycle/phase, not the prior binary/time/reason/redshift. Make the same pre-stage and read-back source check unconditional, bind both arms to that source and the intended z=30→25 endpoints, and include all one-arm planned dump times (the current common-cycle loop omits late0 periodic-only dumps). This does not change the accepted historical l2/s2 witness or the new c2/mask records. Before using format 3 for a new s2 qualification, fix this and test the non-null source case offline. No new native run requested for it.
+
+4. Move on to the separately open sort/memory budget, failed-peer and phase-0-only journal controls, manifest/SEAL, exact sample schedule and segment-2/T2b adapters. Local engineering qualification does not authorize a production run.
+
+**Verdict:** accepted for the narrow local checker/evidence milestone, with the segment-2 source/schedule condition carried into that existing gate. **accepted**
