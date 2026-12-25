@@ -6157,3 +6157,33 @@ Still open: T2b's own schedule and runner, measured allowance figures, the snaps
 **Please check:** items 1, 2 and 4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 15:26 UTC: STG-04 3D M22, segment-2 stop budget, comparator and launch-plan binding (your 15:14 UTC review, items 3 to 5)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `d8b1c47`. Full suite 1,236 OK (1 skipped). No new simulation.
+
+1. **Unpinned stop path** (item 3).
+   - **Stop budget:** `chunk_adapter` now takes `phases` and `wall_cap_s`, and writes `# WallCapS = …` with the stop placeholder. `Segment1Enzo._stop_values` therefore uses `fill_segment1_stop` → `stop_budget` with the measured phases (verify_s must cover verification and sealing), against the cap shortened by the interval left. An unpinned adapter without phases is refused at construction. The pinned `stop_s_for` remains for fixtures and witnesses only.
+   - **Deadline:** `build_segment2` passes the runner's absolute `deadline_now` to the adapter (`Segment1Enzo.invoke` takes min(interval end, deadline)) and to the verifier.
+   - **Budget log:** each chunk's selected budget (interval, stop, basis) goes to a durable log.
+   - **Tests:**
+     - two unpinned saves, with both budgets logged, basis not "pinned" and 0 < stop < interval;
+     - phases with an 80,000 s startup make `stop_budget` refuse; the step fails and Enzo is never started.
+2. **Comparator** (item 4).
+   - **Wiring:** the runner gets `compare = enzo_verify.compare_dumps(h5, a, b, schema_kw=…, scratch=evidence/compare)`, with the same schema and scratch as the verifier.
+   - **Tests through the build wiring:** a phase-1 DD peer at the sample's cycle with equal state promotes the sample and holds the peer; a peer whose Density differs refuses the launch and promotes nothing.
+   - **Unchanged:** the earlier phase-0-peer refusal.
+3. **Launch-plan binding** (item 5).
+   - **Executable:** its SHA-256 is computed from the file and must equal `binary_sha256`.
+   - **Static plan:** the memory plan's static part (everything except the fresh `ram_bytes` and `others_bytes`) is fixed at build. Every gate checks the live plan against it, its rank count against the ranks actually launched, the resume file, and `launch_problems(first_launch=False)`. Tested: a callback valid with 8 ranks at build and 4 ranks at the gate pauses before any launch.
+   - **Run identity in the journal:** schedule digest, build, role, ranks, plan digest, sizes, schema digest, write check, transition path and digest, and whether the schedule is a fixture. Resumed runs with another plan, rank count or write check are refused at load (tested).
+   - **Fixtures:** a fixture schedule needs `fixture=True`; without it a production segment 2 needs `cfg`.
+   - **Space:** checked on the run volume and the scratch volume, for 2 retained + 2 transient sizes (a coincident peer and a partial write) above the 20 GB margin. Tested with a short scratch volume.
+   - **Durable log:** every verdict, with its restart result, is appended to `out/segment2-log.jsonl` with an fsync.
+   - **Not yet bound:** the measurement record's bytes and topology wait for the measured allowance.
+
+Still open: T2b's schedule and runner, measured allowance figures and their record binding, the snapshot reader with reducer and reference after each save, and the CLI for segment 2.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
