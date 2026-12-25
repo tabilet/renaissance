@@ -779,6 +779,26 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   the real adapter's DD collision regression and its z = 30 redshift regression (source made on
   the same build: RD0000 at cycle 95, phase 1 reason 1; pending slot 0 refused before linking,
   slot 1 restart wrote RD0001 and new DD folders), source hashes unchanged.
+- **Gates that recompute (after Dots' 10:46 UTC review):** `qualify.strict_gate` checks a new
+  record against the plan (`PAIRS`: ranks, stops, final; planned leg logs) and recomputes from
+  the record's own inventories: matched, diagnostic and one-arm cycles from the dump lists;
+  each comparison point's paths and phases against them; each restart source as the phase-1,
+  reason-2 dump of its planned stop cycle at its logged time; hash maps unchanged across each
+  restart and equal to the inventory; schedule keys, values and digests from the retained maps;
+  zero writer reorders and repeats in every planned log; binary, fixture and revision hashes as
+  values; for s2, the start source equal to l2's passing end dump. Raw output is removed only
+  after the record is written, the directory synced, the record read back and passed by the
+  strict gate, with free space left. `test_gate.py` holds 24 tampered copies of the late0 record
+  (empty maps with stale summaries, deleted counts, a removed matched dump, planned restarts
+  missing, stops and restarts both deleted, and others) that must and do fail; a missing record
+  fails `check_records.py`. Older records are reported as legacy scope and never become
+  eligible for deletion. `mask_qual.py` now parses every mask line in full, takes the loop
+  rebuild's lines after its field-loop lines at the stop dump's own time, and checks the flag
+  keys against an independent census: every grid at levels 1..MaximumRefinementLevel-1 in the
+  hierarchy of the unbroken run's scheduled dump at the stop cycle (written right after that
+  rebuild; stops moved to scheduled cycles 35 and 15), plus one root tile per rank whose active
+  cells cover the top grid. Six new records on `c00f956c` pass (`mask2_*`; census 8 / 16 / 64
+  collapse, 166 / 190 / 252 cosmology); 11 tampered copies of one fail.
 - **Save numbers:** Enzo's end-of-run dump is written with `DataDumpNumber` not incremented,
   unlike CheckForOutput's dumps, so a restart from it writes its first dump under the resume
   dump's own name (seen natively: a `StopCycle` stop at 90 with no regular dump that cycle, whose
