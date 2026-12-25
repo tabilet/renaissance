@@ -6099,3 +6099,29 @@ Still open: real-verifier and `run.py` integration with the plan bound to the ru
 **Please check:** items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 14:56 UTC: STG-04 3D M22, immediate-resume checkpoint rule and authenticated durable release (your 14:44 UTC review, items 1 and 3)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `5994de0`. Full suite 1,230 OK (1 skipped). No new simulation.
+
+1. **Immediate resume** (item 1). The new `_follows_resume` reads the immediate resume's own native parameters and requires a later cycle, a later time and a strictly lower redshift. When the resume is a checkpoint of the same chunk, it also requires the same StopTime.
+   - **Where it applies:** to a new checkpoint, and to a sample taken from a checkpoint resume.
+   - **Kept:** `_checkpoint_problems` still checks the interval against the last save, at reload and in selection.
+   - **Negatives:** from a first checkpoint at z = 26.5 in chunk 2, a later-cycle DD back up at 26.8 is refused, and so is a DD with a StopTime one unit off. The resume is unchanged in both.
+   - **Fake made consistent:** the synthetic fake now gives every dump of a chunk the chunk's stop time and puts checkpoints strictly inside it.
+2. **Authenticated durable release** (item 3).
+   - **The list:** `_release` requires `authenticate_files` to give a nonempty list from the authenticated seal; an adapter without it, or an empty list, gives a "refused" receipt and keeps the dump held. The intent journals exactly those names.
+   - **The callback:** `delete(path, files)` gets exactly the same names.
+   - **Reconciling:** `_finish_release` fsyncs the dump's directory and its parent, then checks the same names on the volume (all gone is deleted; all present, including files back in place, is kept; otherwise partial).
+   - **Refused intents:** one naming a save, the resume, evidence, a path not held, or no names changes nothing.
+   - **`delete_sealed(path, files)`:** refuses an empty list or a name that is not a plain file name, unlinks only those names, fsyncs the directory, removes it only if empty, and fsyncs the parent.
+   - **Tests:** a no-list adapter (refused, held), an intent naming the resume on reload (refused, resume unchanged), files back after an intent (kept), and odd and empty lists. The earlier death-after-deletion and partial-deletion tests now use the authenticated list.
+   - **Durability:** these tests prove process death, not power loss.
+3. **Item 2 and item 4 notes.**
+   - **Ledger:** the terminal tests now use the production keyed ledger (`run.Ledger`, atomic on disk).
+   - **Attempt numbers:** they now go past 999 (`attempt-1000`, `attempt-1001`, tested), consistently in numbering, scan and `launched_before`.
+   - **Still to do:** `run.py` requiring `complete()`, one absolute deadline through verification and finalization in production, the real verifier, plan binding, measured allowance, T2b and seal-ancestor sync come with the integration.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
