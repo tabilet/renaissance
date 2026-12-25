@@ -1296,12 +1296,23 @@ class T2bWiring(Segment2Wiring):
         self.t2dump = p
         d = ds.seal(self.t2root, p, self.B, ec.hashes(p))
         self.entry = {"i": 52, "path": os.path.relpath(p, self.t2root), "digest": d, "cycle": 400, "time": "50.0"}
+        # T2's committed history before save 52 (journal records only: their files are not read)
+        self.history = [{"i": 0, "path": "attempt-001/RD0000/RedshiftOutput0000", "digest": "a" * 64,
+                         "cycle": 95, "time": "10.0"}] + [
+            {"i": k, "path": f"attempt-{k + 1:03d}/RD{k:04d}/RedshiftOutput{k:04d}", "digest": "b" * 64,
+             "cycle": 300 + k, "time": repr(10.0 + 0.5 * k)} for k in range(1, 52)]
         self.write_t2()
 
-    def write_t2(self, **ident):
+    def write_t2(self, done=None, **ident):
         write, _ = self.s2.journal_file(os.path.join(self.t2out, "segment2.json"))
-        identity = {"run": "T2", "schedule_digest": self.t2["digest"], "binary_sha256": self.B, **ident}
-        write({"identity": identity, "done": [self.entry]})
+        done = self.history + [self.entry] if done is None else done
+        identity = {"run": "T2", "schedule_digest": self.t2["digest"], "binary_sha256": self.B,
+                    "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]},
+                    "fixture_schedule": False, "stop_pinned": False, **ident}
+        st = {k: [] for k in self.s2.STATE}
+        st.update(identity=identity, done=done, resume=dict(done[-1], kind="save") if done else None,
+                  verified={}, releasing=None)
+        write(st)
 
     def t2b(self, out=None, **kw):
         args = dict(write_check="fletcher32", memory_plan=self.plan(), sizes=gates.Sizes(transient=1.0, retained=1.0),
@@ -1334,38 +1345,92 @@ class T2bWiring(Segment2Wiring):
             self.assertEqual((st2.st_ino, st2.st_size, st2.st_mtime_ns), (st.st_ino, st.st_size, st.st_mtime_ns))
         idt = json.load(open(os.path.join(self.out, "t2b", "segment2.json")))["identity"]
         self.assertEqual(idt["source"], {"run": "T2", "schedule_digest": self.t2["digest"], "save": 52,
-                                         "t2_seal_digest": self.entry["digest"]})
+                                         "t2_seal_digest": self.entry["digest"], "t2_sparse_journal": False})
         self.assertEqual(idt["run"], "T2b")
 
     def test_refusals(self):
-        cases = []
-        self.write_t2(run="main")
-        cases.append(("not T2's journal", {}))
-        for why, kw in cases:
+        def no(why, **kw):
             with self.subTest(why), self.assertRaises(ValueError):
                 self.t2b(**kw)
+        self.write_t2(run="main")
+        no("not T2's journal")
         self.write_t2()
-        with self.assertRaises(ValueError):
-            self.t2b(t2_cfg=self.g.VARIANTS["main"])           # not T2's configuration
+        no("not T2's configuration", t2_cfg=self.g.VARIANTS["main"])
+        for e1 in (float("inf"), float("nan"), True, "156", 90.0, 300.0):
+            no(f"E1 time {e1!r}", e1=e1)
+        no("T2b's output inside T2's", out=os.path.join(self.t2out, "t2b"))
         self.write_t2(binary_sha256="f" * 64)
-        with self.assertRaises(ValueError):
-            self.t2b()                                         # T2 ran another build
-        self.entry = dict(self.entry, i=51)
+        no("T2 ran another build")
+        self.write_t2(fixture_schedule=True)
+        no("T2 ran a fixture schedule")
+        self.write_t2(done=[self.entry])
+        no("a sparse T2 journal in production")
+        self.write_t2(done=self.history[:10] + self.history[11:] + [self.entry])
+        no("a gap in T2's saves")
+        h = [dict(x) for x in self.history]
+        h[10]["path"] = "attempt-011/RD0011/RedshiftOutput0011"
+        self.write_t2(done=h + [self.entry])
+        no("a save at another sample path")
+        h = [dict(x) for x in self.history]
+        h[30]["cycle"] = 200
+        self.write_t2(done=h + [self.entry])
+        no("cycles that do not increase")
+        self.write_t2(transition={"path": "x", "digest": "c" * 64})
+        no("a first save that is not the transition")
+        self.write_t2(done=self.history)
+        no("T2 has not verified save 52")
         self.write_t2()
-        with self.assertRaises(ValueError):
-            self.t2b()                                         # T2 has not verified save 52
-        self.entry = dict(self.entry, i=52)
-        self.write_t2()
-        with self.assertRaises(ValueError):
-            self.t2b(e1=180.0)                                 # the plan starts from save 73
+        no("the plan starts from save 73, not verified", e1=180.0)
+        with open(self.t2dump) as f:
+            text = f.read()
         os.chmod(self.t2dump, 0o644)
-        with open(self.t2dump, "a") as f:
-            f.write("# edited\n")
-        with self.assertRaises(ValueError):
-            self.t2b()                                         # T2's dump no longer authenticates
+        with open(self.t2dump, "w") as f:
+            f.write(ec.set_params(text, {"Stg04CheckpointReason": "3"}))
+        no("T2's save 52 is not a redshift stop")
+        with open(self.t2dump, "w") as f:
+            f.write(text + "# edited\n")
+        no("T2's dump no longer authenticates", fixture_t2=True)
         self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1", "start")))
         with self.assertRaises(ValueError):                    # T2b's schedule outside T2b, and back
             R.build_segment2("T2", self.out, self.binary, 8, self.ss.t2b_from_t2(self.t2, self.t2cfg, 156.0),
                              {}, self.ex, write_check="fletcher32", memory_plan=self.plan(),
                              sizes=gates.Sizes(1.0, 1.0), binary_sha256=self.B, phases=self.PH,
                              cfg=self.g.VARIANTS["T2"])
+
+    def test_a_sparse_t2_journal_is_a_fixture_only_path(self):
+        self.write_t2(done=[self.entry])
+        runner, _ = self.t2b(fixture_t2=True)
+        idt = json.load(open(os.path.join(self.out, "t2b", "segment2.json")))["identity"]
+        self.assertTrue(idt["source"]["t2_sparse_journal"])
+        self.write_t2()
+        with self.assertRaises(ValueError):                    # the identity names the sparse path
+            self.t2b()
+
+    def test_staging_resumes_after_a_partial_stage_and_refuses_anything_else(self):
+        dst = os.path.join(self.out, "t2b", "segment1")
+        src_dir = os.path.dirname(self.t2dump)
+        names = sorted(os.listdir(src_dir))
+        stage = os.path.join(dst, "start", "RD0052")
+        os.makedirs(stage)
+        os.link(os.path.join(src_dir, names[0]), os.path.join(stage, names[0]))    # died after one link
+        t = self.s2.stage_start(self.t2root, self.entry, self.B, dst)
+        self.assertEqual(sorted(os.listdir(stage)), names)
+        for n in names:
+            a, b = os.stat(os.path.join(src_dir, n)), os.stat(os.path.join(stage, n))
+            self.assertEqual((a.st_dev, a.st_ino), (b.st_dev, b.st_ino))
+        self.assertEqual(self.s2.stage_start(self.t2root, self.entry, self.B, dst), t)    # idempotent
+        self.assertEqual(self.ds.check(self.t2root, self.t2dump, self.entry["digest"], self.B), [])
+        for why, setup in (("an identical copy, not a link", "copy"), ("an extra file", "extra")):
+            with self.subTest(why):
+                d2 = os.path.join(self.out, f"t2b-{setup}", "segment1")
+                s2dir = os.path.join(d2, "start", "RD0052")
+                os.makedirs(s2dir)
+                if setup == "copy":
+                    shutil.copy2(os.path.join(src_dir, names[0]), os.path.join(s2dir, names[0]))
+                else:
+                    with open(os.path.join(s2dir, "stray"), "w") as f:
+                        f.write("x")
+                with self.assertRaises(ValueError):
+                    self.s2.stage_start(self.t2root, self.entry, self.B, d2)
+                self.assertFalse(os.path.exists(os.path.join(d2, "seals")))
+        self.assertEqual(sorted(os.listdir(src_dir)), names)                      # T2's dump untouched

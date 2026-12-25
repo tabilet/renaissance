@@ -25,6 +25,7 @@ the slot's directory and name, and a cycle past its source's."""
 import functools
 import hashlib
 import json
+import math
 import re
 
 from experiments.stg04_3d.common import clock, grid
@@ -122,8 +123,18 @@ def sealed_t2b(t2_sched, start_i, first_e1_myr, times, t0_myr):
 def t2b_from_t2(t2_sched, t2_cfg, first_e1_myr):
     """T2b's sealed schedule from T2's sealed schedule and the first sampled E1 time, through
     the generator's own plan (None when there is nothing to run is the caller's case); computed
-    once per process for the exact inputs, a fresh copy each call."""
-    return json.loads(_t2b(json.dumps(t2_sched, sort_keys=True), t2_cfg, float(first_e1_myr)))
+    once per process for the exact inputs, a fresh copy each call. The event time must be a
+    finite number of Myr after T2's transition and no later than z = 16 (T2b's premise), refused
+    before any grid is built (Dots' 16:13 UTC review, item 2)."""
+    e1 = first_e1_myr
+    if isinstance(e1, bool) or not isinstance(e1, (int, float)) or not math.isfinite(e1):
+        raise ValueError(f"the first E1 time {first_e1_myr!r} is not a finite number of Myr")
+    t0 = float(t2_sched["saves"][0]["t_myr"])
+    t16 = clock.age_myr(16.0)
+    if not t0 < e1 <= t16:
+        raise ValueError(f"the first E1 time {e1} Myr is not after T2's transition ({t0:.6f}) "
+                         f"and by z = 16 ({t16:.6f} Myr)")
+    return json.loads(_t2b(json.dumps(t2_sched, sort_keys=True), t2_cfg, float(e1)))
 
 
 @functools.lru_cache(maxsize=16)

@@ -979,6 +979,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   idempotent restart, T2's files untouched; refusals for another run's journal, another config
   or build, an unverified start, a changed T2 dump, and a T2b schedule outside T2b. Open: binding
   the E1 time to T2's reduced record, and comparing T2b's outputs shared with T2.
+- **T2b production checks, after Dots' 16:13 UTC review:** the E1 time must be a finite number
+  of Myr after T2's transition and no later than z = 16, refused before any grid is built.
+  `run.t2_source_problems` requires T2's whole journal: every state field, T2's identity on the
+  generator's schedule with the same build and no fixture schedule or pinned stop, a unique save
+  prefix 0, 1, 2, ... anchored at the identity's transition, each at its scheduled sample path,
+  cycles and times increasing, reaching the start save, whose native metadata is T2's save after
+  the save before it (or the z = 30 transition) and equal to its entry. A sparse journal is
+  accepted only with `fixture_t2=True`, which the identity records. T2b's output must be distinct
+  from T2's and neither inside the other. Staging is crash-safe: an existing staged directory may
+  hold only the sealed names, each a hard link to T2's very file (device and inode); missing
+  links are made, anything else (an identical copy, an extra file) is refused, nothing is copied
+  or deleted, and the directories are synced before the reseal. Tested: each refusal, the sparse
+  fixture path, a stage resumed after one link, and an identical copy or extra file refused with
+  T2's dump untouched.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

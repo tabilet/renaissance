@@ -623,25 +623,36 @@ def stage_start(src_root, src_entry, binary_sha256, dst_root):
     prm = ec.read_params(src)
     if prm.get("InitialCycleNumber") != str(src_entry.get("cycle")) or prm.get("InitialTime") != src_entry.get("time"):
         raise ValueError("T2's start dump is not its journal entry (cycle or time)")
+    import stat as st_
     d = os.path.basename(os.path.dirname(src))
     dst_dir = os.path.join(dst_root, "start", d)
     dst = os.path.join(dst_dir, os.path.basename(src))
-    if not os.path.isdir(dst_dir):
-        os.makedirs(dst_dir)
-        for name in sorted(files):
-            if os.sep in name or name in ("", ".", ".."):
-                raise ValueError(f"T2's seal names a file {name!r} that is not plain")
-            a, b = os.path.join(os.path.dirname(src), name), os.path.join(dst_dir, name)
+    for name in files:
+        if os.sep in name or name in ("", ".", ".."):
+            raise ValueError(f"T2's seal names a file {name!r} that is not plain")
+    # crash-safe and idempotent (Dots' 16:13 UTC review, item 3): whatever an earlier stage left
+    # must be exactly links to T2's very files (device and inode), under the sealed names only;
+    # what is missing is linked now; anything else is refused and nothing is copied or deleted
+    if os.path.lexists(dst_dir) and (os.path.islink(dst_dir) or not os.path.isdir(dst_dir)):
+        raise ValueError("T2b's staged start is not a plain directory")
+    os.makedirs(dst_dir, exist_ok=True)
+    extra = sorted(set(os.listdir(dst_dir)) - set(files))
+    if extra:
+        raise ValueError(f"T2b's staged start holds files T2's seal does not name: {extra}")
+    for name in sorted(files):
+        a, b = os.path.join(os.path.dirname(src), name), os.path.join(dst_dir, name)
+        if not os.path.lexists(b):
             try:
                 os.link(a, b)
             except OSError as e:
                 if e.errno == errno.EXDEV:
                     raise ValueError("T2b's run root is not on T2's filesystem: its start cannot be linked") from e
                 raise
-            if os.stat(a).st_ino != os.stat(b).st_ino:
-                raise ValueError(f"the link to {name} is not T2's file")
-        for x in (dst_dir, os.path.dirname(dst_dir), dst_root):
-            ds._fsync_dir(x)
+        sa, sb = os.lstat(a), os.lstat(b)
+        if not st_.S_ISREG(sb.st_mode) or (sa.st_dev, sa.st_ino) != (sb.st_dev, sb.st_ino):
+            raise ValueError(f"the staged {name} is not a hard link to T2's file")
+    for x in (dst_dir, os.path.dirname(dst_dir), dst_root):
+        ds._fsync_dir(x)
     digest = ds.seal(dst_root, dst, binary_sha256, {n: v["sha256"] for n, v in files.items()})
     return {"path": os.path.relpath(dst, dst_root), "digest": digest, "cycle": src_entry["cycle"],
             "time": src_entry["time"]}

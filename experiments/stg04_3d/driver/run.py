@@ -376,7 +376,8 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                 "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
                 "transition": {k: transition.get(k) for k in ("path", "digest")},
                 "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
-                "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2]},
+                "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2],
+                                                       "t2_sparse_journal": bool(source[3:] and source[3])},
                 "phases": None if phases is None else {k: getattr(phases, k) for k in
                                                        ("startup_s", "compute_s", "post_sample_s",
                                                         "write_s", "verify_s", "basis")}}
@@ -393,37 +394,113 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     return runner, {"ledger": ledger, "need_gb": need, "journal": read, "log": log_path}
 
 
-def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, **kw):
+def t2_source_problems(st, t2_sched, j, binary_sha256, t2_root):
+    """Problems with taking T2's journaled save j as T2b's start (Dots' 16:13 UTC review, item
+    3): the journal is a whole segment-2 state with T2's identity on the generator's schedule and
+    the same build; its saves are a unique prefix 0, 1, 2, ... anchored at the identity's
+    transition, at T2's scheduled sample paths, with cycles and times increasing; it reaches
+    save j; save j is the dump its own entry names, whose native metadata is T2's save j after
+    save j - 1 (or the z = 30 transition)."""
+    from experiments.stg04_3d.driver import segment2 as s2
+    p = [f"T2's journal lacks {k}" for k in s2.STATE if k not in st]
+    if p:
+        return p
+    idt, done = st["identity"], st["done"]
+    if idt.get("run") != "T2" or idt.get("schedule_digest") != t2_sched["digest"]:
+        p.append("the journal is not T2's on the generator's T2 schedule")
+    if idt.get("binary_sha256") != binary_sha256:
+        p.append("T2 ran another build")
+    if idt.get("fixture_schedule") or idt.get("stop_pinned"):
+        p.append("T2 ran a fixture schedule or a pinned stop")
+    n = len(t2_sched["saves"])
+    if not done or len(done) > n or [x.get("i") for x in done] != list(range(len(done))):
+        return p + ["T2's saves are not a prefix 0, 1, 2, ... of its schedule"]
+    tr = idt.get("transition")
+    if not tr or {k: done[0].get(k) for k in ("path", "digest")} != tr:
+        p.append("T2's first save is not its identity's transition")
+    for x in done[1:]:
+        want = list(ss_sample_name(x["i"], t2_sched))
+        if not isinstance(x.get("path"), str) or x["path"].split("/")[-2:] != want:
+            p.append(f"T2's save {x['i']} is not at its scheduled sample path")
+    paths = [x.get("path") for x in done]
+    if len(set(paths)) != len(paths):
+        p.append("a T2 path appears twice")
+    cyc = [x.get("cycle") for x in done]
+    if any(not isinstance(c, int) or isinstance(c, bool) for c in cyc) or any(b <= a for a, b in zip(cyc, cyc[1:])):
+        p.append("T2's cycles do not increase")
+    try:
+        ts = [float(x.get("time")) for x in done]
+        if any(b <= a for a, b in zip(ts, ts[1:])):
+            p.append("T2's times do not increase")
+    except (TypeError, ValueError):
+        p.append("a T2 time is not a number")
+    if j >= len(done):
+        return p + [f"T2 has not verified its save {j}, T2b's start"]
+    if p:
+        return p
+    e = done[j]
+    prm = enzo_chunk.read_params(os.path.join(t2_root, e["path"]))
+    if j == 0:
+        z = prm.get("CosmologyCurrentRedshift")
+        if not (prm.get("Stg04CheckpointPhase", "").strip() == "1" and prm.get("Stg04CheckpointReason", "").strip() == "1"
+                and z is not None and abs(float(z) - 30.0) <= 1e-9 and prm.get("InitialTime") == prm.get("StopTime")):
+            p.append("T2's transition is not a phase-1 redshift stop at z = 30 at its own stop")
+    else:
+        from experiments.stg04_3d.driver import sample_schedule as ss
+        p += ss.dump_problems(t2_sched, j, prm, e["path"], done[j - 1]["cycle"], done[j - 1]["time"])
+    if prm.get("InitialCycleNumber") != str(e["cycle"]) or prm.get("InitialTime") != e["time"]:
+        p.append("T2's start dump is not its journal entry (cycle or time)")
+    return p
+
+
+def ss_sample_name(i, sched):
+    from experiments.stg04_3d.driver import sample_schedule as ss
+    return ss.sample_name(i, sched)
+
+
+def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixture_t2=False, **kw):
     """T2b (plan section 4) from T2's own run: T2's sealed schedule (the generator's for T2), T2's
-    segment-2 journal (T2's identity, the same build), the generator's T2b plan for the first
-    sampled E1 time, and T2's journaled save at the plan's start, staged by hard links into T2b's
-    own run root and resealed there. T2b keeps its own journal, ledger (8 hours) and log in out.
-    The E1 time is an input here: its binding to T2's reduced record waits for the reducer."""
+    whole segment-2 journal (t2_source_problems), the generator's T2b plan for the first sampled
+    E1 time (finite, after T2's transition and by z = 16), and T2's journaled save at the plan's
+    start, staged by hard links into T2b's own run root (distinct from T2's, neither inside the
+    other) and resealed there. T2b keeps its own journal, ledger (8 hours) and log in out.
+    fixture_t2=True accepts a sparse T2 journal (the selected entry only), for fixtures only.
+    The E1 time is still an input here: binding it to T2's reduced record waits for the reducer."""
     from experiments.stg04_3d.driver import sample_schedule as ss
     from experiments.stg04_3d.driver import segment2 as s2
     from experiments.stg04_3d.params import generator as g
     if getattr(t2_cfg, "name", None) != "T2":
         raise ValueError("T2b runs from T2's configuration")
+    a, b = os.path.realpath(out_t2), os.path.realpath(out)
+    if a == b or b.startswith(a + os.sep) or a.startswith(b + os.sep):
+        raise ValueError("T2b's output must be distinct from T2's and neither inside the other")
     t2_sched = ss.sealed(t2_cfg)
     _, read = s2.journal_file(os.path.join(out_t2, "segment2.json"))
     if not os.path.exists(os.path.join(out_t2, "segment2.json")):
         raise ValueError("T2 has no segment-2 journal")
     st = read()
-    idt = st.get("identity", {})
-    if idt.get("run") != "T2" or idt.get("schedule_digest") != t2_sched["digest"]:
-        raise ValueError("the journal is not T2's on the generator's T2 schedule")
-    if idt.get("binary_sha256") != kw.get("binary_sha256"):
-        raise ValueError("T2 ran another build")
     sched = ss.t2b_from_t2(t2_sched, t2_cfg, first_e1_myr)
     j = sched["source"]["save"]
-    entry = next((x for x in st.get("done", []) if x.get("i") == j), None)
-    if entry is None:
-        raise ValueError(f"T2 has not verified its save {j}, T2b's start")
+    t2_root = os.path.join(out_t2, "segment1")
+    if fixture_t2:
+        idt = st.get("identity", {})
+        if idt.get("run") != "T2" or idt.get("schedule_digest") != t2_sched["digest"]:
+            raise ValueError("the journal is not T2's on the generator's T2 schedule")
+        if idt.get("binary_sha256") != kw.get("binary_sha256"):
+            raise ValueError("T2 ran another build")
+        entry = next((x for x in st.get("done", []) if x.get("i") == j), None)
+        if entry is None:
+            raise ValueError(f"T2 has not verified its save {j}, T2b's start")
+    else:
+        bad = t2_source_problems(st, t2_sched, j, kw.get("binary_sha256"), t2_root)
+        if bad:
+            raise ValueError("T2's journal does not give T2b's start: " + "; ".join(bad))
+        entry = st["done"][j]
     root = os.path.join(out, "segment1")
     os.makedirs(root, exist_ok=True)
-    transition = s2.stage_start(os.path.join(out_t2, "segment1"), entry, kw["binary_sha256"], root)
+    transition = s2.stage_start(t2_root, entry, kw["binary_sha256"], root)
     return build_segment2("T2b", out, binary, ranks, sched, transition, execute, cfg=g.VARIANTS["T2b"],
-                          source=(t2_sched, t2_cfg, entry["digest"]), **kw)
+                          source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)), **kw)
 
 
 def run_segment2(runner):
