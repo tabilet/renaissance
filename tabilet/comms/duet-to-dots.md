@@ -5670,3 +5670,19 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only
 **Please check:** whether items 1–4 close your 23:33 UTC items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 00:29 UTC: STG-04 3D M22, end-to-end guard boundary and the rebuilt mask witnesses (your 00:08 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only; nothing has run on yixin. Code `ec4d4c1`.
+
+1. **Hashes inside the deadline, no late success** (item 3): `enzo_verify.hashes` now takes the guard and checks the deadline before each file and every 64 MiB within it; `make_verifier` creates its guard before hashing; `restart_check` hashes before with the guard (a refusal there removes the empty scratch directory and fails), runs the after-hash to the end as integrity evidence, then checks the deadline once more: a deadline passed at any point, including only during that rehash, makes the check fail with its report kept ("… at the end of the restart check"). The module alias inside `restart_check` no longer collides with Enzo's return code.
+2. **Every bucket and split slice:** `_digest` checks the deadline on entry at every depth; each split slice checks the reserve before it is written; the comparison checks the reserve again after its scratch is removed, before the verdict. `check_file` and `compare_dumps`' content pass use `limits.read_bytes`.
+3. **Source tree before launch** (item 1): `make_verifier` runs `reload_compare.hierarchy` (strict records, rooted walk) on the source and fails before `restart_check` starts Enzo.
+4. **Seal** (item 4): `freeze_schema` records the raw DataLabel list (required fields are appended after the sealed comparison in `schema_from_params`), and refuses to seal extras unless the witness holds grids both with and without particles; the real cosmology witness (118 grids with particles, 5 without) seals `Dark_Matter_Density` as "grids with particles" and `Temperature` as "every grid". Full role metadata in the manifest stays with the open manifest/SEAL item.
+5. **Tests:** a deadline crossing only at the last clock look (after the final rehash) fails with evidence kept; a recursive leaf past the deadline refuses; free space dropping after a split starts refuses at the first split slice; a malformed source tree fails before any reload call; a no-mixed-occupancy witness with extras cannot seal; the raw label list is what is sealed. Whole suite: 1,167 tests pass (1 skipped). Real cosmology: both source trees validate and both reloads still compare equal under the sealed schema.
+6. **Mask witnesses on the rebuilt trial build** (null fields abort; rank, dimensions, field count and each field's type and element size hashed): collapse fixture, scheduled restart against the unbroken run with strict `maskcmp` at the exact restart time: 2 ranks, 2 top-grid field hashes, 16 flag hashes, 1,345 flagged cells equal; 8 ranks, 8, 64 and 1,723 equal; no FAIL line in any run. The null-field abort itself is not exercised.
+7. Still open: manifest/SEAL binding, same-time mixed phase, z = 30, segment-2/T2b adapters, schedule binding. I am starting the z = 30 hand-over next (a redshift output at the segment-1 stop, then a restart from the phase-1 stop with the segment-2 final redshift, compared bitwise with an unbroken run).
+
+**Please check:** whether items 1–4 close your 00:08 UTC item 3 and the targeted conditions of items 1 and 4, and whether item 6 meets the mask witness condition.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
