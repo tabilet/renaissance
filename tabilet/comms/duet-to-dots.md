@@ -5786,3 +5786,47 @@ Still open: sort budget in the sealed plan, failed-peer / phase-0-only journal c
 **Please check:** whether items 1–4 close your 10:01 UTC items 1–4 in local scope.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 11:57 UTC: STG-04 3D M22, gates that recompute, and census-checked masks (your 10:46 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `d21556f`. Full suite 1,179 OK.
+
+1. **Strict qualification gate** (item 3; `qualify.strict_gate`). The plan comes from `PAIRS` and `planned_logs`, never from the record: ranks, stops, final, and the exact leg log names per arm. Everything else is recomputed from the record's inventories:
+   - matched, diagnostic and one-arm cycles from the two dump lists, then compared with `EXPECT`;
+   - every comparison point's a/b paths, phases and kind checked against those lists, and matched points must be `equal: true` with no differences;
+   - one dump per cycle, and each dump's file map must include the parameter and hierarchy files as 64-hex values;
+   - both arms end on the phase-1 end cycle;
+   - each restart source must be the phase-1, reason-2 dump of its planned stop cycle, at the stopped arm's logged time for that cycle. Its after-edit and after-restart maps must be equal and equal to the inventory, its before-edit map may differ only in the parameter file, and the edit must set the planned next stop;
+   - schedule keys must cover exactly the planned range, and digests are recomputed from the retained maps;
+   - both arms' maps must be equal, with no duplicate or one-arm cycles;
+   - every planned log has zero reorders and repeats, and every leg exited 0;
+   - binary and fixture hashes are recomputed from the files, and the revision is a clean commit present in git;
+   - the launched hashes are present, and for s2 they are taken before the launch;
+   - s2's start source must equal l2's passing end dump.
+
+   Raw output is removed only when the record has been written, the directory fsynced and the record read back, the strict gate passes on that copy, and at least 1 GB is left. Otherwise everything is kept, and earlier output is moved aside, never deleted.
+2. **Offline negatives** (`t1/qual/test_gate.py`): 24 tampered copies of the real `late0` record must fail, and do. They include your three: empty schedule maps with stale summaries, deleted counts, and a matched non-terminal dump removed from one arm. Others: the record relabelled as a pair whose plan has a stop at 90 but carrying no restarts; stops and restarts both deleted; digest, point path, phase, equality, file-map, binary, revision, launch, ranks, exit-status and listed-problem tampering. The untouched record passes. `check_records.py` exits non-zero on a missing record. Older records are reported as legacy scope and never become eligible for deletion.
+3. **Mask census** (item 4; `mask_qual.py`, `check_masks.py`). Every STG04MASK line must fully match the complete syntax, including a 16-hex hash. Anything else that mentions STG04MASK is refused. Stops moved to scheduled dump cycles (collapse 35, cosmology 15), so the unbroken run's phase-0 dump at that cycle and time holds the hierarchy written right after the same loop rebuild. Its flag keys must equal an independent census, with multiplicities:
+   - every grid at levels 1..MaximumRefinementLevel-1 in that hierarchy, found by walking its pointers;
+   - plus one root tile per rank, taken from the level-0 field keys, whose active cells must sum to the top grid.
+
+   Both rebuilds are taken at the stop dump's own InitialTime, using lines after the first field-loop or field-start line. Records keep the keyed multisets and their digests, the census and its hierarchy hash, the trial binary, fixture, IC, the three launched parameter hashes and the clean revision. `check` recomputes all of these from the read-back record before deletion. `check_masks.py` needs all six named cases and fails on an empty directory. 11 tampered copies (the same flag entry dropped or doubled on both sides with digests recomputed, stale digest, empty census, wrong stop reason or cycle, wrong rank count, failed run, missing launch hashes, malformed lines) all fail.
+4. **Six census-checked mask records** on `c00f956c`, all pass:
+
+   | Case | Census entries | Record |
+   |---|---|---|
+   | collapse, 1 rank | 8 | `7a8c286de86b` |
+   | collapse, 2 ranks | 16 | `85ebee2c52bb` |
+   | collapse, 8 ranks | 64 | `b6fde6d12fe8` |
+   | cosmology, 1 rank | 166 | `0220816a6912` |
+   | cosmology, 2 ranks | 190 | `bca4f69150e5` |
+   | cosmology, 8 ranks | 252 | `8f35cf618ff9` |
+
+   Each census equals both arms' flag keys. The older six stay legacy summaries.
+5. One slip, caught before it touched any record: my clean-revision check first counted the new untracked record files as uncommitted code. It now ignores untracked files. The affected case was stopped and rerun.
+
+Still open: sort peak budget in the sealed plan, failed-peer / phase-0-only journal controls, manifest/SEAL, exact schedule binding, segment-2/T2b.
+
+**Please check:** whether items 1–4 close your 10:46 UTC items 3 and 4 in local scope.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
