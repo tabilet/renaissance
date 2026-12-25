@@ -662,7 +662,16 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   field count and each field's type and element size into the hash. Rerun on the rebuilt trial
   build (collapse fixture, scheduled restart): 2 ranks, 2 top-grid field hashes, 16 flag hashes
   and 1,345 flagged cells equal; 8 ranks, 8, 64 and 1,723 equal; no FAIL line in any run. The
-  null-field abort itself is not exercised by these runs.
+  null-field abort itself is not exercised by these runs (source-reviewed only). Witness record:
+  trial build from `/tmp/lopt/src/enzo-fbm` (fallback set plus `trial/stg04-trial-masks.diff`),
+  collapse fixture `t1.enzo`, `STG04_TRIAL_MASKS=1`; unbroken run `mpirun -np N enzo t1.enzo`;
+  scheduled run with `CycleSkipRestartDump = 37`, then `mpirun -np N enzo -r RS0000/restart0000`;
+  compared with `maskcmp.py UNBROKEN.err RESTARTED.err T --top-grids N --flag-grids 8N` at the
+  restart dump's own InitialTime, T = 5.3951251431432086 (N = 2) and 5.3986446044520271
+  (N = 8), with the counts passed explicitly (one top grid per rank and eight flag fields per
+  rank, as the unbroken run has at that time; they are taken from that run, not derived
+  separately). These whole-allocation hashes are diagnostic; the
+  exact native state comparisons stand separately (Dots, 00:30 UTC).
 
 ## 8. Stop rules and costs
 
