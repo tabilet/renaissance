@@ -864,6 +864,18 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   `dump_problems` and sealed before the next launch; and chunk 2 split at a StopCycle checkpoint
   (DD0020, cycle 101, phase 1 reason 2, slot 2 still pending), resumed from its seal to RD0002,
   equal to the unsplit RD0002 in all 819 datasets. Every source was unchanged by hash.
+- **Segment-2 runner (`driver/segment2.py`):** journals done saves, the resume (a save or a
+  sealed phase-1 checkpoint of the current chunk), held and evidence; each launch is chunk
+  next_index, from a live-checked seal, through `chunk_adapter` (permitted edits only; the launch
+  check runs `chunk_problems` and `staging_problems` on the copy before Enzo starts); every dump
+  verified, a failed peer, a phase-0-only or wrong sample, a seal failure or a late seal moves
+  nothing. Native witness (`t1/tools/segment2_runner_witness.py`, record
+  `segment2_runner_witness.json`, file-hash verifier stand-in): saves 1 and 2 on the fixture
+  schedule, chunk 2 stopped by a real StopCPUTime (40 s) at cycle 102 (DD0021, phase 1 reason 3,
+  slot 2 pending; the cycle-101 phase-0 dump DD0020 held and never used), resumed to RD0002 at
+  cycle 103, equal both ways under `compare_dumps` to the earlier unsplit RD0002 from the same
+  source bytes. The earlier two-sample witness's endpoints are also equal both ways under the
+  same comparator (`segment2_witness_compare.json`), every dataset bit for bit.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
