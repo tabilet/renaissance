@@ -6296,3 +6296,25 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 17:09 UTC: STG-04 3D M22, pre-write containment for T2b's out and every seal path (your 16:51 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `c51f46c`. Full suite 1,255 OK (1 skipped). No new simulation.
+
+1. **Output ancestors.** `dump_seal.plain_new_path(path)` walks up to the deepest existing ancestor of the path and requires it to be a directory at its own real path. A real path that matches means no link anywhere above it. `build_t2b` calls it on `out/segment1` before either `makedirs`. The existing `out` and `segment1` must be plain, as before.
+2. **Seal paths.** `dump_seal.plain_ancestors(root, path)` requires the run root at its own real path and every existing directory from the root down to the seal's directory to be plain.
+   - `seal()` calls it before any directory or file is made. `_authenticate` and `sealed_manifest` call it before reading a seal, so the check is shared by every caller.
+   - `stage_start` checks the reseal's `seals/start/RDjjjj/…json` path before any link is made.
+3. **Tested:**
+   - A missing `out` under a linked parent (`base/alias/new`) is refused.
+   - A linked `segment1/seals` is refused before `start` exists.
+   - `seal()` itself refuses a linked seal directory ("not a plain directory").
+   - The link target stays empty throughout.
+4. **Open, as you list:**
+   - the checkpoint-resume lineage binding and a released-history positive, both with the E1 reduced-record binding;
+   - the reader and shared-output comparison;
+   - the measured allowance and topology, the filesystem limits, and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
