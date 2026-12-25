@@ -23,6 +23,7 @@ import h5py
 from experiments.stg04_3d.driver import enzo_verify as ev, enzo_chunk as ec
 
 RUNS = "/tmp/lruns/qual"
+REPO = "/home/claude/renaissance"
 IC = "/tmp/lruns/cosmo_ic"
 COLLAPSE = "/home/claude/renaissance/experiments/stg04_3d/t1/qual/collapse.enzo"
 COSMO = "/home/claude/renaissance/experiments/stg04_3d/t1/fixtures_cosmo32.enzo"
@@ -63,6 +64,8 @@ EXPECT = {
     "late0": dict(matched=[0, 92], diagnostic=[], cuts=_r(10, 90, 10), end=92, schedule=[0, 91, 92]),
     "s2": dict(matched=[104], diagnostic=[100], cuts=[97], end=104, schedule=[95, 103, 9], start=[95, "1"]),
 }
+END_REASON = {"l2": "1", "s2": "1"}     # z = 30 and z = 25 are StopTime stops; the rest stop on StopCycle
+FORMAT = 3
 
 
 def gate(rec):   # legacy scope: summary checks, also for records written before strict_gate
@@ -200,6 +203,26 @@ def strict_gate(rec, records_dir=None, verify_files=True):
     for arm, X in (("unbroken", A), ("stopped", B)):
         if not X or max(X) != E["end"] or X[max(X)]["phase"] != "1":
             pr.append(f"{arm} does not end on the phase-1 dump of cycle {E['end']}")
+    # dumps against the plan: native file census, phases, reasons, times
+    endr = END_REASON.get(name, "2")
+    for arm, X in (("unbroken", A), ("stopped", B)):
+        for c, x in X.items():
+            base = os.path.basename(x.get("path", ""))
+            want = {base + s_ for s_ in ("", ".boundary", ".boundary.hdf", ".configure", ".hierarchy", ".memorymap")} \
+                | {f"{base}.cpu{r:04d}" for r in range(P["ranks"])}
+            if set(x.get("files") or {}) != want:
+                pr.append(f"{arm} dump at cycle {c} does not hold the native file set for {P['ranks']} ranks")
+            if c == E["end"]:
+                ok = x.get("phase") == "1" and x.get("reason") == endr
+            elif arm == "stopped" and (c in stops or c in E["diagnostic"]):
+                ok = x.get("phase") == "1" and x.get("reason") == "2"
+            else:
+                ok = x.get("phase") == "0" and x.get("reason") == "0"
+            if not ok:
+                pr.append(f"{arm} dump at cycle {c} has phase {x.get('phase')} reason {x.get('reason')}, not the planned one")
+    for c in common:
+        if A[c].get("time") != B[c].get("time"):
+            pr.append(f"the two arms' dumps at cycle {c} have different times")
     # schedules, recomputed
     sc = rec.get("schedule", {})
     ma, mb = sc.get("unbroken_map") or {}, sc.get("stopped_map") or {}
@@ -215,8 +238,11 @@ def strict_gate(rec, records_dir=None, verify_files=True):
             pr.append(f"{arm} schedule has malformed entries")
     if ma != mb:
         pr.append("the two arms' schedules differ")
-    if sc.get("duplicates") != [] or sc.get("only_one_arm") != []:
-        pr.append("a cycle was logged twice with other values, or by one arm only")
+    if sc.get("duplicates_unbroken") != [] or sc.get("duplicates_stopped") != [] or sc.get("only_one_arm") != []:
+        pr.append("a cycle was logged twice in an arm, or by one arm only")
+    for c in common:
+        if c < E["end"] and (mb.get(str(c)) is None or float(mb[str(c)][1]) != float(B[c].get("time", "nan"))):
+            pr.append(f"the dump at cycle {c} is not at the logged time of that cycle")
     # logs, from the plan
     logs = planned_logs(name)
     cn = rec.get("counts", {})
@@ -260,7 +286,24 @@ def strict_gate(rec, records_dir=None, verify_files=True):
     sr = rec.get("source_revision") or {}
     if not re.fullmatch(r"[0-9a-f]{40}", sr.get("head", "")) or sr.get("uncommitted_experiment_changes") is not False:
         pr.append("source revision missing or not a clean commit")
+    if rec.get("format") != FORMAT:
+        pr.append(f"record format {rec.get('format')}, not {FORMAT}")
+    sch = rec.get("schema")
+    if not isinstance(sch, dict) or hashlib.sha256(json.dumps(sch, sort_keys=True).encode()).hexdigest() != rec.get("schema_sha256"):
+        pr.append("the frozen schema is not kept, or does not match its hash")
+    comp = rec.get("comparator") or {}
+    if sorted(comp) != sorted(["experiments/stg04_3d/driver/enzo_verify.py", "experiments/stg04_3d/driver/reload_compare.py",
+                               "experiments/stg04_3d/t1/qual/qualify.py"]):
+        pr.append("comparator bindings missing")
     if verify_files:
+        for path, h in comp.items():
+            blob = subprocess.run(["git", "-C", REPO, "show", f"{sr.get('head', '')}:{path}"], capture_output=True).stdout
+            if hashlib.sha256(blob).hexdigest() != h:
+                pr.append(f"{path} at the recorded revision does not have the recorded hash")
+        if P["fixture"] == COSMO or P.get("start"):
+            ic = {os.path.basename(f): sha(f) for f in sorted(glob.glob(IC + "/*"))}
+            if ic != rec.get("ic_sha256"):
+                pr.append("initial-condition hashes differ from the files")
         if not os.path.exists(rec.get("binary", "")) or sha(rec["binary"]) != rec.get("binary_sha256"):
             pr.append("binary hash cannot be recomputed or differs")
         if re.fullmatch(r"[0-9a-f]{40}", sr.get("head", "")) and subprocess.run(
@@ -335,8 +378,8 @@ def schedule(d, dups=None):
             m = re.match(r"TopGrid dt = (\S+)\s+time = (\S+)\s+cycle = ([0-9]+)", line)
             if m:
                 c, v = int(m.group(3)), [m.group(1), m.group(2)]
-                if c in out and out[c] != v and dups is not None:
-                    dups.append([os.path.basename(log), c, out[c], v])
+                if c in out and dups is not None:
+                    dups.append([os.path.basename(log), c, out[c], v, "same" if out[c] == v else "different"])
                 out[c] = v
     return out
 
@@ -446,8 +489,10 @@ def pair(name, binary, out):
     free = disk_free_gb(RUNS)
     rec = {"pair": name, "binary": binary, "binary_sha256": sha(binary), "ranks": n, "final_stop": final,
            "stops": stops, "fixture": fixture, "fixture_sha256": sha(fixture) if fixture else None,
-           "ic_sha256": {os.path.basename(f): sha(f) for f in sorted(glob.glob(IC + "/*"))} if fixture != COLLAPSE else None,
-           "comparator": {f: sha(f) for f in [ev.__file__, ev.__file__.replace("enzo_verify", "reload_compare"), __file__]},
+           "ic_sha256": {os.path.basename(f): sha(f) for f in sorted(glob.glob(IC + "/*"))} if fixture != COLLAPSE else None,   # s2 too
+           "comparator": {os.path.relpath(os.path.abspath(f), REPO): sha(f) for f in
+                          [ev.__file__, ev.__file__.replace("enzo_verify", "reload_compare"), __file__]},
+           "format": FORMAT,
            "disk_free_gb_before": round(free, 1), "restarts": [], "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     if free < RESERVE_GB + PAIR_GB:
         raise SystemExit(f"{name}: {free:.1f} GB free, under the {RESERVE_GB + PAIR_GB} GB budget; not started")
@@ -472,6 +517,11 @@ def pair(name, binary, out):
             src = last["path"]
             if {os.path.basename(f): sha(f) for f in sorted(ec.dump_files(os.path.join(RUNS, src)))} != last["files"]:
                 raise RuntimeError(f"{src} no longer matches its recorded hashes")
+            now = dump_record(os.path.join(RUNS, src))
+            if prior.get("verdict") != "pass" or prior.get("binary_sha256") != sha(binary) or \
+                    [now[k] for k in ("cycle", "phase", "reason", "time", "redshift")] != \
+                    [last[k] for k in ("cycle", "phase", "reason", "time", "redshift")]:
+                raise RuntimeError(f"{src} is not {start}'s passing end dump on this build")
         src_abs = os.path.join(RUNS, src)
         rec["start_source"] = dump_record(src_abs)
         for d in (full, chain):
@@ -482,11 +532,12 @@ def pair(name, binary, out):
         a_launch = sha(a)                # taken before the launch, as Enzo reads it
         rec["unbroken"] = mpi(n, [binary, "-r", os.path.relpath(a, full)], full, "enzo.log")
         edit_file(b, {"StopCycle": str(stops[0])})
+        b_launch = sha(b)                # before the first leg, as Enzo reads it
         rec["first_leg"] = mpi(n, [binary, "-r", os.path.relpath(b, chain)], chain, f"enzo_{stops[0]}.log")
         prev = stops[0]
         for s in stops[1:] + [None]:
             restart(chain, n, binary, stop_dump(chain, prev), s, rec); prev = s
-        rec["launched"] = {"unbroken": a_launch, "stopped_first_leg": sha(b)}
+        rec["launched"] = {"unbroken": a_launch, "stopped_first_leg": b_launch}
     else:
         first_stop = stops[0] if stops else final
         rec["launched"] = {"unbroken": stage_fixture(full, fixture, edit, final),
@@ -501,13 +552,15 @@ def pair(name, binary, out):
     first = next((p for p in written(full) if dump_record(p)["cycle"] > 0), written(full)[0])
     frozen = json.loads(json.dumps(ev.freeze_schema(h5py, first, "q", "q"), sort_keys=True))
     rec["schema_sha256"] = hashlib.sha256(json.dumps(frozen, sort_keys=True).encode()).hexdigest()
+    rec["schema"] = frozen
     kw = ev.load_schema(frozen, "q", "q")
     rec["points"], rec["unpaired_cycles"] = compare(written(full), written(chain), kw, os.path.join(root, "scratch"))
-    dups = []
-    sa, sb = schedule(full), schedule(chain, dups)
+    dups_a, dups = [], []
+    sa, sb = schedule(full, dups_a), schedule(chain, dups)
     common = sorted(set(sa) & set(sb))
     rec["schedule"] = {"cycles": [common[0], common[-1]] if common else [], "n": len(common),
                        "mismatch": [c for c in common if sa[c] != sb[c]][:10], "duplicates": dups,
+                       "duplicates_unbroken": dups_a, "duplicates_stopped": dups,
                        "only_one_arm": sorted(set(sa) ^ set(sb)),
                        "unbroken_map": {str(k): v for k, v in sorted(sa.items())},
                        "stopped_map": {str(k): v for k, v in sorted(sb.items())},

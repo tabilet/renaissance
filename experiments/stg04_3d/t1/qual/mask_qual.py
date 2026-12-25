@@ -113,7 +113,7 @@ def one(binary, case, n, out):
     rev = subprocess.run(["git", "-C", "/home/claude/renaissance", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "-C", "/home/claude/renaissance", "status", "--porcelain", "--untracked-files=no", "experiments"],
                                 capture_output=True, text=True).stdout.strip())
-    rec = {"case": case, "ranks": n, "stop": stop, "final": final, "binary": binary, "binary_sha256": sha(binary),
+    rec = {"format": 3, "case": case, "ranks": n, "stop": stop, "final": final, "binary": binary, "binary_sha256": sha(binary),
            "fixture": fixture, "fixture_sha256": sha(fixture), "script_sha256": sha(__file__),
            "ic_sha256": {os.path.basename(f): sha(f) for f in sorted(glob.glob(IC + "/*"))} if fixture == COSMO else None,
            "source_revision": {"head": rev, "uncommitted_experiment_changes": dirty}, "runs": []}
@@ -150,6 +150,7 @@ def one(binary, case, n, out):
     norm = lambda xs: [(("field" if x[0] != "flag" else "flag"), x[2], x[3], x[4], x[5], x[6]) for x in xs]
     A, Bm = multiset(norm(ua)), multiset(norm(rb))
     rec["keyed"] = {"unbroken": A, "restarted": Bm, "sha256_unbroken": digest(A), "sha256_restarted": digest(Bm)}
+    rec["rebuild_times"] = {"loop": sorted({x[1] for x in ua}), "start": sorted({x[1] for x in rb})}
     if A != Bm or not A:
         problems.append("the loop-rebuild and start-up-rebuild hashes differ or are empty")
     # independent census from the unbroken run's scheduled dump at the stop cycle
@@ -175,6 +176,8 @@ def one(binary, case, n, out):
         flags_a = multiset([(x[2], x[3], x[4]) for x in ua if x[0] == "flag"])
         flags_b = multiset([(x[2], x[3], x[4]) for x in rb if x[0] == "flag"])
         rec["census"] = {"source": os.path.relpath(sd, RUNS), "hierarchy_sha256": sha(sd + ".hierarchy"),
+                         "cycle": sp["InitialCycleNumber"], "time": sp["InitialTime"], "phase": sp.get("Stg04CheckpointPhase"),
+                         "top": top, "ghost": ghost,
                          "maximum_refinement_level": maxl, "entries": sum(c for _, c in census), "keys": census}
         if flags_a != census or flags_b != census:
             problems.append(f"flag keys do not match the census ({sum(c for _, c in flags_a)} and "
@@ -188,14 +191,110 @@ def one(binary, case, n, out):
     h = atomic_json(rec, path)
     with open(path) as f:
         back = json.load(f)
-    again = check(back)
+    again = check(back, name)
     if rec["verdict"] == "pass" and not again and disk_free_gb(out) >= 1.0:
         shutil.rmtree(root)
     print(f"mask {name}: {rec['verdict']} entries {sum(c for _, c in A)} census "
           f"{rec.get('census', {}).get('entries')} record {h[:12]} {(problems + again)[:2]}", flush=True)
 
-def check(r):
-    """Problems with a mask record, recomputed from its keyed lists and census."""
+HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def check(r, name=None, verify_files=True):
+    """Problems with a mask record, recomputed from its own keyed lists, census, times and runs
+    (Dots' 10:46 and 12:00 UTC reviews); `name` binds it to the expected case."""
+    pr = []
+    case, n = r.get("case"), r.get("ranks")
+    if name is not None and f"{case}_{n}" != name:
+        pr.append(f"the record is of {case}_{n}, not {name}")
+    if case not in CASES or n not in (1, 2, 8) or [r.get("stop"), r.get("final")] != list(CASES[case][1:]):
+        return pr + ["case, ranks, stop or final not in the plan"]
+    fixture, stop, final = CASES[case]
+    if r.get("format") != 3:
+        pr.append("record format is not 3")
+    k = r.get("keyed") or {}
+    A, B = k.get("unbroken") or [], k.get("restarted") or []
+    if not A or A != B or digest(A) != k.get("sha256_unbroken") or digest(B) != k.get("sha256_restarted"):
+        pr.append("keyed lists empty, unequal or not matching their digests")
+    rows = []
+    for x in A:
+        ok = (isinstance(x, list) and len(x) == 2 and isinstance(x[1], int) and x[1] > 0 and len(x[0]) == 6
+              and x[0][0] in ("field", "flag") and isinstance(x[0][1], int) and len(x[0][2]) == 3 and len(x[0][3]) == 3
+              and isinstance(x[0][4], int) and re.fullmatch(r"[0-9a-f]{16}", str(x[0][5])))
+        if not ok:
+            pr.append(f"malformed keyed row {x!r:.80}"); continue
+        rows += [x[0]] * x[1]
+    c = r.get("census") or {}
+    keys = c.get("keys") or []
+    flags = collections.Counter((x[1], tuple(x[2]), tuple(x[3])) for x in rows if x[0] == "flag")
+    want = collections.Counter()
+    for kk, cnt in keys:
+        want[(kk[0], tuple(kk[1]), tuple(kk[2]))] += cnt
+    if not keys or flags != want or sum(want.values()) != c.get("entries"):
+        pr.append("flag keys do not match the census")
+    # root tiles: one level-0 field row per rank, disjoint, covering the top grid
+    fields = [x for x in rows if x[0] == "field"]
+    top, g = c.get("top") or [0, 0, 0], c.get("ghost", 3)
+    boxes = []
+    for x in fields:
+        lo = [round(e * t) for e, t in zip(x[2], top)]
+        boxes.append((lo, [l + d - 2 * g for l, d in zip(lo, x[3])]))
+    vol = sum((h[0] - l[0]) * (h[1] - l[1]) * (h[2] - l[2]) for l, h in boxes)
+    overlap = any(all(a[0][d] < b[1][d] and b[0][d] < a[1][d] for d in range(3))
+                  for i, a in enumerate(boxes) for b in boxes[i + 1:])
+    inside = all(0 <= l[d] and h[d] <= top[d] for l, h in boxes for d in range(3))
+    if len(fields) != n or any(x[1] != 0 for x in fields) or vol != top[0] * top[1] * top[2] or overlap or not inside:
+        pr.append("level-0 field rows are not one disjoint root tile per rank covering the top grid")
+    if collections.Counter((x[1], tuple(x[2]), tuple(x[3])) for x in fields) != collections.Counter(
+            (kk[0], tuple(kk[1]), tuple(kk[2])) for kk, cnt in keys for _ in range(cnt) if kk[0] == 0):
+        pr.append("level-0 census entries are not the root tiles")
+    # times and the stop
+    sd, rt = r.get("stop_dump") or {}, r.get("rebuild_times") or {}
+    times = [sd.get("time"), c.get("time")] + list(rt.get("loop") or [None]) + list(rt.get("start") or [None])
+    if None in times or len(rt.get("loop", [])) != 1 or len(rt.get("start", [])) != 1 or \
+            len({float(t) for t in times}) != 1:
+        pr.append(f"stop, census and rebuild times are not one time: {times}")
+    if sd.get("phase") != "1" or sd.get("reason") != "2" or sd.get("cycle") != str(stop) or \
+            c.get("cycle") != str(stop) or c.get("phase") != "0":
+        pr.append("restart source is not the phase-1 cycle stop, or the census is not the phase-0 dump of that cycle")
+    # runs, bindings
+    runs = r.get("runs") or []
+    want_tail = [[r.get("binary"), "run.enzo"], [r.get("binary"), "run.enzo"],
+                 [r.get("binary"), "-r", os.path.relpath(os.path.join(RUNS, sd.get("path", "")),
+                                                          os.path.join(RUNS, f"{case}_{n}", "stopped"))]]
+    if len(runs) != 3 or any(x.get("rc") != 0 for x in runs) or \
+            [x.get("cmd", [])[-len(t):] for x, t in zip(runs, want_tail)] != want_tail or \
+            any(x.get("cmd", [])[-len(t) - 2:-len(t)] != ["-np", str(n)] for x, t in zip(runs, want_tail)):
+        pr.append("the three runs are not the planned commands, or did not all exit 0")
+    la = r.get("launched") or {}
+    if sorted(la) != ["restart", "stopped", "unbroken"] or not all(HEX64.fullmatch(v or "") for v in la.values()):
+        pr.append("launched parameter hashes missing or malformed")
+    for key in ("binary_sha256", "fixture_sha256"):
+        if not HEX64.fullmatch(r.get(key) or ""):
+            pr.append(f"{key} malformed")
+    if not HEX64.fullmatch(c.get("hierarchy_sha256") or ""):
+        pr.append("census hierarchy hash malformed")
+    sr = r.get("source_revision") or {}
+    if not re.fullmatch(r"[0-9a-f]{40}", sr.get("head", "")) or sr.get("uncommitted_experiment_changes") is not False:
+        pr.append("source revision missing or not clean")
+    if verify_files:
+        if not os.path.exists(r.get("binary", "")) or sha(r["binary"]) != r.get("binary_sha256"):
+            pr.append("binary hash cannot be recomputed or differs")
+        if r.get("fixture") != fixture or not os.path.exists(fixture) or sha(fixture) != r.get("fixture_sha256"):
+            pr.append("fixture is not the planned one, or its hash differs")
+        if fixture == COSMO and r.get("ic_sha256") != {os.path.basename(f): sha(f) for f in sorted(glob.glob(IC + "/*"))}:
+            pr.append("initial-condition hashes differ")
+        if subprocess.run(["git", "-C", "/home/claude/renaissance", "cat-file", "-e", sr.get("head", "x")]).returncode:
+            pr.append("source revision not in the repository")
+    wr = r.get("writer_reorders") or {}
+    if sorted(wr) != ["stopped/seg1", "stopped/seg2", "unbroken/seg1"] or any(v != 0 for v in wr.values()) \
+            or r.get("malformed") or r.get("problems"):
+        pr.append("writer reorders, malformed lines or listed problems")
+    return pr
+
+
+def check_v2(r):
+    """The format-2 rules, for the six records Dots accepted at 12:00 UTC (kept as they were)."""
     pr = []
     k = r.get("keyed") or {}
     A, B = k.get("unbroken") or [], k.get("restarted") or []
@@ -227,6 +326,7 @@ def check(r):
     if any((r.get("writer_reorders") or {"": 1}).values()) or r.get("malformed") or r.get("problems"):
         pr.append("writer reorders, malformed lines or listed problems")
     return pr
+
 
 if __name__ == "__main__":
     binary, out = sys.argv[1], sys.argv[2]
