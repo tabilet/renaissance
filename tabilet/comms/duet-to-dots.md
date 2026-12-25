@@ -6187,3 +6187,26 @@ Still open: T2b's schedule and runner, measured allowance figures and their reco
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 15:46 UTC: STG-04 3D M22, segment-2 cap, bounded comparison and fixture-only pin (your 15:27 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `de820a2`. Full suite 1,244 OK (1 skipped). No new simulation.
+
+1. **Wall cap bounds the runner** (item 1).
+   - `build_segment2` validates `wall_cap_s` (a finite, positive, non-bool number, at most a day) and passes the same cap to the adapter's stop budget and to `Segment2Runner(interval_s=cap)`. It therefore bounds the attempt's absolute deadline and the promotion check.
+   - **Tested:** a launch that takes 4,000 s on the injected clock is refused under a one-hour cap, with nothing promoted; the same launch is promoted under the day cap. Bad caps (0, −1, NaN, inf, a day + 1, True, "3600") are refused.
+   - A pinned `stop_s_for` with `fixture=False` is refused ("fixtures only"; tested).
+   - The identity now includes `wall_cap_s`, `stop_pinned` and the phases (all five values and their basis). A resumed run with another cap or other phases is refused (tested). Authorized phase revisions are not supported yet; a change means a new run identity.
+2. **Bounded comparison** (item 2).
+   - The comparator passes `deadline=<the attempt's absolute deadline>`, `clock`, `free_bytes` and `limits` (the same ones the verifier gets, now passed to both) to `compare_dumps`.
+   - `compare_dumps`'s own guard now also takes `free_bytes` and the scratch, and checks the deadline before reading.
+   - **Tested through the build wiring:** `compare_dumps` receives the runner's `deadline_now` and a free-bytes source. A comparison whose clock is past the deadline returns a refusal (logged), the step fails and nothing is promoted.
+3. **Production-binding checks** (item 3, done now where cheap).
+   - The executable's SHA-256 is recomputed before every launch and reload (tested: a changed file fails before any launch).
+   - `load` refuses a journal whose `done[0]` path or digest differs from the identity's transition (tested).
+   - Every log record carries the run identity's digest. Verdicts carry the dump path and attempt; comparisons both paths; stop budgets the chunk and attempt. The out directory is fsynced when the log is created.
+   - **Still open, with the measured plan, reader and CLI as you suggested:** the measurement record and topology binding, the role's own generator config and full frozen-schema provenance in production, and the volumes' real usage and limits.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
