@@ -562,6 +562,28 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   or attribute, an extra particle dataset, float IDs, a 2-D dataset, a wrong byte order, an owner
   change, a reorder with flags, strided IDs, splits, each refusal, and loops, double parents,
   stray, duplicate and malformed pointers and unreachable grids on equal malformed pairs.
+- **Revision after Dots' 23:33 UTC review:** the tree is walked once from its single head
+  through both pointer kinds (a sibling keeps its parent, a child takes the grid that points to
+  it), every grid must be reached, and loops among unreached grids are named; pointer lines are
+  recognized after stripping, and every grid block must state its indices, bounds, file and a
+  non-negative particle count once. Each bucket call removes only its own input. One guard holds
+  the deadline and the scratch reserve for the whole check: the source read (`check_file` now
+  reads in slices of at most 64 MB, refuses a wrong shape, kind or item size before reading,
+  and continues the FNV digest across slices), field hashing (any slab size, cut down to one
+  element if needed), the particle pass (also with no particles), every split and every write,
+  the endpoint content comparison, and the verdict itself; a refusal ends the check. Scratch
+  is checked before each write and split, and the peak reported is the bytes alive at once,
+  splits included. The schema is sealed from the clean witness: the DataLabel list and the
+  attribute count must match exactly in each dump, an ambiguous witness dtype is refused, and
+  each extra's placement is sealed (every grid, or exactly the grids with particles, as Enzo
+  writes `Dark_Matter_Density`); an extra missing where sealed, or present where not, fails in
+  both the source check and the comparison. The probe's reload must be marked phase 0.
+- **Measured after that revision** (schema sealed from the synthetic dump itself, one
+  attribute): pass in 68 s, peak RSS about 200 MB, scratch peak 2.95 GB; a one-ULP mass change
+  fails; a 500 kB bucket cap with two split levels passes (4,160 splits, scratch peak 3.0 GB, 114
+  s) and with one level refuses; free space falling after three looks refuses before a write; a
+  4 s deadline refuses during the source read. Real cosmology reloads still compare equal under
+  the schema sealed from the real witness, whose source check passes.
 - **Measured, whole verifier at production size** (`t1/tools/reload_bench.py`: OutputLog,
   schema, every dataset read with Fletcher32, then the reload check, whose reload is stood in for
   by hard links under the probe's name with the grids and pointers listed in reverse order;

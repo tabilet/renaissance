@@ -400,9 +400,7 @@ class ReviewE38c714(Fixture):
 
     def test_the_step_preflights_before_creating_its_directory(self):
         scratch = os.path.join(self.tmp.name, "nope", "real-dump-checks")
-        r = RD.step([self.src], {"build": "b", "role": "T3", **{k: 8 for k in ("field_itemsize",
-                    "particle_float_itemsize", "index_itemsize", "type_itemsize")}, "extra": [],
-                    "required_fields": [], "min_attributes": 0, "memory_dtypes": []}, "b", "/enzo", scratch, 1e9,
+        r = RD.step([self.src], ev.freeze_schema(tv.FAKE_H5PY, self.src, "b", "T3"), "b", "/enzo", scratch, 1e9,
                     10, 10, None, h5py=tv.FAKE_H5PY)
         self.assertFalse(r["verdict"])
         self.assertFalse(os.path.exists(os.path.dirname(scratch)))
@@ -416,9 +414,7 @@ class Review002d5cf(Fixture):
         with self.assertRaises(RD.Refused):
             self.budget()
         scratch = os.path.join(self.tmp.name, "late-step")
-        frozen = {"build": "b", "role": "T3", "field_itemsize": 8, "particle_float_itemsize": 8,
-                  "index_itemsize": 8, "type_itemsize": 8, "extra": [], "required_fields": [],
-                  "min_attributes": 0, "memory_dtypes": []}
+        frozen = ev.freeze_schema(tv.FAKE_H5PY, self.src, "b", "T3")
         r = RD.step([self.src], frozen, "b", "/enzo", scratch, 0.0, 10 ** 6, 10, None, h5py=tv.FAKE_H5PY)
         self.assertFalse(r["verdict"])
         self.assertFalse(os.path.exists(scratch))

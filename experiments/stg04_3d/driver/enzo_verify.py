@@ -59,10 +59,11 @@ VELOCITY = tuple(f"particle_velocity_{a}" for a in "xyz")
 ATTRIBUTES = ("creation_time", "dynamical_time", "metallicity_fraction", "particle_jet_x",
               "particle_jet_y", "particle_jet_z", "typeia_fraction")
 SPACE_FACTOR = 1.05
+EXTRA_EVERY, EXTRA_WITH_PARTICLES = "every grid", "grids with particles"
 
 
-def fnv1a64(data):
-    h = FNV_OFFSET
+def fnv1a64(data, h=FNV_OFFSET):
+    """FNV-1a over bytes, continued from `h`, so slices in order give the whole digest."""
     for b in data:
         h ^= b
         h = (h * FNV_PRIME) & 0xFFFFFFFFFFFFFFFF
@@ -103,6 +104,18 @@ class Schema:
     min_attributes: int = 0       # e.g. 1: attribute 0 carries the floor flag
     memory_dtypes: tuple = ()     # ((dataset name, numpy dtype), ...): the writer's memory types
     dtypes: tuple = ()            # ((dataset name, exact dtype str), ...) frozen from the witness
+    extras_required: bool = False  # sealed: each extra is held where its placement says
+    extra_placement: tuple = ()   # ((extra, EXTRA_EVERY or EXTRA_WITH_PARTICLES), ...)
+
+    def extras_for(self, n_particles):
+        """The extras a grid with this many particles must hold (sealed), else ()."""
+        if not self.extras_required:
+            return ()
+        where = dict(self.extra_placement)
+        return tuple(x for x in self.extra
+                     if where.get(x, EXTRA_EVERY) == EXTRA_EVERY or n_particles > 0)
+    sealed_fields: tuple = ()     # sealed: the DataLabel list every dump must have, exactly
+    sealed_attributes: int = -1   # sealed: the NumberOfParticleAttributes every dump must have
 
     def kind_and_size(self, name):
         if name in POSITION + VELOCITY + ("particle_mass",) + ATTRIBUTES:
@@ -130,6 +143,20 @@ def schema_from_params(param_path, **kw):
     required = tuple(kw.get("required_fields", ()))
     fields += tuple(f for f in required if f not in fields)       # a missing flag field fails
     n_attr = max(int(prm.get("NumberOfParticleAttributes", "0")), int(kw.get("min_attributes", 0)))
+    sealed = tuple(kw.get("sealed_fields", ()))
+    if sealed and fields != sealed:
+        raise ValueError(f"{os.path.basename(param_path)} lists fields {list(fields)}, the sealed "
+                         f"schema {list(sealed)}")
+    s_attr = int(kw.get("sealed_attributes", -1))
+    if s_attr >= 0:
+        own = int(prm.get("NumberOfParticleAttributes", "0"))
+        if own != s_attr:
+            raise ValueError(f"{os.path.basename(param_path)} has {own} particle attributes, the "
+                             f"sealed schema {s_attr}")
+        n_attr = s_attr
+    if n_attr > len(ATTRIBUTES):
+        raise ValueError(f"{n_attr} particle attributes is more than the {len(ATTRIBUTES)} this "
+                         "verifier knows")
     return Schema(fields=fields, n_attributes=n_attr, **kw)
 
 
@@ -164,9 +191,36 @@ def freeze_schema(h5py, param_path, build, role, declared=None, required_fields=
             raise ValueError(f"{key}: the build declares {declared[key]}, the dump holds {sorted(seen)}")
         out[key] = declared[key]
         out["source"][key] = "observed and declared" if seen else "declared only (not in this dump)"
+    for name, kinds in o["kinds"].items():
+        if len(kinds) != 1:
+            raise ValueError(f"{name} has more than one dtype in the witness: {kinds}")
+    sch = schema_from_params(param_path, required_fields=tuple(required_fields),
+                             min_attributes=int(min_attributes))
+    # where each extra is written, as the witness shows it: every grid, or exactly the grids
+    # with particles (Enzo writes Dark_Matter_Density only there); anything else is refused
+    held = {x: [] for x in o["extra"]}
+    for g in parse_hierarchy(param_path):
+        grp = f"Grid{g['id']:08d}"
+        with h5py.File(g["baryon_file"], "r") as f:
+            for x in o["extra"]:
+                there = f"{grp}/{x}" in f
+                if there and tuple(f[f"{grp}/{x}"].shape) != tuple(g["shape"]):
+                    raise ValueError(f"the extra {x} does not have the grid's shape; only "
+                                     "grid-shaped extras are supported")
+                held[x].append((there, g["n_particles"] > 0))
+    placement = {}
+    for x, rows in held.items():
+        if all(t for t, _ in rows):
+            placement[x] = EXTRA_EVERY
+        elif all(t == p for t, p in rows) and any(p for _, p in rows):
+            placement[x] = EXTRA_WITH_PARTICLES
+        else:
+            raise ValueError(f"the extra {x} is held by some grids in no pattern this verifier "
+                             "can seal")
     out.update(extra=list(o["extra"]), required_fields=list(required_fields),
                min_attributes=int(min_attributes), memory_dtypes=[list(x) for x in memory_dtypes],
-               kinds=o["kinds"])
+               kinds=o["kinds"], fields=list(sch.fields), n_attributes=sch.n_attributes,
+               extra_placement=placement)
     return out
 
 
@@ -179,9 +233,20 @@ def load_schema(frozen, build, role):
     kw["extra"] = tuple(kw["extra"])
     kw["required_fields"] = tuple(kw["required_fields"])
     kw["memory_dtypes"] = tuple(tuple(x) for x in kw["memory_dtypes"])
-    # exact dtypes (byte order included) where the clean witness held one (Dots' 22:58 review)
-    kw["dtypes"] = tuple(sorted((n, v[0]) for n, v in (frozen.get("kinds") or {}).items()
-                                if len(v) == 1))
+    # exact dtypes (byte order included) from the clean witness (Dots' 22:58 review); an
+    # ambiguous one is refused, not dropped (23:33 review, item 4)
+    kinds = frozen["kinds"]
+    for n, v in kinds.items():
+        if len(v) != 1:
+            raise ValueError(f"the frozen schema holds {len(v)} dtypes for {n}")
+    kw["dtypes"] = tuple(sorted((n, v[0]) for n, v in kinds.items()))
+    kw["extras_required"] = True
+    kw["sealed_fields"] = tuple(frozen["fields"])
+    kw["sealed_attributes"] = int(frozen["n_attributes"])
+    if any(v not in (EXTRA_EVERY, EXTRA_WITH_PARTICLES) for v in frozen["extra_placement"].values()) \
+            or set(frozen["extra_placement"]) != set(kw["extra"]):
+        raise ValueError("the frozen schema's extras have an unsupported placement")
+    kw["extra_placement"] = tuple(sorted(frozen["extra_placement"].items()))
     return kw
 
 
@@ -231,7 +296,7 @@ def expected(grids, schema):
     for g in grids:
         grp = f"Grid{g['id']:08d}"
         files = out.setdefault(g["baryon_file"], {})
-        for name in schema.fields:
+        for name in schema.fields + schema.extras_for(g["n_particles"]):
             files[f"{grp}/{name}"] = (g["shape"],) + schema.kind_and_size(name)
         n = g["n_particles"]
         if n:
@@ -307,8 +372,14 @@ def _itemsize(obj):
     return int(np.dtype(obj.dtype).itemsize)
 
 
-def check_file(h5py, path, want, schema, mode, digests=None, seen=None):
-    """Problems with one file against its expected datasets; every dataset read in full."""
+def check_file(h5py, path, want, schema, mode, digests=None, seen=None, guard=None,
+               read_bytes=64 << 20):
+    """Problems with one file against its expected datasets. A dataset whose shape, kind or
+    item size is wrong is not read; every other is read in full, in slices of at most
+    `read_bytes` (Fletcher32 is checked chunk by chunk as they are read; the digest runs over
+    the slices in order, so it is the same as over the whole array), with `guard`'s deadline
+    checked before each slice (Dots' 23:33 UTC review, item 3)."""
+    from experiments.stg04_3d.driver import reload_compare as rc
     problems, found = [], set()
     base = os.path.basename(path)
     try:
@@ -324,32 +395,52 @@ def check_file(h5py, path, want, schema, mode, digests=None, seen=None):
                 if spec is None and name.rsplit("/", 1)[-1] not in schema.extra:
                     problems.append(f"{base}:{name}: not in the schema")
                     return
+                if spec is None and schema.extras_required:
+                    problems.append(f"{base}:{name}: an extra where the sealed schema has none")
+                    return
+                bad = False
                 if spec is not None:
                     shape, kind, size = spec
                     if tuple(obj.shape) != tuple(shape):
                         problems.append(f"{base}:{name}: shape {tuple(obj.shape)}, expected {shape}")
+                        bad = True
                     if np.dtype(obj.dtype).kind != kind:
                         problems.append(f"{base}:{name}: kind {np.dtype(obj.dtype).kind}, expected {kind}")
+                        bad = True
                     if _itemsize(obj) != size:
                         problems.append(f"{base}:{name}: item size {_itemsize(obj)}, expected {size}")
+                        bad = True
                 if mode == "fletcher32" and not getattr(obj, "fletcher32", False):
                     problems.append(f"{base}:{name}: written without Fletcher32")
+                if bad:
+                    return                              # malformed: refused before any read
+                mem_dtype = schema.memory_dtype(name.rsplit("/", 1)[-1], obj.dtype)
+                h, count = FNV_OFFSET, 0
                 try:
-                    data = obj[()]
-                except Exception as e:                  # a Fletcher32 mismatch raises here
+                    for idx in rc.slabs(obj.shape, _itemsize(obj), read_bytes):
+                        if guard is not None:
+                            guard.time()
+                        data = obj[idx] if idx else obj[()]   # a Fletcher32 mismatch raises here
+                        count += int(np.asarray(data).size)
+                        if mode == "digest":
+                            mem = np.ascontiguousarray(data, dtype=mem_dtype)
+                            h = fnv1a64(memoryview(mem).cast("B"), h)
+                except rc.Refused:
+                    raise
+                except Exception as e:
                     problems.append(f"{base}:{name}: {e}")
                     return
                 if mode == "digest":
                     key = f"{base}:{name}"
                     rec = (digests or {}).get(key)
-                    mem = np.ascontiguousarray(data, dtype=schema.memory_dtype(name.rsplit("/", 1)[-1],
-                                                                               obj.dtype))
-                    got = (mem.dtype.itemsize, int(data.size), fnv1a64(memoryview(mem).cast("B")))
+                    got = (np.dtype(mem_dtype).itemsize, count, h)
                     if rec is None:
                         problems.append(f"{key}: no digest line")
                     elif rec != got:
                         problems.append(f"{key}: digest line {rec} against {got}")
             f.visititems(visit)
+    except rc.Refused:
+        raise
     except Exception as e:
         problems.append(f"{base}: {e}")
         return problems
@@ -366,31 +457,43 @@ def compare_states(h5py, a, b, *, schema_kw, scratch=None, limits=None, deadline
     (`schema_kw`, required) and compared in bounded memory under `limits`."""
     import tempfile
     from experiments.stg04_3d.driver import reload_compare as rc
-    schemas = (schema_from_params(a, **schema_kw), schema_from_params(b, **schema_kw))
+    try:
+        schemas = (schema_from_params(a, **schema_kw), schema_from_params(b, **schema_kw))
+    except ValueError as e:
+        return [f"schema: {e}"]
     return rc.compare(h5py, a, b, schemas, sys.modules[__name__], scratch or tempfile.gettempdir(),
                       limits=limits, deadline=deadline, clock=clock, free_bytes=free_bytes,
                       record=record)
 
 
-def content_digests(h5py, param_path, read_bytes=64 << 20):
+def content_digests(h5py, param_path, read_bytes=64 << 20, guard=None):
     """{group/dataset: SHA-256 of its bytes} over every file of the dump's hierarchy, each
-    dataset read in slices."""
+    dataset read in slices, the deadline checked before each."""
     from experiments.stg04_3d.driver import reload_compare as rc
     out = {}
     for path in grid_files(param_path):
         with h5py.File(path, "r") as f:
-            def visit(name, obj):
-                if hasattr(obj, "shape") and hasattr(obj, "dtype"):
-                    out[name.lstrip("/")] = rc._sliced_sha(obj, read_bytes)
-            f.visititems(visit)
+            names = []
+            f.visititems(lambda n, o: names.append(n) if hasattr(o, "shape") and hasattr(o, "dtype") else None)
+            for name in names:
+                out[name.lstrip("/")] = rc._sliced_sha(f[name], read_bytes, guard)
     return out
 
 
 def compare_dumps(h5py, a, b, *, schema_kw, scratch=None, **kw):
     """Two dumps written from one state (a CPU-time dump and a redshift dump on the same cycle,
-    Dots 739e160 item 2): their states and every dataset's bytes must agree."""
+    Dots 739e160 item 2): their states and every dataset's bytes must agree. A refusal ends
+    it: nothing more is read."""
+    from experiments.stg04_3d.driver import reload_compare as rc
     diffs = compare_states(h5py, a, b, schema_kw=schema_kw, scratch=scratch, **kw)
-    ca, cb = content_digests(h5py, a), content_digests(h5py, b)
+    if any(d.startswith("refused:") for d in diffs):
+        return diffs
+    guard = rc.Guard(kw.get("limits") or rc.Limits(), kw.get("deadline"), kw.get("clock"))
+    try:
+        ca, cb = content_digests(h5py, a, guard=guard), content_digests(h5py, b, guard=guard)
+        guard.time()
+    except rc.Refused as e:
+        return diffs + [f"refused: {e}"]
     differ = sorted(k for k in set(ca) | set(cb) if ca.get(k) != cb.get(k))
     if differ:
         diffs.append(f"dataset contents differ: {differ[:5]}")
@@ -471,8 +574,11 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
                 problems.append("Enzo wrote no dump after loading")
             else:
                 rec["reloaded"] = out
-                if eo.is_checkpoint(ec.read_params(out)):
+                seal = ec.read_params(out)
+                if eo.is_checkpoint(seal):
                     problems.append("the probe's reload wrote a restartable checkpoint")
+                if seal.get("Stg04CheckpointPhase", "").strip() != "0":
+                    problems.append("the probe's reload is not marked phase 0")
                 dl = deadline() if deadline is not None else None
                 cmp_rec = {}
                 problems += compare_states(h5py, param_path, out, schema_kw=schema_kw,
@@ -555,6 +661,8 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
             except Exception as e:
                 v.problems.append(f"digests: {e}")
                 digests = {}
+        from experiments.stg04_3d.driver import reload_compare as rc
+        guard = rc.Guard(limits or rc.Limits(), deadline() if deadline is not None else None, clock)
         seen = set()
         stem = os.path.basename(param_path) + ".cpu"
         for path in sorted(want):
@@ -565,7 +673,11 @@ def make_verifier(h5py, run_dir_of, binary, ranks, scratch_root, execute, *, mod
             if not os.path.exists(path):
                 v.problems.append(f"{os.path.basename(path)}: missing file")
                 continue
-            v.problems += check_file(h5py, path, datasets, schema, mode, digests, seen)
+            try:
+                v.problems += check_file(h5py, path, datasets, schema, mode, digests, seen, guard)
+            except rc.Refused as e:
+                v.problems.append(f"refused: {e}")
+                return _done(v, record)
         if mode == "digest":
             for key in sorted(set(digests) - seen):
                 v.problems.append(f"{key}: digest line for a dataset not in the dump")

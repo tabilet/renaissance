@@ -1,6 +1,6 @@
 --- a/src/enzo/Grid.h
 +++ b/src/enzo/Grid.h
-@@ -882,6 +882,30 @@
+@@ -882,6 +882,48 @@
  /* Clear boolean flagging field (gg #0) */
  
     void ClearFlaggingField();
@@ -11,14 +11,32 @@
 +     unsigned long long h = 1469598103934665603ULL; long long n = 1, nf = 0;
 +     for (int d = 0; d < GridRank; d++) n *= GridDimension[d];
 +     const unsigned char *b; long long nb;
++     /* bind the shape, and for fields the count, each field's type and element size, so a
++        dropped, reordered or retyped field changes the hash (Dots' 20:55 UTC review) */
++     long long head[4] = {(long long) GridRank, (long long) GridDimension[0],
++                          (long long) GridDimension[1], (long long) GridDimension[2]};
++     b = (const unsigned char *) head;
++     for (long long i = 0; i < (long long) sizeof(head); i++) { h ^= b[i]; h *= 1099511628211ULL; }
 +     if (flags) {
-+       if (FlaggingField == NULL) return;
++       if (FlaggingField == NULL) {      /* refused, never skipped */
++         fprintf(stderr, "STG04MASK %s FAIL no flagging field\n", tag);
++         ENZO_FAIL("STG04MASK: no flagging field");
++       }
 +       for (long long i = 0; i < n; i++) nf += (FlaggingField[i] != 0);
 +       b = (const unsigned char *) FlaggingField; nb = n * (long long) sizeof(int);
 +       for (long long i = 0; i < nb; i++) { h ^= b[i]; h *= 1099511628211ULL; }
 +     } else {
++       long long nbf = NumberOfBaryonFields;
++       b = (const unsigned char *) &nbf;
++       for (long long i = 0; i < (long long) sizeof(nbf); i++) { h ^= b[i]; h *= 1099511628211ULL; }
 +       for (int f = 0; f < NumberOfBaryonFields; f++) {
-+         if (BaryonField[f] == NULL) continue;
++         if (BaryonField[f] == NULL) {   /* refused, never skipped */
++           fprintf(stderr, "STG04MASK %s FAIL field %d is null\n", tag, f);
++           ENZO_FAIL("STG04MASK: a baryon field is null");
++         }
++         long long ty[2] = {(long long) FieldType[f], (long long) sizeof(float)};
++         b = (const unsigned char *) ty;
++         for (long long i = 0; i < (long long) sizeof(ty); i++) { h ^= b[i]; h *= 1099511628211ULL; }
 +         b = (const unsigned char *) BaryonField[f]; nb = n * (long long) sizeof(float);
 +         for (long long i = 0; i < nb; i++) { h ^= b[i]; h *= 1099511628211ULL; }
 +       }

@@ -49,6 +49,13 @@ def rewrite(path, *edits):
         f.write(text)
 
 
+def set_pointers(stem, lines):
+    with open(stem + ".hierarchy") as f:
+        kept = [l for l in f if not l.strip().startswith("Pointer")]
+    with open(stem + ".hierarchy", "w") as f:
+        f.write("".join(kept) + "".join(f"Pointer: {l}\n" for l in lines))
+
+
 def cmp(d, a, b, schema_kw=None, scratch=None, **kw):
     kw.setdefault("limits", rc.Limits(reserve_bytes=0))
     if kw["limits"] is None:
@@ -482,6 +489,111 @@ class Verify(unittest.TestCase):
                 "Grid00000001/creation_time": fl([-99999.0, -99999.0, 1.0])})
             self.assertEqual(cmp(d, a, shuffled), [])
 
+    def test_tree_is_walked_from_its_one_head(self):
+        # Dots' 23:33 UTC review, item 1: a disconnected child cycle must not pass
+        three = ((1, (4, 3, 2), 3), (2, (2, 2, 2), 0), (3, (2, 2, 2), 0))
+        cases = {
+            "child cycle": ["Grid[1]->NextGridThisLevel = 0", "Grid[2]->NextGridThisLevel = 0",
+                            "Grid[3]->NextGridThisLevel = 0", "Grid[2]->NextGridNextLevel = 3",
+                            "Grid[3]->NextGridNextLevel = 2"],
+            "mixed cycle": ["Grid[1]->NextGridThisLevel = 0", "Grid[2]->NextGridThisLevel = 3",
+                            "Grid[3]->NextGridNextLevel = 2"],
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for n, (what, ptrs) in enumerate(sorted(cases.items()), start=1):
+                p = enzo_like_dump(d, n, 90, 30.0, grids=three)
+                set_pointers(p, ptrs)
+                out = cmp(d, p, p)
+                self.assertTrue(any("not reached" in x for x in out), (what, out))
+                self.assertTrue(any("loop" in x for x in out), (what, out))
+            ok = enzo_like_dump(d, 9, 90, 30.0, grids=three)          # 2 and 3 children of 1
+            set_pointers(ok, ["Grid[1]->NextGridThisLevel = 0", "Grid[1]->NextGridNextLevel = 2",
+                              "Grid[2]->NextGridThisLevel = 3", "Grid[3]->NextGridThisLevel = 0"])
+            self.assertEqual(cmp(d, ok, ok), [])
+            spaced = enzo_like_dump(d, 10, 90, 30.0, grids=three)     # leading spaces still count
+            rewrite(spaced + ".hierarchy", ("Pointer: Grid[3]", "   Pointer: Grid[3]"))
+            self.assertEqual(cmp(d, spaced, spaced), [])
+            rewrite(spaced + ".hierarchy", ("   Pointer: Grid[3]->NextGridThisLevel = 0",
+                                            "   Pointer: Grid[3]->NextGridThisLevel = 0\n Pointer: Grid[3]->NextGridThisLevel = 0"))
+            self.assertTrue(any("given twice" in x for x in cmp(d, spaced, spaced)))
+            no_count = enzo_like_dump(d, 11, 90, 30.0, grids=three)
+            rewrite(no_count + ".hierarchy", ("NumberOfParticles = 0\n", ""))
+            self.assertTrue(any("lacks NumberOfParticles" in x for x in cmp(d, no_count, no_count)))
+
+    def test_deep_splits_succeed_and_exhausted_splits_clean_up(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0, grids=((1, (4, 3, 2), 60),))
+            sc = os.path.join(d, "s")
+            deep = rc.Limits(slice_rows=5, buckets=4, bucket_bytes=400, split_depth=6, reserve_bytes=0)
+            rec = {}
+            self.assertEqual(cmp(d, a, a, limits=deep, scratch=sc, record=rec), [])
+            self.assertGreaterEqual(rec["particles"][0]["deepest_split"], 2)
+            self.assertEqual(os.listdir(sc), [])
+            short = rc.Limits(slice_rows=5, buckets=2, bucket_bytes=200, split_depth=1, reserve_bytes=0)
+            out = cmp(d, a, a, limits=short, scratch=sc)
+            self.assertTrue(any("after 1 splits" in x for x in out), out)
+            self.assertEqual(os.listdir(sc), [])                          # cleaned after refusal
+
+    def test_every_phase_is_inside_the_deadline_and_the_reserve(self):
+        gas = ((1, (4, 3, 2), 0), (2, (2, 2, 2), 0))
+        with tempfile.TemporaryDirectory() as d:
+            g = enzo_like_dump(d, 1, 90, 30.0, grids=gas)
+            self.assertEqual(cmp(d, g, g), [])
+            calls = []
+
+            def late(after):
+                def clock():
+                    calls.append(1)
+                    return 0.0 if len(calls) <= after else 10.0
+                return clock
+            for after in (0, 1, 3):                          # in the fields, or at the verdict
+                calls.clear()
+                out = cmp(d, g, g, deadline=5.0, clock=late(after))
+                self.assertTrue(any("deadline passed" in x for x in out), (after, out))
+            a = enzo_like_dump(d, 2, 90, 30.0)
+            frees = []
+
+            def shrinking(p):
+                frees.append(1)
+                return 10 ** 9 if len(frees) <= 2 else 100     # room at the start, not later
+            lim = rc.Limits(slice_rows=1, buckets=2, reserve_bytes=1000)
+            out = cmp(d, a, a, limits=lim, free_bytes=shrinking)
+            self.assertTrue(any("reserve" in x for x in out), out)
+            out = ev.compare_dumps(FAKE_H5PY, g, g, schema_kw={}, scratch=os.path.join(d, "c"),
+                                   limits=rc.Limits(reserve_bytes=0), deadline=5.0, clock=late(10 ** 6))
+            self.assertEqual(out, [])
+
+    def test_malformed_metadata_is_refused_before_it_is_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = enzo_like_dump(d, 3, 40, 61.0, extra={"Grid00000001/particle_mass": {
+                "shape": [5], "dtype": "f8", "data": [0.5] * 5, "bad": True}})
+            v = verifier(d)(p)
+            self.assertTrue(any("particle_mass: shape (5,)" in x for x in v.problems))
+            self.assertFalse(any("filter returned failure" in x for x in v.problems))
+
+    def test_the_sealed_schema_binds_both_dumps(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = enzo_like_dump(d, 1, 90, 30.0, extra={
+                "Grid00000001/Temperature": {"shape": [2, 3, 4], "dtype": "f8", "data": [1.0] * 24},
+                "Grid00000002/Temperature": {"shape": [2, 2, 2], "dtype": "f8", "data": [1.0] * 8}})
+            fz = ev.freeze_schema(FAKE_H5PY, a, "b", "r")
+            kw = ev.load_schema(json.loads(json.dumps(fz)), "b", "r")
+            self.assertEqual(cmp(d, a, a, schema_kw=kw), [])
+            no_t = enzo_like_dump(d, 2, 90, 30.0, extra={
+                "Grid00000001/Temperature": {"shape": [2, 3, 4], "dtype": "f8", "data": [1.0] * 24}})
+            self.assertTrue(any("extra Temperature missing" in x for x in cmp(d, a, no_t, schema_kw=kw)))
+            self.assertFalse(verifier(d, schema_kw=kw)(no_t))              # the source check too
+            other = enzo_like_dump(d, 3, 90, 30.0)
+            rewrite(other, ("NumberOfParticleAttributes = 3", "NumberOfParticleAttributes = 2"))
+            self.assertTrue(any("schema:" in x and "attributes" in x for x in cmp(d, a, other, schema_kw=kw)))
+            fields_ = enzo_like_dump(d, 4, 90, 30.0)
+            rewrite(fields_, ("DataLabel[1]", "DataLabel[2]"))
+            rewrite(fields_, ("DataLabel[0] = ", "DataLabel[1] = Pressure\nDataLabel[0] = "))
+            self.assertTrue(any("schema:" in x and "fields" in x for x in cmp(d, a, fields_, schema_kw=kw)))
+            amb = dict(fz, kinds=dict(fz["kinds"], particle_mass=["<f8", ">f8"]))
+            with self.assertRaises(ValueError):
+                ev.load_schema(amb, "b", "r")
+
     def test_state_includes_bounds_and_tree(self):
         with tempfile.TemporaryDirectory() as d:
             a = enzo_like_dump(d, 5, 90, 30.0)
@@ -498,7 +610,7 @@ class Verify(unittest.TestCase):
     def test_strict_tree(self):
         three = ((1, (4, 3, 2), 3), (2, (2, 2, 2), 0), (3, (2, 2, 2), 0))
         cases = {
-            "loops": ("Grid[3]->NextGridThisLevel = 0", "Grid[3]->NextGridThisLevel = 1"),
+            "loop": ("Grid[3]->NextGridThisLevel = 0", "Grid[3]->NextGridThisLevel = 1"),
             "pointed to 2 times": ("Grid[3]->NextGridThisLevel = 0",
                                    "Grid[3]->NextGridThisLevel = 0\nPointer: Grid[1]->NextGridNextLevel = 3"),
             "not in the hierarchy": ("Grid[3]->NextGridThisLevel = 0", "Grid[3]->NextGridThisLevel = 9"),
@@ -602,7 +714,7 @@ class T3(unittest.TestCase):
             t = [0.0]
 
             def clock():
-                t[0] += 30.0
+                t[0] += 3.0                   # every look at the clock takes time
                 return t[0]
             runner, ctx = R.build_runner("T3", out, "/enzo", 8, ph, self.SIZES, 3, ex, text,
                                          measure=measure, clock=clock, ic_dir=ics, h5py=FAKE_H5PY,

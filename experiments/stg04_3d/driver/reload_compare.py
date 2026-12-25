@@ -101,12 +101,18 @@ def hierarchy(param_path, grids):
         if k in geo.values():
             problems.append(f"grid {g['id']} has the same bounds and shape as another grid")
         geo[g["id"]] = k
+    if any((not isinstance(g["id"], int)) or g["id"] <= 0 for g in grids):
+        problems.append("a grid ID is not a positive integer")
+    if any(g["n_particles"] < 0 for g in grids):
+        problems.append("a grid has a negative particle count")
+    problems += _strict_records(param_path)
     this, nxt = {}, {}
     with open(param_path + ".hierarchy") as f:
         for line in f:
-            if not line.startswith("Pointer:"):
+            line = line.strip()
+            if not line.startswith("Pointer"):
                 continue
-            m = POINTER.match(line.strip())
+            m = POINTER.match(line)
             if not m:
                 problems.append(f"malformed pointer line {line.strip()!r}")
                 continue
@@ -119,17 +125,6 @@ def hierarchy(param_path, grids):
                 problems.append(f"a pointer names a grid not in the hierarchy ({i} -> {j})")
                 continue
             table[i] = j
-    loops = set()
-    for i in sorted(this):
-        k, path = i, []
-        while k and k not in path and len(path) <= len(ids):
-            path.append(k)
-            k = this.get(k, 0)
-        if k and k in path:
-            cyc = frozenset(path[path.index(k):])
-            if cyc not in loops:
-                loops.add(cyc)
-                problems.append(f"the chain through grids {sorted(cyc)} loops")
     incoming = {}
     for table in (this, nxt):
         for i, j in table.items():
@@ -141,31 +136,85 @@ def hierarchy(param_path, grids):
     heads = sorted(i for i in ids if i not in incoming)
     if len(heads) != 1:
         problems.append(f"the hierarchy has {len(heads)} grids with no incoming pointer, not one")
-    parent, placed = {}, {}
-
-    def walk(start, owner):
-        k, seen = start, set()
-        while k:
-            if k in seen:
-                problems.append(f"the chain from grid {start} loops at grid {k}")
-                return
-            seen.add(k)
-            if k in placed:
-                problems.append(f"grid {k} is placed twice")
-                return
-            placed[k] = owner
-            k = this.get(k, 0)
+    # one traversal from the sole head through both pointer kinds: a sibling keeps its
+    # parent, a child's parent is the grid that points to it (Dots' 23:33 UTC review, item 1)
+    placed = {}
     if len(heads) == 1:
-        walk(heads[0], "top")
-    for p, k in sorted(nxt.items()):
-        if k:
-            walk(k, p)
-    for i in sorted(ids - set(placed)):
+        stack = [(heads[0], "top")]
+        while stack:
+            k, par = stack.pop()
+            if k in placed:
+                problems.append(f"grid {k} is reached twice")
+                continue
+            placed[k] = par
+            if nxt.get(k):
+                stack.append((nxt[k], k))
+            if this.get(k):
+                stack.append((this[k], par))
+    missed = sorted(ids - set(placed))
+    for i in missed:
         problems.append(f"grid {i} is not reached from the top level")
+    # name any loop among the grids not reached, over both pointer kinds
+    succ = {i: [j for j in (this.get(i, 0), nxt.get(i, 0)) if j] for i in ids}
+    state, loops = {}, set()
+    for start in missed:
+        if state.get(start):
+            continue
+        path, on = [(start, iter(succ[start]))], {start}
+        state[start] = 1
+        while path:
+            k, it = path[-1]
+            j = next(it, None)
+            if j is None:
+                path.pop(); on.discard(k); state[k] = 2
+                continue
+            if j in on:
+                cyc = frozenset([q for q, _ in path][[q for q, _ in path].index(j):])
+                if cyc not in loops:
+                    loops.add(cyc)
+                    problems.append(f"the pointers through grids {sorted(cyc)} loop")
+            elif not state.get(j):
+                state[j] = 1
+                on.add(j)
+                path.append((j, iter(succ[j])))
     if problems:
         return None, problems
     tree = sorted(((geo[i], "top" if p == "top" else geo[p]) for i, p in placed.items()), key=repr)
     return tree, []
+
+
+RECORD_KEYS = ("GridStartIndex", "GridEndIndex", "GridLeftEdge", "GridRightEdge",
+               "BaryonFileName", "NumberOfParticles")
+
+
+def _strict_records(param_path):
+    """Every grid block of the hierarchy states each record once, with a parsable value."""
+    problems, cur, seen = [], None, {}
+    with open(param_path + ".hierarchy") as f:
+        lines = [l.strip() for l in f]
+    blocks = []
+    for line in lines:
+        m = re.match(r"(\w+)\s*=\s*(.*)$", line)
+        if not m:
+            continue
+        k, v = m.groups()
+        if k == "Grid":
+            if not re.fullmatch(r"\d+", v.strip()):
+                problems.append(f"grid record {v!r} is not a positive integer")
+            cur = {}
+            blocks.append((v.strip(), cur))
+        elif cur is not None and k in RECORD_KEYS:
+            if k in cur:
+                problems.append(f"grid {blocks[-1][0]} states {k} twice")
+            cur[k] = v.strip()
+    for gid, rec in blocks:
+        for k in RECORD_KEYS:
+            if k not in rec:
+                problems.append(f"grid {gid} lacks {k}")
+        n = rec.get("NumberOfParticles")
+        if n is not None and not re.fullmatch(r"\d+", n):
+            problems.append(f"grid {gid} has particle count {n!r}")
+    return problems
 
 
 # -- one file open at a time ----------------------------------------------------------------
@@ -206,26 +255,44 @@ def _check(obj, name, shape, kind, size, want_dtype):
     return out
 
 
-def _sliced_sha(obj, read_bytes):
-    h = hashlib.sha256()
-    shape = tuple(obj.shape)
+def slabs(shape, itemsize, read_bytes):
+    """Index tuples that cover an array in C order, each at most `read_bytes` (one element at
+    least): axis k is the outermost whose single index fits; the axes before it are walked one
+    index at a time and axis k is cut into runs."""
+    shape = tuple(int(x) for x in shape)
     if not shape:
-        h.update(np.ascontiguousarray(np.asarray(obj[()])).tobytes())
-        return h.hexdigest()
-    per = max(1, int(np.prod(shape[1:], dtype=np.int64)) * np.dtype(obj.dtype).itemsize)
-    step = max(1, read_bytes // per)
-    for s in range(0, shape[0], step):
-        h.update(np.ascontiguousarray(np.asarray(obj[s:s + step])).tobytes())
+        yield ()
+        return
+    k = 0
+    while k < len(shape) - 1 and int(np.prod(shape[k + 1:], dtype=np.int64)) * itemsize > read_bytes:
+        k += 1
+    inner = int(np.prod(shape[k + 1:], dtype=np.int64)) * itemsize
+    step = max(1, read_bytes // max(1, inner))
+    for outer in (np.ndindex(*shape[:k]) if k else [()]):
+        for s in range(0, shape[k], step):
+            yield tuple(outer) + (slice(s, min(shape[k], s + step)),)
+
+
+def _sliced_sha(obj, read_bytes, guard=None):
+    h = hashlib.sha256()
+    for idx in slabs(obj.shape, np.dtype(obj.dtype).itemsize, read_bytes):
+        if guard is not None:
+            guard.time()
+        h.update(np.ascontiguousarray(np.asarray(obj[idx] if idx else obj[()])).tobytes())
     return h.hexdigest()
 
 
 # -- fields ---------------------------------------------------------------------------------
-def fields(h5py, grids, schema, ev, limits):
-    """({geometry: {dataset: (dtype, shape, sha256)}}, problems)."""
+def fields(h5py, grids, schema, ev, limits, guard=None):
+    """({geometry: {dataset: (dtype, shape, sha256)}}, problems). A sealed schema's extras are
+    required in every grid, with the grid's shape, and compared like fields."""
+    guard = guard or Guard(limits)
     contract = {n for n, _, _ in particle_contract(schema, ev)}
+    sealed = getattr(schema, "extras_required", False)
     out, problems, files = {}, [], _Files(h5py)
     try:
         for g in sorted(grids, key=lambda g: (g["baryon_file"], g["id"])):
+            guard.time()
             grp = f"Grid{g['id']:08d}"
             f = files.get(g["baryon_file"])
             keys = _keys(f, grp)
@@ -233,9 +300,13 @@ def fields(h5py, grids, schema, ev, limits):
                 problems.append(f"grid {g['id']}: no group {grp}")
                 continue
             d = {}
-            for k in schema.fields:
+            required_extra = schema.extras_for(g["n_particles"]) if sealed else ()
+            for k in keys:
+                if sealed and k in schema.extra and k not in required_extra:
+                    problems.append(f"grid {g['id']}: extra {k} where the sealed schema has none")
+            for k in tuple(schema.fields) + required_extra:
                 if k not in keys:
-                    problems.append(f"grid {g['id']}: field {k} missing")
+                    problems.append(f"grid {g['id']}: {'field' if k in schema.fields else 'extra'} {k} missing")
             for k in keys:
                 obj = f[f"{grp}/{k}"]
                 if k in contract:
@@ -243,14 +314,15 @@ def fields(h5py, grids, schema, ev, limits):
                 if k not in schema.fields and k not in schema.extra:
                     problems.append(f"grid {g['id']}: {k} is not in the schema")
                     continue
-                if k in schema.fields:
+                if k in schema.fields or k in required_extra:
                     kind, size = schema.kind_and_size(k)
                     bad = _check(obj, f"grid {g['id']}: {k}", g["shape"], kind, size,
                                  _frozen_dtype(schema, k))
                     if bad:
                         problems += bad
                         continue
-                d[k] = (np.dtype(obj.dtype).str, tuple(obj.shape), _sliced_sha(obj, limits.read_bytes))
+                d[k] = (np.dtype(obj.dtype).str, tuple(obj.shape),
+                        _sliced_sha(obj, limits.read_bytes, guard))
             out[repr(_geometry(g))] = d
     finally:
         files.close()
@@ -323,14 +395,38 @@ def _validate_particles(files, grids, schema, ev):
     return dtypes, problems
 
 
-def particles(h5py, param_path, grids, schema, ev, scratch, limits, deadline=None, clock=None):
-    """{n, by_type, flagged, dtypes, geometries, buckets, repeated, problems, peak}."""
-    import time as _t
-    clock = clock or _t.time
+class Guard:
+    """The attempt's deadline and the scratch volume's reserve, checked before every slice read,
+    every write and every split, with the scratch bytes alive at once (peak included)."""
 
-    def check_time():
-        if deadline is not None and clock() > deadline:
-            raise Refused("the attempt's deadline passed during the particle comparison")
+    def __init__(self, limits, deadline=None, clock=None, free_bytes=None, scratch=None):
+        import time as _t
+        self.limits, self.deadline = limits, deadline
+        self.clock = clock or _t.time
+        self.free_bytes, self.scratch = free_bytes, scratch
+        self.live = self.peak = 0
+
+    def time(self):
+        if self.deadline is not None and self.clock() > self.deadline:
+            raise Refused("the attempt's deadline passed during the check")
+
+    def room(self, nbytes):
+        if self.free_bytes is not None and self.scratch is not None:
+            if self.free_bytes(self.scratch) - nbytes < self.limits.reserve_bytes:
+                raise Refused(f"writing {nbytes} more bytes of comparison scratch would leave less "
+                              f"than the {self.limits.reserve_bytes}-byte reserve")
+
+    def wrote(self, nbytes):
+        self.live += nbytes
+        self.peak = max(self.peak, self.live)
+
+    def removed(self, nbytes):
+        self.live -= nbytes
+
+
+def particles(h5py, param_path, grids, schema, ev, scratch, limits, guard=None):
+    """{n, by_type, flagged, dtypes, geometries, buckets, repeated, problems, peak}."""
+    guard = guard or Guard(limits)
     contract = particle_contract(schema, ev)
     cols = [n for n, _, _ in contract if n not in ("particle_index", "particle_type")]
     n_total = sum(g["n_particles"] for g in grids)
@@ -341,8 +437,10 @@ def particles(h5py, param_path, grids, schema, ev, scratch, limits, deadline=Non
     files = _Files(h5py)
     tmp = None
     try:
+        guard.time()
         dtypes, problems = _validate_particles(files, grids, schema, ev)
         out["dtypes"], out["problems"] = dtypes, problems
+        guard.time()
         if problems or not n_total:
             return out
         row_dtype = np.dtype(KEY_DTYPE + [(c, dtypes[c]) for c in cols])
@@ -359,8 +457,9 @@ def particles(h5py, param_path, grids, schema, ev, scratch, limits, deadline=Non
                 f = files.get(g["particle_file"])
                 gi = gidx[repr(_geometry(g))]
                 for s in range(0, m, limits.slice_rows):
-                    check_time()
+                    guard.time()
                     e = min(m, s + limits.slice_rows)
+                    guard.room((e - s) * row_dtype.itemsize)
                     rows = np.empty(e - s, row_dtype)
                     t = np.asarray(f[f"{grp}/particle_type"][s:e])
                     i = np.asarray(f[f"{grp}/particle_index"][s:e])
@@ -382,22 +481,19 @@ def particles(h5py, param_path, grids, schema, ev, scratch, limits, deadline=Non
                             chunk = rows[cuts[k]:cuts[k + 1]].tobytes()
                             handles[k].write(chunk)
                             sizes[k] += len(chunk)
+                            guard.wrote(len(chunk))
                     del rows, t, i, b, order
             files.close()
         finally:
             for h in handles:
                 h.close()
-        out["peak"]["scratch_bytes"] = sum(sizes)
         out["peak"]["largest_bucket_bytes"] = max(sizes)
         for k in range(B):
-            if k % max(1, B // 4) == 0:          # a few looks at the clock per dump
-                check_time()
-            d, rep = _digest(paths[k], sizes[k], row_dtype, 1, limits, check_time, out["peak"])
+            guard.time()
+            d, rep = _digest(paths[k], sizes[k], row_dtype, 1, limits, guard, out["peak"])
             out["buckets"].append(d)
             out["repeated"] += rep
-            if os.path.exists(paths[k]):         # a split bucket was removed when it was split
-                os.remove(paths[k])
-        check_time()
+        guard.time()
         if out["repeated"]:
             out["problems"].append(f"repeats particle identities (type, ID): {out['repeated']}")
         return out
@@ -405,13 +501,17 @@ def particles(h5py, param_path, grids, schema, ev, scratch, limits, deadline=Non
         files.close()
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
+        out["peak"]["scratch_peak_bytes"] = guard.peak
         out["peak"]["rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
 
 
-def _digest(path, size, row_dtype, depth, limits, check_time, peak):
-    """(digest, repeats) for one bucket file, split again while it is over the cap."""
+def _digest(path, size, row_dtype, depth, limits, guard, peak):
+    """(digest, repeats) for one bucket file, split again while it is over the cap. Each call
+    removes its own input file, and only its own, once it has read it."""
     if size <= limits.bucket_bytes:
         rows = np.fromfile(path, dtype=row_dtype)
+        os.remove(path)
+        guard.removed(size)
         rows = rows[np.lexsort((rows["i"], rows["t"]))]
         rep = 0
         if len(rows) > 1:
@@ -420,6 +520,7 @@ def _digest(path, size, row_dtype, depth, limits, check_time, peak):
     if depth > limits.split_depth:
         raise Refused(f"a particle bucket of {size} bytes is over the {limits.bucket_bytes}-byte cap "
                       f"after {limits.split_depth} splits")
+    guard.room(size)                         # the split's files coexist with this one
     B = limits.buckets
     sub = [f"{path}.{k:03d}" for k in range(B)]
     subsizes = [0] * B
@@ -427,7 +528,7 @@ def _digest(path, size, row_dtype, depth, limits, check_time, peak):
     try:
         with open(path, "rb") as src:
             while True:
-                check_time()
+                guard.time()
                 rows = np.fromfile(src, dtype=row_dtype, count=limits.slice_rows)
                 if not len(rows):
                     break
@@ -436,15 +537,17 @@ def _digest(path, size, row_dtype, depth, limits, check_time, peak):
                     chunk = rows[b == k].tobytes()
                     handles[k].write(chunk)
                     subsizes[k] += len(chunk)
+                    guard.wrote(len(chunk))
     finally:
         for h in handles:
             h.close()
     os.remove(path)
+    guard.removed(size)
     peak["splits"] = peak.get("splits", 0) + 1
+    peak["deepest_split"] = max(peak.get("deepest_split", 0), depth)
     h, rep = hashlib.sha256(b"split"), 0
     for k in range(B):
-        d, r = _digest(sub[k], subsizes[k], row_dtype, depth + 1, limits, check_time, peak)
-        os.remove(sub[k])
+        d, r = _digest(sub[k], subsizes[k], row_dtype, depth + 1, limits, guard, peak)
         h.update(d.encode())
         rep += r
     return h.hexdigest(), rep
@@ -487,18 +590,20 @@ def compare(h5py, a, b, schemas, ev, scratch, limits=None, deadline=None, clock=
         return diffs + [f"refused: the particle comparison needs {need} bytes free in scratch"]
     if record is not None:
         record["scratch_needed_bytes"] = need
+    guard = Guard(limits, deadline, clock, free_bytes, scratch)
     try:
-        fa, pa_ = fields(h5py, grids[0], sa, ev, limits)
-        fb, pb_ = fields(h5py, grids[1], sb, ev, limits)
+        guard.time()
+        fa, pa_ = fields(h5py, grids[0], sa, ev, limits, guard)
+        fb, pb_ = fields(h5py, grids[1], sb, ev, limits, guard)
         diffs += [f"the first dump: {q}" for q in pa_] + [f"the second dump: {q}" for q in pb_]
         if not pa_ and not pb_ and fa != fb:
             bad = sum(1 for k in set(fa) | set(fb) if fa.get(k) != fb.get(k))
             diffs.append(f"field values differ on {bad} grids")
         res = []
         for p, gg, sc in ((a, grids[0], sa), (b, grids[1], sb)):
-            res.append(particles(h5py, p, gg, sc, ev, scratch, limits, deadline, clock))
-            if free_bytes(scratch) < limits.reserve_bytes:
-                raise Refused("the scratch volume fell below its reserve during the comparison")
+            res.append(particles(h5py, p, gg, sc, ev, scratch, limits, guard))
+            guard.room(0)
+        guard.time()                              # the verdict itself is inside the deadline
     except Refused as e:
         return diffs + [f"refused: {e}"]
     ra, rb = res

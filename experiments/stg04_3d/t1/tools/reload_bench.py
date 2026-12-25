@@ -11,10 +11,23 @@ from experiments.stg04_3d.driver import enzo_verify as ev, reload_compare as rc
 root = sys.argv[1]
 opts = dict(a.split("=", 1) for a in sys.argv[2:])
 dump = os.path.join(root, "DD0001", "DD0001")
-fz = json.load(open(opts.pop("frozen")))
-kw = dict(ev.load_schema(fz, fz["build"], fz["role"]), min_attributes=1)
-lim = rc.Limits(**{k: int(v) for k, v in opts.items() if k in rc.Limits.__dataclass_fields__})
-free = (lambda p: int(opts["free"])) if "free" in opts else None
+# frozen=<JSON> uses a sealed schema; frozen=self seals one from the source dump itself (the
+# synthetic role's own clean witness), one attribute (the flag) required
+fsrc = opts.pop("frozen")
+fz = (json.loads(json.dumps(ev.freeze_schema(h5py, dump, "synthetic", "bench", min_attributes=1)))
+      if fsrc == "self" else json.load(open(fsrc)))
+kw = ev.load_schema(fz, fz["build"], fz["role"])
+lim = rc.Limits(**{k: (float(v) if k == "scratch_factor" else int(v)) for k, v in opts.items()
+                   if k in rc.Limits.__dataclass_fields__})
+if "free" in opts:
+    free = lambda p: int(opts["free"])
+elif "free_after" in opts:          # real free space for the first N looks, then 1 MB
+    looks = []
+    def free(p):
+        looks.append(p)
+        return shutil.disk_usage(p).free if len(looks) <= int(opts["free_after"]) else 1 << 20
+else:
+    free = None
 t0 = time.time()
 deadline = (lambda: t0 + float(opts["deadline_s"])) if "deadline_s" in opts else None
 

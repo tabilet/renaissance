@@ -353,9 +353,7 @@ class StepWiring(unittest.TestCase):
             os.makedirs(d)
             from experiments.stg04_3d.t1.test_real_dump import three_d
             src = three_d(d)
-            frozen = {"build": "b", "role": "T3", "field_itemsize": 8, "particle_float_itemsize": 8,
-                      "index_itemsize": 8, "type_itemsize": 8, "extra": [], "required_fields": [],
-                      "min_attributes": 0, "memory_dtypes": [], "source": {}}
+            frozen = ev.freeze_schema(tv.FAKE_H5PY, src, "b", "T3")
             import time as _t
             r = RD.step([src], frozen, "b", "/enzo", os.path.join(tmp, "hs23"), _t.time() + 3600, 10 ** 8, 10,
                         tv.FakeRestart(), h5py=tv.FAKE_H5PY, backend=FakeBackend())
@@ -380,9 +378,7 @@ class StepWiring(unittest.TestCase):
                 os.makedirs(d)
                 from experiments.stg04_3d.t1.test_real_dump import three_d
                 src = three_d(d)
-                frozen = {"build": "b", "role": "T3", "field_itemsize": 8, "particle_float_itemsize": 8,
-                          "index_itemsize": 8, "type_itemsize": 8, "extra": [], "required_fields": [],
-                          "min_attributes": 0, "memory_dtypes": [], "source": {}}
+                frozen = ev.freeze_schema(tv.FAKE_H5PY, src, "b", "T3")
                 import time as _t
                 r = RD.step([src], frozen, "b", "/enzo", os.path.join(tmp, "hs23"), _t.time() + 3600, 10 ** 8, 10,
                             tv.FakeRestart(), h5py=tv.FAKE_H5PY)
@@ -412,9 +408,7 @@ class WholeStep(unittest.TestCase):
                     if prm.get("StopCycle") == prm.get("InitialCycleNumber"):
                         return reload_(argv, cwd, timeout, on_start)        # the verifier's reload
                 return chunk(argv, cwd, timeout, on_start)
-            frozen = {"build": "b", "role": "T3", "field_itemsize": 8, "particle_float_itemsize": 8,
-                      "index_itemsize": 8, "type_itemsize": 8, "extra": [], "required_fields": [],
-                      "min_attributes": 0, "memory_dtypes": [], "source": {}}
+            frozen = ev.freeze_schema(tv.FAKE_H5PY, src, "b", "T3")
             import time as _t
             r = RD.step([src], frozen, "b", "/enzo", os.path.join(tmp, "hs23"), 3600.0, 10 ** 8, 10,
                         execute, h5py=tv.FAKE_H5PY, backend=FakeBackend(), chunk_text=problems.chunk64_text(GAS),
