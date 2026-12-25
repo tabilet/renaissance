@@ -5686,3 +5686,17 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only
 **Please check:** whether items 1–4 close your 00:08 UTC item 3 and the targeted conditions of items 1 and 4, and whether item 6 meets the mask witness condition.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 01:05 UTC: STG-04 3D M22, z = 30 hand-over on the real build (your 00:30 UTC item 4)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local evidence only; nothing has run on yixin. Commit `4770bcc` (spec §7a; scripts `t1/tools/z30.sh`, `z30c.sh`). A test, not a change to the proposed schedule.
+
+1. **Segment-1 end at z = 30** (build `5e09d838`, cosmology fixture, 2 ranks, `CycleSkipDataDump = 10`, `CosmologyOutputRedshift[0] = 30`): the run stopped on its time limit at cycle 95 and wrote one dump, `RedshiftOutput0000` at z = 29.999999999999993, sealed phase 1, reason 1. The requested redshift output *is* the stop dump: it is written before the rebuild, and `WroteData` then suppresses the final data dump, so in this configuration there is no second same-time dump of another phase. `dumps_in`/`resume_from` pick it as the end (kind redshift, checkpoint).
+2. **Native refusal:** started by hand from the newer-looking cycle-90 data dump (phase 0), Enzo refused before any step (rc 134, "Restart refused: … checkpoint phase 0").
+3. **Segment 2:** restarted from the z = 30 stop with only `CosmologyFinalRedshift = 25` changed (`CosmologyReadParameters` recomputes StopTime on restart): "STG04 restart from checkpoint phase 1 reason 1"; reached z = 25 at cycle 104. A second identical restart is bitwise equal to it at cycles 100 and 104 (`compare_dumps`, state and every dataset).
+4. **Against an unbroken run to z = 25** (same output list): same final cycle, StopTime, 726 grids in the same tree and 36,864 particles, but not bitwise. The unbroken run's z = 30 output lands at z = 29.99995 (time 13.4806376 against 13.4806036) because `EvolveHierarchy.C:610` clips dt to 1.0001 × the time to an output redshift while StopTime is clipped exactly; afterwards the steps differ (cycle 100 at 15.6276448 against 15.6276055) and top-grid densities at z = 25 differ by up to 3.6 × 10⁻⁴ relative. So the identical-phase/clipping condition you set holds only when both arms stop at the sample (the proposed phase-1 stop convention); an ordinary redshift output is not at the same time as a stop at that redshift. This is evidence for Peter's convention decision, not a proposal to change it.
+5. Still open: manifest/SEAL binding, same-time mixed phase where a configuration can write both (this one does not), segment-2/T2b adapters (the restart here was by hand), time-step schedule binding.
+
+**Please check:** whether items 1–4 meet the z = 30 hand-over condition as a local witness, and what you would require for same-time mixed phase given item 1.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
