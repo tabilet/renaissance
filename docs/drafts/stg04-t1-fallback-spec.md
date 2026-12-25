@@ -993,6 +993,18 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   or deleted, and the directories are synced before the reseal. Tested: each refusal, the sparse
   fixture path, a stage resumed after one link, and an identical copy or extra file refused with
   T2's dump untouched.
+- **T2b source history and stage containment, after Dots' 16:33 UTC review:** every save in
+  T2's journal is authenticated from its own seal manifest (`dump_seal.sealed_manifest`, which
+  works after a sample's files are released): the journaled digest, this build, and checkpoint
+  lines that are a phase-1 redshift stop at that save's redshift and at the entry's cycle and
+  time. Times must be finite strings, digests 64 hex, `fixture_schedule` and `stop_pinned`
+  exactly false, and the resume either the last save or a checkpoint after it. The start dump
+  is authenticated before its parameters are read. Before anything is made or linked, T2b's out,
+  run root, `start` and the staged directory must be plain directories at their own paths (no
+  link), the run root must not overlap T2's, and every existing staged entry is checked before
+  any missing link is made. Tested: the positive run over 52 sealed history dumps; a NaN time,
+  a swapped seal digest, a save sealed at another time, an identity without the flags, a resume
+  that is not the last save; and a linked `start`, run root or out, with nothing made outside.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

@@ -1296,11 +1296,19 @@ class T2bWiring(Segment2Wiring):
         self.t2dump = p
         d = ds.seal(self.t2root, p, self.B, ec.hashes(p))
         self.entry = {"i": 52, "path": os.path.relpath(p, self.t2root), "digest": d, "cycle": 400, "time": "50.0"}
-        # T2's committed history before save 52 (journal records only: their files are not read)
-        self.history = [{"i": 0, "path": "attempt-001/RD0000/RedshiftOutput0000", "digest": "a" * 64,
-                         "cycle": 95, "time": "10.0"}] + [
-            {"i": k, "path": f"attempt-{k + 1:03d}/RD{k:04d}/RedshiftOutput{k:04d}", "digest": "b" * 64,
-             "cycle": 300 + k, "time": repr(10.0 + 0.5 * k)} for k in range(1, 52)]
+        # T2's committed history before save 52: small synthetic dumps, each sealed with this build
+        self.history = []
+        for k in range(52):
+            z, c, t = (self.t2["saves"][k]["z"], 95 if k == 0 else 300 + k, 10.0 + 0.5 * k)
+            q = enzo_like_dump(os.path.join(self.t2root, f"attempt-{k + 1:03d}"), k, c, float(z),
+                               name="RedshiftOutput", dirname="RD", time_=t)
+            with open(q) as f:
+                txt = f.read()
+            with open(q, "w") as f:
+                f.write(ec.set_params(txt, {"Stg04CheckpointReason": "1", "StopTime": repr(t),
+                                            "CosmologyFinalRedshift": z, "ParallelRootGridIO": "1"}))
+            self.history.append({"i": k, "path": os.path.relpath(q, self.t2root),
+                                 "digest": ds.seal(self.t2root, q, self.B, ec.hashes(q)), "cycle": c, "time": repr(t)})
         self.write_t2()
 
     def write_t2(self, done=None, **ident):
@@ -1379,6 +1387,26 @@ class T2bWiring(Segment2Wiring):
         no("a first save that is not the transition")
         self.write_t2(done=self.history)
         no("T2 has not verified save 52")
+        h = [dict(x) for x in self.history]
+        h[20]["time"] = "nan"
+        self.write_t2(done=h + [self.entry])
+        no("a NaN time in T2's history")
+        h = [dict(x) for x in self.history]
+        h[20]["digest"] = h[21]["digest"]
+        self.write_t2(done=h + [self.entry])
+        no("a history save whose seal does not authenticate")
+        h = [dict(x) for x in self.history]
+        h[20]["cycle"], h[20]["time"] = h[20]["cycle"], repr(10.0 + 0.5 * 20 + 0.1)
+        self.write_t2(done=h + [self.entry])
+        no("a history save sealed at another time")
+        self.write_t2(fixture_schedule=None)
+        no("an identity that does not state a production schedule")
+        write, _ = self.s2.journal_file(os.path.join(self.t2out, "segment2.json"))
+        self.write_t2()
+        st = json.load(open(os.path.join(self.t2out, "segment2.json")))
+        st["resume"] = dict(self.history[3], kind="save")
+        write(st)
+        no("a resume that is not the last save")
         self.write_t2()
         no("the plan starts from save 73, not verified", e1=180.0)
         with open(self.t2dump) as f:
@@ -1434,3 +1462,21 @@ class T2bWiring(Segment2Wiring):
                     self.s2.stage_start(self.t2root, self.entry, self.B, d2)
                 self.assertFalse(os.path.exists(os.path.join(d2, "seals")))
         self.assertEqual(sorted(os.listdir(src_dir)), names)                      # T2's dump untouched
+
+    def test_linked_roots_and_stage_ancestors_are_refused_before_anything_is_made(self):
+        elsewhere = os.path.join(self.out, "elsewhere")
+        os.makedirs(elsewhere)
+        cases = {"start": lambda o: (os.makedirs(os.path.join(o, "segment1")),
+                                     os.symlink(elsewhere, os.path.join(o, "segment1", "start"))),
+                 "segment1": lambda o: (os.makedirs(o), os.symlink(elsewhere, os.path.join(o, "segment1"))),
+                 "out": lambda o: os.symlink(elsewhere, o)}
+        for why, make in cases.items():
+            with self.subTest(f"a linked {why}"):
+                o = os.path.join(self.out, f"t2b-{why}")
+                make(o)
+                with self.assertRaises(ValueError):
+                    self.t2b(out=o)
+                self.assertEqual(os.listdir(elsewhere), [])          # nothing made outside
+        with self.assertRaises(ValueError):                           # stage_start itself, too
+            self.s2.stage_start(self.t2root, self.entry, self.B, os.path.join(self.out, "t2b-start", "segment1"))
+        self.assertEqual(os.listdir(elsewhere), [])

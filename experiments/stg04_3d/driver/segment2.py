@@ -608,6 +608,27 @@ def delete_sealed(path, files):
     return True
 
 
+def plain_dirs(root, parts, other_root=None):
+    """Refuse unless root and each existing directory under it along parts is a plain directory
+    (no link anywhere, the real path where the names say), and root is neither other_root nor
+    inside it nor around it."""
+    r = os.path.abspath(root)
+    if os.path.islink(r) or not os.path.isdir(r) or os.path.realpath(r) != r:
+        raise ValueError(f"{root} is not a plain directory at its own path")
+    if other_root is not None:
+        o = os.path.realpath(other_root)
+        if r == o or r.startswith(o + os.sep) or o.startswith(r + os.sep):
+            raise ValueError("T2b's run root and T2's overlap")
+    cur = r
+    for part in parts:
+        cur = os.path.join(cur, part)
+        if os.path.lexists(cur):
+            if os.path.islink(cur) or not os.path.isdir(cur):
+                raise ValueError(f"{cur} is not a plain directory")
+        else:
+            break
+
+
 def stage_start(src_root, src_entry, binary_sha256, dst_root):
     """T2b's save 0 from T2's journaled save src_entry {path, digest, cycle, time}: T2's seal is
     authenticated, the dump's files are hard-linked (never copied: the same bytes, inode checked)
@@ -617,6 +638,7 @@ def stage_start(src_root, src_entry, binary_sha256, dst_root):
     import errno
     from experiments.stg04_3d.driver import dump_seal as ds
     src = os.path.join(src_root, src_entry["path"])
+    plain_dirs(dst_root, ("start",), src_root)     # before anything is read, made or linked
     p, files = ds.authenticate(src_root, src, src_entry.get("digest"), binary_sha256)
     if p:
         raise ValueError("T2's start dump does not authenticate: " + "; ".join(p))
@@ -633,24 +655,30 @@ def stage_start(src_root, src_entry, binary_sha256, dst_root):
     # crash-safe and idempotent (Dots' 16:13 UTC review, item 3): whatever an earlier stage left
     # must be exactly links to T2's very files (device and inode), under the sealed names only;
     # what is missing is linked now; anything else is refused and nothing is copied or deleted
-    if os.path.lexists(dst_dir) and (os.path.islink(dst_dir) or not os.path.isdir(dst_dir)):
-        raise ValueError("T2b's staged start is not a plain directory")
-    os.makedirs(dst_dir, exist_ok=True)
-    extra = sorted(set(os.listdir(dst_dir)) - set(files))
+    plain_dirs(dst_root, ("start", d), src_root)
+    have = sorted(os.listdir(dst_dir)) if os.path.isdir(dst_dir) else []
+    extra = sorted(set(have) - set(files))
     if extra:
         raise ValueError(f"T2b's staged start holds files T2's seal does not name: {extra}")
-    for name in sorted(files):
-        a, b = os.path.join(os.path.dirname(src), name), os.path.join(dst_dir, name)
-        if not os.path.lexists(b):
-            try:
-                os.link(a, b)
-            except OSError as e:
-                if e.errno == errno.EXDEV:
-                    raise ValueError("T2b's run root is not on T2's filesystem: its start cannot be linked") from e
-                raise
-        sa, sb = os.lstat(a), os.lstat(b)
+
+    def same(name):
+        sa, sb = os.lstat(os.path.join(os.path.dirname(src), name)), os.lstat(os.path.join(dst_dir, name))
         if not st_.S_ISREG(sb.st_mode) or (sa.st_dev, sa.st_ino) != (sb.st_dev, sb.st_ino):
             raise ValueError(f"the staged {name} is not a hard link to T2's file")
+    for name in have:                              # every existing entry first, then the links
+        same(name)
+    for x in (os.path.join(dst_root, "start"), dst_dir):
+        if not os.path.isdir(x):
+            os.mkdir(x)
+    plain_dirs(dst_root, ("start", d), src_root)
+    for name in sorted(set(files) - set(have)):
+        try:
+            os.link(os.path.join(os.path.dirname(src), name), os.path.join(dst_dir, name))
+        except OSError as e:
+            if e.errno == errno.EXDEV:
+                raise ValueError("T2b's run root is not on T2's filesystem: its start cannot be linked") from e
+            raise
+        same(name)
     for x in (dst_dir, os.path.dirname(dst_dir), dst_root):
         ds._fsync_dir(x)
     digest = ds.seal(dst_root, dst, binary_sha256, {n: v["sha256"] for n, v in files.items()})

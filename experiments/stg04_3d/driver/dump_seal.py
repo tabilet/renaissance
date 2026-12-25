@@ -235,6 +235,14 @@ def _authenticate(root, param_path, digest, binary_sha256):
 def manifest_files(root, param_path, digest):
     """(problems, the sealed file names) from the seal manifest alone, whether or not the dump's
     files are still there: the release intent's authentication after a crash."""
+    p, m = sealed_manifest(root, param_path, digest)
+    return p, (None if p else sorted(m["files"]))
+
+
+def sealed_manifest(root, param_path, digest, binary_sha256=None):
+    """(problems, the seal manifest) authenticated against the journal's digest from the seal
+    alone, whether or not the dump's files are still there: a released sample's lineage (its
+    checkpoint lines, build and file inventory) stays provable."""
     if os.path.isdir(os.path.dirname(param_path)):
         try:
             rel = relative(root, param_path)
@@ -257,11 +265,15 @@ def manifest_files(root, param_path, digest):
         return ["the seal is not a read-only regular file"], None
     body = _read(target)
     if not digest or hashlib.sha256(body).hexdigest() != digest:
-        return ["the seal does not match the intent's digest"], None
+        return ["the seal does not match the journaled digest"], None
     m = json.loads(body)
     if canonical(m) != body or m.get("path") != rel or m.get("name") != os.path.basename(param_path):
         return ["the seal names another dump"], None
     names = sorted(m.get("files") or {})
     if not names or any("/" in f or f in ("", ".", "..") for f in names):
         return ["the seal's file names are not plain names"], None
-    return [], names
+    if binary_sha256 is not None and m.get("binary_sha256") != binary_sha256:
+        return ["the seal names another build"], None
+    if not isinstance(m.get("params"), dict) or set(m["params"]) != set(PARAM_KEYS):
+        return ["the seal's checkpoint lines are not the sealed set"], None
+    return [], m

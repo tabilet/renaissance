@@ -395,58 +395,102 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
 
 
 def t2_source_problems(st, t2_sched, j, binary_sha256, t2_root):
-    """Problems with taking T2's journaled save j as T2b's start (Dots' 16:13 UTC review, item
-    3): the journal is a whole segment-2 state with T2's identity on the generator's schedule and
-    the same build; its saves are a unique prefix 0, 1, 2, ... anchored at the identity's
-    transition, at T2's scheduled sample paths, with cycles and times increasing; it reaches
-    save j; save j is the dump its own entry names, whose native metadata is T2's save j after
-    save j - 1 (or the z = 30 transition)."""
+    """Problems with taking T2's journaled save j as T2b's start (Dots' 16:13 and 16:33 UTC
+    reviews): the journal is a whole segment-2 state with T2's identity on the generator's
+    schedule, the same build, and fixture_schedule and stop_pinned exactly false; its saves are a
+    unique prefix 0, 1, 2, ... anchored at the identity's transition, at T2's scheduled sample
+    paths, with finite times and cycles strictly increasing and 64-hex seal digests, and a resume
+    coherent with them; every save's seal manifest authenticates (from the seal alone, so a
+    sample released later stays provable) with this build, its checkpoint lines a phase-1
+    redshift stop at that save's redshift and at the entry's cycle and time; it reaches save j,
+    whose dump itself authenticates and whose native metadata is T2's save j after save j - 1 (or
+    the z = 30 transition)."""
+    import math
+    import re as _re
+    from experiments.stg04_3d.driver import dump_seal as ds
+    from experiments.stg04_3d.driver import sample_schedule as ss
     from experiments.stg04_3d.driver import segment2 as s2
+    hex64 = _re.compile(r"^[0-9a-f]{64}$")
     p = [f"T2's journal lacks {k}" for k in s2.STATE if k not in st]
     if p:
         return p
     idt, done = st["identity"], st["done"]
+    if not isinstance(idt, dict) or not isinstance(done, list):
+        return ["T2's journal identity or saves are malformed"]
     if idt.get("run") != "T2" or idt.get("schedule_digest") != t2_sched["digest"]:
         p.append("the journal is not T2's on the generator's T2 schedule")
     if idt.get("binary_sha256") != binary_sha256:
         p.append("T2 ran another build")
-    if idt.get("fixture_schedule") or idt.get("stop_pinned"):
-        p.append("T2 ran a fixture schedule or a pinned stop")
+    if idt.get("fixture_schedule") is not False or idt.get("stop_pinned") is not False:
+        p.append("T2's identity does not state a production schedule and an unpinned stop")
     n = len(t2_sched["saves"])
-    if not done or len(done) > n or [x.get("i") for x in done] != list(range(len(done))):
+    if (not done or len(done) > n or any(not isinstance(x, dict) for x in done)
+            or [x.get("i") for x in done] != list(range(len(done)))):
         return p + ["T2's saves are not a prefix 0, 1, 2, ... of its schedule"]
     tr = idt.get("transition")
-    if not tr or {k: done[0].get(k) for k in ("path", "digest")} != tr:
+    if not isinstance(tr, dict) or {k: done[0].get(k) for k in ("path", "digest")} != tr:
         p.append("T2's first save is not its identity's transition")
-    for x in done[1:]:
-        want = list(ss_sample_name(x["i"], t2_sched))
-        if not isinstance(x.get("path"), str) or x["path"].split("/")[-2:] != want:
+    for x in done:
+        if not isinstance(x.get("path"), str) or not isinstance(x.get("digest"), str) or not hex64.match(x["digest"]):
+            p.append(f"T2's save {x['i']} has no path or no seal digest")
+        elif x["i"] and x["path"].split("/")[-2:] != list(ss.sample_name(x["i"], t2_sched)):
             p.append(f"T2's save {x['i']} is not at its scheduled sample path")
-    paths = [x.get("path") for x in done]
+    if p:
+        return p
+    paths = [x["path"] for x in done]
     if len(set(paths)) != len(paths):
         p.append("a T2 path appears twice")
     cyc = [x.get("cycle") for x in done]
     if any(not isinstance(c, int) or isinstance(c, bool) for c in cyc) or any(b <= a for a, b in zip(cyc, cyc[1:])):
         p.append("T2's cycles do not increase")
-    try:
-        ts = [float(x.get("time")) for x in done]
-        if any(b <= a for a, b in zip(ts, ts[1:])):
-            p.append("T2's times do not increase")
-    except (TypeError, ValueError):
-        p.append("a T2 time is not a number")
+    ts = []
+    for x in done:
+        try:
+            t = float(x.get("time"))
+        except (TypeError, ValueError):
+            t = float("nan")
+        if not isinstance(x.get("time"), str) or not math.isfinite(t):
+            p.append(f"T2's save {x['i']} has no finite time")
+        ts.append(t)
+    if not p and any(not b > a for a, b in zip(ts, ts[1:])):
+        p.append("T2's times do not increase")
+    r = st.get("resume")
+    if not isinstance(r, dict) or r.get("kind") not in ("save", "checkpoint"):
+        p.append("T2's journal has no coherent resume point")
+    elif r["kind"] == "save" and {k: r.get(k) for k in ("i", "path", "digest", "cycle", "time")} != done[-1]:
+        p.append("T2's resume is a save but not its last one")
+    elif r["kind"] == "checkpoint" and not (isinstance(r.get("cycle"), int) and r["cycle"] > done[-1]["cycle"]):
+        p.append("T2's resume checkpoint is not after its last save")
+    if p:
+        return p
+    for x in done:                                       # every save's lineage, from its seal
+        q, m = ds.sealed_manifest(t2_root, os.path.join(t2_root, x["path"]), x["digest"], binary_sha256)
+        if q:
+            p.append(f"T2's save {x['i']}: " + "; ".join(q))
+            continue
+        prm = m["params"]
+        z = ss._float(prm.get("CosmologyCurrentRedshift"))
+        if prm.get("Stg04CheckpointPhase", "").strip() != "1" or prm.get("Stg04CheckpointReason", "").strip() != "1":
+            p.append(f"T2's save {x['i']} was not sealed as a phase-1 redshift stop")
+        if z is None or not abs(z - float(t2_sched["saves"][x["i"]]["z"])) <= 1e-9:
+            p.append(f"T2's save {x['i']} was not sealed at its redshift")
+        if prm.get("InitialCycleNumber") != str(x["cycle"]) or prm.get("InitialTime") != x["time"]:
+            p.append(f"T2's save {x['i']} was not sealed at its journaled cycle and time")
     if j >= len(done):
         return p + [f"T2 has not verified its save {j}, T2b's start"]
     if p:
         return p
     e = done[j]
-    prm = enzo_chunk.read_params(os.path.join(t2_root, e["path"]))
+    src = os.path.join(t2_root, e["path"])
+    q, _ = ds.authenticate(t2_root, src, e["digest"], binary_sha256)     # before reading it
+    if q:
+        return ["T2's start dump does not authenticate: " + "; ".join(q)]
+    prm = enzo_chunk.read_params(src)
     if j == 0:
-        z = prm.get("CosmologyCurrentRedshift")
-        if not (prm.get("Stg04CheckpointPhase", "").strip() == "1" and prm.get("Stg04CheckpointReason", "").strip() == "1"
-                and z is not None and abs(float(z) - 30.0) <= 1e-9 and prm.get("InitialTime") == prm.get("StopTime")):
-            p.append("T2's transition is not a phase-1 redshift stop at z = 30 at its own stop")
+        z = ss._float(prm.get("CosmologyCurrentRedshift"))
+        if z is None or not abs(z - 30.0) <= 1e-9 or prm.get("InitialTime") != prm.get("StopTime"):
+            p.append("T2's transition is not at z = 30 at its own stop")
     else:
-        from experiments.stg04_3d.driver import sample_schedule as ss
         p += ss.dump_problems(t2_sched, j, prm, e["path"], done[j - 1]["cycle"], done[j - 1]["time"])
     if prm.get("InitialCycleNumber") != str(e["cycle"]) or prm.get("InitialTime") != e["time"]:
         p.append("T2's start dump is not its journal entry (cycle or time)")
@@ -471,7 +515,9 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
     from experiments.stg04_3d.params import generator as g
     if getattr(t2_cfg, "name", None) != "T2":
         raise ValueError("T2b runs from T2's configuration")
-    a, b = os.path.realpath(out_t2), os.path.realpath(out)
+    a, b = os.path.realpath(out_t2), os.path.realpath(os.path.abspath(out))
+    if os.path.islink(os.path.abspath(out)):
+        raise ValueError("T2b's output is a link")
     if a == b or b.startswith(a + os.sep) or a.startswith(b + os.sep):
         raise ValueError("T2b's output must be distinct from T2's and neither inside the other")
     t2_sched = ss.sealed(t2_cfg)
@@ -497,7 +543,11 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
             raise ValueError("T2's journal does not give T2b's start: " + "; ".join(bad))
         entry = st["done"][j]
     root = os.path.join(out, "segment1")
-    os.makedirs(root, exist_ok=True)
+    for x in (out, root):                          # plain directories before anything is made
+        if os.path.lexists(x) and (os.path.islink(x) or not os.path.isdir(x)):
+            raise ValueError(f"{x} is not a plain directory")
+        if not os.path.lexists(x):
+            os.makedirs(x)
     transition = s2.stage_start(t2_root, entry, kw["binary_sha256"], root)
     return build_segment2("T2b", out, binary, ranks, sched, transition, execute, cfg=g.VARIANTS["T2b"],
                           source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)), **kw)
