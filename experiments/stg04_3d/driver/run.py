@@ -31,6 +31,7 @@ import sys
 import time
 
 from experiments.stg04_3d.driver import chain, enzo_chunk, enzo_output as eo, enzo_verify, gates
+from experiments.stg04_3d.driver import memory_budget
 from experiments.stg04_3d.driver.segment1 import Segment1Runner
 from experiments.stg04_3d.params import generator as g
 
@@ -96,9 +97,15 @@ def segment1_gate(sizes, stops, measure=free_gb, path=ROOT):
 
 def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
                  measure=free_gb, clock=time.time, ic_dir=None, h5py=None, *, write_check,
-                 readback_approval=None, schema_kw=None, free_bytes=None, alive=None):
+                 readback_approval=None, schema_kw=None, free_bytes=None, alive=None,
+                 binary_sha256=None, memory_plan=None):
     if role != "T3":
         raise ValueError(f"{role} needs the driver's full write gate and segment 2 (not written)")
+    if memory_plan is None:
+        raise ValueError("a launch needs the sealed memory plan (driver/memory_budget)")
+    bad = memory_budget.parameter_problems(memory_plan(), enzo_text)
+    if bad:
+        raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
     h5 = h5py or _h5py()
     verdicts = []
     seg = os.path.join(out, "segment1")
@@ -111,7 +118,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
     holder = []                                   # the runner, once made: its one deadline
     deadline = lambda: holder[0].deadline if holder else None
     adapter = enzo_chunk.Segment1Enzo(seg, binary, ranks, enzo_text, phases, final_z=30.0,
-                                      deadline=deadline,
+                                      deadline=deadline, require_seal=True,
+                                      binary_sha256=binary_sha256,    # None: hashed from the file
                                       execute=execute, clock=clock, ic_dir=ic_dir,
                                       compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
                                                                                   scratch=os.path.join(out, "evidence", "compare")),
@@ -135,6 +143,17 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
         raise chain.StopRun(f"T3 does not delete dumps: {name}")
 
     limit = eo.wall_cap_s(enzo_text)
+    space_gate = gate
+    # the first chunk may use the plan's allowance; any later launch, a retry included, needs
+    # measured peaks from this build and rank count (Dots' 12:40 UTC review)
+    memory_gate = memory_budget.gate(memory_plan,
+                                     lambda: holder[0].invocations == 0 and holder[0].resume is None,
+                                     binary_sha256 or adapter.binary_sha256(), pause)
+
+    def gate():
+        space_gate()
+        memory_gate()
+
     runner = Segment1Runner(invoke=adapter.invoke, verify=verify, delete=delete, gate=gate,
                             pause=pause, clock=clock, charge=ledger.charge,
                             remaining_s=ledger.remaining_s, scan=adapter.scan,
@@ -142,7 +161,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                             one_chunk=True, reconcile=adapter.reconcile,
                             close_attempt=adapter.close_attempt,
                             current_attempt=adapter.current_attempt, keyed_charge=True,
-                            select_endpoint=adapter.select_endpoint)
+                            select_endpoint=adapter.select_endpoint,
+                            seal=adapter.seal, check_seal=adapter.check_seal)
     holder.append(runner)
     enzo_chunk.load_state(seg, runner)
     return runner, {"adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
@@ -182,6 +202,9 @@ def main(argv=None):
     ap.add_argument("--readback-approved", help="Peter's separate approval of read-back, as recorded")
     ap.add_argument("--schema", required=True,
                     help="T1's frozen schema for this build and role (t1 schema-<role>.json)")
+    ap.add_argument("--memory-plan", required=True,
+                    help="the sealed memory plan, JSON for driver/memory_budget (RAM and other "
+                         "resident memory are read fresh before every launch)")
     ap.add_argument("--execute", action="store_true")
     a = ap.parse_args(argv)
     if (a.build == "unpatched") != (a.write_check == "readback"):
@@ -212,10 +235,13 @@ def main(argv=None):
         print(json.dumps({"role": a.role, "out": out, "cpu_dumps_per_stop": n,
                           "budget_h": BUDGET_H[a.role], "wall_cap_s": eo.wall_cap_s(text)}, indent=1))
         return 0
+    with open(a.memory_plan) as f:
+        static = json.load(f)
     runner, ctx = build_runner(a.role, out, a.binary, a.ranks, phases, sizes, n,
                                enzo_chunk.execute_enzo, text, ic_dir=a.ics,
                                write_check=a.write_check, readback_approval=a.readback_approved,
-                               schema_kw=schema_kw)
+                               schema_kw=schema_kw, binary_sha256=got,
+                               memory_plan=lambda: memory_budget.live_plan(static))
     rec = {"role": a.role, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            "binary_sha256": got, "build": a.build,
            "ics": {f: t1run.sha256(os.path.join(a.ics, f)) for f in sorted(os.listdir(a.ics))

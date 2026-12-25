@@ -767,10 +767,24 @@ class Ledger(unittest.TestCase):
                 R.Ledger(os.path.join(d, "l.json"), 36.0)
 
 
+GiB = 2 ** 30
+
+
+def t3_memory(**kw):
+    """A sealed memory plan as T3 would carry it (synthetic figures), with fresh host readings."""
+    p = {"ranks": 8, "root_rank": 0, "parallel_root_grid_io": True, "combined_cells": 0,
+         "baryon_fields": 15, "attributes": 1, "new_and_old": True, "derived_output_fields": 0,
+         "write_scratch_bytes": 0, "running": [1.5 * GiB] * 8, "running_source": "allowance",
+         "largest_grid_particles": [2 * 256 ** 3 // 8] * 8, "largest_grid_cells": [134 ** 3] * 8,
+         "ram_bytes": 22 * GiB, "others_bytes": 2 * GiB}
+    p.update(kw)
+    return lambda: p
+
+
 class T3(unittest.TestCase):
     SIZES = gates.Sizes(transient=1.0, retained=1.0)
 
-    def _run(self, measure, chunks, write_check="fletcher32", **kw):
+    def _run(self, measure, chunks, write_check="fletcher32", memory=None, **kw):
         with tempfile.TemporaryDirectory() as out:
             ics = os.path.join(out, "ics")
             os.makedirs(ics)
@@ -801,7 +815,9 @@ class T3(unittest.TestCase):
                 return t[0]
             runner, ctx = R.build_runner("T3", out, "/enzo", 8, ph, self.SIZES, 3, ex, text,
                                          measure=measure, clock=clock, ic_dir=ics, h5py=FAKE_H5PY,
-                                         write_check=write_check, free_bytes=lambda p: 10 ** 12, **kw)
+                                         write_check=write_check, free_bytes=lambda p: 10 ** 12,
+                                         binary_sha256="e" * 64,
+                                         memory_plan=memory or t3_memory(), **kw)
             try:
                 final = runner.write()
             except chain.StopRun as e:
@@ -824,6 +840,9 @@ class T3(unittest.TestCase):
         iv = ctx["adapter"].budgets[0]["interval_s"]          # wall limit, less what the
         self.assertEqual(len(ctx["timeouts"]), 1)             # attempt's one deadline has
         self.assertTrue(iv - 600.0 < ctx["timeouts"][0] <= iv)  # already spent
+        # the kept checkpoint is sealed for any later restart, and the wiring requires the check
+        self.assertEqual(list(runner.seals), [final])
+        self.assertTrue(ctx["adapter"].require_seal and runner.check_seal and runner.seal)
 
     def test_write_check_is_explicit(self):
         with self.assertRaises(TypeError):
@@ -842,10 +861,24 @@ class T3(unittest.TestCase):
         self.assertIsNone(final)
         self.assertIn("write gate", why)
 
+    def test_memory_gate_stops_before_launch(self):
+        # the real pre-launch path: a plan over 85% of RAM pauses the run before Enzo starts
+        final, why, ctx = self._run(lambda p: 1000.0, [[(1, 50, 150.0)]],
+                                    memory=t3_memory(running=[2.5 * GiB] * 8))
+        self.assertIsNone(final)
+        self.assertIn("memory budget", why)
+        self.assertEqual(ctx["adapter"].budgets, [])                   # never invoked
+        final, why, ctx = self._run(lambda p: 1000.0, [[(1, 50, 150.0)]],
+                                    memory=t3_memory(running=[1.5 * GiB] * 7))
+        self.assertIn("one entry per rank", why)
+        with self.assertRaises(ValueError):                             # bound to the launched file
+            self._run(lambda p: 1000.0, [[(1, 50, 150.0)]],
+                      memory=t3_memory(parallel_root_grid_io=False, tiles=[[0, 10, 10]], combined_cells=10))
+
     def test_cli_refusals(self):
         base = ["--binary", "x", "--binary-sha256", "y", "--ranks", "8", "--phases", "{}",
                 "--sizes", "{}", "--cycle-min-s", "1", "--cycle-max-s", "2", "--gas-state", "{}",
-                "--ics", "/x"]
+                "--ics", "/x", "--memory-plan", "/x.json"]
         for role in ("T2", "T2b", "main"):
             with self.assertRaises(SystemExit):
                 R.main([role, "--build", "patched", "--write-check", "fletcher32"] + base)
@@ -869,7 +902,7 @@ class T3(unittest.TestCase):
             base = ["T3", "--binary", binary, "--binary-sha256", sha, "--build", "patched",
                     "--write-check", "fletcher32", "--ranks", "8", "--phases", "{}",
                     "--sizes", "{}", "--cycle-min-s", "1", "--cycle-max-s", "2",
-                    "--gas-state", "{}", "--ics", d]
+                    "--gas-state", "{}", "--ics", d, "--memory-plan", os.path.join(d, "m.json")]
             with self.assertRaises(SystemExit):
                 R.main(base)                                           # no --schema at all
             p = enzo_like_dump(d, 3, 40, 61.0)

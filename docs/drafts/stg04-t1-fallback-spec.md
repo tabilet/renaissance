@@ -799,16 +799,38 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   rebuild; stops moved to scheduled cycles 35 and 15), plus one root tile per rank whose active
   cells cover the top grid. Six new records on `c00f956c` pass (`mask2_*`; census 8 / 16 / 64
   collapse, 166 / 190 / 252 cosmology); 11 tampered copies of one fail.
-- **Memory budget (sealed plan input):** with the production build's 64-bit integers, the
-  canonical sort's extra memory is 16 bytes per particle of the grid being sorted (correcting the
-  12 stated earlier for 32-bit ints; 512 MiB measured for 33,554,432 shuffled particles). A write
-  on more than one rank adds, on the rank holding the temporary combined top grid, 72 bytes per
-  level-0 particle for the copy, 16 for its sort, and the copy's baryon fields: at the planned
-  size (2 × 256³ particles, all on the top grid in the worst case, 262³ cells with ghosts, 15
-  fields) about 4.8 GiB. `driver/memory_budget.launch_problems` refuses a launch when the sum of
-  the per-rank running peaks measured in T2 plus that write extra passes the watcher's 85% of RAM
-  (yixin: about 22 GiB, so 18.7 GiB). T2 measures the running peaks and the top grid's particle
-  count at the planned ranks.
+- **Memory budget (sealed plan input; revised after Dots' 12:40 UTC review):** the build's word
+  sizes (8-byte `int`, `float`, `FLOAT`, `PINT`; 4 attribute slots) give 72 + 8A bytes per
+  particle, 120 bytes per `particle_data` transfer record and 16 bytes per particle for the
+  canonical sort. **The production plan sets `ParallelRootGridIO = 1`**, so no combined top grid
+  is built: each rank writes its own grids, and a write's extra is, summed over ranks, the
+  writer's sort of the largest grid plus `Grid_WriteGrid`'s field and particle scratch (16 + 24
+  bytes per particle, 8 bytes per cell per field written at once and per derived field); about
+  1.5 GiB at 8 equal tiles of the planned size. With `ParallelRootGridIO = 0` (the qualification
+  fixtures), the root's construction (combined fields, twice for data and restart dumps; each
+  tile's region buffer; then each tile's 120-byte records plus the old and the reallocated
+  combined arrays alive together), the combined sort and the write are bounded separately and
+  their maximum taken, with every sender's region and particle buffers counted live: about
+  11.6 GiB extra for 8 equal tiles at the planned size, 15.3 GiB for a dump, which would not fit
+  yixin. Rank-local rebuild sorts never overlap a write and are a separate maximum.
+  `driver/memory_budget.launch_problems` refuses bad or incoherent inputs (non-finite, negative,
+  fractional or boolean counts, a missing rank, tiles off the topology, the wrong word sizes),
+  binds the plan's `ParallelRootGridIO` and attribute count to the launched file, reads RAM
+  (MemTotal or the cgroup limit) and memory already in use fresh before every launch, and refuses
+  past 85% of RAM. A plan's running peaks are either its conservative allowance, accepted only for
+  a run's first launch, or measured on the same build and rank count, with the measured write
+  high-water not above the model's projection. `driver/run.py` runs this check in the gate before
+  every chunk, and the T3 test shows the pause with Enzo never started.
+- **Sealed restart dumps:** a dump is sealed once, just before it becomes the resume point: its
+  whole directory listed (only regular files of that dump; anything else refuses), every file's
+  size and SHA-256, its checkpoint lines and the build's hash in a canonical manifest created
+  once (an existing seal is never overwritten, and a second seal must match byte for byte), the
+  manifest and the dump made read-only, and the manifest's SHA-256 journaled. Before every
+  restart the runner checks it live against the journal (manifest bytes, canonical form,
+  identity, build, exactly the listed files, sizes, hashes, no write bit, checkpoint lines), and
+  the adapter refuses a restart that was not checked just before or whose launch-time hashes
+  differ from the sealed files. A dump that cannot be sealed is evidence and nothing is promoted
+  (`driver/dump_seal`, `test_dump_seal`).
 - **Failed-chunk controls (Dots' 03:12, 01:07 UTC):** through the real scanner and runner, a
   same-cycle pair whose redshift copy fails verification, mid-segment and at the end, and a
   chunk ending on phase-0 saves only (one or two at that cycle), each raise, keep the earlier

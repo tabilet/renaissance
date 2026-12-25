@@ -62,13 +62,15 @@ import signal
 import subprocess
 import time
 
+from experiments.stg04_3d.driver import dump_seal
 from experiments.stg04_3d.driver import enzo_output as eo
 from experiments.stg04_3d.driver.segment1 import ChunkOutput
 
 JOURNAL = "journal.json"
 INFLIGHT = "inflight.json"
 ATTEMPT_ENV = "STG04_ATTEMPT"
-STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted")
+STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted",
+                "seals")
 Z_RTOL = 1e-6
 TIMEOUT_RC = 124
 STRAY_RC = 86                  # Enzo's leader exited but left processes of its group running
@@ -442,7 +444,7 @@ class Segment1Enzo:
     def __init__(self, root, binary, ranks, enzo_text, phases, final_z, execute=None,
                  redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
                  alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
-                 deadline=None, stop_s_for=None):
+                 deadline=None, stop_s_for=None, require_seal=False, binary_sha256=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
@@ -458,7 +460,25 @@ class Segment1Enzo:
         # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
         # T1's HS-23 split legs only (source notes §34)
         self.stop_s_for = stop_s_for
+        # with require_seal a restart is launched only from a dump whose seal check_seal has just
+        # passed, and the hashes taken at launch must equal the sealed files (driver/dump_seal)
+        self.require_seal, self._binary_sha256, self._sealed_ok = require_seal, binary_sha256, {}
         os.makedirs(root, exist_ok=True)
+
+    # -- seals ----------------------------------------------------------------------------
+    def binary_sha256(self):
+        if self._binary_sha256 is None:
+            self._binary_sha256 = sha256(self.binary)
+        return self._binary_sha256
+
+    def seal(self, name):
+        return dump_seal.seal(self.root, name, self.binary_sha256())
+
+    def check_seal(self, name, digest):
+        bad = dump_seal.check(self.root, name, digest, self.binary_sha256())
+        if not bad:
+            self._sealed_ok[name] = dump_seal.files_of(self.root, name)
+        return bad
 
     # -- the in-flight record -------------------------------------------------------------
     def _inflight_path(self):
@@ -634,6 +654,10 @@ class Segment1Enzo:
             for f in dump_files(resume):
                 os.chmod(f, 0o444)                      # shared inode: links are read-only too
             before = hashes(resume)
+            if self.require_seal and before != self._sealed_ok.pop(resume, None):
+                os.rmdir(here)
+                raise RuntimeError(f"the resume dump {resume} was not checked against its seal "
+                                   "just before launch, or changed since")
             self._inflight(resume_sha256=before)
             for f in dump_files(resume):
                 if os.path.basename(f) == name:
@@ -852,5 +876,6 @@ def load_state(root, runner):
     if missing:
         raise ValueError(f"journal lacks {sorted(missing)}")
     for k in STATE_FIELDS:
-        setattr(runner, k, list(st[k]) if isinstance(st[k], list) else st[k])
+        v = st[k]
+        setattr(runner, k, list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
     return runner

@@ -28,7 +28,7 @@ def write_dump(cwd, number, cycle, z, kind="data", grids=2, phase=1):
     os.makedirs(d, exist_ok=True)
     stem = os.path.join(d, f"{name}{number:04d}")
     with open(stem, "w") as f:
-        f.write(f"InitialCycleNumber  = {cycle}\nCosmologyCurrentRedshift    = {z}\n"
+        f.write(f"InitialCycleNumber  = {cycle}\nInitialTime = {cycle * 0.5}\nCosmologyCurrentRedshift    = {z}\n"
                 + "".join(f"{k} = {v}\n" for k, v in ec.OUTPUT_LAYOUT.items())
                 + "GlobalDir = .\n" + "".join(f"{k} = 0\n" for k in ec.OUTPUT_MODES_OFF)
                 + "RestartDumpNumber = 0\n" + "".join(f"{k} = 0\n" for k in ec.ORDER_OFF) +
@@ -522,7 +522,7 @@ class JournalAndRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             w = ec.journal_writer(root)
             st = {"resume": "a", "lineage": ["a"], "held": ["a"], "evidence": ["x"], "pending": [],
-                  "rescan": False, "final": None, "interrupted": []}
+                  "rescan": False, "final": None, "interrupted": [], "seals": {"DD0001/DD0001": "a" * 64}}
             w(st)
             self.assertFalse(os.path.exists(os.path.join(root, ec.JOURNAL + ".new")))
             r = ec.load_state(root, Segment1Runner(*[None] * 8))
@@ -801,7 +801,7 @@ class LaunchAndOwnership(unittest.TestCase):
             a._inflight(attempt=att, state="exited", started=5000.0, deadline=90000.0, pid=99)
             ec.journal_writer(root)({"resume": "x", "lineage": ["x"], "held": ["x"],
                                      "evidence": [], "pending": [], "rescan": False,
-                                     "final": "x", "interrupted": []})
+                                     "final": "x", "interrupted": [], "seals": {}})
             calls = []
             run = Segment1Runner(invoke=lambda *a_: calls.append(a_), verify=lambda n: True,
                                  delete=lambda n: True, gate=lambda: None, pause=None,

@@ -78,6 +78,8 @@ class Segment1Runner:
     current_attempt: object = None  # () -> the open attempt's id, the key of its charge
     keyed_charge: bool = False     # charge(seconds, key=...) -> False when that key was charged
     select_endpoint: object = None  # (verified names at the final z) -> the canonical one
+    seal: object = None        # (name) -> the dump's immutable seal digest (driver/dump_seal)
+    check_seal: object = None  # (name, digest) -> problems restarting from it now; [] is fine
     limit_s: float = eo.DAY_S
     one_chunk: bool = False    # T3: stop after the first verified checkpoint, release nothing
     resume: str = None         # the newest verified dump, where the next chunk starts
@@ -91,6 +93,7 @@ class Segment1Runner:
     charged_s: float = 0.0
     deadline: float = None     # the attempt's one absolute deadline (clock seconds)
     final: str = None
+    seals: dict = field(default_factory=dict)       # resume points' seal digests, journaled
 
     def write(self, save=None):
         """Run segment 1 to its transition dump; the driver calls it as save 0's writer."""
@@ -134,6 +137,13 @@ class Segment1Runner:
         if left <= 0:
             self.pause("no time left on the run's budget after the segment-1 checks")
         interval = min(self.limit_s, left)
+        if self.resume is not None and self.check_seal is not None:
+            # the dump restarted is the one sealed when it was promoted, byte for byte, with
+            # nothing added or removed (the manifest/SEAL item); otherwise nothing launches
+            bad = self.check_seal(self.resume, self.seals.get(self.resume))
+            if bad:
+                self.pause(f"the resume dump {self.resume} no longer matches its seal: "
+                           f"{'; '.join(bad)}")
         known = set(self.held) | set(self.evidence)
         launch = self.clock()
         self.invocations += 1
@@ -195,11 +205,24 @@ class Segment1Runner:
         if self.deadline is not None and self.clock() > self.deadline:
             self.pause("the attempt's deadline passed while its dumps were verified and compared")
         resume = end if end is not None else chosen[1]
+        seals = dict(self.seals)
+        if self.seal is not None:
+            try:
+                seals[resume] = self.seal(resume)         # once, before it can be promoted
+            except Exception as e:
+                if resume in self.held:
+                    self.held.remove(resume)
+                if resume not in self.evidence:
+                    self.evidence.append(resume)
+                self._save()
+                raise chain.Failure(f"segment-1 dump {resume} could not be sealed ({e}); the "
+                                    "earlier resume point is kept") from e
         lineage = self.lineage + [chosen[1]]
         if end is not None and lineage[-1] != end:
             lineage.append(end)
         final = end if end is not None else (resume if self.one_chunk else None)
         self.resume, self.lineage, self.final = resume, lineage, final
+        self.seals = {n: d for n, d in seals.items() if n in (resume, final)}
         self._save()                                      # the single promotion point
         if self.one_chunk:
             return                                        # timing only: kept, nothing released
@@ -284,7 +307,8 @@ class Segment1Runner:
             self.journal({"resume": self.resume, "lineage": list(self.lineage),
                           "held": list(self.held), "evidence": list(self.evidence),
                           "pending": list(self.pending), "rescan": self.rescan,
-                          "final": self.final, "interrupted": list(self.interrupted)})
+                          "final": self.final, "interrupted": list(self.interrupted),
+                          "seals": dict(self.seals)})
 
     def _release(self, keep):
         """Delete every verified held dump but the resume point; one not confirmed stays held.

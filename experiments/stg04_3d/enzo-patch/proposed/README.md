@@ -147,7 +147,9 @@ one buffer of the widest particle field. **Correction (Dec 25):** the production
 64-bit integers (`ENZO_INTEGERS = 64`, so Enzo's `int` is 8 bytes), which makes this 16 bytes per
 particle in both phases, not the 8 and 12 that the source comment and my 10:44 UTC request gave
 for 32-bit ints (measured 512 MiB for 33,554,432 shuffled particles, `t1/tools/sort_bench_int64.cc`;
-`driver/memory_budget.py` carries the figures into the launch budget). A writer's call
+`driver/memory_budget.py` carries the figures into the launch budget, with the combined-grid
+construction peak for `ParallelRootGridIO = 0` and the production setting `ParallelRootGridIO = 1`,
+where no combined copy is built). A writer's call
 that finds a grid out of order prints `STG04: writer reordered grid …` to stderr and counts it,
 so a run's logs show whether writer normalization ever had to move anything. On more than one
 rank with `ParallelRootGridIO = 0`, the writers write a temporary combined top grid that
