@@ -669,7 +669,15 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   3.6 × 10⁻⁴ relative. So a paired comparison that crosses a planned sample must stop exactly
   there in both arms (the proposed phase-1 stop convention); an ordinary redshift output is not
   at the same time as a stop at that redshift.
-- **Still to do:** same-time outputs of different phase where a configuration can write both, the transition at z = 30, the run-sheet's
+- **Same-time mixed phase, synthetic negative control** (Dots, 01:07 UTC): the real adapter's
+  scanner and the real runner, with a fake Enzo that forces a phase-1 data dump and a phase-0
+  redshift dump on one cycle, once mid-segment and once at the final redshift: the runner fails
+  ("left no restartable checkpoint … dumps of cycle N have different phases"), keeps the earlier
+  checkpoint as its resume point and lineage, journals that, sets no final, releases nothing and
+  keeps all three dumps on disk as held files (`test_enzo_chunk`). Native runs have not written
+  such a pair: at z = 30 the requested redshift output was itself the stop dump.
+- **Still to do:** a positive matched-schedule control, native same-phase coincident writes if a
+  configuration produces them, the transition at z = 30, the run-sheet's
   stop, space and timing models for any extra write, and binding the time-step schedule (dt is
   clipped at `StopTime` and at output redshifts, so a test with extra outputs or shorter chunks
   must impose the same schedule in both arms).

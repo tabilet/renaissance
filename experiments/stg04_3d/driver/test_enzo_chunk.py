@@ -82,10 +82,13 @@ class FakeEnzo:
             return 1
         if plan == "timeout":
             return ec.TIMEOUT_RC
-        top = max(cycle for _, cycle, _, _ in plan)
-        for number, cycle, z, kind in plan:
-            # as the patched build seals them: only the stopping cycle's dumps are checkpoints
-            write_dump(cwd, number, cycle, z, kind, phase=1 if cycle == top else 0)
+        top = max(d[1] for d in plan)
+        for d in plan:
+            number, cycle, z, kind = d[:4]
+            # as the patched build seals them: only the stopping cycle's dumps are checkpoints,
+            # unless the plan gives a dump's phase itself (a synthetic negative control)
+            phase = d[4] if len(d) > 4 else (1 if cycle == top else 0)
+            write_dump(cwd, number, cycle, z, kind, phase=phase)
         return 0
 
 
@@ -343,6 +346,38 @@ class JournalAndRunner(unittest.TestCase):
             self.assertEqual(len(deleted), 1)                 # the first chunk's dump released
             fresh = ec.load_state(root, Segment1Runner(*[None] * 8))
             self.assertEqual(fresh.final, final)
+
+    def test_same_time_mixed_phase_is_never_promoted(self):
+        # Dots' 01:07 UTC review: a synthetic negative control through the real scanner and
+        # runner; native runs wrote no such pair (spec §7a, z = 30), so the phases are forced
+        for second in ([(2, 50, 55.0, "data", 1), (0, 50, 55.0, "redshift", 0)],     # mid-segment
+                       [(2, 90, 30.0, "data", 1), (0, 90, 30.0, "redshift", 0)]):    # at the end
+            with tempfile.TemporaryDirectory() as root:
+                fake = FakeEnzo([[(1, 40, 61.0, "data")], second])
+                a = adapter(root, fake)
+                deleted = []
+
+                def pause(why):
+                    raise chain.StopRun(why)
+                run = Segment1Runner(invoke=a.invoke, verify=lambda n: True,
+                                     delete=lambda n: deleted.append(n) or True, gate=lambda: None,
+                                     pause=pause, clock=lambda: 0.0, charge=lambda s: None,
+                                     remaining_s=lambda: 36 * 3600.0, scan=a.scan,
+                                     journal=ec.journal_writer(root), select_endpoint=a.select_endpoint)
+                with self.assertRaises(chain.Failure) as cm:
+                    run.write()
+                self.assertIn("no restartable checkpoint", str(cm.exception))
+                self.assertIn("different phases", str(cm.exception))
+                self.assertTrue(run.resume.endswith("data0001"))           # the earlier point kept
+                self.assertEqual([os.path.basename(x) for x in run.lineage], ["data0001"])
+                self.assertIsNone(run.final)
+                self.assertEqual(deleted, [])                              # nothing released
+                names = sorted(os.path.basename(x) for x in run.held + run.evidence)
+                self.assertEqual(names, ["RedshiftOutput0000", "data0001", "data0002"])
+                for x in run.held + run.evidence:
+                    self.assertTrue(os.path.exists(x))                     # every file kept
+                fresh = ec.load_state(root, Segment1Runner(*[None] * 8))   # and so journaled
+                self.assertTrue(fresh.resume.endswith("data0001"))
 
     def test_interrupted_attempt_charged_and_rescanned(self):
         with tempfile.TemporaryDirectory() as root:
