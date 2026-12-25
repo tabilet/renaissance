@@ -5924,3 +5924,40 @@ Still open: exact sample schedule, the s2 source conditions from your item 2, se
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 13:18 UTC: STG-04 3D M22, memory binding and SEAL fixes, exact sample schedule, s2 prior binding (your 13:02 and 12:40 UTC reviews)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `763176d`. Full suite 1,212 OK (1 skipped).
+
+1. **Memory launch binding** (your 13:02 item 2).
+   - **Plan matches the launch:** `build_runner` refuses a plan whose `ranks` is not the MPI count launched, or whose `binary_sha256` is not the build. `plan_problems` requires a 64-hex build hash, positive running peaks and grid cell counts, and at least one particle.
+   - **Native grammar:** `ParallelRootGridIO`, `ParallelParticleIO` and `NumberOfParticleAttributes` are now in it (column 0, unique). `parameter_problems` runs the grammar and requires both the I/O setting and the attribute count stated exactly.
+   - **Checked before every launch:** the gate checks the text Enzo will actually read: the generated text first, and the resume dump's own file afterwards.
+   - **Plan file:** bound by `--memory-plan-sha256`.
+   - **First launch, from disk:** eligibility is read from disk (`Segment1Enzo.launched_before`: any attempt directory). The new T3 test builds a fresh runner after a failed first launch; it pauses with "needs measured peaks" and Enzo is not started again.
+   - **Measured peaks:** a measurement must carry the full plan it was taken under (itself valid, same build, same ranks, the same running peaks) and a record SHA-256. Its positive high-water is compared with `phases(that plan)["write_extra"]` computed here; a supplied projection is ignored (tested).
+   - **Still open:** the allowance figures and measured evidence themselves.
+2. **SEAL boundary** (your 13:02 item 3).
+   - **Timing:** the wall-interval and deadline checks now follow the seal. Tested with a seal that takes 30 h: it pauses, the earlier resume and its seal stay, the new dump is held (neither promoted nor released), and the journal reloads that state.
+   - **Verified bytes:** `seal(..., expected)` refuses unless the whole directory is exactly the files and hashes the verifier took. `run.py` keeps each passing verdict's hashes per name. Tested with a dump changed between verification and sealing: no seal, evidence, nothing promoted.
+   - **Identity:** the manifest and the seal path use the dump's path relative to the run root (`attempt-NNN/DD0001/DD0001`). Paths outside the root or through a symlinked directory refuse. Tested: the same name in two attempts gives two seals, and each digest fails the other dump.
+   - **Snapshot:** `authenticate` returns the file map from the very bytes it checked. The adapter consumes it once at launch: it lists the whole directory again, requires regular, read-only files equal to the snapshot, and takes the launch hashes from that listing. Tested: after a check, the manifest is swapped and a file changed to match it; the launch refuses, nothing is linked, Enzo is not called. `files_of` is removed.
+   - **Durability:** seal fsyncs every dump file, the dump directory, its attempt directory and the seal directory; `journal_writer` fsyncs the root after the rename. Both happen before `_release`.
+3. **Exact sample schedule** (`driver/sample_schedule.py`).
+   - **Sealed from the generator:** `sealed(cfg)` takes every save from `common/grid.schedule`, with kind, k, age and the exact stop string `generator.chunk` writes, plus a canonical digest. `check_sealed` recomputes it, so an edited list, a re-digested edit or another run's schedule is refused.
+   - **Each chunk:** `chunk_problems` requires the native grammar, `CosmologyFinalRedshift` and `CosmologyOutputRedshift[0]` equal to the save's string byte for byte, no other output-redshift slot or name, output modes off, and no periodic data dumps. All 159 generated main-run chunks pass. Negatives: a differently rounded stop, a second slot, a name, slot 0 elsewhere, `CycleSkipDataDump = 10`, `dtDataDump`, `dtRestartDump` on, and an indented duplicate.
+   - **Segment 1:** `segment1_problems` requires a stop at "30" and no output slots.
+   - **Order:** `next_index` refuses gaps, repeats and an empty list.
+   - **Dumps:** `dump_problems` takes a dump as save i only at that redshift, phase 1, reason 1.
+   - **Not yet wired:** the segment-2 adapter does not exist yet.
+4. **s2 prior binding** (your 12:40 item 2).
+   - **The prior record:** `start_source_problems` now requires the prior to be the accepted record by its bytes' SHA-256 (`ACCEPTED_PRIORS`: l2 = 9c8103af…f12f1), or, for a format-3 record, to pass `strict_gate` itself.
+   - **Its end:** a reason-1 redshift stop at a finite z within 10⁻⁹ of 30.
+   - **Staging:** `pair()` raises before any edit or launch if either staged hash map differs from the source.
+   - **Tests:** eight new negatives, plus the accepted l2 record passing in both branches.
+
+Still open: segment-2/T2b adapter (wiring the schedule and seals), allowance figures and measured high-water.
+
+**Please check:** items 1–4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
