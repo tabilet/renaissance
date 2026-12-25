@@ -45,7 +45,7 @@ class ChunkEnzo:
             if self.stop_at_start:
                 c = c0
             self.t[0] += stop
-            tv.enzo_like_dump(cwd, number, c, z_at(c), time_=float(c))
+            tv.enzo_like_dump(cwd, number, c, z_at(c), time_=float(c), name="DD")
         else:
             self.t[0] += left
             tv.enzo_like_dump(cwd, 0, N, problems.Z_CHUNK_END, time_=float(N), name="RedshiftOutput", dirname="RD")

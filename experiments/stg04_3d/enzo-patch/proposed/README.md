@@ -145,7 +145,11 @@ is the census's separate check). Merge indices are `long long`, so `2*width` and
 cannot overflow; extra memory is 8 bytes per particle during the merge, then 12 (one index
 array and one buffer of the widest particle field, with 8-byte FLOAT and PINT). A writer's call
 that finds a grid out of order prints `STG04: writer reordered grid …` to stderr and counts it,
-so a run's logs show whether writer normalization ever had to move anything. The adapter
+so a run's logs show whether writer normalization ever had to move anything. On more than one
+rank with `ParallelRootGridIO = 0`, the writers write a temporary combined top grid that
+`CommunicationCombineGrids` builds tile by tile; it is sorted there, where it is built, so the
+writer's count covers the running grids only (found on the 8-rank chain: 18 writer reorders on
+build `7d3382ce`, every one on that temporary grid). The adapter
 refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
 `ConductionDynamicRebuildHierarchy` other than 0, any `AppendActiveParticleType`, or any
 `RebuildHierarchyCycleSkip` (`enzo_chunk.order_problems`).

@@ -119,8 +119,11 @@ def enzo_like_dump(cwd, number, cycle, z, logged=True, grids=((1, (4, 3, 2), 3),
     base = os.path.basename(stem)
     with open(stem, "w") as f:
         f.write(f"InitialCycleNumber  = {cycle}\nInitialTime = {time_!r}\n"
-                f"CosmologyCurrentRedshift    = {z}\nDataDumpName = data\n"
-                f"RedshiftDumpName = RedshiftOutput\nNumberOfParticleAttributes = 3\n"
+                f"CosmologyCurrentRedshift    = {z}\n"
+                + "".join(f"{k} = {v}\n" for k, v in ec.OUTPUT_LAYOUT.items()) + "GlobalDir = .\n"
+                + "".join(f"{k} = 0\n" for k in ec.OUTPUT_MODES_OFF + ec.ORDER_OFF)
+                + "RestartDumpNumber = 0\n" +
+                f"NumberOfParticleAttributes = 3\n"
                 f"DataLabel[0] = {FIELDS[0]}\nDataLabel[1] = {FIELDS[1]}\n"
                 f"BoundaryConditionName = {dirname}{number:04d}/{base}.boundary\n"
                 f"Stg04CheckpointPhase = {phase}\nStg04CheckpointReason = {3 if phase == 1 else 0}\n"

@@ -1,3 +1,18 @@
+--- a/src/enzo/CommunicationCombineGrids.C
++++ b/src/enzo/CommunicationCombineGrids.C
+@@ -153,6 +153,12 @@
+     Temp = Temp->NextGridThisLevel;
+   }
+ //  printf("(%"ISYM"): done\n", MyProcessorNumber);
++
++  /* STG-04: the combined top grid is a temporary built for output only; its particles arrive
++     tile by tile, so put them in the canonical order here, and a reorder the writer counts is
++     then one of a live grid */
++
++  NewHierarchy->GridData->Stg04SortParticlesCanonical();
+  
+   /* Create a new first level of hierarchy entries that are all below the
+      new one.  Below that, just point back into the old hierarchy. */
 --- a/src/enzo/Grid.h
 +++ b/src/enzo/Grid.h
 @@ -1651,6 +1651,9 @@
