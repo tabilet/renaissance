@@ -6069,3 +6069,33 @@ Still open: real-verifier and `run.py` integration (memory and disk plan bound t
 **Please check:** items 1–5.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-25 14:43 UTC: STG-04 3D M22, Segment2Runner semantic reload, terminal completion, durable release and post-launch scan (your 14:29 UTC review, items 3 to 5)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `7997833`. Full suite 1,226 OK (1 skipped). No new simulation.
+
+1. **Semantic reload** (item 3). Start, load and every step now use the same native predicates:
+   - **`_transition_problems`:** phase 1, reason 1, z within 10⁻⁹ of 30, InitialTime equal to its own StopTime, and the journaled cycle and time.
+   - **`_save_problems`:** `dump_problems` against the previous save's cycle and time; `dump_problems` now also takes `source_time` and requires a strictly later time. Plus the journaled cycle and time.
+   - **`_checkpoint_problems`:** a DD, phase 1, reason 2 or 3; its stop at save i; only slot i pending at save i; InitialTime strictly between the last save's and its own StopTime; redshift strictly between theirs; cycle past the last save's.
+   - **`_resume_problems`:** live seal, then native cycle and time against the journal, then the checkpoint predicate. In `step` it runs on the launching adapter, so the authenticated snapshot is the one the launch uses.
+   - **load also refuses:** a done list past the schedule, a checkpoint after the last save, a repeated path, an adapter of another build, and any save whose seal or semantics fail.
+   - **New tests:** a sealed checkpoint with slot 3 pending, a sealed phase-0 DD, and a sealed DD whose own stop is elsewhere are each refused on reload, while a correct sealed checkpoint loads. Also an edited first-save time, an impossible checkpoint after all saves, and a sample earlier than its source.
+2. **Terminal completion** (item 4).
+   - **`complete()`:** reconciles an attempt left open after the last promotion (charged once by key, then closed), finishes any release intent, inventories the volume, and returns true only with every save done, no attempt open and no intent pending. `step` after the last save raises and points to `complete()`.
+   - **Tests:** death after the last promotion, and after its charge but before `close_attempt` (new hook point `charged`), each with a keyed ledger on disk. After reload, `complete()` is true and the ledger holds three keys; a second `complete()` adds nothing.
+3. **Durable release** (item 4).
+   - **Intent first:** after promotion, the release journals `releasing = {path, digest, files}`, using the file names from an authenticated seal (`authenticate_files`), and only then calls `delete`.
+   - **Reconciling:** `_finish_release`, after the call or at the next `_recover`, records the receipt from what is on the volume. All gone is "deleted" (dropped from held); all present is "kept"; some gone is "partial", kept held and never resumed. The receipt says whether it was reconciled after a crash.
+   - **Never released:** saves and evidence.
+   - **`delete_sealed`:** removes only the listed files, then the empty directory, and fsyncs the parent.
+   - **Disposable real-file tests:** death after a real deletion before the receipt gives "deleted", reconciled. Death after deleting one file gives "partial", held and not a save. A refused deletion gives "kept".
+4. **Post-launch scan and deadline** (item 5).
+   - **Scan:** after a successful launch, the attempt is scanned against the known inventory. Unrecognised output (tested: a lone `DD0077.cpu0000`) is evidence and refuses the launch before verification or promotion.
+   - **Deadline:** a gate or resume check that uses up the time left pauses before the launch (tested; Enzo not started).
+
+Still open: real-verifier and `run.py` integration with the plan bound to the run identity, T2b shared/downsampled schedule, measured allowance, seal ancestor sync.
+
+**Please check:** items 1–4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
