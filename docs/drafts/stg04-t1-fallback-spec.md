@@ -1191,6 +1191,24 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   after the processor is bound; invented chemistry, a value beside its reason and an invented
   tracer mass on both passes; swapped region counts with the total kept; a region name outside
   the four; and genuine absence through the journal and after release.
+- **chain.Driver replay and the run's one retry (Dec 26, after Dots accepted the analysis step at
+  13:39 UTC):** replaying chain.Driver's stand-in cases through the one runner showed that
+  Segment2Runner raised at its first failure, where the design (one check retry, then one run
+  retry) and chain.Driver allow one retry from the last verified dump. The runner now journals
+  its failures; `advance()` and `finish()` (used by `run_segment2`) journal a first failure (a
+  chunk that crashed, a dump that failed verification, an analysis that missed twice, a drain
+  failure) and the next call is the retry: the launch resumes from the last verified save with
+  the failed launch's dumps kept as evidence, and an analysis that missed twice gets two fresh
+  tries from its dump, its earlier tries and verdict kept. The second failure raises
+  `segment2.Terminal` and stays the end after a restart; a sealed dump that changed and a record
+  lost after its dump's release are terminal at once. `test_chain_replay` maps every test of
+  `test_driver` to the runner test that carries it or to the reason it does not apply (shared
+  code, segment 1, or the deferred overlap and reservation), checks that the map is complete and
+  that each named runner test exists, and replays the run-level cases: a normal run, a killed
+  pass, a second miss, an Enzo crash, a verification failure, a second failure across a restart,
+  a fresh process after a journaled failure, the drain's rule, and a changed sealed dump. One
+  case keeps the runner's own rule by Dots' 11:16 UTC review: a release that does not complete is
+  a lasting stop, not a failure to retry.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

@@ -34,12 +34,17 @@ from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as 
 from experiments.stg04_3d.driver import sample_schedule as ss
 
 STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
-         "interrupted", "releasing", "processed", "checks")
+         "interrupted", "releasing", "processed", "checks", "failures")
 Z30_TOL = 1e-9
 
 
 class SimulatedCrash(BaseException):
     """Raised only by a test's hook: the process dies there, with no cleanup."""
+
+
+class Terminal(chain.Failure):
+    """A failure the run's one retry cannot mend: the second failure, a processed record lost
+    after its dump was released, or a sealed dump that changed (chain.Driver's TERMINAL)."""
 
 
 @dataclass
@@ -64,6 +69,7 @@ class Segment2Runner:
     processor: object = None   # driver/processing.PairProcessor: the analysis step after each save
     processed: list = field(default_factory=list)   # pair entries for saves 0, 1, 2, ... in order
     checks: dict = field(default_factory=dict)      # str(i) -> {"tries": [...], "terminal": why}
+    failures: list = field(default_factory=list)    # the run's failures: one retry, then the end
     retention: object = None   # (i, kind) -> (allowed, why): gates.deletion_allowed for this run; None holds all
     free_bytes: object = None  # () -> bytes free on the run's volume, measured afresh
     done: list = field(default_factory=list)
@@ -187,7 +193,7 @@ class Segment2Runner:
                 "interrupted": [dict(x) for x in self.interrupted],
                 "releasing": dict(self.releasing) if self.releasing else None,
                 "processed": [dict(x) for x in self.processed],
-                "checks": json_copy(self.checks)}
+                "checks": json_copy(self.checks), "failures": json_copy(self.failures)}
 
     def _save(self):
         self.journal(self._state())
@@ -291,6 +297,10 @@ class Segment2Runner:
         self.interrupted = [dict(x) for x in state["interrupted"]]
         self.releasing = dict(state["releasing"]) if state["releasing"] else None
         self.checks = json_copy(state["checks"])
+        f = state["failures"]
+        if not isinstance(f, list) or not all(isinstance(x, dict) and isinstance(x.get("why"), str) for x in f):
+            raise ValueError("the journal's failures are not a list of recorded failures")
+        self.failures = json_copy(f)
         self.processed = self._reauthenticated(state["processed"])
         return self
 
@@ -364,7 +374,8 @@ class Segment2Runner:
             return
         for key in sorted(self.checks, key=int):
             if self.checks[key].get("terminal"):
-                raise chain.Failure(f"the analysis of save {key} failed: {self.checks[key]['terminal']}")
+                kind = Terminal if self.checks[key].get("final") else chain.Failure
+                raise kind(f"the analysis of save {key} failed: {self.checks[key]['terminal']}")
         while len(self.processed) <= k:
             i = len(self.processed)
             x = self.done[i]
@@ -383,13 +394,16 @@ class Segment2Runner:
             if len(self.processed) > i:
                 continue
             tries = c["tries"]
-            if len([t for t in tries if t["state"] in ("failed", "interrupted")]) >= 2:
+            run = len(self.failures)                  # tries count afresh after the run's retry
+            this_run = [t for t in tries if t.get("run", 0) == run]
+            if len([t for t in this_run if t["state"] in ("failed", "interrupted")]) >= 2:
                 c["terminal"] = "; ".join(t.get("why") or t["state"] for t in tries)
                 self._save()
                 raise chain.Failure(f"the analysis of save {i} failed twice: {c['terminal']}")
-            attempt = "first" if not tries else "retry"
+            attempt = "first" if not this_run else "retry"
             n = len(tries) + 1                        # a replay after a damaged record is a new try
-            t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock()}
+            t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock(),
+                 "run": run}
             if prev is not None and self.processor.check(prev, self._abs(self.done[i - 1]["path"]),
                                                          self.processed[-2] if len(self.processed) > 1 else None):
                 self._drop_from(i - 1)                # the save before no longer holds: replay it
@@ -415,9 +429,9 @@ class Segment2Runner:
             self._hook("process-charged")
             if changed is not None:
                 t["state"], t["why"] = "source changed", why
-                c["terminal"] = why
+                c["terminal"], c["final"] = why, True
                 self._save()
-                raise chain.Failure(f"the analysis of save {i} stopped: {why}") from changed
+                raise Terminal(f"the analysis of save {i} stopped: {why}") from changed
             if t["state"] == "predecessor changed":
                 self._save()
                 self._drop_from(i - 1)
@@ -437,7 +451,7 @@ class Segment2Runner:
         make it again from: the run fails, and nothing is set aside (Dots, Dec 26 11:16 UTC)."""
         lost = [x["i"] for x in self.done[m:len(self.processed)] if (x.get("released") or {}).get("state") in ("deleted", "partial")]
         if lost:
-            raise chain.Failure(f"a processed record was lost after its dump was deleted (save {lost[0]})")
+            raise Terminal(f"a processed record was lost after its dump was deleted (save {lost[0]})")
         for k in range(m, len(self.processed)):
             self.processor.set_aside(k, "unverified")
         del self.processed[m:]
@@ -448,6 +462,50 @@ class Segment2Runner:
         from experiments.stg04_3d.driver import dump_seal as ds
         p, _ = ds.authenticate(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
         return p
+
+    # -- the run's failure rule (plan section 3; chain.Driver as the oracle) ------------------
+    def _ended(self):
+        if len(self.failures) >= 2:
+            raise Terminal("second failure: " + self.failures[-1]["why"])
+
+    def _fail(self, e):
+        """Journal a failure. The first is the run's one retry: the next step resumes from the last
+        verified save (a launch's dumps are already evidence), and an analysis that missed twice
+        gets two fresh tries from its dump; its earlier tries and verdict stay in the journal. The
+        second failure ends the run."""
+        self.failures.append({"why": str(e) or type(e).__name__, "t": self.clock(), "saves": len(self.done),
+                              "processed": len(self.processed)})
+        for c in self.checks.values():
+            if c.get("terminal") and not c.get("final"):
+                c.setdefault("retried", []).append(c["terminal"])
+                c["terminal"] = None
+        self._save()
+        self._ended()
+
+    def advance(self):
+        """One step under the failure rule: a failure is journaled and the next call is the
+        retry; a second failure, or a terminal one, raises Terminal. Returns what step() returns,
+        or None after a journaled first failure."""
+        self._ended()
+        try:
+            return self.step()
+        except Terminal:
+            raise
+        except chain.Failure as e:
+            self._fail(e)
+            return None
+
+    def finish(self):
+        """The final drain under the same failure rule (chain.Driver's drain: one failure retried,
+        a second one ends the run)."""
+        while True:
+            self._ended()
+            try:
+                return self.drain()
+            except Terminal:
+                raise
+            except chain.Failure as e:
+                self._fail(e)
 
     def drain(self):
         """The final drain: every save processed, in order."""

@@ -69,6 +69,10 @@ class FakeEnzo:
             elif what == "partial":                            # an HDF5 file with no dump
                 os.makedirs(os.path.join(cwd, "DD0077"))
                 open(os.path.join(cwd, "DD0077", "DD0077.cpu0000"), "w").close()
+            elif what == "crash":                              # a partial dump, then Enzo dies
+                os.makedirs(os.path.join(cwd, "DD0078"))
+                open(os.path.join(cwd, "DD0078", "DD0078.cpu0000"), "w").close()
+                raise RuntimeError("Enzo crashed mid-chunk")
             elif what == "wrong-z":
                 dump(cwd, "redshift", i, c0 + 4, zf + 1e-6, 1, 1, z, T)
         return 0

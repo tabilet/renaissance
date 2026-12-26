@@ -1051,10 +1051,12 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
 
 
 def run_segment2(runner):
-    """Every save in order, then complete(): returns the done list, or raises."""
+    """Every save in order under the run's failure rule (one retry from the last verified save;
+    a second failure, or a terminal one, raises segment2.Terminal), then the drain under the same
+    rule, then complete(): returns the done list, or raises."""
     while len(runner.done) < len(runner.sched["saves"]):
-        runner.step()
-    runner.drain()
+        runner.advance()                   # a first failure is journaled and retried
+    runner.finish()
     if not runner.complete():
         raise chain.StopRun("segment 2 is not complete: an attempt or a release is still open")
     return runner.done
