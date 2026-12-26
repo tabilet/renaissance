@@ -6836,3 +6836,29 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work 
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 14:45 UTC: STG-04 3D M22, an ended run settles its last launch (your 14:25 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `9ef40d2`. The full suite passes: 1,358 OK, 1 skipped.
+
+1. **Settling a run that has ended**
+   - `advance()` and `finish()` now begin with `_settle()`. When two failures are journaled, it calls `_recover` on the adapter for the next or last chunk. That reconciles the open attempt, charges it once under its attempt id, records nothing new (the attempt's failure is already journaled), closes it and inventories the volume. It then raises `Terminal`. No launch or analysis happens.
+   - If reconciliation raises `StopRun` (Enzo may still own processes), `Terminal` is still raised with the second-failure verdict. The message adds "the last launch is not yet settled: …" and the in-flight marker stays.
+   - `complete()` now also requires fewer than two failures, so an ended run is never complete.
+2. **True cut**
+   - The `failure-journaled` hook is now wrapped, so a `SimulatedCrash` there sets `crashed`. The `finally` then neither charges nor closes.
+   - **Tests:** a true cut after the first and after the second failure is journaled. In each case:
+     - the attempt is left open (`current_attempt` is the cut attempt) and uncharged;
+     - on reload, `Terminal` is raised and the attempt is charged exactly once (`Ledger.calls.count == 1`) and closed;
+     - there are two failures under two distinct attempts;
+     - the second-cut reload launches nothing; a third reload's `advance()` and `finish()` both raise `Terminal` with no launch and no further charge, and `complete()` is false.
+   - Also tested: an unsettled last launch, where reconciliation is refused. It gives `Terminal` with both reasons, keeps the marker, records two failures and makes no launch.
+3. **Map**
+   - The killed-pass replay is now parameterized over the reducer and the reference.
+   - The map notes name both sides.
+   - The reference-kill entry stays partial (the stall is still deferred).
+4. **Still deferred:** overlap, reservations, E1/T2b lineage and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus the PR #6 comment.
