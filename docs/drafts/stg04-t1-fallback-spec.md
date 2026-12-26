@@ -1298,6 +1298,17 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   predecessor on adoption. The manifest's schema check is total (Dots, Dec 26 17:13 UTC): any
   shape, mixed-type keys included, gives a refusal inside the parsing boundary and never an
   exception; tested through a runner restart with the existing debit assertions.
+- **Worker ownership (overlap step 2a; Dots' Crosswalk answers, Dec 26 16:12 and 16:25 UTC):**
+  the analysis worker has its own durable record (worker.json), apart from Enzo's in-flight
+  record, and its own marker (STG04_WORKER). The intent (try key, save, start, deadline) is
+  flushed and renamed into place, and the directory flushed, before the spawn; the worker starts
+  in its own session and its pid, group and start identity are then bound. Ownership is the bound
+  pid while its start identity holds, its group, and every process with the marker; an exited
+  process not yet waited for owns nothing; anything that cannot be read is unknown ownership and
+  pauses. The deadline runs from the original start, min(24 h, budget left then), so a restart
+  grants no fresh time. Close and reconcile refuse while anything may run; reconcile fixes the
+  charge from the original start once. Wall time is the union of intervals. Step 2b wires this
+  into the segment-2 runner.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
