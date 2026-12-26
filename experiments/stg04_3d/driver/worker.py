@@ -167,10 +167,14 @@ def _subreaper():
     return libc.prctl(36, 1, 0, 0, 0) == 0
 
 
-def _reap_own_zombies(pgid, proc="/proc"):
+def _reap_own_zombies(pgid, held, skip=(), proc="/proc"):
     """Wait for this process's own exited children in the worker's group, so a dead member that
-    reparented here is not taken for a live one. Only our own children are waited for (their pids
-    cannot be reused before we do), never any other child (Enzo's are left to their Popen)."""
+    reparented here is not taken for a live one. Called only with the group authenticated: `held`
+    is the pinned, identity-proved leader's liveness, checked after each zombie's group is read
+    and before it is waited for; while the leader holds its pid, a process in that group is the
+    worker's (Dots, Dec 26 22:36 UTC item 3b). A zombie's group cannot change, and our child's pid
+    cannot be reused before we wait for it. `skip` (the leader, which its Popen waits for) is
+    never waited for, and nothing outside the authenticated group is touched."""
     me = os.getpid()
     try:
         names = os.listdir(proc)
@@ -185,7 +189,9 @@ def _reap_own_zombies(pgid, proc="/proc"):
         except OSError:
             continue
         rest = text[text.rindex(")") + 2:].split()
-        if rest[0] == "Z" and int(rest[1]) == me and int(rest[2]) == pgid:
+        if rest[0] == "Z" and int(rest[1]) == me and int(rest[2]) == pgid and int(name) not in skip:
+            if not held():
+                return                         # the group is no longer provably the worker's
             try:
                 os.waitpid(int(name), os.WNOHANG)
             except ChildProcessError:
@@ -324,6 +330,7 @@ class WorkerOwner:
         self.listdir = listdir
         self.group_empty = group_empty or _group_empty
         self.subreaper = _subreaper
+        self.reap_zombies = lambda n, held, skip: _reap_own_zombies(n, held, skip, self.proc)
         self.popen, self.grace_s, self.sleep = popen, grace_s, sleep
         self.hook = hook or (lambda point: None)
         self.path = os.path.join(root, RECORD)
@@ -442,24 +449,27 @@ class WorkerOwner:
         accepted only with the kernel's atomic word that the worker's group is empty."""
         if not os.path.isdir(self.proc):
             return None
-        child = getattr(self, "_child", None)
-        if child is not None:
-            child.poll()                       # our own exited child is waited for, not counted
         want = f"{WORKER_ENV}={self.marker(rec)}".encode()
         n = rec.get("pid")
-        if n and self.proc == "/proc":
-            _reap_own_zombies(n)               # members that reparented to us and exited
         try:
             anchor, lead = self._anchor(rec)
         except OSError:
             return None
+        if anchor == "live":
+            self.reap_zombies(n, lead.alive, skip=(n,))   # only inside the authenticated group
         me, found = os.getuid(), []
+        held = [lead]                          # each handle is closed exactly once
+
+        def release():
+            if held[0] is not None:
+                held[0].close()
+                held[0] = None
 
         def fail():
             for h, _ in found:
                 h.close()
-            if lead is not None:
-                lead.close()
+            found.clear()
+            release()
             return None
         try:
             names = self.listdir(self.proc)
@@ -510,12 +520,36 @@ class WorkerOwner:
                 found.append((h, why))
         if lead is not None:
             still = lead.alive()
-            lead.close()
             if not still and any(w_ == "group" for _, w_ in found):
                 return fail()                  # the anchor died during the classification
+            if not found and still:
+                self._wait_leader(n, lead)     # an exited leader is waited for, not counted
+            release()
         if not found and n and anchor != "reused" and not self.group_empty(n):
             return None                        # something in the group was not seen
         return found
+
+    def _wait_leader(self, n, lead):
+        """The identity-proved leader has exited: wait for it if it is ours to wait for. Through its
+        Popen when this controller spawned it; directly when it is an orphan that reparented to
+        this controller (its subreaper). Its pin is held, so the pid is still the leader's."""
+        child = getattr(self, "_child", None)
+        if child is not None and child.pid == n:
+            child.poll()
+            return
+        if self.proc != "/proc":
+            return
+        try:
+            with open(os.path.join(self.proc, str(n), "stat")) as f:
+                text = f.read()
+        except OSError:
+            return
+        rest = text[text.rindex(")") + 2:].split()
+        if rest[0] == "Z" and int(rest[1]) == os.getpid() and lead.alive():
+            try:
+                os.waitpid(n, os.WNOHANG)
+            except ChildProcessError:
+                pass
 
     def owners(self, rec=None):
         """Pids that may still run for the record ([] when none; None when unknown)."""

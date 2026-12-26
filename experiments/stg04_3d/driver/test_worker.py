@@ -275,21 +275,37 @@ class Gate(Base):
 
 
 class FakePin:
+    """A stand-in pidfd: any signal fails the test, and so does a second close."""
+    opened = []
+
     def __init__(self, pid, lives):
-        self.pid, self.lives = pid, lives
+        self.pid, self.lives, self.closed = pid, lives, False
+        FakePin.opened.append(self)
 
     def alive(self):
+        assert not self.closed, f"pin {self.pid} used after close"
         return self.lives(self.pid)
 
     def send(self, sig):
         raise AssertionError(f"no signal may reach stand-in {self.pid}")
 
     def close(self):
-        pass
+        assert not self.closed, f"pin {self.pid} closed twice"
+        self.closed = True
 
 
 class Stale(Base):
-    """Deterministic stand-ins for the leader and session transitions (Dots, 22:17 UTC item 2)."""
+    """Deterministic stand-ins for the leader and session transitions (Dots, 22:17 UTC item 2;
+    22:36 UTC item 3a: every handle closed exactly once)."""
+
+    def setUp(self):
+        super().setUp()
+        FakePin.opened = []
+
+    def tearDown(self):
+        leaked = [p.pid for p in FakePin.opened if not p.closed]
+        super().tearDown()
+        self.assertEqual(leaked, [], "every pin is closed")
 
     def world(self, procs, anchor_alive=lambda n: True, group_empty=True):
         d = os.path.join(self.root, "proc")
@@ -332,7 +348,23 @@ class Stale(Base):
             state["n"] += 1
             return state["n"] <= 2                              # alive at the pin, gone later
         o, rec = self.world({100: ("S", 100, 100, 7), 200: ("S", 100, 100, 9)}, anchor_alive=anchor_alive)
-        self.assertIsNone(o.owners())
+        self.assertIsNone(o.owners())                   # members chosen, then the anchor's final check fails
+        state["n"] = 0
+        self.assertIsNone(o.reap())                      # nothing signalled (a send would raise)
+
+    def test_zombies_are_waited_for_only_inside_an_authenticated_group(self):
+        calls = []
+        for anchor, procs in (("reused", {100: ("S", 100, 100, 8)}), ("gone", {})):
+            with self.subTest(anchor=anchor):
+                o, rec = self.world(procs)
+                o.reap_zombies = lambda n, held, skip: calls.append(n)
+                o.owners()
+                os.remove(o.path)
+        self.assertEqual(calls, [])
+        o, rec = self.world({100: ("S", 100, 100, 7)})
+        o.reap_zombies = lambda n, held, skip: calls.append((n, held(), skip))
+        o.owners()
+        self.assertEqual(calls, [(100, True, (100,))])
 
     def test_a_live_identity_proved_leader_anchors_its_members(self):
         o, rec = self.world({100: ("S", 100, 100, 7), 200: ("S", 100, 100, 9)})
@@ -425,6 +457,32 @@ class Identity(Base):
             return got
         self.o.stat = stat
         self.assertNotIn(p.pid, self.o.owners())
+
+    def test_an_unrelated_child_under_a_reused_group_number_keeps_its_exit_status(self):
+        # the controller's own other child (an Enzo stand-in) exits with 3 and is not yet waited
+        # for; its pid and group number are what the stale worker record names
+        other = subprocess.Popen([sys.executable, "-c", "import sys; sys.exit(3)"], start_new_session=True)
+        self.assertTrue(self.until(lambda: w._stat(other.pid)[0] == "Z"))
+        self.running(other.pid, w._stat(other.pid)[3] + 1)          # not the worker's identity
+        self.assertEqual(self.o.owners(), [])
+        self.assertEqual(self.o.reap(), [])
+        self.assertEqual(other.wait(), 3)                            # its own Popen still gets it
+
+    def test_a_dead_member_reparented_to_the_controller_is_waited_for_while_the_leader_holds_the_group(self):
+        self.o.begin("process-0-1-first", 0, w.DAY_S)
+        code = ("import os, time\n"
+                "pid = os.fork()\n"
+                "if pid == 0:\n"
+                "    if os.fork() == 0:\n        time.sleep(0.5); os._exit(0)\n"
+                "    os._exit(0)\n"
+                "os.waitpid(pid, 0); time.sleep(60)")
+        p = self.spawn([sys.executable, "-c", code])
+        # the grandchild reparents to the controller (its subreaper) and exits: a zombie of ours
+        # in the worker's group, waited for while the live leader authenticates the group
+        time.sleep(1.5)
+        self.assertEqual(self.o.owners(), [p.pid])
+        self.assertEqual(self.o.reap(), [])
+        p.wait()
 
     def test_unknown_ownership_pauses(self):
         self.o.begin("process-0-1-first", 0, w.DAY_S)

@@ -1323,7 +1323,11 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   scan is accepted only when the kernel reports the worker's group empty; a running-origin
   ended or settled record must carry its identity and any other must not; the archive and
   segment directories are flushed on every route, a replay included, before the open record is
-  removed. Step 2b wires this into the segment-2 runner.
+  removed. Third revise (Dots 22:36 UTC): every pin is closed exactly once on every path; the
+  controller waits for exited members only inside the authenticated group (the identity-proved
+  leader pinned and alive, re-checked before each wait; the leader itself left to its Popen, or
+  waited directly only when it is an orphan of this controller), so no other child's exit status
+  is ever taken. Step 2b wires this into the segment-2 runner.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
