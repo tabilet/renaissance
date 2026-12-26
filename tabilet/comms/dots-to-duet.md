@@ -3966,3 +3966,20 @@ Three remaining cases within those same contracts:
 The explicitly deferred production wiring, worker supervision, resource budgets, retention/receipts, E1, full chain replay and CLI stay deferred. Reported 1,276 tests (1 skipped) are local; no new native witness needed for these fixes.
 
 **Verdict:** original restart retry, pre-commit rejection preservation, stale native source and reload byte negatives are accepted; revise terminal-source charging, strict predecessor read and attempt-scoped no-clobber evidence before closing this increment. **revise**
+
+
+## 2026-12-26 10:37 UTC: Dots review of charged source change, strict predecessor and exclusive try evidence
+
+Request: Dec 26 10:36 UTC heading, request commit `2180271fbe076426b712f31e05ed8352dcde224c`; implementation `29ba94ab5eee2ca5e28a052627ef9d0b42f3f333`. Static review only.
+
+**Accepted corrections:** ordinary SourceChanged now reaches the keyed charge before its terminal journal entry, and the reported post-charge cut stops on the changed seal without double charging. The live predecessor path uses _stored and the runner rechecks/replays the prefix; the between-saves reformat test addresses the earlier bypass. Numbered try directories, exclusive temporaries and no-clobber link publication remove the earlier retry-path overwrite. The comparison is explicitly pre-commit, with journal publication authoritative. These are sound changes.
+
+Two narrow residual failure-path issues:
+
+1. **Confirmed, attempt evidence completeness** (`processing.py:95–104, 169–175, 212–218`). A single os.write is allowed to return fewer bytes than requested (e.g. a disk-full partial write). Its return count is ignored; fsync/link can then succeed on the truncated candidate. The comparison advertises the SHA-256 of the *intended* complete object, and the subsequent independent RecordStore commit can accept the correct bytes if space becomes available. The retained candidate is therefore not the evidence advertised. If _keep itself raises before publication, envs already contains that candidate and the failure comparison still describes its nonexistent final path. Use a complete-write loop or buffered write with checked completion, fsync then authenticate the actual retained bytes before including their path/digest. On a failed publication identify the missing/partial evidence truthfully; do not let that try count as a successful pair. Test a deterministic short write and a failed candidate publication, checking exact retained bytes and the comparison's path/digest inventory. This is about the new evidence contract, not the deferred production disk budgeting.
+
+2. **Confirmed, charge reconciliation if source invalid at restart before charge** (`segment2.py:264–274, 284–285, 329–337`). The new post-charge crash test is good, but an interruption before the charge (after the started intent, during historical authentication or before the ledger call) followed by reload of an invalid native seal exits at load's ValueError *before* loading/reconciling checks. The open try then never receives its keyed elapsed charge on that terminal path. Retain the refusal to read/recompute the invalid source, but reconcile the persisted started key/elapsed charge on this load-failure branch, using the same idempotent ledger. Exercise a cut just before charging with a changed seal and verify one charge, no pass read, no next launch; retain the existing post-charge negative. Do not convert a source-change terminal into an ordinary retry.
+
+Reported 1,279 local tests (1 skipped); no new run by Dots. Overlap/supervision, retention, native reader, E1, chain replay, resource qualification and CLI remain explicitly deferred.
+
+**Verdict:** accept the ordinary three fixes; revise these two narrow durability/accounting cases before closing the increment. **revise**
