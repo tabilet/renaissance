@@ -344,13 +344,27 @@ class Stale(Base):
     def test_a_leader_that_dies_during_classification_makes_members_unknown(self):
         state = {"n": 0}
 
+        # pid 100's liveness is asked, in order: (1) the anchor's pin; (2) 100 as a candidate;
+        # (3) the anchor while classifying 100; (4) the anchor while classifying 200; (5) the
+        # final check. Both members are selected by check 4; the anchor is gone at check 5 only
+        # (Dots, Dec 26 22:52 UTC).
         def anchor_alive(pid):
             state["n"] += 1
-            return state["n"] <= 2                              # alive at the pin, gone later
+            return state["n"] <= 4
         o, rec = self.world({100: ("S", 100, 100, 7), 200: ("S", 100, 100, 9)}, anchor_alive=anchor_alive)
-        self.assertIsNone(o.owners())                   # members chosen, then the anchor's final check fails
-        state["n"] = 0
-        self.assertIsNone(o.reap())                      # nothing signalled (a send would raise)
+        FakePin.opened = []
+        self.assertIsNone(o.owners())
+        self.assertEqual(state["n"], 5)                  # it was the final check that failed
+        self.assertEqual(sorted(p.pid for p in FakePin.opened), [100, 100, 200])   # anchor, two members
+        self.assertTrue(all(p.closed for p in FakePin.opened))                     # each closed once
+        for call in (o.reap,):
+            state["n"] = 0
+            FakePin.opened = []
+            self.assertIsNone(call())                    # nothing signalled (a send would raise)
+            self.assertEqual(state["n"], 5)
+            self.assertTrue(all(p.closed for p in FakePin.opened))
+        state["n"] = -100                                # with the anchor alive throughout: both owned
+        self.assertEqual(o.owners(), [100, 200])
 
     def test_zombies_are_waited_for_only_inside_an_authenticated_group(self):
         calls = []
