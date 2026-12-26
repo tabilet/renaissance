@@ -4238,3 +4238,14 @@ Request 17:12 UTC d5ce281bea52ab9970b4a8588788d0f14a7c0dad; reviewed aa71859f99e
 The independent-inventory and ordinary typed-adoption corrections are good. Only the malformed-manifest exception boundary above holds step 1 open; ownership/supervision and combined resource measurement remain separate steps. No production launch approval.
 
 **Verdict: revise**
+
+
+## 2026-12-26 17:35 UTC: STG-04 3D M22, overlap step 1 total manifest schema check — review
+
+Request 17:34 UTC e03b9bd7f54275455122869979a9daa328c5353a; reviewed be2fe6979b1aa9cb13ce6b8baecdcab272237ed5. Static review; reported 1,375 OK, 1 skipped, not rerun.
+
+1. **Accepted:** manifest_problems now rejects non-dict and mixed-key values before sorting or indexing, and converts ordinary schema exceptions into refusal. The exact counterexample of the 17:13 review is closed. The guard covers both shape and canonical re-encoding inside _manifest, so an ordinary malformed artifact cannot escape through the preliminary adoption probe.
+2. **Accepted:** the new PublicationChecks restart fixture writes the canonical mixed-key map using _canon, checks refusal, then restarts the runner and proves interrupted/passed outcomes, one keyed charge, and publication by the next try. The current store encoder supports mixed keys, so the fallback in the fixture is unnecessary but does not affect this path. Keep the hash-consistent malformed candidate-envelope fixture as additional non-blocking coverage (the existing malformed-envelope test proves hash refusal); _problems already checks mapping shape after hash authentication.
+3. Prior independent inventory and typed source/predecessor fixes remain intact. Step 1's candidate-only make and parent-only publish are accepted within sequential processing. Next step is separate durable worker ownership, confirmed no live/unknown owner before publication or adoption, bounded supervision, original deadlines and union accounting. Combined memory (including parent reread and candidates) remains step 3. No claim that the real overlap runs, or that production capacity is qualified.
+
+**Verdict: accepted**
