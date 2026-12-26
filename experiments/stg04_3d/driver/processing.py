@@ -138,11 +138,14 @@ class PairProcessor:
         """The products the dump calls for, from its snapshot (Dots, Dec 26 12:12 UTC, item 3), in
         a lossless journal form: tuple keys stay tuples through JSON (store.encode)."""
         want = self.products(path, snap) if self.products is not None else set()
-        return encode(sorted(want, key=repr))
+        contract = self.products.contract(path, snap) if hasattr(self.products, "contract") else None
+        return encode({"keys": sorted(want, key=repr), "contract": contract})
 
     def _problems(self, i, path, seal, prev, envs, products_enc):
         p = []
-        want = {tuple(x) if isinstance(x, list) else x for x in decode(products_enc)}
+        inv = decode(products_enc)
+        want = {tuple(x) if isinstance(x, list) else x for x in inv["keys"]}
+        contract = inv.get("contract")
         for k in PASSES:
             env = envs[k]
             if not isinstance(env, dict) or set(env) != {"identity", "record"}:
@@ -163,20 +166,9 @@ class PairProcessor:
             extra = sorted((x for x in rec if isinstance(x, tuple) and x and x[0] in exact and x not in want), key=repr)
             if extra:
                 p.append(f"the {k} record for save {i} has {extra[:3]}, which the native census does not")
-            fields = getattr(self.products, "fields", None)
-            if fields is not None:
-                for key in sorted(want & set(rec), key=repr):
-                    v = rec[key]
-                    need = fields(key)
-                    if not need:
-                        continue
-                    if not isinstance(v, dict):
-                        p.append(f"the {k} record's {key} for save {i} is not a mapping")
-                        continue
-                    gone = v.get("unavailable") if isinstance(v.get("unavailable"), dict) else {}
-                    lost = [f for f in need if f not in v and f not in gone]
-                    if lost:
-                        p.append(f"the {k} record's {key} for save {i} has neither {lost[:3]} nor a reason they are unavailable")
+            rp = getattr(self.products, "record_problems", None)
+            if rp is not None:
+                p += [f"the {k} record for save {i}: {q}" for q in rp(rec, want, contract)]
             if self.product_check is not None and os.path.exists(path):
                 p += [f"{k}, save {i}: {q}" for q in self.product_check(path, rec)]
         if p:
@@ -261,11 +253,12 @@ class PairProcessor:
             return p
         enc = entry.get("products")
         try:
-            decode(enc)
+            inv = decode(enc)
+            ok = isinstance(inv, dict) and isinstance(inv.get("keys"), list) and set(inv) == {"keys", "contract"}
         except (TypeError, ValueError, AttributeError):
-            return [f"the pair entry for save {i} does not list its products losslessly"]
-        if not isinstance(enc, list):
-            return [f"the pair entry for save {i} does not list its products"]
+            ok = False
+        if not ok:
+            return [f"the pair entry for save {i} does not list its products and contract losslessly"]
         # the inventory is bound into both records' identity, so it cannot change apart from them
         return self._problems(i, path, entry.get("seal"), prev, envs, enc)
 
@@ -324,7 +317,7 @@ class PairProcessor:
             return None
         if cmp.get("save") != i or cmp.get("try") != key or cmp.get("agree_before_commit") is not True:
             return None
-        if not isinstance(cmp.get("products"), list):
+        if not isinstance(cmp.get("products"), dict):
             return None
         cands = cmp.get("candidates")
         if not isinstance(cands, dict) or set(cands) != set(PASSES):

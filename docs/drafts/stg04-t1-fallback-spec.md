@@ -1161,6 +1161,25 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   deleted, each census kind omitted from both passes, a key beyond the census, essential fields
   gone from both, the real zero case without chemistry, and an older, copied, disagreeing,
   altered or non-canonical comparison and a changed candidate.
+- **Frozen policy and record contract (Dots' Dec 26 12:56 UTC review):** the `stg04-v1` policy
+  object is immutable (slots, no setting or deleting, read-only schema mappings copied in when it
+  is made); an Analysis keeps its own and hands out a detached copy, and the identity digests the
+  whole schema and settings (decision redshifts, minimum members, mandatory fields, exact kinds,
+  the floor record and the tracer weight). Production also requires the reference's aperture
+  radii and shell width to be the reducer's, and the policy's settings to be the reducer's
+  Config's. The policy's contract from the snapshot (chemistry, tracer masses, tracer ids,
+  species, DM count, redshift, run fields) is journaled with the inventory and bound into both
+  records, so it holds after the dump is released. Each record is checked against it:
+  identification, geometry, membership, provenance and decision fields are mandatory and never
+  accepted as unavailable; a tracer's chemistry or mass may be unavailable only when the dump has
+  none; a core's aperture diagnostics only when its aperture is empty; a host's diagnostics with
+  a reason; P2 is deferred with its reason; every reason is nonempty; and the inventory, floor,
+  run, weight, region and chemistry records must hold the dump's and the run's own values.
+  Tested: every policy attribute set on the copy and on the run's own, the read-only schema, the
+  module's table replaced after construction, other radii or shell width, prohibited unavailable
+  labels on both passes (unit, core members, host centre, an empty reason, chemistry denied in a
+  dump that has it), each fixed record empty on both, wrong inventory, run, weight, region and
+  chemistry values, and the journaled contract with genuine permitted absences.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

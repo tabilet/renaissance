@@ -197,64 +197,113 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                     "readback_approval": readback_approval}
 
 
+def _frozen(d):
+    import types
+    return types.MappingProxyType({k: tuple(v) for k, v in d.items()})
+
+
+# The stg04-v1 record contract (Dots, Dec 26 12:56 UTC, item 2). MANDATORY fields must be present
+# and are never accepted as unavailable: identification, geometry, membership, provenance and the
+# decision records. Any other field may be named unavailable, with a nonempty reason, only where
+# the snapshot's own contract permits it (below, in record_problems).
+_MANDATORY = _frozen({
+    "tracer": ("cell", "leaf", "flag", "pos", "nH", "T", "phi", "level", "affected", "region", "region_terms"),
+    "unit": ("unit",),
+    "host": ("centre", "R200", "M200", "n_dm", "dm_ids", "E", "K", "W", "proxy", "profile"),
+    "core": ("centre", "mass", "n_cells", "members", "cells", "E_thermal", "E_kinetic", "W_gas", "E_external",
+             "e2", "contraction", "peak", "labelled", "cap_mass", "cap_n_cells"),
+    "inventory": ("tracer_ids", "species", "n_dm", "n_hosts", "z"),
+    "floor": (), "run": (), "weight": ("initial_gas_mass", "n_seeded", "weight", "units"),
+    "region": ("n_in", "n_unknown", "n_outside_partial", "n_out"),
+    "chemistry": ("available",), "p2": ("unavailable",)})
+_CHEM_TRACER = ("e1", "label", "xH2", "xe")
+_FIXED = ("inventory", "floor", "run", "weight", "chemistry", "region", "p2")
+_EXACT = ("tracer", "unit", "host", "core", "labelled")
+
+
 class Stg04Products:
-    """The production product census (policy "stg04-v1"), from the native snapshot and the run's
-    frozen analysis settings alone, never from either pass's output (Dots, Dec 26 12:12 and 12:33
-    UTC):
+    """The production product census and record contract (policy "stg04-v1"), from the native
+    snapshot and the run's frozen analysis settings alone, never from either pass's output (Dots,
+    Dec 26 12:12, 12:33 and 12:56 UTC).
 
-    - the dump-level records: inventory, floor, run, weight, chemistry, region, p2;
-    - one record per tracer the dump holds;
-    - at a decision redshift, one unit record per tracer;
-    - one host per friends-of-friends group of the dump's dark matter with at least the run's
-      minimum members, named by its smallest DM id;
-    - where the dump carries chemistry, one core per connected component of the E1 cuts and one
-      labelled region per component of the label cuts, over the active AMR leaves, each named by
-      its smallest cell index (no chemistry: none, and both are unavailable on the chemistry
-      record).
+    Census: the dump-level records (inventory, floor, run, weight, chemistry, region, p2); one
+    record per tracer; at a decision redshift one unit record per tracer; one host per
+    friends-of-friends group of the dump's dark matter with at least the run's minimum members,
+    named by its smallest DM id; where the dump carries chemistry, one core per connected
+    component of the E1 cuts and one labelled region per component of the label cuts over the
+    active AMR leaves, each named by its smallest cell index. The census reuses the reducer's
+    group finder and leaf components as primitives on the native fields; the reference's own
+    finder and regions must still agree through the comparison. Census kinds are exact both ways.
 
-    The census reuses the reducer's group finder and leaf components as primitives on the native
-    fields; the reference pass's own finder and regions must still agree through the comparison.
-    Census kinds are exact: a pair with a key of these kinds beyond the census is refused as well
-    as one that lacks one. fields(key) names each record's essential fields, which must be present
-    or named, with a reason, in its own "unavailable"."""
+    Contract (contract(path, snap)), journaled with the inventory so it holds after the dump is
+    released: whether the dump carries chemistry and tracer masses, its tracer ids, species, DM
+    count, redshift and run fields. record_problems checks each record against it.
+
+    The object is immutable: its settings and schema are copied into it when made and cannot be
+    set afterwards; Analysis hands out only a detached copy."""
 
     NAME = "stg04-v1"
-    FIXED = ("inventory", "floor", "run", "weight", "chemistry", "region", "p2")
-    exact_kinds = ("tracer", "unit", "host", "core", "labelled")
-    ESSENTIAL = {
-        "tracer": ("cell", "leaf", "flag", "pos", "nH", "T", "phi", "level", "affected", "region", "region_terms",
-                   "e1", "label", "xH2", "xe", "mass"),
-        "unit": ("unit",),
-        "host": ("centre", "R200", "M200", "n_dm", "dm_ids", "E", "K", "W", "proxy", "profile"),
-        "core": ("centre", "mass", "n_cells", "members", "cells", "E_thermal", "E_kinetic", "W_gas", "E_external",
-                 "e2", "contraction", "peak", "labelled", "cap_mass", "cap_n_cells"),
-        "chemistry": ("available",),
-        "p2": ("unavailable",),
-    }
-    ESSENTIAL["labelled"] = ESSENTIAL["core"]
+    __slots__ = ("_decision_z", "_min_members", "_mandatory", "_exact", "_fixed", "_floor_record", "_weight")
 
-    def __init__(self, decision_z, min_members):
-        self.decision_z = tuple(float(z) for z in decision_z)
-        self.min_members = int(min_members)
+    def __init__(self, decision_z, min_members, floor=None, run=None):
+        import copy
+        put = lambda k, v: object.__setattr__(self, k, v)   # noqa: E731
+        put("_decision_z", tuple(float(z) for z in decision_z))
+        put("_min_members", int(min_members))
+        put("_mandatory", _frozen(dict(_MANDATORY)))
+        put("_exact", tuple(_EXACT))
+        put("_fixed", tuple(_FIXED))
+        put("_floor_record", None if floor is None else copy.deepcopy(floor.record()))
+        put("_weight", None if run is None else copy.deepcopy(run.weight()))
+
+    def __setattr__(self, k, v):
+        raise AttributeError(f"the product policy is frozen ({k})")
+
+    def __delattr__(self, k):
+        raise AttributeError(f"the product policy is frozen ({k})")
+
+    def __reduce__(self):
+        raise TypeError("the product policy is not copied by pickling; use copy()")
+
+    decision_z = property(lambda self: self._decision_z)
+    min_members = property(lambda self: self._min_members)
+    exact_kinds = property(lambda self: self._exact)
+
+    def copy(self):
+        """A detached copy with the same settings and schema."""
+        new = object.__new__(Stg04Products)
+        for k in Stg04Products.__slots__:
+            object.__setattr__(new, k, getattr(self, k))
+        return new
 
     def settings(self):
-        return {"name": self.NAME, "decision_z": list(self.decision_z), "min_members": self.min_members}
+        """Everything the census and the contract depend on, for the run identity."""
+        return {"name": self.NAME, "decision_z": list(self._decision_z), "min_members": self._min_members,
+                "mandatory": {k: list(v) for k, v in self._mandatory.items()}, "exact": list(self._exact),
+                "fixed": list(self._fixed), "chem_tracer": list(_CHEM_TRACER),
+                "floor_record": self._floor_record, "weight": self._weight}
 
-    def fields(self, key):
-        return self.ESSENTIAL.get(key[0], ()) if isinstance(key, tuple) and key else ()
+    def contract(self, path, snap):
+        tr = snap.tracers or {}
+        chem = not (snap.unavailable or {}).get("species")
+        return {"chemistry": bool(chem), "tracer_mass": "mass" in tr,
+                "tracer_ids": sorted(int(t) for t in tr.get("id", [])),
+                "species": sorted((snap.gas or {}).get("species", {})) if chem else [],
+                "n_dm": int(len((snap.dm or {}).get("mass", []))), "z": float(snap.z),
+                "run": {k: (snap.run or {}).get(k) for k in ("run_id", "build_sha256", "ic_sha256")}}
 
     def __call__(self, path, snap):
         import numpy as np
         from experiments.stg04_3d.reducer import cores, halos, leaves
-        out = {(k, 0) for k in self.FIXED}
+        out = {(k, 0) for k in self._fixed}
         tr = snap.tracers or {}
         tids = [int(t) for t in tr.get("id", [])]
         out |= {("tracer", t) for t in tids}
-        if snap.z in self.decision_z and tids:
+        if snap.z in self._decision_z and tids:
             out |= {("unit", t) for t in tids}
         dm = snap.dm or {}
         if len(dm.get("pos", [])):
-            lab = halos.fof(dm["pos"], snap.box, min_members=self.min_members)
+            lab = halos.fof(dm["pos"], snap.box, min_members=self._min_members)
             ids = np.asarray(dm["id"])
             out |= {("host", int(ids[lab == g].min())) for g in set(int(x) for x in lab) if g >= 0}
         if not (snap.unavailable or {}).get("species"):
@@ -265,6 +314,93 @@ class Stg04Products:
                 lb, n = lv.components(m & lv.active)
                 out |= {(kind, int(np.flatnonzero(lb == c).min())) for c in range(1, n + 1)}
         return out
+
+    def record_problems(self, rec, want, contract):
+        """Each record against the frozen contract: mandatory fields present and never named
+        unavailable; any unavailable field permitted by the snapshot's contract and given a
+        nonempty reason; the fixed records' values tied to the native census."""
+        from experiments.stg04_3d.reducer.pipeline import IN_FIELDS
+        if not isinstance(contract, dict):
+            return ["the inventory carries no record contract"]
+        p = []
+        chem, tmass = contract.get("chemistry") is True, contract.get("tracer_mass") is True
+        hosts = sorted(k for k in want if k[0] == "host")
+        cap_optional = {"cap_" + f for f in IN_FIELDS} - {"cap_mass", "cap_n_cells"}
+        for key in sorted(want & set(rec), key=repr):
+            kind = key[0]
+            v = rec[key]
+            if not isinstance(v, dict) or not v:
+                p.append(f"{key} is empty or not a mapping")
+                continue
+            schema = "core" if kind == "labelled" else kind
+            gone = v.get("unavailable", {}) if kind != "chemistry" else {}
+            if not isinstance(gone, dict):
+                p.append(f"{key} names its unavailable fields without reasons")
+                gone = {}
+            for f, why in gone.items():
+                if not (isinstance(why, str) and why.strip()):
+                    p.append(f"{key} gives no reason for unavailable {f}")
+            need = set(self._mandatory.get(schema, ()))
+            if kind == "tracer":
+                need |= set(_CHEM_TRACER) if chem else set()
+                need |= {"mass"} if tmass else set()
+                allowed = (set() if chem else set(_CHEM_TRACER)) | (set() if tmass else {"mass"})
+            elif kind == "host":
+                # a host's diagnostics (apertures, shells, flows) may be unavailable with a reason;
+                # its identification, geometry and membership never
+                allowed = {f for f in gone if f not in need}
+            elif kind in ("core", "labelled"):
+                allowed = cap_optional if v.get("cap_n_cells") == 0 else set()
+            elif kind == "p2":
+                allowed = {"inputs"}
+            else:
+                allowed = set()
+            lost = sorted(f for f in need if f not in v or (f in gone and f != "unavailable"))
+            if lost:
+                p.append(f"{key} lacks mandatory {lost[:3]}")
+            bad = sorted(f for f in gone if f not in allowed)
+            if bad:
+                p.append(f"{key} names {bad[:3]} unavailable where the snapshot's contract does not permit it")
+            if kind == "tracer" and not chem:
+                missing_reason = [f for f in _CHEM_TRACER if f not in gone and f not in v]
+                if missing_reason:
+                    p.append(f"{key} has neither {missing_reason[:3]} nor a reason")
+            if kind == "tracer" and not tmass and "mass" not in gone and "mass" not in v:
+                p.append(f"{key} has neither a mass nor a reason")
+            if kind in ("core", "labelled"):
+                if not isinstance(v.get("members"), list) or not isinstance(v.get("cells"), str):
+                    p.append(f"{key} has no member list or cell digest")
+                miss = sorted(f for f in cap_optional if f not in v and f not in gone)
+                if miss:
+                    p.append(f"{key} has neither {miss[:3]} nor a reason")
+            if kind == "unit" and not (isinstance(v.get("unit"), int) and not isinstance(v.get("unit"), bool)):
+                p.append(f"{key} has no integer unit")
+            if kind == "p2" and not gone:
+                p.append(f"{key} names no reason it is deferred")
+            if kind == "inventory":
+                if v.get("tracer_ids") != contract.get("tracer_ids") or v.get("n_dm") != contract.get("n_dm"):
+                    p.append("the inventory's tracers or dark matter are not the dump's")
+                if v.get("species") != contract.get("species") or v.get("z") != contract.get("z"):
+                    p.append("the inventory's species or redshift are not the dump's")
+                if v.get("n_hosts") != len(hosts):
+                    p.append("the inventory's host count is not the census's")
+            if kind == "floor" and (self._floor_record is None or v != self._floor_record):
+                p.append("the floor record is not the run's frozen floor")
+            if kind == "run" and v != contract.get("run"):
+                p.append("the run record is not the dump's")
+            if kind == "weight" and (self._weight is None or v != self._weight):
+                p.append("the weight record is not the run's")
+            if kind == "region":
+                n = [v.get(f) for f in self._mandatory["region"]]
+                if not all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in n) \
+                        or sum(n) != len(contract.get("tracer_ids", [])):
+                    p.append("the region counts do not cover the dump's tracers")
+            if kind == "chemistry":
+                if v.get("available") is not chem:
+                    p.append("the chemistry record does not match the dump")
+                elif not chem and not (isinstance(v.get("reason"), str) and v["reason"].strip()):
+                    p.append("the chemistry record gives no reason")
+        return p
 
 
 PRODUCT_POLICIES = {Stg04Products.NAME: Stg04Products}
@@ -309,10 +445,11 @@ class Analysis:
         put("product_policy", product_policy)
         if product_policy:
             cfg = self._reducer_cfg
-            put("products", PRODUCT_POLICIES[product_policy](getattr(cfg, "decision_z", (22.0, 18.0)),
-                                                             getattr(cfg, "min_members", 32)))
+            put("_products", PRODUCT_POLICIES[product_policy](getattr(cfg, "decision_z", (22.0, 18.0)),
+                                                              getattr(cfg, "min_members", 32),
+                                                              getattr(cfg, "floor", None), getattr(cfg, "run", None)))
         else:
-            put("products", products)
+            put("_products", products)
         put("_fixture_parts", any(x is not None for x in (passes, read, product_check))
             or (product_policy is None and products is not None))
         put("product_check", product_check)
@@ -352,6 +489,9 @@ class Analysis:
     tolerances = property(lambda self: self._copy(self._tolerances))
     evidence = property(lambda self: self._copy(self._evidence))
     waiver = property(lambda self: self._copy(self._waiver))
+    # a named policy is handed out as a detached copy: the run uses its own (Dots, Dec 26 12:56 UTC)
+    products = property(lambda self: self._products.copy() if isinstance(self._products, Stg04Products)
+                        else self._products)
 
     def _compute_digests(self):
         import dataclasses
@@ -370,7 +510,7 @@ class Analysis:
 
         def d(x):
             return hashlib.sha256(json.dumps(plain(x), sort_keys=True).encode()).hexdigest()
-        policy = self.products.settings() if isinstance(self.products, Stg04Products) else None
+        policy = self._products.settings() if isinstance(self._products, Stg04Products) else None
         return {"reducer": d({"cfg": self._reducer_cfg, "floor": self._floor, "run": self._run, "products": policy}),
                 "reference": d({"kw": self._reference_kw, "floor": self._floor, "run": self._run, "products": policy}),
                 "mode": d(self._mode), "write_identity": d(self._write_identity),
@@ -409,7 +549,7 @@ class Analysis:
                 p.append(f"the launch record does not load: {e}")
         if self._fixture_parts:
             p.append("replacement passes, reader or product callables are for fixtures only")
-        if not isinstance(self.products, Stg04Products) or self.product_policy not in PRODUCT_POLICIES:
+        if not isinstance(self._products, Stg04Products) or self.product_policy not in PRODUCT_POLICIES:
             p.append("no named product policy")
         try:
             floor_mod.require(self._floor)
@@ -440,6 +580,13 @@ class Analysis:
             p.append("the reference and the reducer use other decision redshifts")
         if kw.get("min_members", 32) != getattr(cfg, "min_members", None):
             p.append("the reference and the reducer use another minimum group size")
+        if tuple(kw.get("radii", (0.05, 0.1, 0.2))) != tuple(getattr(cfg, "fixed_radii", ())) \
+                or kw.get("dr", 0.02) != getattr(cfg, "shell_dr", None):
+            p.append("the reference and the reducer use other aperture radii or shell width")
+        pol = self._products
+        if isinstance(pol, Stg04Products) and (pol.decision_z != tuple(getattr(cfg, "decision_z", ()))
+                                               or pol.min_members != getattr(cfg, "min_members", None)):
+            p.append("the product policy's settings are not the reducer's")
         if set(kw) & {"floor", "run", "prev"}:
             p.append("the reference options name a floor, a run or a history of their own")
         return p
@@ -485,7 +632,7 @@ def _processor(analysis, root, h5, run_digest):
     dg = analysis.digests()
     return processing.PairProcessor(os.path.join(root, "records"), passes, read, run_digest,
                                     {"reducer": dg["reducer"], "reference": dg["reference"]},
-                                    products=analysis.products, product_check=analysis.product_check,
+                                    products=analysis._products, product_check=analysis.product_check,
                                     tolerances=analysis.tolerances)
 
 

@@ -1619,6 +1619,8 @@ class AnalysisWiring(Segment2Wiring):
             "no simulation UUID": (self.prod(ident_edit={"simulation_uuid": ""}), want, "simulation UUID"),
             "other decision redshifts": (self.prod(reference_kw={"decision_z": (20.0,)}), want, "decision redshifts"),
             "a reference with its own floor": (self.prod(reference_kw={"floor": None}), want, "of their own"),
+            "other aperture radii": (self.prod(reference_kw={"radii": (0.05, 0.1)}), want, "aperture radii"),
+            "another shell width": (self.prod(reference_kw={"dr": 0.03}), want, "aperture radii"),
             "a transition of no recorded simulation": (good, want, "not the transition dump's")}
         for why, (a, exp, words) in cases.items():
             with self.subTest(why):
@@ -1712,10 +1714,12 @@ class AnalysisWiring(Segment2Wiring):
         back = json.loads(json.dumps(entry))                # through the journal's JSON
         self.assertEqual(proc.check(back, path, None), [])
         from experiments.stg04_3d.driver.store import decode
-        self.assertIn(("tracer", 7), decode(back["products"]))
+        self.assertIn(("tracer", 7), decode(back["products"])["keys"])
         sh.rmtree(os.path.dirname(path))                    # the dump released
         self.assertEqual(proc.check(back, path, None), [])
-        forged = dict(back, products=back["products"][:-1])    # one product dropped from the entry
+        inv = decode(back["products"])
+        from experiments.stg04_3d.driver.store import encode
+        forged = dict(back, products=encode(dict(inv, keys=inv["keys"][:-1])))   # one product dropped
         self.assertTrue(proc.check(forged, path, None))
 
     def test_a_product_missing_on_both_sides_is_refused(self):
@@ -1767,7 +1771,7 @@ class ProductCensus(unittest.TestCase):
         self.tol = Loose(TRD.TOL)
         self.dir = tempfile.mkdtemp()
         self.n = 0
-        self.policy = R.Stg04Products(self.cfg.decision_z, self.cfg.min_members)
+        self.policy = R.Stg04Products(self.cfg.decision_z, self.cfg.min_members, TRD.PROVENANCE, TRD.RUN)
 
     def run_pair(self, edit=None, snap=None):
         from experiments.stg04_3d.driver import processing
@@ -1823,7 +1827,7 @@ class ProductCensus(unittest.TestCase):
                     rec[k].pop(field, None)
             with self.subTest(kind), self.assertRaises(processing.PairFailed) as e:
                 self.run_pair(drop)
-            self.assertIn("nor a reason", str(e.exception))
+            self.assertRegex(str(e.exception), "lacks mandatory|is empty")
 
     def test_no_chemistry_needs_no_cores_but_still_its_hosts_and_units(self):
         import dataclasses
@@ -1838,3 +1842,87 @@ class ProductCensus(unittest.TestCase):
         self.run_pair(snap=bare)
         with self.assertRaises(processing.PairFailed):
             self.run_pair(lambda rec: [rec.pop(k) for k in [k for k in rec if k[0] == "host"]], snap=bare)
+
+    def test_prohibited_unavailable_labels_on_both_sides_are_refused(self):
+        from experiments.stg04_3d.driver import processing
+
+        def unit_gone(rec):
+            for k in [k for k in rec if k[0] == "unit"]:
+                rec[k] = {"unavailable": {"unit": None}}
+
+        def members_gone(rec):
+            for k in [k for k in rec if k[0] == "core"]:
+                rec[k].pop("members")
+                rec[k]["unavailable"]["members"] = "not computed"
+
+        def host_centre_gone(rec):
+            for k in [k for k in rec if k[0] == "host"]:
+                rec[k].pop("centre")
+                rec[k]["unavailable"]["centre"] = "not computed"
+
+        def mass_without_reason(rec):
+            for k in [k for k in rec if k[0] == "tracer"]:
+                rec[k]["unavailable"]["mass"] = ""
+
+        def chemistry_said_absent(rec):
+            for k in [k for k in rec if k[0] == "tracer"]:
+                rec[k].pop("xH2")
+                rec[k]["unavailable"]["xH2"] = "no chemistry"
+        for why, edit in (("unit", unit_gone), ("core members", members_gone), ("host centre", host_centre_gone),
+                          ("a reason left empty", mass_without_reason),
+                          ("chemistry said absent in a dump that has it", chemistry_said_absent)):
+            with self.subTest(why), self.assertRaises(processing.PairFailed):
+                self.run_pair(edit)
+
+    def test_empty_or_wrong_fixed_records_are_refused(self):
+        from experiments.stg04_3d.driver import processing
+        for kind in ("inventory", "floor", "run", "weight", "region", "chemistry", "p2"):
+            with self.subTest(f"empty {kind}"), self.assertRaises(processing.PairFailed):
+                self.run_pair(lambda rec, kind=kind: rec.__setitem__((kind, 0), {}))
+
+        def edit(kind, f, v):
+            def g(rec):
+                rec[(kind, 0)] = dict(rec[(kind, 0)], **{f: v})
+            return g
+        for why, e in (("a tracer missing from the inventory", edit("inventory", "tracer_ids", [1])),
+                       ("another host count", edit("inventory", "n_hosts", 7)),
+                       ("another run", edit("run", "run_id", "x")),
+                       ("another weight", edit("weight", "weight", 1.0)),
+                       ("region counts short", edit("region", "n_in", 0)),
+                       ("chemistry denied", edit("chemistry", "available", False))):
+            with self.subTest(why), self.assertRaises(processing.PairFailed):
+                self.run_pair(e)
+
+    def test_the_contract_is_journaled_with_the_inventory(self):
+        from experiments.stg04_3d.driver.store import decode
+        inv = decode(self.run_pair()["products"])
+        self.assertEqual(set(inv), {"keys", "contract"})
+        self.assertTrue(inv["contract"]["chemistry"])
+        self.assertFalse(inv["contract"]["tracer_mass"])          # permitted absence, with its reason
+        self.assertEqual(len(inv["contract"]["tracer_ids"]), len(self.snap.tracers["id"]))
+
+    def test_the_policy_is_frozen_and_handed_out_detached(self):
+        from experiments.stg04_3d.reducer import test_reducer as TRD
+        import dataclasses
+        run = dataclasses.replace(TRD.RUN)
+        a = R.Analysis(TRD.PROVENANCE, run, None, {}, self.cfg, product_policy="stg04-v1")
+        before = a.digests()
+        view = a.products
+        self.assertIsNot(view, a._products)
+        for name, value in (("decision_z", (99.0,)), ("min_members", 1), ("exact_kinds", ()),
+                            ("_mandatory", {}), ("_exact", ()), ("_fixed", ()), ("_weight", None)):
+            for obj in (view, a._products):
+                with self.subTest(name), self.assertRaises(AttributeError):
+                    setattr(obj, name, value)
+        with self.assertRaises(TypeError):
+            view._mandatory["unit"] = ()                         # a read-only mapping
+        proc = R._processor(a, self.dir, None, "r" * 64)
+        saved = R._MANDATORY
+        try:
+            R._MANDATORY = R._frozen({})                          # the module's table replaced afterwards
+            self.assertEqual(a.digests(), before)
+            self.assertEqual(proc.products.settings(), a.products.settings())
+            self.assertIn("unit", proc.products.settings()["mandatory"])
+        finally:
+            R._MANDATORY = saved
+        self.assertEqual(a.digests()["product_policy"], a.products.settings())
