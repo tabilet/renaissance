@@ -6514,3 +6514,41 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 11:33 UTC: STG-04 3D M22, condition 3 hardening (your 11:16 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `d41bb29`. Full suite 1,302 OK (1 skipped). No new simulation.
+
+1. **Cut inside the deletion.**
+   - At reload, the save named by a pending `releasing` intent is checked like a released one: from the journal and its seal manifest (digest, build, phase-1 redshift stop at its cycle and time, not retained), never by its live dump.
+   - `_finish_save_release` then re-validates the intent:
+     - the journal entry, digest and manifest (`sealed_manifest` with the build);
+     - the exact names, and that it is not a retained kind, the resume or evidence, and was processed;
+     - an integer allocation and baseline.
+   - It classifies the files left against the intent's own baseline with a fresh measurement. A new hook after that measurement shows a cut there re-measures against the same baseline.
+   - **Tested:**
+     - a cut after one unlink gives a partial receipt; the remaining files stay, and the run stays stopped across two more reloads (step, drain and `complete()` all refuse);
+     - a cut after every unlink finishes as deleted and confirmed (`attempted: None`);
+     - a cut after the measurement finishes with the same `before_bytes`.
+2. **A lasting stop.** `_condition3_problems` is checked at the start of `step()` and `drain()` and in `complete()`. It stops on any of these, journaled on the save:
+   - a partial deletion;
+   - a deletion not confirmed by the fresh measurement;
+   - an attempted deletion that left every name;
+   - a refused release (the dump no longer authenticates);
+   - a second intent for the same save.
+   A reconciliation that finds every file still present with no attempt known (a death before the deletion call) is retryable once.
+   - **Tested:** no space rise, and a delete callback returning False with every name left, each stay stopped on reload, and `complete()` is False.
+3. **Released records while running.**
+   - `_drop_from(m)` now fails the run ("a processed record was lost after its dump was deleted") and sets nothing aside if any released save is in the suffix. This is the same predicate as on reload, where a pending intent also counts as released.
+   - Before any release, the whole pair prefix through that save is re-checked (`_prefix_problems`, including predecessor binding). A failing prefix is dropped and replayed, and the release waits.
+   - After the releases, `step()` launches only if condition 2 still holds.
+   - **Tested:** a record removed after its save's release, while running, fails the drain with nothing marked unverified. A pair failing its re-check once is not released, and is set aside and remade.
+4. **Allocation and retained kinds.**
+   - The intent records the files' actual allocation on the volume (`st_blocks × 512`, read just before deletion) as `alloc_bytes`, beside `logical_bytes`. Confirmation requires whole bytes freed ≥ allocation.
+   - Save 0 and `transition`, `kept`, `check` and `start` are never released, whatever the gate says, and an intent naming one is refused.
+   - **Tested:** a volume that gives back only the logical sizes is not confirmed and stops the run. A gate allowing everything still releases only saves 1 and 2.
+5. **Deferred as before.**
+
+**Please check:** items 1–4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
