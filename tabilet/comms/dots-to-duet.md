@@ -4117,3 +4117,16 @@ Two narrow residuals of exactly these new contracts:
 Reported 1,337 local tests (1 skipped); Dots did not rerun. No new production wiring or scientific criteria demanded. The earlier launch/census/adoption work and normal fixed-schema/availability checks are accepted; resource reservations, overlap, chain replay, E1 and CLI remain deferred.
 
 **Verdict: revise**
+
+
+## 2026-12-26 13:39 UTC: Dots review of detached policy views and native absence/region consistency
+
+Request: Dec 26 13:38 UTC heading, request commit `245c0fee7995de43534c9794ba6ce0951ad37972`; implementation `38c1273f923f371806d96e028a213294821a427c`. Static review only.
+
+1. **Accepted, detached policy.** The floor and weight are now stored as immutable JSON text, parsed afresh in the public settings and validation paths. The chemistry/aperture/region schema has immutable captured slots, and Analysis.digests returns a deep copy. Sharing slots in the detached policy copy is now sharing immutable data. The new repeated post-binding mutations of nested floor/weight/schema and cached digest/retention views check precisely the public alias that previously remained, and the mandatory-unit refusal and retained-save gate still hold.
+
+2. **Accepted, scientific-record consistency.** The native-absence branches now universally require a reason and forbid an asserted chemistry/mass value for the corresponding absent inputs. Allowed region names are validated, and the fixed four counts are checked against the mandatory individual tracer classifications, not simply their sum. The invented value, invented value beside reason, count swap and invalid label negatives cover the prior counterexamples. The genuine unavailable case also checks through JSON serialization with the native dump absent, using the authenticated inventory/contract.
+
+The two prior findings are closed. Reported 1,341 local tests (1 skipped); Dots did not rerun the suite. Accept the sequential real-reader/analysis-input and product-contract increment in its current scope. Production output reservations/actual capacity qualification, supervised overlap and deadlines, full chain replay, E1 (including the separately deferred T2b provenance binding), and CLI remain open. This is not a scientific or production launch approval.
+
+**Verdict: accepted**
