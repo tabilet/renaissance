@@ -264,8 +264,9 @@ class Segment2Runner:
             if a.binary_sha256() != self.identity.get("binary_sha256"):
                 bad.append("the adapter's build is not the run's")
             prev = None
+            pending = (state.get("releasing") or {}).get("save")
             for x in done:
-                if (x.get("released") or {}).get("state") in ("deleted", "partial"):
+                if (x.get("released") or {}).get("state") in ("deleted", "partial") or x["i"] == pending:
                     bad += [f"save {x['i']}: {q}" for q in self._released_problems(x)]
                     prev = x
                     continue
@@ -307,7 +308,7 @@ class Segment2Runner:
             p.append("its seal is not at its journaled cycle and time")
         if prm.get("Stg04CheckpointPhase", "").strip() != "1" or prm.get("Stg04CheckpointReason", "").strip() != "1":
             p.append("its seal is not a phase-1 redshift stop")
-        if self.sched["saves"][x["i"]]["kind"] in ("transition", "kept", "start") or x["i"] == 0:
+        if self._retained(x["i"]):
             p.append("a retained save is marked released")
         return p
 
@@ -333,6 +334,8 @@ class Segment2Runner:
         self.processor.recover()
         ok = []
         released = [x["i"] for x in self.done if (x.get("released") or {}).get("state") in ("deleted", "partial")]
+        if self.releasing and isinstance(self.releasing.get("save"), int):
+            released = sorted(set(released) | {self.releasing["save"]})   # possibly gone already
         for n, e in enumerate(entries):
             if not isinstance(e, dict) or e.get("i") != n or n >= len(self.done) \
                     or e.get("seal") != self.done[n]["digest"] \
@@ -430,7 +433,11 @@ class Segment2Runner:
 
     def _drop_from(self, m):
         """Pairs from save m on no longer hold: set aside and dropped from the prefix, to be made
-        again from their dumps."""
+        again from their dumps. Where a save in that suffix has been released there is nothing to
+        make it again from: the run fails, and nothing is set aside (Dots, Dec 26 11:16 UTC)."""
+        lost = [x["i"] for x in self.done[m:len(self.processed)] if (x.get("released") or {}).get("state") in ("deleted", "partial")]
+        if lost:
+            raise chain.Failure(f"a processed record was lost after its dump was deleted (save {lost[0]})")
         for k in range(m, len(self.processed)):
             self.processor.set_aside(k, "unverified")
         del self.processed[m:]
@@ -446,6 +453,9 @@ class Segment2Runner:
         """The final drain: every save processed, in order."""
         if self.processor is not None:
             self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
+            bad3 = self._condition3_problems()
+            if bad3:
+                self.pause("condition 3 unresolved: " + "; ".join(bad3))
             self._process_through(len(self.done) - 1)
             for k in range(1, len(self.done) - 1):    # the processed transients the steps left
                 self._release_save(k)
@@ -478,7 +488,9 @@ class Segment2Runner:
         a = self.adapter_for(len(self.sched["saves"]) - 1)
         self._recover(a)
         return len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
-            and self.releasing is None and (self.processor is None or len(self.processed) == len(self.done))
+            and self.releasing is None and not self._condition3_problems() \
+            and (self.processor is None or (len(self.processed) == len(self.done)
+                                            and self._prefix_problems(len(self.done) - 1) is None))
 
     def step(self):
         """One launch. Returns the save index completed, or None when only a checkpoint moved."""
@@ -487,10 +499,15 @@ class Segment2Runner:
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
         self._recover(a)
+        bad3 = self._condition3_problems()
+        if bad3:
+            self.pause("condition 3 unresolved: " + "; ".join(bad3))
         if self.processor is not None and i >= 2:
             self._process_through(i - 2)          # condition 2: every save through i - 2
             for k in range(1, i - 1):             # condition 3: processed transients, under the gate
                 self._release_save(k)
+            if self._prefix_problems(i - 2) is not None or len(self.processed) < i - 1:
+                self.pause("condition 2 does not hold after the releases")
         bad = self._schedule_problems()
         if bad:
             self.pause("segment 2: " + "; ".join(bad))
@@ -663,32 +680,69 @@ class Segment2Runner:
         self._save()
 
     # -- condition 3: a processed transient save released under the deletion gate --------------
+    RETAINED = ("transition", "kept", "check", "start")
+
+    def _retained(self, k):
+        """The local invariant (Dots, Dec 26 11:16 UTC, item 4): save 0 and every retained kind
+        are never released, whatever the gate says."""
+        return k == 0 or self.sched["saves"][k]["kind"] in self.RETAINED
+
+    def _condition3_problems(self):
+        """An unresolved condition 3 stops every later launch, drain and completion until Peter
+        decides: a deletion that was attempted and left files (partial, or all kept after an
+        attempt), a deletion not confirmed by the fresh free-space measurement, a release refused
+        because the dump no longer authenticated, or a second intent for the same save."""
+        p = []
+        for x in self.done:
+            r = x.get("released")
+            if r and not (r.get("state") == "deleted" and r.get("confirmed")):
+                p.append(f"save {x['i']}: release {r.get('state')}{'' if r.get('confirmed', True) else ', not confirmed'}")
+        return p
+
+    def _prefix_problems(self, k):
+        """The first save at or before k whose pair no longer holds against its predecessor, or None."""
+        for m in range(min(k, len(self.processed) - 1) + 1):
+            prev = self.processed[m - 1] if m else None
+            if self.processor.check(self.processed[m], self._abs(self.done[m]["path"]), prev):
+                return m
+        return None
+
     def _release_save(self, k):
-        """Delete save k's sealed files once its pair is processed and still holds, the run's
-        deletion gate allows it, it is neither the resume nor evidence, and its files still
-        authenticate against its seal: the intent (path, digest, names, allocation, free space
-        before) is journaled first, then the deletion, then the receipt with a fresh free-space
-        observation. The journal keeps the save, marked released; its pair must then never be
-        lost (a lost pair after release is terminal)."""
+        """Delete save k's sealed files once its pair, and every pair before it, holds; the run's
+        deletion gate allows it; it is not a retained kind, the resume or evidence; and its files
+        still authenticate against its seal. The intent (path, digest, names, the files' actual
+        allocation on the volume, bytes free before) is journaled first, then the deletion, then
+        the receipt with a fresh free-space observation against that same baseline. Anything but a
+        confirmed deletion is an unresolved condition 3, which stops the run."""
         from experiments.stg04_3d.driver import dump_seal as ds
         x = self.done[k]
-        if x.get("released") or self.retention is None or self.free_bytes is None or k >= len(self.processed):
+        if (x.get("released") or self._retained(k) or self.retention is None or self.free_bytes is None
+                or k >= len(self.processed)):
             return
-        kind = self.sched["saves"][k]["kind"]
-        ok, why = self.retention(k, kind)
+        ok, why = self.retention(k, self.sched["saves"][k]["kind"])
         if not ok or x["path"] == self.resume["path"] or x["path"] in self.evidence:
             return
-        prev = self.processed[k - 1] if k else None
-        bad = self.processor.check(self.processed[k], self._abs(x["path"]), prev)
-        if bad:
-            return                                 # not released; the next pass re-checks the prefix
+        m = self._prefix_problems(k)
+        if m is not None:                          # the prefix no longer holds: nothing is deleted
+            self._drop_from(m)                     # terminal if a released pair is in the way
+            self._process_through(k)               # replayed now, then the release waits a step
+            return
+        if x.get("release_intents", 0) >= 2:
+            x["released"] = {"state": "kept", "attempted": True, "confirmed": False, "at": self.clock(),
+                             "why": "two release intents left the files in place"}
+            self._save()
+            self.pause(f"condition 3: save {k} could not be deleted twice")
         bad, files = ds.authenticate(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
         if bad or not files:
-            x["released"] = {"state": "refused", "problems": bad or ["no files"], "at": self.clock()}
+            x["released"] = {"state": "refused", "problems": bad or ["no files"], "confirmed": False, "at": self.clock()}
             self._save()
-            return
+            self.pause(f"condition 3: save {k} no longer matches its seal: {bad}")
+        d = os.path.dirname(self._abs(x["path"]))
+        alloc = sum(os.lstat(os.path.join(d, f)).st_blocks * 512 for f in files)   # allocated, not logical
+        x["release_intents"] = x.get("release_intents", 0) + 1
         self.releasing = {"save": k, "path": x["path"], "digest": x["digest"], "files": sorted(files),
-                          "alloc_bytes": sum(v["size"] for v in files.values()), "before_bytes": self.free_bytes()}
+                          "kind": self.sched["saves"][k]["kind"], "alloc_bytes": alloc,
+                          "logical_bytes": sum(v["size"] for v in files.values()), "before_bytes": self.free_bytes()}
         self._save()
         self._hook("release-save")
         try:
@@ -697,17 +751,29 @@ class Segment2Runner:
             raise
         except Exception:
             ok = False
+        self._hook("release-deleted")
         self._finish_release(None, attempted=ok)
 
     def _finish_save_release(self, rel, attempted):
+        """Close a save's release intent from the volume, with the intent's own baseline: the
+        intent is checked against the journal and the seal manifest (identity, digest, build,
+        exact names, not a retained kind, processed), never by its live dump; the files left are
+        classified; free space is measured afresh. Only a confirmed full deletion resolves it.
+        A reconciliation that finds every file still there and no attempt known is kept as
+        retryable once (a second intent stops the run)."""
         from experiments.stg04_3d.driver import dump_seal
         k, path = rel.get("save"), rel.get("path")
         x = self.done[k] if isinstance(k, int) and 0 < k < len(self.done) else None
-        auth, names = dump_seal.manifest_files(self.root, self._abs(path), rel.get("digest")) if path else (["no path"], None)
-        if (x is None or x["path"] != path or x["digest"] != rel.get("digest") or auth
+        auth, names = (["no path"], None)
+        if path:
+            auth, m = dump_seal.sealed_manifest(self.root, self._abs(path), rel.get("digest"),
+                                                self.identity.get("binary_sha256"))
+            names = sorted(m["files"]) if not auth else None
+        if (x is None or x["path"] != path or x["digest"] != rel.get("digest") or auth or self._retained(k)
                 or names != sorted(rel.get("files") or []) or path == self.resume["path"] or path in self.evidence
-                or k >= len(self.processed)):
-            receipt = {"state": "refused", "at": self.clock()}
+                or k >= len(self.processed) or not isinstance(rel.get("alloc_bytes"), int)
+                or not isinstance(rel.get("before_bytes"), int)):
+            receipt = {"state": "refused", "confirmed": False, "at": self.clock()}
         else:
             d = os.path.dirname(self._abs(path))
             for y in (d, os.path.dirname(d)):
@@ -715,21 +781,21 @@ class Segment2Runner:
                     dump_seal._fsync_dir(y)
             left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
             after = self.free_bytes()
+            self._hook("release-measured")
             state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
-            # whole bytes on the same volume, measured afresh: the files' full size freed
             confirmed = state == "deleted" and rel["alloc_bytes"] > 0 and after - rel["before_bytes"] >= rel["alloc_bytes"]
             receipt = {"state": state, "left": left, "confirmed": confirmed, "alloc_bytes": rel["alloc_bytes"],
-                       "before_bytes": rel["before_bytes"], "after_bytes": after, "reconciled": attempted is None,
+                       "before_bytes": rel["before_bytes"], "after_bytes": after, "attempted": attempted,
                        "at": self.clock()}
-        if x is not None and receipt["state"] in ("deleted", "partial"):
-            x["released"] = receipt                # a partial deletion is never resumed or replayed
+        retry = receipt["state"] == "kept" and attempted is None   # a death before the deletion: once more
+        if x is not None and not retry:
+            x["released"] = receipt
         self.released.append({"save": k, "path": path, "digest": rel.get("digest"), **receipt})
         self.releasing = None
         self._save()
-        if receipt["state"] == "deleted" and not receipt["confirmed"]:
-            self.pause(f"the deletion of save {k} is not confirmed by a fresh free-space measurement")
-        if receipt["state"] == "partial":
-            self.pause(f"the deletion of save {k} left {receipt['left']}")
+        if x is not None and not retry and not (receipt["state"] == "deleted" and receipt["confirmed"]):
+            self.pause(f"condition 3: the release of save {k} is {receipt['state']}"
+                       f"{'' if receipt['confirmed'] else ', not confirmed by a fresh free-space measurement'}")
 
     # -- selection ---------------------------------------------------------------------------
     def _select(self, i, r):

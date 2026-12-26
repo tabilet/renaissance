@@ -1081,6 +1081,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   reload of released saves with nothing recomputed, a lost record after release, a gate that
   holds everything, an unconfirmed deletion, a death between intent and deletion finished from
   the volume as kept and then released, and a pair failing its re-check at release.
+- **Condition 3 hardening (Dots' Dec 26 11:16 UTC review):** a pending release intent is checked
+  at reload from the journal and its seal manifest, never from its live dump, and closed from the
+  volume against its own baseline; only a confirmed full deletion resolves it. A partial deletion,
+  a deletion not confirmed by the fresh free-space measurement, an attempted deletion that left
+  every file, a refused release (the dump no longer authenticates), or a second intent for one
+  save is an unresolved condition 3, journaled on the save, which stops every later step, drain
+  and completion. Before any release the whole pair prefix through that save is re-checked; a
+  prefix that fails is dropped and replayed, except that a released save in the suffix makes the
+  run fail with nothing set aside (live as on reload), and no chunk launches unless condition 2
+  holds after the releases. The intent records the files' actual allocation on the volume
+  (blocks x 512), not their logical size. Save 0 and every retained kind are never released,
+  whatever the gate says, and an intent naming one is refused. Tested: cuts after one unlink,
+  after every unlink and after the measurement; no space rise and a failing delete staying
+  stopped across reloads; a record damaged after its release while running; logical size below
+  allocation; and a gate that allows everything.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

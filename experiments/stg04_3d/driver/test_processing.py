@@ -460,7 +460,8 @@ class Retention(Processing):
 
     def delete(self, p, files):
         d = os.path.dirname(p)
-        self.freed[0] += sum(os.lstat(os.path.join(d, f)).st_size for f in files if os.path.lexists(os.path.join(d, f)))
+        self.freed[0] += sum(os.lstat(os.path.join(d, f)).st_blocks * 512 for f in files
+                             if os.path.lexists(os.path.join(d, f)))           # what the volume gets back
         return s2.delete_sealed(p, files)
 
     def run_with(self, plans=(["sample"], ["sample"], ["sample"]), allow=lambda i, kind: (kind == "transient", kind),
@@ -537,8 +538,135 @@ class Retention(Processing):
         r.step()
         orig, broken = r.processor.check, []
         r.retention = lambda i, kind: (broken.append(i) is None, "transient")     # the gate allows, and
-        r.processor.check = lambda e, p, prev: ["changed"] if e["i"] in broken else orig(e, p, prev)
-        r.step()                                          # then the pair fails its re-check before deletion
-        self.assertNotIn("released", r.done[1])
+
+        def once(e, p, prev):                             # the pair fails its re-check once
+            if e["i"] in broken:
+                broken.remove(e["i"])
+                return ["changed"]
+            return orig(e, p, prev)
+        r.processor.check = once
+        r.step()
+        self.assertNotIn("released", r.done[1])           # nothing deleted; the pair made again
         self.assertTrue(os.path.exists(os.path.join(self.root, r.done[1]["path"])))
         self.assertEqual(self.freed[0], 0)
+        self.assertEqual(len(r.processed), 2)
+        ev = os.listdir(os.path.join(self.root, "records", "reducer", "evidence"))
+        self.assertTrue([f for f in ev if f.startswith("save0001.unverified")])
+
+    # Dots, Dec 26 11:16 UTC: cuts inside the deletion, a lasting stop, released records, allocation
+    def cut_delete(self, how):
+        def delete(p, files):
+            d = os.path.dirname(p)
+            if how == "one":
+                self.freed[0] += os.lstat(os.path.join(d, files[0])).st_blocks * 512
+                os.chmod(d, 0o755)
+                os.unlink(os.path.join(d, files[0]))
+            else:
+                self.delete(p, files)
+            raise s2.SimulatedCrash(f"after {how} unlink")
+        return delete
+
+    def test_a_cut_after_one_unlink_is_partial_and_stays_stopped(self):
+        r = self.run_with()
+        r.step()
+        r.step()
+        r.delete = self.cut_delete("one")
+        with self.assertRaises(s2.SimulatedCrash):
+            r.step()
+        self.assertTrue(self.read()["releasing"])
+        back = self.again()                               # the live seal no longer holds: not asked
+        with self.assertRaises(chain.StopRun) as e:
+            back.step()
+        self.assertIn("partial", str(e.exception))
+        left = self.read()["done"][1]["released"]["left"]
+        self.assertTrue(left)                             # the rest kept as it was
+        for f in left:
+            self.assertTrue(os.path.exists(os.path.join(self.root, os.path.dirname(self.read()["done"][1]["path"]), f)))
+        for _ in range(2):                                # every later invocation stays stopped
+            again = self.again()
+            with self.assertRaises(chain.StopRun):
+                again.step()
+            with self.assertRaises(chain.StopRun):
+                again.drain()
+            self.assertFalse(again.complete())
+
+    def test_a_cut_after_every_unlink_is_finished_as_deleted(self):
+        r = self.run_with()
+        r.step()
+        r.step()
+        r.delete = self.cut_delete("all")
+        with self.assertRaises(s2.SimulatedCrash):
+            r.step()
+        back = self.again()
+        back.step()
+        rec = back.done[1]["released"]
+        self.assertEqual((rec["state"], rec["confirmed"]), ("deleted", True))
+        self.assertIsNone(rec["attempted"])               # reconciled from the volume
+
+    def test_no_space_rise_and_a_failing_delete_stay_stopped(self):
+        for why, kw in (("no rise", {"free": lambda: 10 ** 11}), ("delete fails", {})):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                r = self.run_with(**kw)
+                if why == "delete fails":
+                    r.delete = lambda p, files: False     # every name left in place
+                r.step()
+                r.step()
+                with self.assertRaises(chain.StopRun):
+                    r.step()
+                back = self.again()
+                if why == "no rise":
+                    back.free_bytes = lambda: 10 ** 11
+                with self.assertRaises(chain.StopRun) as e:
+                    back.step()
+                self.assertIn("condition 3", str(e.exception))
+                self.assertFalse(back.complete())
+
+    def test_a_record_damaged_after_its_release_fails_without_replay(self):
+        r = self.run_with()
+        for _ in range(3):
+            r.step()                                      # save 1 released
+        os.remove(os.path.join(self.root, "records", "reducer", "save0001.json"))
+        with self.assertRaises(chain.Failure) as e:
+            r.drain()                                     # save 2 needs save 1's record
+        self.assertIn("lost after its dump was deleted", str(e.exception))
+        ev = os.listdir(os.path.join(self.root, "records", "reducer", "evidence"))
+        self.assertFalse([f for f in ev if "unverified" in f])     # nothing set aside, nothing replayed
+
+    def test_logical_size_is_not_allocation(self):
+        def logical(p, files):
+            d = os.path.dirname(p)
+            self.freed[0] += sum(os.lstat(os.path.join(d, f)).st_size for f in files)   # less than allocated
+            return s2.delete_sealed(p, files)
+        r = self.run_with()
+        r.delete = logical
+        r.step()
+        r.step()
+        with self.assertRaises(chain.StopRun):
+            r.step()
+        rec = self.read()["done"][1]["released"]
+        self.assertFalse(rec["confirmed"])
+        self.assertGreater(rec["alloc_bytes"], self.read()["released"][-1]["after_bytes"] - rec["before_bytes"])
+
+    def test_retained_kinds_are_never_released_whatever_the_gate_says(self):
+        r = self.run_with(allow=lambda i, kind: (True, "everything"))
+        for _ in range(3):
+            r.step()
+        r.drain()
+        for k in (0, 3):
+            self.assertNotIn("released", r.done[k])
+            self.assertTrue(os.path.exists(os.path.join(self.root, r.done[k]["path"])))
+        self.assertEqual([x["save"] for x in r.released], [1, 2])
+
+    def test_a_cut_after_the_measurement_before_the_receipt_uses_the_same_baseline(self):
+        r = self.run_with(hook=die_at("release-measured"))
+        r.step()
+        r.step()
+        with self.assertRaises(s2.SimulatedCrash):
+            r.step()
+        before = self.read()["releasing"]["before_bytes"]
+        back = self.again()
+        back.step()
+        rec = back.done[1]["released"]
+        self.assertEqual((rec["state"], rec["confirmed"], rec["before_bytes"]), ("deleted", True, before))
