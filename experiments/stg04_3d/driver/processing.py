@@ -38,6 +38,10 @@ class SourceChanged(PairFailed):
     """The save's dump no longer matches its seal: nothing is read, and the run stops."""
 
 
+class PredecessorChanged(PairFailed):
+    """The record of the save before no longer authenticates: the runner re-checks its prefix."""
+
+
 def name(i):
     return f"save{i:04d}"
 
@@ -76,22 +80,32 @@ class PairProcessor:
             _fsync_dir(d)
 
     def _keep(self, i, attempt, what, obj):
-        """A durable copy of one candidate record or verdict for this save's attempt, before it
-        is judged (Dots, Dec 26 09:57 UTC, item 2): kept whatever the verdict, never overwritten."""
-        d = os.path.join(self.attempts, f"{name(i)}-{attempt}")
-        fresh = not os.path.isdir(d)
-        os.makedirs(d, exist_ok=True)
-        if fresh:
+        """A durable copy of one candidate record or of the comparison for this save's try,
+        before it is judged (Dots, Dec 26 09:57 and 10:19 UTC): one directory per journaled try
+        key, which is never reused, and every file created exclusively, so nothing an earlier
+        try or a cut left (a temporary included) is ever overwritten."""
+        d = os.path.join(self.attempts, attempt)
+        if not os.path.isdir(d):
+            os.makedirs(d)
             _fsync_dir(self.attempts)
-        dst = unique(os.path.join(d, what + ".json"))
+        dst = os.path.join(d, what + ".json")
         tmp = dst + ".tmp"
-        with open(tmp, "w") as f:
-            f.write(_canon(obj))
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, dst)
+        if os.path.lexists(dst) or os.path.lexists(tmp):
+            raise PairFailed(f"the try {attempt} already holds {what}: a try key is never reused")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
+        try:
+            os.write(fd, _canon(obj).encode())
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        self._cut(what)
+        os.link(tmp, dst)                          # no-clobber publication, then the temporary goes
+        os.unlink(tmp)
         _fsync_dir(d)
         return os.path.relpath(dst, self.root)
+
+    def _cut(self, what):
+        """A test hook: a death after a candidate's temporary is written."""
 
     def _identity(self, k, i, seal, prev):
         return {"run_sha256": self.run_digest, "save": i, "seal_sha256": seal, "pass": k,
@@ -142,9 +156,9 @@ class PairProcessor:
         prev_recs = {k: None for k in PASSES}
         if prev is not None:
             for k in PASSES:
-                env = self.stores[k].read(name(i - 1))
-                if digest_of(env) != prev[k]:
-                    raise PairFailed(f"the {k} record of save {i - 1} is not the journaled one")
+                env = self._stored(k, i - 1)          # its exact bytes, as on reload
+                if env is None or digest_of(env) != prev[k]:
+                    raise PredecessorChanged(f"the {k} record of save {i - 1} does not authenticate")
                 prev_recs[k] = env["record"]
         envs = {}
         try:
@@ -156,11 +170,9 @@ class PairProcessor:
                 self._keep(i, attempt, k, envs[k])         # a partial result is evidence too
             bad = self._problems(i, path, seal, prev, envs)
         except Exception as e:
-            self._keep(i, attempt, "verdict", {"accepted": False, "why": str(e) or type(e).__name__,
-                                               "digests": {k: digest_of(v) for k, v in envs.items()}})
+            self._keep(i, attempt, "comparison", self._comparison(i, attempt, envs, [str(e) or type(e).__name__]))
             raise
-        self._keep(i, attempt, "verdict", {"accepted": not bad, "why": "; ".join(bad),
-                                           "digests": {k: digest_of(v) for k, v in envs.items()}})
+        self._keep(i, attempt, "comparison", self._comparison(i, attempt, envs, bad))
         if bad:
             raise PairFailed("; ".join(bad))
         for k in PASSES:
@@ -196,6 +208,14 @@ class PairProcessor:
         if p:
             return p
         return self._problems(i, path, entry.get("seal"), prev, envs)
+
+    def _comparison(self, i, attempt, envs, bad):
+        """The pre-commit judgement of one try: which candidates it saw (their paths and
+        digests) and whether they agreed. Whether the pair was committed and counted is the
+        runner's journal's to say."""
+        return {"save": i, "try": attempt, "agree_before_commit": not bad, "why": "; ".join(bad),
+                "candidates": {k: {"path": os.path.join("attempts", attempt, k + ".json"), "sha256": digest_of(v)}
+                               for k, v in envs.items()}}
 
     def _stored(self, k, i):
         """The stored record when its file's bytes are the canonical form of what they hold and

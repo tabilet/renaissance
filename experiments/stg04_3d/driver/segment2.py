@@ -338,40 +338,61 @@ class Segment2Runner:
             if len(self.processed) > i:
                 continue
             tries = c["tries"]
-            if len([t for t in tries if t["state"] != "passed"]) >= 2:
+            if len([t for t in tries if t["state"] in ("failed", "interrupted")]) >= 2:
                 c["terminal"] = "; ".join(t.get("why") or t["state"] for t in tries)
                 self._save()
                 raise chain.Failure(f"the analysis of save {i} failed twice: {c['terminal']}")
             attempt = "first" if not tries else "retry"
             n = len(tries) + 1                        # a replay after a damaged record is a new try
             t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock()}
+            if prev is not None and self.processor.check(prev, self._abs(self.done[i - 1]["path"]),
+                                                         self.processed[-2] if len(self.processed) > 1 else None):
+                self._drop_from(i - 1)                # the save before no longer holds: replay it
+                continue
             tries.append(t)
             self._save()                              # the intent, before any work
             self._hook("process-started")
+            changed = None
             try:
-                entry = self.processor.run(i, path, x["digest"], prev, attempt=attempt,
+                entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
                                            authenticate=lambda: self._live_seal(x))
                 why = None
             except (SimulatedCrash, chain.StopRun):
                 raise
             except Exception as e:
                 entry, why = None, str(e) or type(e).__name__
-                if isinstance(e, _source_changed()):
-                    t["state"], t["why"] = "source changed", why
-                    c["terminal"] = why
-                    self._save()
-                    raise chain.Failure(f"the analysis of save {i} stopped: {why}") from e
-            if self.charge is not None:
+                if isinstance(e, _processing().SourceChanged):
+                    changed = e
+                elif isinstance(e, _processing().PredecessorChanged):
+                    t["state"], t["why"] = "predecessor changed", why
+            if self.charge is not None:               # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
+            if changed is not None:
+                t["state"], t["why"] = "source changed", why
+                c["terminal"] = why
+                self._save()
+                raise chain.Failure(f"the analysis of save {i} stopped: {why}") from changed
+            if t["state"] == "predecessor changed":
+                self._save()
+                self._drop_from(i - 1)
+                continue
             if entry is None:
                 t["state"], t["why"] = "failed", why
-                self.processor.set_aside(i, attempt)  # its committed records, if any
+                self.processor.set_aside(i, t["key"])  # its committed records, if any
             else:
                 t["state"] = "passed"
                 self.processed.append(entry)
             self._save()                              # outcome and pair entry together
             self._hook("processed")
+
+    def _drop_from(self, m):
+        """Pairs from save m on no longer hold: set aside and dropped from the prefix, to be made
+        again from their dumps."""
+        for k in range(m, len(self.processed)):
+            self.processor.set_aside(k, "unverified")
+        del self.processed[m:]
+        self._save()
 
     def _live_seal(self, x):
         """The save's live files against its journaled seal, just before either pass reads it."""
@@ -742,9 +763,9 @@ def json_copy(x):
     return json.loads(json.dumps(x))
 
 
-def _source_changed():
-    from experiments.stg04_3d.driver.processing import SourceChanged
-    return SourceChanged
+def _processing():
+    from experiments.stg04_3d.driver import processing
+    return processing
 
 
 def stage_start(src_root, src_entry, binary_sha256, dst_root):

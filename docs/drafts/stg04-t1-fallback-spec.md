@@ -1046,6 +1046,18 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   and after the second miss, a death between charge and journal, a death inside a pass, kept
   rejections, repeated cuts for one name, an edited dump and an extra file, and a reformatted
   record.
+- **Analysis step, narrower fixes (Dots' Dec 26 10:19 UTC review):** every try outcome, a
+  changed source included, is charged under the try's key before it is journaled; a restart
+  after that charge refuses the changed save at load. The previous save's records are read
+  through the same strict stored-bytes check as on reload, and the runner re-checks the previous
+  pair before each try: a pair that no longer holds is set aside with every later one and made
+  again from its dump, and that is not a miss for the next save. Each try has its own directory
+  under `records/attempts/`, named by its journaled key, which is never reused; every candidate
+  and the pre-commit comparison (which names the candidates' paths and digests) is created
+  exclusively and published by a link, so a cut try's temporary stays as it was. Tested: a
+  source change charged also when the process dies after the charge, a predecessor reformatted
+  between two saves, and a damaged good record whose replay is cut while writing a candidate,
+  then completed by its own new try.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

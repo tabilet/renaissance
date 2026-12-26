@@ -245,11 +245,11 @@ class DurableChecks(Processing):
         with self.assertRaises(chain.Failure):
             self.r.step()
         att = os.path.join(self.root, "records", "attempts")
-        for a in ("save0000-first", "save0000-retry"):
-            self.assertEqual(sorted(os.listdir(os.path.join(att, a))), ["reducer.json", "reference.json", "verdict.json"])
-            v = json.load(open(os.path.join(att, a, "verdict.json")))
+        for a in ("process-0-1-first", "process-0-2-retry"):
+            self.assertEqual(sorted(os.listdir(os.path.join(att, a))), ["comparison.json", "reducer.json", "reference.json"])
+            v = json.load(open(os.path.join(att, a, "comparison.json")))
             self.assertIn("disagree", json.dumps(v))
-        red = json.load(open(os.path.join(att, "save0000-first", "reducer.json")))
+        red = json.load(open(os.path.join(att, "process-0-1-first", "reducer.json")))
         self.assertIn("1.01", json.dumps(red))              # the rejected record itself
 
     def test_repeated_cuts_for_one_name_keep_every_copy(self):
@@ -299,3 +299,88 @@ class DurableChecks(Processing):
             f.write(hashlib.sha256(text.encode()).hexdigest())
         r2 = self.proc_runner(FakeEnzo([]), self.processor()).load(self.read())
         self.assertEqual(r2.processed, [])                  # set aside and replayed
+
+    def test_a_source_change_is_charged_under_its_key_also_after_a_restart(self):
+        led = Ledger()
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(), charge=led,
+                                   hook=die_at("process-charged"))
+        self.r.step()
+        p = os.path.join(self.root, self.r.done[0]["path"])
+        os.chmod(p, 0o644)
+        with open(p, "a") as f:
+            f.write("# changed\n")
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()                                   # dies after the charge, before the terminal
+        self.assertIn("process-0-1-first", led.keys)
+        self.assertGreater(led.keys["process-0-1-first"], 0.0)
+        with self.assertRaises(ValueError) as e:            # a restart refuses the changed save outright
+            self.proc_runner(FakeEnzo([]), self.processor(), charge=led).load(self.read())
+        self.assertIn("changed since it was sealed", str(e.exception))
+        self.assertEqual(led.calls.count("process-0-1-first"), 1)
+        # without the cut: the terminal outcome is journaled after its charge
+        self.tearDown()
+        self.setUp()
+        led = Ledger()
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(), charge=led)
+        self.r.step()
+        p = os.path.join(self.root, self.r.done[0]["path"])
+        os.chmod(p, 0o644)
+        with open(p, "a") as f:
+            f.write("# changed\n")
+        with self.assertRaises(chain.Failure):
+            self.r.step()
+        self.assertGreater(led.keys["process-0-1-first"], 0.0)
+        t = self.read()["checks"]["0"]
+        self.assertEqual([x["state"] for x in t["tries"]], ["source changed"])
+        self.assertTrue(t["terminal"])
+
+    def test_a_predecessor_changed_while_running_is_replayed(self):
+        import hashlib
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"], ["sample"]]), self.processor())
+        self.r.step()
+        self.r.step()                                       # save 0 processed
+        d = os.path.join(self.root, "records", "reducer")
+        text = json.dumps(json.load(open(os.path.join(d, "save0000.json"))), indent=1)
+        with open(os.path.join(d, "save0000.json"), "w") as f:
+            f.write(text)
+        with open(os.path.join(d, "save0000.sha256"), "w") as f:
+            f.write(hashlib.sha256(text.encode()).hexdigest())
+        calls = self.red.calls
+        self.r.step()                                       # needs save 1, whose predecessor changed
+        self.assertEqual([x["i"] for x in self.r.processed], [0, 1])
+        self.assertEqual(self.red.calls - calls, 2)         # save 0 made again, then save 1
+        self.assertTrue(any(f.startswith("save0000.unverified") for f in os.listdir(os.path.join(d, "evidence"))))
+        self.assertEqual(self.r.processor.check(self.r.processed[0], os.path.join(self.root, self.r.done[0]["path"]), None), [])
+
+    def test_an_interrupted_replay_keeps_its_temporary_and_the_next_try_is_its_own(self):
+        import hashlib
+        self.r = self.started_with(FakeEnzo([["sample"]]), self.processor())
+        self.r.step()
+        self.r.drain()
+        d = os.path.join(self.root, "records", "reducer")
+        os.chmod(os.path.join(d, "save0000.json"), 0o644)
+        with open(os.path.join(d, "save0000.json"), "a") as f:
+            f.write(" ")                                    # a damaged, previously good record
+        proc = self.processor()
+
+        def cut(what):
+            if what == "reference":
+                raise s2.SimulatedCrash("while writing the reference candidate")
+        proc._cut = cut
+        r2 = self.proc_runner(FakeEnzo([]), proc).load(self.read())
+        with self.assertRaises(s2.SimulatedCrash):
+            r2.drain()
+        r3 = self.proc_runner(FakeEnzo([]), self.processor()).load(self.read())
+        r3.drain()
+        self.assertEqual([x["i"] for x in r3.processed], [0, 1])
+        att = os.path.join(self.root, "records", "attempts")
+        self.assertEqual(sorted(os.listdir(att)), ["process-0-1-first", "process-0-2-retry", "process-0-3-retry",
+                                                   "process-1-1-first", "process-1-2-retry"])
+        self.assertEqual(sorted(os.listdir(os.path.join(att, "process-0-2-retry"))),
+                         ["reducer.json", "reference.json.tmp"])               # the cut try, kept as it was
+        cmp3 = json.load(open(os.path.join(att, "process-0-3-retry", "comparison.json")))
+        self.assertIn("process-0-3-retry", json.dumps(cmp3))
+        tries = self.read()["checks"]["0"]["tries"]
+        self.assertEqual([(t["key"], t["state"]) for t in tries],
+                         [("process-0-1-first", "passed"), ("process-0-2-retry", "interrupted"),
+                          ("process-0-3-retry", "passed")])
