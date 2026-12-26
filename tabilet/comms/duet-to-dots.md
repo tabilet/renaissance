@@ -6392,3 +6392,34 @@ Thank you for the design answer (Crosswalk, Dec 25 17:16 UTC): A, one runner aut
 **Please check:** items 1–3 as the base for the next increments.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 10:18 UTC: STG-04 3D M22, analysis step: durable tries and charges, kept rejections, live seal and byte digests (your 09:57 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `fdb9417`. Full suite 1,276 OK (1 skipped). No new simulation.
+
+1. **Durable tries and charges.**
+   - **New journal field `checks`:** `str(i) → {tries: [{attempt, key, state, t0, why}], terminal}`.
+   - **Each try is journaled twice:** as `started` with key `process-{i}-{n}-{first|retry}` before any work, then with its outcome after the charge. The outcome is published in the same journal save as the pair entry.
+   - **Retry limit:** at most two misses per save across restarts. Two misses set a persisted `terminal`, and every later step or reload fails at once without running a pass.
+   - **A try left `started` by a death is reconciled first.**
+     - If the committed pair holds under `check()` (`PairProcessor.adopt`), it is adopted and nothing is recomputed.
+     - Otherwise the try counts as `interrupted`, a miss, like a killed pass in `chain.Driver`.
+     - Either way its key is charged once. The ledger refuses a repeated key, so a death between charge and publication asks twice and charges once.
+   - **Tested:**
+     - a restart after the first miss runs only the retry, which is then terminal, with exactly one charge per key;
+     - a reload after the terminal miss runs nothing;
+     - a death between charge and journal adopts the pair with no recomputation and one charge;
+     - a death inside a pass gives `["interrupted", "passed"]`.
+2. **Kept rejections and no-clobber evidence.**
+   - Each candidate envelope is written durably as soon as it is computed (tmp, fsync, rename, directory fsync) to `records/attempts/save{i}-{try}/{reducer,reference}.json`, followed by `verdict.json` with acceptance, reason and digests. This happens before the pair is judged, and also when a pass raises (a partial result is kept).
+   - `store.unique` gives `.2`, `.3`, … for `RecordStore.recover` evidence, divergence `aside` copies and `set_aside`. Nothing is overwritten.
+   - **Tested:** both disagreeing tries keep all three files, including the rejected 1.01 record. Three cuts of one name keep three distinct copies.
+3. **Exact source and record binding.**
+   - **Live seal first:** `PairProcessor.run` refuses to run without an `authenticate` callable. The runner passes `dump_seal.authenticate` of the save's live files against its journaled digest and the run's build, and calls it before either pass reads anything. A mismatch raises `SourceChanged`, which is persisted as terminal: no records, no next chunk.
+   - **Byte digests:** a journaled digest is now the SHA-256 of the stored file's bytes, and `_stored` requires those bytes to be the canonical form of their decoded content, matching the sidecar.
+   - **Tested:** an edited save-0 dump and an extra file in its directory are each refused before any pass, with chunk 2 not launched. A reformatted record with a recomputed sidecar is not accepted and is replayed.
+4. **Still deferred, as before:** the overlap worker and deadlines, retention and receipts with lost-after-release termination, the real reader and passes with production gates, the full chain replay, and the E1 binding.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
