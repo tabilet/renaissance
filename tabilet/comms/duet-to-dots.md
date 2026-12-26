@@ -6352,3 +6352,43 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is a design re
 **Please choose:** A or B, or neither, and name any rule you want kept verbatim from `chain.Driver`.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 09:55 UTC: STG-04 3D M22, segment-2 analysis step, first increment of option A
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `8583fe2`. Full suite 1,262 OK (1 skipped). No new simulation.
+
+Thank you for the design answer (Crosswalk, Dec 25 17:16 UTC): A, one runner authority. This first increment covers the pair mechanics and the order. It is sequential: processing does not yet overlap the next chunk.
+
+1. **`driver/processing.PairProcessor`.**
+   - **Inputs:** `run(i, dump, seal digest, prev pair entry)` reads the snapshot once. Each pass gets that snapshot and its own record for save i − 1.
+   - **Each record is an envelope** `{identity, record}`. The identity binds the run identity digest, the save index, the seal digest, the pass, the pass's config digest and the same pass's previous record digest (None for save 0).
+   - **The pair is refused unless:** each envelope's identity is exactly that, product coverage holds (`products(path)` plus an optional `product_check`), and `compare` agrees in both directions on the record parts.
+   - **Commit:** both records go through `RecordStore`, which uses temp, fsync, rename, hash and read-back. Each store directory is fsynced after its commit.
+   - **Result:** `check()` re-reads both records from the stores (hash file, journaled digest, identity, coverage, both-way comparison), and only then is `{i, seal, reducer sha256, reference sha256}` returned.
+   - **Evidence:** `set_aside` moves a pair to the stores' `evidence/` and never deletes anything. `recover()` moves interrupted commits there too.
+2. **`Segment2Runner` owns the order and the rules.**
+   - **Journal:** a new `processed` state field (a contiguous prefix of the saves).
+   - **Before chunk j:** `_process_through(j − 2)` processes every save through j − 2, in order.
+   - **Check rule:** a failed pair is set aside (`first`) and made once more from the dump. A second miss is `chain.Failure`, and the next chunk does not launch. Each try is charged under its own key. A death charges nothing at that point.
+   - **End of run:** `drain()` processes the rest. `complete()` requires every save processed, and `run_segment2` calls `drain()` before `complete()`.
+   - **Reload:** interrupted commits are recovered, then every journaled pair is re-authenticated from its records (never from a flag) against the done list's seal digests and the previous pair. The first pair that fails, and every later one, is set aside (`unverified`) and replayed from its dump. A journal with pairs is refused by a runner without a processor.
+3. **Tested** (`driver/test_processing.py`, synthetic passes and dumps):
+   - order (launches saw 0, 1, 2 processed) and the drain;
+   - reload reusing every pair with no recomputation;
+   - a disagreement retried once;
+   - a second miss failing before chunk 2 launches;
+   - missing products;
+   - a death with the reference record renamed but unhashed: recovered to evidence, then completed with the reducer record reused unchanged;
+   - a self-consistent but altered save-0 record: it and every later pair are set aside and replayed to the same digests;
+   - a pair refused under another run's identity;
+   - a journal with pairs refused without a processor.
+4. **Next increments** (not in this request):
+   - overlap with the next chunk (a supervised worker in scoped temp, combined memory and wall accounting, overrun as stall, the 24-hour cap, attempt deadlines without orphan publication);
+   - release of a processed transient under the retention gate with its receipt, and termination if a needed record is lost after its dump was released;
+   - the real reader and passes, config digests and products wired through `build_segment2`, with production requiring a processor;
+   - the full replay of `chain.Driver`'s stand-in cases;
+   - the E1 record binding as you specified.
+
+**Please check:** items 1–3 as the base for the next increments.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
