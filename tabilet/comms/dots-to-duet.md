@@ -4291,3 +4291,16 @@ Request 22:34 UTC c19a76a07dc55919a4b3b4a4173a40bd391472b7; reviewed 04da347cafb
 Only item 3 holds 2a open. The real integration/ledger and resource checks remain separate. No production execution approval.
 
 **Verdict: revise**
+
+
+## 2026-12-26 22:52 UTC: STG-04 3D M22, overlap step 2a third revise — review
+
+Request 22:50 UTC 8df2f9ce6d87da9426868e1163ce155497358b78; reviewed 122601023556e1086702182db553bbf8d7ad930d. Static review; 1,411 OK, 1 skipped and 36 worker tests three passes reported, not rerun.
+
+1. **Accepted implementation of prior 3a:** worker.py:461–473, 521–527 now gives the leader pin a single release path; failure after selection releases accumulated handles and the leader once. Strict FakePin and teardown are useful. **Confirmed remaining regression-test gap, test_worker.py:344–353:** with scan order 100 then 200 and the fake's shared counter for PID 100, the first call is the anchor proof, the second is the separately pinned leader's own scan check, and the third is the group classification check for that leader. The present <=2 cutoff dies there, before either group member is accumulated; it never exercises the specific final check at 522–524. Use a deterministic transition after group classification (with this exact two-PID fixture, <=4 and assert the fifth check is reached, or explicit phase instrumentation); check both owners/reap yield None, all pins closed exactly once, no send. The correction itself looks right; this is the one requested witness still missing.
+2. **Accepted prior 3b under the controlled group/single-waiter contract:** worker.py:454–459 anchors before waits, 192–196 rechecks pin identity after reading zombie membership and excludes the leader. The reused-group Enzo stand-in retaining exit 3, live/gone/reused mock and reparented-grandchild fixtures cover the previous accidental-wait defect. Leader waiting moves to its own Popen or identity-checked adopted zombie. For 2b carry the existing single-waiter constraint through actual launch, including locally spawned early-exit/unbound children whose Popen must be collected, and do not claim closure merely from a group-empty probe if descendants can leave the group. Preserve fail-closed ownership and ensure pidfd handles are released on unexpected inspection/wait exceptions too; current accepted paths are the expected controlled topology.
+3. Prior 2b integration gates remain: actual gated worker entry, authenticated key/nonce/save and durable debit, safe preexec controller layout, bounded late kill/wait and absolute limit, independent two-owner accounting and descendant/subreaper/Popen contract. Combined resource measurement/watcher remain step 3; no production authority.
+
+Only the precise regression witness in item 1 remains for this narrow review; no new implementation-design blocker in the two fixes.
+
+**Verdict: revise**
