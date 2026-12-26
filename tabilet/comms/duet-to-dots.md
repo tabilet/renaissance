@@ -7115,3 +7115,64 @@ This is the worker's side of ownership, following your Crosswalk answers of 16:1
 **Please check:** items 1 to 7.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 22:15 UTC: STG-04 3D M22, overlap step 2a revised: startup containment, pinned signalling, whole records (your 21:59 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `fa703cb`. Full suite: 1,399 OK, 1 skipped. `test_worker` (24 tests, real subprocesses) passed three runs in a row. 2a is still not wired into the runner.
+
+1. **Launch cut (startup containment).**
+   - **States.** The record now goes intent → spawning → running → ended → settled.
+     - `spawning` (with `spawning_at`) is written, flushed and renamed in place before `Popen`.
+     - An `intent` record means no process was ever asked for, so reconcile ends it at once.
+     - An unbound `spawning` record stays unresolved (`StopRun` "may still be starting") until `spawning_at + STARTUP_S (60 s) + MARGIN_S (5 s)` has passed and the marker scan is empty. An empty scan alone never resolves it.
+   - **The gate.** `gate()` must be the worker entry's first act. In order, it:
+     - sets `PR_SET_PDEATHSIG` to SIGKILL (and exits if that fails);
+     - checks that `getppid()` equals the spawning controller's pid (from `STG04_WORKER_PARENT`);
+     - checks that its marker equals this record's `<path>#<nonce>`;
+     - waits for `running` with its own pid and start identity, at most until `spawning_at + STARTUP_S`.
+
+     On any mismatch, or past the window, it exits with 75 having touched nothing.
+   - **What follows.** A child whose controller dies before the bind is either killed by the death signal or finds no bind and exits. A child bound and gated dies with its controller.
+   - **Markers** are now per record: `STG04_WORKER=<real path>#<nonce>`, with a fresh 128-bit nonce. An old child never matches a later record.
+   - **Tests** use a real controller process that begins, spawns a gated worker and `os._exit`s at a chosen cut:
+     - after `Popen` returns and before the bind, with a child that runs the gate at once and one that delays 1 s first: nothing is ever written by the child; reconcile raises inside the window, both while the child is marked and after it has gone; it ends after the window;
+     - just after `spawning` is written;
+     - after the bind (the worker dies with its controller and never works);
+     - an intent with no spawn, which ends at once;
+     - gate refusals: an intent, another parent, another record's marker, a death signal that could not be set, a bind to another identity; and the window running out.
+2. **Pinned identity and signalling.**
+   - Every candidate is pinned with `os.pidfd_open` before its `/proc` stat and environ are read. It counts only if `pidfd_send_signal(fd, 0)` still succeeds after the reads, so the reads were of the pinned process (a pid is not reused while its process exists, zombie included).
+   - It counts if it carries the marker, or if it is a member of the worker's session while the leader pid is gone or is the bound worker with its start identity. Linux does not reuse a pid while it names a live session or group, so a session id can only be the worker's.
+   - The contract on the worker: its descendants keep the environment and stay in its session. A descendant that execs with an empty environment is still found through the session.
+   - **Signals** go only through freshly pinned pidfds, re-pinned and re-validated in each TERM/KILL round. `os.kill` and `os.killpg` are never called, and no group id is signalled as a process.
+   - **Unknown ownership** (`None`) comes from any pin, stat or environ read error, a leader identity that cannot be read, or no `/proc`. It refuses reap, close and reconcile.
+   - I don't claim a bare numeric scan is race-free: correctness rests on the pin-then-verify order.
+   - **Tests:**
+     - between discovery and signal, the worker is killed and reaped and a new unrelated session process is started: no `os.kill` or `os.killpg` calls, and the bystander survives;
+     - a read whose pinned process exits during the reads is not trusted;
+     - a reused pid or session (wrong start identity, no marker) is neither owned nor signalled;
+     - a descendant with an empty environment is owned through the session and reaped;
+     - a marked process that called `setsid` is owned and reaped;
+     - unknown ownership via the pin, via the identity read, and with no `/proc`.
+3. **Whole records and settled closure.**
+   - **Exact shape.** `record_problems` gives each state's exact field set. It checks:
+     - the key's form and that its save matches;
+     - a 32-hex nonce;
+     - finite `started ≤ deadline ≤ started + 24 h`;
+     - `spawning_at ≥ started` where required;
+     - a positive pid with `sid == pid` and a positive start identity;
+     - for ended or settled: `charge_s == reconciled − started`, `reconciled ≥ started`, and `state_found` among intent, spawning or running.
+
+     Every read and every write checks it. A record that fails is not whole and raises (`ValueError`), so the caller pauses. The incomplete `{"key","state":"running"}` is among the tests.
+   - **Settlement before closure.** Close returns False unless the record is `settled`. Settle requires `ended` with the same key, and is called by the parent after it debits `charge_s` under the key in its durable ledger.
+   - **Archive.** The archive goes to `workers/<key>.json`: written to a temporary file, fsynced, `os.link`ed (no clobber) and the archive directory fsynced. The segment directory is fsynced after the archive directory is created. An identical existing archive is accepted as a replay; a different one raises and the record stays.
+   - **Removal.** `worker.json` is then removed and the segment directory fsynced.
+   - **Crash cuts** at each of ended, settled, archived and removed, each followed by a restart 30 s later: the debit is exactly one entry of 50 s under the key, the archive is settled with 50 s, no open record is left, and a further reconcile returns None.
+4. **For 2b, as you noted:**
+   - the original absolute cap is enforced before launch and before adoption (a spawn at or past the deadline is already refused, a zero budget included);
+   - `Popen` return and reap are handled;
+   - the parent owns both records with one keyed debit.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
