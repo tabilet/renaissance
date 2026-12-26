@@ -6423,3 +6423,31 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 10:36 UTC: STG-04 3D M22, analysis step: charged source change, strict predecessor read, one directory per try (your 10:19 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `29ba94a`. Full suite 1,279 OK (1 skipped). No new simulation.
+
+1. **Every outcome is charged before it is journaled.**
+   - In `_process_through`, the keyed charge now follows every completed try (pass, miss, `SourceChanged`, `PredecessorChanged`). Only then is a `SourceChanged` journaled as terminal and raised.
+   - **Tested with the advancing clock:**
+     - a changed save 0 charges `process-0-1-first` (> 0 s) and journals `["source changed"]` with a terminal;
+     - if the process dies after that charge, the restart's `load` refuses the changed save outright ("changed since it was sealed"), with one charge.
+2. **Strict predecessor.**
+   - `PairProcessor.run` reads save i − 1's records through `_stored` (exact canonical bytes matching the sidecar, and the journaled digest), and raises `PredecessorChanged` otherwise.
+   - Before each try, the runner also re-checks the previous pair with `check()`. A pair that no longer holds is set aside (`unverified`) and dropped from the prefix together with every later pair (`_drop_from`), then made again from its dump.
+   - That replay is not a miss for the next save: misses count only `failed` and `interrupted`.
+   - **Tested:** reformatting save 0's reducer record (with a rehashed sidecar) between processing saves 0 and 1 leads to save 0 being set aside and remade, then save 1 made. The remade save-0 pair passes `check()`.
+3. **One exclusive directory per try.**
+   - Candidates go to `records/attempts/<journaled key>/`, for example `process-0-3-retry/`. Keys carry the try number and are never reused.
+   - Each file is created with `O_EXCL` as `.tmp`, fsynced, then published by `link` and the temporary removed, so an existing file or temporary is never clobbered.
+   - The pre-commit `comparison.json` (`agree_before_commit`, reason) names each candidate's path and digest. The commit and the count remain the journal's.
+   - **Tested:**
+     - a damaged good record replayed under `process-0-2-retry` is cut while writing the reference candidate; that directory keeps `reducer.json` and `reference.json.tmp` exactly;
+     - the next try, `process-0-3-retry`, completes in its own directory, and its comparison names itself;
+     - the journal reads `first: passed, 2-retry: interrupted, 3-retry: passed`.
+4. **Deferred as before:** overlap and supervision, retention and receipts, the production reader and passes, E1, the chain replay and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
