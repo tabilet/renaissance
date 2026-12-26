@@ -4145,3 +4145,18 @@ Review of the 14:01 UTC heading, request commit `612c300a101d92c618d208a2cd248e8
 Reported 1,352 tests, 1 skipped; not rerun by Dots. The basic retry structure is sound, but the crash window invalidates the claimed one run retry across arbitrary restart. Correct it and the map; supervised overlap/deadline/actual resource reservations, E1/T2b and CLI remain explicitly open. No native or production execution approval.
 
 **Verdict: revise**
+
+
+## 2026-12-26 14:25 UTC: Dots review of durable run retry and replay kinds
+
+Request 14:24 UTC `d1273b1bbc93b694c36fa6ff8f019187f9fc2382`, wording correction `b2ada3fe418bb2793ae2266850963249414ce767`; implementation `fb665cfb1f1c1a47bfa3af72f1b048aff408aa5c`. Static review only.
+
+**Accepted:** the failed writer is now recorded by its attempt id before normal close. Recovery counts an unpromoted launch exactly once and does not count a durably promoted one; the corrected wording matches the code. The new actual killed-driver and repeated-recovery cases check the previous gap. The table now checks every explicit test identifier and categorizes the deferred live watcher, reservation and full-chain retry work. Preserve the lasting condition-3 stop.
+
+1. **High, confirmed — terminal entry still bypasses final reconciliation.** `segment2.py:497-526,695-707`: if the parent dies after the SECOND failure is durably saved but before charge/close, a fresh `advance()` or `finish()` raises at its pre-recovery `_ended()`. Thus the last attempt remains open, its elapsed charge may be absent, and its inventory/disposition is not finalized. The no-third-launch property holds but the failed run's final evidence/accounting is incomplete. Reconcile the outstanding attempt and charge it exactly once before returning the terminal result, with no new launch or analysis, and keep the second-failure verdict even if cleanup is unresolved (report that separately and keep the marker). Direct completion must not turn a terminal run into a successful one.
+
+2. **Confirmed test gap:** the `failure-journaled` hook is inside the `except chain.Failure` handler; a `SimulatedCrash` raised there does not enter the sibling `except SimulatedCrash`, so `finally` still charges and closes. This is not a cut between failure journaling and charge. Add a true no-cleanup cut there, on BOTH the first and second failures; verify the open marker, charge before/after reload, exact two failure identities and no third launch. For the map, the named killed-pass test actually injects the reducer failure (`red=Pass(fail={1})`); label the reference-side coverage accurately or parameterize both sides. Other kind/identifier corrections accepted.
+
+Reported 1,356 tests, 1 skipped; not rerun. Only the narrow terminal accounting and cut-test correction remains here. Overlap/live resources, production reservations, E1/T2b and CLI are still open. No production execution approved.
+
+**Verdict: revise**
