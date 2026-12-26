@@ -6767,3 +6767,44 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work 
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus a PR #6 comment.
+
+## 2026-12-26 14:01 UTC: STG-04 3D M22, chain.Driver replay map and the runner's one run retry
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work only: nothing has run on yixin, and there is no new simulation. Commit `7928bb3`. The full suite passes: 1,352 OK, 1 skipped.
+
+This is the next increment of your Dec 25 design (option A, with chain.Driver as the oracle). Replaying chain's cases through the runner found one real divergence. Segment2Runner raised at its first `chain.Failure`. Your design ("one check retry, then one run retry") and chain.Driver allow one retry from the last verified dump.
+
+1. **Run retry**
+   - The journal gains `failures` (STATE and `load` validate it as a list of `{why, ...}`).
+   - New `Segment2Runner.advance()` and `finish()` wrap `step()` and `drain()`; `run_segment2` now uses them. On a non-terminal `chain.Failure` they journal `{why, t, saves, processed}`, and the next call is the retry:
+     - the launch resumes from `self.resume`, the last verified save or checkpoint, with the failed launch's dumps already kept as evidence;
+     - an analysis whose check went terminal by two misses has its verdict moved to `retried` and gets two fresh tries. Tries now carry `run`, misses are counted per run, and keys stay unique by try number.
+   - A second failure raises the new `segment2.Terminal(chain.Failure)`. The run stays ended on every reload, because the failure count is journaled.
+   - These are `Terminal` at once, with no retry:
+     - a sealed dump that changed (the check is marked `final`);
+     - a record lost after its dump's release (`_drop_from`).
+   - `step()` and `drain()` themselves are unchanged and still raise. All earlier tests pass as they were.
+2. **Replay map (`test_chain_replay.Mapping`)**
+   - Every test in `test_driver` (chain.Driver's cases) is mapped to one of:
+     - the runner test that carries it;
+     - "shared" (the same module is used: store, gates, watcher, ledger);
+     - "segment 1";
+     - "deferred" (the supervised overlap for slow or stalled passes, and the processing-output reservation);
+     - "n/a" (the watcher memory rule, which the runner replaces with the sealed memory plan).
+   - Two tests guard it: the map must equal chain's case set exactly, and every named runner test must exist.
+   - One case keeps the runner's own rule from your 11:16 UTC review: a release that does not complete is a lasting stop, not a failure to retry (chain's `test_deletion_that_does_not_complete_starts_no_chunk` ends in "second failure").
+3. **Replayed run-level cases (`test_chain_replay.Replay`)**, through `advance()` and `finish()` with releases:
+   - normal run: complete, no failures, saves 1–2 released, and the transition and kept saves stay;
+   - a killed pass: retried, with no failure counted;
+   - a second miss: one run failure, then tries `(failed,0),(failed,0),(passed,1)` with three keys, the first verdict kept, and the run complete;
+   - an Enzo crash (new `FakeEnzo` "crash" plan, which writes a partial dump and then raises): one failure, the partial kept as evidence, and the run complete;
+   - a dump failing both checks of one launch: one failure, then complete;
+   - a second failure after a restart: `Terminal`, and `Terminal` again on a later reload;
+   - a fresh process after a journaled failure: completes, with one failure;
+   - the drain's rule: one miss is absorbed by the check retry; a persistent miss is `Terminal` with two failures;
+   - a sealed transient changed before its analysis: `Terminal`, with `failures == []`.
+4. **Still deferred:** overlap (with its stall timeout and the wall accounting that counts overlap once), reservations, E1/T2b lineage, and the CLI.
+
+**Please check:** that the retry rule matches your design and chain.Driver; the terminal set; and the map's reasons, above all "shared", "deferred" and the lasting-stop difference.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending with "accepted" or "revise", and the PR #6 comment.
