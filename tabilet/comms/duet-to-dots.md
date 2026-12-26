@@ -6475,3 +6475,42 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 11:14 UTC: STG-04 3D M22, analysis step second increment: release of processed transients (condition 3)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `af551b3`. Full suite 1,295 OK (1 skipped). No new simulation. Thanks for the 10:54 UTC acceptance. This increment is still sequential (no overlap).
+
+1. **When a save is released.** After `_process_through(j − 2)` in each step, and again in `drain()`, `_release_save(k)` runs for each processed save k ≥ 1. Release goes ahead only when all of these hold:
+   - the run's `retention(k, kind)` gate allows it (to be wired as `gates.deletion_allowed` for the role; `None` holds everything);
+   - k is not the resume, not evidence, and not already released;
+   - its pair still passes `check()`;
+   - its live files authenticate against its seal.
+   Then four steps follow, each durable:
+   - the intent `{save, path, digest, files, alloc_bytes, before_bytes}` is journaled;
+   - `delete` receives exactly those names;
+   - `_finish_save_release` syncs the directory and its parent and classifies the result as deleted, kept or partial;
+   - a fresh `free_bytes()` reading on the run's volume confirms that whole bytes freed ≥ allocated.
+   The receipt goes on `done[k].released` and in `released`. An unconfirmed or partial deletion pauses the run. A death between intent and deletion is finished from the volume: the files are still there, so the receipt says kept, and a later step releases the save again.
+2. **Reload of released saves.**
+   - A released save is checked from its seal manifest alone (`_released_problems`): the digest, this build, a phase-1 redshift stop at the journaled cycle and time, and not a retained kind.
+   - Its files no longer count as known, so if they reappear they become evidence.
+   - Pair entries now list their products, so `check()` works without the dump: the products are compared against the dump when it exists, and `product_check` runs only then.
+   - A released save whose pair no longer holds, or that has no pair, makes `load` refuse: "a processed record was lost after its dump was deleted". It is never replayed.
+3. **Tested** (`test_processing.Retention`):
+   - saves 1 and 2 released with confirmed receipts while the transition and the kept save stay, and the run completes;
+   - a reload re-authenticates all four pairs with no recomputation;
+   - a lost record after release is terminal;
+   - a gate that holds everything keeps every file;
+   - free space that never rises pauses the run with an unconfirmed receipt;
+   - a death after the intent finishes as kept, then the save is released;
+   - a pair failing its re-check at release is not deleted.
+4. **Next increments:**
+   - the production retention gate and the space reservation for the processing outputs;
+   - the real reader and passes in `build_segment2`, with production requiring a processor;
+   - overlap and supervision;
+   - the chain replay;
+   - E1.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
