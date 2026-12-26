@@ -6580,3 +6580,30 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 12:10 UTC: STG-04 3D M22, analysis step third increment: the real reader, passes and deletion gate in build_segment2
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `4aecdbd`. Full suite 1,310 OK (1 skipped). No new simulation. Thanks for the 11:53 UTC acceptance.
+
+1. **`run.Analysis`** holds the run's frozen analysis inputs:
+   - the floor provenance and the production run (`readers/floor`);
+   - the reader's `Mode` and the write-time identity;
+   - the reducer's `Config`, the reference options, the tolerances, the products and an optional `product_check`;
+   - the deletion gate's evidence and waiver;
+   - the run's own retained saves (T2's check dumps).
+   `digests()` covers each pass's configuration (with the floor and run), the mode, the write identity, the tolerances, the retained saves and whether fixture passes are used. That block is in the run identity, and the per-pass digests go into every record envelope.
+2. **`build_segment2(..., analysis=)`.**
+   - **Processor:** the pair processor uses `readers/enzo.read_snapshot(p, h5, write_identity, mode)`, `reducer/pipeline.reduce(snap, cfg, prev)` and `reference/record.build(snap, floor=, run=, prev=, **kw)`. Its run digest is the run identity's digest.
+   - **Gate:** `_retention(role, analysis)` gives `gates.deletion_allowed` with `dense` treated as transient and the run's retained saves held.
+   - **Free space:** `free_bytes` is `shutil.disk_usage(run root).free`.
+   - **Production** (`fixture=False`) refuses no Analysis, replacement passes or reader, an incomplete floor provenance (`floor.require`), or a run not linked to it (`run.check(floor)`).
+3. **Tested** (`AnalysisWiring`):
+   - a fixture run that processes every save, reloads with re-authentication and no recomputation, and has the analysis block in its identity (the release gate is held there, because the real volume is shared by the test suite);
+   - the gate for T2, T2b dense, a retained save, a kept save, and the main run without evidence;
+   - the three production refusals;
+   - the real reader and both real passes on the synthetic Enzo-format dump from the reader tests (labelled as such): both records commit, `check()` passes, and the same dump read under another simulation's identity is refused.
+4. **Next:** overlap and supervision, the production reservation for the processing outputs, the chain replay, the E1 binding, and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
