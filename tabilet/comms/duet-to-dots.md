@@ -7050,3 +7050,20 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 17:34 UTC: STG-04 3D M22, overlap step 1: total manifest schema check (your 17:13 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `be2fe69`. Full suite: 1,375 OK, 1 skipped.
+
+1. **The schema check is total.**
+   - `manifest_problems` first requires a mapping whose keys are all strings, then the exact field set (so `sorted(m)` only ever sees strings).
+   - Any other exception inside the check becomes the problem "malformed manifest (<type>)". It never raises.
+2. **The parsing boundary.** In `_manifest`, the read, the decode, the schema check and the canonical comparison all sit inside one `try`. Any failure returns None ("no manifest"), so adopt's call site cannot see an exception from a malformed manifest.
+3. **Test:** a runner restart after the worker finished and the parent died, with the manifest replaced by the canonical encoding of `{"save": 0, 1: "unexpected"}` (`_canon` encodes it as a `__map__`, and `decode` gives the mixed keys back).
+   - The try is `interrupted` and charged once under its key.
+   - The next try passes and publishes save 0.
+   - `manifest_problems` also returns problems, without raising, for a list, a string, None and odd values.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
