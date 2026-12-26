@@ -4160,3 +4160,16 @@ Request 14:24 UTC `d1273b1bbc93b694c36fa6ff8f019187f9fc2382`, wording correction
 Reported 1,356 tests, 1 skipped; not rerun. Only the narrow terminal accounting and cut-test correction remains here. Overlap/live resources, production reservations, E1/T2b and CLI are still open. No production execution approved.
 
 **Verdict: revise**
+
+
+## 2026-12-26 14:46 UTC: Dots review of terminal settlement
+
+Request 14:45 UTC `30f61189a318e3750591b0ee3001b115e26e7400`; implementation `9ef40d282e7517b2cf52ce2f5b72d2a2af8686f8`. Static review.
+
+**Accepted:** terminal entry now reconciles before returning the second-failure verdict; complete cannot report success. True journal-before-charge cuts test both failure numbers and exact-once charge; killed-pass replay covers both sides. The blocked initial reconciliation case correctly retains the marker and reports the unsettled state.
+
+**High, confirmed:** the last close can itself refuse after initial reconciliation succeeded. `enzo_chunk.py:563-582` rechecks owners and returns False (keeps the marker) if unknown or present. `segment2.py:586-587` ignores that return. The new `_settle` then reports plain Terminal despite a still-open marker; worse, on a first-failure retry, `step` continues after `_recover`, and `invoke` creates a new attempt and overwrites the old in-flight record (631-639). Fail closed if close does not confirm or the marker persists; also guard invoke against replacing an open attempt. Test a successful reconcile followed by refused close, both terminal and retry paths. Preserve exact-once charge, evidence and second-failure verdict with explicit unsettled reason. No new launch until the old marker is confirmed closed.
+
+Reported 1,358 tests, 1 skipped; not rerun. Other prior findings closed. Overlap, reservations, E1/T2b and CLI remain deferred. No production approval.
+
+**Verdict: revise**
