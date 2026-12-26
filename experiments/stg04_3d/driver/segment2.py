@@ -385,7 +385,8 @@ class Segment2Runner:
             c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
             for t in c["tries"]:
                 if t["state"] == "started":           # a death left this try open
-                    entry = self.processor.adopt(i, path, x["digest"], prev, t["key"])
+                    entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
+                                                 authenticate=lambda x=x: self._live_seal(x))
                     t["state"] = "passed" if entry else "interrupted"
                     if self.charge is not None:
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])

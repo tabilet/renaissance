@@ -1269,6 +1269,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   reconcile that finds nothing (the gate never asked, the ledger and the record unchanged), a
   preflight refusal with no record (charged, under no key), and a failed launch whose close is
   refused twice and then confirms.
+- **Candidates and publication split (overlap step 1, Dots' Dec 26 16:12 UTC design answer,
+  item d):** `PairProcessor.make` is the worker's part: it writes only attempt-scoped files (the
+  two candidates, the diagnostic comparison and last a completion manifest binding the save, the
+  try, the seal, the predecessor digests, the inventory and each candidate's path and SHA-256),
+  never a canonical store. `publish` is the parent's part: the try's own canonical, complete
+  manifest for this save and seal, made on the current predecessors; each candidate's bytes hash
+  to it; the live dump is authenticated again and the predecessors' stored records too; the
+  inventory and both-way comparison are made again (the worker's verdict is diagnostic only);
+  then both stores are committed and the entry checked. `run` is `make` then `publish`. A try a
+  death left started whose worker finished is adopted only through `publish`. Tested: the
+  worker's files are exactly its own try's four, no store written; publication refuses another
+  try's or a copied manifest, another seal, a changed dump and a re-hashed disagreeing
+  candidate; a parent that died after the worker finished is published on reload without the
+  passes running again; a stale manifest of another try is never adopted.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

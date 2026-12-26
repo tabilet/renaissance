@@ -784,3 +784,98 @@ class AdoptionEvidence(Processing):
         with open(cand, "ab") as h:
             h.write(b" ")                                     # the kept candidate's bytes changed
         self.assertIsNone(proc.adopt(0, path, "s" * 64, None, "process-0-1-first"))
+
+
+class Publication(Processing):
+    """Dots, Dec 26 16:12 UTC, item (d): the worker's part writes only attempt-scoped candidates,
+    the diagnostic comparison and a completion manifest; only the parent's part authenticates,
+    compares again, commits both stores and publishes."""
+    for _n in [n for n in dir(Processing) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def setUp(self):
+        super().setUp()
+        self.path = os.path.join(self.root, self.src)
+        self.proc = self.processor()
+
+    def tree(self):
+        out = set()
+        for dp, _, fn in os.walk(os.path.join(self.root, "records")):
+            out |= {os.path.relpath(os.path.join(dp, f), self.root) for f in fn}
+        return out
+
+    def made(self, key="process-0-1-first"):
+        return self.proc.make(0, self.path, "s" * 64, None, attempt=key, authenticate=lambda: [])
+
+    def test_the_worker_part_writes_only_its_own_try(self):
+        before = self.tree()
+        m = self.made()
+        new = self.tree() - before
+        self.assertEqual(sorted(new), sorted(f"records/attempts/process-0-1-first/{x}.json"
+                                             for x in ("reducer", "reference", "comparison", "manifest")))
+        self.assertFalse(self.proc.stores["reducer"].exists("save0000"))
+        self.assertTrue(m["complete"])
+        entry = self.proc.publish(0, self.path, "s" * 64, None, "process-0-1-first", authenticate=lambda: [])
+        self.assertEqual(self.proc.check(entry, self.path, None), [])
+
+    def test_publication_refuses_what_is_not_the_try_s_own(self):
+        import shutil
+        from experiments.stg04_3d.driver.store import _canon, decode
+        self.made()
+        att = os.path.join(self.proc.attempts, "process-0-1-first")
+        pub = lambda key="process-0-1-first", seal="s" * 64, auth=lambda: []: self.proc.publish(  # noqa: E731
+            0, self.path, seal, None, key, authenticate=auth)
+        with self.assertRaises(pr.PairFailed):
+            pub(key="process-0-2-retry")                   # no manifest of its own
+        shutil.copytree(att, os.path.join(self.proc.attempts, "process-0-9-retry"))
+        with self.assertRaises(pr.PairFailed):
+            pub(key="process-0-9-retry")                   # a copied manifest names another try
+        with self.assertRaises(pr.PairFailed):
+            pub(seal="t" * 64)                             # another seal
+        with self.assertRaises(pr.SourceChanged):
+            pub(auth=lambda: ["the dump changed"])         # the parent authenticates again
+        m = decode(json.load(open(os.path.join(att, "manifest.json"))))
+        cand = os.path.join(att, "reducer.json")
+        env = decode(json.load(open(cand)))
+        env["record"]["gas"]["mass"] = 2.0                 # a disagreeing candidate, re-hashed
+        data = _canon(env).encode()
+        for f in (cand, os.path.join(att, "manifest.json")):
+            os.chmod(f, 0o644)
+        with open(cand, "wb") as h:
+            h.write(data)
+        import hashlib
+        m["candidates"]["reducer"]["sha256"] = hashlib.sha256(data).hexdigest()
+        with open(os.path.join(att, "manifest.json"), "w") as h:
+            h.write(_canon(m))
+        with self.assertRaises(pr.PairFailed) as e:
+            pub()                                          # the parent compares again itself
+        self.assertIn("disagree", str(e.exception))
+        self.assertFalse(self.proc.stores["reducer"].exists("save0000"))
+
+    def test_a_finished_worker_whose_parent_died_is_published_only_by_the_parent(self):
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor())
+        self.r.step()
+        real = self.r.processor.publish
+
+        def die(*a, **k):
+            raise s2.SimulatedCrash("the parent died after the worker finished")
+        self.r.processor.publish = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.r.processor.publish = real
+        st = self.read()["checks"]["0"]["tries"]
+        self.assertEqual([t["state"] for t in st], ["started"])
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor()).load(self.read())
+        again.step()
+        self.assertEqual(again.checks["0"]["tries"][0]["state"], "passed")
+        self.assertEqual(self.red.calls, 0)                # the new process made nothing again
+
+    def test_a_stale_manifest_of_another_try_is_never_adopted(self):
+        import shutil
+        self.made("process-0-7-first")                     # a late worker of some other try
+        shutil.copytree(os.path.join(self.proc.attempts, "process-0-7-first"),
+                        os.path.join(self.proc.attempts, "process-0-1-first"))
+        self.assertIsNone(self.proc.adopt(0, self.path, "s" * 64, None, "process-0-1-first",
+                                          authenticate=lambda: []))
+        self.assertFalse(self.proc.stores["reducer"].exists("save0000"))

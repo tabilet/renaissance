@@ -186,6 +186,16 @@ class PairProcessor:
         i - 1, or None for save 0. authenticate() -> problems: the dump's live files against its
         seal, checked before either pass reads it. Each candidate record and the verdict are kept
         under attempts/ first. Raises PairFailed."""
+        manifest = self.make(i, path, seal, prev, attempt=attempt, authenticate=authenticate)
+        return self.publish(i, path, seal, prev, attempt, authenticate=authenticate, manifest=manifest)
+
+    # -- the worker's part: candidates only (Dots, Dec 26 16:12 UTC, item (d)) ----------------
+    def make(self, i, path, seal, prev, attempt, authenticate=None):
+        """Make save i's two candidates and write ONLY attempt-scoped files: each candidate, the
+        diagnostic comparison, and last a completion manifest binding the save, the try, the seal,
+        the predecessor digests, the product inventory and each candidate's path and SHA-256. It
+        never writes either canonical store. Returns the manifest; raises PairFailed (and kin)
+        after keeping what it made."""
         if (i == 0) != (prev is None) or (prev is not None and prev.get("i") != i - 1):
             raise PairFailed(f"save {i} is processed after the pair of save {i - 1} only")
         if authenticate is None:
@@ -217,6 +227,72 @@ class PairProcessor:
             self._keep(i, attempt, "comparison", self._comparison(i, attempt, kept, [str(e) or type(e).__name__]))
             raise
         self._keep(i, attempt, "comparison", self._comparison(i, attempt, kept, bad))
+        if bad:
+            raise PairFailed("; ".join(bad))
+        manifest = {"save": i, "try": attempt, "seal": seal,
+                    "prev": None if prev is None else {k: prev[k] for k in PASSES},
+                    "products": products_enc, "candidates": {k: {"path": kept[k]["path"], "sha256": kept[k]["sha256"]}
+                                                             for k in PASSES}, "complete": True}
+        self._keep(i, attempt, "manifest", manifest)
+        return manifest
+
+    # -- the parent's part: authenticate, compare, commit, check, publish ----------------------
+    def _manifest(self, i, attempt):
+        if not isinstance(attempt, str) or os.sep in attempt or attempt in ("", ".", ".."):
+            return None
+        try:
+            with open(os.path.join(self.attempts, attempt, "manifest.json"), "rb") as f:
+                raw = f.read()
+            m = decode(json.loads(raw))
+        except (OSError, ValueError, TypeError):
+            return None
+        if not isinstance(m, dict) or _canon(m).encode() != raw:
+            return None
+        return m
+
+    def publish(self, i, path, seal, prev, attempt, authenticate=None, manifest=None):
+        """Commit save i's pair from a try's completion manifest, in the parent only: the manifest
+        is the try's own, canonical, for this save, seal and predecessors, and complete; each
+        candidate's bytes hash to it; the live dump is authenticated against its seal again; the
+        predecessors' stored records still authenticate; the inventory and both-way comparison
+        are made again here (the worker's verdict is diagnostic only); then both stores are
+        committed and the entry is checked. Raises PairFailed (and kin)."""
+        m = self._manifest(i, attempt)
+        if m is None or (manifest is not None and m != manifest):
+            raise PairFailed(f"try {attempt} of save {i} has no complete, canonical manifest of its own")
+        if m.get("save") != i or m.get("try") != attempt or m.get("seal") != seal or m.get("complete") is not True:
+            raise PairFailed(f"try {attempt}'s manifest is not for save {i}, this try and its seal")
+        want_prev = None if prev is None else {k: prev[k] for k in PASSES}
+        if m.get("prev") != want_prev:
+            raise PredecessorChanged(f"try {attempt}'s manifest was made on other predecessor records")
+        if authenticate is None:
+            raise PairFailed("a pair is published only after its dump is checked against its seal")
+        bad = authenticate()
+        if bad:
+            raise SourceChanged(f"save {i}'s dump no longer matches its seal: " + "; ".join(bad))
+        if prev is not None:
+            for k in PASSES:
+                env = self._stored(k, i - 1)
+                if env is None or digest_of(env) != prev[k]:
+                    raise PredecessorChanged(f"the {k} record of save {i - 1} does not authenticate")
+        envs = {}
+        cands = m.get("candidates") or {}
+        for k in PASSES:
+            c = cands.get(k) or {}
+            want = os.path.relpath(os.path.join(self.attempts, attempt, k + ".json"), self.root)
+            if c.get("path") != want:
+                raise PairFailed(f"try {attempt}'s {k} candidate is not its own")
+            try:
+                with open(os.path.join(self.root, want), "rb") as f:
+                    raw = f.read()
+                env = decode(json.loads(raw))
+            except (OSError, ValueError, TypeError) as e:
+                raise PairFailed(f"try {attempt}'s {k} candidate does not read") from e
+            if hashlib.sha256(raw).hexdigest() != c.get("sha256") or digest_of(env) != c.get("sha256"):
+                raise PairFailed(f"try {attempt}'s {k} candidate is not the one its manifest names")
+            envs[k] = env
+        products_enc = m.get("products")
+        bad = self._problems(i, path, seal, prev, envs, products_enc)
         if bad:
             raise PairFailed("; ".join(bad))
         for k in PASSES:
@@ -287,7 +363,7 @@ class PairProcessor:
             return None
         return env
 
-    def adopt(self, i, path, seal, prev, key):
+    def adopt(self, i, path, seal, prev, key, authenticate=None):
         """After a death between a pair's commit and its journal entry: the stored pair is that
         try's result (nothing is recomputed) only when it is exactly what the journaled try made
         (Dots, Dec 26 12:33 UTC, item 4): that try's own comparison is present, canonical, names
@@ -295,6 +371,13 @@ class PairProcessor:
         retained candidate whose bytes hash to its digest and to the stored record's; and the
         stored pair then holds as check() requires. Any other try's evidence is never consulted."""
         envs = {k: self._stored(k, i) for k in PASSES}
+        if all(v is None for v in envs.values()) and authenticate is not None and self._manifest(i, key):
+            # the worker finished and the parent died before it published: only the parent's
+            # path publishes it, with every check made again (Dots, Dec 26 16:12 UTC, item (d))
+            try:
+                return self.publish(i, path, seal, prev, key, authenticate=authenticate)
+            except (PairFailed, OSError, ValueError):
+                return None
         if any(v is None for v in envs.values()):
             return None
         cmp = self._try_evidence(i, key, {k: digest_of(v) for k, v in envs.items()})
