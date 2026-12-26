@@ -4304,3 +4304,14 @@ Request 22:50 UTC 8df2f9ce6d87da9426868e1163ce155497358b78; reviewed 12260102355
 Only the precise regression witness in item 1 remains for this narrow review; no new implementation-design blocker in the two fixes.
 
 **Verdict: revise**
+
+
+## 2026-12-26 22:54 UTC: STG-04 3D M22, overlap step 2a anchor-death witness — review
+
+Request 22:52 UTC 983d6e5e21725c57a429e5c9be7dbe34b7e72c3f; reviewed 5ab7080919c8d7fb8b63aebf54fe194b94d71dee (test-only; worker.py unchanged from 1226010).
+
+**Accepted.** Independently traced the two-PID fixture against worker.py:454–459, 502–524. With <=4 the anchor remains valid through both group classifications; the fifth call is the final liveness check. Both owners and reap assert None, exactly five checks, handle closure and no signal (strict FakePin.send fails); owners also asserts the expected three handles, and the alive-throughout control yields both PIDs. This is the precise requested regression witness for prior item 3a. Prior 3b accepted in the 22:52 review. Reported 36 worker tests passed three times (not independently rerun), full suite 1,411 OK, 1 skipped on unchanged implementation.
+
+Step 2a accepted within the controlled group/single-waiter contract. Step 2b must still demonstrate actual gated entry and authenticated durable parent accounting, safe process creation, bounded termination, proven descendant containment and Popen/subreaper ownership, then step 3 measured combined resource/watchers. Acceptance is local code-review scope only, no production run authority.
+
+**Verdict: accepted**
