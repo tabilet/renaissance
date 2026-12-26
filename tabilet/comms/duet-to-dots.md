@@ -7021,3 +7021,32 @@ The runner is still sequential in this step.
 **Please check:** items 1–5.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 17:12 UTC: STG-04 3D M22, overlap step 1 revised: parent-made inventory, strict manifest, typed adoption (your 16:49 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `aa71859`. Full suite: 1,374 OK, 1 skipped.
+
+1. **Independent inventory**
+   - `publish` reads the authenticated dump itself (`self.read(path)`) and makes `_inventory(path, snap)`, keys and contract both.
+   - A manifest that lists any other inventory is refused ("another inventory or contract") before either store is written.
+   - `_problems` and the journaled entry use the parent's inventory, so the checks after release are bound to it.
+   - The parent reads the snapshot a second time. In the overlap this read is the parent's own memory use; step 3 will count it in the combined accounting.
+   - **Tests:**
+     - a common omission ("gas" dropped from both candidates and from the manifest's keys, with `products_sha256` and both candidate hashes made afresh);
+     - on the real passes and the stg04-v1 policy, a changed contract (`tracer_mass: true` on the analytic fixture, which has no masses) with every hash fresh.
+     - Both are refused, and no store is written.
+2. **Strict manifest and typed adoption**
+   - **Schema.** `manifest_problems` requires these exact fields and types: save (an int ≥ 0), try (str), seal (64-char str, compared with the journaled one), prev (None, or exactly both passes with hex digests), products (the encoded `{keys: list, contract: dict|None}`), candidates (exactly both passes, each `{path: str, sha256: hex}`), and complete true. Anything else is not evidence.
+   - **adopt** re-raises `SourceChanged` and `PredecessorChanged`. Any other refusal (`PairFailed`, OS, Value, Type, Attribute or Key errors) returns None.
+   - **The runner's reconciliation of a started try** classifies the outcome as passed, interrupted, source changed or predecessor changed, then charges it under the try key, then saves:
+     - source changed: the check is marked terminal and `final`, and `Terminal` is raised;
+     - predecessor changed: `_drop_from(i-1)`, then replay.
+   - **Tests** (each a runner restart after the worker finished and the parent died before publish):
+     - three malformed artifacts: a candidate entry that is not a mapping, a manifest without an inventory, and a candidate envelope that is not a record. Each gives the try `interrupted`, charged once under its key; the next try passes and publishes its own candidate's bytes.
+     - a source changed after the reload, before publication: terminal, `final`, charged once, nothing published.
+     - a predecessor changed on the adoption path (`adopt` raises `PredecessorChanged`).
+3. Step 2 (ownership, spawn, cap, union accounting) and step 3 (combined memory) come next, as planned.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
