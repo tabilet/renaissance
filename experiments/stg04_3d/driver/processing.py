@@ -25,7 +25,7 @@ import shutil
 from experiments.stg04_3d.common.compare import compare as compare_records
 import json
 
-from experiments.stg04_3d.driver.store import Divergence, ReadBackMismatch, RecordStore, _canon, decode, unique
+from experiments.stg04_3d.driver.store import Divergence, ReadBackMismatch, RecordStore, _canon, decode, encode, unique
 
 PASSES = ("reducer", "reference")
 _write, _link = os.write, os.link           # indirections for tests (a short write, a failed link)
@@ -84,6 +84,7 @@ class PairProcessor:
         self.run_digest, self.config_digest = run_digest, dict(config_digest)
         self.products, self.product_check, self.tolerances = products, product_check, tolerances
         self.stores = {k: RecordStore(os.path.join(root, k)) for k in PASSES}
+        self._last_inventory = None
         self.attempts = os.path.join(root, "attempts")
         os.makedirs(self.attempts, exist_ok=True)
         for d in [root, self.attempts] + [s.root for s in self.stores.values()]:
@@ -128,25 +129,32 @@ class PairProcessor:
     def _cut(self, what):
         """A test hook: a death after a candidate's temporary is written."""
 
-    def _identity(self, k, i, seal, prev):
+    def _identity(self, k, i, seal, prev, products_enc):
         return {"run_sha256": self.run_digest, "save": i, "seal_sha256": seal, "pass": k,
-                "config_sha256": self.config_digest[k], "prev_record_sha256": None if prev is None else prev[k]}
+                "config_sha256": self.config_digest[k], "prev_record_sha256": None if prev is None else prev[k],
+                "products_sha256": hashlib.sha256(json.dumps(products_enc, sort_keys=True).encode()).hexdigest()}
 
-    def _problems(self, i, path, seal, prev, envs, want=None):
+    def _inventory(self, path, snap):
+        """The products the dump calls for, from its snapshot (Dots, Dec 26 12:12 UTC, item 3), in
+        a lossless journal form: tuple keys stay tuples through JSON (store.encode)."""
+        want = self.products(path, snap) if self.products is not None else set()
+        return encode(sorted(want, key=repr))
+
+    def _problems(self, i, path, seal, prev, envs, products_enc):
         p = []
+        want = {tuple(x) if isinstance(x, list) else x for x in decode(products_enc)}
         for k in PASSES:
             env = envs[k]
             if not isinstance(env, dict) or set(env) != {"identity", "record"}:
                 p.append(f"the {k} record for save {i} is not an envelope")
                 continue
-            if env["identity"] != self._identity(k, i, seal, prev):
+            if env["identity"] != self._identity(k, i, seal, prev, products_enc):
                 p.append(f"the {k} record for save {i} is another run's, dump's, configuration's or history's")
             rec = env["record"]
             if not isinstance(rec, dict):
                 p.append(f"the {k} record for save {i} is not a mapping")
                 continue
-            need = set(want) if want is not None else (set(self.products(path)) if self.products is not None else set())
-            missing = sorted(need - set(rec))
+            missing = sorted(want - set(rec), key=repr)
             if missing:
                 p.append(f"the {k} record for save {i} lacks {missing[:3]}")
             if self.product_check is not None and os.path.exists(path):
@@ -174,6 +182,8 @@ class PairProcessor:
         if bad:
             raise SourceChanged(f"save {i}'s dump no longer matches its seal: " + "; ".join(bad))
         snap = self.read(path)
+        products_enc = self._inventory(path, snap)
+        self._last_inventory = products_enc
         prev_recs = {k: None for k in PASSES}
         if prev is not None:
             for k in PASSES:
@@ -187,10 +197,10 @@ class PairProcessor:
                 rec = self.passes[k](snap, prev_recs[k])
                 if not isinstance(rec, dict):
                     raise PairFailed(f"the {k} pass returned no record for save {i}")
-                envs[k] = {"identity": self._identity(k, i, seal, prev), "record": rec}
+                envs[k] = {"identity": self._identity(k, i, seal, prev, products_enc), "record": rec}
                 kept[k] = {"path": None, "sha256": digest_of(envs[k]), "retained": "not published"}
                 kept[k] = dict(self._keep(i, attempt, k, envs[k]), retained="complete")   # a partial result too
-            bad = self._problems(i, path, seal, prev, envs)
+            bad = self._problems(i, path, seal, prev, envs, products_enc)
         except Exception as e:
             self._keep(i, attempt, "comparison", self._comparison(i, attempt, kept, [str(e) or type(e).__name__]))
             raise
@@ -206,8 +216,7 @@ class PairProcessor:
             except ReadBackMismatch as e:
                 raise PairFailed(f"the {k} record for save {i} did not read back to its hash") from e
             _fsync_dir(st.root)
-        entry = {"i": i, "seal": seal, **{k: digest_of(envs[k]) for k in PASSES},
-                 "products": sorted(self.products(path)) if self.products is not None else []}
+        entry = {"i": i, "seal": seal, **{k: digest_of(envs[k]) for k in PASSES}, "products": products_enc}
         bad = self.check(entry, path, prev)
         if bad:
             raise PairFailed("; ".join(bad))
@@ -230,12 +239,15 @@ class PairProcessor:
             envs[k] = env
         if p:
             return p
-        want = entry.get("products")
-        if not isinstance(want, list):
+        enc = entry.get("products")
+        try:
+            decode(enc)
+        except (TypeError, ValueError, AttributeError):
+            return [f"the pair entry for save {i} does not list its products losslessly"]
+        if not isinstance(enc, list):
             return [f"the pair entry for save {i} does not list its products"]
-        if os.path.exists(path) and self.products is not None and sorted(self.products(path)) != want:
-            return [f"the pair entry for save {i} lists other products than its dump calls for"]
-        return self._problems(i, path, entry.get("seal"), prev, envs, want=want)
+        # the inventory is bound into both records' identity, so it cannot change apart from them
+        return self._problems(i, path, entry.get("seal"), prev, envs, enc)
 
     def _comparison(self, i, attempt, kept, bad):
         """The pre-commit judgement of one try: each candidate it made, with the path and the
@@ -243,7 +255,7 @@ class PairProcessor:
         (its digest is then the candidate's, for reference only); and whether they agreed. Whether
         the pair was committed and counted is the runner's journal's to say."""
         return {"save": i, "try": attempt, "agree_before_commit": not bad, "why": "; ".join(bad),
-                "candidates": {k: dict(v) for k, v in kept.items()}}
+                "candidates": {k: dict(v) for k, v in kept.items()}, "products": self._last_inventory}
 
     def _stored(self, k, i):
         """The stored record when its file's bytes are the canonical form of what they hold and
@@ -269,8 +281,20 @@ class PairProcessor:
         if any(v is None for v in envs.values()):
             return None
         entry = {"i": i, "seal": seal, **{k: digest_of(v) for k, v in envs.items()},
-                 "products": sorted(self.products(path)) if self.products is not None else []}
+                 "products": self._kept_inventory(i)}
         return None if self.check(entry, path, prev) else entry
+
+    def _kept_inventory(self, i):
+        """The inventory a death left between commit and journal: from the try's comparison, which
+        is written before the commit (the records bind its digest)."""
+        best = None
+        for d in sorted(os.listdir(self.attempts)):
+            if d.startswith(f"process-{i}-"):
+                f = os.path.join(self.attempts, d, "comparison.json")
+                if os.path.exists(f):
+                    with open(f) as h:
+                        best = decode(json.load(h)).get("products")
+        return best
 
     def set_aside(self, i, tag):
         """Move whatever records save i has to evidence (the first pair before the retry, or a

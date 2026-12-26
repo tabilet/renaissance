@@ -39,7 +39,7 @@ class Processing(Base):
         self.red, self.ref = red or Pass(), ref or Pass()
         return pr.PairProcessor(os.path.join(self.root, "records"), {"reducer": self.red, "reference": self.ref},
                                 ec.read_params, run_digest, {"reducer": "c" * 64, "reference": "d" * 64},
-                                products=lambda p: {"save", "gas"})
+                                products=lambda p, s=None: {"save", "gas"})
 
     def proc_runner(self, fake, proc, **kw):
         r = self.runner(fake, **kw)

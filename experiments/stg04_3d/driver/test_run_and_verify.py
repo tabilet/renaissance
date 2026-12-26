@@ -1517,7 +1517,7 @@ class AnalysisWiring(Segment2Wiring):
         self.red, self.ref = Pass(), Pass()
         args = dict(floor=None, run=None, mode=None, write_identity={}, reducer_cfg=None,
                     passes={"reducer": self.red, "reference": self.ref}, read=ec.read_params,
-                    products=lambda p: {"save", "gas"})
+                    products=lambda p, s=None: {"save", "gas"})
         args.update(kw)
         return R.Analysis(**args)
 
@@ -1569,3 +1569,130 @@ class AnalysisWiring(Segment2Wiring):
                              os.path.join(self.out, "an2"), h5, "r" * 64)
         with self.assertRaises(ValueError):                       # another simulation's dump is refused
             other.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
+
+    # Dots, Dec 26 12:12 UTC: production binding, frozen inputs, lossless product inventory
+    def launch(self, build=None, run_id="t2-run", sim="sim-uuid-1"):
+        import copy
+        import hashlib
+        from experiments.stg04_3d.fixtures import analytic as A
+        rec = copy.deepcopy(A.T1_RECORD)
+        rec["binding"]["binaries"]["patched"] = build or self.B
+        t1 = json.dumps(rec, indent=1).encode()
+        man = json.dumps({"run_id": run_id, "build_sha256": build or self.B, "ic_sha256": "6" * 64,
+                          "t1_record_sha256": hashlib.sha256(t1).hexdigest(), "t1_attempt_id": rec["attempt_id"],
+                          "initial_gas_mass": 1.0e6, "n_seeded": 3}).encode()
+        launch = json.dumps({"t1_record_sha256": hashlib.sha256(t1).hexdigest(),
+                             "run_manifest_sha256": hashlib.sha256(man).hexdigest()}).encode()
+        ident = {"simulation_uuid": sim, "run_id": run_id, "build_sha256": build or self.B, "ic_sha256": "6" * 64}
+        return launch, t1, man, ident
+
+    def prod(self, build=None, mode=None, ident_edit=None, **kw):
+        from experiments.stg04_3d.readers import enzo as E
+        launch, t1, man, ident = self.launch(build)
+        if ident_edit:
+            ident.update(ident_edit)
+        return R.Analysis.from_launch(launch, t1, man, mode=mode or E.Mode(2, 1, True, production=True),
+                                      write_identity=ident, **kw)
+
+    def test_production_inputs_are_bound_to_the_driver_build_and_the_launch(self):
+        import dataclasses
+        from experiments.stg04_3d.params import generator as g
+        from experiments.stg04_3d.readers import enzo as E
+        from experiments.stg04_3d.reducer import pipeline
+        self.assertEqual(self.prod().production_problems(self.B), [])
+        good = self.prod()
+        other_run = dataclasses.replace(good.run, run_id="another-run")
+        cases = {
+            "another build": (self.prod(build="f" * 64), "another build"),
+            "a test reader mode": (self.prod(mode=E.Mode(2, 1, True, production=False)), "production mode"),
+            "another write identity": (self.prod(ident_edit={"run_id": "x"}), "write-time identity"),
+            "no simulation UUID": (self.prod(ident_edit={"simulation_uuid": ""}), "simulation UUID"),
+            "not from the launch": (R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
+                                               product_policy="stg04-v1"), "launch record"),
+            "a reducer on another run": (R.Analysis(good.floor, good.run, good.mode, good.write_identity,
+                                                    pipeline.Config(floor=good.floor, run=other_run),
+                                                    product_policy="stg04-v1", launch_sha256="a" * 64),
+                                         "another floor or run"),
+            "fixture products": (R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
+                                            products=lambda p, s=None: set(), launch_sha256="a" * 64),
+                                 "fixtures only")}
+        for why, (a, words) in cases.items():
+            with self.subTest(why):
+                with self.assertRaises(ValueError) as e:
+                    self.build(fixture=False, cfg=g.VARIANTS["T2"], analysis=a)
+                self.assertIn(words, str(e.exception))
+
+    def test_inputs_are_frozen_when_made(self):
+        tol = {"gas_mass": (1e-9, 0.0)}
+        kw = {"fixed_radii": (0.05, 0.1, 0.2)}
+        a = self.prod(tolerances=tol, reducer_kw=kw)
+        before = a.digests()
+        tol["gas_mass"] = (1.0, 1.0)                       # the caller's objects change afterwards
+        kw["fixed_radii"] = (9.0,)
+        cfg = a.reducer_cfg
+        cfg.min_members = 1                                 # and a view handed out is changed
+        self.assertEqual(a.digests(), before)
+        self.assertEqual(a.tolerances, {"gas_mass": (1e-9, 0.0)})
+        self.assertEqual(a.reducer_cfg.min_members, 32)
+        self.assertEqual(a.reducer_cfg.fixed_radii, (0.05, 0.1, 0.2))
+
+    def test_a_changed_gate_or_product_policy_is_another_run(self):
+        from experiments.stg04_3d.driver import gates as G
+        runner, _ = self.build(analysis=self.analysis())
+        runner.step()
+        for why, a in (("a waiver added", self.analysis(waiver=G.Waiver(True, True))),
+                       ("evidence added", self.analysis(evidence="x")),
+                       ("another product policy", self.analysis(products=None, product_policy="stg04-v1")),
+                       ("another tolerance", self.analysis(tolerances={"mass": (1.0, 0.0)}))):
+            with self.subTest(why), self.assertRaises(ValueError):
+                self.build(analysis=a)                       # the journal's identity differs
+        main = R._retention("main", self.analysis())
+        self.assertFalse(main(1, "transient")[0])          # no deletion without the approved gate
+
+    def test_tuple_key_products_survive_the_journal_intact_and_released(self):
+        import dataclasses
+        import shutil as sh
+        from experiments.stg04_3d.readers import test_enzo_reader as TR
+        from experiments.stg04_3d.reducer import pipeline, test_reducer as TRD
+        run = dataclasses.replace(TRD.RUN, run_id=TR.IDENT["run_id"], ic_sha256=TR.IDENT["ic_sha256"])
+        d = TR.Dump()
+        path, h5 = d.write(os.path.join(self.out, "native"))
+        a = R.Analysis(TRD.PROVENANCE, run, TR.mode_of(d), TR.IDENT, pipeline.Config(floor=TRD.PROVENANCE, run=run),
+                       product_policy="stg04-v1")
+        proc = R._processor(a, os.path.join(self.out, "an"), h5, "r" * 64)
+        entry = proc.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
+        back = json.loads(json.dumps(entry))                # through the journal's JSON
+        self.assertEqual(proc.check(back, path, None), [])
+        from experiments.stg04_3d.driver.store import decode
+        self.assertIn(("tracer", 7), decode(back["products"]))
+        sh.rmtree(os.path.dirname(path))                    # the dump released
+        self.assertEqual(proc.check(back, path, None), [])
+        forged = dict(back, products=back["products"][:-1])    # one product dropped from the entry
+        self.assertTrue(proc.check(forged, path, None))
+
+    def test_a_product_missing_on_both_sides_is_refused(self):
+        import dataclasses
+        from experiments.stg04_3d.driver import processing
+        from experiments.stg04_3d.readers import test_enzo_reader as TR
+        from experiments.stg04_3d.reducer import pipeline, test_reducer as TRD
+        from experiments.stg04_3d.reference import record
+        run = dataclasses.replace(TRD.RUN, run_id=TR.IDENT["run_id"], ic_sha256=TR.IDENT["ic_sha256"])
+        cfg = pipeline.Config(floor=TRD.PROVENANCE, run=run)
+
+        def drop(f):
+            def g(snap, prev):
+                rec = f(snap, prev)
+                del rec[("tracer", 8)]                      # both passes agree, both incomplete
+                return rec
+            return g
+        d = TR.Dump()
+        path, h5 = d.write(os.path.join(self.out, "native"))
+        from experiments.stg04_3d.readers import enzo as E
+        a = R.Analysis(TRD.PROVENANCE, run, TR.mode_of(d), TR.IDENT, cfg, product_policy="stg04-v1",
+                       passes={"reducer": drop(lambda s, p: pipeline.reduce(s, cfg, p)),
+                               "reference": drop(lambda s, p: record.build(s, TRD.PROVENANCE, run, prev=p))},
+                       read=lambda p: E.read_snapshot(p, h5, TR.IDENT, TR.mode_of(d)))
+        proc = R._processor(a, os.path.join(self.out, "an"), h5, "r" * 64)
+        with self.assertRaises(processing.PairFailed) as e:
+            proc.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
+        self.assertIn("lacks", str(e.exception))

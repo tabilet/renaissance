@@ -1122,6 +1122,23 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   every save and reloading without recomputation, the run's gate per role, the production
   refusals, and the real reader and both real passes on a synthetic Enzo-format dump (labelled
   as such) agreeing, with another simulation's dump refused.
+- **Analysis inputs bound and frozen (Dots' Dec 26 12:12 UTC review):** a production Analysis is
+  made only by `Analysis.from_launch`: the floor provenance and the run come from their own bytes
+  under the frozen launch record (`readers/floor.load`), and the reducer's Config is built from
+  them. `build_segment2` refuses it unless it came from the launch record, the reader mode is the
+  production mode, the floor, the run and the write-time identity name the driver's own build,
+  the write-time identity is the run's (with a simulation UUID), the reducer's Config is on the
+  same floor and run, and a named product policy is used with no fixture callables. Every input is
+  deep-copied when the Analysis is made and only copies are handed out or used; the digests in
+  the run identity cover each pass's configuration with the floor, run and product policy, the
+  mode, the write identity, the tolerances, the retained saves, the gate's evidence and waiver
+  and the launch record, so a resumed run with any of them changed is refused. The production
+  product inventory (`stg04-v1`) comes from the snapshot alone: the dump-level records and one
+  per tracer; it is journaled losslessly (tuple keys stay tuples) and bound into both records'
+  identity. Tested: every binding refusal through the production build, inputs changed by the
+  caller after construction, a changed gate, policy or tolerance on reload, tuple-key products
+  through the journal with the dump present and released, a forged inventory, and a product
+  missing from both passes.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

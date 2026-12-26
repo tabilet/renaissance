@@ -197,36 +197,143 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                     "readback_approval": readback_approval}
 
 
+def stg04_products(path, snap):
+    """The production product inventory, from the native snapshot alone (Dots, Dec 26 12:12 UTC,
+    item 3): the dump-level records every reduction writes, and one record per tracer the dump
+    holds. Both passes must write each of them; a pair missing one on both sides is refused."""
+    fixed = {("inventory", 0), ("floor", 0), ("run", 0), ("weight", 0), ("chemistry", 0),
+             ("region", 0), ("p2", 0)}
+    return fixed | {("tracer", int(t)) for t in snap.inventory()["tracer_ids"]}
+
+
+PRODUCT_POLICIES = {"stg04-v1": stg04_products}
+
+
 class Analysis:
-    """The analysis step's frozen inputs for one run (the Dec 25 design, option A): the floor
-    provenance and the production run (readers/floor), the reader's Mode and the run's
-    write-time identity (readers/enzo.read_snapshot), the reducer's Config and the reference
-    pass's options, the comparison tolerances, the products each dump calls for, the deletion
-    gate's evidence and waiver, and the save indices the run retains beyond the kinds (T2's
-    check dumps). passes / read replace the real ones for fixtures only."""
+    """The analysis step's frozen inputs for one run (the Dec 25 design, option A).
+
+    In production it is made only by from_launch: the floor provenance and the production run come
+    from their own bytes under the frozen launch record (readers/floor.load), the reducer's Config
+    is built here from them (so its floor and run cannot differ), and every input is copied when
+    the object is made and never read from the caller's objects again: the reader's Mode, the
+    run's write-time identity, the reducer's other settings, the reference options, the
+    tolerances, the named product policy, the deletion gate's evidence and waiver, and the run's
+    own retained saves. All of them are in digests(), which the run identity carries, so a resumed
+    run with any of them changed is refused. passes / read / products callables replace the real
+    ones for fixtures only."""
 
     def __init__(self, floor, run, mode, write_identity, reducer_cfg, reference_kw=None, tolerances=None,
                  products=None, product_check=None, evidence=None, waiver=None, retained_saves=(),
-                 passes=None, read=None):
-        self.floor, self.run, self.mode, self.write_identity = floor, run, mode, dict(write_identity or {})
-        self.reducer_cfg, self.reference_kw = reducer_cfg, dict(reference_kw or {})
-        self.tolerances, self.products, self.product_check = tolerances, products, product_check
-        self.evidence, self.waiver, self.retained_saves = evidence, waiver, frozenset(retained_saves)
-        self.passes, self.read = passes, read
+                 passes=None, read=None, launch_sha256=None, product_policy=None):
+        import copy
+        self._floor, self._run, self._mode = copy.deepcopy(floor), copy.deepcopy(run), copy.deepcopy(mode)
+        self._write_identity = copy.deepcopy(dict(write_identity or {}))
+        self._reducer_cfg, self._reference_kw = copy.deepcopy(reducer_cfg), copy.deepcopy(dict(reference_kw or {}))
+        self._tolerances = copy.deepcopy(tolerances)
+        self._evidence, self._waiver = copy.deepcopy(evidence), copy.deepcopy(waiver)
+        self.retained_saves = frozenset(retained_saves)
+        self.product_policy = product_policy
+        if product_policy is not None and product_policy not in PRODUCT_POLICIES:
+            raise ValueError(f"unknown product policy {product_policy!r}")
+        self.products = PRODUCT_POLICIES[product_policy] if product_policy else products
+        self._custom_products = product_policy is None and products is not None
+        self.product_check, self.passes, self.read = product_check, passes, read
+        self.launch_sha256 = launch_sha256
+        self._digests = self._compute_digests()
 
-    def digests(self):
+    @classmethod
+    def from_launch(cls, launch_bytes, t1_record_bytes, run_manifest_bytes, *, mode, write_identity,
+                    reducer_kw=None, reference_kw=None, tolerances=None, product_policy="stg04-v1",
+                    evidence=None, waiver=None, retained_saves=()):
+        import hashlib
+        from experiments.stg04_3d.readers import floor as floor_mod
+        from experiments.stg04_3d.reducer import pipeline
+        fl, run = floor_mod.load(floor_mod.launch_from_bytes(launch_bytes), t1_record_bytes, run_manifest_bytes)
+        cfg = pipeline.Config(floor=fl, run=run, **dict(reducer_kw or {}))
+        return cls(fl, run, mode, write_identity, cfg, reference_kw=reference_kw, tolerances=tolerances,
+                   evidence=evidence, waiver=waiver, retained_saves=retained_saves,
+                   launch_sha256=hashlib.sha256(launch_bytes).hexdigest(), product_policy=product_policy)
+
+    # read-only views: copies, so nothing a caller changes reaches the run
+    def _copy(self, x):
+        import copy
+        return copy.deepcopy(x)
+    floor = property(lambda self: self._copy(self._floor))
+    run = property(lambda self: self._copy(self._run))
+    mode = property(lambda self: self._copy(self._mode))
+    write_identity = property(lambda self: self._copy(self._write_identity))
+    reducer_cfg = property(lambda self: self._copy(self._reducer_cfg))
+    reference_kw = property(lambda self: self._copy(self._reference_kw))
+    tolerances = property(lambda self: self._copy(self._tolerances))
+    evidence = property(lambda self: self._copy(self._evidence))
+    waiver = property(lambda self: self._copy(self._waiver))
+
+    def _compute_digests(self):
         import dataclasses
         import hashlib
 
+        def plain(x):
+            if dataclasses.is_dataclass(x) and not isinstance(x, type):
+                return {"__class__": type(x).__name__, **{f.name: plain(getattr(x, f.name)) for f in dataclasses.fields(x)}}
+            if isinstance(x, dict):
+                return {str(k): plain(v) for k, v in x.items()}
+            if isinstance(x, (list, tuple)):
+                return [plain(v) for v in x]
+            if x is None or isinstance(x, (bool, int, float, str)):
+                return x
+            raise ValueError(f"an analysis input is not plain data: {type(x).__name__}")
+
         def d(x):
-            if dataclasses.is_dataclass(x):
-                x = dataclasses.asdict(x)
-            return hashlib.sha256(json.dumps(x, sort_keys=True, default=repr).encode()).hexdigest()
-        return {"reducer": d({"cfg": self.reducer_cfg, "floor": self.floor, "run": self.run}),
-                "reference": d({"kw": self.reference_kw, "floor": self.floor, "run": self.run}),
-                "mode": d(self.mode), "write_identity": d(self.write_identity),
-                "tolerances": d(self.tolerances), "retained_saves": sorted(self.retained_saves),
-                "fixture_passes": self.passes is not None or self.read is not None}
+            return hashlib.sha256(json.dumps(plain(x), sort_keys=True).encode()).hexdigest()
+        return {"reducer": d({"cfg": self._reducer_cfg, "floor": self._floor, "run": self._run,
+                              "products": self.product_policy}),
+                "reference": d({"kw": self._reference_kw, "floor": self._floor, "run": self._run,
+                                "products": self.product_policy}),
+                "mode": d(self._mode), "write_identity": d(self._write_identity),
+                "tolerances": d(self._tolerances), "retained_saves": sorted(self.retained_saves),
+                "gate": d({"evidence": self._evidence, "waiver": self._waiver}),
+                "product_policy": self.product_policy, "launch_sha256": self.launch_sha256,
+                "fixture_passes": self.passes is not None or self.read is not None or self._custom_products
+                or self.product_check is not None}
+
+    def digests(self):
+        return dict(self._digests)
+
+    def production_problems(self, binary_sha256):
+        """Why these inputs cannot drive a production run of this build (Dots, Dec 26 12:12 UTC,
+        item 1): the launch record, the production reader mode, the same build in the floor, the
+        run, the write-time identity and the driver, the run's identity as the write-time one, the
+        reducer's Config on the same floor and run, and a named product policy with no fixture
+        callables."""
+        from experiments.stg04_3d.readers import floor as floor_mod
+        p = []
+        if not self.launch_sha256:
+            p.append("the analysis was not made from the frozen launch record")
+        if self.passes is not None or self.read is not None or self._custom_products or self.product_check is not None:
+            p.append("replacement passes, reader or product callables are for fixtures only")
+        if self.product_policy not in PRODUCT_POLICIES:
+            p.append("no named product policy")
+        try:
+            floor_mod.require(self._floor)
+            if self._run is None:
+                raise ValueError("no production run identity")
+            self._run.check(self._floor)
+        except ValueError as e:
+            p.append(str(e))
+            return p
+        if getattr(self._mode, "production", False) is not True:
+            p.append("the reader mode is not the production mode")
+        if self._floor.build_sha256 != binary_sha256 or self._run.build_sha256 != binary_sha256:
+            p.append("the floor or the run names another build than the driver's")
+        w = self._write_identity
+        if {k: w.get(k) for k in floor_mod.RUN_FIELDS} != self._run.identity():
+            p.append("the write-time identity is not the run's")
+        if not (isinstance(w.get("simulation_uuid"), str) and w["simulation_uuid"].strip()):
+            p.append("the write-time identity has no simulation UUID")
+        cfg = self._reducer_cfg
+        if getattr(cfg, "floor", None) != self._floor or getattr(cfg, "run", None) != self._run:
+            p.append("the reducer's configuration is on another floor or run")
+        return p
 
 
 def _processor(analysis, root, h5, run_digest):
@@ -237,11 +344,11 @@ def _processor(analysis, root, h5, run_digest):
         from experiments.stg04_3d.readers import enzo as enzo_reader
         from experiments.stg04_3d.reducer import pipeline
         from experiments.stg04_3d.reference import record
-        cfg, kw = analysis.reducer_cfg, analysis.reference_kw
+        cfg, kw, fl, run = analysis.reducer_cfg, analysis.reference_kw, analysis.floor, analysis.run
+        ident, mode = analysis.write_identity, analysis.mode      # frozen copies, made once here
         passes = {"reducer": lambda snap, prev: pipeline.reduce(snap, cfg, prev),
-                  "reference": lambda snap, prev: record.build(snap, floor=analysis.floor, run=analysis.run,
-                                                               prev=prev, **kw)}
-        read = lambda p: enzo_reader.read_snapshot(p, h5, analysis.write_identity, analysis.mode)  # noqa: E731
+                  "reference": lambda snap, prev: record.build(snap, floor=fl, run=run, prev=prev, **kw)}
+        read = lambda p: enzo_reader.read_snapshot(p, h5, ident, mode)  # noqa: E731
     dg = analysis.digests()
     return processing.PairProcessor(os.path.join(root, "records"), passes, read, run_digest,
                                     {"reducer": dg["reducer"], "reference": dg["reference"]},
@@ -253,11 +360,13 @@ def _retention(role, analysis):
     """The run's deletion gate for one save (gates.deletion_allowed: retained kinds never, T2 and
     T2b ordinary transients, the main run only on T2's evidence or a waiver), with the run's own
     retained saves held; dense T2b saves are its transients."""
+    held, ev, wv = frozenset(analysis.retained_saves), analysis.evidence, analysis.waiver   # frozen copies
+
     def gate(k, kind):
-        if k in analysis.retained_saves:
+        if k in held:
             return False, f"save {k} is retained by the run's policy"
         return gates.deletion_allowed("transient" if kind in ("transient", "dense") else kind, True, True,
-                                      role, analysis.evidence, analysis.waiver)
+                                      role, ev, wv)
     return gate
 
 
@@ -311,13 +420,9 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     if not fixture:
         if analysis is None:
             raise ValueError("a production segment 2 needs its analysis step (Analysis)")
-        if analysis.passes is not None or analysis.read is not None:
-            raise ValueError("replacement passes or reader are for fixtures only")
-        from experiments.stg04_3d.readers import floor as floor_mod
-        floor_mod.require(analysis.floor)
-        if analysis.run is None:
-            raise ValueError("a production analysis needs the run's identity")
-        analysis.run.check(analysis.floor)
+        bad = analysis.production_problems(binary_sha256)
+        if bad:
+            raise ValueError("the analysis inputs cannot drive this production run: " + "; ".join(bad))
     import math
     if not (isinstance(wall_cap_s, (int, float)) and not isinstance(wall_cap_s, bool)
             and math.isfinite(wall_cap_s) and 0 < wall_cap_s <= eo.DAY_S):
