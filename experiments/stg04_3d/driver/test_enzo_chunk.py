@@ -119,6 +119,7 @@ class Adapter(unittest.TestCase):
             fake = FakeEnzo([[(3, 40, 61.0, "data")], [(4, 90, 30.0, "data")]])
             a = adapter(root, fake)
             first = a.invoke(None, 86400.0)
+            self.assertTrue(a.close_attempt())             # each attempt is closed before the next
             resume = first.dumps[0][2]
             with open(resume) as f:
                 before = f.read()
@@ -336,6 +337,7 @@ class Adapter(unittest.TestCase):
             fake = FakeEnzo([[(3, 40, 61.0, "data")], [(4, 90, 30.0, "data")]])
             a = adapter(root, fake)
             first = a.invoke(None, 86400.0)
+            self.assertTrue(a.close_attempt())
             resume = first.dumps[0][2]
             with open(resume) as f:
                 text = f.read()
@@ -349,6 +351,7 @@ class Adapter(unittest.TestCase):
                 return real(argv, cwd, timeout, on_start)
             a.execute = spy
             a.invoke(resume, 3600.0)
+            self.assertTrue(a.close_attempt())
             self.assertEqual(seen, ["4"])
             with open(resume, "a") as f:
                 f.write("GlobalDir = /elsewhere\n")
@@ -544,7 +547,8 @@ class JournalAndRunner(unittest.TestCase):
             def pause(why):
                 raise chain.StopRun(why)
 
-            run = Segment1Runner(invoke=a.invoke, verify=lambda n: True,
+            run = Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt,
+                                 current_attempt=a.current_attempt, verify=lambda n: True,
                                  delete=lambda n: deleted.append(n) or True, gate=lambda: None,
                                  pause=pause, clock=clock, charge=lambda s: None,
                                  remaining_s=lambda: 36 * 3600.0, scan=a.scan,
@@ -568,7 +572,8 @@ class JournalAndRunner(unittest.TestCase):
 
                 def pause(why):
                     raise chain.StopRun(why)
-                run = Segment1Runner(invoke=a.invoke, verify=lambda n: True,
+                run = Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt,
+                                     current_attempt=a.current_attempt, verify=lambda n: True,
                                      delete=lambda n: deleted.append(n) or True, gate=lambda: None,
                                      pause=pause, clock=lambda: 0.0, charge=lambda s: None,
                                      remaining_s=lambda: 36 * 3600.0, scan=a.scan,
@@ -594,7 +599,8 @@ class JournalAndRunner(unittest.TestCase):
 
         def pause(why):
             raise chain.StopRun(why)
-        run = Segment1Runner(invoke=a.invoke, verify=verify,
+        run = Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt,
+                             current_attempt=a.current_attempt, verify=verify,
                              delete=lambda n: deleted.append(n) or True, gate=lambda: None,
                              pause=pause, clock=lambda: 0.0, charge=lambda s: None,
                              remaining_s=lambda: 36 * 3600.0, scan=a.scan,
@@ -925,3 +931,112 @@ class StrayWorkers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ownership(unittest.TestCase):
+    """Dots, Dec 26 15:07 UTC: segment 1 and the shared adapter never launch over an open attempt;
+    a close that does not confirm keeps its marker and pauses, also after the endpoint is
+    promoted; a refusal before launch is identifiable and charges or closes nothing."""
+
+    def make(self, root, chunks, clock):
+        return ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                               execute=FakeEnzo(chunks), clock=clock, alive=lambda pid, b: False,
+                               group_alive=lambda pid: False, marked=lambda m: [],
+                               file_time=lambda d, s: s)
+
+    def runner(self, root, a, led, clock, refuse=None):
+        def pause(why):
+            raise chain.StopRun(why)
+        close = a.close_attempt
+        if refuse is not None:
+            def close():
+                if refuse[0] > 0:
+                    refuse[0] -= 1
+                    return False                     # e.g. a worker still listed: the marker stays
+                return a.close_attempt()
+        return Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
+                              gate=lambda: None, pause=pause, clock=clock,
+                              charge=led.charge, keyed_charge=True, remaining_s=led.remaining_s,
+                              scan=a.scan, journal=ec.journal_writer(root), reconcile=a.reconcile,
+                              close_attempt=close, current_attempt=a.current_attempt,
+                              select_endpoint=a.select_endpoint)
+
+    def setUp(self):
+        from experiments.stg04_3d.driver import run as R
+        self.root = tempfile.mkdtemp()
+        self.t = [10000.0]
+        self.led = R.Ledger(os.path.join(self.root, "ledger.json"), 36.0)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.root)
+
+    def clock(self):
+        self.t[0] += 60.0
+        return self.t[0]
+
+    def attempts(self):
+        return sorted(d for d in os.listdir(self.root) if d.startswith("attempt-"))
+
+    def test_the_adapter_refuses_an_open_attempt_before_allocating_one(self):
+        from experiments.stg04_3d.driver.segment1 import OpenAttempt
+        a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
+        att = os.path.join(self.root, "attempt-001")
+        os.makedirs(att)
+        a._inflight(attempt=att, state="running", started=5000.0, deadline=90000.0, pid=99)
+        before = open(os.path.join(self.root, ec.INFLIGHT)).read()
+        with self.assertRaises(OpenAttempt):
+            a.invoke(None, 3600.0)
+        self.assertEqual(self.attempts(), ["attempt-001"])          # nothing allocated
+        self.assertEqual(open(os.path.join(self.root, ec.INFLIGHT)).read(), before)
+
+    def test_a_pre_launch_refusal_charges_and_closes_nothing(self):
+        from experiments.stg04_3d.driver.segment1 import OpenAttempt
+        a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
+        att = os.path.join(self.root, "attempt-001")
+        os.makedirs(att)
+        a._inflight(attempt=att, state="running", started=5000.0, deadline=90000.0, pid=99)
+        run = self.runner(self.root, a, self.led, self.clock)
+        run.reconcile = None                                       # nothing reconciles it here
+        with self.assertRaises(OpenAttempt):
+            run.write()
+        self.assertEqual(self.led.used_s, 0.0)                     # not charged as if it were new
+        self.assertEqual(a.current_attempt(), att)                 # and not closed
+
+    def test_a_refused_close_after_a_launch_pauses_and_hands_on_nothing(self):
+        a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
+        refuse = [1]
+        run = self.runner(self.root, a, self.led, self.clock, refuse)
+        with self.assertRaises(chain.StopRun) as e:
+            run.write()                                            # the endpoint is promoted, then
+        self.assertIn("could not be closed", str(e.exception))     # its close does not confirm
+        self.assertIsNotNone(a.current_attempt())
+        used = self.led.used_s
+        self.assertGreater(used, 0.0)
+        again = ec.load_state(self.root, self.runner(self.root, self.make(self.root, [], self.clock),
+                                                     self.led, self.clock))
+        final = again.write()                                      # reconciled, charged once, closed
+        self.assertTrue(final.endswith("DD0002"))
+        self.assertIsNone(a.current_attempt())
+        self.assertEqual(self.led.used_s, used)                    # no second debit under its key
+        self.assertEqual(self.attempts(), ["attempt-001"])         # no new launch
+
+    def test_a_refused_close_on_recovery_pauses_before_any_launch(self):
+        a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
+        att = os.path.join(self.root, "attempt-001")
+        d1 = os.path.join(att, "DD0001")
+        os.makedirs(d1)
+        open(os.path.join(d1, "DD0001.cpu0000"), "w").close()
+        a._inflight(attempt=att, state="running", started=5000.0, deadline=90000.0, pid=99)
+        run = self.runner(self.root, a, self.led, self.clock, refuse=[1])
+        with self.assertRaises(chain.StopRun) as e:
+            run.write()
+        self.assertIn("could not be closed", str(e.exception))
+        self.assertEqual(self.attempts(), ["attempt-001"])         # nothing launched over it
+        self.assertEqual(a.current_attempt(), att)
+        used = self.led.used_s
+        final = ec.load_state(self.root, self.runner(self.root, a, self.led, self.clock)).write()
+        self.assertTrue(final.endswith("DD0002"))
+        self.assertEqual(self.attempts(), ["attempt-001", "attempt-002"])
+        self.assertGreater(self.led.used_s, used)                  # only the new attempt's time
+        self.assertEqual(len([k for k in self.led.keys if k.endswith("attempt-001")]), 1)

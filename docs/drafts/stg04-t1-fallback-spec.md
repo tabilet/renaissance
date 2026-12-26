@@ -1244,6 +1244,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   complete or the terminal verdict stand without the unsettled reason. Segment 1's runner
   ignores the same return value; a guard inside the adapter's launch is left for a segment-1
   change, because segment 1's test wiring launches attempts in a row without a close.
+- **Segment 1 and the shared adapter own their attempts (Dots' Dec 26 15:07 UTC answer):** the
+  adapter refuses to launch while an in-flight record is open, before it allocates an attempt,
+  with `segment1.OpenAttempt` (a `StopRun`), the one refusal known to come before a launch;
+  segment 1 and segment 2 treat only that refusal as "nothing started" and charge or close
+  nothing for it. Segment 1 requires every close to confirm (the adapter's close returns true and
+  no record is left open), in its ordinary path and on recovery; a close that does not confirm
+  pauses with the marker kept, and the transition dump is never handed on while a record is open,
+  also once the endpoint has been promoted. The adapter tests and the segment-1 runner tests that
+  launched attempts in a row now close each attempt, or wire the runner's close, as the runner
+  does. Tested: the adapter's refusal (nothing allocated, the record unchanged), a pre-launch
+  refusal that charges and closes nothing, a refused close after the endpoint's promotion (pause,
+  nothing handed on, then reconciled and closed with no second debit and no new launch), and a
+  refused close on recovery (pause before any launch, then one new attempt and the old key
+  charged once).
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

@@ -629,6 +629,11 @@ class Segment1Enzo:
         return text, b
 
     def invoke(self, resume, interval):
+        if os.path.exists(self._inflight_path()):
+            # never over an open attempt: its record is the only proof of what may still run
+            # (Dots, Dec 26 14:46 and 15:07 UTC); refused before anything is allocated
+            from experiments.stg04_3d.driver.segment1 import OpenAttempt
+            raise OpenAttempt("an earlier attempt is still open; it must be reconciled and closed first")
         d = self._fresh_attempt()
         text, b = self._stop_values(interval)
         started = self.clock()

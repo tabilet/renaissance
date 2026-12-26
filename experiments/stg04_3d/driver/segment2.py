@@ -32,6 +32,7 @@ import os
 
 from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo
 from experiments.stg04_3d.driver import sample_schedule as ss
+from experiments.stg04_3d.driver.segment1 import OpenAttempt
 
 STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
          "interrupted", "releasing", "processed", "checks", "failures")
@@ -647,8 +648,8 @@ class Segment2Runner:
         try:
             try:
                 out = a.invoke(src, max(0.0, deadline - self.clock()))
-            except chain.StopRun:
-                crashed = True                        # nothing was launched: no charge, no close
+            except OpenAttempt:
+                crashed = True                        # refused before launch: no charge, no close
                 raise
             except Exception as e:
                 key = a.current_attempt()

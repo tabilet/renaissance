@@ -42,6 +42,12 @@ from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import enzo_output as eo
 
 
+class OpenAttempt(chain.StopRun):
+    """The adapter's refusal to launch while an earlier attempt's in-flight record is open:
+    raised before anything is allocated, so nothing was started, charged or closed (Dots,
+    Dec 26 15:07 UTC). Any other refusal from a launch is not known to be pre-launch."""
+
+
 @dataclass
 class ChunkOutput:
     """What one invocation of Enzo wrote: (cycle, kind, name) per dump, kinds "cpu", "redshift"
@@ -102,14 +108,33 @@ class Segment1Runner:
             self._reconcile()
             t0 = self.clock()                             # the attempt starts at preflight
             self.deadline = t0 + max(0.0, self.remaining_s())   # setup, Enzo, every reload
+            refused, closed = False, True
             try:
                 self._attempt(t0)
+            except OpenAttempt:
+                refused = True                            # nothing started: no charge, no close
+                raise
             finally:
-                key = self.current_attempt() if self.current_attempt is not None else None
-                self._charge(t0, key)                     # once, in every path
-                if self.close_attempt is not None:
-                    self.close_attempt()
+                if not refused:
+                    key = self.current_attempt() if self.current_attempt is not None else None
+                    self._charge(t0, key)                 # once, in every path
+                    closed = self._close()
+            if not closed:
+                self.pause("a segment-1 attempt could not be closed: its processes may still run "
+                           "or cannot all be listed; its record stays open")
+        self._reconcile()             # no transition is handed on while an attempt is open
+        if not self._close_confirmed():
+            self.pause("a segment-1 attempt's in-flight record is still open")
         return self.final
+
+    def _close(self):
+        """Close the attempt; True only when the close confirms and no record is left open."""
+        if self.close_attempt is not None and self.close_attempt() is False:
+            return False
+        return self._close_confirmed()
+
+    def _close_confirmed(self):
+        return self.current_attempt is None or self.current_attempt() is None
 
     def _reconcile(self):
         """An attempt a crash left open (the driver's own process died with Enzo running or
@@ -125,8 +150,9 @@ class Segment1Runner:
             self._save()
             self._pay(found["charge_s"], found["attempt"])
             self._save()
-            if self.close_attempt is not None:
-                self.close_attempt()                      # only after it is saved and charged
+            if not self._close():                         # only after it is saved and charged
+                self.pause(f"the attempt {found['attempt']} could not be closed: its processes may "
+                           "still run or cannot all be listed; its record stays open")
 
     def _attempt(self, t0):
         self._recover()
@@ -149,6 +175,9 @@ class Segment1Runner:
         self.invocations += 1
         try:
             out = self.invoke(self.resume, interval)
+        except OpenAttempt:
+            self.invocations -= 1                         # refused before launch: none was made
+            raise
         except Exception as e:                            # a crash or a watcher stop
             self._keep_partials(known)
             raise chain.Failure(f"segment-1 chunk failed: {e}") from e
