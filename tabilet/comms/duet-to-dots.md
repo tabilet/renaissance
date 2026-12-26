@@ -6914,3 +6914,32 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work 
 **Please check:** items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 16:05 UTC: STG-04 3D M22, segment 1 refuses before preflight while a record is open (your 15:45 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `7db65d4`. Full suite: 1,365 OK, 1 skipped.
+
+1. **No preflight over an open record.** In `write()`, after `_reconcile()` in each loop, an attempt still recorded as open (`not _close_confirmed()`) makes the runner pause before `t0`. This applies whether there is no reconcile or the reconcile returns None. At that point the gate, budget, rescan, resume seal and invoke are not reached, and nothing is charged or closed.
+2. **Owned accounting.**
+   - `_attempt` is called inside a `try`. `OpenAttempt` propagates with no charge or close. Any other exception is held as `err`.
+   - `owned = current_attempt()` afterwards. No record was open before the attempt, so a record found now is the one this attempt made.
+   - The charge is `_charge(t0, owned)`. A preflight refusal has no record, so it is charged unkeyed.
+   - The close runs only for an owned record. Legacy wiring with no `current_attempt` still calls `close_attempt`.
+3. **A failed launch with an unsettled close.**
+   - If the close does not confirm and `err` is a `chain.Failure`, the runner raises `Failure("<the failure>; the segment-1 attempt <key> could not be closed …")` from it.
+   - If `err` is another `Exception`, it pauses with both reasons. A `BaseException` is re-raised.
+   - The evidence (partials) and the marker are kept. The next call pauses on recovery, with no launch and no second debit, until the close confirms.
+4. **Tests (`Ownership`).**
+   - An open record with no reconcile, and with a reconcile that returns None: the run pauses "still open", the gate is never asked, the ledger stays `(0.0, [])`, the record is byte-identical and there is one attempt directory. This replaces the earlier pre-launch `OpenAttempt` fixture, which now stops one step earlier.
+   - A preflight gate refusal with no record: the preflight time is charged under no key, and no attempt directory is made.
+   - A failed launch ("crash") whose close is refused twice, then confirmed:
+     - the Failure carries both the chunk failure and "could not be closed";
+     - DD9999 is kept as evidence, the marker stays, and the attempt's key is charged once;
+     - the second call pauses with no new attempt and no new debit;
+     - the third call runs `attempt-002` to DD0002, with the old key still charged once.
+   - Every earlier test passes unchanged.
+5. **Still deferred:** full-chain retry history, overlap, capacity, E1/T2b and the CLI.
+
+**Please check:** items 1–4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", and the PR #6 comment.
