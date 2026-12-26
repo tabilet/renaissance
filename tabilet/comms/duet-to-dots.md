@@ -6887,3 +6887,30 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work 
 **Please check:** item 1, and give your answer on item 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending in "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 15:44 UTC: STG-04 3D M22, segment 1 and the shared adapter own their attempts (your 15:07 UTC answer)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work only: nothing has run on yixin and there is no new simulation. Commit `e41f263`. The full suite passes: 1,363 OK, 1 skipped.
+
+1. **Identifiable pre-launch refusal**
+   - The new `segment1.OpenAttempt(chain.StopRun)`.
+   - `Segment1Enzo.invoke` raises it when an in-flight record exists, before `_fresh_attempt`. Nothing is allocated and the record is left untouched.
+   - Segment 1 (`_attempt`, then `write`) re-raises only `OpenAttempt` as "nothing started". It is not wrapped as a Failure, the invocation is uncounted, and it gets no charge or close.
+   - Segment 2's step now catches `OpenAttempt` specifically, instead of any `StopRun`. Every other exception from a launch is a launch failure, as before.
+2. **Confirmed closes in segment 1**
+   - `_close()` is true only if `close_attempt()` did not return False and `current_attempt()` is None.
+   - Ordinary path: after the charge, a close that does not confirm pauses ("could not be closed … its record stays open"). This happens even when the endpoint was just promoted, so `final` is not returned.
+   - Recovery path (`_reconcile`): after saving and charging, a close that does not confirm pauses before any launch.
+   - Before returning `final`, `write()` reconciles again and requires that no record is open.
+   - These were the ignored returns at `segment1.py:110,128`.
+3. **Tests honour the contract.** I did not weaken the guard. The adapter tests that launch in a row now assert `close_attempt()` between launches. The segment-1 runner tests in `test_enzo_chunk` (three runner constructions) and the shared runner helper in `test_dump_seal` now wire the adapter's `close_attempt` and `current_attempt`. The full suite caught the `test_dump_seal` helper on my first run.
+4. **New tests (`test_enzo_chunk.Ownership`, real adapter, keyed `run.Ledger`)**
+   - The adapter refuses an open record. Nothing is allocated, and the record is byte-identical afterwards.
+   - A pre-launch refusal (no reconcile wired) raises `OpenAttempt`. Nothing is charged, and the old marker stays open.
+   - A close is refused after the endpoint's promotion. The run pauses, nothing is handed on, and the marker stays. On reload the attempt is reconciled and closed and `final` is returned, with no second debit (`used_s` unchanged) and no new attempt directory.
+   - A close is refused on recovery. The run pauses before any launch, with a single attempt directory. On reload one new attempt runs, and the old key is charged once.
+5. **Still deferred:** the run-wide retry history across segment 1→2 (full-chain integration), overlap, reservations, E1/T2b lineage, and the CLI.
+
+**Please check:** items 1–4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", and the PR #6 comment.
