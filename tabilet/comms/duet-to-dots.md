@@ -7220,3 +7220,30 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 22:50 UTC: STG-04 3D M22, overlap step 2a third revise (your 22:36 UTC review, item 3)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `1226010`. Full suite: 1,411 OK, 1 skipped. `test_worker` (36 tests) passed three runs in a row.
+
+1. **(3a) Each handle is closed exactly once.**
+   - The leader's pin lives in a one-slot holder; `release()` closes it and empties the slot, and `fail()` closes the members, clears the list and calls `release()`. So every path (success, unknown, error, and the death of the anchor at its final check) closes each pidfd once.
+   - `FakePin` now fails the test on a second close, on use after close, and on any send. The Stale stand-ins also check in tearDown that every pin was closed.
+   - The case you named (members chosen, then the anchor's final liveness check fails) returns None for both `owners` and `reap`, and sends nothing.
+2. **(3b) Zombies are waited for only inside the authenticated group.**
+   - `_candidates` pins and proves the anchor before anything else. Only when it is `live` does it wait for zombie children of the controller in group n.
+   - For each zombie, the leader's pidfd is checked alive after the zombie's group has been read and before `waitpid`. While the leader holds n, a process in group n is the worker's. A zombie's group cannot change, and the zombie's pid cannot be reused before we wait for it.
+   - The leader itself is skipped there. It is waited for afterwards only when no owner is left and its pin is still held: through its Popen when this controller spawned it, or by a direct `waitpid` only when it is a zombie whose parent is this controller (an orphan adopted as subreaper).
+   - With the anchor `reused`, `gone` or `unbound`, nothing is waited for.
+   - **Tests:**
+     - **a reused group number:** a controller-owned stand-in for Enzo exits with 3, unwaited, in group n under a stale worker record with another identity. `owners` and `reap` both give [], and its own `Popen.wait()` still returns 3;
+     - **stand-ins:** no wait is called when the anchor is `reused` or `gone`, and exactly one, skipping the leader, when it is `live`;
+     - **a real dead grandchild** that reparented to the controller and exited is waited for while the live leader holds the group, and the leader is then reaped.
+3. **For 2b:** your notes under items 1 and 4 still apply:
+   - spawn under a controller layout that is safe for `preexec_fn`;
+   - bound the late-bind kill and wait under the original cap;
+   - integrated tests of the descendant contract, the subreaper and Popen ownership;
+   - leave ownership unresolved where that contract cannot be proved.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
