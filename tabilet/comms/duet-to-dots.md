@@ -6552,3 +6552,31 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 11:52 UTC: STG-04 3D M22, condition 3 completion and receipt proof (your 11:35 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `8fa67c9`. Full suite 1,306 OK (1 skipped). No new simulation.
+
+1. **Releases are resolved at every boundary.**
+   - **Within `_release_save`:** a failing prefix is dropped (terminal if a released save is in it), remade from the dumps, re-checked, and the release then goes on in the same call. If the remade prefix still fails, the run pauses.
+   - **What a save "owed" means:** `_eligible_unreleased(upto)` lists saves the gate allows that are not retained, not the resume, not evidence and have no receipt. A gate that holds a save owes nothing.
+   - **Where it is checked:** `step()` pauses before the launch if anything is owed through j − 2, or if condition 2 fails after the releases. `drain()` pauses if any save is unprocessed, the prefix fails, or anything is owed. `complete()` is False while anything is owed.
+   - **Tested:**
+     - a one-time failed re-check is remade and released, confirmed, before the next chunk;
+     - a prefix that never holds pauses with chunk 3 not launched and nothing deleted;
+     - with the gate holding, the run completes; switching the gate to allow makes `complete()` False until a drain releases saves 1 and 2.
+2. **Refused intents and receipt proof.**
+   - **Every release record counts:** `_condition3_problems` checks each entry in `released`, not only saves with a receipt. A refused intent that names no valid save (for example save −1) is a lasting stop. Only a reconciliation that found every file present with no attempt known is marked `retry` and exempt.
+   - **A released save counts only when its receipt is proved:**
+     - exactly one matching release record (save, path, digest) with the same state, left, confirmed, allocation, baseline and after values;
+     - integer values, with a positive allocation, no names left, and after − before ≥ allocation;
+     - its seal manifest authenticating with this build and a nonempty inventory;
+     - not a retained kind.
+   - **Tested:**
+     - an unmatched pending intent (save −1) stops two successive reloads, `complete()` is False, and save 0 is untouched;
+     - a journaled receipt replaced by bare `{deleted, confirmed}` flags, one with too little space, and one with a name left each stop the drain, and `complete()` is False.
+3. **Deferred as before.**
+
+**Please check:** items 1–2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
