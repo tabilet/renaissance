@@ -1139,6 +1139,28 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   caller after construction, a changed gate, policy or tolerance on reload, tuple-key products
   through the journal with the dump present and released, a forged inventory, and a product
   missing from both passes.
+- **Launch, frozen inputs, census and adoption (Dots' Dec 26 12:33 UTC review):** the
+  constructor takes no launch digest: only `from_launch` hands it the launch, T1 and run-manifest
+  bytes, which it keeps; `build_segment2` takes the driver's expected launch digest and the
+  production check requires the kept launch bytes to hash to it and to load to exactly the
+  Analysis's floor and run. The reader mode must pass its own check, the reference options must
+  agree with the reducer on decision redshifts and minimum group size and name no floor, run or
+  history of their own, and the write-time identity's simulation UUID must be the one in the
+  run's own authenticated transition dump. No attribute of an Analysis can be set or removed
+  after it is made; a named product policy is resolved from its name at construction and cannot
+  be combined with a callable. The `stg04-v1` census, from the native snapshot and the frozen
+  settings alone, adds a unit record per tracer at a decision redshift, a host per
+  friends-of-friends group, and with chemistry a core and a labelled region per component of the
+  E1 and label cuts over the active leaves; census kinds are exact both ways, and each record's
+  essential fields must be present or named with a reason in its own `unavailable`. A committed
+  pair is adopted after a death only on the journaled try's own comparison, which must be
+  canonical, name that save and try, have agreed before the commit, and list complete retained
+  candidates whose bytes hash to both stored records. Tested: a substituted self-consistent
+  launch, no expected digest, a direct construction, a forged launch argument, a failing mode,
+  other decision redshifts, the transition's simulation UUID, every attribute replaced or
+  deleted, each census kind omitted from both passes, a key beyond the census, essential fields
+  gone from both, the real zero case without chemistry, and an older, copied, disagreeing,
+  altered or non-canonical comparison and a changed candidate.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

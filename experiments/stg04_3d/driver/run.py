@@ -197,62 +197,147 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                     "readback_approval": readback_approval}
 
 
-def stg04_products(path, snap):
-    """The production product inventory, from the native snapshot alone (Dots, Dec 26 12:12 UTC,
-    item 3): the dump-level records every reduction writes, and one record per tracer the dump
-    holds. Both passes must write each of them; a pair missing one on both sides is refused."""
-    fixed = {("inventory", 0), ("floor", 0), ("run", 0), ("weight", 0), ("chemistry", 0),
-             ("region", 0), ("p2", 0)}
-    return fixed | {("tracer", int(t)) for t in snap.inventory()["tracer_ids"]}
+class Stg04Products:
+    """The production product census (policy "stg04-v1"), from the native snapshot and the run's
+    frozen analysis settings alone, never from either pass's output (Dots, Dec 26 12:12 and 12:33
+    UTC):
+
+    - the dump-level records: inventory, floor, run, weight, chemistry, region, p2;
+    - one record per tracer the dump holds;
+    - at a decision redshift, one unit record per tracer;
+    - one host per friends-of-friends group of the dump's dark matter with at least the run's
+      minimum members, named by its smallest DM id;
+    - where the dump carries chemistry, one core per connected component of the E1 cuts and one
+      labelled region per component of the label cuts, over the active AMR leaves, each named by
+      its smallest cell index (no chemistry: none, and both are unavailable on the chemistry
+      record).
+
+    The census reuses the reducer's group finder and leaf components as primitives on the native
+    fields; the reference pass's own finder and regions must still agree through the comparison.
+    Census kinds are exact: a pair with a key of these kinds beyond the census is refused as well
+    as one that lacks one. fields(key) names each record's essential fields, which must be present
+    or named, with a reason, in its own "unavailable"."""
+
+    NAME = "stg04-v1"
+    FIXED = ("inventory", "floor", "run", "weight", "chemistry", "region", "p2")
+    exact_kinds = ("tracer", "unit", "host", "core", "labelled")
+    ESSENTIAL = {
+        "tracer": ("cell", "leaf", "flag", "pos", "nH", "T", "phi", "level", "affected", "region", "region_terms",
+                   "e1", "label", "xH2", "xe", "mass"),
+        "unit": ("unit",),
+        "host": ("centre", "R200", "M200", "n_dm", "dm_ids", "E", "K", "W", "proxy", "profile"),
+        "core": ("centre", "mass", "n_cells", "members", "cells", "E_thermal", "E_kinetic", "W_gas", "E_external",
+                 "e2", "contraction", "peak", "labelled", "cap_mass", "cap_n_cells"),
+        "chemistry": ("available",),
+        "p2": ("unavailable",),
+    }
+    ESSENTIAL["labelled"] = ESSENTIAL["core"]
+
+    def __init__(self, decision_z, min_members):
+        self.decision_z = tuple(float(z) for z in decision_z)
+        self.min_members = int(min_members)
+
+    def settings(self):
+        return {"name": self.NAME, "decision_z": list(self.decision_z), "min_members": self.min_members}
+
+    def fields(self, key):
+        return self.ESSENTIAL.get(key[0], ()) if isinstance(key, tuple) and key else ()
+
+    def __call__(self, path, snap):
+        import numpy as np
+        from experiments.stg04_3d.reducer import cores, halos, leaves
+        out = {(k, 0) for k in self.FIXED}
+        tr = snap.tracers or {}
+        tids = [int(t) for t in tr.get("id", [])]
+        out |= {("tracer", t) for t in tids}
+        if snap.z in self.decision_z and tids:
+            out |= {("unit", t) for t in tids}
+        dm = snap.dm or {}
+        if len(dm.get("pos", [])):
+            lab = halos.fof(dm["pos"], snap.box, min_members=self.min_members)
+            ids = np.asarray(dm["id"])
+            out |= {("host", int(ids[lab == g].min())) for g in set(int(x) for x in lab) if g >= 0}
+        if not (snap.unavailable or {}).get("species"):
+            g = snap.gas
+            lv = leaves.Leaves(g, snap.box, snap.grid_shape)
+            nH, T, x = (np.asarray(g[k], float) for k in ("nH", "T", "xH2"))
+            for kind, m in (("core", cores.e1_mask(nH, T, x)), ("labelled", cores.label_mask(nH, T, x))):
+                lb, n = lv.components(m & lv.active)
+                out |= {(kind, int(np.flatnonzero(lb == c).min())) for c in range(1, n + 1)}
+        return out
 
 
-PRODUCT_POLICIES = {"stg04-v1": stg04_products}
+PRODUCT_POLICIES = {Stg04Products.NAME: Stg04Products}
+_FROM_LAUNCH = object()      # only from_launch hands the constructor verified launch bytes
 
 
 class Analysis:
     """The analysis step's frozen inputs for one run (the Dec 25 design, option A).
 
     In production it is made only by from_launch: the floor provenance and the production run come
-    from their own bytes under the frozen launch record (readers/floor.load), the reducer's Config
-    is built here from them (so its floor and run cannot differ), and every input is copied when
-    the object is made and never read from the caller's objects again: the reader's Mode, the
-    run's write-time identity, the reducer's other settings, the reference options, the
-    tolerances, the named product policy, the deletion gate's evidence and waiver, and the run's
-    own retained saves. All of them are in digests(), which the run identity carries, so a resumed
-    run with any of them changed is refused. passes / read / products callables replace the real
-    ones for fixtures only."""
+    from their own bytes under the launch record (readers/floor.load), those bytes are kept, and
+    the reducer's Config is built here on that floor and run. Every input is copied when the
+    object is made; afterwards no attribute can be set or removed, the views handed out are
+    copies, and digests() is computed from exactly the captured inputs (Dots, Dec 26 12:12 and
+    12:33 UTC). A named product policy is resolved from its name here. passes / read / products /
+    product_check callables are for fixtures only, and production refuses them."""
 
     def __init__(self, floor, run, mode, write_identity, reducer_cfg, reference_kw=None, tolerances=None,
                  products=None, product_check=None, evidence=None, waiver=None, retained_saves=(),
-                 passes=None, read=None, launch_sha256=None, product_policy=None):
+                 passes=None, read=None, product_policy=None, _launch=None):
         import copy
-        self._floor, self._run, self._mode = copy.deepcopy(floor), copy.deepcopy(run), copy.deepcopy(mode)
-        self._write_identity = copy.deepcopy(dict(write_identity or {}))
-        self._reducer_cfg, self._reference_kw = copy.deepcopy(reducer_cfg), copy.deepcopy(dict(reference_kw or {}))
-        self._tolerances = copy.deepcopy(tolerances)
-        self._evidence, self._waiver = copy.deepcopy(evidence), copy.deepcopy(waiver)
-        self.retained_saves = frozenset(retained_saves)
-        self.product_policy = product_policy
+        import hashlib
+        put = lambda k, v: object.__setattr__(self, k, v)   # noqa: E731
+        if _launch is not None and (not isinstance(_launch, tuple) or len(_launch) != 4 or _launch[0] is not _FROM_LAUNCH):
+            raise ValueError("launch bytes are given by Analysis.from_launch only")
+        put("_launch", None if _launch is None else tuple(bytes(b) for b in _launch[1:]))
+        put("launch_sha256", None if _launch is None else hashlib.sha256(self._launch[0]).hexdigest())
+        put("_floor", copy.deepcopy(floor))
+        put("_run", copy.deepcopy(run))
+        put("_mode", copy.deepcopy(mode))
+        put("_write_identity", copy.deepcopy(dict(write_identity or {})))
+        put("_reducer_cfg", copy.deepcopy(reducer_cfg))
+        put("_reference_kw", copy.deepcopy(dict(reference_kw or {})))
+        put("_tolerances", copy.deepcopy(tolerances))
+        put("_evidence", copy.deepcopy(evidence))
+        put("_waiver", copy.deepcopy(waiver))
+        put("retained_saves", frozenset(int(k) for k in retained_saves))
         if product_policy is not None and product_policy not in PRODUCT_POLICIES:
             raise ValueError(f"unknown product policy {product_policy!r}")
-        self.products = PRODUCT_POLICIES[product_policy] if product_policy else products
-        self._custom_products = product_policy is None and products is not None
-        self.product_check, self.passes, self.read = product_check, passes, read
-        self.launch_sha256 = launch_sha256
-        self._digests = self._compute_digests()
+        if product_policy is not None and products is not None:
+            raise ValueError("a named product policy and a products callable are exclusive")
+        put("product_policy", product_policy)
+        if product_policy:
+            cfg = self._reducer_cfg
+            put("products", PRODUCT_POLICIES[product_policy](getattr(cfg, "decision_z", (22.0, 18.0)),
+                                                             getattr(cfg, "min_members", 32)))
+        else:
+            put("products", products)
+        put("_fixture_parts", any(x is not None for x in (passes, read, product_check))
+            or (product_policy is None and products is not None))
+        put("product_check", product_check)
+        put("passes", None if passes is None else dict(passes))
+        put("read", read)
+        put("_digests", self._compute_digests())
+        put("_sealed", True)
+
+    def __setattr__(self, k, v):
+        raise AttributeError(f"the analysis inputs are frozen ({k})")
+
+    def __delattr__(self, k):
+        raise AttributeError(f"the analysis inputs are frozen ({k})")
 
     @classmethod
     def from_launch(cls, launch_bytes, t1_record_bytes, run_manifest_bytes, *, mode, write_identity,
                     reducer_kw=None, reference_kw=None, tolerances=None, product_policy="stg04-v1",
                     evidence=None, waiver=None, retained_saves=()):
-        import hashlib
         from experiments.stg04_3d.readers import floor as floor_mod
         from experiments.stg04_3d.reducer import pipeline
         fl, run = floor_mod.load(floor_mod.launch_from_bytes(launch_bytes), t1_record_bytes, run_manifest_bytes)
         cfg = pipeline.Config(floor=fl, run=run, **dict(reducer_kw or {}))
         return cls(fl, run, mode, write_identity, cfg, reference_kw=reference_kw, tolerances=tolerances,
-                   evidence=evidence, waiver=waiver, retained_saves=retained_saves,
-                   launch_sha256=hashlib.sha256(launch_bytes).hexdigest(), product_policy=product_policy)
+                   evidence=evidence, waiver=waiver, retained_saves=retained_saves, product_policy=product_policy,
+                   _launch=(_FROM_LAUNCH, launch_bytes, t1_record_bytes, run_manifest_bytes))
 
     # read-only views: copies, so nothing a caller changes reaches the run
     def _copy(self, x):
@@ -285,33 +370,46 @@ class Analysis:
 
         def d(x):
             return hashlib.sha256(json.dumps(plain(x), sort_keys=True).encode()).hexdigest()
-        return {"reducer": d({"cfg": self._reducer_cfg, "floor": self._floor, "run": self._run,
-                              "products": self.product_policy}),
-                "reference": d({"kw": self._reference_kw, "floor": self._floor, "run": self._run,
-                                "products": self.product_policy}),
+        policy = self.products.settings() if isinstance(self.products, Stg04Products) else None
+        return {"reducer": d({"cfg": self._reducer_cfg, "floor": self._floor, "run": self._run, "products": policy}),
+                "reference": d({"kw": self._reference_kw, "floor": self._floor, "run": self._run, "products": policy}),
                 "mode": d(self._mode), "write_identity": d(self._write_identity),
                 "tolerances": d(self._tolerances), "retained_saves": sorted(self.retained_saves),
                 "gate": d({"evidence": self._evidence, "waiver": self._waiver}),
-                "product_policy": self.product_policy, "launch_sha256": self.launch_sha256,
-                "fixture_passes": self.passes is not None or self.read is not None or self._custom_products
-                or self.product_check is not None}
+                "product_policy": policy, "launch_sha256": self.launch_sha256,
+                "fixture_passes": self._fixture_parts}
 
     def digests(self):
         return dict(self._digests)
 
-    def production_problems(self, binary_sha256):
-        """Why these inputs cannot drive a production run of this build (Dots, Dec 26 12:12 UTC,
-        item 1): the launch record, the production reader mode, the same build in the floor, the
-        run, the write-time identity and the driver, the run's identity as the write-time one, the
-        reducer's Config on the same floor and run, and a named product policy with no fixture
-        callables."""
+    def production_problems(self, binary_sha256, launch_sha256=None):
+        """Why these inputs cannot drive a production run of this build from the launch the driver
+        was given (Dots, Dec 26 12:12 and 12:33 UTC): the kept launch bytes must hash to the
+        driver's expected launch digest and load (readers/floor.load) to exactly this floor and
+        run; the reader mode must pass its own check and be the production mode; the floor, the
+        run and the write-time identity must name the driver's build; the write-time identity must
+        be the run's, with a simulation UUID; the reducer's Config must be on the same floor and
+        run and agree with the reference options on the decision redshifts and minimum members;
+        and the product policy must be a named one, with no fixture callables."""
+        import hashlib
         from experiments.stg04_3d.readers import floor as floor_mod
         p = []
-        if not self.launch_sha256:
+        if self._launch is None:
             p.append("the analysis was not made from the frozen launch record")
-        if self.passes is not None or self.read is not None or self._custom_products or self.product_check is not None:
+        elif not (isinstance(launch_sha256, str) and len(launch_sha256) == 64):
+            p.append("the driver was given no expected launch digest")
+        elif hashlib.sha256(self._launch[0]).hexdigest() != launch_sha256:
+            p.append("the analysis was made from another launch record than the driver's")
+        else:
+            try:
+                fl, run = floor_mod.load(floor_mod.launch_from_bytes(self._launch[0]), self._launch[1], self._launch[2])
+                if fl != self._floor or run != self._run:
+                    p.append("the floor or the run is not the one the launch record loads")
+            except ValueError as e:
+                p.append(f"the launch record does not load: {e}")
+        if self._fixture_parts:
             p.append("replacement passes, reader or product callables are for fixtures only")
-        if self.product_policy not in PRODUCT_POLICIES:
+        if not isinstance(self.products, Stg04Products) or self.product_policy not in PRODUCT_POLICIES:
             p.append("no named product policy")
         try:
             floor_mod.require(self._floor)
@@ -321,6 +419,10 @@ class Analysis:
         except ValueError as e:
             p.append(str(e))
             return p
+        try:
+            self._mode.check()
+        except (ValueError, AttributeError) as e:
+            p.append(f"the reader mode does not check: {e}")
         if getattr(self._mode, "production", False) is not True:
             p.append("the reader mode is not the production mode")
         if self._floor.build_sha256 != binary_sha256 or self._run.build_sha256 != binary_sha256:
@@ -333,7 +435,38 @@ class Analysis:
         cfg = self._reducer_cfg
         if getattr(cfg, "floor", None) != self._floor or getattr(cfg, "run", None) != self._run:
             p.append("the reducer's configuration is on another floor or run")
+        kw = self._reference_kw
+        if tuple(kw.get("decision_z", (22.0, 18.0))) != tuple(getattr(cfg, "decision_z", ())):
+            p.append("the reference and the reducer use other decision redshifts")
+        if kw.get("min_members", 32) != getattr(cfg, "min_members", None):
+            p.append("the reference and the reducer use another minimum group size")
+        if set(kw) & {"floor", "run", "prev"}:
+            p.append("the reference options name a floor, a run or a history of their own")
         return p
+
+
+def write_provenance_problems(root, transition, binary_sha256, analysis):
+    """The write-time identity against the run's own sealed transition dump (Dots, Dec 26 12:33
+    UTC, item 1): the seal authenticates, and the dump's MetaDataSimulationUUID is the identity's."""
+    from experiments.stg04_3d.driver import dump_seal as ds
+    from experiments.stg04_3d.readers import enzo as enzo_reader
+    path = transition.get("path")
+    if not isinstance(path, str):
+        return ["the transition names no dump"]
+    path = path if os.path.isabs(path) else os.path.join(root, path)
+    try:
+        bad, _ = ds.authenticate(root, path, transition.get("digest"), binary_sha256)
+    except (OSError, ValueError) as e:
+        return [f"the transition dump does not authenticate: {e}"]
+    if bad:
+        return ["the transition dump does not authenticate: " + "; ".join(bad)]
+    try:
+        sim = enzo_reader.read_params(path).get("MetaDataSimulationUUID")
+    except (OSError, ValueError) as e:
+        return [f"the transition dump's parameters do not read: {e}"]
+    if not sim or sim != analysis.write_identity.get("simulation_uuid"):
+        return ["the write-time identity's simulation UUID is not the transition dump's"]
+    return []
 
 
 def _processor(analysis, root, h5, run_digest):
@@ -374,7 +507,8 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                    memory_plan, sizes, binary_sha256, phases=None, cfg=None, fixture=False,
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
-                   wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None):
+                   wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None,
+                   launch_sha256=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -420,7 +554,9 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     if not fixture:
         if analysis is None:
             raise ValueError("a production segment 2 needs its analysis step (Analysis)")
-        bad = analysis.production_problems(binary_sha256)
+        bad = analysis.production_problems(binary_sha256, launch_sha256)
+        if not bad:
+            bad = write_provenance_problems(os.path.join(out, "segment1"), transition, binary_sha256, analysis)
         if bad:
             raise ValueError("the analysis inputs cannot drive this production run: " + "; ".join(bad))
     import math

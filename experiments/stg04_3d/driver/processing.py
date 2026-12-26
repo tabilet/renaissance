@@ -157,6 +157,26 @@ class PairProcessor:
             missing = sorted(want - set(rec), key=repr)
             if missing:
                 p.append(f"the {k} record for save {i} lacks {missing[:3]}")
+            # a census kind is exact: no key of that kind beyond the native census either
+            # (Dots, Dec 26 12:33 UTC, item 3), so an absence matches the native fields, zero included
+            exact = getattr(self.products, "exact_kinds", ())
+            extra = sorted((x for x in rec if isinstance(x, tuple) and x and x[0] in exact and x not in want), key=repr)
+            if extra:
+                p.append(f"the {k} record for save {i} has {extra[:3]}, which the native census does not")
+            fields = getattr(self.products, "fields", None)
+            if fields is not None:
+                for key in sorted(want & set(rec), key=repr):
+                    v = rec[key]
+                    need = fields(key)
+                    if not need:
+                        continue
+                    if not isinstance(v, dict):
+                        p.append(f"the {k} record's {key} for save {i} is not a mapping")
+                        continue
+                    gone = v.get("unavailable") if isinstance(v.get("unavailable"), dict) else {}
+                    lost = [f for f in need if f not in v and f not in gone]
+                    if lost:
+                        p.append(f"the {k} record's {key} for save {i} has neither {lost[:3]} nor a reason they are unavailable")
             if self.product_check is not None and os.path.exists(path):
                 p += [f"{k}, save {i}: {q}" for q in self.product_check(path, rec)]
         if p:
@@ -274,27 +294,54 @@ class PairProcessor:
             return None
         return env
 
-    def adopt(self, i, path, seal, prev):
-        """After a death between a pair's commit and its journal entry: the stored pair, when it
-        holds exactly as check() requires, is the attempt's result (nothing is recomputed)."""
+    def adopt(self, i, path, seal, prev, key):
+        """After a death between a pair's commit and its journal entry: the stored pair is that
+        try's result (nothing is recomputed) only when it is exactly what the journaled try made
+        (Dots, Dec 26 12:33 UTC, item 4): that try's own comparison is present, canonical, names
+        this save and this try, agreed before the commit, and lists for each pass a complete
+        retained candidate whose bytes hash to its digest and to the stored record's; and the
+        stored pair then holds as check() requires. Any other try's evidence is never consulted."""
         envs = {k: self._stored(k, i) for k in PASSES}
         if any(v is None for v in envs.values()):
             return None
-        entry = {"i": i, "seal": seal, **{k: digest_of(v) for k, v in envs.items()},
-                 "products": self._kept_inventory(i)}
+        cmp = self._try_evidence(i, key, {k: digest_of(v) for k, v in envs.items()})
+        if cmp is None:
+            return None
+        entry = {"i": i, "seal": seal, **{k: digest_of(v) for k, v in envs.items()}, "products": cmp["products"]}
         return None if self.check(entry, path, prev) else entry
 
-    def _kept_inventory(self, i):
-        """The inventory a death left between commit and journal: from the try's comparison, which
-        is written before the commit (the records bind its digest)."""
-        best = None
-        for d in sorted(os.listdir(self.attempts)):
-            if d.startswith(f"process-{i}-"):
-                f = os.path.join(self.attempts, d, "comparison.json")
-                if os.path.exists(f):
-                    with open(f) as h:
-                        best = decode(json.load(h)).get("products")
-        return best
+    def _try_evidence(self, i, key, stored):
+        if not isinstance(key, str) or os.sep in key or key in ("", ".", ".."):
+            return None
+        d = os.path.join(self.attempts, key)
+        try:
+            with open(os.path.join(d, "comparison.json"), "rb") as f:
+                raw = f.read()
+            cmp = decode(json.loads(raw))
+        except (OSError, ValueError, TypeError):
+            return None
+        if not isinstance(cmp, dict) or _canon(cmp).encode() != raw:
+            return None
+        if cmp.get("save") != i or cmp.get("try") != key or cmp.get("agree_before_commit") is not True:
+            return None
+        if not isinstance(cmp.get("products"), list):
+            return None
+        cands = cmp.get("candidates")
+        if not isinstance(cands, dict) or set(cands) != set(PASSES):
+            return None
+        for k in PASSES:
+            c = cands[k]
+            if not isinstance(c, dict) or c.get("retained") != "complete" or c.get("sha256") != stored[k]:
+                return None
+            want = os.path.relpath(os.path.join(d, k + ".json"), self.root)
+            if c.get("path") != want:
+                return None
+            try:
+                if _sha_file(os.path.join(self.root, want)) != stored[k]:
+                    return None
+            except OSError:
+                return None
+        return cmp
 
     def set_aside(self, i, tag):
         """Move whatever records save i has to evidence (the first pair before the retry, or a

@@ -1594,33 +1594,81 @@ class AnalysisWiring(Segment2Wiring):
         return R.Analysis.from_launch(launch, t1, man, mode=mode or E.Mode(2, 1, True, production=True),
                                       write_identity=ident, **kw)
 
+    def expected(self, build=None):
+        import hashlib
+        return hashlib.sha256(self.launch(build)[0]).hexdigest()
+
     def test_production_inputs_are_bound_to_the_driver_build_and_the_launch(self):
-        import dataclasses
         from experiments.stg04_3d.params import generator as g
         from experiments.stg04_3d.readers import enzo as E
-        from experiments.stg04_3d.reducer import pipeline
-        self.assertEqual(self.prod().production_problems(self.B), [])
-        good = self.prod()
-        other_run = dataclasses.replace(good.run, run_id="another-run")
+        good, want = self.prod(), self.expected()
+        self.assertEqual(good.production_problems(self.B, want), [])
+        launch, t1, man, ident = self.launch(run_id="another-t2-run")    # self-consistent, same build
+        swapped = R.Analysis.from_launch(launch, t1, man, mode=E.Mode(2, 1, True, production=True),
+                                         write_identity=ident)
+        direct = R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
+                            product_policy="stg04-v1")
         cases = {
-            "another build": (self.prod(build="f" * 64), "another build"),
-            "a test reader mode": (self.prod(mode=E.Mode(2, 1, True, production=False)), "production mode"),
-            "another write identity": (self.prod(ident_edit={"run_id": "x"}), "write-time identity"),
-            "no simulation UUID": (self.prod(ident_edit={"simulation_uuid": ""}), "simulation UUID"),
-            "not from the launch": (R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
-                                               product_policy="stg04-v1"), "launch record"),
-            "a reducer on another run": (R.Analysis(good.floor, good.run, good.mode, good.write_identity,
-                                                    pipeline.Config(floor=good.floor, run=other_run),
-                                                    product_policy="stg04-v1", launch_sha256="a" * 64),
-                                         "another floor or run"),
-            "fixture products": (R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
-                                            products=lambda p, s=None: set(), launch_sha256="a" * 64),
-                                 "fixtures only")}
-        for why, (a, words) in cases.items():
+            "no expected launch digest": (good, None, "no expected launch digest"),
+            "another launch, same build": (swapped, want, "another launch record"),
+            "not from the launch": (direct, want, "launch record"),
+            "another build": (self.prod(build="f" * 64), self.expected("f" * 64), "another build"),
+            "a test reader mode": (self.prod(mode=E.Mode(2, 1, True, production=False)), want, "production mode"),
+            "a mode that fails its check": (self.prod(mode=E.Mode(1, 1, True, production=True)), want, "does not check"),
+            "another write identity": (self.prod(ident_edit={"run_id": "x"}), want, "write-time identity"),
+            "no simulation UUID": (self.prod(ident_edit={"simulation_uuid": ""}), want, "simulation UUID"),
+            "other decision redshifts": (self.prod(reference_kw={"decision_z": (20.0,)}), want, "decision redshifts"),
+            "a reference with its own floor": (self.prod(reference_kw={"floor": None}), want, "of their own"),
+            "a transition of no recorded simulation": (good, want, "not the transition dump's")}
+        for why, (a, exp, words) in cases.items():
             with self.subTest(why):
                 with self.assertRaises(ValueError) as e:
-                    self.build(fixture=False, cfg=g.VARIANTS["T2"], analysis=a)
+                    self.build(fixture=False, cfg=g.VARIANTS["T2"], analysis=a, launch_sha256=exp)
                 self.assertIn(words, str(e.exception))
+
+    def test_launch_bytes_come_only_from_from_launch(self):
+        from experiments.stg04_3d.reducer import pipeline
+        import dataclasses
+        good = self.prod()
+        launch, t1, man, _ = self.launch()
+        with self.assertRaises(ValueError):
+            R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
+                       product_policy="stg04-v1", _launch=(object(), launch, t1, man))
+        with self.assertRaises(TypeError):
+            R.Analysis(good.floor, good.run, good.mode, good.write_identity, good.reducer_cfg,
+                       launch_sha256="not-a-hash")
+        other = R.Analysis(good.floor, good.run, good.mode, good.write_identity,
+                           pipeline.Config(floor=good.floor, run=dataclasses.replace(good.run, run_id="x")),
+                           product_policy="stg04-v1")
+        self.assertIn("the reducer's configuration is on another floor or run",
+                      other.production_problems(self.B, self.expected()))
+
+    def test_write_identity_against_the_sealed_transition(self):
+        from experiments.stg04_3d.driver import dump_seal as ds
+        from experiments.stg04_3d.driver.test_enzo_chunk import write_dump
+        root = os.path.join(self.out, "prov")
+        p = write_dump(os.path.join(root, "attempt-001"), 0, 95, 30.0)
+        with open(p, "a") as f:
+            f.write("MetaDataSimulationUUID = sim-uuid-1\n")
+        d = ds.seal(root, p, self.B, ec.hashes(p))
+        tr = {"path": os.path.relpath(p, root), "digest": d}
+        self.assertEqual(R.write_provenance_problems(root, tr, self.B, self.prod()), [])
+        self.assertTrue(R.write_provenance_problems(root, tr, self.B, self.prod(ident_edit={"simulation_uuid": "other"})))
+        self.assertTrue(R.write_provenance_problems(root, dict(tr, digest="0" * 64), self.B, self.prod()))
+
+    def test_no_input_can_be_replaced_after_construction(self):
+        a = self.prod(retained_saves=(2,))
+        for name, value in (("retained_saves", frozenset()), ("products", lambda p, s=None: set()),
+                            ("product_policy", None), ("launch_sha256", "a" * 64), ("passes", {}),
+                            ("read", len), ("product_check", len), ("_floor", None), ("_digests", {})):
+            with self.subTest(name), self.assertRaises(AttributeError):
+                setattr(a, name, value)
+        with self.assertRaises(AttributeError):
+            del a.retained_saves
+        self.assertFalse(R._retention("T2", a)(2, "transient")[0])      # still held
+        self.assertIsInstance(a.products, R.Stg04Products)
+        with self.assertRaises(ValueError):
+            R.Analysis(None, None, None, {}, None, product_policy="stg04-v1", products=lambda p, s=None: set())
 
     def test_inputs_are_frozen_when_made(self):
         tol = {"gas_mass": (1e-9, 0.0)}
@@ -1696,3 +1744,97 @@ class AnalysisWiring(Segment2Wiring):
         with self.assertRaises(processing.PairFailed) as e:
             proc.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
         self.assertIn("lacks", str(e.exception))
+
+
+class ProductCensus(unittest.TestCase):
+    """The stg04-v1 census (Dots, Dec 26 12:33 UTC, item 3) on the analytic snapshot, which has a
+    host, a core, labelled regions and tracer units at a decision redshift: both real passes,
+    then each kind omitted from both, an extra key on both, an essential field gone from both,
+    and the real zero case of a dump without chemistry."""
+
+    def setUp(self):
+        import tempfile
+        from experiments.stg04_3d.fixtures import analytic as A
+        from experiments.stg04_3d.reducer import pipeline, test_reducer as TRD
+        from experiments.stg04_3d.reference import record
+        self.snap = A.snapshot(19)
+        self.cfg = pipeline.Config(floor=TRD.PROVENANCE, run=TRD.RUN)
+        self.real = {"reducer": lambda s, p: pipeline.reduce(s, self.cfg, p),
+                     "reference": lambda s, p: record.build(s, TRD.PROVENANCE, TRD.RUN, prev=p)}
+        class Loose(dict):                 # BothPaths' fixture tolerances: rtol 1e-6, atol 1e-9 elsewhere
+            def get(self, k, default=None):
+                return dict.get(self, k, (1e-6, 1e-9))
+        self.tol = Loose(TRD.TOL)
+        self.dir = tempfile.mkdtemp()
+        self.n = 0
+        self.policy = R.Stg04Products(self.cfg.decision_z, self.cfg.min_members)
+
+    def run_pair(self, edit=None, snap=None):
+        from experiments.stg04_3d.driver import processing
+        snap = snap or self.snap
+        self.n += 1
+
+        def wrap(f):
+            def g(s, p):
+                rec = f(s, p)
+                if edit:
+                    edit(rec)
+                return rec
+            return g
+        proc = processing.PairProcessor(os.path.join(self.dir, str(self.n)),
+                                        {k: wrap(f) for k, f in self.real.items()}, lambda p: snap, "r" * 64,
+                                        {"reducer": "c" * 64, "reference": "d" * 64}, products=self.policy,
+                                        tolerances=self.tol)
+        return proc.run(0, os.path.join(self.dir, "absent"), "s" * 64, None, attempt="process-0-1-first",
+                        authenticate=lambda: [])
+
+    def test_the_census_is_the_pairs_and_accepts_it(self):
+        want = self.policy("x", self.snap)
+        kinds = {k[0] for k in want}
+        self.assertTrue({"host", "core", "labelled", "unit", "tracer"} <= kinds)
+        self.assertEqual(len([k for k in want if k[0] == "unit"]), len(self.snap.tracers["id"]))
+        self.run_pair()
+
+    def test_a_kind_omitted_by_both_passes_is_refused(self):
+        from experiments.stg04_3d.driver import processing
+        for kind in ("unit", "core", "labelled", "host"):
+            def drop(rec, kind=kind):
+                for k in [k for k in rec if k[0] == kind]:
+                    del rec[k]
+            with self.subTest(kind), self.assertRaises(processing.PairFailed) as e:
+                self.run_pair(drop)
+            self.assertIn("lacks", str(e.exception))
+
+    def test_a_key_beyond_the_census_is_refused(self):
+        from experiments.stg04_3d.driver import processing
+        core = next(k for k in self.policy("x", self.snap) if k[0] == "core")
+
+        def extra(rec):
+            rec[("core", core[1] + 10 ** 6)] = dict(rec[core])
+        with self.assertRaises(processing.PairFailed) as e:
+            self.run_pair(extra)
+        self.assertIn("native census does not", str(e.exception))
+
+    def test_an_essential_field_gone_from_both_is_refused(self):
+        from experiments.stg04_3d.driver import processing
+        for kind, field in (("core", "members"), ("host", "R200"), ("unit", "unit"), ("tracer", "region")):
+            def drop(rec, kind=kind, field=field):
+                for k in [k for k in rec if k[0] == kind]:
+                    rec[k].pop(field, None)
+            with self.subTest(kind), self.assertRaises(processing.PairFailed) as e:
+                self.run_pair(drop)
+            self.assertIn("nor a reason", str(e.exception))
+
+    def test_no_chemistry_needs_no_cores_but_still_its_hosts_and_units(self):
+        import dataclasses
+        import numpy as np
+        from experiments.stg04_3d.driver import processing
+        gas = dict(self.snap.gas, xH2=np.full(len(self.snap.gas["mass"]), np.nan),
+                   xe=np.full(len(self.snap.gas["mass"]), np.nan))
+        gas.pop("species", None)
+        bare = dataclasses.replace(self.snap, gas=gas, unavailable={"species": "no chemistry in this test dump"})
+        want = self.policy("x", bare)
+        self.assertFalse([k for k in want if k[0] in ("core", "labelled")])      # a real zero
+        self.run_pair(snap=bare)
+        with self.assertRaises(processing.PairFailed):
+            self.run_pair(lambda rec: [rec.pop(k) for k in [k for k in rec if k[0] == "host"]], snap=bare)

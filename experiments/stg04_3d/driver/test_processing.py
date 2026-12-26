@@ -726,3 +726,61 @@ class Retention(Processing):
         back.step()
         rec = back.done[1]["released"]
         self.assertEqual((rec["state"], rec["confirmed"], rec["before_bytes"]), ("deleted", True, before))
+
+
+class AdoptionEvidence(Processing):
+    """Dots, Dec 26 12:33 UTC, item 4: a committed pair is adopted only on the journaled try's own
+    comparison, authenticated against both stored records' bytes."""
+
+    def committed(self):
+        os.makedirs(self.root, exist_ok=True)
+        path = os.path.join(self.root, self.src)
+        proc = self.processor()
+        entry = proc.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
+        return proc, path, entry
+
+    def test_the_journaled_try_is_adopted(self):
+        proc, path, entry = self.committed()
+        self.assertEqual(proc.adopt(0, path, "s" * 64, None, "process-0-1-first"), entry)
+
+    def test_an_older_try_s_comparison_never_stands_for_a_later_try(self):
+        proc, path, entry = self.committed()
+        # a later try that committed the same records but lost its comparison before the journal
+        self.assertIsNone(proc.adopt(0, path, "s" * 64, None, "process-0-2-retry"))
+        # one whose comparison is another try's, copied in
+        d = os.path.join(proc.attempts, "process-0-10-retry")
+        os.makedirs(d)
+        for f in ("comparison.json", "reducer.json", "reference.json"):
+            with open(os.path.join(proc.attempts, "process-0-1-first", f), "rb") as a, open(os.path.join(d, f), "wb") as b:
+                b.write(a.read())
+        self.assertIsNone(proc.adopt(0, path, "s" * 64, None, "process-0-10-retry"))
+        self.assertEqual(proc.adopt(0, path, "s" * 64, None, "process-0-1-first"), entry)   # still the first's
+
+    def test_a_damaged_or_disagreeing_comparison_is_not_evidence(self):
+        from experiments.stg04_3d.driver.store import _canon, decode
+        proc, path, _ = self.committed()
+        f = os.path.join(proc.attempts, "process-0-1-first", "comparison.json")
+        good = open(f, "rb").read()
+        cmp = decode(json.loads(good))
+        for why, edit in (("disagreed", lambda c: dict(c, agree_before_commit=False)),
+                          ("another candidate", lambda c: dict(c, candidates=dict(c["candidates"], reducer=dict(
+                              c["candidates"]["reducer"], sha256="0" * 64)))),
+                          ("not published", lambda c: dict(c, candidates=dict(c["candidates"], reference=dict(
+                              c["candidates"]["reference"], retained="not published")))),
+                          ("another save", lambda c: dict(c, save=1))):
+            with self.subTest(why):
+                os.chmod(f, 0o644)
+                with open(f, "w") as h:
+                    h.write(_canon(edit(cmp)))
+                self.assertIsNone(proc.adopt(0, path, "s" * 64, None, "process-0-1-first"))
+        os.chmod(f, 0o644)
+        with open(f, "wb") as h:
+            h.write(good + b" ")                              # not canonical
+        self.assertIsNone(proc.adopt(0, path, "s" * 64, None, "process-0-1-first"))
+        with open(f, "wb") as h:
+            h.write(good)
+        cand = os.path.join(proc.attempts, "process-0-1-first", "reducer.json")
+        os.chmod(cand, 0o644)
+        with open(cand, "ab") as h:
+            h.write(b" ")                                     # the kept candidate's bytes changed
+        self.assertIsNone(proc.adopt(0, path, "s" * 64, None, "process-0-1-first"))
