@@ -879,3 +879,122 @@ class Publication(Processing):
         self.assertIsNone(self.proc.adopt(0, self.path, "s" * 64, None, "process-0-1-first",
                                           authenticate=lambda: []))
         self.assertFalse(self.proc.stores["reducer"].exists("save0000"))
+
+
+class PublicationChecks(Publication):
+    """Dots, Dec 26 16:49 UTC: the parent makes the inventory from the dump itself, a malformed
+    worker artifact is a clean refusal through the runner's accounted path, and a changed source
+    or predecessor keeps its own meaning on the adoption path."""
+    for _n in [n for n in dir(Publication) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def forge(self, edit_record, edit_inventory):
+        """Change both candidates and the manifest consistently, with every hash made afresh."""
+        import hashlib
+        from experiments.stg04_3d.driver.store import _canon, decode, encode
+        att = os.path.join(self.proc.attempts, "process-0-1-first")
+        mf = os.path.join(att, "manifest.json")
+        m = decode(json.load(open(mf)))
+        inv = edit_inventory(decode(m["products"]))
+        enc = encode(inv)
+        m["products"] = enc
+        psha = hashlib.sha256(json.dumps(enc, sort_keys=True).encode()).hexdigest()
+        for k in pr.PASSES:
+            f = os.path.join(att, k + ".json")
+            env = decode(json.load(open(f)))
+            edit_record(env["record"])
+            env["identity"]["products_sha256"] = psha
+            data = _canon(env).encode()
+            os.chmod(f, 0o644)
+            with open(f, "wb") as h:
+                h.write(data)
+            m["candidates"][k]["sha256"] = hashlib.sha256(data).hexdigest()
+        os.chmod(mf, 0o644)
+        with open(mf, "w") as h:
+            h.write(_canon(m))
+
+    def test_a_common_omission_with_fresh_hashes_is_refused(self):
+        self.made()
+        self.forge(lambda rec: rec.pop("gas"), lambda inv: dict(inv, keys=[k for k in inv["keys"] if k != "gas"]))
+        with self.assertRaises(pr.PairFailed) as e:
+            self.proc.publish(0, self.path, "s" * 64, None, "process-0-1-first", authenticate=lambda: [])
+        self.assertIn("another inventory", str(e.exception))
+        self.assertFalse(self.proc.stores["reducer"].exists("save0000"))
+
+    def test_a_changed_source_or_predecessor_keeps_its_meaning_on_adoption(self):
+        self.made()
+        with self.assertRaises(pr.SourceChanged):
+            self.proc.adopt(0, self.path, "s" * 64, None, "process-0-1-first",
+                            authenticate=lambda: ["changed after the reload"])
+        entry = self.proc.publish(0, self.path, "s" * 64, None, "process-0-1-first", authenticate=lambda: [])
+        p1 = os.path.join(self.root, self.src)
+        self.proc.make(1, p1, "u" * 64, entry, attempt="process-1-1-first", authenticate=lambda: [])
+        other = dict(entry, reducer="0" * 64)               # the prefix moved before publication
+        with self.assertRaises(pr.PredecessorChanged):
+            self.proc.adopt(1, p1, "u" * 64, other, "process-1-1-first", authenticate=lambda: [])
+
+    def worker_done_parent_dead(self, led):
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(), charge=led)
+        self.r.step()
+        real = self.r.processor.publish
+
+        def die(*a, **k):
+            raise s2.SimulatedCrash("the parent died after the worker finished")
+        self.r.processor.publish = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.r.processor.publish = real
+        return os.path.join(self.root, "records", "attempts", "process-0-1-first")
+
+    def test_a_malformed_finished_try_is_an_accounted_interruption_through_the_runner(self):
+        from experiments.stg04_3d.driver.store import _canon, decode
+        cases = {
+            "candidate entry not a mapping": lambda m, att: m["candidates"].__setitem__("reducer", 1),
+            "no inventory": lambda m, att: m.pop("products"),
+            "candidate envelope not a record": None,
+        }
+        for why, edit in cases.items():
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                led = Ledger()
+                att = self.worker_done_parent_dead(led)
+                if edit is None:
+                    f = os.path.join(att, "reducer.json")
+                    os.chmod(f, 0o644)
+                    with open(f, "w") as h:
+                        h.write(_canon({"identity": 1, "record": [1]}))
+                else:
+                    mf = os.path.join(att, "manifest.json")
+                    m = decode(json.load(open(mf)))
+                    edit(m, att)
+                    os.chmod(mf, 0o644)
+                    with open(mf, "w") as h:
+                        h.write(_canon(m))
+                again = self.proc_runner(FakeEnzo([["sample"]]), self.processor(), charge=led).load(self.read())
+                again.step()
+                tries = again.checks["0"]["tries"]
+                self.assertEqual([t["state"] for t in tries], ["interrupted", "passed"])
+                self.assertIn("process-0-1-first", led.keys)               # the old try charged
+                self.assertEqual(led.calls.count("process-0-1-first"), 1)
+                env = again.processor.stores["reducer"].read("save0000")
+                self.assertEqual(env["identity"]["save"], 0)               # published by the new try
+                cand = decode(json.load(open(os.path.join(os.path.dirname(att), tries[1]["key"], "reducer.json"))))
+                self.assertEqual(env, cand)
+
+    def test_a_source_changed_after_a_reload_before_publication_is_terminal(self):
+        led = Ledger()
+        self.worker_done_parent_dead(led)
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor(), charge=led).load(self.read())
+        p = os.path.join(self.root, self.src)              # changed after the reload, before publication
+        os.chmod(p, 0o644)
+        with open(p, "a") as f:
+            f.write("# changed\n")
+        with self.assertRaises(s2.Terminal):
+            again.step()
+        st = self.read()["checks"]["0"]
+        self.assertEqual(st["tries"][0]["state"], "source changed")
+        self.assertTrue(st["final"])
+        self.assertEqual(led.calls.count("process-0-1-first"), 1)
+        self.assertFalse(again.processor.stores["reducer"].exists("save0000"))

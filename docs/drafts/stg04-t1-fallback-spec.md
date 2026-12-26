@@ -1283,6 +1283,19 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   try's or a copied manifest, another seal, a changed dump and a re-hashed disagreeing
   candidate; a parent that died after the worker finished is published on reload without the
   passes running again; a stale manifest of another try is never adopted.
+- **Publication checks the inventory itself (Dots' Dec 26 16:49 UTC review):** `publish` reads
+  the authenticated dump and makes the inventory and contract itself; a manifest listing another
+  one is refused before either store is written, and the parent's own inventory is what the
+  entry journals for checks after release. The manifest must have exactly its fields and types
+  (save, try, seal, predecessor digests, the encoded inventory and contract, each candidate's
+  path and digest, completion) or it is not evidence. On the adoption path a changed source and a
+  changed predecessor keep their meaning (the run stops; the prefix is replayed), any other
+  refusal leaves the try interrupted, and every outcome is charged under the try's key before the
+  journal is saved. Tested: a common omission on both candidates with every hash made afresh, a
+  changed contract likewise, malformed manifests and a malformed candidate through a runner
+  restart (interrupted, charged once, the next try publishes its own records), a source changed
+  after the reload before publication (terminal, charged once, nothing published), and a changed
+  predecessor on adoption.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

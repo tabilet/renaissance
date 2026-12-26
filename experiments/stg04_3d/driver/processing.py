@@ -31,6 +31,42 @@ PASSES = ("reducer", "reference")
 _write, _link = os.write, os.link           # indirections for tests (a short write, a failed link)
 
 
+_HEX = set("0123456789abcdef")
+
+
+def _sha_ok(x):
+    return isinstance(x, str) and len(x) == 64 and set(x) <= _HEX
+
+
+def manifest_problems(m):
+    """Why a decoded manifest is not of the exact shape publish reads."""
+    if set(m) != {"save", "try", "seal", "prev", "products", "candidates", "complete"}:
+        return [f"fields {sorted(m)}"]
+    p = []
+    if not (isinstance(m["save"], int) and not isinstance(m["save"], bool) and m["save"] >= 0):
+        p.append("save")
+    # the seal is compared with the journaled one by publish; here only its form
+    if not isinstance(m["try"], str) or not (isinstance(m["seal"], str) and len(m["seal"]) == 64) \
+            or m["complete"] is not True:
+        p.append("try, seal or completion")
+    pv = m["prev"]
+    if pv is not None and not (isinstance(pv, dict) and set(pv) == set(PASSES) and all(_sha_ok(pv[k]) for k in PASSES)):
+        p.append("predecessors")
+    c = m["candidates"]
+    if not (isinstance(c, dict) and set(c) == set(PASSES)
+            and all(isinstance(c[k], dict) and set(c[k]) == {"path", "sha256"} and isinstance(c[k]["path"], str)
+                    and _sha_ok(c[k]["sha256"]) for k in PASSES)):
+        p.append("candidates")
+    try:
+        inv = decode(m["products"])               # journaled in store.encode's lossless form
+    except (TypeError, ValueError, AttributeError, KeyError):
+        inv = None
+    if not (isinstance(inv, dict) and set(inv) == {"keys", "contract"} and isinstance(inv["keys"], list)
+            and (inv["contract"] is None or isinstance(inv["contract"], dict))):
+        p.append("inventory")
+    return p
+
+
 class PairFailed(RuntimeError):
     """The pair for a save could not be made, committed or agreed."""
 
@@ -244,11 +280,12 @@ class PairProcessor:
             with open(os.path.join(self.attempts, attempt, "manifest.json"), "rb") as f:
                 raw = f.read()
             m = decode(json.loads(raw))
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
             return None
         if not isinstance(m, dict) or _canon(m).encode() != raw:
             return None
-        return m
+        # exactly the expected shape and types (Dots, Dec 26 16:49 UTC, item 2)
+        return m if not manifest_problems(m) else None
 
     def publish(self, i, path, seal, prev, attempt, authenticate=None, manifest=None):
         """Commit save i's pair from a try's completion manifest, in the parent only: the manifest
@@ -291,7 +328,11 @@ class PairProcessor:
             if hashlib.sha256(raw).hexdigest() != c.get("sha256") or digest_of(env) != c.get("sha256"):
                 raise PairFailed(f"try {attempt}'s {k} candidate is not the one its manifest names")
             envs[k] = env
-        products_enc = m.get("products")
+        # the inventory and contract the dump calls for, made here from the authenticated dump
+        # itself, never taken from the worker (Dots, Dec 26 16:49 UTC, item 1)
+        products_enc = self._inventory(path, self.read(path))
+        if m.get("products") != products_enc:
+            raise PairFailed(f"try {attempt}'s manifest lists another inventory or contract than save {i}'s dump")
         bad = self._problems(i, path, seal, prev, envs, products_enc)
         if bad:
             raise PairFailed("; ".join(bad))
@@ -374,9 +415,13 @@ class PairProcessor:
         if all(v is None for v in envs.values()) and authenticate is not None and self._manifest(i, key):
             # the worker finished and the parent died before it published: only the parent's
             # path publishes it, with every check made again (Dots, Dec 26 16:12 UTC, item (d))
+            # a changed source or predecessor keeps its own meaning (raised); any other refusal,
+            # a malformed candidate included, leaves the try interrupted
             try:
                 return self.publish(i, path, seal, prev, key, authenticate=authenticate)
-            except (PairFailed, OSError, ValueError):
+            except (SourceChanged, PredecessorChanged):
+                raise
+            except (PairFailed, OSError, ValueError, TypeError, AttributeError, KeyError):
                 return None
         if any(v is None for v in envs.values()):
             return None

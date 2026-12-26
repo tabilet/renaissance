@@ -383,16 +383,32 @@ class Segment2Runner:
             prev = self.processed[-1] if self.processed else None
             path = self._abs(x["path"])
             c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
+            replay = False
             for t in c["tries"]:
                 if t["state"] == "started":           # a death left this try open
-                    entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
-                                                 authenticate=lambda x=x: self._live_seal(x))
-                    t["state"] = "passed" if entry else "interrupted"
-                    if self.charge is not None:
+                    entry, why = None, None
+                    try:
+                        entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
+                                                     authenticate=lambda x=x: self._live_seal(x))
+                        t["state"] = "passed" if entry else "interrupted"
+                    except _processing().SourceChanged as e:
+                        t["state"], why = "source changed", str(e)
+                    except _processing().PredecessorChanged as e:
+                        t["state"], why = "predecessor changed", str(e)
+                    t["why"] = why or t.get("why")
+                    if self.charge is not None:       # charged under its key in every outcome
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
                     if entry:
                         self.processed.append(entry)
+                    if t["state"] == "source changed":
+                        c["terminal"], c["final"] = why, True
+                        self._save()
+                        raise Terminal(f"the analysis of save {i} stopped: {why}")
                     self._save()
+                    replay = replay or t["state"] == "predecessor changed"
+            if replay:
+                self._drop_from(i - 1)               # the save before no longer holds: replay it
+                continue
             if len(self.processed) > i:
                 continue
             tries = c["tries"]

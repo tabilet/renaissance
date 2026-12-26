@@ -2005,3 +2005,36 @@ class ProductCensus(unittest.TestCase):
         bad = proc.products.record_problems({("unit", 1): {"unavailable": {"unit": "x"}}}, {("unit", 1)},
                                             {"chemistry": True, "tracer_mass": True})
         self.assertTrue(bad)                                   # the schema the run uses is unchanged
+
+    def test_a_changed_contract_with_fresh_hashes_is_refused_at_publication(self):
+        """Dots, Dec 26 16:49 UTC: the parent makes the inventory and contract from the dump."""
+        import hashlib
+        from experiments.stg04_3d.driver import processing
+        from experiments.stg04_3d.driver.store import _canon, decode, encode
+        proc = processing.PairProcessor(os.path.join(self.dir, "c"), dict(self.real), lambda p: self.snap, "r" * 64,
+                                        {"reducer": "c" * 64, "reference": "d" * 64}, products=self.policy,
+                                        tolerances=self.tol)
+        where = os.path.join(self.dir, "absent")
+        proc.make(0, where, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
+        att = os.path.join(proc.attempts, "process-0-1-first")
+        mf = os.path.join(att, "manifest.json")
+        m = decode(json.load(open(mf)))
+        inv = decode(m["products"])
+        inv["contract"] = dict(inv["contract"], tracer_mass=True)    # claims masses the dump lacks
+        enc = encode(inv)
+        m["products"] = enc
+        psha = hashlib.sha256(json.dumps(enc, sort_keys=True).encode()).hexdigest()
+        for k in processing.PASSES:
+            f = os.path.join(att, k + ".json")
+            env = decode(json.load(open(f)))
+            env["identity"]["products_sha256"] = psha
+            data = _canon(env).encode()
+            os.chmod(f, 0o644)
+            open(f, "wb").write(data)
+            m["candidates"][k]["sha256"] = hashlib.sha256(data).hexdigest()
+        os.chmod(mf, 0o644)
+        open(mf, "w").write(_canon(m))
+        with self.assertRaises(processing.PairFailed) as e:
+            proc.publish(0, where, "s" * 64, None, "process-0-1-first", authenticate=lambda: [])
+        self.assertIn("another inventory or contract", str(e.exception))
+        self.assertFalse(proc.stores["reducer"].exists("save0000"))
