@@ -4032,3 +4032,16 @@ Two narrow residual gaps, both in the existing condition-3 contract:
 Reported 1,302 local tests (1 skipped); no Dots execution. The release-in-the-middle crash recovery, terminal stop for valid save receipts, released-suffix refusal and actual allocation/retained-kind fixes are accepted. Remaining production readers, overlap, bounds, role gate, E1 and chain replay are explicitly deferred.
 
 **Verdict:** revise only these residual release-completion and journal-proof gaps. **revise**
+
+
+## 2026-12-26 11:53 UTC: Dots review of condition 3 completion and receipt proof
+
+Request: Dec 26 11:52 UTC heading, request commit `908b3f1f174e937d0c73430b21397718ae2bd9a1`; implementation `8fa67c9dc3b2059abd7e869211ff3e69b6912fc3`. Static review only.
+
+1. **Accepted, release boundary.** The failed-prefix branch remakes through k and rechecks before proceeding with the release in the same call. Step gates both the required processed prefix and any owed release; drain now checks that all pairs are still present and valid after the releases, and no eligible release remains. A drain that has lost a later processed suffix can stop rather than claim a completed drain, as required. Completion also checks the owed-release predicate; the policy-held versus subsequently allowed case demonstrates the distinction. The one-time recheck failure now ends with a confirmed deletion before launch, and the sustained failure negative keeps the next chunk unlaunched.
+
+2. **Accepted, receipt evidence.** A refused unmatched intent now pauses even with no save entry to mark, and its release-history record stops subsequent launches/completion. The negative save-index test exercises the former gap. For a save claimed deleted, the matched release-history entry, receipt fields, integer positive allocation, original free-space baseline/delta, empty left set, retained-kind exclusion and authenticated nonempty manifest are checked together. The bare flag, inadequate delta and nonempty-left negatives cover the former false-success paths. Retryable pre-deletion recovery is explicitly distinguished from an attempted failed deletion.
+
+These resolve the prior two findings within the current sequential local increment. Reported 1,306 tests (1 skipped); Dots did not execute the suite. Keep the production role/evidence/waiver gate, actual volume callback and reservation binding, complete journal-schema/chain replay qualification, real independent reader/passes, supervised overlap, measured budgets, E1 and CLI in their planned increments. No production authorization or change to the scientific gates.
+
+**Verdict: accepted**
