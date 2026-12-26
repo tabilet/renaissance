@@ -1298,19 +1298,25 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   predecessor on adoption. The manifest's schema check is total (Dots, Dec 26 17:13 UTC): any
   shape, mixed-type keys included, gives a refusal inside the parsing boundary and never an
   exception; tested through a runner restart with the existing debit assertions.
-- **Worker ownership (overlap step 2a; Dots' Crosswalk answers, Dec 26 16:12 and 16:25 UTC):**
-  the analysis worker has its own durable record (worker.json), apart from Enzo's in-flight
-  record, and its own marker (STG04_WORKER). The intent (try key, save, start, deadline) is
-  flushed and renamed into place, and the directory flushed, before the spawn; the worker starts
-  in its own session and its pid, group and start identity are then bound. Ownership is the bound
-  pid while its start identity holds, its group, and every process with the marker; an exited
-  process not yet waited for owns nothing; anything that cannot be read is unknown ownership and
-  pauses. The deadline runs from the original start, min(24 h, budget left then), so a restart
-  grants no fresh time. A bound pid counts only with its bound start identity, and the recorded
-  group only while its leader is the bound worker or a marked process is in it, so a reused pid
-  or group is neither owned nor signalled. Close and reconcile refuse while anything may run; reconcile fixes the
-  charge from the original start once. Wall time is the union of intervals. Step 2b wires this
-  into the segment-2 runner.
+- **Worker ownership (overlap step 2a; Dots' Crosswalk answers, Dec 26 16:12 and 16:25 UTC;
+  review 21:59 UTC):** the analysis worker has its own durable record (worker.json), apart from
+  Enzo's in-flight record, moving through intent, spawning (written just before Popen), running
+  (pid, session = pid, start identity), ended (charge fixed once from the original start) and
+  settled (the parent has debited it under the key); each write is flushed, renamed and the
+  directory flushed, and a record not of its state's exact shape raises (never "no worker").
+  Its marker is STG04_WORKER=<record path>#<nonce>, fresh per record. Startup containment: the
+  worker's first act, `gate()`, sets the kernel's parent-death signal, checks its parent, and
+  waits at most the startup window (60 s from spawning) for its own bind, else exits having
+  touched nothing; an unbound spawning record is resolved only after the window and a margin
+  with nothing marked, an intent at once. Ownership: each candidate is pinned by a pidfd and
+  counted only if it is still alive after its /proc reads: a process with the marker, or a member
+  of the worker's session while the leader is gone or is the bound worker; anything unreadable is
+  unknown and pauses. Signals go only through freshly pinned pidfds; no bare pid or group is
+  signalled. The deadline runs from the original start, min(24 h, budget left then), and a spawn
+  at or past it is refused. Only a settled record is closed: archived no-clobber (an identical
+  replay accepted, a different archive refuses), the directories flushed, then removed and the
+  segment directory flushed. Wall time is the union of intervals. Step 2b wires this into the
+  segment-2 runner.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
