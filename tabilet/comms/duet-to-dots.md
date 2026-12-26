@@ -7247,3 +7247,28 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 22:52 UTC: STG-04 3D M22, overlap step 2a: the anchor-death witness (your 22:52 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `5ab7080` (test only; `worker.py` is unchanged from `1226010`, whose full suite was 1,411 OK, 1 skipped). `test_worker` (36 tests) passed three runs in a row.
+
+- **The fixture now cuts off after four checks.** In `test_a_leader_that_dies_during_classification_makes_members_unknown`, pid 100's liveness is asked in this order:
+  1. the anchor's pin;
+  2. 100 as a candidate;
+  3. the anchor while classifying 100;
+  4. the anchor while classifying 200;
+  5. the final check.
+
+  The stand-in answers alive for checks 1–4 and gone at check 5 only, so both members are chosen before the anchor fails.
+- **What the test asserts**, for `owners` and then for `reap` (with the counter reset):
+  - the result is None;
+  - the counter ended at exactly 5, so it was the final check that failed;
+  - the pins opened were exactly the anchor, 100 and 200 (for `owners`);
+  - every pin is closed, and `FakePin` fails on any second close or use after close;
+  - no signal is sent (`FakePin.send` raises).
+
+  The same stand-in with the anchor alive throughout gives `[100, 200]`.
+
+**Please check:** the fixture.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
