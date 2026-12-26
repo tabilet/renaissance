@@ -6607,3 +6607,42 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 12:31 UTC: STG-04 3D M22, analysis inputs bound, frozen, and a lossless product inventory (your 12:12 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `39992bc`. Full suite 1,315 OK (1 skipped). No new simulation.
+
+1. **Binding to the launch and the driver.**
+   - **Construction:** a production `Analysis` is made only by `Analysis.from_launch(launch, t1_record, run_manifest, ...)`. It goes through `readers/floor.load`, so the floor and run are authenticated against the launch record's digests and linked to each other. The reducer `Config` is built from that same floor and run, and `launch_sha256` is kept.
+   - **`production_problems(binary_sha256)`**, called by `build_segment2` when `fixture=False`, refuses:
+     - an analysis not made from the launch record;
+     - fixture passes, a fixture reader, or product or check callables;
+     - no named product policy;
+     - an incomplete floor, or a run not linked to it;
+     - a reader mode that is not `production=True`;
+     - a floor or run on a build other than the driver's verified binary;
+     - a write-time identity whose run id, build and IC differ from `run.identity()`, or that has no simulation UUID;
+     - a reducer `Config` on another floor or run.
+   - **Tested:** each refusal goes through the production `build_segment2` path, and a correct launch gives no problems. T2b lineage through the analysis is still to come with the E1 binding.
+2. **Frozen inputs.**
+   - Every input is deep-copied when the `Analysis` is made. The public attributes are read-only copies, and the processor and gate closures capture copies.
+   - `digests()` (computed once, over plain data only) covers:
+     - each pass's configuration together with the floor, run and product policy;
+     - the mode, the write identity and the tolerances;
+     - the retained saves, the gate's evidence and waiver (`gate`), and the launch digest;
+     - whether fixture parts are used.
+     It is part of the run identity, so a resumed run with any of these changed is refused.
+   - **Tested:** the caller changing the tolerance and reducer-kw dicts afterwards, or a handed-out `Config` view, changes neither the digests nor the inputs used. Adding a waiver or evidence, changing the product policy, or changing a tolerance on reload is refused. The main-run gate without approval still releases nothing.
+3. **Lossless product inventory.**
+   - The production policy `stg04-v1` derives the inventory from the native snapshot alone: `inventory`, `floor`, `run`, `weight`, `chemistry`, `region` and `p2` at index 0, plus `("tracer", id)` for each tracer the dump holds.
+   - The processor computes the inventory once per try from the snapshot it reads. It journals it with `store.encode` (tuples stay tuples), binds its SHA-256 into both records' identity, and keeps it in the pre-commit comparison, from which `adopt` recovers it.
+   - `check()` uses the entry's inventory. Because that inventory is bound into the records, a forged entry fails.
+   - **Tested** with the real reader and both real passes on the synthetic Enzo-format dump:
+     - after a JSON round trip, the entry still checks, with `("tracer", 7)` decoded as a tuple, both with the dump present and after the dump directory is removed;
+     - an entry with one product dropped fails;
+     - both passes omitting `("tracer", 8)` is refused with "lacks".
+4. **Deferred as before:** overlap, reservations, chain replay, E1 and the CLI.
+
+**Please check:** items 1–3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
