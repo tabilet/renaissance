@@ -990,18 +990,63 @@ class Ownership(unittest.TestCase):
         self.assertEqual(self.attempts(), ["attempt-001"])          # nothing allocated
         self.assertEqual(open(os.path.join(self.root, ec.INFLIGHT)).read(), before)
 
-    def test_a_pre_launch_refusal_charges_and_closes_nothing(self):
-        from experiments.stg04_3d.driver.segment1 import OpenAttempt
+    def test_an_open_record_stops_before_preflight_whatever_reconciles_it(self):
+        """Dots, 15:45 UTC: with a record left open and no reconcile wired, or a reconcile that
+        returns None, no new attempt's preflight runs: the gate is not asked, nothing is charged,
+        and the old record is not closed."""
+        for why in ("no reconcile", "a reconcile that finds nothing"):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
+                att = os.path.join(self.root, "attempt-001")
+                os.makedirs(att)
+                a._inflight(attempt=att, state="running", started=5000.0, deadline=90000.0, pid=99)
+                before = open(os.path.join(self.root, ec.INFLIGHT)).read()
+                run = self.runner(self.root, a, self.led, self.clock)
+                asked = []
+                run.gate = lambda: asked.append(1) or (_ for _ in ()).throw(chain.StopRun("no space"))
+                run.reconcile = None if why == "no reconcile" else (lambda: None)
+                with self.assertRaises(chain.StopRun) as e:
+                    run.write()
+                self.assertIn("still open", str(e.exception))
+                self.assertEqual(asked, [])                              # no preflight
+                self.assertEqual((self.led.used_s, self.led.keys), (0.0, []))
+                self.assertEqual(open(os.path.join(self.root, ec.INFLIGHT)).read(), before)
+                self.assertEqual(self.attempts(), ["attempt-001"])
+
+    def test_a_preflight_refusal_with_no_record_is_charged_unkeyed(self):
         a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
-        att = os.path.join(self.root, "attempt-001")
-        os.makedirs(att)
-        a._inflight(attempt=att, state="running", started=5000.0, deadline=90000.0, pid=99)
         run = self.runner(self.root, a, self.led, self.clock)
-        run.reconcile = None                                       # nothing reconciles it here
-        with self.assertRaises(OpenAttempt):
+        run.gate = lambda: (_ for _ in ()).throw(chain.StopRun("no space"))
+        with self.assertRaises(chain.StopRun):
             run.write()
-        self.assertEqual(self.led.used_s, 0.0)                     # not charged as if it were new
-        self.assertEqual(a.current_attempt(), att)                 # and not closed
+        self.assertGreater(self.led.used_s, 0.0)                         # the preflight's own time
+        self.assertEqual(self.led.keys, [])                              # under no attempt's key
+        self.assertEqual(self.attempts(), [])
+
+    def test_a_failed_launch_whose_close_is_refused_keeps_both(self):
+        a = self.make(self.root, ["crash", [(2, 90, 30.0, "data")]], self.clock)
+        refuse = [2]
+        run = self.runner(self.root, a, self.led, self.clock, refuse)
+        with self.assertRaises(chain.Failure) as e:
+            run.write()
+        self.assertIn("segment-1 chunk", str(e.exception))               # the real failure
+        self.assertIn("could not be closed", str(e.exception))           # and the unsettled close
+        cut = a.current_attempt()
+        self.assertTrue(cut.endswith("attempt-001"))
+        self.assertTrue(any("DD9999" in x for x in run.evidence))        # its evidence kept
+        self.assertEqual(self.led.keys, [cut])
+        used = self.led.used_s
+        with self.assertRaises(chain.StopRun) as e:                      # recovery, still refused
+            run.write()
+        self.assertIn("could not be closed", str(e.exception))
+        self.assertEqual(self.attempts(), ["attempt-001"])               # no launch over it
+        self.assertEqual(self.led.used_s, used)                          # no second debit
+        final = run.write()                                              # the close now confirms
+        self.assertTrue(final.endswith("DD0002"))
+        self.assertEqual(self.attempts(), ["attempt-001", "attempt-002"])
+        self.assertEqual(self.led.keys.count(cut), 1)
 
     def test_a_refused_close_after_a_launch_pauses_and_hands_on_nothing(self):
         a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)

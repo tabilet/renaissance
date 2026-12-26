@@ -1258,6 +1258,17 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   nothing handed on, then reconciled and closed with no second debit and no new launch), and a
   refused close on recovery (pause before any launch, then one new attempt and the old key
   charged once).
+- **Segment 1 refuses before preflight (Dots' Dec 26 15:45 UTC review):** after reconciliation,
+  segment 1 starts no new attempt's preflight (gate, budget, rescan, resume seal) while an
+  in-flight record is still open, whether no reconcile is wired or it found nothing; the old
+  record is neither charged nor closed. An attempt's charge and close are for the record it made
+  itself (none was open before it); a preflight refusal is charged unkeyed. A launch that failed
+  and whose close does not confirm raises its own failure with the unsettled close beside it,
+  keeps its evidence and marker, and the next call pauses on recovery with no launch and no
+  second debit until the close confirms. Tested: an open record with no reconcile and with a
+  reconcile that finds nothing (the gate never asked, the ledger and the record unchanged), a
+  preflight refusal with no record (charged, under no key), and a failed launch whose close is
+  refused twice and then confirms.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

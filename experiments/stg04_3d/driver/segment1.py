@@ -106,22 +106,35 @@ class Segment1Runner:
         self._reconcile()             # also when a crash left a journaled final result uncharged
         while self.final is None:
             self._reconcile()
+            # no new attempt's preflight while an earlier record is open: whatever reconciles it
+            # (or nothing, when no reconcile is wired), its time and its close are its own
+            # (Dots, Dec 26 15:45 UTC)
+            if not self._close_confirmed():
+                self.pause("an earlier segment-1 attempt's in-flight record is still open; it must be "
+                           "reconciled and closed before another attempt starts")
             t0 = self.clock()                             # the attempt starts at preflight
             self.deadline = t0 + max(0.0, self.remaining_s())   # setup, Enzo, every reload
-            refused, closed = False, True
+            err = None
             try:
                 self._attempt(t0)
             except OpenAttempt:
-                refused = True                            # nothing started: no charge, no close
-                raise
-            finally:
-                if not refused:
-                    key = self.current_attempt() if self.current_attempt is not None else None
-                    self._charge(t0, key)                 # once, in every path
-                    closed = self._close()
+                raise                                     # refused before launch: no charge, no close
+            except BaseException as e:                    # a failure, a stop or a crash: settled below
+                err = e
+            # this attempt's own record, if it got as far as making one (none was open before it)
+            owned = self.current_attempt() if self.current_attempt is not None else None
+            self._charge(t0, owned)                       # once, in every path; preflight alone unkeyed
+            closed = self._close() if (owned is not None or self.current_attempt is None) else True
             if not closed:
-                self.pause("a segment-1 attempt could not be closed: its processes may still run "
-                           "or cannot all be listed; its record stays open")
+                why = (f"the segment-1 attempt {owned} could not be closed: its processes may still "
+                       "run or cannot all be listed; its record stays open")
+                if isinstance(err, chain.Failure):
+                    raise chain.Failure(f"{err}; {why}") from err   # the failure, and the unsettled close
+                if err is not None and not isinstance(err, Exception):
+                    raise err
+                self.pause(f"{err}; {why}" if err is not None else why)
+            if err is not None:
+                raise err
         self._reconcile()             # no transition is handed on while an attempt is open
         if not self._close_confirmed():
             self.pause("a segment-1 attempt's in-flight record is still open")
