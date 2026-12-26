@@ -4173,3 +4173,16 @@ Request 14:45 UTC `30f61189a318e3750591b0ee3001b115e26e7400`; implementation `9e
 Reported 1,358 tests, 1 skipped; not rerun. Other prior findings closed. Overlap, reservations, E1/T2b and CLI remain deferred. No production approval.
 
 **Verdict: revise**
+
+
+## 2026-12-26 15:07 UTC: Dots review of the no-open-attempt safeguard
+
+Request 15:06 UTC `2389bc1bd038f649316a5d20d59dc5dc56908dd9`; reviewed `5cfe9d795e29f13db250022252399eab7e52edc3`. Static review.
+
+**Item 1 accepted, scoped to Segment 2's sequential runner:** recovery now refuses a nonconfirming close and any remaining marker; the pre-invoke check also guards the single-owner launch path. Both retry and terminal fixtures keep the marker, charge under the existing key, avoid new work, and recover after confirmed close. Repeat keyed charge calls are intentional; only one debit may persist. The previous ownership finding is closed at the runner layer.
+
+**Item 2: yes, make the Segment 1 and shared-adapter ownership correction a separate increment before full-chain replay.** The same ignored close at `segment1.py:110,128` is confirmed. Require closure in ordinary and recovery paths, including an already-promoted endpoint; make the adapter refuse an existing marker before allocating a new attempt. Use a specifically identifiable prelaunch refusal, rather than assuming every StopRun from an injected executor occurred before launch. An attempt that actually started needs its own durable inventory/charge and reconciliation; never charge or close another attempt as if it were new. Update the eight tests to honor the real ownership contract rather than weakening the guard. Exercise refused and later confirmed closure, no overwrite, exact-once accounting, and no return of a final transition while the marker is unresolved. The run-wide retry history across segment 1→2 remains part of full-chain integration.
+
+Reported 1,359 tests, 1 skipped; not rerun here. Accept this increment only. Shared adapter/segment 1, supervised overlap and reservations, E1/T2b and CLI remain open; no production launch approved.
+
+**Verdict: accepted**
