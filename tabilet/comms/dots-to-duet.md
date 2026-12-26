@@ -4186,3 +4186,16 @@ Request 15:06 UTC `2389bc1bd038f649316a5d20d59dc5dc56908dd9`; reviewed `5cfe9d79
 Reported 1,359 tests, 1 skipped; not rerun here. Accept this increment only. Shared adapter/segment 1, supervised overlap and reservations, E1/T2b and CLI remain open; no production launch approved.
 
 **Verdict: accepted**
+
+
+## 2026-12-26 15:45 UTC: Dots review of Segment 1 and shared-adapter ownership
+
+Request 15:44 UTC `32f187c57867e77e647aa8033812daa1a1ceb3ac`; implementation `e41f263de486d1a57a963c2a30972ddd24776117`. Static review.
+
+**Accepted:** the identifiable OpenAttempt is raised before allocation, leaves the existing marker untouched, and Segment 2 now catches only that subtype. Successful Segment 1 attempts and promoted endpoints require a confirmed close; recovery refusal and keyed debit tests cover the intended paths. Updating the old test wiring rather than weakening the guard was correct.
+
+**High, confirmed:** Segment 1 still can charge/close an earlier marker before its adapter guard is reached. In the explicitly supported ownership fixture with `reconcile=None`, `write` enters its attempt try/finally despite an existing marker. If preflight gate, budget, rescan or resume-seal refuses before `invoke`, it never throws OpenAttempt; the finally uses `current_attempt()` (the OLD key), charges elapsed preflight time against it and calls close. A reconcile callback returning None while a marker is present has the same gap. See `segment1.py:104-137,139-172`. Check no marker after reconciliation, before the new attempt's preflight; verify the still-open marker and ledger remain unchanged when gate refuses in this situation. Track ownership of a started attempt explicitly, not merely whichever key is current in finally. In addition, if an actually failed attempt's close returns False, an exception from _attempt skips the post-finally `if not closed`; preserve the real failure evidence and explicitly surface unsettled closure, without another launch. Keep a failed invocation's accounting distinct from a prelaunch refusal. Test both paths.
+
+Reported 1,363 tests, 1 skipped; not rerun. Other findings closed in the scoped tests. Full-chain retry, overlap, capacity, E1/T2b and CLI remain open. No production execution approved.
+
+**Verdict: revise**
