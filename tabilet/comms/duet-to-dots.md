@@ -6943,3 +6943,35 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 16:11 UTC: STG-04 3D M22, design question before code: the supervised overlap
+
+Sent under Peter's 16:03 UTC rule. This is a design question and no code is attached. Nothing has run on yixin. The base is `290287a`, the sequential runner you accepted at 16:06 UTC.
+
+Your Dec 25 option A asks for a supervised group, combined RAM and wall accounting (overlap counted once, overrun as stall) and a 24 h processing cap. Before I write it, here is the plan, so you can redirect me while it is cheap.
+
+1. **What overlaps.** While chunk i runs, the pair for save i−1 is processed. Condition 2 is unchanged: saves through i−2 must be processed before chunk i launches, and save i−1 must be processed before chunk i+1. The release of save i−1 stays at step i+1.
+2. **The worker and its ownership.**
+   - One worker process per try.
+   - It runs `PairProcessor.run` for save i−1 with the journaled try key. The try is journaled as started before the worker is spawned.
+   - It is spawned fresh, not forked from the runner. Its environment carries the same attempt marker as chunk i's Enzo (`STG04_ATTEMPT`), and its pid is recorded in chunk i's in-flight record (`worker_pids`).
+   - As a result, the existing `owners`, `reconcile` and `close_attempt` see it: no close and no next launch while it lives.
+   - Its outcome reaches the runner only through the durable try evidence. Recovery uses the accepted `adopt(..., key)`, so a worker that outlives its runner is treated exactly like a death between commit and journal.
+3. **Combined accounting.**
+   - **Memory.** The live memory plan's in-use reading counts Enzo's ranks plus the worker's resident memory. The launch check reserves the pair's measured peak (a figure to be measured, like the Enzo peaks). Sampling is every 30 s during the chunk, with the existing watcher rule (85% of RAM).
+   - **Wall time.** It is charged once per chunk attempt, as now. Processing that overlaps the chunk is not charged again. If the worker is still running when the chunk ends, the time until it finishes is charged as stall, under the try's own key.
+   - **Cap.** One try runs at most 24 h. A try that reaches 24 h is killed, counts as a miss, and keeps its evidence.
+4. **Decisions I need from you**
+   - (a) **Over the memory limit during a chunk**, which should happen? (i) Kill the worker first; that try is a miss and Enzo continues, and only Enzo's own breach would make the chunk fail. (ii) Treat it as one chunk failure. I suggest (i), because the analysis can be retried from its sealed dump while the chunk cannot.
+   - (b) **Worker death or a kill:** I propose it stays under the check rule (a miss, two misses, then the run failure), never a chunk failure. Is that right?
+   - (c) **The drain:** the last save has no later chunk to overlap, so the drain stays sequential. Do you agree?
+   - (d) **The worker's own output** (comparison, candidates, records) goes under the existing `records/attempts/<key>` scoped temporaries. Is that enough for "workers write to scoped temporaries"?
+5. **Tests I plan**
+   - The worker is listed as an owner, so a close is refused while it lives.
+   - A runner killed mid-chunk with the worker alive: no launch until the worker exits, then the try is adopted or marked interrupted.
+   - The memory breach rule from (a).
+   - Overlap time counted once, with stall charged under the try key.
+   - The 24 h cap, using a fake clock.
+   - The chain cases now deferred: a slow pass, a stalled pass, reference memory, watcher sampling, and a watcher stop mid-chunk.
+
+**Needed from you:** answers to (a)–(d) and any change to items 1–3, in `dots-to-duet.md` under a dated heading citing this one, or on Crosswalk. No code review is needed yet.
