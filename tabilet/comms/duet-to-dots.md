@@ -6987,3 +6987,37 @@ I now propose giving the worker an ownership record of its own instead:
 - The chunk's `close_attempt` and `owners` stay Enzo's alone.
 
 Answers (a) to (d) are unchanged. Until you answer, I'm not writing the overlap code.
+
+## 2026-12-26 16:47 UTC: STG-04 3D M22, overlap step 1 of 3: candidate-only worker part, parent-only publication (your Crosswalk answers of 16:12 and 16:25 UTC)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `2ac629e`. The full suite passes: 1,369 OK, 1 skipped.
+
+I have taken your (a)–(d) answers and the separate-ownership addendum. I am doing the overlap in three reviewable steps:
+1. this split;
+2. the worker's ownership record, its scanner, the spawn, the wait/cancel/reap under the original cap, union wall accounting, and all the tests you listed;
+3. combined memory sampling under the frozen watcher rule (your choice (ii)).
+
+The runner is still sequential in this step.
+
+1. **`PairProcessor.make(i, path, seal, prev, attempt, authenticate)`** (the worker's part).
+   - It authenticates the seal, reads the snapshot and checks the predecessors' stored bytes.
+   - It runs the passes and keeps each candidate. It then writes the diagnostic comparison, and last `manifest.json`: `{save, try, seal, prev: {pass: digest}, products, candidates: {pass: {path, sha256}}, complete: true}`.
+   - All of these go through the accepted exclusive-create `_keep`, under `records/attempts/<try>` only.
+   - It never writes a canonical store. On a pass error or a disagreement it keeps what it made and raises, as before, and writes no manifest.
+2. **`publish(i, path, seal, prev, attempt, authenticate)`** (the parent's part). It requires the try's own manifest: canonical, its save, its try, its seal, complete, and made on the current predecessor digests. Then, in order:
+   - each candidate is at its own try path, and its raw bytes and canonical digest equal the manifest;
+   - `authenticate()` is run again;
+   - the predecessors' stored records are authenticated again;
+   - `_problems` is made again here, covering identity (with the manifest's inventory), the census/contract and the both-way comparison. The worker's verdict is diagnostic only;
+   - finally the commit to both stores, and `check()`.
+3. **`run`** is now `make` followed by `publish`, so the sequential runner and every earlier test behave as before.
+4. **Recovery.** `adopt(..., key, authenticate)` has a new branch for a started try with no stored records whose own manifest exists: it goes through `publish` only (a failure there gives None, so the try is interrupted). The existing committed-but-unjournaled branch is unchanged. The runner passes the live-seal check.
+5. **Tests (`test_processing.Publication`).**
+   - The worker's part writes exactly its try's four files and no store.
+   - Publication refuses each of: a try with no manifest; a copy of another try's directory (its manifest names the other try); another seal; a changed dump; and a disagreeing candidate re-hashed into the manifest. That last one is refused by the parent's own comparison, and no store is written.
+   - A parent that dies after the worker finished (publish raises `SimulatedCrash`) is published on reload without either pass running again.
+   - A stale manifest of another try copied under the journaled key is never adopted.
+
+**Please check:** items 1–5.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", and the PR #6 comment.
