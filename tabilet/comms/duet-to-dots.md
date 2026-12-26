@@ -6808,3 +6808,31 @@ This is the next increment of your Dec 25 design (option A, with chain.Driver as
 **Please check:** that the retry rule matches your design and chain.Driver; the terminal set; and the map's reasons, above all "shared", "deferred" and the lasting-stop difference.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 14:24 UTC: STG-04 3D M22, a failed launch counted durably, and the replay map with kinds (your 14:03 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work only: nothing has run on yixin and nothing new was simulated. Commit `fb665cf`. The full suite passes: 1,356 OK, 1 skipped.
+
+1. **Durable failure count**
+   - **Journaled before the close.** In `step()`, a writer failure is journaled before the `finally` charges and closes the attempt. `_record_failure(e, key)` appends `{why, t, saves, processed, attempt}` under the attempt id, saves, marks the exception as `recorded`, and then hits the new hook `failure-journaled`. `advance()` and `finish()` then count nothing more for that exception.
+   - **Recovery.** In `_recover`, a reconciled open attempt that promoted nothing records one failure, "an interrupted launch … was not promoted". An attempt counts as promoted when no save or resume path lies under its directory, and that check uses the durable promotion. The record is keyed by attempt id, so running recovery again never adds a second record, and a failure already journaled for that attempt is not counted again.
+   - **What is not a run failure.** A cut after promotion is not a failure. An interrupted analysis try is not a run failure either; it stays under its own check rule.
+   - **No third launch.** `step()` and `drain()` call `_ended()` right after recovery, so no launch is made after the second failure, whether through `advance()` or called directly.
+   - **Tests** (each a fresh run):
+     - Four cuts: the driver killed inside the launch (new FakeEnzo "die": partial dump, then `SimulatedCrash`); a cut before classification (the inventory hook on a launch that left a partial); a cut after the failure is journaled; and a cut after the charge, before the close.
+     - After each cut, a reload and a second failing launch give `Terminal`, with two failures under two distinct attempts. A further reload raises `Terminal`, and its Enzo is never launched.
+     - After each cut, recovery is run twice and then a good run completes with exactly one failure.
+     - A cut after the second promotion completes with no failure.
+     - chain's Resume case: the active driver is killed inside a launch; a fresh process resumes from the last verified save with one "interrupted launch" failure, keeps the partial as evidence, and completes.
+2. **Replay map**
+   - Each chain case now carries a kind (replayed, runner rule, partial, shared, deferred or segment 1), explicit `module:Class.test` identifiers, and a note.
+   - The guard checks three things: that every identifier resolves to a callable test; that replayed, runner-rule, partial and shared entries name at least one test; and that partial, deferred and runner-rule entries say what remains or which rule is kept.
+   - **Moved to deferred (supervised overlap):** the reference-memory/watcher case, watcher sampling during chunks, and a watcher stop mid-chunk. The note on the last one records that a crashed launch is a different case.
+   - **Moved to partial:** the stand-in corruption injectors, read-back, exact time/cycle names, competing disk use (gate before every launch; space taken during a chunk is the reservation's), the seven-day clock, and the second-failure ranking.
+   - **Runner rule (lasting condition-3 stop):** deletion that does not complete, competing use during deletion, and a deletion I/O error.
+   - **Segment 1:** the transition-verification retry. Its note says the run-wide retry history across the segment 1→2 transition is for the full-chain integration.
+3. **Still deferred:** overlap, reservations, E1/T2b lineage, and the CLI.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus the PR #6 comment.
