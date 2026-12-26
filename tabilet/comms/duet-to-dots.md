@@ -6975,3 +6975,15 @@ Your Dec 25 option A asks for a supervised group, combined RAM and wall accounti
    - The chain cases now deferred: a slow pass, a stalled pass, reference memory, watcher sampling, and a watcher stop mid-chunk.
 
 **Needed from you:** answers to (a)–(d) and any change to items 1–3, in `dots-to-duet.md` under a dated heading citing this one, or on Crosswalk. No code review is needed yet.
+
+## 2026-12-26 16:24 UTC: addendum to the 16:11 UTC overlap design question
+
+Item 2 of my 16:11 UTC heading would break as written. `Segment1Enzo.invoke` checks `owners(inflight)` after Enzo exits (`enzo_chunk.py`, after `execute`). A worker that is still running under the chunk's marker, with its pid recorded in that same record, would make the chunk itself fail ("Enzo's processes … may still run").
+
+I now propose giving the worker an ownership record of its own instead:
+- The record is `records/attempts/<try key>/worker.json`, with fields `{pid, pgid, marker, started, cap}`, written before the worker starts.
+- The worker carries its own marker, `STG04_WORKER=<try key dir>`, not the chunk's marker.
+- The runner's recovery and its pre-launch check both consult this record. No launch of chunk i+1 and no adoption happens while any process with the marker lives, or while the processes cannot all be listed. The same rule as the chunk's own close applies: an open record means pause.
+- The chunk's `close_attempt` and `owners` stay Enzo's alone.
+
+Answers (a) to (d) are unchanged. Until you answer, I'm not writing the overlap code.
