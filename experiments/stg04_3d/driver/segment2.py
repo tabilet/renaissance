@@ -64,6 +64,8 @@ class Segment2Runner:
     processor: object = None   # driver/processing.PairProcessor: the analysis step after each save
     processed: list = field(default_factory=list)   # pair entries for saves 0, 1, 2, ... in order
     checks: dict = field(default_factory=dict)      # str(i) -> {"tries": [...], "terminal": why}
+    retention: object = None   # (i, kind) -> (allowed, why): gates.deletion_allowed for this run; None holds all
+    free_bytes: object = None  # () -> bytes free on the run's volume, measured afresh
     done: list = field(default_factory=list)
     resume: dict = None
     pending: list = field(default_factory=list)
@@ -203,7 +205,8 @@ class Segment2Runner:
     def _known(self):
         """Everything the journal accounts for on the volume. A path released as deleted is not
         here: if it appears again it is evidence, never freed capacity (Dots' 14:57 UTC)."""
-        return ({x["path"] for x in self.done} | set(self.pending) | set(self.verified) | set(self.held)
+        return ({x["path"] for x in self.done if (x.get("released") or {}).get("state") != "deleted"}
+                | set(self.pending) | set(self.verified) | set(self.held)
                 | set(self.evidence) | ({self.resume["path"]} if self.resume else set()))
 
     # -- start and reload -----------------------------------------------------------------
@@ -262,6 +265,10 @@ class Segment2Runner:
                 bad.append("the adapter's build is not the run's")
             prev = None
             for x in done:
+                if (x.get("released") or {}).get("state") in ("deleted", "partial"):
+                    bad += [f"save {x['i']}: {q}" for q in self._released_problems(x)]
+                    prev = x
+                    continue
                 seal = a.check_seal(self._abs(x["path"]), x.get("digest"))
                 bad += [f"save {x['i']}: {q}" for q in seal]
                 if not seal:
@@ -287,6 +294,23 @@ class Segment2Runner:
         return self
 
     # -- the analysis step after each save (Dots' design answer of Dec 25: one runner) -----
+    def _released_problems(self, x):
+        """A save released under the deletion gate: its seal manifest still authenticates (with
+        this build), names it a phase-1 redshift stop at the entry's cycle and time, and it was
+        a transient whose pair was processed; its files are gone or partly gone."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        q, m = ds.sealed_manifest(self.root, self._abs(x["path"]), x.get("digest"), self.identity.get("binary_sha256"))
+        if q:
+            return q
+        prm, p = m["params"], []
+        if prm.get("InitialCycleNumber") != str(x.get("cycle")) or prm.get("InitialTime") != x.get("time"):
+            p.append("its seal is not at its journaled cycle and time")
+        if prm.get("Stg04CheckpointPhase", "").strip() != "1" or prm.get("Stg04CheckpointReason", "").strip() != "1":
+            p.append("its seal is not a phase-1 redshift stop")
+        if self.sched["saves"][x["i"]]["kind"] in ("transition", "kept", "start") or x["i"] == 0:
+            p.append("a retained save is marked released")
+        return p
+
     def _charge_open_tries(self, state):
         """A refused reload of this run's journal still charges, once under its key, each try a
         death left started (Dots, Dec 26 10:37 UTC, item 2): nothing is read or recomputed, and
@@ -308,14 +332,20 @@ class Segment2Runner:
             return []
         self.processor.recover()
         ok = []
+        released = [x["i"] for x in self.done if (x.get("released") or {}).get("state") in ("deleted", "partial")]
         for n, e in enumerate(entries):
             if not isinstance(e, dict) or e.get("i") != n or n >= len(self.done) \
                     or e.get("seal") != self.done[n]["digest"] \
                     or self.processor.check(e, self._abs(self.done[n]["path"]), ok[-1] if ok else None):
+                lost = [m for m in released if m >= n]
+                if lost:                           # nothing to replay from: terminal
+                    raise ValueError(f"a processed record was lost after its dump was deleted (save {lost[0]})")
                 for m in range(n, len(entries)):
                     self.processor.set_aside(m, "unverified")
                 break
             ok.append(dict(e))
+        if any(m >= len(ok) for m in released):
+            raise ValueError("a released save has no processed record")
         return ok
 
     def _process_through(self, k):
@@ -415,7 +445,10 @@ class Segment2Runner:
     def drain(self):
         """The final drain: every save processed, in order."""
         if self.processor is not None:
+            self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
             self._process_through(len(self.done) - 1)
+            for k in range(1, len(self.done) - 1):    # the processed transients the steps left
+                self._release_save(k)
 
     # -- one launch ------------------------------------------------------------------------
     def _recover(self, a):
@@ -456,6 +489,8 @@ class Segment2Runner:
         self._recover(a)
         if self.processor is not None and i >= 2:
             self._process_through(i - 2)          # condition 2: every save through i - 2
+            for k in range(1, i - 1):             # condition 3: processed transients, under the gate
+                self._release_save(k)
         bad = self._schedule_problems()
         if bad:
             self.pause("segment 2: " + "; ".join(bad))
@@ -603,6 +638,8 @@ class Segment2Runner:
         if not rel:
             return
         path = rel.get("path")
+        if "save" in rel:
+            return self._finish_save_release(rel, attempted)
         protected = {x["path"] for x in self.done} | set(self.evidence) | {self.resume["path"]}
         # the intent is authenticated against its seal manifest alone (the files may be gone):
         # the digest, the path and exactly the names (Dots' 14:57 UTC review)
@@ -624,6 +661,75 @@ class Segment2Runner:
             self.held.remove(path)
         self.releasing = None
         self._save()
+
+    # -- condition 3: a processed transient save released under the deletion gate --------------
+    def _release_save(self, k):
+        """Delete save k's sealed files once its pair is processed and still holds, the run's
+        deletion gate allows it, it is neither the resume nor evidence, and its files still
+        authenticate against its seal: the intent (path, digest, names, allocation, free space
+        before) is journaled first, then the deletion, then the receipt with a fresh free-space
+        observation. The journal keeps the save, marked released; its pair must then never be
+        lost (a lost pair after release is terminal)."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        x = self.done[k]
+        if x.get("released") or self.retention is None or self.free_bytes is None or k >= len(self.processed):
+            return
+        kind = self.sched["saves"][k]["kind"]
+        ok, why = self.retention(k, kind)
+        if not ok or x["path"] == self.resume["path"] or x["path"] in self.evidence:
+            return
+        prev = self.processed[k - 1] if k else None
+        bad = self.processor.check(self.processed[k], self._abs(x["path"]), prev)
+        if bad:
+            return                                 # not released; the next pass re-checks the prefix
+        bad, files = ds.authenticate(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
+        if bad or not files:
+            x["released"] = {"state": "refused", "problems": bad or ["no files"], "at": self.clock()}
+            self._save()
+            return
+        self.releasing = {"save": k, "path": x["path"], "digest": x["digest"], "files": sorted(files),
+                          "alloc_bytes": sum(v["size"] for v in files.values()), "before_bytes": self.free_bytes()}
+        self._save()
+        self._hook("release-save")
+        try:
+            ok = bool(self.delete(self._abs(x["path"]), sorted(files)))
+        except SimulatedCrash:
+            raise
+        except Exception:
+            ok = False
+        self._finish_release(None, attempted=ok)
+
+    def _finish_save_release(self, rel, attempted):
+        from experiments.stg04_3d.driver import dump_seal
+        k, path = rel.get("save"), rel.get("path")
+        x = self.done[k] if isinstance(k, int) and 0 < k < len(self.done) else None
+        auth, names = dump_seal.manifest_files(self.root, self._abs(path), rel.get("digest")) if path else (["no path"], None)
+        if (x is None or x["path"] != path or x["digest"] != rel.get("digest") or auth
+                or names != sorted(rel.get("files") or []) or path == self.resume["path"] or path in self.evidence
+                or k >= len(self.processed)):
+            receipt = {"state": "refused", "at": self.clock()}
+        else:
+            d = os.path.dirname(self._abs(path))
+            for y in (d, os.path.dirname(d)):
+                if os.path.isdir(y):
+                    dump_seal._fsync_dir(y)
+            left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
+            after = self.free_bytes()
+            state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
+            # whole bytes on the same volume, measured afresh: the files' full size freed
+            confirmed = state == "deleted" and rel["alloc_bytes"] > 0 and after - rel["before_bytes"] >= rel["alloc_bytes"]
+            receipt = {"state": state, "left": left, "confirmed": confirmed, "alloc_bytes": rel["alloc_bytes"],
+                       "before_bytes": rel["before_bytes"], "after_bytes": after, "reconciled": attempted is None,
+                       "at": self.clock()}
+        if x is not None and receipt["state"] in ("deleted", "partial"):
+            x["released"] = receipt                # a partial deletion is never resumed or replayed
+        self.released.append({"save": k, "path": path, "digest": rel.get("digest"), **receipt})
+        self.releasing = None
+        self._save()
+        if receipt["state"] == "deleted" and not receipt["confirmed"]:
+            self.pause(f"the deletion of save {k} is not confirmed by a fresh free-space measurement")
+        if receipt["state"] == "partial":
+            self.pause(f"the deletion of save {k} left {receipt['left']}")
 
     # -- selection ---------------------------------------------------------------------------
     def _select(self, i, r):

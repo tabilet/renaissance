@@ -132,7 +132,7 @@ class PairProcessor:
         return {"run_sha256": self.run_digest, "save": i, "seal_sha256": seal, "pass": k,
                 "config_sha256": self.config_digest[k], "prev_record_sha256": None if prev is None else prev[k]}
 
-    def _problems(self, i, path, seal, prev, envs):
+    def _problems(self, i, path, seal, prev, envs, want=None):
         p = []
         for k in PASSES:
             env = envs[k]
@@ -145,11 +145,11 @@ class PairProcessor:
             if not isinstance(rec, dict):
                 p.append(f"the {k} record for save {i} is not a mapping")
                 continue
-            want = set(self.products(path)) if self.products is not None else set()
-            missing = sorted(want - set(rec))
+            need = set(want) if want is not None else (set(self.products(path)) if self.products is not None else set())
+            missing = sorted(need - set(rec))
             if missing:
                 p.append(f"the {k} record for save {i} lacks {missing[:3]}")
-            if self.product_check is not None:
+            if self.product_check is not None and os.path.exists(path):
                 p += [f"{k}, save {i}: {q}" for q in self.product_check(path, rec)]
         if p:
             return p
@@ -206,7 +206,8 @@ class PairProcessor:
             except ReadBackMismatch as e:
                 raise PairFailed(f"the {k} record for save {i} did not read back to its hash") from e
             _fsync_dir(st.root)
-        entry = {"i": i, "seal": seal, **{k: digest_of(envs[k]) for k in PASSES}}
+        entry = {"i": i, "seal": seal, **{k: digest_of(envs[k]) for k in PASSES},
+                 "products": sorted(self.products(path)) if self.products is not None else []}
         bad = self.check(entry, path, prev)
         if bad:
             raise PairFailed("; ".join(bad))
@@ -229,7 +230,12 @@ class PairProcessor:
             envs[k] = env
         if p:
             return p
-        return self._problems(i, path, entry.get("seal"), prev, envs)
+        want = entry.get("products")
+        if not isinstance(want, list):
+            return [f"the pair entry for save {i} does not list its products"]
+        if os.path.exists(path) and self.products is not None and sorted(self.products(path)) != want:
+            return [f"the pair entry for save {i} lists other products than its dump calls for"]
+        return self._problems(i, path, entry.get("seal"), prev, envs, want=want)
 
     def _comparison(self, i, attempt, kept, bad):
         """The pre-commit judgement of one try: each candidate it made, with the path and the
@@ -262,7 +268,8 @@ class PairProcessor:
         envs = {k: self._stored(k, i) for k in PASSES}
         if any(v is None for v in envs.values()):
             return None
-        entry = {"i": i, "seal": seal, **{k: digest_of(v) for k, v in envs.items()}}
+        entry = {"i": i, "seal": seal, **{k: digest_of(v) for k, v in envs.items()},
+                 "products": sorted(self.products(path)) if self.products is not None else []}
         return None if self.check(entry, path, prev) else entry
 
     def set_aside(self, i, tag):

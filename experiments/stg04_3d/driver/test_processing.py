@@ -444,3 +444,101 @@ class DurableChecks(Processing):
         self.assertEqual(list(k for k in led.keys if k.startswith("process")), ["process-0-1-first"])
         self.assertGreater(led.keys["process-0-1-first"], 0.0)
         self.assertEqual((self.red.calls, self.ref.calls), (0, 0))
+
+
+class Retention(Processing):
+    """Condition 3 in the one runner: a processed transient is released under the deletion gate
+    with an intent, an authenticated deletion and a receipt with a fresh free-space observation;
+    retained saves never; a lost pair after release is terminal."""
+
+    def setUp(self):
+        super().setUp()
+        self.freed = [0]
+
+    def free(self):
+        return 10 ** 11 + self.freed[0]
+
+    def delete(self, p, files):
+        d = os.path.dirname(p)
+        self.freed[0] += sum(os.lstat(os.path.join(d, f)).st_size for f in files if os.path.lexists(os.path.join(d, f)))
+        return s2.delete_sealed(p, files)
+
+    def run_with(self, plans=(["sample"], ["sample"], ["sample"]), allow=lambda i, kind: (kind == "transient", kind),
+                 free=None, **kw):
+        r = self.started_with(FakeEnzo(list(plans)), self.processor(), delete=self.delete, **kw)
+        r.retention, r.free_bytes = allow, free or self.free
+        return r
+
+    def again(self, **kw):
+        r = self.proc_runner(FakeEnzo([["sample"], ["sample"]]), self.processor(), delete=self.delete, **kw)
+        r.retention, r.free_bytes = (lambda i, kind: (kind == "transient", kind)), self.free
+        return r.load(self.read())
+
+    def test_processed_transients_are_released_with_a_receipt_and_retained_saves_never(self):
+        r = self.run_with()
+        for _ in range(3):
+            r.step()
+        self.assertEqual(r.done[1]["released"]["state"], "deleted")
+        self.assertTrue(r.done[1]["released"]["confirmed"])
+        self.assertFalse(os.path.exists(os.path.join(self.root, r.done[1]["path"])))
+        self.assertNotIn("released", r.done[2])            # not yet processed
+        r.drain()
+        self.assertEqual(r.done[2]["released"]["state"], "deleted")
+        for k in (0, 3):                                  # the transition and the kept save stay
+            self.assertNotIn("released", r.done[k])
+            self.assertTrue(os.path.exists(os.path.join(self.root, r.done[k]["path"])))
+        self.assertTrue(r.complete())
+        back = self.again()                               # released saves reload from their seals
+        self.assertEqual([x["i"] for x in back.processed], [0, 1, 2, 3])
+        self.assertEqual(self.red.calls, 0)
+
+    def test_a_lost_pair_after_release_is_terminal(self):
+        r = self.run_with()
+        for _ in range(3):
+            r.step()
+        os.remove(os.path.join(self.root, "records", "reducer", "save0001.json"))
+        with self.assertRaises(ValueError) as e:
+            self.again()
+        self.assertIn("lost after its dump was deleted", str(e.exception))
+
+    def test_the_gate_can_hold_everything(self):
+        r = self.run_with(allow=lambda i, kind: (False, "deletion gate holds"))
+        for _ in range(3):
+            r.step()
+        r.drain()
+        self.assertTrue(all("released" not in x for x in r.done))
+        self.assertTrue(all(os.path.exists(os.path.join(self.root, x["path"])) for x in r.done))
+
+    def test_an_unconfirmed_deletion_stops_the_run(self):
+        r = self.run_with(free=lambda: 10 ** 11)          # free space never rises
+        r.step()
+        r.step()
+        with self.assertRaises(chain.StopRun) as e:
+            r.step()
+        self.assertIn("not confirmed", str(e.exception))
+        self.assertFalse(self.read()["done"][1]["released"]["confirmed"])
+
+    def test_a_death_between_intent_and_deletion_is_finished_from_the_volume(self):
+        r = self.run_with(hook=die_at("release-save"))
+        r.step()
+        r.step()
+        with self.assertRaises(s2.SimulatedCrash):
+            r.step()                                      # the intent is journaled, nothing deleted
+        self.assertTrue(self.read()["releasing"])
+        back = self.again()
+        back.step()                                       # reconciled as kept, then released again
+        self.assertEqual(back.done[1]["released"]["state"], "deleted")
+        states = [x["state"] for x in back.released if x.get("save") == 1]
+        self.assertEqual(states, ["kept", "deleted"])
+
+    def test_a_pair_that_no_longer_holds_is_not_released(self):
+        r = self.run_with()
+        r.step()
+        r.step()
+        orig, broken = r.processor.check, []
+        r.retention = lambda i, kind: (broken.append(i) is None, "transient")     # the gate allows, and
+        r.processor.check = lambda e, p, prev: ["changed"] if e["i"] in broken else orig(e, p, prev)
+        r.step()                                          # then the pair fails its re-check before deletion
+        self.assertNotIn("released", r.done[1])
+        self.assertTrue(os.path.exists(os.path.join(self.root, r.done[1]["path"])))
+        self.assertEqual(self.freed[0], 0)

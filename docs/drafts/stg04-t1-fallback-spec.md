@@ -1066,6 +1066,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   matches its seal still charges, once under its key, each try a death left started; nothing is
   read. Tested: a short-writing writer, a failed publication of the reference candidate, and a
   cut before the charge followed by a changed seal.
+- **Analysis step, second increment: release of processed transients (condition 3):** after
+  the pairs through save j - 2 are processed, and again in the drain, each processed save that
+  the run's deletion gate (`retention`, `gates.deletion_allowed` for the role) allows, which is
+  neither the resume nor evidence nor a retained kind, is released: its pair is re-checked, its
+  live files authenticated against its seal, the intent (path, digest, names, bytes allocated,
+  bytes free before) journaled, the files deleted, and a receipt journaled with a fresh
+  free-space measurement on the run's volume. An unconfirmed or partial deletion stops the run.
+  The save stays in the journal, marked released; on reload it is checked from its seal manifest
+  (digest, build, phase-1 redshift stop at its cycle and time, a transient), and its pair must
+  still hold: a pair lost after its dump was released is terminal, never replayed. A pair entry
+  now lists its products, so a released save's pair is checked without its dump. Tested: two
+  transients released with confirmed receipts while the transition and the kept save stay, a
+  reload of released saves with nothing recomputed, a lost record after release, a gate that
+  holds everything, an unconfirmed deletion, a death between intent and deletion finished from
+  the volume as kept and then released, and a pair failing its re-check at release.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
