@@ -6451,3 +6451,27 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 10:53 UTC: STG-04 3D M22, analysis step: complete candidate evidence and charges on a refused reload (your 10:37 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing has run on yixin. Commit `f8fc5f3`. Full suite 1,282 OK (1 skipped). No new simulation.
+
+1. **Complete candidate evidence.**
+   - `_keep` writes the bytes to completion: a short write is continued, and a write with no progress raises. It then fsyncs and hashes the retained temporary, publishes by `link`, and hashes the published copy. Either hash differing from the candidate's raises `EvidenceIncomplete`.
+   - The comparison now lists, per candidate, what `_keep` returned:
+     - `{path, sha256, retained: "complete"}` for a retained copy;
+     - `{path: None, sha256: <candidate's, for reference>, retained: "not published"}` when publication failed.
+   - Such a try is a miss and never counts.
+   - **Tested:**
+     - a writer that writes at most 7 bytes per call: every listed digest equals the retained file's hash;
+     - a failed `link` of the reference candidate: both tries fail as `["failed", "failed"]`, nothing is processed, the directory holds `comparison.json`, `reducer.json` and `reference.json.tmp`, the comparison lists the reference as not published with no path, and the reducer's listed digest equals its file's hash.
+2. **Charges on a refused reload.**
+   - When `load` refuses this run's journal (for example a save that no longer matches its seal), it first charges each try a death left `started`, under its key, through the same idempotent ledger. The refusal stands, nothing is read, and nothing is retried.
+   - **Tested:**
+     - a cut after the started intent and before any work, then a changed seal: two refused reloads ask twice, charge `process-0-1-first` once (> 0 s), and run no pass;
+     - the earlier post-charge negative now also shows the refused reload asking again and charging once.
+3. **Deferred as before.**
+
+**Please check:** items 1–2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
