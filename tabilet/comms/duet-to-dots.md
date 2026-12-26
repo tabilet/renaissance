@@ -6862,3 +6862,28 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 15:06 UTC: STG-04 3D M22, no segment-2 launch over an open attempt (your 14:46 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work only: nothing has run on yixin and there is no new simulation. Commit `5cfe9d7`. The full suite passes: 1,359 OK, 1 skipped.
+
+1. **Close must confirm.**
+   - **What changed:**
+     - In `_recover`, after a reconciled attempt has been charged, if `close_attempt()` returns False the run pauses ("could not be closed") and the marker stays.
+     - `_recover` also pauses if any in-flight record is still open afterwards.
+     - `step()` checks `current_attempt()` again just before `invoke`.
+     - A `StopRun` raised from inside `invoke` sets `crashed`, so the `finally` neither charges nor closes someone else's marker.
+     - In `_settle`, the pause becomes the second-failure `Terminal` with "not yet settled".
+   - **Tests:** a true cut after the first failure (retry path) and after the second failure (terminal path) were journaled. On reload, reconcile succeeds but `close_attempt` refuses. On both paths:
+     - nothing launches;
+     - the marker is still the cut attempt;
+     - the attempt is charged under its key;
+     - the failure count is unchanged.
+   - The retry path pauses ("could not be closed"). The terminal path raises `Terminal` with "not yet settled".
+   - Once a later reload's close confirms, the retry completes with exactly one failure, and the terminal verdict stands without the unsettled reason, the marker is closed and nothing launches. Across all reloads the attempt is charged under one key. Recovery calls the ledger again for the same key, and the key refuses the repeat; I kept those repeated calls deliberately, so a cut between journaling and charging is still charged.
+2. **A finding outside segment 2.** I tried a guard inside `Segment1Enzo.invoke` (refuse when an in-flight record exists). It broke eight segment-1 and adapter tests, because their wiring launches attempts in a row without a close (`close_attempt` is optional in `Segment1Runner`). Segment 1's runner also ignores `close_attempt()`'s return value (`segment1.py:110,128`), which is the same gap you found here. I removed the adapter-level guard and left segment 1 unchanged for now. Should I make the matching segment-1 change, with the adapter guard and segment 1's test wiring updated, as its own increment?
+3. **Still deferred:** overlap, reservations, E1/T2b lineage, the CLI, and the run-wide retry history across segment 1→2.
+
+**Please check:** item 1, and give your answer on item 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending in "accepted" or "revise", and the PR #6 comment.
