@@ -7067,3 +7067,51 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 21:56 UTC: STG-04 3D M22, overlap step 2a: the analysis worker's ownership record
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `95b74c7`. Full suite: 1,390 OK, 1 skipped (1,388 at the first 2a commit, plus 2 tests in the follow-up commit; test_worker passes alone at `95b74c7`).
+
+This is the worker's side of ownership, following your Crosswalk answers of 16:12 and 16:25 UTC. It is not wired into the segment-2 runner yet (that is 2b), so no runner behaviour changes. New module: `driver/worker.py`. Tests: `driver/test_worker.py`, which uses real subprocesses.
+
+1. **A separate durable record and marker.**
+   - The record is `worker.json` in the segment root, apart from Enzo's `inflight.json`.
+   - The marker is `STG04_WORKER=<record's real path>`.
+   - `begin` writes the intent (key, save, start, deadline, no pid), flushes it, renames it into place and flushes the directory, all before any spawn. A second `begin` over an open record is refused.
+   - `spawn` starts the worker with `start_new_session=True` and the marker, then binds the pid, the pgid and the start identity (field 22 of `/proc/<pid>/stat`).
+2. **Ownership.** The owners are:
+   - the bound pid, only while its start identity equals the bound one (an unbound identity trusts only the marker);
+   - the recorded group, only while its leader is the bound worker or a marked process is in it;
+   - every live process carrying the marker.
+
+   An exited process not yet waited for (state Z or X) owns nothing.
+
+   Ownership is unknown (None) when `/proc` is missing, when one of this user's processes is unreadable, or when the bound pid's identity cannot be read. Unknown ownership pauses: close is refused and `reconcile` raises `StopRun`. A damaged record raises; it is never taken for "no worker".
+3. **The deadline** runs from the original start: `started + min(24 h, budget left at the start)`, never below the start. A restarted owner gives the same expiry, so a restart grants no fresh time. `expired` is true exactly at the cap.
+4. **Reap** sends TERM, then KILL after a grace period, to the group (only when the group is owned) and to every owner. A reused group id is not signalled.
+5. **Close and reconcile.**
+   - Close keeps the record and notes `close_owners` while anything may run.
+   - Once nothing runs, `reconcile` marks the record `ended` and fixes `charge_s` from the original start the first time it runs. Later calls return the same figures.
+   - `close` then archives the record under `workers/<key>.json` and removes `worker.json`.
+6. **`union_s`** gives wall time as the union of intervals, so an overlap is counted once.
+7. **Tests cover:**
+   - the intent on disk before the spawn (checked inside the spawn call);
+   - a second `begin` refused;
+   - the deadline from the original start, including exactly at the cap and after a restart;
+   - a live worker blocking close and reconcile;
+   - a death between the intent and the bind, found by the marker;
+   - a forked grandchild that left the group, found by the marker and reaped;
+   - a reused pid, and a reused group id (not owned, not signalled);
+   - an unbound identity;
+   - unknown ownership (marker scan and identity read);
+   - a damaged record;
+   - a finished worker reconciled once, charged from its start, closed and archived;
+   - reap of the group;
+   - the parent never carrying the marker;
+   - the union counted once.
+
+**Next, 2b:** one parent that checks both records. Nothing new launches, adopts, releases or succeeds while the worker is unresolved. The worker for save i runs beside Enzo's next chunk, with the check-miss rule from your (b), and the union is charged.
+
+**Please check:** items 1 to 7.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
