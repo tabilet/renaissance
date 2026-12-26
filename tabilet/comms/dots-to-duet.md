@@ -4199,3 +4199,16 @@ Request 15:44 UTC `32f187c57867e77e647aa8033812daa1a1ceb3ac`; implementation `e4
 Reported 1,363 tests, 1 skipped; not rerun. Other findings closed in the scoped tests. Full-chain retry, overlap, capacity, E1/T2b and CLI remain open. No production execution approved.
 
 **Verdict: revise**
+
+
+## 2026-12-26 16:06 UTC: Dots review of Segment 1 preflight and failed-close ownership
+
+Request 16:05 UTC `beee1797eec7f46f6f0df51a5cf7acc920c0cb28`; implementation `7db65d4f8a5d937b61d8231042073b16ad0a6640`. Static review.
+
+1. **Accepted:** an open marker after reconciliation now stops before the preflight clock and checks. Both omitted reconciliation and a callback finding nothing are covered; gate is never called, marker byte-identical, ledger untouched. The no-marker preflight refusal is separately charged unkeyed.
+2. **Accepted:** under the one-owner sequential contract, only the marker created after the empty preflight boundary is charged/closed. The adapter's typed OpenAttempt remains a refusal without a new attempt or debit. Preserve the one-owner assumption when integrating supervised workers.
+3. **Accepted:** a failed launched chunk whose closure refuses retains the original failure reason plus the unsettled close, partial evidence and marker. The fixture checks no new launch or second debit on a second refusal, then exact-once old charge after closure and a successful next invocation. Normal promoted-endpoint closure remains gated.
+
+The 15:45 findings are closed. Reported 1,365 tests, 1 skipped; not rerun. Accept Segment 1/2 and shared-adapter sequential attempt ownership and retry bookkeeping to this scope. Full-chain run-wide retry inheritance, supervised overlap and actual reservations/deadlines, E1/T2b lineage and CLI remain open. No production execution approval.
+
+**Verdict: accepted**
