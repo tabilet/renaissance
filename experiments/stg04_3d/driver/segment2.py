@@ -271,6 +271,7 @@ class Segment2Runner:
             self.done = [dict(x) for x in done]           # the predicates read the last save
             bad += [f"resume: {q}" for q in self._resume_problems(resume)]
         if bad:
+            self._charge_open_tries(state)
             raise ValueError("the segment-2 journal cannot be resumed: " + "; ".join(bad))
         self.done = [dict(x) for x in done]
         self.resume = dict(resume)
@@ -286,6 +287,17 @@ class Segment2Runner:
         return self
 
     # -- the analysis step after each save (Dots' design answer of Dec 25: one runner) -----
+    def _charge_open_tries(self, state):
+        """A refused reload of this run's journal still charges, once under its key, each try a
+        death left started (Dots, Dec 26 10:37 UTC, item 2): nothing is read or recomputed, and
+        the refusal stands."""
+        if self.charge is None or not isinstance(state.get("checks"), dict):
+            return
+        for c in state["checks"].values():
+            for t in (c or {}).get("tries", []):
+                if t.get("state") == "started" and isinstance(t.get("key"), str) and isinstance(t.get("t0"), (int, float)):
+                    self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+
     def _reauthenticated(self, entries):
         """The journaled pairs that still hold, re-checked from their records (never from a
         flag): a contiguous prefix of the saves done. The first that does not hold, and every

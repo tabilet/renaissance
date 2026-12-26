@@ -28,6 +28,7 @@ import json
 from experiments.stg04_3d.driver.store import Divergence, ReadBackMismatch, RecordStore, _canon, decode, unique
 
 PASSES = ("reducer", "reference")
+_write, _link = os.write, os.link           # indirections for tests (a short write, a failed link)
 
 
 class PairFailed(RuntimeError):
@@ -36,6 +37,10 @@ class PairFailed(RuntimeError):
 
 class SourceChanged(PairFailed):
     """The save's dump no longer matches its seal: nothing is read, and the run stops."""
+
+
+class EvidenceIncomplete(PairFailed):
+    """A candidate's retained copy is not its complete bytes: the try cannot count."""
 
 
 class PredecessorChanged(PairFailed):
@@ -52,6 +57,11 @@ def _fsync_dir(d):
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def _sha_file(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
 def digest_of(env):
@@ -92,17 +102,28 @@ class PairProcessor:
         tmp = dst + ".tmp"
         if os.path.lexists(dst) or os.path.lexists(tmp):
             raise PairFailed(f"the try {attempt} already holds {what}: a try key is never reused")
+        data = _canon(obj).encode()
+        want = hashlib.sha256(data).hexdigest()
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
         try:
-            os.write(fd, _canon(obj).encode())
+            left = memoryview(data)
+            while left:                                # a short write is continued, never ignored
+                n = _write(fd, left)
+                if n <= 0:
+                    raise OSError(f"no progress writing {what}")
+                left = left[n:]
             os.fsync(fd)
         finally:
             os.close(fd)
+        if _sha_file(tmp) != want:
+            raise EvidenceIncomplete(f"{what}'s temporary is not the complete candidate")
         self._cut(what)
-        os.link(tmp, dst)                          # no-clobber publication, then the temporary goes
+        _link(tmp, dst)                            # no-clobber publication, then the temporary goes
         os.unlink(tmp)
         _fsync_dir(d)
-        return os.path.relpath(dst, self.root)
+        if _sha_file(dst) != want:
+            raise EvidenceIncomplete(f"{what}'s published copy is not the complete candidate")
+        return {"path": os.path.relpath(dst, self.root), "sha256": want}
 
     def _cut(self, what):
         """A test hook: a death after a candidate's temporary is written."""
@@ -160,19 +181,20 @@ class PairProcessor:
                 if env is None or digest_of(env) != prev[k]:
                     raise PredecessorChanged(f"the {k} record of save {i - 1} does not authenticate")
                 prev_recs[k] = env["record"]
-        envs = {}
+        envs, kept = {}, {}
         try:
             for k in PASSES:
                 rec = self.passes[k](snap, prev_recs[k])
                 if not isinstance(rec, dict):
                     raise PairFailed(f"the {k} pass returned no record for save {i}")
                 envs[k] = {"identity": self._identity(k, i, seal, prev), "record": rec}
-                self._keep(i, attempt, k, envs[k])         # a partial result is evidence too
+                kept[k] = {"path": None, "sha256": digest_of(envs[k]), "retained": "not published"}
+                kept[k] = dict(self._keep(i, attempt, k, envs[k]), retained="complete")   # a partial result too
             bad = self._problems(i, path, seal, prev, envs)
         except Exception as e:
-            self._keep(i, attempt, "comparison", self._comparison(i, attempt, envs, [str(e) or type(e).__name__]))
+            self._keep(i, attempt, "comparison", self._comparison(i, attempt, kept, [str(e) or type(e).__name__]))
             raise
-        self._keep(i, attempt, "comparison", self._comparison(i, attempt, envs, bad))
+        self._keep(i, attempt, "comparison", self._comparison(i, attempt, kept, bad))
         if bad:
             raise PairFailed("; ".join(bad))
         for k in PASSES:
@@ -209,13 +231,13 @@ class PairProcessor:
             return p
         return self._problems(i, path, entry.get("seal"), prev, envs)
 
-    def _comparison(self, i, attempt, envs, bad):
-        """The pre-commit judgement of one try: which candidates it saw (their paths and
-        digests) and whether they agreed. Whether the pair was committed and counted is the
-        runner's journal's to say."""
+    def _comparison(self, i, attempt, kept, bad):
+        """The pre-commit judgement of one try: each candidate it made, with the path and the
+        SHA-256 of the copy actually retained, or "not published" where no complete copy exists
+        (its digest is then the candidate's, for reference only); and whether they agreed. Whether
+        the pair was committed and counted is the runner's journal's to say."""
         return {"save": i, "try": attempt, "agree_before_commit": not bad, "why": "; ".join(bad),
-                "candidates": {k: {"path": os.path.join("attempts", attempt, k + ".json"), "sha256": digest_of(v)}
-                               for k, v in envs.items()}}
+                "candidates": {k: dict(v) for k, v in kept.items()}}
 
     def _stored(self, k, i):
         """The stored record when its file's bytes are the canonical form of what they hold and

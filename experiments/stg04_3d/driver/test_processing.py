@@ -316,7 +316,8 @@ class DurableChecks(Processing):
         with self.assertRaises(ValueError) as e:            # a restart refuses the changed save outright
             self.proc_runner(FakeEnzo([]), self.processor(), charge=led).load(self.read())
         self.assertIn("changed since it was sealed", str(e.exception))
-        self.assertEqual(led.calls.count("process-0-1-first"), 1)
+        self.assertEqual(led.calls.count("process-0-1-first"), 2)      # asked again by the refused load,
+        self.assertEqual([k for k in led.keys if k.startswith("process")], ["process-0-1-first"])  # charged once
         # without the cut: the terminal outcome is journaled after its charge
         self.tearDown()
         self.setUp()
@@ -384,3 +385,62 @@ class DurableChecks(Processing):
         self.assertEqual([(t["key"], t["state"]) for t in tries],
                          [("process-0-1-first", "passed"), ("process-0-2-retry", "interrupted"),
                           ("process-0-3-retry", "passed")])
+
+    def test_a_short_write_is_completed_and_the_digest_is_of_the_retained_bytes(self):
+        import hashlib
+        from unittest import mock
+        real = os.write
+        with mock.patch.object(pr, "_write", lambda fd, b: real(fd, bytes(b[:7]))):
+            self.r = self.started_with(FakeEnzo([["sample"]]), self.processor())
+            self.r.step()
+            self.r.drain()
+        att = os.path.join(self.root, "records", "attempts", "process-0-1-first")
+        cmp = json.load(open(os.path.join(att, "comparison.json")))
+        for k, v in cmp["__dict__"]["candidates"]["__dict__"].items():
+            v = v["__dict__"]
+            with open(os.path.join(self.root, "records", v["path"]), "rb") as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest(), v["sha256"])
+            self.assertEqual(v["retained"], "complete")
+
+    def test_a_failed_publication_is_reported_as_such_and_never_counts(self):
+        import hashlib
+        from unittest import mock
+        real = os.link
+
+        def link(a, b):
+            if b.endswith("reference.json"):
+                raise OSError("no space left")
+            return real(a, b)
+        with mock.patch.object(pr, "_link", link):
+            self.r = self.started_with(FakeEnzo([["sample"]]), self.processor())
+            self.r.step()
+            with self.assertRaises(chain.Failure):
+                self.r.drain()                              # both tries fail to keep their evidence
+        self.assertEqual(self.r.processed, [])
+        att = os.path.join(self.root, "records", "attempts", "process-0-1-first")
+        self.assertEqual(sorted(os.listdir(att)), ["comparison.json", "reducer.json", "reference.json.tmp"])
+        cand = json.load(open(os.path.join(att, "comparison.json")))["__dict__"]["candidates"]["__dict__"]
+        ref, red = cand["reference"]["__dict__"], cand["reducer"]["__dict__"]
+        self.assertEqual((ref["path"], ref["retained"]), (None, "not published"))
+        with open(os.path.join(self.root, "records", red["path"]), "rb") as f:
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), red["sha256"])
+        self.assertEqual([t["state"] for t in self.read()["checks"]["0"]["tries"]], ["failed", "failed"])
+
+    def test_a_cut_before_the_charge_then_a_changed_seal_still_charges_once(self):
+        led = Ledger()
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(), charge=led,
+                                   hook=die_at("process-started"))
+        self.r.step()
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()                                   # dies with the try journaled as started
+        p = os.path.join(self.root, self.r.done[0]["path"])
+        os.chmod(p, 0o644)
+        with open(p, "a") as f:
+            f.write("# changed\n")
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                self.proc_runner(FakeEnzo([]), self.processor(), charge=led).load(self.read())
+        self.assertEqual(led.calls.count("process-0-1-first"), 2)
+        self.assertEqual(list(k for k in led.keys if k.startswith("process")), ["process-0-1-first"])
+        self.assertGreater(led.keys["process-0-1-first"], 0.0)
+        self.assertEqual((self.red.calls, self.ref.calls), (0, 0))

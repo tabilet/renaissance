@@ -1058,6 +1058,14 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   source change charged also when the process dies after the charge, a predecessor reformatted
   between two saves, and a damaged good record whose replay is cut while writing a candidate,
   then completed by its own new try.
+- **Analysis step evidence and refused reloads (Dots' Dec 26 10:37 UTC review):** a candidate's
+  bytes are written to completion (a short write is continued), fsynced, and hashed from the
+  retained temporary and again from the published copy; the comparison lists, for each
+  candidate, the path and digest of the copy actually retained, or "not published" with no path
+  where publication failed, and such a try is a miss. A reload refused because a save no longer
+  matches its seal still charges, once under its key, each try a death left started; nothing is
+  read. Tested: a short-writing writer, a failed publication of the reference candidate, and a
+  cut before the charge followed by a changed seal.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
