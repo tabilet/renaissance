@@ -13,117 +13,158 @@ from experiments.stg04_3d.driver import test_processing as TP
 from experiments.stg04_3d.driver.test_processing import Pass
 from experiments.stg04_3d.driver.test_segment2 import FakeEnzo
 
-P, RV, S2, RT = "test_processing", "test_run_and_verify", "test_segment2", "test_chain_replay"
+P, RV, S2, RT, S1, D = ("test_processing", "test_run_and_verify", "test_segment2", "test_chain_replay",
+                        "test_segment1", "test_driver")
 
-# chain.Driver case -> (where the runner carries it, how)
+# chain.Driver case -> (kind, [module:Class.test ...], note). Kinds (Dots, 14:03 UTC, item 2):
+#   replayed    the runner test does what the chain case does, through the runner
+#   runner rule the runner keeps a different, reviewed rule, which its test shows
+#   partial     runner tests carry part of the case; the note says what remains and where
+#   shared      the very module the runner uses, tested by the chain case itself
+#   deferred    the supervised overlap or the processing-output reservation (later increments)
+#   segment 1   segment 1's runner, tested in test_segment1
+# Every named test is checked to exist.
 MAP = {
     "NormalRun.test_endpoint_and_files":
-        (RT, "Replay.test_normal_run_releases_every_transient_and_keeps_the_rest"),
+        ("replayed", [f"{RT}:Replay.test_normal_run_releases_every_transient_and_keeps_the_rest"], ""),
     "NormalRun.test_records_agree_in_both_stores":
-        (P, "Processing.test_order_and_drain; every pair re-authenticated both ways on reload"),
+        ("replayed", [f"{P}:Processing.test_order_and_drain"], "every pair re-authenticated both ways on reload"),
     "SlowAndKilledPasses.test_slow_reducer_enzo_waits_nothing_deleted_early":
-        ("deferred", "the supervised overlap of processing with the next chunk is a later increment; "
-                     "sequentially, chunk j waits for saves through j - 2 (Processing.test_order_and_drain) "
-                     "and only processed saves are released (Retention)"),
+        ("partial", [f"{P}:Processing.test_order_and_drain",
+                     f"{P}:Retention.test_processed_transients_are_released_with_a_receipt_and_retained_saves_never"],
+         "sequentially chunk j waits for saves through j - 2 and only processed saves are released; "
+         "a slow pass beside a running chunk, and its stall accounting, are the deferred overlap"),
     "SlowAndKilledPasses.test_reducer_killed_mid_dump":
-        (RT, "Replay.test_a_killed_pass_is_retried_and_counts_no_failure"),
+        ("replayed", [f"{RT}:Replay.test_a_killed_pass_is_retried_and_counts_no_failure",
+                      f"{P}:DurableChecks.test_a_death_inside_a_pass_is_an_interrupted_try"], ""),
     "SlowAndKilledPasses.test_reference_killed_and_stalled":
-        (RT, "Replay.test_a_killed_pass_is_retried_and_counts_no_failure (killed); a stall is the "
-             "deferred overlap's timeout, and a pass that dies is DurableChecks.test_a_death_inside_a_pass_is_an_interrupted_try"),
+        ("partial", [f"{RT}:Replay.test_a_killed_pass_is_retried_and_counts_no_failure"],
+         "the killed reference is replayed; a stalled pass needs the deferred overlap's timeout"),
     "SlowAndKilledPasses.test_disagreement_holds_the_dump_and_keeps_evidence":
-        (P, "Processing.test_a_disagreement_is_retried_once_from_the_dump; DurableChecks.test_a_rejected_pair_is_kept"),
+        ("replayed", [f"{P}:Processing.test_a_disagreement_is_retried_once_from_the_dump",
+                      f"{P}:DurableChecks.test_a_rejected_pair_is_kept"], ""),
     "SlowAndKilledPasses.test_persistent_disagreement_is_a_failure":
-        (RT, "Replay.test_a_second_miss_is_the_run_s_one_failure_then_fresh_tries"),
+        ("replayed", [f"{RT}:Replay.test_a_second_miss_is_the_run_s_one_failure_then_fresh_tries"], ""),
     "SlowAndKilledPasses.test_reference_memory_counts_in_the_watcher":
-        ("n/a", "watcher.stop_reason is shared code, tested in test_driver; the runner's memory gate is "
-                "the sealed memory plan (T3.test_memory_gate_stops_before_launch)"),
+        ("deferred", [], "the live combined Enzo, reducer and reference memory accounting is the supervised "
+                         "overlap's; watcher.stop_reason itself is shared code, and the sealed memory plan "
+                         "only gates each launch"),
     "EnzoFailures.test_killed_mid_chunk_resumes_from_last_verified":
-        (RT, "Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save"),
+        ("replayed", [f"{RT}:Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save"], ""),
     "EnzoFailures.test_second_failure_ends_the_run":
-        (RT, "Replay.test_a_second_failure_ends_the_run_also_after_a_restart"),
+        ("replayed", [f"{RT}:Replay.test_a_second_failure_ends_the_run_also_after_a_restart",
+                      f"{RT}:Replay.test_a_cut_failed_launch_counts_once_and_a_third_launch_is_never_made"], ""),
     "EnzoFailures.test_deletion_that_does_not_complete_starts_no_chunk":
-        (P, "Retention.test_no_space_rise_and_a_failing_delete_stay_stopped: by Dots' 11:16 UTC review a "
-            "failed release is a lasting stop, not a failure to retry, and no chunk starts"),
+        ("runner rule", [f"{P}:Retention.test_no_space_rise_and_a_failing_delete_stay_stopped"],
+         "by Dots' 11:16 UTC review a release that does not complete is a lasting stop, not a failure to "
+         "retry (chain.Driver ends in a second failure); no chunk starts either way"),
     "Corruption.test_each_injection_fails_verification":
-        (RV, "Verify.test_schema_failures and the Enzo-format verifier tests (the real verifier)"),
+        ("partial", [f"{RV}:Verify.test_schema_failures", f"{RV}:Verify.test_restart_check_failures_keep_evidence"],
+         "chain's stand-in injectors act on its fake dump format; the runner's real verifier is tested on "
+         "Enzo-format dumps against the frozen schema and the restart check"),
     "Corruption.test_bit_flip_and_swap_still_read_and_restart":
-        (RV, "Verify.test_restart_check_failures_keep_evidence"),
+        ("partial", [f"{RV}:Verify.test_restart_check_failures_keep_evidence"],
+         "the stand-in's read-and-restart of a corrupted dump; the real path compares the reloaded state"),
     "Corruption.test_read_back_mode_cannot_catch_write_corruption":
-        (RV, "Verify.test_fletcher32_required_in_that_mode; T3.test_write_check_is_explicit"),
+        ("partial", [f"{RV}:Verify.test_fletcher32_required_in_that_mode", f"{RV}:T3.test_write_check_is_explicit"],
+         "the write-time check is required and explicit; read-back only needs Peter's separate approval"),
     "Corruption.test_each_injection_pauses_the_driver_in_a_run":
-        (RT, "Replay.test_a_dump_that_fails_verification_is_retried_from_the_last_verified_save"),
+        ("replayed", [f"{RT}:Replay.test_a_dump_that_fails_verification_is_retried_from_the_last_verified_save"],
+         "one failing dump; the injectors themselves are the verifier's cases above"),
     "Duplicates.test_identical_is_unchanged_different_keeps_both":
-        ("shared", "store.RecordStore is the runner's own store; tested in test_driver"),
+        ("shared", [f"{D}:Duplicates.test_identical_is_unchanged_different_keeps_both"], "store.RecordStore"),
     "Duplicates.test_divergent_reprocessing_in_a_run":
-        (P, "DurableChecks.test_repeated_cuts_for_one_name_keep_every_copy; a differing second record is "
-            "set aside, never overwritten"),
+        ("replayed", [f"{P}:DurableChecks.test_repeated_cuts_for_one_name_keep_every_copy"],
+         "a differing second record is set aside, never overwritten"),
     "InterruptedCommit.test_each_crash_point_recovers_with_evidence":
-        ("shared", "store.RecordStore crash points; tested in test_driver"),
+        ("shared", [f"{D}:InterruptedCommit.test_each_crash_point_recovers_with_evidence"], "store.RecordStore"),
     "InterruptedCommit.test_interrupted_commit_in_a_run_deletes_nothing_early":
-        (P, "Processing.test_a_crash_inside_processing_resumes_without_a_second_record; Retention releases "
-            "only saves in the authenticated prefix"),
+        ("replayed", [f"{P}:Processing.test_a_crash_inside_processing_resumes_without_a_second_record",
+                      f"{P}:Retention.test_a_pair_that_no_longer_holds_is_not_released"], ""),
     "Gates.test_no_t2_evidence_and_no_waiver_holds_transients":
-        (RV, "AnalysisWiring.test_the_run_gate"),
-    "Gates.test_evidence_must_be_affirmative": ("shared", "gates.deletion_allowed; tested in test_driver"),
+        ("replayed", [f"{RV}:AnalysisWiring.test_the_run_gate"], ""),
+    "Gates.test_evidence_must_be_affirmative":
+        ("shared", [f"{D}:Gates.test_evidence_must_be_affirmative"], "gates.deletion_allowed"),
     "Gates.test_waiver_must_name_deletion_and_v1_and_never_enables_p1":
-        ("shared", "gates.Waiver; tested in test_driver"),
-    "Gates.test_t2_retention_policy_is_its_own": (RV, "AnalysisWiring.test_the_run_gate"),
+        ("shared", [f"{D}:Gates.test_waiver_must_name_deletion_and_v1_and_never_enables_p1"], "gates.Waiver"),
+    "Gates.test_t2_retention_policy_is_its_own": ("replayed", [f"{RV}:AnalysisWiring.test_the_run_gate"], ""),
     "Gates.test_retained_and_check_dumps_never_deleted":
-        (P, "Retention.test_retained_kinds_are_never_released_whatever_the_gate_says"),
+        ("replayed", [f"{P}:Retention.test_retained_kinds_are_never_released_whatever_the_gate_says"], ""),
     "Gates.test_competing_disk_use_pauses_for_peter":
-        (RV, "Segment2Wiring gate on measured free space (test_refusals_before_any_launch)"),
-    "Gates.test_launch_gate_is_wired": (RV, "Segment2Wiring.test_refusals_before_any_launch"),
-    "Gates.test_launch_gate_adds_the_stop_reserve": ("shared", "gates.launch_need; tested in test_driver"),
-    "Gates.test_segment1_needs_an_explicit_stop_plan": ("segment 1", "test_segment1"),
-    "Gates.test_segment1_writer_is_gated_after_launch": ("segment 1", "test_segment1"),
-    "Gates.test_segment1_retry_is_gated_again": ("segment 1", "test_segment1"),
-    "Gates.test_segment1_gate_for_each_adapter_chunk": ("segment 1", "test_segment1"),
+        ("partial", [f"{RV}:Segment2Wiring.test_refusals_before_any_launch",
+                     f"{S1}:Segment1.test_space_lost_between_chunks_pauses_before_the_next_invocation"],
+         "segment 2 measures free space before every launch and pauses; space taken during a chunk, between "
+         "writes, is the deferred reservation's"),
+    "Gates.test_launch_gate_is_wired": ("replayed", [f"{RV}:Segment2Wiring.test_refusals_before_any_launch"], ""),
+    "Gates.test_launch_gate_adds_the_stop_reserve":
+        ("shared", [f"{D}:Gates.test_launch_gate_adds_the_stop_reserve"], "gates.launch_need"),
+    "Gates.test_segment1_needs_an_explicit_stop_plan": ("segment 1", [], ""),
+    "Gates.test_segment1_writer_is_gated_after_launch": ("segment 1", [], ""),
+    "Gates.test_segment1_retry_is_gated_again": ("segment 1", [], ""),
+    "Gates.test_segment1_gate_for_each_adapter_chunk": ("segment 1", [], ""),
     "Gates.test_launch_gate_covers_every_transient_when_the_gate_holds":
-        ("deferred", "the production reservation for processing outputs is a later increment"),
+        ("deferred", [], "the production reservation for processing outputs"),
     "Gates.test_reservations_include_check_dumps_records_and_digests":
-        ("deferred", "the production reservation for processing outputs is a later increment"),
-    "Gates.test_write_gate": ("shared", "gates.write_gate; tested in test_driver"),
+        ("deferred", [], "the production reservation for processing outputs"),
+    "Gates.test_write_gate": ("shared", [f"{D}:Gates.test_write_gate"], "gates.write_gate"),
     "DeletionConfirmed.test_unlinked_file_held_open_is_not_confirmed":
-        (P, "Retention.test_logical_size_is_not_allocation; a release is confirmed only by freed allocation"),
+        ("replayed", [f"{P}:Retention.test_logical_size_is_not_allocation"],
+         "a release is confirmed only by freed allocation"),
     "DeletionConfirmed.test_delayed_release_is_confirmed_on_the_retry_without_double_credit":
-        (P, "Retention.test_a_cut_after_the_measurement_before_the_receipt_uses_the_same_baseline"),
+        ("replayed", [f"{P}:Retention.test_a_cut_after_the_measurement_before_the_receipt_uses_the_same_baseline"], ""),
     "DeletionConfirmed.test_competing_use_during_deletion_is_not_confirmed":
-        (P, "Retention.test_no_space_rise_and_a_failing_delete_stay_stopped"),
+        ("runner rule", [f"{P}:Retention.test_no_space_rise_and_a_failing_delete_stay_stopped"],
+         "not confirmed, and then a lasting stop"),
     "DeletionConfirmed.test_deletion_io_error_is_a_failed_check":
-        (P, "Retention.test_no_space_rise_and_a_failing_delete_stay_stopped"),
-    "DeletionConfirmed.test_confirmation_rule": (P, "Retention.test_a_confirmed_receipt_without_its_proof_stops_the_run"),
+        ("runner rule", [f"{P}:Retention.test_no_space_rise_and_a_failing_delete_stay_stopped"],
+         "a lasting stop, not a failed check to retry"),
+    "DeletionConfirmed.test_confirmation_rule":
+        ("replayed", [f"{P}:Retention.test_a_confirmed_receipt_without_its_proof_stops_the_run"], ""),
     "FailureRule.test_transition_verification_failure_is_retried_from_segment_1":
-        ("segment 1", "the transition is verified and sealed by segment 1 (test_segment1); segment 2 refuses "
-                      "a transition that does not authenticate (Identity.test_start_and_load_refuse_what_is_not_this_run)"),
-    "FailureRule.test_persistent_transition_failure_ends_the_run": ("segment 1", "test_segment1"),
+        ("segment 1", [f"{S2}:Identity.test_start_and_load_refuse_what_is_not_this_run"],
+         "segment 2 refuses a transition that does not authenticate; the run-wide retry history across the "
+         "segment 1 to 2 transition is for the full-chain integration"),
+    "FailureRule.test_persistent_transition_failure_ends_the_run": ("segment 1", [], ""),
     "FailureRule.test_drain_failure_once_and_persistently":
-        (RT, "Replay.test_the_drain_s_failure_rule"),
+        ("replayed", [f"{RT}:Replay.test_the_drain_s_failure_rule"], ""),
     "FailureRule.test_read_back_mismatch_is_a_failed_check":
-        (P, "DurableChecks.test_a_failed_publication_is_reported_as_such_and_never_counts"),
+        ("replayed", [f"{P}:DurableChecks.test_a_failed_publication_is_reported_as_such_and_never_counts"], ""),
     "FailureRule.test_retry_never_overwrites_the_failed_dump":
-        (RT, "Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save (the partial stays evidence)"),
+        ("replayed", [f"{RT}:Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save"],
+         "the partial dump stays as evidence"),
     "FailureRule.test_recovered_keys_are_replayed":
-        (P, "Processing.test_a_crash_inside_processing_resumes_without_a_second_record"),
-    "FailureRule.test_names_carry_exact_time_and_cycle": (S2, "the journal's saves carry their cycle and time"),
-    "FailureRule.test_unknown_digest_mode_is_refused": (RV, "T3.test_write_check_is_explicit"),
-    "FailureRule.test_wrong_shape_with_a_matching_digest_fails_step_2": (RV, "Verify.test_schema_failures"),
+        ("replayed", [f"{P}:Processing.test_a_crash_inside_processing_resumes_without_a_second_record"], ""),
+    "FailureRule.test_names_carry_exact_time_and_cycle":
+        ("partial", [f"{S2}:Flow.test_three_saves_with_a_checkpoint_and_a_receipted_release"],
+         "the runner names dumps by Enzo's own files and journals each save's exact cycle and time; there "
+         "are no stand-in names"),
+    "FailureRule.test_unknown_digest_mode_is_refused": ("replayed", [f"{RV}:T3.test_write_check_is_explicit"], ""),
+    "FailureRule.test_wrong_shape_with_a_matching_digest_fails_step_2":
+        ("partial", [f"{RV}:Verify.test_schema_failures"], "the real verifier's schema checks"),
     "Resume.test_fresh_process_resumes_one_verified_chain":
-        (RT, "Replay.test_a_fresh_process_resumes_after_a_journaled_failure"),
+        ("replayed", [f"{RT}:Replay.test_a_killed_driver_resumes_one_verified_chain",
+                      f"{RT}:Replay.test_a_fresh_process_resumes_after_a_journaled_failure"], ""),
     "Resume.test_store_round_trip_is_lossless_for_real_records":
-        (RV, "AnalysisWiring.test_tuple_key_products_survive_the_journal_intact_and_released"),
-    "Clock.test_seven_days": (RV, "Ledger.test_persists; Segment2Wiring budget refusals"),
-    "Clock.test_each_chunk_gets_the_remaining_budget": (RV, "Segment2Bounds.test_a_shorter_cap_bounds_the_attempt_and_promotion"),
-    "Clock.test_segment_1_failed_work_and_pauses_count": (RV, "Ledger.test_persists (one ledger for both segments)"),
-    "Clock.test_exact_168_hours_is_inside": ("shared", "the ledger's budget comparison; tested in test_driver"),
+        ("replayed", [f"{RV}:AnalysisWiring.test_tuple_key_products_survive_the_journal_intact_and_released"], ""),
+    "Clock.test_seven_days": ("partial", [f"{RV}:Ledger.test_persists"], "the run's ledger and its budget"),
+    "Clock.test_each_chunk_gets_the_remaining_budget":
+        ("replayed", [f"{RV}:Segment2Bounds.test_a_shorter_cap_bounds_the_attempt_and_promotion"], ""),
+    "Clock.test_segment_1_failed_work_and_pauses_count":
+        ("partial", [f"{RV}:Ledger.test_persists"], "one ledger for both segments"),
+    "Clock.test_exact_168_hours_is_inside": ("shared", [f"{D}:Clock.test_exact_168_hours_is_inside"], "the clock"),
     "Clock.test_endpoint_reached_with_the_drain_unfinished":
-        (P, "Processing.test_order_and_drain: complete() is false until the drain"),
+        ("replayed", [f"{P}:Processing.test_order_and_drain"], "complete() is false until the drain"),
     "Clock.test_second_failure_ranks_before_7_days":
-        (RT, "Replay.test_a_second_failure_ends_the_run_also_after_a_restart"),
-    "Clock.test_watcher_samples_every_30_s_during_chunks": ("shared", "watcher; tested in test_driver"),
+        ("partial", [f"{RT}:Replay.test_a_second_failure_ends_the_run_also_after_a_restart"],
+         "the second failure ends the run; its ranking against the budget is the ledger's"),
+    "Clock.test_watcher_samples_every_30_s_during_chunks":
+        ("deferred", [], "integrated sampling during chunks is the supervised overlap's"),
     "Clock.test_watcher_stop_mid_chunk_is_a_failure":
-        (RT, "Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save (a stopped launch is a chunk failure)"),
-    "Clock.test_watcher_rules": ("shared", "watcher; tested in test_driver"),
+        ("deferred", [], "a watcher stop injected mid-chunk is the supervised overlap's; a crashed launch is "
+                         "Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save"),
+    "Clock.test_watcher_rules": ("shared", [f"{D}:Clock.test_watcher_rules"], "watcher.stop_reason"),
 }
+KINDS = ("replayed", "runner rule", "partial", "shared", "deferred", "segment 1")
 
 
 class Mapping(unittest.TestCase):
@@ -138,19 +179,20 @@ class Mapping(unittest.TestCase):
         self.assertEqual(sorted(cases - set(MAP)), [])
         self.assertEqual(sorted(set(MAP) - cases), [])
 
-    def test_each_named_runner_test_exists(self):
+    def test_every_named_test_exists_and_each_kind_is_supported(self):
         import importlib
-        for case, (where, how) in MAP.items():
-            if where not in (P, RV, S2, RT):
-                continue
-            mod = importlib.import_module(f"experiments.stg04_3d.driver.{where}")
-            import re
-            m = re.match(r"([A-Za-z0-9_]+)\.(test_[A-Za-z0-9_]+)", how)
-            if not m:
-                continue
-            first, cls, meth = m.group(0), m.group(1), m.group(2)
+        for case, (kind, ids, note) in MAP.items():
             with self.subTest(case):
-                self.assertTrue(hasattr(getattr(mod, cls, None), meth), first)
+                self.assertIn(kind, KINDS)
+                if kind in ("replayed", "runner rule", "partial", "shared"):
+                    self.assertTrue(ids, "a claim of coverage names its tests")
+                if kind in ("partial", "deferred", "runner rule"):
+                    self.assertTrue(note, "what remains, or the rule kept, is said")
+                for ref in ids:
+                    mod, _, rest = ref.partition(":")
+                    cls, _, meth = rest.partition(".")
+                    m = importlib.import_module(f"experiments.stg04_3d.driver.{mod}")
+                    self.assertTrue(meth.startswith("test_") and callable(getattr(getattr(m, cls, None), meth, None)), ref)
 
 
 class Replay(TP.Retention):
@@ -265,6 +307,94 @@ class Replay(TP.Retention):
                     r.finish()
                     self.assertEqual(r.failures, [])
                     self.assertTrue(r.complete())
+
+    # Dots, 14:03 UTC, item 1: a failed launch is counted once and durably, across any cut
+    def nth(self, point, n):
+        seen = [0]
+
+        def hook(p):
+            if p == point:
+                seen[0] += 1
+                if seen[0] == n:
+                    raise s2.SimulatedCrash(p)
+        return hook
+
+    def held(self, r):
+        r.retention, r.free_bytes = (lambda i, kind: (False, "held")), self.free
+        return r
+
+    def reload(self, plans):
+        fake = FakeEnzo(plans)
+        return self.held(self.proc_runner(fake, self.processor()).load(self.read())), fake
+
+    CUTS = (("killed inside the launch", ["die"], None, 0),
+            ("before classification", ["partial"], "inventory", 2),
+            ("after the failure is journaled", ["crash"], "failure-journaled", 1),
+            ("after the charge, before the close", ["crash"], "charged", 2))
+
+    def test_a_cut_failed_launch_counts_once_and_a_third_launch_is_never_made(self):
+        for why, plan, point, n in self.CUTS:
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                r = self.held(self.started_with(FakeEnzo([["sample"], plan]), self.processor(),
+                                                hook=self.nth(point, n) if point else None))
+                r.advance()
+                with self.assertRaises(s2.SimulatedCrash):
+                    r.advance()
+                r2, _ = self.reload([["crash"]])          # the second failing launch
+                with self.assertRaises(s2.Terminal):
+                    r2.advance()
+                f = self.read()["failures"]
+                self.assertEqual(len(f), 2, f)
+                self.assertEqual(len({x["attempt"] for x in f}), 2)   # one per launch, never twice
+                r3, fake = self.reload([["sample"]])
+                with self.assertRaises(s2.Terminal):
+                    r3.advance()
+                self.assertEqual(fake.launched, [])        # no third launch
+
+    def test_a_cut_failed_launch_then_a_good_run_has_one_failure(self):
+        for why, plan, point, n in self.CUTS:
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                r = self.held(self.started_with(FakeEnzo([["sample"], plan]), self.processor(),
+                                                hook=self.nth(point, n) if point else None))
+                r.advance()
+                with self.assertRaises(s2.SimulatedCrash):
+                    r.advance()
+                for _ in range(2):                         # recovery may run more than once
+                    self.reload([])[0].complete()
+                r2, _ = self.reload([["sample"], ["sample"]])
+                self.go(r2)
+                self.assertEqual(len(r2.failures), 1)
+                self.assertTrue(r2.complete())
+
+    def test_a_cut_after_a_promotion_is_no_failure(self):
+        r = self.held(self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(),
+                                        hook=self.nth("promotion", 2)))
+        r.advance()
+        with self.assertRaises(s2.SimulatedCrash):
+            r.advance()
+        r2, _ = self.reload([["sample"]])
+        self.go(r2)
+        self.assertEqual(r2.failures, [])
+        self.assertTrue(r2.complete())
+
+    def test_a_killed_driver_resumes_one_verified_chain(self):
+        """chain.Driver's Resume case: the active driver is killed inside a launch; a fresh
+        process resumes from the last verified save with one failure."""
+        r = self.held(self.started_with(FakeEnzo([["sample"], ["die"]]), self.processor()))
+        r.advance()
+        with self.assertRaises(s2.SimulatedCrash):
+            r.advance()
+        r2, _ = self.reload([["sample"], ["sample"]])
+        self.go(r2)
+        self.assertEqual(len(r2.failures), 1)
+        self.assertIn("interrupted launch", r2.failures[0]["why"])
+        self.assertEqual([x["i"] for x in r2.done], [0, 1, 2, 3])
+        self.assertTrue(any("DD0079" in x for x in r2.evidence))
+        self.assertTrue(r2.complete())
 
     def test_a_changed_sealed_dump_is_not_retried(self):
         r = self.started_with(FakeEnzo([["sample"]] * 3), self.processor())

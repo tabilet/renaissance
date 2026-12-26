@@ -73,6 +73,10 @@ class FakeEnzo:
                 os.makedirs(os.path.join(cwd, "DD0078"))
                 open(os.path.join(cwd, "DD0078", "DD0078.cpu0000"), "w").close()
                 raise RuntimeError("Enzo crashed mid-chunk")
+            elif what == "die":                                # the driver's process dies mid-launch
+                os.makedirs(os.path.join(cwd, "DD0079"))
+                open(os.path.join(cwd, "DD0079", "DD0079.cpu0000"), "w").close()
+                raise s2.SimulatedCrash("killed mid-launch")
             elif what == "wrong-z":
                 dump(cwd, "redshift", i, c0 + 4, zf + 1e-6, 1, 1, z, T)
         return 0

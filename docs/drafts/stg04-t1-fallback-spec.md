@@ -1209,6 +1209,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   a fresh process after a journaled failure, the drain's rule, and a changed sealed dump. One
   case keeps the runner's own rule by Dots' 11:16 UTC review: a release that does not complete is
   a lasting stop, not a failure to retry.
+- **A failed launch counted durably (Dots' Dec 26 14:03 UTC review):** a launch's failure is
+  journaled, under its attempt id, before the attempt is charged and closed. On recovery an
+  attempt a death left open that promoted nothing is the run's failure, counted once under its
+  attempt id however often recovery runs; a cut after a durable promotion is no failure; an
+  interrupted analysis try stays under its own check rule. After the second failure no launch is
+  made, by step() or drain() as well. Tested: cuts inside the launch (the driver killed), before
+  classification, after the failure is journaled and after the charge, each followed by a second
+  failing launch (two failures, two distinct attempts, then no third launch) and by a good run
+  (one failure); a cut after a promotion; and chain.Driver's killed-driver resume. The replay map
+  now names each chain case's kind (replayed, runner rule, partial, shared, deferred, segment 1)
+  with explicit `module:Class.test` identifiers, all of which are checked to exist; live memory
+  accounting and watcher sampling and stops during chunks are deferred to the supervised overlap.
+  The run-wide retry history across the segment 1 to 2 transition is for the full-chain
+  integration.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

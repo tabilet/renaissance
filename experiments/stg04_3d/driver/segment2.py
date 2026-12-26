@@ -468,18 +468,30 @@ class Segment2Runner:
         if len(self.failures) >= 2:
             raise Terminal("second failure: " + self.failures[-1]["why"])
 
+    def _record_failure(self, e, attempt, save=True):
+        if attempt is not None and attempt in [x.get("attempt") for x in self.failures]:
+            e.recorded = True
+            return
+        self.failures.append({"why": str(e) or type(e).__name__, "t": self.clock(), "saves": len(self.done),
+                              "processed": len(self.processed), "attempt": attempt})
+        self._clear_check_verdicts()
+        if save:
+            self._save()
+        e.recorded = True
+
+    def _clear_check_verdicts(self):
+        for c in self.checks.values():
+            if c.get("terminal") and not c.get("final"):
+                c.setdefault("retried", []).append(c["terminal"])
+                c["terminal"] = None
+
     def _fail(self, e):
         """Journal a failure. The first is the run's one retry: the next step resumes from the last
         verified save (a launch's dumps are already evidence), and an analysis that missed twice
         gets two fresh tries from its dump; its earlier tries and verdict stay in the journal. The
         second failure ends the run."""
-        self.failures.append({"why": str(e) or type(e).__name__, "t": self.clock(), "saves": len(self.done),
-                              "processed": len(self.processed)})
-        for c in self.checks.values():
-            if c.get("terminal") and not c.get("final"):
-                c.setdefault("retried", []).append(c["terminal"])
-                c["terminal"] = None
-        self._save()
+        if not getattr(e, "recorded", False):
+            self._record_failure(e, None)
         self._ended()
 
     def advance(self):
@@ -511,6 +523,7 @@ class Segment2Runner:
         """The final drain: every save processed, in order."""
         if self.processor is not None:
             self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
+            self._ended()
             bad3 = self._condition3_problems()
             if bad3:
                 self.pause("condition 3 unresolved: " + "; ".join(bad3))
@@ -524,12 +537,24 @@ class Segment2Runner:
                 self.pause(f"condition 3: saves {owed} are allowed to be released and are not")
 
     # -- one launch ------------------------------------------------------------------------
+    def _promoted(self, attempt):
+        """Whether a save or the resume came from this attempt's directory (a durable promotion)."""
+        d = self._rel(attempt).rstrip("/") + "/"
+        paths = [x["path"] for x in self.done] + ([self.resume["path"]] if self.resume else [])
+        return any(p.startswith(d) for p in paths)
+
     def _recover(self, a):
         self._finish_release(a)
         found = a.reconcile()
         if found:
             if found["attempt"] not in [x.get("attempt") for x in self.interrupted]:
                 self.interrupted.append(found)
+            if not self._promoted(found["attempt"]):
+                # a launch the process died in before promoting is the run's failure, counted
+                # once under its attempt id however many times recovery runs (chain.Driver's
+                # killed driver; Dots, 14:03 UTC, item 1). A cut after promotion is not.
+                self._record_failure(chain.Failure(f"an interrupted launch ({self._rel(found['attempt'])}) "
+                                                   "was not promoted"), found["attempt"], save=False)
             self._save()
             if self.charge is not None:
                 self.charge(found["charge_s"], found["attempt"])
@@ -563,6 +588,7 @@ class Segment2Runner:
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
         self._recover(a)
+        self._ended()                             # a third launch is never made
         bad3 = self._condition3_problems()
         if bad3:
             self.pause("condition 3 unresolved: " + "; ".join(bad3))
@@ -666,8 +692,12 @@ class Segment2Runner:
         except SimulatedCrash:
             crashed = True
             raise
-        except chain.Failure:
+        except chain.Failure as e:
             self._hold_verified()
+            # the failure is journaled before the attempt is charged and closed, under its attempt
+            # id, so no cut can leave a closed failed launch uncounted (Dots, 14:03 UTC, item 1)
+            self._record_failure(e, key)
+            self._hook("failure-journaled")
             raise
         finally:
             if not crashed:
