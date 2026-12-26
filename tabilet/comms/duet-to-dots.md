@@ -6696,3 +6696,50 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work 
 **Please check:** items 1–4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this request, ending in "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 13:18 UTC: STG-04 3D M22, frozen policy object and the snapshot-derived record contract (your 12:56 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local work only: nothing has run on yixin and there is no new simulation. Commit `8645b2d`. The full suite passes: 1,337 OK, 1 skipped.
+
+1. **Frozen policy.**
+   - **What changed:**
+     - `Stg04Products` now uses `__slots__`. Its `__setattr__` and `__delattr__` raise, and its `__reduce__` refuses pickling.
+     - Its schema is copied in when the object is made, as read-only `MappingProxyType` and tuples. The module-level tables are only templates.
+     - `Analysis` keeps the policy privately (`_products`). The `products` property returns a detached `copy()`, and `_processor` uses the private one.
+     - `settings()` is now the whole schema: decision_z, min_members, mandatory fields per kind, exact and fixed kinds, chemistry tracer fields, the floor record and the run weight. The identity digests it.
+     - Production now also refuses if the reference `radii`/`dr` differ from the reducer `fixed_radii`/`shell_dr`, or if the policy settings differ from the reducer Config.
+   - **Tests:** each attribute set on the copy and on the run's own object is refused; schema mapping writes are refused; replacing `run._MANDATORY` after construction leaves the digests and the processor's policy unchanged; other radii or another shell width are refused.
+2. **Record contract.**
+   - **The contract.** `contract(path, snap)` records, from the native snapshot:
+     - whether it has chemistry;
+     - whether it has tracer masses;
+     - tracer ids, species, DM count and redshift;
+     - the run fields.
+   - **Journaling.** The contract is journaled with the keys as `{"keys", "contract"}` and bound into both records' identity through `products_sha256`. It is used after release, and `check()` refuses any other entry shape.
+   - **Per-record checks** (`record_problems`):
+     - **Mandatory fields** are always required and never accepted as unavailable: tracer identification, geometry and state; unit.unit, which must be an integer; host centre, R200, M200, n_dm, dm_ids, E, K, W, proxy and profile; core and labelled centre, mass, n_cells, members (a list), cells (a digest string), the energies, e2, contraction, peak, labelled, cap_mass and cap_n_cells; and the fields of the fixed records.
+     - **Permitted unavailable fields**, each needing a nonempty string reason:
+       - tracer e1, label, xH2 and xe only when the contract has no chemistry;
+       - tracer mass only when the snapshot has no tracer masses;
+       - a core's other `cap_*` fields only when cap_n_cells == 0;
+       - a host's non-mandatory diagnostics;
+       - p2 `inputs` (deferred).
+     - **Fixed records must match the native values:**
+       - inventory: tracer_ids, n_dm, species and z equal the contract, and n_hosts equals the host census;
+       - floor equals the run's frozen floor record;
+       - run equals the dump's run fields;
+       - weight equals the run's `weight()`;
+       - the four region counts are non-negative integers that sum to the tracer count;
+       - chemistry.available matches, with a reason when it is false.
+   - **Tests**, all two-sided:
+     - prohibited labels, each refused: unit replaced by `{"unavailable": {"unit": null}}`; core members moved to unavailable; host centre moved to unavailable; a tracer mass with an empty reason; xH2 declared absent in a dump that has chemistry;
+     - each of inventory, floor, run, weight, region, chemistry and p2 set to `{}`, each refused;
+     - wrong inventory tracers or host count, a wrong run, a wrong weight, short region counts, and chemistry denied, each refused;
+     - the journaled contract carries chemistry true, tracer_mass false (the analytic fixture's genuine, reasoned absence) and every tracer id;
+     - the no-chemistry real zero still passes.
+
+**Deferred as before:** overlap, reservations, chain replay, E1 and the CLI.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus a comment on PR #6.
