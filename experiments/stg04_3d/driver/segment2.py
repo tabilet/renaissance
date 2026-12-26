@@ -459,6 +459,11 @@ class Segment2Runner:
             self._process_through(len(self.done) - 1)
             for k in range(1, len(self.done) - 1):    # the processed transients the steps left
                 self._release_save(k)
+            if len(self.processed) < len(self.done) or self._prefix_problems(len(self.done) - 1) is not None:
+                self.pause("the drain left saves unprocessed")
+            owed = self._eligible_unreleased(len(self.done) - 1)
+            if owed:
+                self.pause(f"condition 3: saves {owed} are allowed to be released and are not")
 
     # -- one launch ------------------------------------------------------------------------
     def _recover(self, a):
@@ -489,6 +494,7 @@ class Segment2Runner:
         self._recover(a)
         return len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
             and self.releasing is None and not self._condition3_problems() \
+            and not self._eligible_unreleased(len(self.done) - 1) \
             and (self.processor is None or (len(self.processed) == len(self.done)
                                             and self._prefix_problems(len(self.done) - 1) is None))
 
@@ -508,6 +514,9 @@ class Segment2Runner:
                 self._release_save(k)
             if self._prefix_problems(i - 2) is not None or len(self.processed) < i - 1:
                 self.pause("condition 2 does not hold after the releases")
+            owed = self._eligible_unreleased(i - 2)
+            if owed:
+                self.pause(f"condition 3: saves {owed} are allowed to be released and are not")
         bad = self._schedule_problems()
         if bad:
             self.pause("segment 2: " + "; ".join(bad))
@@ -688,16 +697,53 @@ class Segment2Runner:
         return k == 0 or self.sched["saves"][k]["kind"] in self.RETAINED
 
     def _condition3_problems(self):
-        """An unresolved condition 3 stops every later launch, drain and completion until Peter
-        decides: a deletion that was attempted and left files (partial, or all kept after an
-        attempt), a deletion not confirmed by the fresh free-space measurement, a release refused
-        because the dump no longer authenticated, or a second intent for the same save."""
+        """An unresolved or unproven condition 3 stops every later launch, drain and completion
+        until Peter decides (Dots, Dec 26 11:16 and 11:35 UTC): any release record that is not a
+        confirmed full deletion (a partial deletion, one not confirmed by the fresh free-space
+        measurement, an attempted deletion that left every file, a refused or unmatched intent,
+        a second intent for one save), save a reconciliation marked retryable; and any save marked
+        released whose receipt is not proved: the same receipt in the release record, its seal
+        manifest authenticating with a nonempty inventory, a positive whole-byte allocation, no
+        names left, and free space risen from the intent's baseline by at least that allocation."""
+        from experiments.stg04_3d.driver import dump_seal as ds
         p = []
+        for r in self.released:
+            if "save" not in r or r.get("retry"):
+                continue
+            if not (r.get("state") == "deleted" and r.get("confirmed")):
+                p.append(f"release of save {r.get('save')!r}: {r.get('state')}"
+                         f"{'' if r.get('confirmed') else ', not confirmed'}")
         for x in self.done:
             r = x.get("released")
-            if r and not (r.get("state") == "deleted" and r.get("confirmed")):
-                p.append(f"save {x['i']}: release {r.get('state')}{'' if r.get('confirmed', True) else ', not confirmed'}")
+            if not r:
+                continue
+            if not (r.get("state") == "deleted" and r.get("confirmed")):
+                p.append(f"save {x['i']}: release {r.get('state')}, not resolved")
+                continue
+            match = [y for y in self.released if y.get("save") == x["i"] and y.get("path") == x["path"]
+                     and y.get("digest") == x["digest"] and y.get("state") == "deleted" and y.get("confirmed")]
+            keys = ("state", "left", "confirmed", "alloc_bytes", "before_bytes", "after_bytes")
+            ints = [r.get(k) for k in ("alloc_bytes", "before_bytes", "after_bytes")]
+            q, m = ds.sealed_manifest(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
+            if (len(match) != 1 or {k: match[0].get(k) for k in keys} != {k: r.get(k) for k in keys}
+                    or any(not isinstance(v, int) or isinstance(v, bool) for v in ints) or r.get("left") != []
+                    or ints[0] <= 0 or ints[2] - ints[1] < ints[0] or q or not m["files"] or self._retained(x["i"])):
+                p.append(f"save {x['i']}: its release receipt is not proved")
         return p
+
+    def _eligible_unreleased(self, upto):
+        """Saves through upto that the gate allows to be released and that have no confirmed
+        receipt yet: condition 3 owes them before the next chunk, the drain or completion."""
+        if self.retention is None or self.free_bytes is None:
+            return []
+        out = []
+        for k in range(1, min(upto, len(self.done) - 1) + 1):
+            x = self.done[k]
+            if self._retained(k) or x["path"] == self.resume["path"] or x["path"] in self.evidence:
+                continue
+            if self.retention(k, self.sched["saves"][k]["kind"])[0] and not x.get("released"):
+                out.append(k)
+        return out
 
     def _prefix_problems(self, k):
         """The first save at or before k whose pair no longer holds against its predecessor, or None."""
@@ -725,8 +771,9 @@ class Segment2Runner:
         m = self._prefix_problems(k)
         if m is not None:                          # the prefix no longer holds: nothing is deleted
             self._drop_from(m)                     # terminal if a released pair is in the way
-            self._process_through(k)               # replayed now, then the release waits a step
-            return
+            self._process_through(k)               # remade now, from the dumps
+            if self._prefix_problems(k) is not None:
+                self.pause(f"condition 3: the pairs through save {k} do not hold after being remade")
         if x.get("release_intents", 0) >= 2:
             x["released"] = {"state": "kept", "attempted": True, "confirmed": False, "at": self.clock(),
                              "why": "two release intents left the files in place"}
@@ -787,13 +834,13 @@ class Segment2Runner:
             receipt = {"state": state, "left": left, "confirmed": confirmed, "alloc_bytes": rel["alloc_bytes"],
                        "before_bytes": rel["before_bytes"], "after_bytes": after, "attempted": attempted,
                        "at": self.clock()}
-        retry = receipt["state"] == "kept" and attempted is None   # a death before the deletion: once more
+        retry = x is not None and receipt["state"] == "kept" and attempted is None   # died before deleting
         if x is not None and not retry:
             x["released"] = receipt
-        self.released.append({"save": k, "path": path, "digest": rel.get("digest"), **receipt})
+        self.released.append({"save": k, "path": path, "digest": rel.get("digest"), **receipt, "retry": retry})
         self.releasing = None
         self._save()
-        if x is not None and not retry and not (receipt["state"] == "deleted" and receipt["confirmed"]):
+        if not retry and not (receipt["state"] == "deleted" and receipt["confirmed"]):
             self.pause(f"condition 3: the release of save {k} is {receipt['state']}"
                        f"{'' if receipt['confirmed'] else ', not confirmed by a fresh free-space measurement'}")
 

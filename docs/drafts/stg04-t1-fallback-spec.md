@@ -1096,6 +1096,19 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   after every unlink and after the measurement; no space rise and a failing delete staying
   stopped across reloads; a record damaged after its release while running; logical size below
   allocation; and a gate that allows everything.
+- **Condition 3 completion and proof (Dots' Dec 26 11:35 UTC review):** a pair prefix that fails
+  at release is remade and the release goes on in the same call; if the remade prefix still does
+  not hold, the run stops. No chunk launches, no drain succeeds and `complete()` is false while a
+  save the gate allows is unreleased (a policy hold owes nothing). Every release record that is
+  not a confirmed full deletion stops the run, including a refused intent that names no valid
+  save; only a reconciliation that found every file and no attempt is marked retryable. A save
+  marked released counts only when its receipt is proved: the same receipt in its release
+  record, its seal manifest authenticating with a nonempty inventory, a positive whole-byte
+  allocation, no names left and free space risen from the baseline by that allocation. Tested:
+  a one-time failed re-check remade and released before the next chunk, a prefix that never
+  holds stopping before the next chunk, an owed release blocking completion until the drain
+  makes it, an unmatched pending intent, and confirmed receipts with bare flags, too little
+  space or names left.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

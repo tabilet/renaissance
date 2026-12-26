@@ -545,13 +545,69 @@ class Retention(Processing):
                 return ["changed"]
             return orig(e, p, prev)
         r.processor.check = once
-        r.step()
-        self.assertNotIn("released", r.done[1])           # nothing deleted; the pair made again
-        self.assertTrue(os.path.exists(os.path.join(self.root, r.done[1]["path"])))
-        self.assertEqual(self.freed[0], 0)
+        r.step()                                          # remade, then released before the next chunk
         self.assertEqual(len(r.processed), 2)
         ev = os.listdir(os.path.join(self.root, "records", "reducer", "evidence"))
         self.assertTrue([f for f in ev if f.startswith("save0001.unverified")])
+        self.assertTrue(r.done[1]["released"]["confirmed"])
+
+    def test_a_prefix_that_will_not_hold_stops_before_the_next_chunk(self):
+        ex, seen = self.watched([["sample"], ["sample"], ["sample"]])
+        r = self.started_with(ex, self.processor(), delete=self.delete)
+        self.r = r
+        r.retention, r.free_bytes = (lambda i, kind: (kind == "transient", kind)), self.free
+        r.step()
+        r.step()
+        r._prefix_problems = lambda k: 1                  # save 1's pair never holds
+        with self.assertRaises(chain.StopRun):
+            r.step()
+        self.assertEqual(len(seen), 2)                    # chunk 3 never launched
+        self.assertNotIn("released", r.done[1])
+
+    def test_an_eligible_save_owed_a_release_blocks_completion(self):
+        r = self.run_with(allow=lambda i, kind: (False, "held"))
+        for _ in range(3):
+            r.step()
+        r.drain()
+        self.assertTrue(r.complete())                     # held by the gate: nothing owed
+        r.retention = lambda i, kind: (kind == "transient", kind)
+        self.assertFalse(r.complete())                    # now allowed and not released: owed
+        r.drain()                                         # the drain releases what is owed
+        self.assertTrue(r.complete())
+        self.assertEqual([x["save"] for x in r.released], [1, 2])
+
+    def test_an_unmatched_pending_intent_is_a_lasting_stop(self):
+        r = self.run_with()
+        r.step()
+        st = self.read()
+        st["releasing"] = {"save": -1, "path": st["done"][0]["path"], "digest": st["done"][0]["digest"],
+                           "files": [], "alloc_bytes": 1, "before_bytes": 1}
+        self.write(st)
+        for _ in range(2):
+            back = self.again()
+            with self.assertRaises(chain.StopRun):
+                back.step()
+            self.assertFalse(back.complete())
+        self.assertTrue(os.path.exists(os.path.join(self.root, st["done"][0]["path"])))
+
+    def test_a_confirmed_receipt_without_its_proof_stops_the_run(self):
+        for why, edit in (("bare flags", lambda rec: {"state": "deleted", "confirmed": True}),
+                          ("too little space", lambda rec: dict(rec, after_bytes=rec["before_bytes"] + 1)),
+                          ("names left", lambda rec: dict(rec, left=["x"]))):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                r = self.run_with()
+                for _ in range(3):
+                    r.step()
+                st = self.read()
+                st["done"][1]["released"] = edit(st["done"][1]["released"])
+                self.write(st)
+                back = self.again()
+                with self.assertRaises(chain.StopRun) as e:
+                    back.drain()
+                self.assertIn("condition 3", str(e.exception))
+                self.assertFalse(back.complete())
 
     # Dots, Dec 26 11:16 UTC: cuts inside the deletion, a lasting stop, released records, allocation
     def cut_delete(self, how):
