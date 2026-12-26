@@ -227,11 +227,27 @@ class WorkerOwner:
             except OSError:
                 return None                    # a bound pid we cannot identify: uncertain
             want = rec.get("start_identity")
-            if ident is not None and (want is None or ident == want):
-                live.add(pid)
-            if self.group_alive(rec.get("pgid"), self.proc):
+            if ident is not None and want is not None and ident == want:
+                live.add(pid)                  # an unbound identity trusts only the marker
+            if self._ours(rec, live) and self.group_alive(rec.get("pgid"), self.proc):
                 live.add(rec.get("pgid"))
         return sorted(live)
+
+    def _ours(self, rec, live):
+        """The recorded group is still the worker's: its leader is the bound worker, or a
+        marked process is in it (a pgid reused by another session is never signalled)."""
+        pg = rec.get("pgid")
+        if not pg:
+            return False
+        if pg in live:
+            return True
+        for q in live:
+            try:
+                if os.getpgid(q) == pg:
+                    return True
+            except (ProcessLookupError, PermissionError, OSError):
+                continue
+        return False
 
     def expired(self, rec=None):
         rec = self.record() if rec is None else rec
@@ -248,7 +264,7 @@ class WorkerOwner:
             if left is None or not left:
                 return left
             pg = rec.get("pgid")
-            if pg and self.group_alive(pg, self.proc):
+            if pg and pg in left and self.group_alive(pg, self.proc):
                 try:
                     os.killpg(pg, sig)
                 except (ProcessLookupError, PermissionError):

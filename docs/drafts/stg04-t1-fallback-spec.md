@@ -1306,7 +1306,9 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   pid while its start identity holds, its group, and every process with the marker; an exited
   process not yet waited for owns nothing; anything that cannot be read is unknown ownership and
   pauses. The deadline runs from the original start, min(24 h, budget left then), so a restart
-  grants no fresh time. Close and reconcile refuse while anything may run; reconcile fixes the
+  grants no fresh time. A bound pid counts only with its bound start identity, and the recorded
+  group only while its leader is the bound worker or a marked process is in it, so a reused pid
+  or group is neither owned nor signalled. Close and reconcile refuse while anything may run; reconcile fixes the
   charge from the original start once. Wall time is the union of intervals. Step 2b wires this
   into the segment-2 runner.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a

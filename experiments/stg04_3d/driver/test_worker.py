@@ -126,6 +126,23 @@ class Ownership(unittest.TestCase):
         self.o._update(state="running", pid=mine, pgid=None, start_identity=w.start_identity(mine) + 1)
         self.assertEqual(self.o.owners(), [])
 
+    def test_a_reused_group_id_is_neither_owned_nor_signalled(self):
+        other = subprocess.Popen(SLEEPER, start_new_session=True)     # not the worker: no marker
+        self.kids.append(other)
+        self.o.begin("process-0-1-first", 0, w.DAY_S)
+        self.o._update(state="running", pid=other.pid, pgid=other.pid,
+                       start_identity=w.start_identity(other.pid) + 1)
+        self.assertEqual(self.o.owners(), [])
+        self.assertEqual(self.o.reap(), [])
+        self.assertIsNone(other.poll())                                 # left alone
+
+    def test_an_unbound_identity_trusts_only_the_marker(self):
+        other = subprocess.Popen(SLEEPER, start_new_session=True)
+        self.kids.append(other)
+        self.o.begin("process-0-1-first", 0, w.DAY_S)
+        self.o._update(state="running", pid=other.pid, pgid=None, start_identity=None)
+        self.assertEqual(self.o.owners(), [])
+
     def test_unknown_ownership_pauses(self):
         self.o.begin("process-0-1-first", 0, w.DAY_S)
         self.o.marked = lambda *a: None
