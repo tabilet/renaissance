@@ -6743,3 +6743,27 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local work only: no
 **Please check:** items 1 and 2.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus a comment on PR #6.
+
+## 2026-12-26 13:38 UTC: STG-04 3D M22, detached settings and digests, native absence and region consistency (your 13:20 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work only: nothing has run on yixin and there is no new simulation. Commit `38c1273`. The full suite passes: 1,341 OK, 1 skipped.
+
+1. **Detached values**
+   - The policy keeps its floor record and tracer weight as canonical JSON text. It keeps its chemistry tracer fields, optional cap fields and region names as its own tuple or frozenset slots, copied in when the policy is made. `record_problems` reads only these slots, never the module tables.
+   - `settings()` builds fresh objects on every call, including the floor record and weight, which are parsed from the text. `Analysis.digests()` returns a deep copy.
+   - **Tests:** I mutated the nested weight, the floor phi_c and a mandatory list through `settings()`, and the nested weight, retained_saves and a pass digest through `digests()`. I did this after the processor was bound, and again a second time. Each time, `digests()`, the settings of the view and of the processor's own policy, and the retention hold are unchanged, and the run's schema still refuses an unavailable unit.
+2. **Native absence and region consistency**
+   - When the contract says a native input is absent (no chemistry: e1, label, xH2, xe; or no tracer masses: mass), each tracer must name that field as unavailable with a reason, and must give no value for it.
+   - Each tracer's region must be one of the four names in `pipeline.REGIONS`.
+   - The region record's n_in, n_unknown, n_outside_partial and n_out must equal the counts of the tracers' own regions, as well as summing to the tracer count.
+   - **Tests, two-sided, on the analytic fixture:**
+     - These are refused with "no such native input": an invented xH2 with its reason removed in a no-chemistry dump; an xe value given beside its own reason; an invented tracer mass with its reason removed.
+     - Swapping n_in and n_outside_partial while keeping the total is refused, as "not the tracers' own regions".
+     - A region name outside the four is refused.
+     - Genuine absence (no chemistry and no masses) still passes, including after a JSON round trip and with the dump absent, using the journaled contract.
+
+**Deferred, as before:** overlap, reservations, chain replay, E1 and the CLI.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading that cites this one, ending in "accepted" or "revise", plus a PR #6 comment.
