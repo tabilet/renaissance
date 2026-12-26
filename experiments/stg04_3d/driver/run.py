@@ -243,18 +243,24 @@ class Stg04Products:
     set afterwards; Analysis hands out only a detached copy."""
 
     NAME = "stg04-v1"
-    __slots__ = ("_decision_z", "_min_members", "_mandatory", "_exact", "_fixed", "_floor_record", "_weight")
+    __slots__ = ("_decision_z", "_min_members", "_mandatory", "_exact", "_fixed", "_floor_record", "_weight",
+                 "_chem", "_cap_optional", "_regions")
 
     def __init__(self, decision_z, min_members, floor=None, run=None):
-        import copy
+        from experiments.stg04_3d.reducer.pipeline import IN_FIELDS, REGIONS
         put = lambda k, v: object.__setattr__(self, k, v)   # noqa: E731
+        text = lambda x: None if x is None else json.dumps(x, sort_keys=True)   # noqa: E731
         put("_decision_z", tuple(float(z) for z in decision_z))
         put("_min_members", int(min_members))
         put("_mandatory", _frozen(dict(_MANDATORY)))
         put("_exact", tuple(_EXACT))
         put("_fixed", tuple(_FIXED))
-        put("_floor_record", None if floor is None else copy.deepcopy(floor.record()))
-        put("_weight", None if run is None else copy.deepcopy(run.weight()))
+        # nested provenance kept as canonical text, so no view can alias it (Dots, 13:20 UTC)
+        put("_floor_record", text(None if floor is None else floor.record()))
+        put("_weight", text(None if run is None else run.weight()))
+        put("_chem", tuple(_CHEM_TRACER))
+        put("_cap_optional", frozenset("cap_" + f for f in IN_FIELDS) - {"cap_mass", "cap_n_cells"})
+        put("_regions", tuple(REGIONS))
 
     def __setattr__(self, k, v):
         raise AttributeError(f"the product policy is frozen ({k})")
@@ -278,10 +284,12 @@ class Stg04Products:
 
     def settings(self):
         """Everything the census and the contract depend on, for the run identity."""
+        load = lambda x: None if x is None else json.loads(x)   # noqa: E731   fresh objects every call
         return {"name": self.NAME, "decision_z": list(self._decision_z), "min_members": self._min_members,
                 "mandatory": {k: list(v) for k, v in self._mandatory.items()}, "exact": list(self._exact),
-                "fixed": list(self._fixed), "chem_tracer": list(_CHEM_TRACER),
-                "floor_record": self._floor_record, "weight": self._weight}
+                "fixed": list(self._fixed), "chem_tracer": list(self._chem),
+                "cap_optional": sorted(self._cap_optional), "regions": list(self._regions),
+                "floor_record": load(self._floor_record), "weight": load(self._weight)}
 
     def contract(self, path, snap):
         tr = snap.tracers or {}
@@ -319,13 +327,15 @@ class Stg04Products:
         """Each record against the frozen contract: mandatory fields present and never named
         unavailable; any unavailable field permitted by the snapshot's contract and given a
         nonempty reason; the fixed records' values tied to the native census."""
-        from experiments.stg04_3d.reducer.pipeline import IN_FIELDS
         if not isinstance(contract, dict):
             return ["the inventory carries no record contract"]
         p = []
         chem, tmass = contract.get("chemistry") is True, contract.get("tracer_mass") is True
         hosts = sorted(k for k in want if k[0] == "host")
-        cap_optional = {"cap_" + f for f in IN_FIELDS} - {"cap_mass", "cap_n_cells"}
+        cap_optional = self._cap_optional
+        chem_f = self._chem
+        floor_rec = None if self._floor_record is None else json.loads(self._floor_record)
+        weight = None if self._weight is None else json.loads(self._weight)
         for key in sorted(want & set(rec), key=repr):
             kind = key[0]
             v = rec[key]
@@ -342,9 +352,9 @@ class Stg04Products:
                     p.append(f"{key} gives no reason for unavailable {f}")
             need = set(self._mandatory.get(schema, ()))
             if kind == "tracer":
-                need |= set(_CHEM_TRACER) if chem else set()
+                need |= set(chem_f) if chem else set()
                 need |= {"mass"} if tmass else set()
-                allowed = (set() if chem else set(_CHEM_TRACER)) | (set() if tmass else {"mass"})
+                allowed = (set() if chem else set(chem_f)) | (set() if tmass else {"mass"})
             elif kind == "host":
                 # a host's diagnostics (apertures, shells, flows) may be unavailable with a reason;
                 # its identification, geometry and membership never
@@ -361,12 +371,18 @@ class Stg04Products:
             bad = sorted(f for f in gone if f not in allowed)
             if bad:
                 p.append(f"{key} names {bad[:3]} unavailable where the snapshot's contract does not permit it")
-            if kind == "tracer" and not chem:
-                missing_reason = [f for f in _CHEM_TRACER if f not in gone and f not in v]
-                if missing_reason:
-                    p.append(f"{key} has neither {missing_reason[:3]} nor a reason")
-            if kind == "tracer" and not tmass and "mass" not in gone and "mass" not in v:
-                p.append(f"{key} has neither a mass nor a reason")
+            if kind == "tracer":
+                # where the dump has no such native input, the field is unknown with its reason and
+                # never a value (Dots, 13:20 UTC, item 2)
+                absent = (() if chem else tuple(chem_f)) + (() if tmass else ("mass",))
+                asserted = [f for f in absent if f in v]
+                if asserted:
+                    p.append(f"{key} gives {asserted[:3]} though the dump has no such native input")
+                unsaid = [f for f in absent if f not in gone]
+                if unsaid:
+                    p.append(f"{key} names no reason {unsaid[:3]} are unknown")
+                if v.get("region") not in self._regions:
+                    p.append(f"{key} has region {v.get('region')!r}, outside {list(self._regions)}")
             if kind in ("core", "labelled"):
                 if not isinstance(v.get("members"), list) or not isinstance(v.get("cells"), str):
                     p.append(f"{key} has no member list or cell digest")
@@ -384,17 +400,25 @@ class Stg04Products:
                     p.append("the inventory's species or redshift are not the dump's")
                 if v.get("n_hosts") != len(hosts):
                     p.append("the inventory's host count is not the census's")
-            if kind == "floor" and (self._floor_record is None or v != self._floor_record):
+            if kind == "floor" and (floor_rec is None or v != floor_rec):
                 p.append("the floor record is not the run's frozen floor")
             if kind == "run" and v != contract.get("run"):
                 p.append("the run record is not the dump's")
-            if kind == "weight" and (self._weight is None or v != self._weight):
+            if kind == "weight" and (weight is None or v != weight):
                 p.append("the weight record is not the run's")
             if kind == "region":
                 n = [v.get(f) for f in self._mandatory["region"]]
                 if not all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in n) \
                         or sum(n) != len(contract.get("tracer_ids", [])):
                     p.append("the region counts do not cover the dump's tracers")
+                # each count is its own tracers' regions, not only their total
+                per = {r: 0 for r in self._regions}
+                for t in contract.get("tracer_ids", []):
+                    tr = rec.get(("tracer", t))
+                    if isinstance(tr, dict) and tr.get("region") in per:
+                        per[tr["region"]] += 1
+                if any(v.get("n_" + r) != c for r, c in per.items()):
+                    p.append("the region counts are not the tracers' own regions")
             if kind == "chemistry":
                 if v.get("available") is not chem:
                     p.append("the chemistry record does not match the dump")
@@ -520,7 +544,8 @@ class Analysis:
                 "fixture_passes": self._fixture_parts}
 
     def digests(self):
-        return dict(self._digests)
+        import copy
+        return copy.deepcopy(self._digests)         # a detached copy every call
 
     def production_problems(self, binary_sha256, launch_sha256=None):
         """Why these inputs cannot drive a production run of this build from the launch the driver

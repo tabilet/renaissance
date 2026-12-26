@@ -1773,7 +1773,15 @@ class ProductCensus(unittest.TestCase):
         self.n = 0
         self.policy = R.Stg04Products(self.cfg.decision_z, self.cfg.min_members, TRD.PROVENANCE, TRD.RUN)
 
-    def run_pair(self, edit=None, snap=None):
+    def bare(self):
+        import dataclasses
+        import numpy as np
+        gas = dict(self.snap.gas, xH2=np.full(len(self.snap.gas["mass"]), np.nan),
+                   xe=np.full(len(self.snap.gas["mass"]), np.nan))
+        gas.pop("species", None)
+        return dataclasses.replace(self.snap, gas=gas, unavailable={"species": "no chemistry in this test dump"})
+
+    def run_pair(self, edit=None, snap=None, keep=None):
         from experiments.stg04_3d.driver import processing
         snap = snap or self.snap
         self.n += 1
@@ -1789,8 +1797,11 @@ class ProductCensus(unittest.TestCase):
                                         {k: wrap(f) for k, f in self.real.items()}, lambda p: snap, "r" * 64,
                                         {"reducer": "c" * 64, "reference": "d" * 64}, products=self.policy,
                                         tolerances=self.tol)
-        return proc.run(0, os.path.join(self.dir, "absent"), "s" * 64, None, attempt="process-0-1-first",
-                        authenticate=lambda: [])
+        entry = proc.run(0, os.path.join(self.dir, "absent"), "s" * 64, None, attempt="process-0-1-first",
+                         authenticate=lambda: [])
+        if keep is not None:
+            keep.append(proc)
+        return entry
 
     def test_the_census_is_the_pairs_and_accepts_it(self):
         want = self.policy("x", self.snap)
@@ -1926,3 +1937,71 @@ class ProductCensus(unittest.TestCase):
         finally:
             R._MANDATORY = saved
         self.assertEqual(a.digests()["product_policy"], a.products.settings())
+
+    def test_values_where_the_dump_has_no_native_input_are_refused(self):
+        from experiments.stg04_3d.driver import processing
+
+        def invent_chemistry(rec):
+            for k in [k for k in rec if k[0] == "tracer"]:
+                rec[k]["xH2"] = 1e-3                          # a value, and no longer unknown
+                rec[k]["unavailable"].pop("xH2")
+
+        def invent_and_say_unknown(rec):
+            for k in [k for k in rec if k[0] == "tracer"]:
+                rec[k]["xe"] = 1e-4                           # a value beside its own reason
+
+        def invent_mass(rec):
+            for k in [k for k in rec if k[0] == "tracer"]:
+                rec[k]["mass"] = 1.0
+                rec[k]["unavailable"].pop("mass")
+        for why, edit, snap in (("chemistry", invent_chemistry, self.bare()),
+                                ("a value beside its reason", invent_and_say_unknown, self.bare()),
+                                ("a tracer mass", invent_mass, None)):
+            with self.subTest(why), self.assertRaises(processing.PairFailed) as e:
+                self.run_pair(edit, snap=snap)
+            self.assertIn("no such native input", str(e.exception))
+
+    def test_region_counts_are_the_tracers_own(self):
+        from experiments.stg04_3d.driver import processing
+
+        def swap(rec):
+            r = rec[("region", 0)]
+            rec[("region", 0)] = dict(r, n_in=r["n_outside_partial"], n_outside_partial=r["n_in"])
+
+        def unknown_label(rec):
+            k = next(k for k in rec if k[0] == "tracer")
+            rec[k]["region"] = "elsewhere"
+        for why, edit, words in (("counts swapped, total kept", swap, "tracers' own regions"),
+                                 ("a label outside the enumeration", unknown_label, "outside")):
+            with self.subTest(why), self.assertRaises(processing.PairFailed) as e:
+                self.run_pair(edit)
+            self.assertIn(words, str(e.exception))
+
+    def test_genuine_absence_holds_through_the_journal_and_after_release(self):
+        keep = []
+        entry = self.run_pair(snap=self.bare(), keep=keep)
+        back = json.loads(json.dumps(entry))
+        self.assertEqual(keep[0].check(back, os.path.join(self.dir, "absent"), None), [])
+
+    def test_public_settings_and_digests_are_detached(self):
+        from experiments.stg04_3d.reducer import test_reducer as TRD
+        a = R.Analysis(TRD.PROVENANCE, TRD.RUN, None, {}, self.cfg, product_policy="stg04-v1", retained_saves=(2,))
+        before, settings = a.digests(), a.products.settings()
+        proc = R._processor(a, self.dir, None, "r" * 64)
+        for when in ("bound", "again"):
+            view = a.products.settings()
+            view["weight"]["weight"] = 0.0
+            view["floor_record"]["phi_c"] = 0.0
+            view["mandatory"]["unit"].clear()
+            d = a.digests()
+            d["product_policy"]["weight"]["weight"] = 0.0
+            d["retained_saves"].clear()
+            d["reducer"] = "0" * 64
+            with self.subTest(when):
+                self.assertEqual(a.digests(), before)
+                self.assertEqual(a.products.settings(), settings)
+                self.assertEqual(proc.products.settings(), settings)
+                self.assertFalse(R._retention("T2", a)(2, "transient")[0])
+        bad = proc.products.record_problems({("unit", 1): {"unavailable": {"unit": "x"}}}, {("unit", 1)},
+                                            {"chemistry": True, "tracer_mass": True})
+        self.assertTrue(bad)                                   # the schema the run uses is unchanged

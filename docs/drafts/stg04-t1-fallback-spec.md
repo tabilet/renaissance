@@ -1180,6 +1180,17 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   labels on both passes (unit, core members, host centre, an empty reason, chemistry denied in a
   dump that has it), each fixed record empty on both, wrong inventory, run, weight, region and
   chemistry values, and the journaled contract with genuine permitted absences.
+- **Detached settings and native absence (Dots' Dec 26 13:20 UTC review):** the policy keeps the
+  floor record and the tracer weight as canonical text, and its chemistry fields, optional
+  aperture fields and region names as its own tuples; settings() and Analysis.digests() return
+  fresh deep copies every call. Where the snapshot's contract says a native input is absent (no
+  chemistry, no tracer masses), each tracer must name the field unavailable with a reason and
+  give no value for it; each tracer's region must be one of the four names, and the region
+  record's four counts must equal the counts of the tracers' own regions. Tested: mutation of
+  nested floor, weight, schema and retained saves through settings() and digests() before and
+  after the processor is bound; invented chemistry, a value beside its reason and an invented
+  tracer mass on both passes; swapped region counts with the total kept; a region name outside
+  the four; and genuine absence through the journal and after release.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
