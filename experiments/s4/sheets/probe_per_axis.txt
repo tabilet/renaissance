@@ -1,0 +1,3 @@
+R4 (150.0, {'sheet_only': 24.0, 'nested': 46.0, 'knot': 23.0, 'filament': 29.0, 'disconnected_crossing': 28.0})
+R5 (191.0, {'sheet_only': 8.0, 'nested': 85.0, 'knot': 30.0, 'filament': 28.0, 'disconnected_crossing': 40.0})
+probe flux/axis (199.0, {'sheet_only': 15.0, 'nested': 84.0, 'knot': 27.0, 'filament': 29.0, 'disconnected_crossing': 44.0})

@@ -1,0 +1,1118 @@
+"""Segment 2: one chunk per sealed save, from z = 30 to the endpoint (plan section 2; Dots'
+reviews of the schedule, the seals, the two-sample witness and the 14:15 UTC runner review).
+
+The runner's journal is one record, written atomically after every change and bound to the run's
+identity (the sealed schedule's digest, the build, the run's name):
+  done      the saves made so far, in order: [{i, path, digest, cycle, time}], save 0 being the
+            transition dump segment 1 sealed (checked at start: phase 1, reason 1, z = 30);
+  resume    where the next launch starts: the last save, or a sealed phase-1 checkpoint written
+            inside the current chunk, with its digest, cycle and time;
+  pending   dumps a launch wrote that are not yet verified; verified: {path: hashes} verified
+            but not yet promoted; held: dumps kept and never resumed from; evidence: dumps that
+            failed or were left unclassified by a crash; released: deletion receipts;
+  interrupted  attempts a crash left open, reconciled and charged once.
+Before each launch the runner reconciles an attempt a crash left open (charged once under its
+id), lists every dump on the volume and keeps any it did not know as evidence (pending ones too;
+verified-but-unpromoted ones as held), then runs the gate (space and memory), sets one absolute
+deadline from the time left, checks the resume's seal and its metadata live, and launches chunk
+next_index through chunk_adapter (permitted edits only; chunk_problems and staging_problems on the
+very copy Enzo reads, before it starts). The launch's inventory is journaled before the attempt
+is closed. Every dump is verified (one retry). Selection is strict: a redshift output other than
+slot i's sample is refused; a sample must pass dump_problems, and every dump at its cycle must be
+phase 1 and equal to it under the comparator, with nothing after it; without a sample, exactly
+one DD checkpoint (phase 1, reason 2 or 3) at the last cycle, with only slot i pending at save
+i's redshift, its stop at save i, its time and redshift strictly between the resume's and the
+save's, and every same-cycle peer phase 1 and equal. The chosen dump is sealed from the
+verifier's hashes; the wall and deadline checks follow; one journal write promotes; only then is
+the obsolete checkpoint of the same chunk deleted, after its seal is authenticated again, with
+a receipt (a failed deletion keeps it held). Saves are never released here. All wall time,
+verification and sealing included, is charged once per attempt, before the attempt is closed."""
+from dataclasses import dataclass, field
+import os
+
+from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo
+from experiments.stg04_3d.driver import sample_schedule as ss
+
+STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
+         "interrupted", "releasing", "processed", "checks", "failures")
+Z30_TOL = 1e-9
+
+
+class SimulatedCrash(BaseException):
+    """Raised only by a test's hook: the process dies there, with no cleanup."""
+
+
+class Terminal(chain.Failure):
+    """A failure the run's one retry cannot mend: the second failure, a processed record lost
+    after its dump was released, or a sealed dump that changed (chain.Driver's TERMINAL)."""
+
+
+@dataclass
+class Segment2Runner:
+    sched: dict
+    root: str                  # the run root every path is relative to
+    adapter_for: object        # (i) -> chunk_adapter for chunk i
+    verify: object             # abs path -> {file: sha256} when it verifies, else None
+    delete: object             # abs path -> True when the deletion is confirmed
+    pause: object              # (why) -> raises chain.StopRun
+    clock: object
+    journal: object            # (state) -> None, atomic and durable
+    identity: dict             # {"schedule_digest", "binary_sha256", "run"}
+    cfg: object = None         # the generator's run config; None only for a fixture schedule
+    source: object = None      # T2b only: (T2's sealed schedule, T2's run config)
+    gate: object = None        # () -> None or raises chain.StopRun (space and memory)
+    charge: object = None      # (seconds, key) -> False when that key was already charged
+    remaining_s: object = None  # () -> seconds left on the run's ledger
+    compare: object = None     # (abs a, abs b) -> [differences]; full state
+    interval_s: float = eo.DAY_S
+    hook: object = None        # (point) -> None; tests only
+    processor: object = None   # driver/processing.PairProcessor: the analysis step after each save
+    processed: list = field(default_factory=list)   # pair entries for saves 0, 1, 2, ... in order
+    checks: dict = field(default_factory=dict)      # str(i) -> {"tries": [...], "terminal": why}
+    failures: list = field(default_factory=list)    # the run's failures: one retry, then the end
+    retention: object = None   # (i, kind) -> (allowed, why): gates.deletion_allowed for this run; None holds all
+    free_bytes: object = None  # () -> bytes free on the run's volume, measured afresh
+    done: list = field(default_factory=list)
+    resume: dict = None
+    pending: list = field(default_factory=list)
+    verified: dict = field(default_factory=dict)
+    held: list = field(default_factory=list)
+    evidence: list = field(default_factory=list)
+    released: list = field(default_factory=list)
+    interrupted: list = field(default_factory=list)
+    releasing: dict = None     # a deletion begun: {path, digest, files}, until its receipt
+    deadline_now: float = None  # the current attempt's one absolute deadline, for the verifier
+
+    # -- native metadata, the same predicates at start, load and every step (Dots 14:29 UTC) ---
+    def _transition_problems(self, e):
+        prm = ec.read_params(self._abs(e["path"]))
+        z, t, st = (ss._float(prm.get(k)) for k in ("CosmologyCurrentRedshift", "InitialTime", "StopTime"))
+        p = []
+        if not (prm.get("Stg04CheckpointPhase", "").strip() == "1" and prm.get("Stg04CheckpointReason", "").strip() == "1"):
+            p.append("the transition is not a phase-1 redshift stop")
+        z0 = float(self.sched["saves"][0]["z"])       # 30, or a T2b start's own save
+        if z is None or not abs(z - z0) <= Z30_TOL:
+            p.append(f"the transition is not at z = {self.sched['saves'][0]['z']}")
+        if t is None or st is None or t != st:
+            p.append("the transition's time is not its own stop")
+        if prm.get("InitialCycleNumber") != str(e.get("cycle")) or prm.get("InitialTime") != e.get("time"):
+            p.append("the transition's cycle or time is not the journal's")
+        return p
+
+    def _save_problems(self, e, prev):
+        if e.get("i") == 0:
+            return self._transition_problems(e)
+        prm = ec.read_params(self._abs(e["path"]))
+        p = ss.dump_problems(self.sched, e.get("i"), prm, e["path"], prev["cycle"], prev["time"])
+        if prm.get("InitialCycleNumber") != str(e.get("cycle")) or prm.get("InitialTime") != e.get("time"):
+            p.append(f"save {e.get('i')}'s cycle or time is not the journal's")
+        return p
+
+    def _checkpoint_problems(self, i, path, prev, prm=None):
+        """A DD written inside chunk i after save i - 1 (prev): its eligibility to resume chunk i."""
+        prm = prm if prm is not None else ec.read_params(self._abs(path))
+        z = float(self.sched["saves"][i]["z"])
+        p = []
+        if not path.split("/")[-2].startswith("DD"):
+            p.append("not a DD dump")
+        if prm.get("Stg04CheckpointPhase", "").strip() != "1" or prm.get("Stg04CheckpointReason", "").strip() not in ("2", "3"):
+            p.append("not a phase-1 cycle or CPU-time stop")
+        if ss._float(prm.get("CosmologyFinalRedshift")) != z:
+            p.append("its stop is not save i's")
+        slots = {k: v for k, v in prm.items() if ss._SLOT.match(k)}
+        key = f"CosmologyOutputRedshift[{ss.slot(self.sched, i)}]"
+        if set(slots) != {key} or ss._float(slots.get(key)) != z:
+            p.append(f"its pending slots {slots} are not slot {ss.slot(self.sched, i)} at save {i}")
+        t, stop = ss._float(prm.get("InitialTime")), ss._float(prm.get("StopTime"))
+        tp = ss._float(prev["time"])
+        if t is None or stop is None or tp is None or not tp < t < stop:
+            p.append("its time is not strictly between the last save's and its own stop")
+        zc = ss._float(prm.get("CosmologyCurrentRedshift"))
+        zp = ss._float(ec.read_params(self._abs(prev["path"])).get("CosmologyCurrentRedshift"))
+        if zc is None or zp is None or not (z < zc < zp):
+            p.append("its redshift is not between the last save's and save i's")
+        cyc = prm.get("InitialCycleNumber", "")
+        if not cyc.isdigit() or int(cyc) <= prev["cycle"]:
+            p.append("its cycle does not follow the last save's")
+        return p
+
+    def _follows_resume(self, x, p, r, sample=False):
+        """Against the immediate resume (Dots' 14:44 UTC review): a later cycle and time, a lower
+        redshift, and, from a checkpoint of the same chunk, the same stop time."""
+        rp = ec.read_params(self._abs(r["path"]))
+        bad = []
+        c = p.get("InitialCycleNumber", "")
+        if not c.isdigit() or int(c) <= r["cycle"]:
+            bad.append("its cycle does not follow the resume's")
+        t, tr = ss._float(p.get("InitialTime")), ss._float(rp.get("InitialTime"))
+        if t is None or tr is None or not t > tr:
+            bad.append("its time does not follow the resume's")
+        z, zr = ss._float(p.get("CosmologyCurrentRedshift")), ss._float(rp.get("CosmologyCurrentRedshift"))
+        if z is None or zr is None or not z < zr:
+            bad.append("its redshift is not below the resume's")
+        if r.get("kind") == "checkpoint":
+            st, sr = ss._float(p.get("StopTime")), ss._float(rp.get("StopTime"))
+            if st is None or sr is None or st != sr:
+                bad.append("its stop time is not the chunk's")
+        return bad
+
+    def _resume_problems(self, r, a=None):
+        """The resume's live seal, its native metadata against the journal, and its eligibility;
+        with the launching adapter, its authenticated snapshot is the one the launch uses."""
+        a = a or self.adapter_for(min(max(r.get("i", 0), 1), len(self.sched["saves"]) - 1))
+        bad = a.check_seal(self._abs(r["path"]), r.get("digest"))
+        if bad:
+            return bad
+        prm = ec.read_params(self._abs(r["path"]))
+        if prm.get("InitialCycleNumber") != str(r.get("cycle")) or prm.get("InitialTime") != r.get("time"):
+            return ["its cycle or time is not the journal's"]
+        if r.get("kind") == "checkpoint":
+            return self._checkpoint_problems(r["i"], r["path"], self.done[-1], prm)
+        return []
+
+    # -- bookkeeping ----------------------------------------------------------------------
+    def _schedule_problems(self):
+        body = {k: v for k, v in self.sched.items() if k != "digest"}
+        p = [] if ss._digest(body) == self.sched.get("digest") else ["the schedule's digest does not match"]
+        if "source" in self.sched:
+            if self.source is None:
+                p.append("a T2b schedule needs T2's schedule and run config to be checked")
+            else:
+                p += ss.check_sealed_t2b(self.sched, *self.source)
+        elif self.cfg is not None:
+            p += ss.check_sealed(self.sched, self.cfg)
+        if self.identity.get("schedule_digest") != self.sched.get("digest"):
+            p.append("the run identity names another schedule")
+        return p
+
+    def _state(self):
+        return {"identity": dict(self.identity), "done": [dict(x) for x in self.done],
+                "resume": dict(self.resume) if self.resume else None, "pending": list(self.pending),
+                "verified": {k: dict(v) for k, v in self.verified.items()}, "held": list(self.held),
+                "evidence": list(self.evidence), "released": [dict(x) for x in self.released],
+                "interrupted": [dict(x) for x in self.interrupted],
+                "releasing": dict(self.releasing) if self.releasing else None,
+                "processed": [dict(x) for x in self.processed],
+                "checks": json_copy(self.checks), "failures": json_copy(self.failures)}
+
+    def _save(self):
+        self.journal(self._state())
+
+    def _hook(self, point):
+        if self.hook is not None:
+            self.hook(point)
+
+    def _abs(self, rel):
+        return os.path.join(self.root, rel)
+
+    def _rel(self, p):
+        return os.path.relpath(p, self.root)
+
+    def _known(self):
+        """Everything the journal accounts for on the volume. A path released as deleted is not
+        here: if it appears again it is evidence, never freed capacity (Dots' 14:57 UTC)."""
+        return ({x["path"] for x in self.done if (x.get("released") or {}).get("state") != "deleted"}
+                | set(self.pending) | set(self.verified) | set(self.held)
+                | set(self.evidence) | ({self.resume["path"]} if self.resume else set()))
+
+    # -- start and reload -----------------------------------------------------------------
+    def start(self, transition):
+        """Save 0: the transition dump segment 1 sealed ({path, digest, cycle, time})."""
+        if self.done:
+            raise ValueError("segment 2 has already started")
+        bad = self._schedule_problems()
+        a = self.adapter_for(1)
+        if a.binary_sha256() != self.identity.get("binary_sha256"):
+            bad.append("the adapter's build is not the run's")
+        bad += a.check_seal(self._abs(transition["path"]), transition.get("digest"))
+        if not bad:
+            bad += self._transition_problems(dict(transition, i=0))
+        if bad:
+            raise ValueError("segment 2 cannot start: " + "; ".join(bad))
+        t = {k: transition[k] for k in ("path", "digest", "cycle", "time")}
+        self.done = [dict(t, i=0)]
+        self.resume = dict(t, i=0, kind="save")
+        self._save()
+
+    def load(self, state):
+        """Restore a journaled state, refusing one that is not this run's or not coherent."""
+        missing = [k for k in STATE if k not in state]
+        if missing:
+            raise ValueError(f"segment-2 journal lacks {missing}")
+        if state["identity"] != self.identity:
+            raise ValueError("the journal is another run's (identity)")
+        bad = self._schedule_problems()
+        done, resume = state["done"], state["resume"]
+        tr = self.identity.get("transition")
+        if tr is not None and (not done or {k: done[0].get(k) for k in ("path", "digest")} != tr):
+            bad.append("the first save is not the run's transition dump (path and seal digest)")
+        n = len(self.sched["saves"])
+        if not done or len(done) > n or [x.get("i") for x in done] != list(range(len(done))):
+            bad.append("the saves done are not 0, 1, 2, ... in order within the schedule")
+        paths = [x.get("path") for x in done] + ([resume.get("path")] if resume and resume.get("kind") == "checkpoint" else [])
+        if len(set(paths)) != len(paths):
+            bad.append("a path appears twice")
+        cycles = [x.get("cycle") for x in done]
+        if any(not isinstance(c, int) for c in cycles) or any(b <= a for a, b in zip(cycles, cycles[1:])):
+            bad.append("the saves' cycles do not increase")
+        if not resume:
+            bad.append("no resume point")
+        elif resume.get("kind") == "save":
+            if done and {k: resume.get(k) for k in ("i", "path", "digest", "cycle", "time")} != done[-1]:
+                bad.append("the resume is not the last save")
+        elif resume.get("kind") == "checkpoint":
+            if resume.get("i") != len(done) or len(done) >= n:
+                bad.append("the resume checkpoint is not inside the next chunk")
+        else:
+            bad.append("the resume has no kind")
+        if not bad:
+            a = self.adapter_for(min(len(done), n - 1))
+            if a.binary_sha256() != self.identity.get("binary_sha256"):
+                bad.append("the adapter's build is not the run's")
+            prev = None
+            pending = (state.get("releasing") or {}).get("save")
+            for x in done:
+                if (x.get("released") or {}).get("state") in ("deleted", "partial") or x["i"] == pending:
+                    bad += [f"save {x['i']}: {q}" for q in self._released_problems(x)]
+                    prev = x
+                    continue
+                seal = a.check_seal(self._abs(x["path"]), x.get("digest"))
+                bad += [f"save {x['i']}: {q}" for q in seal]
+                if not seal:
+                    bad += [f"save {x['i']}: {q}" for q in self._save_problems(x, prev)]
+                prev = x
+        if not bad:
+            self.done = [dict(x) for x in done]           # the predicates read the last save
+            bad += [f"resume: {q}" for q in self._resume_problems(resume)]
+        if bad:
+            self._charge_open_tries(state)
+            raise ValueError("the segment-2 journal cannot be resumed: " + "; ".join(bad))
+        self.done = [dict(x) for x in done]
+        self.resume = dict(resume)
+        self.pending = list(state["pending"])
+        self.verified = {k: dict(v) for k, v in state["verified"].items()}
+        for k in ("held", "evidence"):
+            setattr(self, k, list(state[k]))
+        self.released = [dict(x) for x in state["released"]]
+        self.interrupted = [dict(x) for x in state["interrupted"]]
+        self.releasing = dict(state["releasing"]) if state["releasing"] else None
+        self.checks = json_copy(state["checks"])
+        f = state["failures"]
+        if not isinstance(f, list) or not all(isinstance(x, dict) and isinstance(x.get("why"), str) for x in f):
+            raise ValueError("the journal's failures are not a list of recorded failures")
+        self.failures = json_copy(f)
+        self.processed = self._reauthenticated(state["processed"])
+        return self
+
+    # -- the analysis step after each save (Dots' design answer of Dec 25: one runner) -----
+    def _released_problems(self, x):
+        """A save released under the deletion gate: its seal manifest still authenticates (with
+        this build), names it a phase-1 redshift stop at the entry's cycle and time, and it was
+        a transient whose pair was processed; its files are gone or partly gone."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        q, m = ds.sealed_manifest(self.root, self._abs(x["path"]), x.get("digest"), self.identity.get("binary_sha256"))
+        if q:
+            return q
+        prm, p = m["params"], []
+        if prm.get("InitialCycleNumber") != str(x.get("cycle")) or prm.get("InitialTime") != x.get("time"):
+            p.append("its seal is not at its journaled cycle and time")
+        if prm.get("Stg04CheckpointPhase", "").strip() != "1" or prm.get("Stg04CheckpointReason", "").strip() != "1":
+            p.append("its seal is not a phase-1 redshift stop")
+        if self._retained(x["i"]):
+            p.append("a retained save is marked released")
+        return p
+
+    def _charge_open_tries(self, state):
+        """A refused reload of this run's journal still charges, once under its key, each try a
+        death left started (Dots, Dec 26 10:37 UTC, item 2): nothing is read or recomputed, and
+        the refusal stands."""
+        if self.charge is None or not isinstance(state.get("checks"), dict):
+            return
+        for c in state["checks"].values():
+            for t in (c or {}).get("tries", []):
+                if t.get("state") == "started" and isinstance(t.get("key"), str) and isinstance(t.get("t0"), (int, float)):
+                    self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+
+    def _reauthenticated(self, entries):
+        """The journaled pairs that still hold, re-checked from their records (never from a
+        flag): a contiguous prefix of the saves done. The first that does not hold, and every
+        later one, is set aside as evidence and replayed from its dump."""
+        if self.processor is None:
+            if entries:
+                raise ValueError("the journal has processed saves but this runner has no processor")
+            return []
+        self.processor.recover()
+        ok = []
+        released = [x["i"] for x in self.done if (x.get("released") or {}).get("state") in ("deleted", "partial")]
+        if self.releasing and isinstance(self.releasing.get("save"), int):
+            released = sorted(set(released) | {self.releasing["save"]})   # possibly gone already
+        for n, e in enumerate(entries):
+            if not isinstance(e, dict) or e.get("i") != n or n >= len(self.done) \
+                    or e.get("seal") != self.done[n]["digest"] \
+                    or self.processor.check(e, self._abs(self.done[n]["path"]), ok[-1] if ok else None):
+                lost = [m for m in released if m >= n]
+                if lost:                           # nothing to replay from: terminal
+                    raise ValueError(f"a processed record was lost after its dump was deleted (save {lost[0]})")
+                for m in range(n, len(entries)):
+                    self.processor.set_aside(m, "unverified")
+                break
+            ok.append(dict(e))
+        if any(m >= len(ok) for m in released):
+            raise ValueError("a released save has no processed record")
+        return ok
+
+    def _process_through(self, k):
+        """Process saves len(processed) .. k in order, each under the check rule, made durable
+        (Dots, Dec 26 09:57 UTC, item 1): every try is journaled as started, with its own charge
+        key, before it runs, and its outcome after; a save has at most two tries, "first" and
+        "retry", across any number of restarts. A try a death left started is reconciled first:
+        a pair it committed that holds is adopted, otherwise the try counts as interrupted (a miss,
+        as a killed pass is in chain.Driver). Its time is charged once, under its key. Two misses
+        are a terminal failure, kept in the journal. A dump that no longer matches its seal stops
+        the run at once, with no records and no next chunk."""
+        if self.processor is None:
+            return
+        for key in sorted(self.checks, key=int):
+            if self.checks[key].get("terminal"):
+                kind = Terminal if self.checks[key].get("final") else chain.Failure
+                raise kind(f"the analysis of save {key} failed: {self.checks[key]['terminal']}")
+        while len(self.processed) <= k:
+            i = len(self.processed)
+            x = self.done[i]
+            prev = self.processed[-1] if self.processed else None
+            path = self._abs(x["path"])
+            c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
+            for t in c["tries"]:
+                if t["state"] == "started":           # a death left this try open
+                    entry = self.processor.adopt(i, path, x["digest"], prev, t["key"])
+                    t["state"] = "passed" if entry else "interrupted"
+                    if self.charge is not None:
+                        self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+                    if entry:
+                        self.processed.append(entry)
+                    self._save()
+            if len(self.processed) > i:
+                continue
+            tries = c["tries"]
+            run = len(self.failures)                  # tries count afresh after the run's retry
+            this_run = [t for t in tries if t.get("run", 0) == run]
+            if len([t for t in this_run if t["state"] in ("failed", "interrupted")]) >= 2:
+                c["terminal"] = "; ".join(t.get("why") or t["state"] for t in tries)
+                self._save()
+                raise chain.Failure(f"the analysis of save {i} failed twice: {c['terminal']}")
+            attempt = "first" if not this_run else "retry"
+            n = len(tries) + 1                        # a replay after a damaged record is a new try
+            t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock(),
+                 "run": run}
+            if prev is not None and self.processor.check(prev, self._abs(self.done[i - 1]["path"]),
+                                                         self.processed[-2] if len(self.processed) > 1 else None):
+                self._drop_from(i - 1)                # the save before no longer holds: replay it
+                continue
+            tries.append(t)
+            self._save()                              # the intent, before any work
+            self._hook("process-started")
+            changed = None
+            try:
+                entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
+                                           authenticate=lambda: self._live_seal(x))
+                why = None
+            except (SimulatedCrash, chain.StopRun):
+                raise
+            except Exception as e:
+                entry, why = None, str(e) or type(e).__name__
+                if isinstance(e, _processing().SourceChanged):
+                    changed = e
+                elif isinstance(e, _processing().PredecessorChanged):
+                    t["state"], t["why"] = "predecessor changed", why
+            if self.charge is not None:               # every outcome is charged under its key
+                self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+            self._hook("process-charged")
+            if changed is not None:
+                t["state"], t["why"] = "source changed", why
+                c["terminal"], c["final"] = why, True
+                self._save()
+                raise Terminal(f"the analysis of save {i} stopped: {why}") from changed
+            if t["state"] == "predecessor changed":
+                self._save()
+                self._drop_from(i - 1)
+                continue
+            if entry is None:
+                t["state"], t["why"] = "failed", why
+                self.processor.set_aside(i, t["key"])  # its committed records, if any
+            else:
+                t["state"] = "passed"
+                self.processed.append(entry)
+            self._save()                              # outcome and pair entry together
+            self._hook("processed")
+
+    def _drop_from(self, m):
+        """Pairs from save m on no longer hold: set aside and dropped from the prefix, to be made
+        again from their dumps. Where a save in that suffix has been released there is nothing to
+        make it again from: the run fails, and nothing is set aside (Dots, Dec 26 11:16 UTC)."""
+        lost = [x["i"] for x in self.done[m:len(self.processed)] if (x.get("released") or {}).get("state") in ("deleted", "partial")]
+        if lost:
+            raise Terminal(f"a processed record was lost after its dump was deleted (save {lost[0]})")
+        for k in range(m, len(self.processed)):
+            self.processor.set_aside(k, "unverified")
+        del self.processed[m:]
+        self._save()
+
+    def _live_seal(self, x):
+        """The save's live files against its journaled seal, just before either pass reads it."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        p, _ = ds.authenticate(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
+        return p
+
+    # -- the run's failure rule (plan section 3; chain.Driver as the oracle) ------------------
+    def _ended(self):
+        if len(self.failures) >= 2:
+            raise Terminal("second failure: " + self.failures[-1]["why"])
+
+    def _fail(self, e):
+        """Journal a failure. The first is the run's one retry: the next step resumes from the last
+        verified save (a launch's dumps are already evidence), and an analysis that missed twice
+        gets two fresh tries from its dump; its earlier tries and verdict stay in the journal. The
+        second failure ends the run."""
+        self.failures.append({"why": str(e) or type(e).__name__, "t": self.clock(), "saves": len(self.done),
+                              "processed": len(self.processed)})
+        for c in self.checks.values():
+            if c.get("terminal") and not c.get("final"):
+                c.setdefault("retried", []).append(c["terminal"])
+                c["terminal"] = None
+        self._save()
+        self._ended()
+
+    def advance(self):
+        """One step under the failure rule: a failure is journaled and the next call is the
+        retry; a second failure, or a terminal one, raises Terminal. Returns what step() returns,
+        or None after a journaled first failure."""
+        self._ended()
+        try:
+            return self.step()
+        except Terminal:
+            raise
+        except chain.Failure as e:
+            self._fail(e)
+            return None
+
+    def finish(self):
+        """The final drain under the same failure rule (chain.Driver's drain: one failure retried,
+        a second one ends the run)."""
+        while True:
+            self._ended()
+            try:
+                return self.drain()
+            except Terminal:
+                raise
+            except chain.Failure as e:
+                self._fail(e)
+
+    def drain(self):
+        """The final drain: every save processed, in order."""
+        if self.processor is not None:
+            self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
+            bad3 = self._condition3_problems()
+            if bad3:
+                self.pause("condition 3 unresolved: " + "; ".join(bad3))
+            self._process_through(len(self.done) - 1)
+            for k in range(1, len(self.done) - 1):    # the processed transients the steps left
+                self._release_save(k)
+            if len(self.processed) < len(self.done) or self._prefix_problems(len(self.done) - 1) is not None:
+                self.pause("the drain left saves unprocessed")
+            owed = self._eligible_unreleased(len(self.done) - 1)
+            if owed:
+                self.pause(f"condition 3: saves {owed} are allowed to be released and are not")
+
+    # -- one launch ------------------------------------------------------------------------
+    def _recover(self, a):
+        self._finish_release(a)
+        found = a.reconcile()
+        if found:
+            if found["attempt"] not in [x.get("attempt") for x in self.interrupted]:
+                self.interrupted.append(found)
+            self._save()
+            if self.charge is not None:
+                self.charge(found["charge_s"], found["attempt"])
+        # an earlier process's unfinished classification, and anything on the volume it never
+        # recorded: kept, never promoted
+        self.evidence += [x for x in self.pending if x not in self.evidence]
+        self.pending = []
+        self.held += [x for x in self.verified if x not in self.held]
+        self.verified = {}
+        known = self._known()
+        self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+        self._save()
+        if found:
+            a.close_attempt()
+
+    def complete(self):
+        """True once every save is done and nothing is left open: an attempt a crash left after
+        the last promotion is reconciled, charged once and closed, and the volume inventoried."""
+        a = self.adapter_for(len(self.sched["saves"]) - 1)
+        self._recover(a)
+        return len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
+            and self.releasing is None and not self._condition3_problems() \
+            and not self._eligible_unreleased(len(self.done) - 1) \
+            and (self.processor is None or (len(self.processed) == len(self.done)
+                                            and self._prefix_problems(len(self.done) - 1) is None))
+
+    def step(self):
+        """One launch. Returns the save index completed, or None when only a checkpoint moved."""
+        if len(self.done) >= len(self.sched["saves"]):
+            raise ValueError("every save is done; call complete()")
+        i = ss.next_index(self.sched, [x["i"] for x in self.done])
+        a = self.adapter_for(i)
+        self._recover(a)
+        bad3 = self._condition3_problems()
+        if bad3:
+            self.pause("condition 3 unresolved: " + "; ".join(bad3))
+        if self.processor is not None and i >= 2:
+            self._process_through(i - 2)          # condition 2: every save through i - 2
+            for k in range(1, i - 1):             # condition 3: processed transients, under the gate
+                self._release_save(k)
+            if self._prefix_problems(i - 2) is not None or len(self.processed) < i - 1:
+                self.pause("condition 2 does not hold after the releases")
+            owed = self._eligible_unreleased(i - 2)
+            if owed:
+                self.pause(f"condition 3: saves {owed} are allowed to be released and are not")
+        bad = self._schedule_problems()
+        if bad:
+            self.pause("segment 2: " + "; ".join(bad))
+        t0 = self.clock()
+        left = self.remaining_s() if self.remaining_s is not None else self.interval_s
+        if left <= 0:
+            self.pause("no time left on the run's budget for another segment-2 chunk")
+        if self.gate is not None:
+            self.gate()
+        deadline = t0 + min(left, self.interval_s)
+        self.deadline_now = deadline
+        r = self.resume
+        src = self._abs(r["path"])
+        bad = self._resume_problems(r, a)
+        if bad:
+            self.pause(f"segment-2 resume {r['path']} cannot be resumed from: {'; '.join(bad)}")
+        if self.clock() >= deadline:
+            self.pause("the gate and the resume's checks used up the time left")
+        key = None
+        crashed = False
+        try:
+            try:
+                out = a.invoke(src, max(0.0, deadline - self.clock()))
+            except Exception as e:
+                key = a.current_attempt()
+                known = self._known()
+                self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+                self._save()
+                raise chain.Failure(f"segment-2 chunk {i} failed: {e}") from e
+            key = a.current_attempt()
+            self.pending = [self._rel(p) for _, _, p in out.dumps]
+            # anything else the launch left in the volume (a partial or unrecognised dump): kept
+            # as evidence, and the launch cannot be promoted (Dots' 14:29 UTC review, item 5)
+            known = self._known()
+            extra = sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+            self.evidence += extra
+            self._save()                                  # the inventory, before anything else
+            self._hook("inventory")
+            if extra:
+                raise chain.Failure(f"segment-2 chunk {i} left unrecognised output {extra}")
+            failed = []
+            for rel in list(self.pending):
+                h = None
+                for _ in range(2):
+                    try:
+                        h = self.verify(self._abs(rel))
+                    except chain.StopRun:
+                        raise
+                    except Exception:
+                        h = None
+                    if h:
+                        break
+                self.pending.remove(rel)
+                if h:
+                    self.verified[rel] = dict(h)
+                else:
+                    self.evidence.append(rel)
+                    failed.append(rel)
+                self._save()
+                self._hook("verify")
+            if failed:          # a failed peer: nothing this launch wrote is promoted
+                raise chain.Failure(f"segment-2 chunk {i}: {failed} failed verification")
+            new = self._select(i, r)
+            x = new["path"]
+            try:
+                new["digest"] = a.seal(self._abs(x), self.verified[x])
+            except Exception as e:
+                self.verified.pop(x, None)
+                self.evidence.append(x)
+                self._hold_verified()
+                raise chain.Failure(f"segment-2 dump {x} could not be sealed ({e})") from e
+            self._hook("seal")
+            if self.clock() > deadline or not eo.checkpoint_in_time(self.clock() - t0, self.interval_s):
+                self._hold_verified()
+                self.pause(f"segment-2 chunk {i}: the time ran out while its dumps were checked and sealed")
+            old = self.resume
+            self.resume = dict(new)
+            if new["kind"] == "save":
+                self.done.append({k: new[k] for k in ("i", "path", "digest", "cycle", "time")})
+            self.held += [y for y in self.verified if y != x and y not in self.held]
+            if new["kind"] == "checkpoint":
+                self.held.append(x)
+            self.verified = {}
+            self._save()                                  # the single promotion point
+            self._hook("promotion")
+            if old.get("kind") == "checkpoint" and old["path"] in self.held:
+                self._release(a, old)
+            return i if new["kind"] == "save" else None
+        except SimulatedCrash:
+            crashed = True
+            raise
+        except chain.Failure:
+            self._hold_verified()
+            raise
+        finally:
+            if not crashed:
+                if self.charge is not None and key is not None:
+                    self.charge(self.clock() - t0, key)
+                self._hook("charged")
+                a.close_attempt()
+
+    def _hold_verified(self):
+        self.held += [y for y in self.verified if y not in self.held]
+        self.verified = {}
+        self._save()
+
+    def _release(self, a, old):
+        """Delete the chunk's obsolete checkpoint after promotion: its seal must authenticate and
+        give a nonempty file list; the intent (path, digest, those names) is journaled first, the
+        deletion callback gets exactly those names, then the receipt. A crash in between is
+        finished by _finish_release. A failed deletion keeps it held. Never evidence, never a
+        save, never the resume."""
+        p = old["path"]
+        if p in {x["path"] for x in self.done} or p in self.evidence or p == self.resume["path"]:
+            return
+        if not hasattr(a, "authenticate_files"):
+            bad, files = ["the adapter cannot give the sealed file list"], None
+        else:
+            bad, files = a.authenticate_files(self._abs(p), old["digest"])
+        if not bad and not files:
+            bad = ["the seal lists no files"]
+        if bad:
+            self.released.append({"path": p, "digest": old["digest"], "deleted": False, "state": "refused",
+                                  "problems": bad, "at": self.clock()})
+            self._save()
+            return
+        self.releasing = {"path": p, "digest": old["digest"], "files": list(files)}
+        self._save()
+        self._hook("release")
+        try:
+            ok = bool(self.delete(self._abs(p), list(files)))
+        except SimulatedCrash:
+            raise
+        except Exception:
+            ok = False
+        self._finish_release(a, attempted=ok)
+
+    def _finish_release(self, a, attempted=None):
+        """Close a release intent from what is on the volume now, after syncing the directory and
+        its parent: all the authenticated names gone is deleted; all present is kept; some gone is
+        partial, kept held, never resumed. An intent that names a save, the resume, evidence, or
+        lists no names is refused and changes nothing."""
+        from experiments.stg04_3d.driver import dump_seal
+        rel = self.releasing
+        if not rel:
+            return
+        path = rel.get("path")
+        if "save" in rel:
+            return self._finish_save_release(rel, attempted)
+        protected = {x["path"] for x in self.done} | set(self.evidence) | {self.resume["path"]}
+        # the intent is authenticated against its seal manifest alone (the files may be gone):
+        # the digest, the path and exactly the names (Dots' 14:57 UTC review)
+        auth, names = dump_seal.manifest_files(self.root, self._abs(path), rel.get("digest")) \
+            if path else (["no path"], None)
+        if auth or names != sorted(rel.get("files") or []) or path in protected or path not in self.held:
+            state, left = "refused", None
+        else:
+            d = os.path.dirname(self._abs(path))
+            for x in (d, os.path.dirname(d)):
+                if os.path.isdir(x):
+                    dump_seal._fsync_dir(x)
+            left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
+            state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
+        self.released.append({"path": path, "digest": rel.get("digest"), "deleted": state == "deleted",
+                              "state": state, "left": left, "reconciled": attempted is None,
+                              "at": self.clock()})
+        if state == "deleted":
+            self.held.remove(path)
+        self.releasing = None
+        self._save()
+
+    # -- condition 3: a processed transient save released under the deletion gate --------------
+    RETAINED = ("transition", "kept", "check", "start")
+
+    def _retained(self, k):
+        """The local invariant (Dots, Dec 26 11:16 UTC, item 4): save 0 and every retained kind
+        are never released, whatever the gate says."""
+        return k == 0 or self.sched["saves"][k]["kind"] in self.RETAINED
+
+    def _condition3_problems(self):
+        """An unresolved or unproven condition 3 stops every later launch, drain and completion
+        until Peter decides (Dots, Dec 26 11:16 and 11:35 UTC): any release record that is not a
+        confirmed full deletion (a partial deletion, one not confirmed by the fresh free-space
+        measurement, an attempted deletion that left every file, a refused or unmatched intent,
+        a second intent for one save), save a reconciliation marked retryable; and any save marked
+        released whose receipt is not proved: the same receipt in the release record, its seal
+        manifest authenticating with a nonempty inventory, a positive whole-byte allocation, no
+        names left, and free space risen from the intent's baseline by at least that allocation."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        p = []
+        for r in self.released:
+            if "save" not in r or r.get("retry"):
+                continue
+            if not (r.get("state") == "deleted" and r.get("confirmed")):
+                p.append(f"release of save {r.get('save')!r}: {r.get('state')}"
+                         f"{'' if r.get('confirmed') else ', not confirmed'}")
+        for x in self.done:
+            r = x.get("released")
+            if not r:
+                continue
+            if not (r.get("state") == "deleted" and r.get("confirmed")):
+                p.append(f"save {x['i']}: release {r.get('state')}, not resolved")
+                continue
+            match = [y for y in self.released if y.get("save") == x["i"] and y.get("path") == x["path"]
+                     and y.get("digest") == x["digest"] and y.get("state") == "deleted" and y.get("confirmed")]
+            keys = ("state", "left", "confirmed", "alloc_bytes", "before_bytes", "after_bytes")
+            ints = [r.get(k) for k in ("alloc_bytes", "before_bytes", "after_bytes")]
+            q, m = ds.sealed_manifest(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
+            if (len(match) != 1 or {k: match[0].get(k) for k in keys} != {k: r.get(k) for k in keys}
+                    or any(not isinstance(v, int) or isinstance(v, bool) for v in ints) or r.get("left") != []
+                    or ints[0] <= 0 or ints[2] - ints[1] < ints[0] or q or not m["files"] or self._retained(x["i"])):
+                p.append(f"save {x['i']}: its release receipt is not proved")
+        return p
+
+    def _eligible_unreleased(self, upto):
+        """Saves through upto that the gate allows to be released and that have no confirmed
+        receipt yet: condition 3 owes them before the next chunk, the drain or completion."""
+        if self.retention is None or self.free_bytes is None:
+            return []
+        out = []
+        for k in range(1, min(upto, len(self.done) - 1) + 1):
+            x = self.done[k]
+            if self._retained(k) or x["path"] == self.resume["path"] or x["path"] in self.evidence:
+                continue
+            if self.retention(k, self.sched["saves"][k]["kind"])[0] and not x.get("released"):
+                out.append(k)
+        return out
+
+    def _prefix_problems(self, k):
+        """The first save at or before k whose pair no longer holds against its predecessor, or None."""
+        for m in range(min(k, len(self.processed) - 1) + 1):
+            prev = self.processed[m - 1] if m else None
+            if self.processor.check(self.processed[m], self._abs(self.done[m]["path"]), prev):
+                return m
+        return None
+
+    def _release_save(self, k):
+        """Delete save k's sealed files once its pair, and every pair before it, holds; the run's
+        deletion gate allows it; it is not a retained kind, the resume or evidence; and its files
+        still authenticate against its seal. The intent (path, digest, names, the files' actual
+        allocation on the volume, bytes free before) is journaled first, then the deletion, then
+        the receipt with a fresh free-space observation against that same baseline. Anything but a
+        confirmed deletion is an unresolved condition 3, which stops the run."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        x = self.done[k]
+        if (x.get("released") or self._retained(k) or self.retention is None or self.free_bytes is None
+                or k >= len(self.processed)):
+            return
+        ok, why = self.retention(k, self.sched["saves"][k]["kind"])
+        if not ok or x["path"] == self.resume["path"] or x["path"] in self.evidence:
+            return
+        m = self._prefix_problems(k)
+        if m is not None:                          # the prefix no longer holds: nothing is deleted
+            self._drop_from(m)                     # terminal if a released pair is in the way
+            self._process_through(k)               # remade now, from the dumps
+            if self._prefix_problems(k) is not None:
+                self.pause(f"condition 3: the pairs through save {k} do not hold after being remade")
+        if x.get("release_intents", 0) >= 2:
+            x["released"] = {"state": "kept", "attempted": True, "confirmed": False, "at": self.clock(),
+                             "why": "two release intents left the files in place"}
+            self._save()
+            self.pause(f"condition 3: save {k} could not be deleted twice")
+        bad, files = ds.authenticate(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
+        if bad or not files:
+            x["released"] = {"state": "refused", "problems": bad or ["no files"], "confirmed": False, "at": self.clock()}
+            self._save()
+            self.pause(f"condition 3: save {k} no longer matches its seal: {bad}")
+        d = os.path.dirname(self._abs(x["path"]))
+        alloc = sum(os.lstat(os.path.join(d, f)).st_blocks * 512 for f in files)   # allocated, not logical
+        x["release_intents"] = x.get("release_intents", 0) + 1
+        self.releasing = {"save": k, "path": x["path"], "digest": x["digest"], "files": sorted(files),
+                          "kind": self.sched["saves"][k]["kind"], "alloc_bytes": alloc,
+                          "logical_bytes": sum(v["size"] for v in files.values()), "before_bytes": self.free_bytes()}
+        self._save()
+        self._hook("release-save")
+        try:
+            ok = bool(self.delete(self._abs(x["path"]), sorted(files)))
+        except SimulatedCrash:
+            raise
+        except Exception:
+            ok = False
+        self._hook("release-deleted")
+        self._finish_release(None, attempted=ok)
+
+    def _finish_save_release(self, rel, attempted):
+        """Close a save's release intent from the volume, with the intent's own baseline: the
+        intent is checked against the journal and the seal manifest (identity, digest, build,
+        exact names, not a retained kind, processed), never by its live dump; the files left are
+        classified; free space is measured afresh. Only a confirmed full deletion resolves it.
+        A reconciliation that finds every file still there and no attempt known is kept as
+        retryable once (a second intent stops the run)."""
+        from experiments.stg04_3d.driver import dump_seal
+        k, path = rel.get("save"), rel.get("path")
+        x = self.done[k] if isinstance(k, int) and 0 < k < len(self.done) else None
+        auth, names = (["no path"], None)
+        if path:
+            auth, m = dump_seal.sealed_manifest(self.root, self._abs(path), rel.get("digest"),
+                                                self.identity.get("binary_sha256"))
+            names = sorted(m["files"]) if not auth else None
+        if (x is None or x["path"] != path or x["digest"] != rel.get("digest") or auth or self._retained(k)
+                or names != sorted(rel.get("files") or []) or path == self.resume["path"] or path in self.evidence
+                or k >= len(self.processed) or not isinstance(rel.get("alloc_bytes"), int)
+                or not isinstance(rel.get("before_bytes"), int)):
+            receipt = {"state": "refused", "confirmed": False, "at": self.clock()}
+        else:
+            d = os.path.dirname(self._abs(path))
+            for y in (d, os.path.dirname(d)):
+                if os.path.isdir(y):
+                    dump_seal._fsync_dir(y)
+            left = [f for f in rel["files"] if os.path.lexists(os.path.join(d, f))]
+            after = self.free_bytes()
+            self._hook("release-measured")
+            state = "deleted" if not left else ("kept" if len(left) == len(rel["files"]) else "partial")
+            confirmed = state == "deleted" and rel["alloc_bytes"] > 0 and after - rel["before_bytes"] >= rel["alloc_bytes"]
+            receipt = {"state": state, "left": left, "confirmed": confirmed, "alloc_bytes": rel["alloc_bytes"],
+                       "before_bytes": rel["before_bytes"], "after_bytes": after, "attempted": attempted,
+                       "at": self.clock()}
+        retry = x is not None and receipt["state"] == "kept" and attempted is None   # died before deleting
+        if x is not None and not retry:
+            x["released"] = receipt
+        self.released.append({"save": k, "path": path, "digest": rel.get("digest"), **receipt, "retry": retry})
+        self.releasing = None
+        self._save()
+        if not retry and not (receipt["state"] == "deleted" and receipt["confirmed"]):
+            self.pause(f"condition 3: the release of save {k} is {receipt['state']}"
+                       f"{'' if receipt['confirmed'] else ', not confirmed by a fresh free-space measurement'}")
+
+    # -- selection ---------------------------------------------------------------------------
+    def _select(self, i, r):
+        z = float(self.sched["saves"][i]["z"])
+        prms = {x: ec.read_params(self._abs(x)) for x in self.verified}
+        cyc = {x: int(p.get("InitialCycleNumber", "-1")) if p.get("InitialCycleNumber", "").isdigit() else -1
+               for x, p in prms.items()}
+        if self.pending or not self.verified:
+            raise chain.Failure(f"segment-2 chunk {i}: a dump failed verification or none was written")
+        d, n = ss.sample_name(i, self.sched)
+        rds = [x for x in self.verified if x.split("/")[-2].startswith("RD")]
+        stray = [x for x in rds if x.split("/")[-2:] != [d, n]]
+        if stray:
+            raise chain.Failure(f"segment-2 chunk {i} wrote redshift outputs off the schedule: {stray}")
+        last = max(cyc.values())
+
+        def peers_ok(x):
+            for y in self.verified:
+                if y != x and cyc[y] == cyc[x]:
+                    if prms[y].get("Stg04CheckpointPhase", "").strip() != "1":
+                        return f"{y} at the same cycle is not phase 1"
+                    if self.compare is None:
+                        return f"{y} at the same cycle and no comparator"
+                    diffs = self.compare(self._abs(x), self._abs(y))
+                    if diffs:
+                        return f"{y} at the same cycle differs: {diffs[:2]}"
+            return None
+        if rds:
+            x = rds[0]
+            bad = ss.dump_problems(self.sched, i, prms[x], x, r["cycle"], r["time"])
+            if r.get("kind") == "checkpoint":
+                bad += self._follows_resume(x, prms[x], r, sample=True)
+            if cyc[x] != last:
+                bad.append("a dump was written after the sample")
+            p = peers_ok(x)
+            if p:
+                bad.append(p)
+            if bad:
+                raise chain.Failure(f"segment-2 sample {x}: {'; '.join(bad)}")
+            return {"i": i, "kind": "save", "path": x, "cycle": cyc[x], "time": prms[x]["InitialTime"]}
+        at_last = [x for x in self.verified if cyc[x] == last and x.split("/")[-2].startswith("DD")
+                   and prms[x].get("Stg04CheckpointPhase", "").strip() == "1"]
+        if not at_last:
+            raise chain.Failure(f"segment-2 chunk {i} left no phase-1 checkpoint at its last cycle")
+        x = sorted(at_last)[0]
+        p = prms[x]
+        bad = self._checkpoint_problems(i, x, self.done[-1], p)
+        bad += self._follows_resume(x, p, r)
+        q = peers_ok(x)
+        if q:
+            bad.append(q)
+        if bad:
+            raise chain.Failure(f"segment-2 checkpoint {x}: {'; '.join(bad)}")
+        return {"i": i, "kind": "checkpoint", "path": x, "cycle": cyc[x], "time": p["InitialTime"]}
+
+
+def chunk_adapter(root, binary, ranks, enzo_text, sched, i, binary_sha256, execute=None,
+                  stop_s_for=None, clock=None, deadline=None, phases=None, wall_cap_s=None):
+    """The real adapter for chunk i: sealed restarts only, the chunk's permitted edits only (its
+    stop, its slot, periodic dumps off), and chunk_problems plus staging_problems on the copy Enzo
+    will read, before it starts."""
+    z = sched["saves"][i]["z"]
+    edits = {"CosmologyFinalRedshift": z, f"CosmologyOutputRedshift[{ss.slot(sched, i)}]": z,
+             "CycleSkipDataDump": "1000000000", "dtDataDump": "0"}
+
+    def check(text, resume):
+        return (ss.chunk_problems(sched, i, text)
+                + ss.staging_problems(sched, i, os.path.basename(os.path.dirname(resume)),
+                                      os.path.basename(resume), text))
+    kw = {k: v for k, v in (("execute", execute), ("stop_s_for", stop_s_for), ("clock", clock),
+                            ("deadline", deadline)) if v is not None}
+    # segment 2 only restarts: the first-chunk text is never launched, it only carries the stop
+    # placeholder and the wall cap the stop budget is computed against (with the chunk's measured
+    # phases; a pinned stop_s_for bypasses both and is for tests and witnesses only)
+    cap = eo.DAY_S if wall_cap_s is None else float(wall_cap_s)
+    enzo_text = enzo_text or f"# WallCapS = {cap:g}\nStopCPUTime = {eo.STOP_PLACEHOLDER}\n"
+    if stop_s_for is None and phases is None:
+        raise ValueError("an unpinned segment-2 chunk needs its measured phases for the stop budget")
+    return ec.Segment1Enzo(root, binary, ranks, enzo_text, phases, final_z=float(z), require_seal=True,
+                           binary_sha256=binary_sha256, restart_edits=lambda r: dict(edits),
+                           launch_check=check, **kw)
+
+
+def journal_file(path):
+    """An atomic, durable journal writer and its reader for Segment2Runner."""
+    import json
+    from experiments.stg04_3d.driver import dump_seal
+
+    def write(state):
+        tmp = path + ".new"
+        with open(tmp, "w") as f:
+            json.dump(state, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        dump_seal._fsync_dir(os.path.dirname(path) or ".")
+
+    def read():
+        with open(path) as f:
+            return json.load(f)
+    return write, read
+
+
+def delete_sealed(path, files):
+    """Delete exactly the authenticated file names of a sealed dump, syncing its directory, then
+    remove the directory if empty and sync the parent: the runner's release callback for
+    disposable checkpoints. Refuses an empty list."""
+    from experiments.stg04_3d.driver import dump_seal
+    if not files:
+        raise ValueError("no authenticated file list to delete")
+    d = os.path.dirname(path)
+    bad = [f for f in files if not isinstance(f, str) or "/" in f or f in ("", ".", "..")]
+    if bad:                                   # every name checked before anything is unlinked
+        raise ValueError(f"{bad} are not file names")
+    for f in files:
+        p = os.path.join(d, f)
+        if os.path.lexists(p):
+            os.remove(p)
+    dump_seal._fsync_dir(d)
+    if not os.listdir(d):
+        os.rmdir(d)
+    dump_seal._fsync_dir(os.path.dirname(d))
+    return True
+
+
+def plain_dirs(root, parts, other_root=None):
+    """Refuse unless root and each existing directory under it along parts is a plain directory
+    (no link anywhere, the real path where the names say), and root is neither other_root nor
+    inside it nor around it."""
+    r = os.path.abspath(root)
+    if os.path.islink(r) or not os.path.isdir(r) or os.path.realpath(r) != r:
+        raise ValueError(f"{root} is not a plain directory at its own path")
+    if other_root is not None:
+        o = os.path.realpath(other_root)
+        if r == o or r.startswith(o + os.sep) or o.startswith(r + os.sep):
+            raise ValueError("T2b's run root and T2's overlap")
+    cur = r
+    for part in parts:
+        cur = os.path.join(cur, part)
+        if os.path.lexists(cur):
+            if os.path.islink(cur) or not os.path.isdir(cur):
+                raise ValueError(f"{cur} is not a plain directory")
+        else:
+            break
+
+
+def json_copy(x):
+    import json
+    return json.loads(json.dumps(x))
+
+
+def _processing():
+    from experiments.stg04_3d.driver import processing
+    return processing
+
+
+def stage_start(src_root, src_entry, binary_sha256, dst_root):
+    """T2b's save 0 from T2's journaled save src_entry {path, digest, cycle, time}: T2's seal is
+    authenticated, the dump's files are hard-linked (never copied: the same bytes, inode checked)
+    into dst_root/start/<its RD directory>, and the copy is sealed in T2b's root with the
+    authenticated hashes, which the seal recomputes. Idempotent for an identical staged copy.
+    Returns T2b's transition entry {path, digest, cycle, time}."""
+    import errno
+    from experiments.stg04_3d.driver import dump_seal as ds
+    src = os.path.join(src_root, src_entry["path"])
+    plain_dirs(dst_root, ("start",), src_root)     # before anything is read, made or linked
+    p, files = ds.authenticate(src_root, src, src_entry.get("digest"), binary_sha256)
+    if p:
+        raise ValueError("T2's start dump does not authenticate: " + "; ".join(p))
+    prm = ec.read_params(src)
+    if prm.get("InitialCycleNumber") != str(src_entry.get("cycle")) or prm.get("InitialTime") != src_entry.get("time"):
+        raise ValueError("T2's start dump is not its journal entry (cycle or time)")
+    import stat as st_
+    d = os.path.basename(os.path.dirname(src))
+    dst_dir = os.path.join(dst_root, "start", d)
+    dst = os.path.join(dst_dir, os.path.basename(src))
+    for name in files:
+        if os.sep in name or name in ("", ".", ".."):
+            raise ValueError(f"T2's seal names a file {name!r} that is not plain")
+    # crash-safe and idempotent (Dots' 16:13 UTC review, item 3): whatever an earlier stage left
+    # must be exactly links to T2's very files (device and inode), under the sealed names only;
+    # what is missing is linked now; anything else is refused and nothing is copied or deleted
+    plain_dirs(dst_root, ("start", d), src_root)
+    try:                                           # the reseal's own path, before any link
+        ds.plain_ancestors(dst_root, os.path.join(dst_root, ds.SEAL_DIR, "start", d, os.path.basename(src) + ".json"))
+    except ds.SealError as e:
+        raise ValueError(str(e)) from e
+    have = sorted(os.listdir(dst_dir)) if os.path.isdir(dst_dir) else []
+    extra = sorted(set(have) - set(files))
+    if extra:
+        raise ValueError(f"T2b's staged start holds files T2's seal does not name: {extra}")
+
+    def same(name):
+        sa, sb = os.lstat(os.path.join(os.path.dirname(src), name)), os.lstat(os.path.join(dst_dir, name))
+        if not st_.S_ISREG(sb.st_mode) or (sa.st_dev, sa.st_ino) != (sb.st_dev, sb.st_ino):
+            raise ValueError(f"the staged {name} is not a hard link to T2's file")
+    for name in have:                              # every existing entry first, then the links
+        same(name)
+    for x in (os.path.join(dst_root, "start"), dst_dir):
+        if not os.path.isdir(x):
+            os.mkdir(x)
+    plain_dirs(dst_root, ("start", d), src_root)
+    for name in sorted(set(files) - set(have)):
+        try:
+            os.link(os.path.join(os.path.dirname(src), name), os.path.join(dst_dir, name))
+        except OSError as e:
+            if e.errno == errno.EXDEV:
+                raise ValueError("T2b's run root is not on T2's filesystem: its start cannot be linked") from e
+            raise
+        same(name)
+    for x in (dst_dir, os.path.dirname(dst_dir), dst_root):
+        ds._fsync_dir(x)
+    digest = ds.seal(dst_root, dst, binary_sha256, {n: v["sha256"] for n, v in files.items()})
+    return {"path": os.path.relpath(dst, dst_root), "digest": digest, "cycle": src_entry["cycle"],
+            "time": src_entry["time"]}

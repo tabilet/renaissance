@@ -1,0 +1,554 @@
+diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
+index bbe0601..76ebdac 100644
+--- a/src/enzo/EvolveHierarchy.C
++++ b/src/enzo/EvolveHierarchy.C
+@@ -51,6 +51,7 @@
+ #include "TopGridData.h"
+ #include "LevelHierarchy.h"
+ #include "CosmologyParameters.h"
++#include <string.h>
+ #include "communication.h"
+ #include "CommunicationUtilities.h"
+ #ifdef TRANSFER
+@@ -149,6 +150,186 @@ int CallPython(LevelHierarchyEntry *LevelArray[], TopGridData *MetaData,
+ 
+ 
+  
++
++/* STG-04 (restart-regrid): set the top grid's ghost-zone field values, as
++   the start-up does, just before the main loop's rebuild from level 0.
++
++   That rebuild flags cells over the whole grid allocation (mass, Jeans and
++   slope flagging read ghost zones), and it runs just before each regular
++   output, so the dump it is followed by is the state it saw. Natively, the
++   ghost zones then still hold what the hydro step left, while a restart from
++   that dump sets them afresh before its own start-up rebuild; the two
++   rebuilds can make different grids (floor test 1's collapse: 7 of 65).
++
++   Fields only: particles are not touched (the periodic-wrap patch handles
++   them). Every failure stops the run: each overlap copy's return is checked
++   here (CopyOverlappingZones prints and continues), and a boundary that is
++   not ready is an error, not prepared on the fly. Only the qualified path
++   is allowed: PPM, no MHD, no random forcing. The hydro update itself is
++   unchanged (each top-grid step sets the ghost zones again before use), but
++   the mesh can change, so runs differ from runs without this. */
++static int Stg04CopyTopOverlaps(grid *CurrentGrid, TopGridData &MetaData,
++				LevelHierarchyEntry *LevelArray[])
++{
++  for (LevelHierarchyEntry *Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++    if (CurrentGrid->CheckForOverlap(Temp->GridData,
++				     MetaData.LeftFaceBoundaryCondition,
++				     MetaData.RightFaceBoundaryCondition,
++				     &grid::CopyZonesFromGrid) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: an overlap copy failed.\n");
++  return SUCCESS;
++}
++
++extern int Stg04ReceiveCapacity;
++#ifdef USE_MPI
++extern int Stg04RecvExpectCount[];
++extern int Stg04RecvExpectSource[];
++extern MPI_Datatype Stg04RecvExpectType[];
++static MPI_Status Stg04RecvStatus[MAX_RECEIVE_BUFFERS];
++#endif
++
++/* STG-04 (restart-regrid): complete every receive the ghost refresh posted
++   and check each one before CommunicationReceiveHandler consumes its buffer.
++   The native handler discards MPI_Waitsome's return and only logs errors, so
++   it is not relied on to stop the run. */
++static int Stg04CompleteReceives()
++{
++#ifdef USE_MPI
++  int n = CommunicationReceiveIndex, i;
++  if (n < 0 || n > MAX_RECEIVE_BUFFERS)
++    ENZO_VFAIL("Stg04CompleteReceives: %"ISYM" receives is out of range.\n", n)
++  for (i = 0; i < n; i++)
++    if (CommunicationReceiveCallType[i] != 2 ||
++	CommunicationReceiveGridOne[i] == NULL ||
++	CommunicationReceiveDependsOn[i] != COMMUNICATION_NO_DEPENDENCE ||
++	Stg04RecvExpectCount[i] < 0)
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" is not an overlap "
++		 "copy posted by the ghost refresh.\n", i)
++  int ret = (n > 0) ? MPI_Waitall(n, CommunicationReceiveMPI_Request,
++				  Stg04RecvStatus) : MPI_SUCCESS;
++#ifdef STG04_TRIAL_HOOKS
++  {
++    char *mode = getenv("STG04_TRIAL_RECV_FAIL");
++    char *rank = getenv("STG04_TRIAL_RECV_FAIL_RANK");
++    if (mode != NULL && n > 0 &&
++	(rank == NULL || atoi(rank) == MyProcessorNumber)) {
++      if (strcmp(mode, "status") == 0) {
++	ret = MPI_ERR_IN_STATUS;
++	Stg04RecvStatus[0].MPI_ERROR = MPI_ERR_TRUNCATE;
++      } else if (strcmp(mode, "count") == 0)
++	Stg04RecvExpectCount[0] += 1;
++    }
++  }
++#endif
++  if (ret != MPI_SUCCESS) {
++    if (ret == MPI_ERR_IN_STATUS)
++      for (i = 0; i < n; i++)
++	if (Stg04RecvStatus[i].MPI_ERROR != MPI_SUCCESS)
++	  fprintf(stderr, "P%"ISYM": receive %"ISYM" failed with MPI error %"ISYM"\n",
++		  MyProcessorNumber, i, (int) Stg04RecvStatus[i].MPI_ERROR);
++    ENZO_VFAIL("Stg04CompleteReceives: MPI_Waitall returned %"ISYM".\n", (int) ret)
++  }
++  for (i = 0; i < n; i++) {
++    MPI_Arg count = -1;
++    if (CommunicationReceiveMPI_Request[i] != MPI_REQUEST_NULL)
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" did not complete.\n", i)
++    if (MPI_Get_count(Stg04RecvStatus + i, Stg04RecvExpectType[i], &count) != MPI_SUCCESS ||
++	count != Stg04RecvExpectCount[i])
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" delivered %"ISYM" values, "
++		 "expected %"ISYM".\n", i, (int) count, Stg04RecvExpectCount[i])
++    if (Stg04RecvStatus[i].MPI_SOURCE != Stg04RecvExpectSource[i] ||
++	Stg04RecvStatus[i].MPI_TAG != MPI_SENDREGION_TAG)
++      ENZO_VFAIL("Stg04CompleteReceives: receive %"ISYM" came from rank %"ISYM
++		 " tag %"ISYM", expected rank %"ISYM".\n", i,
++		 (int) Stg04RecvStatus[i].MPI_SOURCE, (int) Stg04RecvStatus[i].MPI_TAG,
++		 Stg04RecvExpectSource[i])
++  }
++#endif /* USE_MPI */
++  return SUCCESS;
++}
++
++/* STG-04 (restart-regrid): the phase of the outputs written now. 1: written
++   in a cycle whose loop rebuild was skipped because a qualifying stop was
++   known before it (StopTime 1, StopCycle 2, StopCPUTime 3, scheduled restart
++   dump 4: Stg04CheckpointReason), so a restart from it rebuilds once as the
++   unbroken run does; 0: any other output (after the rebuild, or a stop found
++   later); -1: not set (a dump from another build). Written to and read from
++   the parameter file; a restart refuses any dump whose phase is not 1 unless
++   Stg04RestartProbe is set (scratch probes only). */
++int Stg04CheckpointPhase = -1;
++int Stg04CheckpointReason = 0;
++int Stg04RestartProbe = 0;
++
++static int RefreshTopGridGhostZones(LevelHierarchyEntry *LevelArray[],
++				    TopGridData &MetaData, ExternalBoundary *Exterior)
++{
++  /* The qualified configuration only: rank 3, periodic on every face, PPM,
++     no MHD, no random forcing, and T1's problem types (KH 8, pancake 20,
++     adiabatic expansion 22, collapse 27, cosmology 30); other problem types
++     set boundary values with side effects of their own. */
++  int Stg04Ok = (MetaData.TopGridRank == 3 && HydroMethod == PPM_DirectEuler &&
++		 !UseMHD && !UseMHDCT && !RandomForcing &&
++		 (ProblemType == 8 || ProblemType == 20 || ProblemType == 22 ||
++		  ProblemType == 27 || ProblemType == 30));
++  for (int d = 0; d < MetaData.TopGridRank && d < MAX_DIMENSION; d++)
++    if (MetaData.LeftFaceBoundaryCondition[d] != periodic ||
++	MetaData.RightFaceBoundaryCondition[d] != periodic)
++      Stg04Ok = FALSE;
++  if (!Stg04Ok)
++    ENZO_FAIL("RefreshTopGridGhostZones: qualified for rank 3, periodic faces, "
++	      "PPM, no MHD or random forcing, problem types 8, 20, 22, 27, 30 only.\n");
++  LevelHierarchyEntry *Temp;
++#ifdef FORCE_MSG_PROGRESS
++  CommunicationBarrier();
++#endif
++  /* The receive stack must be empty on entry; nothing pending is discarded. */
++  if (CommunicationReceiveIndex != 0)
++    ENZO_VFAIL("RefreshTopGridGhostZones: %"ISYM" receives pending on entry.\n",
++	       CommunicationReceiveIndex)
++#ifdef USE_MPI
++  for (int i = 0; i < MAX_RECEIVE_BUFFERS; i++)
++    Stg04RecvExpectCount[i] = -1;
++#endif
++  Stg04ReceiveCapacity = MAX_RECEIVE_BUFFERS;
++#ifdef STG04_TRIAL_HOOKS
++  if (getenv("STG04_TRIAL_RECV_CAP") != NULL)
++    Stg04ReceiveCapacity = atoi(getenv("STG04_TRIAL_RECV_CAP"));
++#endif
++  CommunicationDirection = COMMUNICATION_POST_RECEIVE;
++  CommunicationReceiveCurrentDependsOn = COMMUNICATION_NO_DEPENDENCE;
++  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel) {
++    if (Temp->GridData->SetExternalBoundaryValues(Exterior, FALSE) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: SetExternalBoundaryValues failed.\n");
++    if (Stg04CopyTopOverlaps(Temp->GridData, MetaData, LevelArray) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: overlap copy failed.\n");
++  }
++  CommunicationDirection = COMMUNICATION_SEND;
++  for (Temp = LevelArray[0]; Temp; Temp = Temp->NextGridThisLevel)
++    if (Stg04CopyTopOverlaps(Temp->GridData, MetaData, LevelArray) == FAIL)
++      ENZO_FAIL("RefreshTopGridGhostZones: overlap copy failed.\n");
++#ifdef FORCE_MSG_PROGRESS
++  CommunicationBarrier();
++#endif
++  int Stg04Posted = CommunicationReceiveIndex;
++  Stg04ReceiveCapacity = MAX_RECEIVE_BUFFERS;
++#ifdef STG04_TRIAL_HOOKS
++  if (getenv("STG04_TRIAL_RECV_REPORT") != NULL)
++    fprintf(stderr, "STG04 P%"ISYM" refresh posted %"ISYM" receives\n",
++	    MyProcessorNumber, Stg04Posted);
++#endif
++  if (Stg04CompleteReceives() == FAIL)
++    ENZO_FAIL("RefreshTopGridGhostZones: a receive failed its completion check.\n");
++  if (CommunicationReceiveHandler() == FAIL)
++    ENZO_FAIL("RefreshTopGridGhostZones: CommunicationReceiveHandler failed.\n");
++  for (int i = 0; i < Stg04Posted; i++)
++    if (CommunicationReceiveGridOne[i] != NULL)
++      ENZO_VFAIL("RefreshTopGridGhostZones: receive %"ISYM" was not consumed.\n", i)
++#ifdef FORCE_MSG_PROGRESS
++  CommunicationBarrier();
++#endif
++  return SUCCESS;
++}
++
+ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+                     ExternalBoundary *Exterior,
+ #ifdef TRANSFER
+@@ -175,6 +356,8 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+  
+   if (MetaData.Time        >= MetaData.StopTime ) Stop = TRUE;
+   if (MetaData.CycleNumber >= MetaData.StopCycle) Stop = TRUE;
++  Stg04CheckpointPhase = 0;
++  Stg04CheckpointReason = 0;
+   MetaData.StartCPUTime = LastCPUTime = ReturnWallTime();
+   MetaData.LastCycleCPUTime = 0.0;
+ 
+@@ -293,7 +476,9 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 
+   /* Do the first grid regeneration. */
+ 
+-    if(CheckpointRestart == FALSE) {
++    /* STG-04 (restart-regrid): a probe that takes no step writes the state it
++       loaded, before any rebuild, so a read-back compares what was loaded. */
++    if(CheckpointRestart == FALSE && !(Stg04RestartProbe == 1 && Stop == TRUE)) {
+       RebuildHierarchy(&MetaData, LevelArray, 0);
+     }
+ 
+@@ -339,6 +524,9 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+   bool FirstLoop = true;
+   while (!Stop) {
+ 
++    Stg04CheckpointPhase = 0;
++    Stg04CheckpointReason = 0;
++
+   TIMER_START("Total");
+ 
+ #ifdef USE_LCAPERF
+@@ -569,16 +757,19 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+       if (MyProcessorNumber == ROOT_PROCESSOR)
+ 	printf("Stopping on top grid time limit.\n");
+       Stop = TRUE;
++      Stg04CheckpointReason = 1;
+     } else
+     if (MetaData.CycleNumber >= MetaData.StopCycle) {
+       if (MyProcessorNumber == ROOT_PROCESSOR)
+ 	printf("Stopping on top grid cycle limit.\n");
+       Stop = TRUE;
++      Stg04CheckpointReason = 2;
+     } else
+     if (MetaData.CPUTime >= MetaData.StopCPUTime) {
+       if (MyProcessorNumber == ROOT_PROCESSOR)
+ 	printf("Stopping on CPU time limit.\n");
+       Stop = TRUE;
++      Stg04CheckpointReason = 3;
+     } else
+     if ((ReturnWallTime() - MetaData.StartCPUTime >= MetaData.dtRestartDump &&
+ 	 MetaData.dtRestartDump > 0) ||
+@@ -589,11 +780,13 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 	printf("Stopping to restart.\n");
+       Stop = TRUE;
+       Restart = TRUE;
++      Stg04CheckpointReason = 4;
+     }
+     } // ENDIF ROOT_PROCESSOR
+ 
+     CommunicationBroadcastValue(&Stop, ROOT_PROCESSOR);
+     CommunicationBroadcastValue(&Restart, ROOT_PROCESSOR);
++    CommunicationBroadcastValue(&Stg04CheckpointReason, ROOT_PROCESSOR);
+ 
+     /* If not restarting, rebuild the grids from level 0. */
+ 
+@@ -603,8 +796,26 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 
+     PrintMemoryUsage("Pre loop rebuild");
+  
+-    if (ProblemType != 25 && Restart == FALSE)
+-      RebuildHierarchy(&MetaData, LevelArray, 0);
++    /* STG-04 (restart-regrid): on any stop, not only a scheduled restart,
++       skip this rebuild, so the final dump holds the hierarchy the next
++       start-up rebuild starts from, and a restart from it rebuilds once, as
++       the unbroken run does here. A dump written after this rebuild would be
++       rebuilt a second time on restart, which is not repeatable in general
++       (in a cosmology run the subgrid size limits change). */
++    /* Stop and Restart are known on every rank here; only a stop known now
++       skips the rebuild, and only it marks this cycle's outputs restartable. */
++    if (Stop == TRUE || Restart == TRUE) {
++      if (Stg04CheckpointReason < 1 || Stg04CheckpointReason > 4)
++	ENZO_FAIL("Stg04: a stop before the loop rebuild without a known reason.\n");
++      /* a probe never writes a restartable checkpoint */
++      Stg04CheckpointPhase = (Stg04RestartProbe == 1) ? 0 : 1;
++    }
++    if (ProblemType != 25 && Restart == FALSE && Stop == FALSE) {
++      if (RefreshTopGridGhostZones(LevelArray, MetaData, Exterior) == FAIL)
++	ENZO_FAIL("Error in RefreshTopGridGhostZones.");
++      if (RebuildHierarchy(&MetaData, LevelArray, 0) == FAIL)
++	ENZO_FAIL("Error in RebuildHierarchy.");
++    }
+ 
+     PrintMemoryUsage("Post loop rebuild");
+ 
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..a2438ef 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -471,7 +471,9 @@ public:
+ /* Baryons: Update boundary according to the external boundary values
+     (for step #16) */
+ 
+-   int SetExternalBoundaryValues(ExternalBoundary *Exterior);
++   /* STG-04 (restart-regrid): WithParticles FALSE sets the field boundary
++      values only, leaving particles where they are. */
++   int SetExternalBoundaryValues(ExternalBoundary *Exterior, int WithParticles = TRUE);
+ 
+ /* Baryons: solve hydro equations in this grid (returns: the fluxes of the
+            subgrids in the argument).  Returns SUCCESS or FAIL.
+diff --git a/src/enzo/Grid_CommunicationSendRegion.C b/src/enzo/Grid_CommunicationSendRegion.C
+index 563a313..f96351b 100644
+--- a/src/enzo/Grid_CommunicationSendRegion.C
++++ b/src/enzo/Grid_CommunicationSendRegion.C
+@@ -29,6 +29,25 @@
+ #include "ExternalBoundary.h"
+ #include "Grid.h"
+ #include "communication.h"
++
++#ifdef USE_MPI
++/* STG-04 (restart-regrid): what each posted receive must deliver, so a
++   completion can be checked before its buffer is used. */
++int Stg04RecvExpectCount[MAX_RECEIVE_BUFFERS];
++int Stg04RecvExpectSource[MAX_RECEIVE_BUFFERS];
++MPI_Datatype Stg04RecvExpectType[MAX_RECEIVE_BUFFERS];
++#endif /* USE_MPI */
++
++/* STG-04 (restart-regrid): the receive stack's usable capacity (a trial
++   build may lower it to test the limit) and the check made before any
++   receive slot is written. */
++int Stg04ReceiveCapacity = MAX_RECEIVE_BUFFERS;
++int Stg04ReceiveSlotFree()
++{
++  return (Stg04ReceiveCapacity > 0 && Stg04ReceiveCapacity <= MAX_RECEIVE_BUFFERS &&
++	  CommunicationReceiveIndex >= 0 &&
++	  CommunicationReceiveIndex < Stg04ReceiveCapacity);
++}
+ #include "CommunicationUtilities.h"
+ 
+ // function prototypes
+@@ -65,6 +84,24 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ //    return SUCCESS;
+  
+   int index, field, dim, Zero[] = {0, 0, 0};
++
++  /* STG-04 (restart-regrid): the size products below are checked before
++     they are formed (Enzo's int is 64-bit in this build; checked anyway). */
++  {
++    long long Stg04Size = 1, Stg04Fields =
++      (SendField == ALL_FIELDS) ? (long long) NumberOfBaryonFields : 1LL;
++    if (Stg04Fields < 0 || Stg04Fields > MAX_NUMBER_OF_BARYON_FIELDS)
++      ENZO_VFAIL("CommunicationSendRegion: %"ISYM" fields is out of range.\n",
++		 NumberOfBaryonFields)
++    for (int d = 0; d < 3; d++)
++      if (RegionDim[d] < 0 || RegionDim[d] > (1 << 24) ||
++	  __builtin_mul_overflow(Stg04Size, (long long) RegionDim[d], &Stg04Size))
++	ENZO_VFAIL("CommunicationSendRegion: region extent %"ISYM" is out of range.\n",
++		   RegionDim[d])
++    if (__builtin_mul_overflow(Stg04Size, Stg04Fields, &Stg04Size) ||
++	Stg04Size > 2147483647LL)
++      ENZO_FAIL("CommunicationSendRegion: transfer size is out of range.\n");
++  }
+  
+   // Compute size of region to transfer
+  
+@@ -102,6 +139,12 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ 
+   }//if(UseMHDCT)
+ 
++  /* STG-04 (restart-regrid): sizes checked before any allocation or post;
++     an MPI count is a 32-bit int. */
++  if (RegionSize < 0 || TransferSize < 0 || TransferSize > 2147483647)
++    ENZO_VFAIL("CommunicationSendRegion: transfer size %"ISYM" is out of range.\n",
++	       TransferSize)
++
+   // Allocate buffer
+  
+   float *buffer = NULL;
+@@ -236,8 +279,10 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ 	fprintf(tracePtr, "CSR Sending %"ISYM" floats from %"ISYM" to %"ISYM"\n", 
+ 		TransferSize, MyProcessorNumber, ToProcessor);
+ #endif
+-      CommunicationBufferedSend(buffer, TransferSize, DataType, ToProcessor, 
+-				MPI_SENDREGION_TAG, MPI_COMM_WORLD, BUFFER_IN_PLACE);
++      /* STG-04 (restart-regrid): a failed send stops the run. */
++      if (CommunicationBufferedSend(buffer, TransferSize, DataType, ToProcessor, 
++				MPI_SENDREGION_TAG, MPI_COMM_WORLD, BUFFER_IN_PLACE) == FAIL)
++	ENZO_FAIL("Error in CommunicationBufferedSend.\n");
+     }
+ 
+     if (MyProcessorNumber == ToProcessor) {
+@@ -255,9 +300,19 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ //	       "comm index %"ISYM"\n", ProcessorNumber, TransferSize, 
+ //	       CommunicationReceiveIndex);
+ 
+-	MPI_Irecv(buffer, TransferSize, DataType, ProcessorNumber, 
++	/* STG-04 (restart-regrid): Enzo's MPI error handler returns errors of
++	   class MPI_ERR_OTHER instead of stopping, so check the status here;
++	   and never post into a slot past the stack's capacity. */
++	if (!Stg04ReceiveSlotFree())
++	  ENZO_VFAIL("CommunicationSendRegion: receive slot %"ISYM" is past the "
++		     "capacity %"ISYM".\n", CommunicationReceiveIndex, Stg04ReceiveCapacity)
++	if (MPI_Irecv(buffer, TransferSize, DataType, ProcessorNumber, 
+ 		  MPI_SENDREGION_TAG, MPI_COMM_WORLD, 
+-		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex);
++		  CommunicationReceiveMPI_Request+CommunicationReceiveIndex) != MPI_SUCCESS)
++	  ENZO_FAIL("Error in MPI_Irecv.\n");
++	Stg04RecvExpectCount[CommunicationReceiveIndex] = TransferSize;
++	Stg04RecvExpectSource[CommunicationReceiveIndex] = ProcessorNumber;
++	Stg04RecvExpectType[CommunicationReceiveIndex] = DataType;
+ 	CommunicationReceiveBuffer[CommunicationReceiveIndex] = buffer;
+ 	CommunicationReceiveDependsOn[CommunicationReceiveIndex] =
+ 	  CommunicationReceiveCurrentDependsOn;
+@@ -266,9 +321,17 @@ int grid::CommunicationSendRegion(grid *ToGrid, int ToProcessor,int SendField,
+ 
+       /* If in send-receive mode, then wait for the message now. */
+ 
+-      if (CommunicationDirection == COMMUNICATION_SEND_RECEIVE)
+-	MPI_Recv(buffer, TransferSize, DataType, ProcessorNumber, 
+-		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status);
++      if (CommunicationDirection == COMMUNICATION_SEND_RECEIVE) {
++	if (MPI_Recv(buffer, TransferSize, DataType, ProcessorNumber, 
++		 MPI_SENDREGION_TAG, MPI_COMM_WORLD, &Status) != MPI_SUCCESS) {
++	  ENZO_FAIL("Error in MPI_Recv.\n");
++	}
++	MPI_Arg Stg04Count = -1;
++	if (MPI_Get_count(&Status, DataType, &Stg04Count) != MPI_SUCCESS ||
++	    Stg04Count != TransferSize) {
++	  ENZO_FAIL("MPI_Recv delivered a different amount than expected.\n");
++	}
++      }
+ 
+     } // ENDIF ToProcessor
+ 
+diff --git a/src/enzo/Grid_CopyZonesFromGrid.C b/src/enzo/Grid_CopyZonesFromGrid.C
+index e0b92e2..46ce460 100644
+--- a/src/enzo/Grid_CopyZonesFromGrid.C
++++ b/src/enzo/Grid_CopyZonesFromGrid.C
+@@ -46,6 +46,9 @@ extern "C" void FORTRAN_NAME(copy3drel)(float *source, float *dest,
+ int FindField(int field, int farray[], int numfields);
+ 
+  
++int Stg04ReceiveSlotFree();
++extern int Stg04ReceiveCapacity;
++
+ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+ {
+  
+@@ -218,6 +221,10 @@ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+ #ifdef USE_MPI
+   if (CommunicationDirection == COMMUNICATION_POST_RECEIVE &&
+       MyProcessorNumber == ProcessorNumber) {
++    /* STG-04 (restart-regrid): check the slot before writing to it. */
++    if (!Stg04ReceiveSlotFree())
++      ENZO_VFAIL("CopyZonesFromGrid: receive slot %"ISYM" is past the capacity "
++		 "%"ISYM".\n", CommunicationReceiveIndex, Stg04ReceiveCapacity)
+     CommunicationReceiveGridOne[CommunicationReceiveIndex]  = this;
+     CommunicationReceiveGridTwo[CommunicationReceiveIndex]  = OtherGrid;
+     CommunicationReceiveCallType[CommunicationReceiveIndex] = 2;
+@@ -237,9 +244,11 @@ int grid::CopyZonesFromGrid(grid *OtherGrid, FLOAT EdgeOffset[MAX_DIMENSION])
+  
+   
+   if (ProcessorNumber != OtherGrid->ProcessorNumber) {
+-    OtherGrid->CommunicationSendRegion(OtherGrid, ProcessorNumber,
++    /* STG-04 (restart-regrid): a failed send stops the run. */
++    if (OtherGrid->CommunicationSendRegion(OtherGrid, ProcessorNumber,
+ 				       ALL_FIELDS, NEW_ONLY, StartOther, 
+-				       ShearingCommunicationDims);
++				       ShearingCommunicationDims) == FAIL)
++      ENZO_FAIL("Error in grid->CommunicationSendRegion.\n");
+     
+     if (CommunicationDirection == COMMUNICATION_POST_RECEIVE ||
+ 	CommunicationDirection == COMMUNICATION_SEND)
+diff --git a/src/enzo/Grid_SetExternalBoundaryValues.C b/src/enzo/Grid_SetExternalBoundaryValues.C
+index 05a9401..35a0feb 100644
+--- a/src/enzo/Grid_SetExternalBoundaryValues.C
++++ b/src/enzo/Grid_SetExternalBoundaryValues.C
+@@ -25,7 +25,7 @@
+ #include "ExternalBoundary.h"
+ #include "Grid.h"
+  
+-int grid::SetExternalBoundaryValues(ExternalBoundary *Exterior)
++int grid::SetExternalBoundaryValues(ExternalBoundary *Exterior, int WithParticles)
+ {
+   int dim, field;
+  
+@@ -140,7 +140,7 @@ int grid::SetExternalBoundaryValues(ExternalBoundary *Exterior)
+ 
+   /* Now we handle the particles (if any). */
+  
+-  if (NumberOfParticles > 0)
++  if (WithParticles && NumberOfParticles > 0)
+  
+     if (Exterior->SetExternalBoundaryParticles(GridRank, NumberOfParticles,
+ 					       ParticlePosition,
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index 7d0a0eb..e8c5777 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -106,6 +106,12 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+     ret += sscanf(line, "CheckpointRestart = %"ISYM, &CheckpointRestart);
+     ret += sscanf(line, "StopTime    = %"PSYM, &MetaData.StopTime);
+     ret += sscanf(line, "StopCycle   = %"ISYM, &MetaData.StopCycle);
++    {
++      extern int Stg04CheckpointPhase, Stg04CheckpointReason, Stg04RestartProbe;
++      ret += sscanf(line, "Stg04CheckpointPhase = %"ISYM, &Stg04CheckpointPhase);
++      ret += sscanf(line, "Stg04CheckpointReason = %"ISYM, &Stg04CheckpointReason);
++      ret += sscanf(line, "Stg04RestartProbe = %"ISYM, &Stg04RestartProbe);
++    }
+     ret += sscanf(line, "StopSteps   = %"ISYM, &MetaData.StopSteps);
+     ret += sscanf(line, "StopCPUTime = %"FSYM, &MetaData.StopCPUTime);
+     ret += sscanf(line, "ResubmitOn  = %"ISYM, &MetaData.ResubmitOn);
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index fab74cf..ddee3bb 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -1325,6 +1325,12 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+   }
+   /* Write unique simulation identifier. */
+   fprintf(fptr, "MetaDataSimulationUUID          = %s\n", MetaData.SimulationUUID);
++  /* STG-04 (restart-regrid): the phase of this output (EvolveHierarchy.C). */
++  {
++    extern int Stg04CheckpointPhase, Stg04CheckpointReason;
++    fprintf(fptr, "Stg04CheckpointPhase            = %"ISYM"\n", Stg04CheckpointPhase);
++    fprintf(fptr, "Stg04CheckpointReason           = %"ISYM"\n", Stg04CheckpointReason);
++  }
+ #ifdef USE_UUID
+   /* Give this dataset a unique identifier. */
+   char dset_uuid[MAX_LINE_LENGTH];
+diff --git a/src/enzo/enzo.C b/src/enzo/enzo.C
+index bfb466c..4caeddd 100644
+--- a/src/enzo/enzo.C
++++ b/src/enzo/enzo.C
+@@ -535,6 +535,23 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
+   }
+ #endif
+ 
++    /* STG-04 (restart-regrid): restart only from a dump written before the
++       loop rebuild on a qualifying stop; a scratch probe may override. */
++    if (restart) {
++      extern int Stg04CheckpointPhase, Stg04CheckpointReason, Stg04RestartProbe;
++      int Stg04Known = (Stg04CheckpointPhase == 1 && Stg04CheckpointReason >= 1 &&
++			Stg04CheckpointReason <= 4);
++      if (!Stg04Known && Stg04RestartProbe != 1)
++	ENZO_VFAIL("Restart refused: %s has checkpoint phase %"ISYM" (reason %"ISYM"); "
++		   "only a dump written before the loop rebuild on a stop restarts "
++		   "exactly (set Stg04RestartProbe = 1 in a scratch copy to probe).\n",
++		   ParameterFile, Stg04CheckpointPhase, Stg04CheckpointReason)
++      if (MyProcessorNumber == ROOT_PROCESSOR)
++	printf("STG04 restart from checkpoint phase %"ISYM" reason %"ISYM"%s\n",
++	       Stg04CheckpointPhase, Stg04CheckpointReason,
++	       (Stg04RestartProbe == 1) ? " (probe)" : "");
++    }
++
+     // TA: Changed this:
+     //    if (!ParallelRootGridIO && restart && TopGrid.NextGridThisLevel == NULL) {
+     // thinking that TopGrid.NextGridThisLevel == NULL when was ParallelRootGridIO == 0 

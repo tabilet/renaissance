@@ -1,0 +1,196 @@
+{
+ "binary": "/tmp/lopt/bin-fb15/enzo",
+ "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+ "done": true,
+ "kind": "local engineering witness, fixture schedule",
+ "schedule": {
+  "combination": "-",
+  "digest": "827d967b28af93ec2a665062c39599b5b7926b67f87ef67705973f9f67c7f683",
+  "format": 1,
+  "option": "-",
+  "run": "witness",
+  "saves": [
+   {
+    "i": 0,
+    "k": 0,
+    "kind": "transition",
+    "t_myr": "-",
+    "z": "30"
+   },
+   {
+    "i": 1,
+    "k": 1,
+    "kind": "transient",
+    "t_myr": "-",
+    "z": "28.000000"
+   },
+   {
+    "i": 2,
+    "k": 2,
+    "kind": "transient",
+    "t_myr": "-",
+    "z": "26.000000"
+   }
+  ]
+ },
+ "script_sha256": "6318c452eb10249397275ebab20b9e51752eab2f507a7d5dfb03234ed94f4c69",
+ "source_revision": "8cd623c259430298c26fdf5a9dd9b156c755eeee",
+ "steps": [
+  {
+   "cycle": "95",
+   "phase": "1",
+   "rc": 0,
+   "reason": "1",
+   "step": "source",
+   "z": "29.999999999999993"
+  },
+  {
+   "chunk": 1,
+   "dumps": [
+    [
+     99,
+     "redshift",
+     "run/attempt-001/RD0001/RedshiftOutput0001"
+    ]
+   ],
+   "launched_problems": [],
+   "launched_sha256": "e727e32c8dea296e21f73d7caa78030dc115a13f01560f30b9b19509b87150d0",
+   "resume": "run/source/RD0000/RedshiftOutput0000",
+   "seal_check": [],
+   "source_sha256_before": {
+    "RedshiftOutput0000": "f77d84057bb76834e9f75b725ac1c78fd794f77d4feada924a627a464ad34df7",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "f798cc479de4a8c660bb2743bdd95d8a284ee5504a7931051ef7af38d4717718",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "00f6cb03b8c0f057520a62d5a70e5bf34e5967fac10656f98a47d2e0869f6595",
+    "RedshiftOutput0000.cpu0001": "4ee27ac85171faca370efad74c182bb21e500aa90f942f4f010031689c4baa56",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true,
+   "staging_problems": [],
+   "step": "chunk",
+   "tag": "A1"
+  },
+  {
+   "cycle": "99",
+   "problems": [],
+   "step": "sample-1",
+   "time": "14.898883071898155",
+   "z": "28"
+  },
+  {
+   "chunk": 2,
+   "dumps": [
+    [
+     103,
+     "redshift",
+     "run/attempt-002/RD0002/RedshiftOutput0002"
+    ]
+   ],
+   "launched_problems": [],
+   "launched_sha256": "d9b995541c49ca27c1f1810e06457b66dfbed60b7ff986db57a3a215c1fdb696",
+   "resume": "run/attempt-001/RD0001/RedshiftOutput0001",
+   "seal_check": [],
+   "source_sha256_before": {
+    "RedshiftOutput0001": "e928c232e506ac0d557084203b2ab2d15f13c8853a94366b3cf65bd7d5482e79",
+    "RedshiftOutput0001.boundary": "0e637987cb1098bd9a41f92eb927b6c0435de9ee684b7ca48416fa106437bf65",
+    "RedshiftOutput0001.boundary.hdf": "3a620a0b57c7f086afc3c7de15979d36a3e154ef28343b8fed27e94491eac25c",
+    "RedshiftOutput0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0001.cpu0000": "3d34baddd1c3e5ae9523655eae32ac1adbdf9f23ff07a70772172dadf139ba70",
+    "RedshiftOutput0001.cpu0001": "484beb358a5143447ce8b5fb4a9120fbe931c3606df2b39d385e7a5691ce838a",
+    "RedshiftOutput0001.hierarchy": "75f1596f428368ffbe947483be3d22ee583034d55e1b5155bfa6d14687ed6745",
+    "RedshiftOutput0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true,
+   "staging_problems": [],
+   "step": "chunk",
+   "tag": "A2"
+  },
+  {
+   "cycle": "103",
+   "problems": [],
+   "step": "sample-2",
+   "time": "16.584543244503653",
+   "z": "26.000000000000014"
+  },
+  {
+   "chunk": 2,
+   "dumps": [
+    [
+     101,
+     "cpu",
+     "run/attempt-003/DD0020/DD0020"
+    ]
+   ],
+   "launched_problems": [],
+   "launched_sha256": "1fb2371c019e44e60ea5b0875b547819a42b037c0484e871fe408231a5b4fa22",
+   "resume": "run/attempt-001/RD0001/RedshiftOutput0001",
+   "seal_check": [],
+   "source_sha256_before": {
+    "RedshiftOutput0001": "e928c232e506ac0d557084203b2ab2d15f13c8853a94366b3cf65bd7d5482e79",
+    "RedshiftOutput0001.boundary": "0e637987cb1098bd9a41f92eb927b6c0435de9ee684b7ca48416fa106437bf65",
+    "RedshiftOutput0001.boundary.hdf": "3a620a0b57c7f086afc3c7de15979d36a3e154ef28343b8fed27e94491eac25c",
+    "RedshiftOutput0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0001.cpu0000": "3d34baddd1c3e5ae9523655eae32ac1adbdf9f23ff07a70772172dadf139ba70",
+    "RedshiftOutput0001.cpu0001": "484beb358a5143447ce8b5fb4a9120fbe931c3606df2b39d385e7a5691ce838a",
+    "RedshiftOutput0001.hierarchy": "75f1596f428368ffbe947483be3d22ee583034d55e1b5155bfa6d14687ed6745",
+    "RedshiftOutput0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true,
+   "staging_problems": [],
+   "step": "chunk",
+   "tag": "B2a"
+  },
+  {
+   "path": [
+    "run/attempt-003/DD0020/DD0020"
+   ],
+   "phase": "1",
+   "reason": "2",
+   "redshift_samples": [],
+   "slot2": "26",
+   "step": "checkpoint"
+  },
+  {
+   "chunk": 2,
+   "dumps": [
+    [
+     103,
+     "redshift",
+     "run/attempt-004/RD0002/RedshiftOutput0002"
+    ]
+   ],
+   "launched_problems": [],
+   "launched_sha256": "7cfaa0c540be5536b263033437a79b9b0a5f1b0032c080c58b2bd52ee69a17a6",
+   "resume": "run/attempt-003/DD0020/DD0020",
+   "seal_check": [],
+   "source_sha256_before": {
+    "DD0020": "d18e8423d3b745e068f22bfd1c05907e80fdc34c6b020773fa23df7bfbeb4ac4",
+    "DD0020.boundary": "b09b273807aa5862224f3a0b5e378600cee3ba16ae468379f515db449e0f1485",
+    "DD0020.boundary.hdf": "df7bdadd9eb55b7dc16e3c20b6380e7fa03b2d925c87fe2d37379d8164ef429e",
+    "DD0020.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0020.cpu0000": "ff60eecdc730cf852fd6727508be935892f7ce83193ff107ed5c8998b1e732bb",
+    "DD0020.cpu0001": "7e271ae72097b74c31851c61568aecdc606f02879d8b27bce9edcf04b6199821",
+    "DD0020.hierarchy": "9bebf3d73ced5b149624b0a892226e633f0f2b35814b1fafd54c0438e1cd26e3",
+    "DD0020.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true,
+   "staging_problems": [],
+   "step": "chunk",
+   "tag": "B2b"
+  },
+  {
+   "cycle": "103",
+   "problems": [],
+   "step": "sample-2-after-resume",
+   "time": "16.584543244503653",
+   "z": "26.000000000000014"
+  },
+  {
+   "rc": 0,
+   "result": "819 819 differences: none",
+   "step": "compare-A-B"
+  }
+ ]
+}

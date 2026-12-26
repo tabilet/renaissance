@@ -1,0 +1,924 @@
+"""The Enzo chunk adapter that `Segment1Runner.invoke` calls (run sheets t2.md, t2b.md, t3.md
+and main.md): one StopCPUTime chunk of segment 1 on the real build.
+
+Each invocation runs in a fresh attempt directory, attempt-NNN under the segment's root, so no
+attempt writes over another's files. The first chunk starts from the segment-1 parameter file
+(params/generator.enzo_file) with its StopCPUTime filled by enzo_output.fill_segment1_stop for
+the chunk's interval. Every later chunk restarts from the runner's resume dump: its files are
+hard-linked into the attempt directory under the same dump directory name, so the relative
+paths the dump records (its hierarchy's grid files, its boundary file) resolve from the new
+working directory as they did from the old (same volume, no new space); its parameter file is
+replaced there by a copy with StopCPUTime set the same way and InitialCPUTime = 0
+(ReadParameterFile.C:103, EvolveHierarchy.C:563, 578), the original never touched. Enzo numbers
+its new dumps after the restart's, so none lands in that directory, and the links are removed
+when Enzo exits, so only the runner's own bookkeeping holds that dump.
+
+After Enzo exits, every dump in the attempt directory is read from its own parameter file: the
+cycle (InitialCycleNumber), its redshift (CosmologyCurrentRedshift) and its kind from its name
+(RedshiftDumpName for a redshift dump; a data dump at the segment's final redshift is "final",
+any other "cpu"). The endpoint is the dump whose own redshift is the final redshift, whatever
+Enzo named it. A nonzero exit raises, so the runner scans and keeps the partial files.
+
+Several dumps can sit at the final redshift, a CPU-time dump and the redshift dump written on
+the same cycle (source notes §15). The adapter reports them all (`endpoints`); the runner
+verifies each, and `select_endpoint` compares their states (cycle, time, grids, particle IDs by
+type, flagged tracers, and every dataset's bytes) and takes the redshift dump when they agree, a
+data dump only when no redshift dump is there (the lowest path when there are several), and
+fails the run with both kept as evidence when they disagree (Dots 739e160 item 2).
+
+The resume dump's files are made read-only and hashed before they are linked in, and hashed
+again when Enzo exits; a change raises, so a restart cannot alter its input through the links.
+
+Crash recovery (Dots 739e160 item 3, ebd2125 item 3): before Enzo starts, the attempt, its
+argument list, its start time and its deadline are written to inflight.json in the segment
+root, flushed and renamed into place; Enzo's process id is added once it runs, and the record
+is closed only after the runner has recorded and charged the attempt. Enzo runs in its own
+process group, and every process it starts (mpirun, its ranks) carries the attempt's marker in
+its environment (STG04_ATTEMPT, the attempt directory's real path). The timeout is the smaller
+of the chunk's interval and what is left of the attempt's one absolute deadline: past it the
+group is terminated and the attempt fails. `reconcile`, called before any new start, finds an
+attempt that was never closed. If its pid or its process group is alive, or any process carries
+its marker, nothing new starts. If the attempt was still starting (no pid recorded) and the
+processes cannot all be listed, ownership is uncertain and nothing new starts either. Otherwise
+the attempt is marked interrupted in place, its run time (start to newest file) and downtime
+(newest file to now) fixed the first time it is reconciled, and returned under its attempt id;
+the record stays until the runner has saved and charged it (the charge is keyed by the attempt
+id, so a crash at any point charges it once) and closes it. A rescan of every file is requested
+before the next chunk. `scan` lists every dump
+stem under the attempts, from any of its files (a parameter file, a hierarchy, an HDF5 file
+alone), so HDF5-only partials are found.
+
+The runner's bookkeeping is journaled to journal.json in the segment root, written to a new
+file and renamed into place, and `load_state` restores it into a fresh runner after the
+driver's own process restarts.
+
+Written here, run only on yixin after Peter approves the sheet that uses it."""
+import hashlib
+import inspect
+import json
+import os
+import re
+import signal
+import subprocess
+import time
+
+from experiments.stg04_3d.driver import dump_seal
+from experiments.stg04_3d.driver import enzo_output as eo
+from experiments.stg04_3d.driver.segment1 import ChunkOutput
+
+JOURNAL = "journal.json"
+INFLIGHT = "inflight.json"
+ATTEMPT_ENV = "STG04_ATTEMPT"
+STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted",
+                "seals")
+Z_RTOL = 1e-6
+TIMEOUT_RC = 124
+STRAY_RC = 86                  # Enzo's leader exited but left processes of its group running
+
+
+def read_params(path):
+    """An Enzo parameter file as {key: value string}; the last value of a key wins."""
+    with open(path) as f:
+        return read_params_text(f.read())
+
+
+def read_params_text(text):
+    """read_params for parameter file text."""
+    out = {}
+    for line in text.splitlines():
+        line = line.split("//", 1)[0].strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = (s.strip() for s in line.split("=", 1))
+        out[k] = v
+    return out
+
+
+def set_params(text, values):
+    """The parameter file text with each key in `values` set (replaced where present, added at
+    the end otherwise), every other line kept."""
+    lines = text.splitlines()
+    done = set()
+    for n, line in enumerate(lines):
+        k = line.split("=", 1)[0].strip()
+        if "=" in line and not line.lstrip().startswith("#") and k in values:
+            lines[n] = f"{k:<44} = {values[k]}"
+            done.add(k)
+    lines += [f"{k:<44} = {v}" for k, v in values.items() if k not in done]
+    return "\n".join(lines) + "\n"
+
+
+def same_redshift(a, b):
+    return abs(a - b) <= Z_RTOL * (1 + abs(b))
+
+
+# The one native output layout the adapter accepts (Dots' 03:53 UTC review): Enzo builds each
+# dump's path as GlobalDir + "/" + <kind>DumpDir + %04d number + "/" + <kind>DumpName + number
+# (Group_WriteAllData.C:307-315) and tells the kinds apart by substring checks on the names, so
+# anything but these literal, non-overlapping values (a "./DD" alias, a path, a shared prefix)
+# is refused rather than modelled.
+OUTPUT_LAYOUT = {"DataDumpDir": "DD", "DataDumpName": "DD",
+                 "RedshiftDumpDir": "RD", "RedshiftDumpName": "RedshiftOutput",
+                 "RestartDumpDir": "RS", "RestartDumpName": "restart"}
+# Output modes that would write under other names: each must be stated and switched off, at the
+# native type's own disabled values (Dots' 06:45 UTC review): an int mode exactly 0; a float
+# interval 0 or Enzo's FLOAT_UNDEFINED sentinel -99999, nothing else (not -inf, not -1).
+OUTPUT_MODES_INT = ("CycleSkipRestartDump", "CycleSkipHistoryDump", "CycleSkipGlobalDataDump",
+                    "SubcycleSkipDataDump", "OutputOnDensity", "OutputFirstTimeAtLevel")
+OUTPUT_MODES_FLOAT = ("dtRestartDump", "dtHistoryDump", "dtTracerParticleDump", "dtInterpolatedDataDump")
+OUTPUT_MODES_OFF = OUTPUT_MODES_FLOAT + OUTPUT_MODES_INT
+MAX_OUTPUT_REDSHIFTS = 500   # MAX_NUMBER_OF_OUTPUT_REDSHIFTS, macros_and_parameters.h
+_NUMBER = r"[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?"   # ASCII digits only, as sscanf
+
+
+def mode_is_off(k, v):
+    """True when output mode `k` has one of its native disabled values."""
+    if k in OUTPUT_MODES_INT:
+        return v == "0"
+    return re.fullmatch(_NUMBER, v or "") is not None and float(v) in (0.0, -99999.0)
+UNSUPPORTED_OUTPUT_KEYS = ("LocalDir", "ExtraDumpName", "ExtraDumpDir")
+COUNTER_MAX = 9000          # names are %04d: leave room for the dumps one chunk can write
+
+
+# What the proposed particle-order patch relies on (Dots' 03:12 and 03:53 UTC reviews): the
+# writers and RebuildHierarchy sort only the plain particle arrays, so particles grouped by
+# type on output, star particles created between rebuilds, active particles, and a rebuild
+# that returns early (cycle skip, conduction-driven rebuilds) are outside what was shown.
+ORDER_OFF = ("OutputParticleTypeGrouping", "StarParticleCreation", "ConductionDynamicRebuildHierarchy")
+
+
+def order_problems(prm, stated):
+    """Problems with the particle-order preconditions in parameters `prm`; `stated` requires each
+    ORDER_OFF key to be written (a dump writes them all; a generated first-chunk file may rely on
+    Enzo's default of 0)."""
+    problems = []
+    for k in ORDER_OFF:
+        if k not in prm:
+            if stated:
+                problems.append(f"{k} is not stated; the particle-order patch needs it 0")
+        elif prm[k].strip() != "0":
+            problems.append(f"{k} is {prm[k]!r}; the particle-order patch needs it 0")
+    for k in prm:
+        if k.startswith("AppendActiveParticleType"):
+            problems.append(f"{k} is set; the particle-order patch covers no active particles")
+        if k.startswith("RebuildHierarchyCycleSkip"):
+            problems.append(f"{k} is set; every rebuild must run for the particle order to hold")
+    return problems
+
+
+def staging_guard(resume_dir, name, prm):
+    """(raised counters, problems) for restarting from dump `name` staged in a directory named
+    `resume_dir` (the dump's own directory name, as the adapter links it). Only the native layout
+    in OUTPUT_LAYOUT is accepted, with GlobalDir exactly "." (Enzo writes it itself), the other
+    output modes off, and the staged dump named exactly DD####/DD#### or RD####/RedshiftOutput####.
+    Enzo's end-of-run dump keeps DataDumpNumber at its own number, so a restart from it would
+    write its first dump into the staged directory (found on the real build, spec §7a): the data
+    counter is raised past the staged number in the restart's own parameter copy (file names
+    only). A pending CosmologyOutputRedshift[i] whose slot index i is the staged RD number, a
+    custom CosmologyOutputRedshiftName[i], or any missing, malformed or out-of-range value is
+    refused before anything is linked."""
+    raised, problems = {}, order_problems(prm, stated=True)
+    for k, v in OUTPUT_LAYOUT.items():
+        if prm.get(k) != v:
+            problems.append(f"{k} is {prm.get(k)!r}, not the native {v!r} this guard accepts")
+    if prm.get("GlobalDir") != ".":
+        problems.append(f"GlobalDir is {prm.get('GlobalDir')!r}, not '.'")
+    for k in UNSUPPORTED_OUTPUT_KEYS:
+        if k in prm:
+            problems.append(f"the resume dump sets {k}, an output layout this guard does not model")
+    for k in OUTPUT_MODES_OFF:
+        if not mode_is_off(k, prm.get(k)):
+            problems.append(f"{k} is {prm.get(k)!r}: that output mode must be stated and off")
+    counters = {}
+    for k in ("DataDumpNumber", "RestartDumpNumber"):
+        v = prm.get(k, "")
+        if not re.fullmatch(r"[0-9]{1,6}", v) or int(v) > COUNTER_MAX:
+            problems.append(f"{k} is {v!r}, not a whole number from 0 to {COUNTER_MAX}")
+        else:
+            counters[k] = int(v)
+    m = re.fullmatch(r"(DD|RD)([0-9]{4})", resume_dir)
+    kind, num = (m.group(1), int(m.group(2))) if m else (None, None)
+    want = {"DD": f"DD{resume_dir[2:]}", "RD": f"RedshiftOutput{resume_dir[2:]}"}.get(kind)
+    if want is None or name != want:
+        problems.append(f"the staged dump {resume_dir}/{name} is not named DD####/DD#### or "
+                        f"RD####/RedshiftOutput####")
+    if kind == "DD" and "DataDumpNumber" in counters and counters["DataDumpNumber"] <= num:
+        raised["DataDumpNumber"] = str(num + 1)
+    for i, z in redshift_slots(prm, problems):
+        if z != -1 and kind == "RD" and i == num:
+            problems.append(f"pending redshift output slot {i} would be written into the "
+                            f"staged directory {resume_dir}")
+    return raised, problems
+
+
+def redshift_slots(prm, problems):
+    """[(slot, z)] for every CosmologyOutputRedshift[i] in `prm`, appending to `problems` any
+    custom output name or any slot that is not a canonical integer 0..499 (Enzo indexes its
+    500-slot array with it unchecked) with -1 or a finite z >= 0."""
+    out = []
+    for k, v in prm.items():
+        if k.startswith("CosmologyOutputRedshiftName"):
+            problems.append(f"{k} is a custom output name, which this guard does not resolve")
+        elif k.startswith("CosmologyOutputRedshift"):
+            mm = re.fullmatch(r"CosmologyOutputRedshift\[(0|[1-9][0-9]{0,2})\]", k)
+            ok = mm is not None and int(mm.group(1)) < MAX_OUTPUT_REDSHIFTS \
+                and re.fullmatch(_NUMBER, v) is not None
+            z = float(v) if ok else None
+            if not ok or not (z == -1 or 0 <= z < 1e6):
+                problems.append(f"{k} = {v!r} is not a redshift slot 0..{MAX_OUTPUT_REDSHIFTS - 1} "
+                                f"with -1 or a redshift of 0 or more")
+            else:
+                out.append((int(mm.group(1)), z))
+    return out
+
+
+# Settings the guards read: each must be written once, at the start of its line, as
+# "Key = value" with one plain token, because Enzo reads each line with sscanf from its first
+# character and the last matching line wins, while read_params strips and so would see an
+# indented or trailing copy that Enzo ignores (Dots' 06:45 UTC review). Enzo also stops reading
+# after a second triple-quote line and splits lines over 511 characters, so both are refused.
+GRAMMAR_KEYS = (tuple(OUTPUT_LAYOUT) + OUTPUT_MODES_OFF + ORDER_OFF + UNSUPPORTED_OUTPUT_KEYS
+                + ("ParallelRootGridIO", "ParallelParticleIO", "NumberOfParticleAttributes")
+                + ("CycleSkipDataDump", "dtDataDump")
+                + ("GlobalDir", "DataDumpNumber", "RestartDumpNumber", "StopCycle", "StopTime",
+                   "StopCPUTime", "InitialCPUTime", "CosmologyFinalRedshift", "InitialCycleNumber")
+                + eo.SEAL_KEYS + (eo.PROBE_KEY,))
+GRAMMAR_FAMILIES = ("CosmologyOutputRedshift", "CosmologyOutputRedshiftName", "AppendActiveParticleType",
+                    "RebuildHierarchyCycleSkip")
+
+
+GRAMMAR_INDEXED = ("CosmologyOutputRedshift", "CosmologyOutputRedshiftName", "RebuildHierarchyCycleSkip")
+_ALLOWED = set(map(chr, range(0x20, 0x7f))) | {"\t", "\n"}
+
+
+def grammar_problems(text):
+    """Problems with how the parameter text states the settings the guards read. The whole text
+    must be printable ASCII with tabs and newlines (no carriage return or other control byte, no
+    non-ASCII digit that Python would read and sscanf would not, Dots' 10:01 UTC review); each
+    protected setting once, at column 0, as Key = token, where the token has no comment mark
+    (read_params cuts at //, sscanf %s does not) and only the indexed families take an index."""
+    problems, seen = [], {}
+    bad = sorted({c for c in text if c not in _ALLOWED})
+    if bad:
+        first = min(n for n, l in enumerate(text.split("\n"), 1) if any(c in l for c in bad))
+        problems.append(f"the parameter text holds characters outside printable ASCII "
+                        f"({', '.join(repr(c) for c in bad[:5])}; first on line {first})")
+    for n, line in enumerate(text.split("\n"), 1):
+        if '"""' in line:
+            problems.append(f"line {n} has a triple quote, after which Enzo reads no further")
+        if len(line.encode("utf-8")) >= 511:
+            problems.append(f"line {n} is {len(line.encode('utf-8'))} bytes; Enzo splits lines past 511")
+        m = re.match(r"[ \t]*([A-Za-z_][A-Za-z0-9_]*)", line)
+        if not m:
+            continue
+        base = m.group(1)
+        if base not in GRAMMAR_KEYS and base not in GRAMMAR_FAMILIES:
+            continue
+        mm = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)(\[(0|[1-9][0-9]*)\])?[ \t]*=[ \t]*([!-~]+)[ \t]*", line)
+        if not mm or mm.group(1) != base or "//" in mm.group(4) or "#" in mm.group(4) \
+                or (mm.group(2) is not None) != (base in GRAMMAR_INDEXED):
+            problems.append(f"line {n} states {base} in a form Enzo and this guard could read "
+                            f"differently: {line[:80]!r}")
+            continue
+        key = base + (mm.group(2) or "")
+        if key in seen:
+            problems.append(f"{key} is stated twice (lines {seen[key]} and {n})")
+        seen.setdefault(key, n)
+    return problems
+
+
+def first_chunk_problems(text):
+    """The checks a first chunk's generated parameters must pass before anything is linked:
+    the grammar, the native layout and off modes where stated (Enzo's defaults are those),
+    redshift slot bounds, and the particle-order preconditions."""
+    prm = read_params_text(text)
+    problems = grammar_problems(text) + order_problems(prm, stated=False)
+    for k, v in OUTPUT_LAYOUT.items():
+        if k in prm and prm[k] != v:
+            problems.append(f"{k} is {prm[k]!r}, not the native {v!r} this guard accepts")
+    if "GlobalDir" in prm and prm["GlobalDir"] != ".":
+        problems.append(f"GlobalDir is {prm['GlobalDir']!r}, not '.'")
+    for k in UNSUPPORTED_OUTPUT_KEYS:
+        if k in prm:
+            problems.append(f"the parameters set {k}, an output layout this guard does not model")
+    for k in OUTPUT_MODES_OFF:
+        if k in prm and not mode_is_off(k, prm[k]):
+            problems.append(f"{k} is {prm[k]!r}: that output mode must be off")
+    for k in ("DataDumpNumber", "RestartDumpNumber"):
+        if k in prm and (not re.fullmatch(r"[0-9]{1,6}", prm[k]) or int(prm[k]) > COUNTER_MAX):
+            problems.append(f"{k} is {prm[k]!r}, not a whole number from 0 to {COUNTER_MAX}")
+    redshift_slots(prm, problems)
+    return problems
+
+
+def dumps_in(attempt_dir, final_z):
+    """[(cycle, kind, path, redshift)] for every finished dump in an attempt directory: a
+    directory holding a parameter file of its own name with a cycle and a redshift."""
+    out = []
+    for root, dirs, files in os.walk(attempt_dir):
+        for f in files:
+            p = os.path.join(root, f)
+            if os.path.basename(root) == "inputs" or "." in f:
+                continue
+            try:
+                prm = read_params(p)
+            except (UnicodeDecodeError, OSError):
+                continue
+            if "InitialCycleNumber" not in prm or "CosmologyCurrentRedshift" not in prm:
+                continue
+            z = float(prm["CosmologyCurrentRedshift"])
+            red = prm.get("RedshiftDumpName", "RedshiftOutput")
+            if f.startswith(red):
+                kind = "redshift"
+            elif same_redshift(z, final_z):
+                kind = "final"
+            else:
+                kind = "cpu"
+            out.append((int(prm["InitialCycleNumber"]), kind, p, z, eo.is_checkpoint(prm)))
+    return sorted(out)
+
+
+def dump_files(param_path):
+    """The files of one dump: everything in its directory that starts with its name."""
+    d, name = os.path.split(param_path)
+    return [os.path.join(d, f) for f in sorted(os.listdir(d)) if f == name or f.startswith(name + ".")]
+
+
+def sha256(path, block=1 << 20):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(block):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def hashes(param_path):
+    return {os.path.basename(p): sha256(p) for p in dump_files(param_path)}
+
+
+def _atomic_json(path, obj):
+    tmp = path + ".new"
+    with open(tmp, "w") as f:
+        json.dump(obj, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _alive(pid, binary):
+    """The process exists and runs this build (a reused pid running something else is not)."""
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            cmd = f.read().replace(b"\0", b" ").decode(errors="replace")
+    except OSError:
+        return True
+    return binary in cmd
+
+
+def _group_alive(pid):
+    """Enzo is started as the leader of its own process group: the group outlives its leader
+    while any rank is still running."""
+    if not pid:
+        return False
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _marked(marker, proc="/proc"):
+    """Pids of live processes whose environment carries this attempt's marker; None when the
+    processes cannot all be listed (no /proc, or one of this user's processes unreadable)."""
+    if not os.path.isdir(proc):
+        return None
+    want = f"{ATTEMPT_ENV}={marker}".encode()
+    me, found = os.getuid(), []
+    for name in os.listdir(proc):
+        if not name.isdigit() or name == "1":          # init is never Enzo (and may be closed)
+            continue
+        try:
+            st = os.stat(os.path.join(proc, name))
+        except (FileNotFoundError, ProcessLookupError):
+            continue                                   # exited while listing
+        except OSError:
+            return None
+        try:
+            with open(os.path.join(proc, name, "environ"), "rb") as f:
+                env = f.read().split(b"\0")
+        except (FileNotFoundError, ProcessLookupError):
+            continue                                   # exited while listing
+        except PermissionError:
+            if st.st_uid == me:
+                return None                            # one of ours we cannot read: uncertain
+            continue                                   # another user's process: not Enzo's
+        except OSError:
+            return None                                # any other error: uncertain
+        if want in env:
+            found.append(int(name))
+    return found
+
+
+def _newest_mtime(d, default):
+    newest = default
+    for root, _, files in os.walk(d):
+        for f in files:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(root, f)))
+            except OSError:
+                pass
+    return newest
+
+
+class Segment1Enzo:
+    """invoke(resume, interval) for Segment1Runner, and scan() over every attempt."""
+
+    def __init__(self, root, binary, ranks, enzo_text, phases, final_z, execute=None,
+                 redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
+                 alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
+                 deadline=None, stop_s_for=None, require_seal=False, binary_sha256=None,
+                 restart_edits=None, launch_check=None):
+        self.root, self.binary, self.ranks = root, binary, int(ranks)
+        self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
+        self.r = redshift_per_cycle_max
+        self.execute = execute or execute_enzo
+        self.clock = clock
+        self.budgets = []
+        self.ic_dir = ic_dir          # MUSIC's IC files, linked into the first chunk's directory
+        self.compare = compare        # (a, b) -> [differences]; enzo_verify.compare_dumps
+        self.alive = alive
+        self.file_time = file_time or (lambda d, default: _newest_mtime(d, default))
+        self.group_alive, self.marked = group_alive, marked
+        self.deadline = deadline      # () -> the attempt's absolute deadline, or None
+        # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
+        # T1's HS-23 split legs only (source notes §34)
+        self.stop_s_for = stop_s_for
+        # with require_seal a restart is launched only from a dump whose seal check_seal has just
+        # passed, and the hashes taken at launch must equal the sealed files (driver/dump_seal)
+        self.require_seal, self._binary_sha256, self._sealed_ok = require_seal, binary_sha256, {}
+        # (resume) -> {key: value} set in the restart's parameter copy as well, before the guard
+        # rechecks it: a segment-2 chunk's stop and output slot (driver/sample_schedule)
+        self.restart_edits = restart_edits
+        # (launched text, resume) -> problems, on the copy Enzo will read, before it starts:
+        # segment 2's chunk_problems and staging_problems (Dots' 13:54 UTC review, item 4)
+        self.launch_check = launch_check
+        os.makedirs(root, exist_ok=True)
+
+    # -- seals ----------------------------------------------------------------------------
+    def binary_sha256(self):
+        if self._binary_sha256 is None:
+            self._binary_sha256 = sha256(self.binary)
+        return self._binary_sha256
+
+    def seal(self, name, expected=None):
+        """Seal the dump from the hashes the verifier took (driver/dump_seal.seal)."""
+        return dump_seal.seal(self.root, name, self.binary_sha256(), expected)
+
+    def check_seal(self, name, digest):
+        """Authenticate the seal and keep the file map from those very bytes for the launch."""
+        bad, files = dump_seal.authenticate(self.root, name, digest, self.binary_sha256())
+        self._sealed_ok.pop(name, None)
+        if not bad:
+            self._sealed_ok[name] = files
+        return bad
+
+    def authenticate_files(self, name, digest):
+        """(problems, the sealed file names) for a dump about to be released."""
+        bad, files = dump_seal.authenticate(self.root, name, digest, self.binary_sha256())
+        return bad, (sorted(files) if files else None)
+
+    def launched_before(self):
+        """True once any attempt directory exists: a launch was at least begun (durable)."""
+        return any(re.fullmatch(r"attempt-\d{3,}", d) for d in os.listdir(self.root))
+
+    # -- the in-flight record -------------------------------------------------------------
+    def _inflight_path(self):
+        return os.path.join(self.root, INFLIGHT)
+
+    def _inflight(self, **kw):
+        p = self._inflight_path()
+        rec = {}
+        if os.path.exists(p):
+            with open(p) as f:
+                rec = json.load(f)
+        rec.update(kw)
+        _atomic_json(p, rec)
+        return rec
+
+    def reload_execute(self, execute):
+        """The verifier's executor for this adapter: every reload runs under the open attempt's
+        identity (its marker in the environment, its pids in the in-flight record), so a reload
+        that outlives a crash is found by `reconcile` like the chunk itself."""
+        takes_marker = "marker" in inspect.signature(execute).parameters
+
+        def run(argv, cwd, timeout=None, on_start=None):
+            attempt = self.current_attempt()
+            if attempt is None:
+                raise RuntimeError("a reload outside an open attempt")
+
+            def started(pid):
+                rec = self._inflight()
+                self._inflight(reload_pids=list(rec.get("reload_pids", [])) + [pid],
+                               state="reloading")
+                if on_start is not None:
+                    on_start(pid)
+            kw = {"marker": os.path.realpath(attempt)} if takes_marker else {}
+            rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
+            self._inflight(state="reloaded")
+            left = self.owners(self._inflight())
+            if left is None or left:
+                return STRAY_RC                  # the reload fails; the record stays open
+            return rc
+        return run
+
+    def current_attempt(self):
+        """The open attempt's id (its directory), the key its charge is made under; None when
+        no attempt is open (the chunk was refused before Enzo was set up)."""
+        p = self._inflight_path()
+        if not os.path.exists(p):
+            return None
+        with open(p) as f:
+            return json.load(f).get("attempt")
+
+    def owners(self, rec):
+        """What may still run for this attempt: live recorded pids or groups, and processes
+        carrying its marker. None when the processes cannot all be listed."""
+        pids = [q for q in [rec.get("pid")] + list(rec.get("reload_pids", [])) if q]
+        marked = self.marked(os.path.realpath(rec["attempt"]))
+        if marked is None:
+            return None
+        live = [q for q in pids if self.alive(q, self.binary) or self.group_alive(q)]
+        return sorted(set(live) | set(marked))
+
+    def close_attempt(self):
+        """Called by the runner once the attempt is recorded and charged; an interrupted
+        attempt keeps that state in its attempt.json. The record is removed only when no
+        process of the attempt is left (its pids, their groups, its marked workers); otherwise,
+        or when that cannot be told, it stays open, so the next start reconciles it first and
+        waits (Dots ebd2125 fourth review, item 1). Returns whether it was closed."""
+        p = self._inflight_path()
+        if not os.path.exists(p):
+            return True
+        with open(p) as f:
+            rec = json.load(f)
+        left = self.owners(rec)
+        if left is None or left:
+            self._inflight(close_refused=self.clock(), close_owners=left)
+            return False
+        if rec.get("state") != "interrupted":
+            rec["state"] = "closed"
+        _atomic_json(os.path.join(rec["attempt"], "attempt.json"), rec)
+        os.remove(p)
+        return True
+
+    def reconcile(self):
+        """Before any new start: None when no attempt was left open; raises chain.StopRun when
+        the open attempt may still own processes; otherwise marks it interrupted in place (the
+        record stays until close_attempt) and returns what to charge, under its attempt id. A
+        second call before the close returns the same figures."""
+        from experiments.stg04_3d.driver import chain
+        p = self._inflight_path()
+        if not os.path.exists(p):
+            return None
+        with open(p) as f:
+            rec = json.load(f)
+        owners = self.owners(rec)
+        if owners is None:
+            raise chain.StopRun(f"the processes cannot all be listed, so whether Enzo from "
+                                f"{rec['attempt']} still runs is unknown")
+        if owners:
+            raise chain.StopRun(f"Enzo from {rec['attempt']} (processes {owners}) is still running")
+        if rec.get("state") != "interrupted":
+            now = self.clock()
+            started = float(rec["started"])
+            last = max(started, self.file_time(rec["attempt"], started))
+            rec.update(state_found=rec.get("state"), state="interrupted", reconciled=now,
+                       ran_s=max(0.0, last - started), down_s=max(0.0, now - last),
+                       charge_s=max(0.0, now - started))
+            _atomic_json(p, rec)
+        return {k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")}
+
+    def _fresh_attempt(self):
+        n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
+                     if (m := re.fullmatch(r"attempt-(\d{3,})", d))] or [0])
+        d = os.path.join(self.root, f"attempt-{n:03d}")
+        os.makedirs(d)                                  # refuses an existing directory
+        return d
+
+    def _stop_values(self, interval):
+        pinned = self.stop_s_for(len(self.budgets)) if self.stop_s_for is not None else None
+        if pinned is not None:
+            import types
+            if self.enzo_text.count(eo.STOP_PLACEHOLDER) != 1:
+                raise ValueError("expected exactly one segment-1 stop placeholder")
+            b = types.SimpleNamespace(stop_s=float(pinned), basis="pinned")
+            self.budgets.append({"interval_s": interval, "stop_s": b.stop_s, "basis": b.basis})
+            return self.enzo_text.replace(eo.STOP_PLACEHOLDER, repr(float(pinned))), b
+        text, b = eo.fill_segment1_stop(self.enzo_text, self.phases, self.r, limit_s=interval)
+        self.budgets.append({"interval_s": interval, "stop_s": b.stop_s, "basis": b.basis})
+        return text, b
+
+    def invoke(self, resume, interval):
+        d = self._fresh_attempt()
+        text, b = self._stop_values(interval)
+        started = self.clock()
+        end = started + interval
+        if self.deadline is not None and self.deadline() is not None:
+            end = min(end, self.deadline())
+        self._inflight(attempt=d, state="starting", started=started,
+                       deadline=end, pid=None, resume=resume, interval_s=interval)
+        links = []
+        before = None
+        if resume is None:
+            bad = first_chunk_problems(text)
+            if bad:          # before any initial-condition file is linked
+                raise RuntimeError(f"the first chunk's parameters cannot be launched: {'; '.join(bad)}")
+            if self.ic_dir:
+                for f in sorted(os.listdir(self.ic_dir)):
+                    src = os.path.join(self.ic_dir, f)
+                    if os.path.isfile(src):
+                        dst = os.path.join(d, f)
+                        os.link(src, dst)
+                        links.append(dst)
+            param = os.path.join(d, "segment1.enzo")
+            with open(param, "w") as f:
+                f.write(text)
+            with open(param, "rb") as f:
+                written = f.read()
+            if written != text.encode("utf-8") or first_chunk_problems(written.decode("utf-8", "replace")):
+                for p in links:
+                    os.remove(p)
+                os.remove(param)
+                raise RuntimeError(f"the first chunk's parameter file {param} as written does not pass")
+            argv = ["mpirun", "-np", str(self.ranks), self.binary, param]
+        else:
+            src_dir, name = os.path.split(resume)
+            with open(resume) as f:
+                original = f.read()
+            bad = eo.launch_check(original) + grammar_problems(original)
+            raised, clash = staging_guard(os.path.basename(src_dir), name, read_params_text(original))
+            bad += clash
+            if bad:          # before anything is linked or Enzo starts (Dots' 21:49 review)
+                raise RuntimeError(f"the resume dump {resume} cannot be restarted: {'; '.join(bad)}")
+            here = os.path.join(d, os.path.basename(src_dir))
+            os.makedirs(here)
+            if not self.require_seal:
+                for f in dump_files(resume):
+                    os.chmod(f, 0o444)                  # shared inode: links are read-only too
+            if self.require_seal:
+                # nothing is changed in the source before it is checked (Dots' 13:20 UTC): the
+                # seal made it read-only, and a writable file or a link is a refusal
+                # the snapshot authenticated just before, used once: the whole directory again,
+                # regular read-only files only, exactly the sealed sizes and hashes
+                snap = self._sealed_ok.pop(resume, None)
+                files, listed = dump_seal.listing(resume)
+                writable = [f for f in files if os.lstat(os.path.join(src_dir, f)).st_mode & 0o222]
+                if snap is None or listed or writable or files != snap:
+                    os.rmdir(here)
+                    raise RuntimeError(f"the resume dump {resume} was not checked against its seal "
+                                       "just before launch, or changed since")
+                before = {f: v["sha256"] for f, v in files.items()}
+            else:
+                before = hashes(resume)
+            self._inflight(resume_sha256=before)
+            for f in (sorted(os.path.join(src_dir, x) for x in before) if self.require_seal
+                      else dump_files(resume)):        # only the authenticated inventory
+                if os.path.basename(f) == name:
+                    continue
+                dst = os.path.join(here, os.path.basename(f))
+                os.link(f, dst)
+                links.append(dst)
+                if self.require_seal and (os.stat(dst).st_ino != os.lstat(f).st_ino
+                                          or os.path.islink(f)):
+                    for p in links:
+                        os.remove(p)
+                    os.rmdir(here)
+                    raise RuntimeError(f"the staged link {dst} is not the authenticated file")
+            with open(resume) as f:
+                if f.read() != original:                # the seal read is the file restarted
+                    raise RuntimeError(f"the resume dump {resume} changed while it was linked")
+            param = os.path.join(here, name)
+            with open(param, "w") as f:
+                f.write(set_params(original, dict({"StopCPUTime": str(b.stop_s), "InitialCPUTime": "0"},
+                                                  **raised, **(self.restart_edits(resume)
+                                                               if self.restart_edits else {}))))
+            links.append(param)
+            with open(param) as f:
+                launched = f.read()
+            again, left_bad = staging_guard(os.path.basename(src_dir), name, read_params_text(launched))
+            left_bad = grammar_problems(launched) + left_bad
+            if self.launch_check is not None:
+                left_bad += self.launch_check(launched, resume)
+            if again or left_bad:          # the copy Enzo reads must itself pass, with nothing left to raise
+                for p in links:
+                    if os.path.exists(p):
+                        os.remove(p)
+                os.rmdir(here)
+                raise RuntimeError(f"the restart's parameter copy {param} does not pass the staging "
+                                   f"guard: {'; '.join(left_bad) or again}")
+            argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
+        self._inflight(argv=argv)
+        left = end - self.clock()                      # setup (links, hashes) came out of it
+        if left <= 0:
+            raise RuntimeError(f"the attempt's deadline passed during setup in {d}")
+        try:
+            rc = self.execute(argv, d, timeout=min(interval, left),
+                              on_start=lambda pid: self._inflight(pid=pid, state="running"))
+            self._inflight(state="exited", rc=rc, ended=self.clock())
+        finally:
+            for p in links:
+                if os.path.exists(p):
+                    os.remove(p)
+            if resume is not None:
+                try:
+                    os.rmdir(here)                       # empty once the links are gone
+                except OSError:
+                    pass
+        left = self.owners(self._inflight())
+        if left is None or left:
+            # the current leg fails before any output is adopted; the record stays open until
+            # reconcile finds nothing left (Dots ebd2125 fifth review, item 1)
+            raise RuntimeError(f"Enzo's processes from {d} may still run ({left}); its output "
+                               "is not adopted")
+        if rc == STRAY_RC:
+            raise RuntimeError(f"Enzo exited in {d} leaving processes of its group running")
+        if before is not None and hashes(resume) != before:
+            raise RuntimeError(f"the restart input {resume} changed while Enzo ran in {d}")
+        if rc == TIMEOUT_RC:
+            raise RuntimeError(f"Enzo passed the chunk's {interval:.0f} s wall limit in {d}")
+        if rc != 0:
+            raise RuntimeError(f"Enzo exited with {rc} in {d}")
+        found = dumps_in(d, self.final_z)
+        end = sorted(p for _, _, p, z, _ in found if same_redshift(z, self.final_z))
+        return ChunkOutput(dumps=[(c, k, p) for c, k, p, _, _ in found], reached_end=bool(end),
+                           endpoint=end[0] if len(end) == 1 else None, endpoints=end,
+                           checkpoints=[p for _, _, p, _, ck in found if ck])
+
+    def select_endpoint(self, names):
+        """The canonical endpoint among verified dumps at the final redshift: they must hold the
+        same state; then the redshift dump, else the first data dump by path."""
+        from experiments.stg04_3d.driver import chain
+        names = sorted(names)
+        if not names:
+            raise chain.Failure("no verified dump at the final redshift")
+        if len(names) > 1:
+            if self.compare is None:
+                raise chain.Failure(f"several dumps at the final redshift and no comparison: {names}")
+            for other in names[1:]:
+                diffs = self.compare(names[0], other)
+                if diffs:
+                    raise chain.Failure(f"dumps at the final redshift disagree ({names[0]}, "
+                                        f"{other}): {diffs}")
+        red = [n for n in names if os.path.basename(n).startswith(
+            read_params(n).get("RedshiftDumpName", "RedshiftOutput"))]
+        return (red or names)[0]
+
+    def scan(self):
+        """Every dump stem under the segment's attempts, from any of its files, finished or not
+        (a parameter file, its hierarchy, an HDF5 file alone): the runner keeps whatever it did
+        not already know as evidence after a crash. The attempt's own bookkeeping is not listed."""
+        out = set()
+        for d in sorted(os.listdir(self.root)):
+            if not re.fullmatch(r"attempt-\d{3,}", d):
+                continue
+            top = os.path.join(self.root, d)
+            for root, _, files in os.walk(top):
+                for f in files:
+                    if root == top:            # logs, records, IC links: not dumps
+                        continue
+                    out.add(os.path.join(root, f.split(".", 1)[0]))
+        return out
+
+
+LAUNCH = 'read go <&"$0" && [ "$go" = go ] || exit 125; shift; exec "$@"' 
+
+
+TERM_GRACE_S = 60.0
+
+
+def group_gone(pgid):
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
+def _kill_group(p, grace=None):
+    """TERM to the whole group, then KILL to whatever of the group is left after the grace
+    period, even when the leader has already exited (its workers may not have). True when the
+    group is gone."""
+    grace = TERM_GRACE_S if grace is None else grace
+    import time as _t
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    end = _t.time() + grace
+    while _t.time() < end and not group_gone(p.pid):
+        try:
+            p.wait(timeout=0.1)
+        except subprocess.TimeoutExpired:
+            pass
+    if not group_gone(p.pid):
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        end = _t.time() + 10.0
+        while _t.time() < end and not group_gone(p.pid):
+            _t.sleep(0.05)
+    try:
+        p.wait(timeout=1.0)
+    except subprocess.TimeoutExpired:
+        pass
+    return group_gone(p.pid)
+
+
+def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
+    """Runs Enzo in its own process group, appending to enzo.log; past `timeout` seconds the
+    group is terminated (killed 60 s later if needed) and TIMEOUT_RC is returned. Every process
+    it starts carries the attempt's marker (`marker`, else the real path of `cwd`) in its
+    environment. Launch handshake (Dots ebd2125 third review, item 4): the child waits on a pipe
+    and execs Enzo only after `on_start` has recorded its pid; if recording fails, or this
+    process dies first, the pipe closes and the child exits without running Enzo."""
+    env = dict(os.environ, **{ATTEMPT_ENV: marker or os.path.realpath(cwd)})
+    r, w = os.pipe()
+    with open(os.path.join(cwd, "enzo.log"), "a") as log:
+        try:
+            p = subprocess.Popen(["sh", "-c", LAUNCH, str(r), "stg04-launch"] + list(argv),
+                                 cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False,
+                                 start_new_session=True, env=env, pass_fds=(r,))
+        finally:
+            os.close(r)
+        try:
+            if on_start is not None:
+                on_start(p.pid)
+            os.write(w, b"go\n")
+        except BaseException:
+            os.close(w)
+            _kill_group(p, grace=5.0)
+            raise
+        os.close(w)
+        try:
+            rc = p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_group(p)
+            return TIMEOUT_RC
+        except BaseException:
+            # the driver interrupted while Enzo runs: stop the group before passing it on;
+            # what survives is found by close_attempt and reconcile, which keep the attempt open
+            _kill_group(p)
+            raise
+        if not group_gone(p.pid):                       # the leader left workers behind
+            _kill_group(p)
+            return STRAY_RC                             # never a success, whatever the cleanup
+        return rc
+
+
+def journal_writer(root):
+    """A journal callback for Segment1Runner: the state written to a new file, flushed, synced
+    and renamed over journal.json, so a crash leaves the old state or the new, never half."""
+    path = os.path.join(root, JOURNAL)
+
+    def write(state):
+        missing = set(STATE_FIELDS) - set(state)
+        if missing:
+            raise ValueError(f"journal state lacks {sorted(missing)}")
+        tmp = path + ".new"
+        with open(tmp, "w") as f:
+            json.dump(state, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        dump_seal._fsync_dir(root)        # the rename itself is durable before anything is released
+    return write
+
+
+def load_state(root, runner):
+    """Restores a journaled state into a fresh runner (the driver's process restarted). A
+    journal with a field missing is refused; with none, the runner starts empty."""
+    path = os.path.join(root, JOURNAL)
+    if not os.path.exists(path):
+        return runner
+    with open(path) as f:
+        st = json.load(f)
+    missing = set(STATE_FIELDS) - set(st)
+    if missing:
+        raise ValueError(f"journal lacks {sorted(missing)}")
+    for k in STATE_FIELDS:
+        v = st[k]
+        setattr(runner, k, list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
+    return runner

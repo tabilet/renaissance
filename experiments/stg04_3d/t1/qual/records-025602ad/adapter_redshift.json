@@ -1,0 +1,149 @@
+{
+ "binary": "/tmp/lopt/bin-fb15/enzo",
+ "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+ "legs": {
+  "pending-slot-0": {
+   "attempt": {
+    "attempt": "/tmp/lruns/adr/pending-slot-0/run/attempt-001",
+    "deadline": 1798198599.386108,
+    "interval_s": 3600.0,
+    "pid": null,
+    "resume": "/tmp/lruns/adr/pending-slot-0/RD0000/RedshiftOutput0000",
+    "started": 1798194999.386108,
+    "state": "closed"
+   },
+   "attempt_files": [],
+   "outcome": "RuntimeError: the resume dump /tmp/lruns/adr/pending-slot-0/RD0000/RedshiftOutput0000 cannot be restarted: pending redshift output slot 0 would be written into the staged directory RD0000",
+   "source": "/tmp/lruns/adr/pending-slot-0/RD0000/RedshiftOutput0000",
+   "source_sha256_after": {
+    "RedshiftOutput0000": "31df1f91ffa01243516a6f339c16a361cb3e6340bd8e1b3695c0014577612b98",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "8a6eae57f12e9d0187d726b960a91e0d35798821a866586e9724590eefc097f6",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "b36a70203dd1388a3968c478f04a30a3fda38519d7eaad1a712f90d14341c89d",
+    "RedshiftOutput0000.cpu0001": "9414357410a4fa0499307ca38dd652cc6eac2385b856185530ded778738ed8e6",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_sha256_before": {
+    "RedshiftOutput0000": "31df1f91ffa01243516a6f339c16a361cb3e6340bd8e1b3695c0014577612b98",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "8a6eae57f12e9d0187d726b960a91e0d35798821a866586e9724590eefc097f6",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "b36a70203dd1388a3968c478f04a30a3fda38519d7eaad1a712f90d14341c89d",
+    "RedshiftOutput0000.cpu0001": "9414357410a4fa0499307ca38dd652cc6eac2385b856185530ded778738ed8e6",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true
+  },
+  "pending-slot-1": {
+   "attempt": {
+    "argv": [
+     "mpirun",
+     "-np",
+     "2",
+     "/tmp/lopt/bin-fb15/enzo",
+     "-r",
+     "/tmp/lruns/adr/pending-slot-1/run/attempt-001/RD0000/RedshiftOutput0000"
+    ],
+    "attempt": "/tmp/lruns/adr/pending-slot-1/run/attempt-001",
+    "deadline": 1798198600.8622653,
+    "ended": 1798195176.4731414,
+    "interval_s": 3600.0,
+    "pid": 31052,
+    "rc": 0,
+    "resume": "/tmp/lruns/adr/pending-slot-1/RD0000/RedshiftOutput0000",
+    "resume_sha256": {
+     "RedshiftOutput0000": "ab9c57191d4eca4832a7493d58cde3ed42f5673e04e2baeec2bb691924337bdb",
+     "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+     "RedshiftOutput0000.boundary.hdf": "8a6eae57f12e9d0187d726b960a91e0d35798821a866586e9724590eefc097f6",
+     "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "RedshiftOutput0000.cpu0000": "b36a70203dd1388a3968c478f04a30a3fda38519d7eaad1a712f90d14341c89d",
+     "RedshiftOutput0000.cpu0001": "9414357410a4fa0499307ca38dd652cc6eac2385b856185530ded778738ed8e6",
+     "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+     "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "started": 1798195000.8622653,
+    "state": "closed"
+   },
+   "attempt_files": [
+    "DD0020/DD0020",
+    "DD0021/DD0021",
+    "Enzo_Build",
+    "Evtime",
+    "GRACKLE_INFO",
+    "RD0001/RedshiftOutput0001",
+    "RunFinished"
+   ],
+   "dumps": [
+    [
+     100,
+     "cpu",
+     "pending-slot-1/run/attempt-001/DD0020/DD0020"
+    ],
+    [
+     101,
+     "redshift",
+     "pending-slot-1/run/attempt-001/RD0001/RedshiftOutput0001"
+    ],
+    [
+     104,
+     "cpu",
+     "pending-slot-1/run/attempt-001/DD0021/DD0021"
+    ]
+   ],
+   "outcome": "ran",
+   "source": "/tmp/lruns/adr/pending-slot-1/RD0000/RedshiftOutput0000",
+   "source_sha256_after": {
+    "RedshiftOutput0000": "ab9c57191d4eca4832a7493d58cde3ed42f5673e04e2baeec2bb691924337bdb",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "8a6eae57f12e9d0187d726b960a91e0d35798821a866586e9724590eefc097f6",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "b36a70203dd1388a3968c478f04a30a3fda38519d7eaad1a712f90d14341c89d",
+    "RedshiftOutput0000.cpu0001": "9414357410a4fa0499307ca38dd652cc6eac2385b856185530ded778738ed8e6",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_sha256_before": {
+    "RedshiftOutput0000": "ab9c57191d4eca4832a7493d58cde3ed42f5673e04e2baeec2bb691924337bdb",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "8a6eae57f12e9d0187d726b960a91e0d35798821a866586e9724590eefc097f6",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "b36a70203dd1388a3968c478f04a30a3fda38519d7eaad1a712f90d14341c89d",
+    "RedshiftOutput0000.cpu0001": "9414357410a4fa0499307ca38dd652cc6eac2385b856185530ded778738ed8e6",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true
+  }
+ },
+ "script_sha256": "cc320177a1cc12d9679e01f02801a1d277b5ea0629f7e1ad8efc1de9bf6c52bf",
+ "source_made": {
+  "cmd": [
+   "mpirun",
+   "--oversubscribe",
+   "-np",
+   "2",
+   "/tmp/lopt/bin-fb15/enzo",
+   "run.enzo"
+  ],
+  "cycle": "95",
+  "phase": "1",
+  "rc": 0,
+  "reason": "1",
+  "redshift": "29.999999999999993",
+  "run_sha256": "2871f819cbba774be27f14d502f9c1093e48e6010bc1a0139710afe3f478a140"
+ },
+ "source_revision": "cbe270fbc88dfb38fc27ef0f3cbd9fafc97a3bed",
+ "source_sha256": {
+  "RedshiftOutput0000": "227e561bd312a02f71772d38f372699936038f29951aa4e53e5dbf764f1ca005",
+  "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+  "RedshiftOutput0000.boundary.hdf": "8a6eae57f12e9d0187d726b960a91e0d35798821a866586e9724590eefc097f6",
+  "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+  "RedshiftOutput0000.cpu0000": "b36a70203dd1388a3968c478f04a30a3fda38519d7eaad1a712f90d14341c89d",
+  "RedshiftOutput0000.cpu0001": "9414357410a4fa0499307ca38dd652cc6eac2385b856185530ded778738ed8e6",
+  "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+  "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+ }
+}

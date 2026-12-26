@@ -1,0 +1,4 @@
+2026-12-15T01:29:41Z
+2026-12-15T01:29:45Z
+{"state": "rule_stop", "reason": "listing coverage unverified: identification is diagnostic only", "candidate_paths": ["Data/Normal_region/", "Data/Normal_region1/"], "complete_inventory": false, "bytes_counted": 123734, "attempts": 16, "candidates": [{"path": "Data/Normal_region/", "state": "stopped", "outcome": "stopped: an RD folder has no total (Data/Normal_region/RD0068/, unverified), so no identification can be proposed; lower RD folders not read", "rd_folders": 72, "rd_pages_read": 7}, {"path": "Data/Normal_region1/", "state": "stopped", "outcome": "stopped: an RD folder has no total (Data/Normal_region1/RD0073/, unverified), so no identification can be proposed; lower RD folders not read", "rd_folders": 75, "rd_pages_read": 5}]}
+exit 1

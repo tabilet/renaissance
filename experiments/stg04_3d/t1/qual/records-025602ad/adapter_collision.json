@@ -1,0 +1,136 @@
+{
+ "binary": "/tmp/lopt/bin-fb15/enzo",
+ "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+ "final": {
+  "evidence": [],
+  "held": 2,
+  "lineage": [
+   "/tmp/lruns/adc/attempt-001/DD0001/DD0001"
+  ],
+  "resume": "/tmp/lruns/adc/attempt-001/DD0001/DD0001"
+ },
+ "legs": [
+  {
+   "attempt": {
+    "argv": [
+     "mpirun",
+     "-np",
+     "2",
+     "/tmp/lopt/bin-fb15/enzo",
+     "/tmp/lruns/adc/attempt-001/segment1.enzo"
+    ],
+    "attempt": "/tmp/lruns/adc/attempt-001",
+    "deadline": 1798199050.7750456,
+    "ended": 1798195455.8586483,
+    "interval_s": 3599.9999964237213,
+    "pid": 31111,
+    "rc": 0,
+    "resume": null,
+    "started": 1798195450.7750492,
+    "state": "closed"
+   },
+   "dumps": [
+    [
+     "attempt-001",
+     0,
+     "cpu",
+     "attempt-001/DD0000/DD0000",
+     false
+    ],
+    [
+     "attempt-001",
+     6,
+     "cpu",
+     "attempt-001/DD0001/DD0001",
+     true
+    ]
+   ],
+   "leg": 1,
+   "outcome": "ok",
+   "resume_after": "/tmp/lruns/adc/attempt-001/DD0001/DD0001",
+   "source": null,
+   "source_sha256_before": null
+  },
+  {
+   "attempt": {
+    "argv": [
+     "mpirun",
+     "-np",
+     "2",
+     "/tmp/lopt/bin-fb15/enzo",
+     "-r",
+     "/tmp/lruns/adc/attempt-002/DD0001/DD0001"
+    ],
+    "attempt": "/tmp/lruns/adc/attempt-002",
+    "deadline": 1798199055.9176803,
+    "ended": 1798195456.5232608,
+    "interval_s": 3599.9999947547913,
+    "pid": 31120,
+    "rc": 0,
+    "resume": "/tmp/lruns/adc/attempt-001/DD0001/DD0001",
+    "resume_sha256": {
+     "DD0001": "70241018e1df6132a58ead2135d8e3ea68cf52d501d892546d79adfc30feefb5",
+     "DD0001.boundary": "72bb9aae9ef9e07072b4bb395e8e63ddf4d422973a02a358206fa75f677b5617",
+     "DD0001.boundary.hdf": "c4b5a74234f9704de8e08cd6e6991128af2a93db5874ab0ab2a82f546648df6c",
+     "DD0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0001.cpu0000": "b2154620f29154f9b9dfaeef06807a10780579ded4c703baa52bbb094fcac9b7",
+     "DD0001.cpu0001": "7eed9a95663ae3e1fdd07bdacdb716442626ee442b0863d23179afbeb2c19681",
+     "DD0001.hierarchy": "311a77a4d6c005fc8749c571a214967f9a0e04a618076c76416cd56908bc941b",
+     "DD0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "started": 1798195455.9176855,
+    "state": "closed"
+   },
+   "dumps": [
+    [
+     "attempt-001",
+     0,
+     "cpu",
+     "attempt-001/DD0000/DD0000",
+     false
+    ],
+    [
+     "attempt-001",
+     6,
+     "cpu",
+     "attempt-001/DD0001/DD0001",
+     true
+    ],
+    [
+     "attempt-002",
+     6,
+     "cpu",
+     "attempt-002/DD0002/DD0002",
+     false
+    ]
+   ],
+   "leg": 2,
+   "outcome": "Failure: segment-1 chunk left no restartable checkpoint (no verified restartable checkpoint to resume from); the earlier resume point is kept",
+   "resume_after": "/tmp/lruns/adc/attempt-001/DD0001/DD0001",
+   "source": "/tmp/lruns/adc/attempt-001/DD0001/DD0001",
+   "source_sha256_after": {
+    "DD0001": "70241018e1df6132a58ead2135d8e3ea68cf52d501d892546d79adfc30feefb5",
+    "DD0001.boundary": "72bb9aae9ef9e07072b4bb395e8e63ddf4d422973a02a358206fa75f677b5617",
+    "DD0001.boundary.hdf": "c4b5a74234f9704de8e08cd6e6991128af2a93db5874ab0ab2a82f546648df6c",
+    "DD0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0001.cpu0000": "b2154620f29154f9b9dfaeef06807a10780579ded4c703baa52bbb094fcac9b7",
+    "DD0001.cpu0001": "7eed9a95663ae3e1fdd07bdacdb716442626ee442b0863d23179afbeb2c19681",
+    "DD0001.hierarchy": "311a77a4d6c005fc8749c571a214967f9a0e04a618076c76416cd56908bc941b",
+    "DD0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_sha256_before": {
+    "DD0001": "70241018e1df6132a58ead2135d8e3ea68cf52d501d892546d79adfc30feefb5",
+    "DD0001.boundary": "72bb9aae9ef9e07072b4bb395e8e63ddf4d422973a02a358206fa75f677b5617",
+    "DD0001.boundary.hdf": "c4b5a74234f9704de8e08cd6e6991128af2a93db5874ab0ab2a82f546648df6c",
+    "DD0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0001.cpu0000": "b2154620f29154f9b9dfaeef06807a10780579ded4c703baa52bbb094fcac9b7",
+    "DD0001.cpu0001": "7eed9a95663ae3e1fdd07bdacdb716442626ee442b0863d23179afbeb2c19681",
+    "DD0001.hierarchy": "311a77a4d6c005fc8749c571a214967f9a0e04a618076c76416cd56908bc941b",
+    "DD0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source_unchanged": true
+  }
+ ],
+ "script_sha256": "525ad3b6f857c66789d46b4afb3a9a8b0719afe5f94b8c62d68924641fc32575",
+ "source_revision": "cbe270fbc88dfb38fc27ef0f3cbd9fafc97a3bed"
+}

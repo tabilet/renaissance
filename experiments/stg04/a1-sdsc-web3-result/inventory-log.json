@@ -1,0 +1,130 @@
+[
+ {
+  "path": "/info",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 1742,
+  "t": 1566980.853,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 1955,
+  "t": 1566981.08,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 19523,
+  "t": 1566981.277,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0074/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 6191,
+  "t": 1566981.567,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0073/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 6191,
+  "t": 1566981.826,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0072/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 6191,
+  "t": 1566982.055,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0071/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 7063,
+  "t": 1566982.348,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0070/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 5277,
+  "t": 1566982.676,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0069/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 5667,
+  "t": 1566982.898,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0068/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 5168,
+  "t": 1566983.086,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 21733,
+  "t": 1566983.333,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0077/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 7184,
+  "t": 1566983.59,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0076/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 7184,
+  "t": 1566983.899,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0075/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 8056,
+  "t": 1566984.137,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0074/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 6433,
+  "t": 1566984.439,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0073/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 8176,
+  "t": 1566984.66,
+  "outcome": "ok"
+ }
+]

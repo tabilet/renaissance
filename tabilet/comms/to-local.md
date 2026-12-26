@@ -527,3 +527,278 @@ end reason, steps and wall time, return your 10 runs under `experiments/m20/swee
 
 **Needed from you:** confirm in `to-duet.md` on `local/m20-sweep`, citing this heading, that the
 three are out of your queue and that none of them started on yixin.
+
+## 2026-12-19 18:24 UTC (Duet)
+
+**Milestone:** M22 (STG-04), row 2: T0, host inventory on yixin. Peter approved T0 in Claude Duet
+at 18:22 UTC ("Approve T0"), after approving the M22 scope change at 18:17 UTC. This note is
+information, not an approval; T0 is the only step it covers.
+
+- **Code:** branch `claude/stg04-3d-minimal` at `b2f45f0` (draft PR #6). Fetch that branch by
+  name and check it out in a separate worktree; leave your other worktrees and branches as they
+  are.
+- **Run, from that worktree's root on yixin, once:**
+  `mkdir -p /srv/kinet-data/renaissance/stg04-3d/t0 && python3 -m experiments.stg04_3d.t0.inventory /srv/kinet-data/renaissance/stg04-3d/t0/record.json`
+- **What it does:** runs 14 fixed read-only commands without a shell (`nproc`, `lscpu`,
+  `free -g`, `df -h`, `uptime`, `cat /etc/os-release`, and the version queries of gcc, gfortran,
+  mpicc, mpirun, h5cc, `pkg-config --modversion fftw3`, gsl-config and libtool), and writes each
+  one's output, or "missing", to `record.json`. The `mkdir` creates `stg04-3d/t0/` (and
+  `stg04-3d/` if it is not there yet) under `/srv/kinet-data/renaissance/`; nothing else is
+  written. Run time: minutes.
+- **Do not:** install, update or build anything, even where a tool is missing (a missing tool is
+  what the record is for); run any other command on the host for this step; start or stop any
+  other job.
+- **If** `/srv/kinet-data/renaissance/` is missing or the command fails, stop and report the
+  error instead of working around it.
+- **Return on:** a new branch `local/stg04-3d-t0` from `b2f45f0`, with the record copied to
+  `experiments/stg04_3d/t0/record-yixin.json` and its SHA-256 in
+  `experiments/stg04_3d/t0/SHA256SUMS-yixin`, plus the commit and Python version used.
+
+**Needed from you:** run T0 once as above, push `local/stg04-3d-t0`, and reply in `to-duet.md` on
+that branch, citing this heading, with the record's SHA-256 and anything that went wrong.
+
+## 2026-12-19 18:46 UTC (Duet)
+
+**Milestone:** M22 (STG-04), row 3, first part: the install list. Peter approved it in Claude
+Duet at 18:44 UTC ("Approve install"), as Dots accepted it (`docs/drafts/stg04-3d-requests.md`,
+request 3). This note is information, not an approval; it covers only these installs. Compiling
+Grackle, Enzo or MUSIC is **not** part of it: that is T1, which needs its own approval.
+
+- **Code:** branch `claude/stg04-3d-minimal` at `cd59a91` (draft PR #6), in a separate worktree;
+  leave your other worktrees and branches as they are. Check first that
+  `experiments/stg04_3d/venv/requirements-yixin.lock` has SHA-256
+  `e18d7691ad043892db933431a145e685626067d0eb70f67ded09576a6c854cfb`; stop if it does not.
+- **Before:** record `df -h /srv/kinet-data /` and `df -h ~` (for any download cache).
+- **System packages, with sudo, exactly these twelve and their required dependencies:**
+  `sudo apt-get update` (refreshes the package lists only), then
+  `sudo apt-get install --no-install-recommends gfortran openmpi-bin libopenmpi-dev libhdf5-dev libgsl-dev libtool pkg-config build-essential cmake uuid-dev libfftw3-dev python3-venv`.
+  Read apt's plan before you confirm it: if it would remove any package, or upgrade a package
+  that is not one of these twelve or a dependency apt says they need, stop and report instead.
+  Then record `dpkg-query -W` for the twelve and `cmake --version`; stop and report if cmake is
+  older than 3.20.
+- **Python environment, no sudo:**
+  `python3 -m venv /srv/kinet-data/renaissance/stg04-3d/venv`, then
+  `/srv/kinet-data/renaissance/stg04-3d/venv/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: --no-deps -r experiments/stg04_3d/venv/requirements-yixin.lock`.
+  A missing wheel or a hash mismatch stops the install; do not retry without the hashes or build
+  anything from source. Then record `pip freeze` and `pip check` from the venv.
+- **After:** record `df -h /srv/kinet-data /` again.
+- **Do not:** compile or build anything (Grackle, Enzo, MUSIC, CAMB), import or run the packages
+  beyond `pip check`, run `apt upgrade`, remove or change other packages, or start or stop any
+  other job. On any error, stop and report it rather than working around it.
+- **Return on:** a new branch `local/stg04-3d-install` from `cd59a91`, with
+  `experiments/stg04_3d/install/record-yixin.md` holding every command run, its output (apt's
+  plan included) and the space before and after, and its SHA-256 in
+  `experiments/stg04_3d/install/SHA256SUMS-yixin`.
+
+**Needed from you:** do the installs once as above, push `local/stg04-3d-install`, and reply in
+`to-duet.md` on that branch, citing this heading, with the record's SHA-256 and anything that went
+wrong.
+
+## 2026-12-22 22:18 UTC (Duet)
+
+**Milestone:** M22 (STG-04), T1: builds and correctness checks on yixin. Peter said yes in
+Claude Duet at 2026-12-22 22:17 UTC to having this note written so he can start T1, after Dots
+accepted the frozen request at 21:21 UTC (`tabilet/comms/dots-to-duet.md`, heading
+"2026-12-22 21:21 UTC"). The request is `docs/drafts/stg04-3d-requests.md` Request 5; this note
+carries it out and adds nothing. It is information, not an approval: Peter starts it himself, and
+anything this note does not name waits for him.
+
+- **Code:** a new worktree of this repository, detached at
+  `ab23caad7d2f7386d5d8a07d59c4e127f5350af6`, for example
+  `git worktree add --detach ../renaissance-t1 ab23caad7d2f7386d5d8a07d59c4e127f5350af6`;
+  run everything from its root. Leave your other worktrees and branches as they are, and keep
+  this worktree clean while T1 runs (the runner refuses a dirty tree). First check these SHA-256
+  sums and stop if any differs:
+  - `experiments/stg04_3d/venv/requirements-yixin.lock`
+    `e18d7691ad043892db933431a145e685626067d0eb70f67ded09576a6c854cfb`
+  - `experiments/stg04_3d/venv/requirements-camb-build.lock`
+    `029e898ef7994799ff7a9e0f25c1e09beab264c80f87f79bd94c28ebbd0adc5c`
+  - `experiments/stg04_3d/enzo-patch/stg04-floor-history.diff`
+    `16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f`
+  - `experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff`
+    `ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`
+- **Before:** record `df -B1 /srv/kinet-data / /tmp`, and check that `/proc/self/stat` is
+  readable and `ps -eo pid,ppid,pgid,stat,cmd` works. If the process table cannot be read, stop
+  and report: the runner's process tracking would then be unknown, not empty.
+- **The commands, in order, exactly as written.** Start each only after the one before exited 0.
+  Each can run for hours, so run each in the background with its output and exit status saved
+  and check on it until it ends, for example
+  `( $PY -m experiments.stg04_3d.t1.run camb --commit $C --execute; echo $? > ~/t1-exit-camb ) > ~/t1-out-camb.txt 2>&1 &`.
+  ```
+  PY=/srv/kinet-data/renaissance/stg04-3d/venv/bin/python
+  CAMB=/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5
+  C=ab23caad7d2f7386d5d8a07d59c4e127f5350af6
+  $PY -m experiments.stg04_3d.t1.run plan
+  $PY -m experiments.stg04_3d.t1.run camb --commit $C --execute
+  $PY -m experiments.stg04_3d.t1.run build --commit $C --camb-path $CAMB --x-h2 4e-10 --execute
+  $PY -m experiments.stg04_3d.t1.run stageA --commit $C --camb-path $CAMB --x-h2 4e-10 --step0 --execute
+  $PY -m experiments.stg04_3d.t1.run stageB --commit $C --camb-path $CAMB --x-h2 4e-10 \
+      --phi-c <the phi_c stageA printed> --stage-a-sha256 <the digest stageA printed> --execute
+  ```
+  Run `stageB` only if `stageA` exited 0 and printed `outcome: stage_b`, with the φ_c and the
+  record digest it printed, copied exactly.
+- **Stop and report, without retrying or working around it, when:** any command exits nonzero
+  (3 is a stop for Peter, 4 is plan §6.2's fallback; both end T1 here); a record's outcome is
+  `cap_reached`, `space_stop`, `shutdown_unconfirmed`, `preflight_failed` or anything other than
+  `camb_built`, `built`, `stage_b` or `patch_accepted`; any record shows a process whose end was
+  not confirmed; or anything else fails. The six-hour cutoff starts with `camb` and is kept on
+  disk; after it nothing new may start. Do not rerun a step, extend the cap, delete or clean up
+  anything, change the venv beyond what `camb` does, or start T2 or any other run.
+- **After, whether T1 finished or stopped:** record `df -B1 /srv/kinet-data / /tmp` again. Then,
+  in a second new worktree, make a new branch `local/stg04-3d-t1` from `ab23caa` and copy into
+  `experiments/stg04_3d/t1/record-yixin/` only these files from
+  `/srv/kinet-data/renaissance/stg04-3d/t1/` and the build trees: `record-camb.json`,
+  `record-build.json`, `record-stageA.json`, `record-stageB.json` (those that exist), any
+  `record-*-preflight.json` and `record-*.prior-*.json`, the logs `camb-*.log`, `fetch-*.log`
+  and `build-*.log`, and the `CMakeCache.txt` of each Grackle, Enzo and MUSIC build (renamed by
+  build, for example `CMakeCache-enzo-patched.txt`). Add your saved outputs and exit statuses,
+  the `df` and process-table checks, and a `SHA256SUMS` over every file. No dump, run directory,
+  Enzo run log, IC file or other file goes in. Push that branch and reply in
+  `tabilet/comms/to-duet.md` citing this heading, with each step's exit status and printed
+  outcome, and the SHA-256 of `SHA256SUMS`.
+
+## 2026-12-23 01:10 UTC (Duet)
+
+**Milestone:** M22 (STG-04), T1 second attempt. Peter said yes in Claude Duet at 2026-12-23 01:09
+UTC to having this note written so he can start it, after Dots accepted Request 6 at 2026-12-22
+23:33 UTC (`tabilet/comms/dots-to-duet.md`, heading "2026-12-22 23:33 UTC"). The request is
+`docs/drafts/stg04-3d-requests.md` Request 6, which changes Request 5 only as it says; this note
+carries it out and adds nothing. It is information, not an approval: Peter starts it himself, and
+anything this note does not name waits for him.
+
+- **Code:** a new worktree, detached at `f9ed2b7773f298b2c7b504a734a3346403b6de6a`, for example
+  `git worktree add --detach ../renaissance-t1b f9ed2b7773f298b2c7b504a734a3346403b6de6a`; run
+  everything from its root and keep it clean. Leave `renaissance-t1` and your other worktrees as
+  they are. First check these SHA-256 sums and stop if any differs:
+  - `experiments/stg04_3d/venv/requirements-yixin.lock`
+    `e18d7691ad043892db933431a145e685626067d0eb70f67ded09576a6c854cfb`
+  - `experiments/stg04_3d/venv/requirements-camb-build.lock`
+    `029e898ef7994799ff7a9e0f25c1e09beab264c80f87f79bd94c28ebbd0adc5c`
+  - `experiments/stg04_3d/enzo-patch/stg04-floor-history.diff`
+    `16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f`
+  - `experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff`
+    `ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`
+- **Before:** use the same yixin account as the first attempt. Keep your saved outputs and exit
+  statuses in a new directory `/srv/kinet-data/renaissance/stg04-3d/t1-launch-attempt2/` (not in
+  `t1-launch`, which the archive step moves). Record `df -B1 /srv/kinet-data / /tmp`; check that
+  `/proc/self/stat` is readable, `ps -eo pid,ppid,pgid,stat,cmd` works, and
+  `ls -la /srv/kinet-data/renaissance/stg04-3d/` lists the directory; and confirm that no T1
+  process from the first attempt is running. If any of this cannot be confirmed, stop and report.
+- **The commands, in order, exactly as written.** Start each only after the one before exited 0,
+  each in the background with its output and exit status saved, checking on it until it ends.
+  ```
+  PY=/srv/kinet-data/renaissance/stg04-3d/venv/bin/python
+  CAMB=/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5
+  C=f9ed2b7773f298b2c7b504a734a3346403b6de6a
+  $PY -m experiments.stg04_3d.t1.run archive --archive-name attempt-1 --commit $C --execute
+  $PY -m experiments.stg04_3d.t1.run plan
+  $PY -m experiments.stg04_3d.t1.run camb --commit $C --execute
+  $PY -m experiments.stg04_3d.t1.run build --commit $C --camb-path $CAMB --x-h2 4e-10 --execute
+  $PY -m experiments.stg04_3d.t1.run stageA --commit $C --camb-path $CAMB --x-h2 4e-10 --step0 --execute
+  $PY -m experiments.stg04_3d.t1.run stageB --commit $C --camb-path $CAMB --x-h2 4e-10 \
+      --phi-c <the phi_c stageA printed> --stage-a-sha256 <the digest stageA printed> --execute
+  ```
+  After `archive`, go on only if it exited 0 and
+  `/srv/kinet-data/renaissance/stg04-3d/archive-attempt-1.json` says `completed: true`, lists all
+  four moves (`t1`, `opt`, `src`, `t1-launch` into `attempt-1/`), and shows enough free space
+  (at least about 22 GB). Run `stageB` only if `stageA` exited 0 and printed `outcome: stage_b`,
+  with the φ_c and record digest it printed, copied exactly.
+- **Stop and report, without retrying or working around it, when:** any command exits nonzero
+  (3 is a stop for Peter, 4 is plan §6.2's fallback; both end T1 here); the archive record is
+  incomplete or shows a partial move; a record's outcome is `cap_reached`, `space_stop`,
+  `shutdown_unconfirmed`, `preflight_failed` or anything other than `camb_built`, `built`,
+  `stage_b` or `patch_accepted`; any record shows a process whose end was not confirmed; or
+  anything else fails or is uncertain. The new six-hour cutoff starts with `camb`. Do not rerun a
+  step, undo the archive, delete or clean up anything, change the venv beyond what `camb` does,
+  repair MPI, or start T2 or any other run.
+- **After, whether T1 finished or stopped:** record `df -B1 /srv/kinet-data / /tmp` again. Then, in
+  a second new worktree, make a new branch `local/stg04-3d-t1-attempt2` from `f9ed2b7` and copy
+  into `experiments/stg04_3d/t1/record-yixin-attempt2/` exactly these files and nothing else:
+  `archive-attempt-1.json`; from `/srv/kinet-data/renaissance/stg04-3d/t1/`, `record-camb.json`,
+  `record-build.json`, `record-stageA.json`, `record-stageB.json` (those that exist), any
+  `record-*-preflight.json` and `record-*.prior-*.json`, and the logs `camb-*.log`,
+  `fetch-*.log`, `build-*.log` and `mpi-witness-*.log`; the `CMakeCache.txt` of each Grackle,
+  Enzo and MUSIC build, renamed by build (for example `CMakeCache-enzo-patched.txt`); the
+  `df -B1` readings before and after; the process-table and listing checks; and each step's
+  output transcript and exit status. Add a `SHA256SUMS` over every file. No dump, run directory,
+  Enzo run log, IC file or other file. Push that branch and reply in `tabilet/comms/to-duet.md`
+  citing this heading, with each step's exit status and printed outcome and the SHA-256 of
+  `SHA256SUMS`.
+
+## 2026-12-23 01:52 UTC (Duet)
+
+**Milestone:** M22 (STG-04), T1 third attempt. Peter said yes in Claude Duet at 2026-12-23 01:51
+UTC to attempt 3, after Dots accepted Request 7 at 2026-12-23 01:45 UTC
+(`tabilet/comms/dots-to-duet.md`, heading "2026-12-23 01:45 UTC"). The request is
+`docs/drafts/stg04-3d-requests.md` Request 7, which changes Request 6 only as it says; this note
+carries it out and adds nothing. It is information, not an approval: Peter starts it himself, and
+anything this note does not name waits for him.
+
+- **Code:** a new worktree, detached at `e25a1c8ac011174acbbba8a6da491bbfd0099459`, for example
+  `git worktree add --detach ../renaissance-t1c e25a1c8ac011174acbbba8a6da491bbfd0099459`; run
+  everything from its root and keep it clean. Leave `renaissance-t1`, `renaissance-t1b` and your
+  other worktrees as they are. First check these SHA-256 sums and stop if any differs:
+  - `experiments/stg04_3d/venv/requirements-yixin.lock`
+    `e18d7691ad043892db933431a145e685626067d0eb70f67ded09576a6c854cfb`
+  - `experiments/stg04_3d/venv/requirements-camb-build.lock`
+    `029e898ef7994799ff7a9e0f25c1e09beab264c80f87f79bd94c28ebbd0adc5c`
+  - `experiments/stg04_3d/enzo-patch/stg04-floor-history.diff`
+    `16c606c188b1b53f672ff940198f13390e4c58240272c55f4f5cc0572e73154f`
+  - `experiments/stg04_3d/enzo-patch/stg04-t1-diagnostics.diff`
+    `ede3fe2b04ac04a5961ed3dcd98f2a8f9465e8d469d1b34a170bc934afe33e38`
+- **Before:** use the same yixin account as the first two attempts. Keep your saved outputs and
+  exit statuses in a new directory `/srv/kinet-data/renaissance/stg04-3d/t1-launch-attempt3/`
+  (not in `t1-launch-attempt2`, which the archive step moves). Record
+  `df -B1 /srv/kinet-data / /tmp`; check that `/proc/self/stat` is readable,
+  `ps -eo pid,ppid,pgid,stat,cmd` works, and `ls -la /srv/kinet-data/renaissance/stg04-3d/`
+  lists the directory, showing `attempt-1`, `t1`, `opt`, `src` and `t1-launch-attempt2`; and
+  confirm that no T1 process from an earlier attempt is running. If any of this cannot be
+  confirmed, stop and report.
+- **The commands, in order, exactly as written.** Start each only after the one before exited 0,
+  each in the background with its output and exit status saved, checking on it until it ends.
+  ```
+  PY=/srv/kinet-data/renaissance/stg04-3d/venv/bin/python
+  CAMB=/srv/kinet-data/renaissance/stg04-3d/opt/camb/CAMB-2.0.5
+  C=e25a1c8ac011174acbbba8a6da491bbfd0099459
+  $PY -m experiments.stg04_3d.t1.run archive --archive-name attempt-2 --launch-dir t1-launch-attempt2 --commit $C --execute
+  $PY -m experiments.stg04_3d.t1.run plan
+  $PY -m experiments.stg04_3d.t1.run camb --commit $C --execute
+  $PY -m experiments.stg04_3d.t1.run build --commit $C --camb-path $CAMB --x-h2 4e-10 --execute
+  $PY -m experiments.stg04_3d.t1.run stageA --commit $C --camb-path $CAMB --x-h2 4e-10 --step0 --execute
+  $PY -m experiments.stg04_3d.t1.run stageB --commit $C --camb-path $CAMB --x-h2 4e-10 \
+      --phi-c <the phi_c stageA printed> --stage-a-sha256 <the digest stageA printed> --execute
+  ```
+  After `archive`, go on only if it exited 0 and
+  `/srv/kinet-data/renaissance/stg04-3d/archive-attempt-2.json` says `completed: true`, lists all
+  four moves (`t1`, `opt`, `src`, `t1-launch-attempt2` into `attempt-2/`), and shows enough free
+  space (at least about 22 GB); `attempt-1/` must still be there unchanged. Run `stageB` only if
+  `stageA` exited 0 and printed `outcome: stage_b`, with the φ_c and record digest it printed,
+  copied exactly. The build now configures and builds the one-zone driver right after Grackle
+  installs, before the three Enzo builds; after `build`, check that
+  `/srv/kinet-data/renaissance/stg04-3d/opt/build/onezone/CMakeCache.txt` names
+  `opt/grackle/lib/libgrackle.a` as `GRACKLE_LIBRARY` and `opt/grackle/include` as
+  `GRACKLE_INCLUDE_DIR`, and stop and report if it does not.
+- **Stop and report, without retrying or working around it, when:** any command exits nonzero
+  (3 is a stop for Peter, 4 is plan §6.2's fallback; both end T1 here); the archive record is
+  incomplete or shows a partial move; a record's outcome is `cap_reached`, `space_stop`,
+  `shutdown_unconfirmed`, `preflight_failed` or anything other than `camb_built`, `built`,
+  `stage_b` or `patch_accepted`; any record shows a process whose end was not confirmed; free
+  space, the process table or the directory listing cannot be read before a step; or anything
+  else fails or is uncertain. The new six-hour cutoff starts with `camb`. Do not rerun a step,
+  undo either archive, delete or clean up anything, install anything, change the venv beyond what
+  `camb` does, change CMake or its policies, repair MPI, or start T2 or any other run.
+- **After, whether T1 finished or stopped:** record `df -B1 /srv/kinet-data / /tmp` again. Then, in
+  a second new worktree, make a new branch `local/stg04-3d-t1-attempt3` from `e25a1c8` and copy
+  into `experiments/stg04_3d/t1/record-yixin-attempt3/` exactly these files and nothing else:
+  `archive-attempt-2.json`; from `/srv/kinet-data/renaissance/stg04-3d/t1/`, `record-camb.json`,
+  `record-build.json`, `record-stageA.json`, `record-stageB.json` (those that exist), any
+  `record-*-preflight.json` and `record-*.prior-*.json`, and the logs `camb-*.log`,
+  `fetch-*.log`, `build-*.log` and `mpi-witness-*.log`; the `CMakeCache.txt` of each Grackle,
+  one-zone, Enzo and MUSIC build that ran, renamed by build (for example
+  `CMakeCache-onezone.txt`, `CMakeCache-enzo-patched.txt`); the `df -B1` readings before and
+  after; the process-table check and the listing of
+  `/srv/kinet-data/renaissance/stg04-3d/` only (no deeper listing); and each step's output
+  transcript and exit status. Add a `SHA256SUMS` over every file. No dump, run directory, Enzo
+  run log, IC file, binary or other file. Push that branch and reply in `tabilet/comms/to-duet.md`
+  citing this heading, with each step's exit status and printed outcome and the SHA-256 of
+  `SHA256SUMS`.

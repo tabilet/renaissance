@@ -1,0 +1,105 @@
+{
+ "A2_vs_B2b": {
+  "differences": [],
+  "equal": true
+ },
+ "B2b_vs_A2": {
+  "differences": [],
+  "equal": true
+ },
+ "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+ "comparator": {
+  "experiments/stg04_3d/driver/enzo_verify.py": "24b04af5fe2dd001c930d024ef4e664d8e053d1786e6b8e8cc5b53145b5b378b",
+  "experiments/stg04_3d/driver/reload_compare.py": "5c609556055c45d3c72a4a4fc525bd8132a9d24e31cd48c0779091fa2efebc8c"
+ },
+ "dumps": {
+  "A1": {
+   "files": {
+    "RedshiftOutput0001": "e928c232e506ac0d557084203b2ab2d15f13c8853a94366b3cf65bd7d5482e79",
+    "RedshiftOutput0001.boundary": "0e637987cb1098bd9a41f92eb927b6c0435de9ee684b7ca48416fa106437bf65",
+    "RedshiftOutput0001.boundary.hdf": "3a620a0b57c7f086afc3c7de15979d36a3e154ef28343b8fed27e94491eac25c",
+    "RedshiftOutput0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0001.cpu0000": "3d34baddd1c3e5ae9523655eae32ac1adbdf9f23ff07a70772172dadf139ba70",
+    "RedshiftOutput0001.cpu0001": "484beb358a5143447ce8b5fb4a9120fbe931c3606df2b39d385e7a5691ce838a",
+    "RedshiftOutput0001.hierarchy": "75f1596f428368ffbe947483be3d22ee583034d55e1b5155bfa6d14687ed6745",
+    "RedshiftOutput0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "path": "attempt-001/RD0001/RedshiftOutput0001"
+  },
+  "A2": {
+   "files": {
+    "RedshiftOutput0002": "21291bc086fbaa1dbed624a79e8250fe1a930a2d409cdc88e541fc1c5298975b",
+    "RedshiftOutput0002.boundary": "3aaacd8eb7f594d732efdbdd2fca9960511c78263a756b64208b8964238bd2a6",
+    "RedshiftOutput0002.boundary.hdf": "275d3368d4633b30898d88556e71bbd2f6e539c767955c5d56e8954c241fbf95",
+    "RedshiftOutput0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0002.cpu0000": "e3491249d6be224711ebc44bd3aea32775574d23490f8183c3131cd44b2aab55",
+    "RedshiftOutput0002.cpu0001": "7824728051c22483ace92b1b75594d35dd7d39426c6f4cd4581ab5b6b6c81ac3",
+    "RedshiftOutput0002.hierarchy": "34775da50a5fc3e11f50383688efdbc40aadbad0ad35677decaa06fd5b329c57",
+    "RedshiftOutput0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "path": "attempt-002/RD0002/RedshiftOutput0002"
+  },
+  "B2a": {
+   "files": {
+    "DD0020": "d18e8423d3b745e068f22bfd1c05907e80fdc34c6b020773fa23df7bfbeb4ac4",
+    "DD0020.boundary": "b09b273807aa5862224f3a0b5e378600cee3ba16ae468379f515db449e0f1485",
+    "DD0020.boundary.hdf": "df7bdadd9eb55b7dc16e3c20b6380e7fa03b2d925c87fe2d37379d8164ef429e",
+    "DD0020.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0020.cpu0000": "ff60eecdc730cf852fd6727508be935892f7ce83193ff107ed5c8998b1e732bb",
+    "DD0020.cpu0001": "7e271ae72097b74c31851c61568aecdc606f02879d8b27bce9edcf04b6199821",
+    "DD0020.hierarchy": "9bebf3d73ced5b149624b0a892226e633f0f2b35814b1fafd54c0438e1cd26e3",
+    "DD0020.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "path": "attempt-003/DD0020/DD0020"
+  },
+  "B2b": {
+   "files": {
+    "RedshiftOutput0002": "5ac17f425d9670f07d472e488cd33968b771c612fd29de1ddc388f20b9d14a4c",
+    "RedshiftOutput0002.boundary": "3aaacd8eb7f594d732efdbdd2fca9960511c78263a756b64208b8964238bd2a6",
+    "RedshiftOutput0002.boundary.hdf": "ce070731a87ad36c0de64976916a1e6e57e2753af74928e2cde7bd6ee51d79d2",
+    "RedshiftOutput0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0002.cpu0000": "f196ef9ec7e2d875ed64a3e62f0fd04d3f717a61986d28208db885181d4ea5cb",
+    "RedshiftOutput0002.cpu0001": "72a8a839b6517269afefa9e1faa98661163b5356a67cc84c979d3ac8fd4339e4",
+    "RedshiftOutput0002.hierarchy": "34775da50a5fc3e11f50383688efdbc40aadbad0ad35677decaa06fd5b329c57",
+    "RedshiftOutput0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "path": "attempt-004/RD0002/RedshiftOutput0002"
+  },
+  "source": {
+   "files": {
+    "RedshiftOutput0000": "f77d84057bb76834e9f75b725ac1c78fd794f77d4feada924a627a464ad34df7",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "f798cc479de4a8c660bb2743bdd95d8a284ee5504a7931051ef7af38d4717718",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "00f6cb03b8c0f057520a62d5a70e5bf34e5967fac10656f98a47d2e0869f6595",
+    "RedshiftOutput0000.cpu0001": "4ee27ac85171faca370efad74c182bb21e500aa90f942f4f010031689c4baa56",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "path": "source/RD0000/RedshiftOutput0000"
+  }
+ },
+ "files_differing_by_bytes": [
+  "RedshiftOutput0002",
+  "RedshiftOutput0002.boundary.hdf",
+  "RedshiftOutput0002.cpu0000",
+  "RedshiftOutput0002.cpu0001"
+ ],
+ "launched_sha256": {
+  "A1": "e727e32c8dea296e21f73d7caa78030dc115a13f01560f30b9b19509b87150d0",
+  "A2": "d9b995541c49ca27c1f1810e06457b66dfbed60b7ff986db57a3a215c1fdb696",
+  "B2a": "1fb2371c019e44e60ea5b0875b547819a42b037c0484e871fe408231a5b4fa22",
+  "B2b": "7cfaa0c540be5536b263033437a79b9b0a5f1b0032c080c58b2bd52ee69a17a6"
+ },
+ "schema_sha256": "eaf546d1010422585c7074e3c42e519326822320d59492280b5c196da75897c1",
+ "script_sha256": "9757fbc7bfab641cea954b76e81fe0cd98229d7624b6ce8caa0c9f088624d221",
+ "seals": {
+  "A1": "88be0a7b91e6fc40cce88706e149443370a6ecb7c71e14c41089abc94458fef8",
+  "A2": null,
+  "B2a": "e0908fd3b94a2dd5d5772ceec63cdd4f08e3dbfa5db88d8a75ceaa806610ce3f",
+  "B2b": null,
+  "source": "f6bfc85e7a399b84b9881c7fe0824c1607aaa336c6aa8a08b64963f0be0aa15c"
+ },
+ "source_revision": "d362d354ca2290c591d151b6630ff0fdf44195ba",
+ "witness_record_sha256": "a166afaa3e4d7bcf6153a48047ba2c793ac02584c324270a47bee299520d2ae8"
+}

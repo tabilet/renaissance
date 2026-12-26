@@ -1,0 +1,179 @@
+--- a/src/enzo/CommunicationCombineGrids.C
++++ b/src/enzo/CommunicationCombineGrids.C
+@@ -153,6 +153,12 @@
+     Temp = Temp->NextGridThisLevel;
+   }
+ //  printf("(%"ISYM"): done\n", MyProcessorNumber);
++
++  /* STG-04: the combined top grid is a temporary built for output only; its particles arrive
++     tile by tile, so put them in the canonical order here, and a reorder the writer counts is
++     then one of a live grid */
++
++  NewHierarchy->GridData->Stg04SortParticlesCanonical();
+  
+   /* Create a new first level of hierarchy entries that are all below the
+      new one.  Below that, just point back into the old hierarchy. */
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -1651,6 +1651,9 @@
+ /* Particles: sort particle data in ascending order by number (id) or type. */
+ 
+ void SortParticlesByNumber();
++/* STG-04: one fixed particle order, by (type, number), stable and canonical, so that
++   writing a dump or restarting from one does not change the order later sums see */
++void Stg04SortParticlesCanonical(int writer = 0);
+ void SortActiveParticlesByNumber();
+ void SortParticlesByType();
+ 
+--- a/src/enzo/Grid_Group_WriteGrid.C
++++ b/src/enzo/Grid_Group_WriteGrid.C
+@@ -1170,7 +1170,7 @@
+     if (OutputParticleTypeGrouping)
+       this->SortParticlesByType();
+     else
+-      this->SortParticlesByNumber();
++      this->Stg04SortParticlesCanonical(1);   /* STG-04: the order memory already holds; a reorder is counted */
+  
+     /* Create a temporary buffer (64 bit). */
+  
+--- a/src/enzo/Grid_SortParticlesByNumber.C
++++ b/src/enzo/Grid_SortParticlesByNumber.C
+@@ -70,3 +70,85 @@
+  
+   return;
+ }
++
++
++/* STG-04: sort this grid's particles by (type, number), a strict order since numbers are
++   unique within a type, with a merge sort of an index permutation, then apply it to every
++   particle array. The result depends only on the particles, never on their order before.
++   Index arithmetic is done in long long, so no intermediate (2*width, lo + 2*width) can
++   overflow; the grid's own count is an int. Extra memory: two int index arrays during the
++   merge (8 bytes per particle), then the index array and one buffer of the widest particle
++   field (sizeof(int) + max(sizeof FLOAT, PINT, float, int) bytes per particle, 12 with
++   8-byte FLOAT and PINT). A call from a writer (writer != 0) that finds the grid out of order
++   reports it on stderr and counts it, so a run can show that writer normalization never had
++   to move anything. */
++
++int Stg04WriterReorders = 0;
++
++static int Stg04Before(const int *t, const PINT *n, int a, int b)
++{
++  if (t[a] != t[b]) return t[a] < t[b];
++  return n[a] < n[b];
++}
++
++template <class T> static void Stg04Permute(T *v, const int *idx, int n, void *buf)
++{
++  T *b = (T *) buf;
++  for (int i = 0; i < n; i++) b[i] = v[idx[i]];
++  for (int i = 0; i < n; i++) v[i] = b[i];
++}
++
++void grid::Stg04SortParticlesCanonical(int writer)
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfParticles <= 1)
++    return;
++  int n = NumberOfParticles, i, dim, j;
++  /* fast path: already strictly increasing, nothing allocated or moved; an equal key is a
++     repeated identity, which the canonical order cannot place, so it is refused */
++  int ordered = 1;
++  for (i = 1; i < n; i++) {
++    if (ParticleType[i-1] == ParticleType[i] && ParticleNumber[i-1] == ParticleNumber[i])
++      ENZO_VFAIL("STG04: particle (type %"ISYM", number %"PISYM") appears twice in one grid\n",
++                 ParticleType[i], ParticleNumber[i]);
++    if (Stg04Before(ParticleType, ParticleNumber, i, i-1)) { ordered = 0; break; }
++  }
++  if (ordered) return;
++  if (writer) {
++    Stg04WriterReorders++;
++    fprintf(stderr, "STG04: writer reordered grid %"ISYM" (%"ISYM" particles), reorder %"ISYM"\n",
++            ID, n, Stg04WriterReorders);
++  }
++  int *idx = new int[n], *tmp = new int[n];
++  for (i = 0; i < n; i++) idx[i] = i;
++  const long long N = n;
++  for (long long width = 1; width < N; width *= 2)
++    for (long long lo = 0; lo < N; lo += 2*width) {
++      long long mid = min(lo + width, N), hi = min(lo + 2*width, N), a = lo, b = mid, k = lo;
++      while (a < mid && b < hi)
++        tmp[k++] = Stg04Before(ParticleType, ParticleNumber, idx[b], idx[a]) ? idx[b++] : idx[a++];
++      while (a < mid) tmp[k++] = idx[a++];
++      while (b < hi) tmp[k++] = idx[b++];
++      for (k = lo; k < hi; k++) idx[k] = tmp[k];
++    }
++  delete [] tmp;
++  for (i = 1; i < n; i++)
++    if (ParticleType[idx[i-1]] == ParticleType[idx[i]] && ParticleNumber[idx[i-1]] == ParticleNumber[idx[i]])
++      ENZO_VFAIL("STG04: particle (type %"ISYM", number %"PISYM") appears twice in one grid\n",
++                 ParticleType[idx[i]], ParticleNumber[idx[i]]);
++  size_t w = sizeof(FLOAT);
++  if (sizeof(PINT) > w) w = sizeof(PINT);
++  if (sizeof(float) > w) w = sizeof(float);
++  if (sizeof(int) > w) w = sizeof(int);
++  void *buf = (void *) new char[w * (size_t) n];
++  for (dim = 0; dim < GridRank; dim++) {
++    Stg04Permute(ParticlePosition[dim], idx, n, buf);
++    Stg04Permute(ParticleVelocity[dim], idx, n, buf);
++  }
++  Stg04Permute(ParticleMass, idx, n, buf);
++  for (j = 0; j < NumberOfParticleAttributes; j++)
++    Stg04Permute(ParticleAttribute[j], idx, n, buf);
++  Stg04Permute(ParticleNumber, idx, n, buf);
++  Stg04Permute(ParticleType, idx, n, buf);
++  delete [] (char *) buf;
++  delete [] idx;
++}
+--- a/src/enzo/New_Grid_WriteGrid.C
++++ b/src/enzo/New_Grid_WriteGrid.C
+@@ -757,7 +757,7 @@
+     if (OutputParticleTypeGrouping)
+       this->SortParticlesByType();
+     else
+-      this->SortParticlesByNumber();
++      this->Stg04SortParticlesCanonical(1);   /* STG-04: the order memory already holds; a reorder is counted */
+ 
+     this->SortActiveParticlesByNumber();
+ 
+--- a/src/enzo/RebuildHierarchy.C
++++ b/src/enzo/RebuildHierarchy.C
+@@ -173,6 +173,13 @@
+         Temp->GridData->SetNumberOfActiveParticles(0);
+       }
+ 
++  /* STG-04: the canonical particle order on entry, before anything in the rebuild sums over
++     particles (Dots' 03:12 UTC review) */
++
++  for (i = level; i < MAX_DEPTH_OF_HIERARCHY; i++)
++    for (Temp = LevelArray[i]; Temp; Temp = Temp->NextGridThisLevel)
++      Temp->GridData->Stg04SortParticlesCanonical();
++
+   /* The dynamic grids should be distributed enough to store the
+      particles on each grid, so we'll collect the particles at the
+      finest static subgrid level, which we find here. */
+@@ -409,6 +416,11 @@
+       ParticlesAreLocal = (i > MaximumStaticSubgridLevel);
+       MoveParticles = (ParticlesAreLocal) ? TRUE : FALSE;
+ 
++      /* STG-04: particles collected here are deposited in the canonical order */
++      for (int k = level; k < MAX_DEPTH_OF_HIERARCHY; k++)
++        for (LevelHierarchyEntry *T2 = LevelArray[k]; T2; T2 = T2->NextGridThisLevel)
++          T2->GridData->Stg04SortParticlesCanonical();
++
+       tt0 = ReturnWallTime();
+       DepositParticleMassFlaggingField(LevelArray, i, ParticlesAreLocal);
+       tt1 = ReturnWallTime();
+@@ -727,6 +739,13 @@
+     for (Temp = LevelArray[i], j = 0; Temp; Temp = Temp->NextGridThisLevel, j++)
+       Temp->GridData->SetGridID(j);
+ 
++  /* STG-04: every rebuilt grid's particles in the one canonical order, so the order later
++     sums see does not depend on whether a dump was written or read before this rebuild */
++
++  for (i = level; i < MAX_DEPTH_OF_HIERARCHY-1; i++)
++    for (Temp = LevelArray[i]; Temp; Temp = Temp->NextGridThisLevel)
++      Temp->GridData->Stg04SortParticlesCanonical();
++
+ #ifdef DEBUG_AP
+   for (i = level; i < MAX_DEPTH_OF_HIERARCHY-1; i++)
+     for (Temp = LevelArray[i], j = 0; Temp; Temp = Temp->NextGridThisLevel, j++)

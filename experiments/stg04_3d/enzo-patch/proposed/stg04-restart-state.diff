@@ -1,0 +1,92 @@
+diff --git a/src/enzo/Group_ReadAllData.C b/src/enzo/Group_ReadAllData.C
+index 4c7ed2c..bd5ec81 100644
+--- a/src/enzo/Group_ReadAllData.C
++++ b/src/enzo/Group_ReadAllData.C
+@@ -384,7 +384,10 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
+   if(LoadGridDataAtStart){
+     // can close HDF5 file here
+ 
+-    if(CheckpointRestart == TRUE) {
++    /* STG04: read LevelCycleCount on every restart, not only on a
++       checkpoint restart.  It sets the hydro sweep order (cycle % rank),
++       so a restart that leaves it at zero takes a different step. */
++    {
+ #ifndef SINGLE_HDF5_OPEN_ON_INPUT
+ 
+     file_id = H5Fopen(groupfilename, H5F_ACC_RDONLY, H5P_DEFAULT);
+@@ -396,9 +399,50 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
+     H5E_BEGIN_TRY{
+       metadata_group = H5Gopen(file_id, "Metadata");
+     }H5E_END_TRY
+-    if(metadata_group != h5_error) {
+-      readAttribute(metadata_group, HDF5_INT, "LevelCycleCount",
+-          LevelCycleCount, TRUE);
++    /* STG04 (Dots' 08:38 UTC review): a restart must find the counters; a
++       dump without them, or with a wrong size or negative values, stops the
++       run instead of starting from zero. */
++    if (metadata_group == h5_error)
++      ENZO_VFAIL("Restart: %s has no Metadata group (LevelCycleCount).\n",
++                 groupfilename)
++    {
++      hid_t attr, space;
++      H5E_BEGIN_TRY{
++        attr = H5Aopen_name(metadata_group, "LevelCycleCount");
++      }H5E_END_TRY
++      if (attr == h5_error)
++        ENZO_VFAIL("Restart: %s has no LevelCycleCount.\n", groupfilename)
++      /* exactly what Group_WriteAllData writes: a rank-1 array of
++         MAX_DEPTH_OF_HIERARCHY integers of HDF5_INT's size and sign, so
++         the read converts nothing and cannot saturate */
++      int shapeok = 0, typeok = 0;
++      space = H5Aget_space(attr);
++      if (space != h5_error) {
++        hsize_t dims[2] = {0, 0};
++        shapeok = (H5Sget_simple_extent_ndims(space) == 1 &&
++                   H5Sget_simple_extent_dims(space, dims, NULL) == 1 &&
++                   dims[0] == MAX_DEPTH_OF_HIERARCHY);
++        H5Sclose(space);
++      }
++      hid_t atype = H5Aget_type(attr);
++      if (atype != h5_error) {
++        typeok = (H5Tget_class(atype) == H5T_INTEGER &&
++                  H5Tget_size(atype) == H5Tget_size(HDF5_INT) &&
++                  H5Tget_sign(atype) == H5Tget_sign(HDF5_INT));
++        H5Tclose(atype);
++      }
++      int readok = shapeok && typeok &&
++        H5Aread(attr, HDF5_INT, LevelCycleCount) >= 0;
++      H5Aclose(attr);
++      if (!readok)
++        ENZO_VFAIL("Restart: LevelCycleCount in %s is not %d integers.\n",
++                   groupfilename, MAX_DEPTH_OF_HIERARCHY)
++      for (int lev = 0; lev < MAX_DEPTH_OF_HIERARCHY; lev++)
++        if (LevelCycleCount[lev] < 0)
++          ENZO_VFAIL("Restart: LevelCycleCount[%"ISYM"] = %"ISYM".\n", lev,
++                     LevelCycleCount[lev])
++    }
++    {
+       if(CheckpointRestart == TRUE) { // We only need these in a checkpoint
+         FLOAT dtThisLevelCopy[MAX_DEPTH_OF_HIERARCHY];
+         FLOAT dtThisLevelSoFarCopy[MAX_DEPTH_OF_HIERARCHY];
+@@ -413,8 +457,6 @@ int Group_ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData
+         readAttribute(metadata_group, HDF5_PREC, "Time",
+             &MetaData.Time, TRUE);
+       }
+-    } else if(CheckpointRestart == TRUE) {
+-      ENZO_FAIL("Couldn't open Metadata!");
+     }
+     H5Gclose(metadata_group);
+ 
+diff --git a/src/enzo/macros_and_parameters.h b/src/enzo/macros_and_parameters.h
+index bb15fd8..241b182 100644
+--- a/src/enzo/macros_and_parameters.h
++++ b/src/enzo/macros_and_parameters.h
+@@ -298,7 +298,7 @@ typedef long long int   HDF5_hid_t;
+ #define PEXP exp
+ #define PSYM "lf"
+ #define GSYM "g"
+-#define GOUTSYM ".14g"
++#define GOUTSYM ".17g" // STG04: round-trip doubles in text outputs
+ #define MY_MPIFLOAT MPI_DOUBLE
+ #define FLOATDataType MPI_DOUBLE
+ #define HDF5_PREC HDF5_R8

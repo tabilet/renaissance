@@ -1,0 +1,42 @@
+[
+ {
+  "path": "/info",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 1742,
+  "t": 1774316.102,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0068/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 5168,
+  "t": 1774316.275,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0073/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 8176,
+  "t": 1774316.516,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region/RD0068/SED/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 137749,
+  "t": 1774316.808,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/Normal_region1/RD0073/SED/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 193026,
+  "t": 1774317.672,
+  "outcome": "ok"
+ }
+]

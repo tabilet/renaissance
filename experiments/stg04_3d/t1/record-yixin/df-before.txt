@@ -1,0 +1,5 @@
+2026-12-22T22:30:17Z
+Filesystem                1B-blocks         Used   Available Use% Mounted on
+/dev/mapper/kinet-data 105341288448  66304114688 38483693568  64% /srv/kinet-data
+/dev/sda1              207071854592 193185153024 13869924352  94% /
+tmpfs                   12299038720         8192 12299030528   1% /tmp
