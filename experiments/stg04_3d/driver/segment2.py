@@ -468,6 +468,22 @@ class Segment2Runner:
         if len(self.failures) >= 2:
             raise Terminal("second failure: " + self.failures[-1]["why"])
 
+    def _settle(self):
+        """Entering a run that has ended: the launch a death may have left open is reconciled,
+        charged once and closed, and the volume inventoried, with no new launch or analysis
+        (Dots, 14:25 UTC, item 1). The second-failure verdict stands even when that cleanup
+        cannot finish; the open marker is then kept and the reason is given beside the verdict."""
+        if len(self.failures) < 2:
+            return
+        n = len(self.sched["saves"])
+        i = ss.next_index(self.sched, [x["i"] for x in self.done]) if len(self.done) < n else n - 1
+        try:
+            self._recover(self.adapter_for(i))
+        except chain.StopRun as e:
+            raise Terminal("second failure: " + self.failures[-1]["why"]
+                           + f"; the last launch is not yet settled: {e}") from e
+        self._ended()
+
     def _record_failure(self, e, attempt, save=True):
         if attempt is not None and attempt in [x.get("attempt") for x in self.failures]:
             e.recorded = True
@@ -498,7 +514,7 @@ class Segment2Runner:
         """One step under the failure rule: a failure is journaled and the next call is the
         retry; a second failure, or a terminal one, raises Terminal. Returns what step() returns,
         or None after a journaled first failure."""
-        self._ended()
+        self._settle()
         try:
             return self.step()
         except Terminal:
@@ -511,7 +527,7 @@ class Segment2Runner:
         """The final drain under the same failure rule (chain.Driver's drain: one failure retried,
         a second one ends the run)."""
         while True:
-            self._ended()
+            self._settle()
             try:
                 return self.drain()
             except Terminal:
@@ -575,7 +591,7 @@ class Segment2Runner:
         the last promotion is reconciled, charged once and closed, and the volume inventoried."""
         a = self.adapter_for(len(self.sched["saves"]) - 1)
         self._recover(a)
-        return len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
+        return len(self.failures) < 2 and len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
             and self.releasing is None and not self._condition3_problems() \
             and not self._eligible_unreleased(len(self.done) - 1) \
             and (self.processor is None or (len(self.processed) == len(self.done)
@@ -697,7 +713,11 @@ class Segment2Runner:
             # the failure is journaled before the attempt is charged and closed, under its attempt
             # id, so no cut can leave a closed failed launch uncounted (Dots, 14:03 UTC, item 1)
             self._record_failure(e, key)
-            self._hook("failure-journaled")
+            try:
+                self._hook("failure-journaled")
+            except SimulatedCrash:                # a true cut: no charge, no close
+                crashed = True
+                raise
             raise
         finally:
             if not crashed:

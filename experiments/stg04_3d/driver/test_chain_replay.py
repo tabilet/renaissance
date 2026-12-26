@@ -36,10 +36,11 @@ MAP = {
          "a slow pass beside a running chunk, and its stall accounting, are the deferred overlap"),
     "SlowAndKilledPasses.test_reducer_killed_mid_dump":
         ("replayed", [f"{RT}:Replay.test_a_killed_pass_is_retried_and_counts_no_failure",
-                      f"{P}:DurableChecks.test_a_death_inside_a_pass_is_an_interrupted_try"], ""),
+                      f"{P}:DurableChecks.test_a_death_inside_a_pass_is_an_interrupted_try"],
+         "the killed-pass replay runs with the reducer and with the reference"),
     "SlowAndKilledPasses.test_reference_killed_and_stalled":
         ("partial", [f"{RT}:Replay.test_a_killed_pass_is_retried_and_counts_no_failure"],
-         "the killed reference is replayed; a stalled pass needs the deferred overlap's timeout"),
+         "the killed reference is replayed (its subtest ref); a stalled pass needs the deferred overlap's timeout"),
     "SlowAndKilledPasses.test_disagreement_holds_the_dump_and_keeps_evidence":
         ("replayed", [f"{P}:Processing.test_a_disagreement_is_retried_once_from_the_dump",
                       f"{P}:DurableChecks.test_a_rejected_pair_is_kept"], ""),
@@ -53,7 +54,8 @@ MAP = {
         ("replayed", [f"{RT}:Replay.test_an_enzo_crash_is_retried_from_the_last_verified_save"], ""),
     "EnzoFailures.test_second_failure_ends_the_run":
         ("replayed", [f"{RT}:Replay.test_a_second_failure_ends_the_run_also_after_a_restart",
-                      f"{RT}:Replay.test_a_cut_failed_launch_counts_once_and_a_third_launch_is_never_made"], ""),
+                      f"{RT}:Replay.test_a_cut_failed_launch_counts_once_and_a_third_launch_is_never_made",
+                      f"{RT}:Replay.test_a_true_cut_after_either_failure_is_journaled_is_settled_once"], ""),
     "EnzoFailures.test_deletion_that_does_not_complete_starts_no_chunk":
         ("runner rule", [f"{P}:Retention.test_no_space_rise_and_a_failing_delete_stay_stopped"],
          "by Dots' 11:16 UTC review a release that does not complete is a lasting stop, not a failure to "
@@ -219,11 +221,15 @@ class Replay(TP.Retention):
             self.assertTrue(os.path.exists(os.path.join(self.root, r.done[k]["path"])))
 
     def test_a_killed_pass_is_retried_and_counts_no_failure(self):
-        r = self.started_with(FakeEnzo([["sample"]] * 3), self.processor(red=Pass(fail={1})))
-        r.retention, r.free_bytes = (lambda i, kind: (False, "held")), self.free
-        self.go(r)
-        self.assertEqual(r.failures, [])
-        self.assertEqual([t["state"] for t in r.checks["1"]["tries"]], ["failed", "passed"])
+        for side in ("red", "ref"):                        # the reducer, then the reference
+            with self.subTest(side):
+                self.tearDown()
+                self.setUp()
+                r = self.started_with(FakeEnzo([["sample"]] * 3), self.processor(**{side: Pass(fail={1})}))
+                r.retention, r.free_bytes = (lambda i, kind: (False, "held")), self.free
+                self.go(r)
+                self.assertEqual(r.failures, [])
+                self.assertEqual([t["state"] for t in r.checks["1"]["tries"]], ["failed", "passed"])
 
     def test_a_second_miss_is_the_run_s_one_failure_then_fresh_tries(self):
         r = self.started_with(FakeEnzo([["sample"]] * 3), self.processor(ref=Pass(fail={0, 1})))
@@ -369,6 +375,75 @@ class Replay(TP.Retention):
                 self.go(r2)
                 self.assertEqual(len(r2.failures), 1)
                 self.assertTrue(r2.complete())
+
+    def test_a_true_cut_after_either_failure_is_journaled_is_settled_once(self):
+        from experiments.stg04_3d.driver.test_processing import Ledger
+        for which, plans, n in (("first", [["sample"], ["crash"]], 1),
+                                ("second", [["sample"], ["crash"], ["crash"]], 2)):
+            with self.subTest(which):
+                self.tearDown()
+                self.setUp()
+                led = Ledger()
+                r = self.held(self.started_with(FakeEnzo(plans), self.processor(), charge=led,
+                                                hook=self.nth("failure-journaled", n)))
+                r.advance()
+                if which == "second":
+                    r.advance()                            # the first failure, settled normally
+                with self.assertRaises(s2.SimulatedCrash):
+                    r.advance()
+                f = self.read()["failures"]
+                self.assertEqual(len(f), n)
+                cut = f[-1]["attempt"]
+                self.assertEqual(r.adapter_for(len(r.done)).current_attempt(), cut)   # left open
+                self.assertNotIn(cut, led.keys)                                       # and uncharged
+
+                def reload(p):
+                    fake = FakeEnzo(p)
+                    x = self.held(self.proc_runner(fake, self.processor(), charge=led).load(self.read()))
+                    return x, fake
+                r2, fake2 = reload([["crash"]] if which == "first" else [["sample"]])
+                with self.assertRaises(s2.Terminal):
+                    r2.advance()
+                self.assertEqual(led.calls.count(cut), 1)                  # charged once, on recovery
+                self.assertIsNone(r2.adapter_for(len(r2.done)).current_attempt())
+                f = self.read()["failures"]
+                self.assertEqual(len(f), 2)
+                self.assertEqual(len({x["attempt"] for x in f}), 2)
+                self.assertEqual(len(fake2.launched), 1 if which == "first" else 0)
+                r3, fake3 = reload([["sample"]])
+                with self.assertRaises(s2.Terminal):
+                    r3.advance()
+                with self.assertRaises(s2.Terminal):
+                    r3.finish()
+                self.assertEqual(fake3.launched, [])                       # no third launch
+                self.assertEqual(led.calls.count(cut), 1)
+                self.assertFalse(r3.complete())                            # never a success
+
+    def test_an_unsettled_last_launch_keeps_the_verdict_and_its_marker(self):
+        r = self.held(self.started_with(FakeEnzo([["sample"], ["crash"], ["crash"]]), self.processor(),
+                                        hook=self.nth("failure-journaled", 2)))
+        r.advance()
+        r.advance()
+        with self.assertRaises(s2.SimulatedCrash):
+            r.advance()
+        r2, fake = self.reload([["sample"]])
+        real = r2.adapter_for
+
+        def busy(i):
+            a = real(i)
+
+            def reconcile():
+                raise chain.StopRun("Enzo from that attempt may still be running")
+            a.reconcile = reconcile
+            return a
+        r2.adapter_for = busy
+        with self.assertRaises(s2.Terminal) as e:
+            r2.advance()
+        self.assertIn("second failure", str(e.exception))
+        self.assertIn("not yet settled", str(e.exception))
+        self.assertIsNotNone(real(len(r2.done)).current_attempt())       # the marker kept
+        self.assertEqual(len(self.read()["failures"]), 2)
+        self.assertEqual(fake.launched, [])
 
     def test_a_cut_after_a_promotion_is_no_failure(self):
         r = self.held(self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(),

@@ -1223,6 +1223,16 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   accounting and watcher sampling and stops during chunks are deferred to the supervised overlap.
   The run-wide retry history across the segment 1 to 2 transition is for the full-chain
   integration.
+- **A run that has ended settles its last launch (Dots' Dec 26 14:25 UTC review):** `advance()`
+  and `finish()` entering a run with two journaled failures first reconcile the launch a death
+  may have left open (charged once under its attempt id, closed, the volume inventoried), with no
+  new launch or analysis, then raise `Terminal`; when that cleanup cannot finish (Enzo may still
+  run) the second-failure verdict stands, the open marker is kept, and the reason is given
+  beside the verdict. `complete()` is never true for an ended run. The cut hook after a
+  failure is journaled is now a true cut (no charge, no close). Tested: true cuts after the
+  first and the second failure is journaled (the marker left open and uncharged, then charged
+  exactly once on reload, two failures under two attempts, no third launch, `complete()` false),
+  an unsettled last launch, and the killed-pass replay with the reducer and with the reference.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
