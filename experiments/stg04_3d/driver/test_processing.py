@@ -998,3 +998,30 @@ class PublicationChecks(Publication):
         self.assertTrue(st["final"])
         self.assertEqual(led.calls.count("process-0-1-first"), 1)
         self.assertFalse(again.processor.stores["reducer"].exists("save0000"))
+
+    def test_a_mixed_key_manifest_is_an_accounted_interruption_through_the_runner(self):
+        """Dots, Dec 26 17:13 UTC: a canonical manifest with mixed-type keys once raised TypeError
+        in sorted(m), outside adoption's guard."""
+        from experiments.stg04_3d.driver.store import _canon
+        for bad in ({"save": 0, 1: "unexpected"}, [1, 2], {"save": {"x": [1]}}, "text", None):
+            with self.subTest(bad=repr(bad)):
+                self.assertTrue(pr.manifest_problems(bad))
+        self.assertTrue(pr.manifest_problems({"save": 0, 1: "unexpected"}))
+        led = Ledger()
+        att = self.worker_done_parent_dead(led)
+        mf = os.path.join(att, "manifest.json")
+        os.chmod(mf, 0o644)
+        try:
+            text = _canon({"save": 0, 1: "unexpected"})
+        except TypeError:                                   # hand-written canonical form
+            text = '{"1":"unexpected","save":0}'
+        with open(mf, "w") as h:
+            h.write(text)
+        self.assertIsNone(self.proc._manifest(0, "process-0-1-first"))
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor(), charge=led).load(self.read())
+        again.step()
+        tries = again.checks["0"]["tries"]
+        self.assertEqual([t["state"] for t in tries], ["interrupted", "passed"])
+        self.assertEqual(led.calls.count("process-0-1-first"), 1)
+        env = again.processor.stores["reducer"].read("save0000")
+        self.assertEqual(env["identity"]["save"], 0)

@@ -38,9 +38,23 @@ def _sha_ok(x):
     return isinstance(x, str) and len(x) == 64 and set(x) <= _HEX
 
 
+_MANIFEST_FIELDS = frozenset({"save", "try", "seal", "prev", "products", "candidates", "complete"})
+
+
 def manifest_problems(m):
-    """Why a decoded manifest is not of the exact shape publish reads."""
-    if set(m) != {"save", "try", "seal", "prev", "products", "candidates", "complete"}:
+    """Why a decoded manifest is not of the exact shape publish reads. Total: any input, however
+    malformed (mixed-type keys, unhashable or odd values), gives a list of problems and never
+    raises (Dots, Dec 26 17:13 UTC)."""
+    try:
+        return _manifest_problems(m)
+    except Exception as e:                     # a schema failure is a refusal, not an escape
+        return [f"malformed manifest ({type(e).__name__})"]
+
+
+def _manifest_problems(m):
+    if not isinstance(m, dict) or not all(isinstance(k, str) for k in m):
+        return ["fields not a mapping of names"]
+    if set(m) != _MANIFEST_FIELDS:
         return [f"fields {sorted(m)}"]
     p = []
     if not (isinstance(m["save"], int) and not isinstance(m["save"], bool) and m["save"] >= 0):
@@ -276,16 +290,17 @@ class PairProcessor:
     def _manifest(self, i, attempt):
         if not isinstance(attempt, str) or os.sep in attempt or attempt in ("", ".", ".."):
             return None
+        # every parse and schema failure stays inside this boundary and reads as "no manifest"
+        # (Dots, Dec 26 16:49 UTC item 2; 17:13 UTC: mixed-type keys once escaped as TypeError)
         try:
             with open(os.path.join(self.attempts, attempt, "manifest.json"), "rb") as f:
                 raw = f.read()
             m = decode(json.loads(raw))
-        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            if manifest_problems(m) or _canon(m).encode() != raw:
+                return None
+        except Exception:
             return None
-        if not isinstance(m, dict) or _canon(m).encode() != raw:
-            return None
-        # exactly the expected shape and types (Dots, Dec 26 16:49 UTC, item 2)
-        return m if not manifest_problems(m) else None
+        return m
 
     def publish(self, i, path, seal, prev, attempt, authenticate=None, manifest=None):
         """Commit save i's pair from a try's completion manifest, in the parent only: the manifest

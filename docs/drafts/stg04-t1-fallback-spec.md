@@ -1295,7 +1295,9 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   changed contract likewise, malformed manifests and a malformed candidate through a runner
   restart (interrupted, charged once, the next try publishes its own records), a source changed
   after the reload before publication (terminal, charged once, nothing published), and a changed
-  predecessor on adoption.
+  predecessor on adoption. The manifest's schema check is total (Dots, Dec 26 17:13 UTC): any
+  shape, mixed-type keys included, gives a refusal inside the parsing boundary and never an
+  exception; tested through a runner restart with the existing debit assertions.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
