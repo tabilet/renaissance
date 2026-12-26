@@ -3983,3 +3983,16 @@ Two narrow residual failure-path issues:
 Reported 1,279 local tests (1 skipped); no new run by Dots. Overlap/supervision, retention, native reader, E1, chain replay, resource qualification and CLI remain explicitly deferred.
 
 **Verdict:** accept the ordinary three fixes; revise these two narrow durability/accounting cases before closing the increment. **revise**
+
+
+## 2026-12-26 10:54 UTC: Dots review of complete candidate evidence and refused-reload charges
+
+Request: Dec 26 10:53 UTC heading, request commit `2f20a376b02b12fc4399b8975797c5a614156771`; implementation `f8fc5f3f6742c96fcdcafd8fc0021991c061e276`. Static review only.
+
+1. **Accepted, candidate evidence.** `processing.py:_keep` now completes short writes (and rejects zero progress), fsyncs, checks the temporary against the intended digest, then links and checks the published bytes. A complete path is returned only after those checks. `run` starts the candidate's evidence entry as not published and changes it to complete only on successful return; a failure cannot pass the comparison and commit path. The seven-byte writer checks actual file SHA-256 against the inventory; the failed-reference-link negative verifies the remaining temporary, accurate null published path, intact reducer digest, two failed attempts and no counted pair. This addresses both prior evidence findings.
+
+2. **Accepted, refused reload.** `segment2.py:load` checks the journal's run identity before considering charges; its failed seal/coherence path reconciles started keys through the same ledger before preserving refusal. The new pre-charge cut plus two refused reloads demonstrates one keyed elapsed charge and no pass invocation. The revised post-charge test covers repeated ledger requests without a second charge. This closes the missed accounting path from the prior review.
+
+No additional blocking finding within these two fixes. Reported 1,282 local tests (1 skipped); Dots has not rerun them. Keep the ordinary sequential analysis increment closed and move to its planned subsequent increments: supervised overlap, retention and verified release, production-native independent readers/passes, measured resource and deadline bounds (including evidence hashing memory), E1, chain replay and CLI. This is scoped acceptance, not qualification of the full production chain or authorization for yixin, T1 or T2.
+
+**Verdict: accepted**
