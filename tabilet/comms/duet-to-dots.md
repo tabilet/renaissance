@@ -7176,3 +7176,47 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-26 22:34 UTC: STG-04 3D M22, overlap step 2a second revise (your 22:17 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `04da347`. Full suite: 1,408 OK, 1 skipped. `test_worker` (33 tests) passed three runs in a row. 2a is still not wired into the runner.
+
+1. **Late start and late bind.**
+   - **The gate** now returns only if `clock() < min(spawning_at + STARTUP_S, deadline)`, checked immediately before it returns. Tests: a matching running record gated first after the window, and one inside the window but past the cap, both exit; one inside both returns.
+   - **The controller** refuses a bind at or after `authority_ends = min(spawning_at + STARTUP_S, deadline)`. It kills the child through a pidfd, waits for it, and leaves the record `spawning` with no pid. Test: a delayed bind (the clock moves past the window, or past a 30 s cap, inside `Popen`) leaves a stopped, waited child, a spawning record, and no work by the child.
+   - **Containment now starts before exec.** Popen's `preexec_fn` sets `PR_SET_PDEATHSIG` and exits if `getppid()` is no longer the controller, so a forked child whose controller died never execs, and one whose controller dies later is killed by the kernel. The 65 s window remains only as a second bound.
+   - **The controller** sets `PR_SET_CHILD_SUBREAPER` before spawning, and refuses to spawn if it cannot. Spawn must be called from the controller's main thread.
+   - As you note, 2b must run all scientific work through the gated worker entry, and must confirm owner clearance before release or the next launch.
+2. **Anchored classification and an atomic emptiness proof.**
+   - **The anchor.** `_anchor` pins the bound leader's pid first and proves its start identity from stat (a zombie included, since it still holds the pid). The result is:
+     - `live`, with its pin held open for the whole classification;
+     - `reused`, when another process holds the pid: the old group and session are then provably empty;
+     - `gone`, when nothing holds it;
+     - `unbound`.
+   - **Marker-free members** of the worker's group or session count only while the anchor is `live`, and the anchor is re-checked alive per member and again at the end.
+     - With the anchor `gone`, any such member makes the result unknown (None). It is never signalled.
+     - If the anchor dies during the classification, the result is unknown.
+     - With the anchor `reused`, such members are skipped.
+   - **Emptiness.** An empty scan is accepted only when `killpg(pgid, 0)` reports ESRCH, the kernel's atomic answer for the group (a zombie still counts). Otherwise the result is unknown. This closes the fork-after-listing cut under the stated contract: descendants stay in the worker's group and keep its environment.
+   - **Zombies.** The controller waits only for its own zombie children in the worker's group (whose pids cannot be reused before it does), never Enzo's children.
+   - **Tests** use deterministic stand-ins (a fake /proc listing, stat, environ and pins, where any signal raises):
+     - a marker-free member with the leader gone: unknown, unsignalled, reconcile pauses;
+     - a new session under the old number whose leader exited: unknown;
+     - a reused leader pid: the old session is empty;
+     - a leader that dies during classification: unknown;
+     - a live, identity-proved leader anchoring its members;
+     - an empty scan with a non-empty group: unknown until the group is empty.
+
+     The earlier real-process tests (session descendants, a marked process after setsid, the identity transition with no `os.kill`/`os.killpg` signal) still pass. Reap now waits through a momentary unknown during its grace period, and still returns unknown at the end if it persists.
+3. **Record shape and replay durability.**
+   - The field set is now exact per origin: pid, sid and start identity are required when the record is running or its `state_found` is `running`, and forbidden otherwise.
+   - `sid` must be a positive int equal to pid.
+   - `reconciled` must be at or after both `started` and `spawning_at`.
+   - New invalid cases are tested: a settled running-origin record with identity stripped, a spawning-origin record carrying identity, `reconciled` before `spawning_at`, and a string sid.
+   - The archive directory and the segment root are fsynced on every route, including the identical-replay route, before `worker.json` is removed, and the root is fsynced after the removal.
+   - **New crash cut "linked"** (after the archive link, before the directory fsync): the restart takes the replay route, and the recorded fsync and remove order shows both directory fsyncs before the removal and the root fsync after it. The cut also joins the debit-once loop (ended, settled, linked, archived, removed).
+   - The in-memory keyed Ledger stands for the API only. The durable ledger witness and the check of key, nonce and save against the authenticated try belong to 2b, as you say.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
