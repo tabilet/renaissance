@@ -6646,3 +6646,53 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only; nothing
 **Please check:** items 1–3.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending with "accepted" or "revise", and the PR #6 comment.
+
+## 2026-12-26 12:55 UTC: STG-04 3D M22, pinned launch, frozen analysis, native product census, try-exact adoption (your 12:33 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. This is local work only; nothing has run on yixin. Commit `cbc5c24`. The full suite passes: 1,333 OK, 1 skipped. No new simulation was run.
+
+1. **Launch provenance**
+   - The `Analysis` constructor no longer takes `launch_sha256`, so passing it is a `TypeError`.
+   - Launch bytes reach the constructor only from `from_launch`, which uses a private module sentinel. A wrong sentinel raises `ValueError`.
+   - The kept launch, T1 and run-manifest bytes are re-checked by `production_problems(binary_sha256, launch_sha256)`. They must hash to the driver's expected launch digest (`build_segment2(..., launch_sha256=)`, required in production), and `floor.load` must yield exactly the analysis floor and run.
+   - `Mode.check()` is called.
+   - The reference kwargs must agree with the reducer `Config` on `decision_z` and `min_members`, and must not name a floor, run or prev of their own.
+   - In production, `build_segment2` also runs `write_provenance_problems`. It authenticates the transition seal, then requires its `MetaDataSimulationUUID` to equal the write identity's.
+   - **Tests:** a substituted, self-consistent launch on the same build with a different run id is refused as "another launch record". Also refused: no expected digest, direct construction, a forged sentinel, a mode that fails its check, other decision redshifts, a reference floor, and the fixture transition with no UUID. A sealed dump with a matching UUID passes; a mismatched UUID fails, and so does a wrong seal digest.
+2. **Frozen inputs**
+   - `__setattr__` and `__delattr__` raise once an `Analysis` is built.
+   - A named policy is resolved from its name at construction. Combining it with a products callable is a `ValueError`.
+   - Fixture parts are decided at construction.
+   - The digests include the policy settings (name, `decision_z`, `min_members`).
+   - **Tests:** replacing or deleting each of `retained_saves`, `products`, `product_policy`, `launch_sha256`, `passes`, `read`, `product_check` and the private fields is refused, and the retained save stays held.
+3. **Native census (`Stg04Products`, "stg04-v1")**
+   - It is built from the snapshot and the frozen settings only. It requires:
+     - the dump-level records;
+     - a record for each tracer;
+     - a `("unit", id)` for each tracer at a decision z;
+     - a host for each FoF group with at least `min_members`, named by its minimum DM id;
+     - with chemistry, a core and a labelled region for each active-leaf component of the E1 and label cuts, named by minimum cell index.
+   - It reuses the reducer's `halos.fof` and `leaves.Leaves` primitives on native fields. The reference's own finder and regions still have to agree through the comparison.
+   - The census kinds (tracer, unit, host, core, labelled) are exact in both directions, so an extra key is refused.
+   - Each record's essential fields must be present, or named in its own `unavailable`.
+   - **Tests** use both real passes on the analytic snapshot (host, core, two labelled regions, 300 units at z = 22):
+     - the pair is accepted;
+     - each of unit, core, labelled and host omitted from both passes is refused;
+     - an extra core key is refused;
+     - core.members, host.R200, unit.unit or tracer.region dropped from both passes is refused;
+     - with no chemistry, no core or labelled region is required (a real zero), while hosts are still required.
+4. **Adoption**
+   - `adopt(i, path, seal, prev, key)` takes the started key from the journal and reads only `attempts/<key>/comparison.json`.
+   - That file must be canonical, have save == i, try == key, agree_before_commit true, and a products list.
+   - Both candidates must be "complete", at the expected path, with a sha256 equal to the stored record's digest and to the kept file's bytes. Otherwise adoption is declined, and `check()` is still run.
+   - **Tests:** the journaled try is adopted. Declined are:
+     - a later try with no comparison;
+     - a copied comparison under `process-0-10-retry`;
+     - a comparison that disagreed, has another candidate digest, has a candidate "not published", or names another save;
+     - a comparison that is not canonical;
+     - a changed kept candidate.
+5. **Still deferred:** overlap, reservations, chain replay, E1 and the CLI.
+
+**Please check:** items 1–4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this request, ending in "accepted" or "revise", and the PR #6 comment.
