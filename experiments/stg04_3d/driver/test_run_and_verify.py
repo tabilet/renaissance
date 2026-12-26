@@ -1325,7 +1325,8 @@ class T2bWiring(Segment2Wiring):
     def t2b(self, out=None, **kw):
         args = dict(write_check="fletcher32", memory_plan=self.plan(), sizes=gates.Sizes(transient=1.0, retained=1.0),
                     binary_sha256=self.B, measure=lambda p: 1000.0, h5py=FAKE_H5PY,
-                    free_bytes=lambda p: 10 ** 12, phases=self.PH, clock=lambda: self.now[0])
+                    free_bytes=lambda p: 10 ** 12, phases=self.PH, clock=lambda: self.now[0],
+                    fixture=True)                         # fixture passes: no Analysis here
         args.update(kw)
         return R.build_t2b(self.t2out, out or os.path.join(self.out, "t2b"), self.binary,
                            args.pop("ranks", 8), args.pop("t2_cfg", self.t2cfg), args.pop("e1", 156.0),
@@ -1502,3 +1503,69 @@ class T2bWiring(Segment2Wiring):
             self.ds.seal(os.path.join(o, "segment1"), q, self.B, ec.hashes(q))
         self.assertIn("not a plain directory", str(e.exception))
         self.assertEqual(os.listdir(elsewhere), [])
+
+
+class AnalysisWiring(Segment2Wiring):
+    """run.build_segment2 with its analysis step: the pair processor, the run's deletion gate and
+    the identity's analysis digests (fixture passes over the synthetic dumps, labelled as such)."""
+    for _n in [n for n in dir(Segment2Wiring) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def analysis(self, **kw):
+        from experiments.stg04_3d.driver.test_processing import Pass
+        self.red, self.ref = Pass(), Pass()
+        args = dict(floor=None, run=None, mode=None, write_identity={}, reducer_cfg=None,
+                    passes={"reducer": self.red, "reference": self.ref}, read=ec.read_params,
+                    products=lambda p: {"save", "gas"})
+        args.update(kw)
+        return R.Analysis(**args)
+
+    def test_segment2_processes_every_save_and_binds_the_analysis(self):
+        runner, ctx = self.build(analysis=self.analysis())
+        runner.retention = lambda k, kind: (False, "held for this fixture")   # the real volume is shared
+        done = R.run_segment2(runner)
+        self.assertEqual([x["i"] for x in runner.processed], [0, 1, 2])
+        self.assertEqual([x["i"] for x in done], [0, 1, 2])
+        idt = json.load(open(os.path.join(self.out, "segment2.json")))["identity"]
+        self.assertTrue(idt["analysis"]["fixture_passes"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.out, "records", "reducer")))[-1], "save0002.sha256")
+        again, _ = self.build(analysis=self.analysis())
+        self.assertEqual(again.processed, runner.processed)       # re-authenticated, not recomputed
+        self.assertEqual(self.red.calls, 0)
+
+    def test_the_run_gate(self):
+        a = self.analysis(retained_saves=(2,))
+        t2, main = R._retention("T2", a), R._retention("main", a)
+        self.assertTrue(t2(1, "transient")[0])
+        self.assertTrue(R._retention("T2b", a)(1, "dense")[0])
+        self.assertFalse(t2(2, "transient")[0])                 # a retained save of the run
+        self.assertFalse(t2(3, "kept")[0])
+        self.assertFalse(main(1, "transient")[0])               # the main run needs T2's evidence or a waiver
+
+    def test_production_needs_a_real_analysis(self):
+        from experiments.stg04_3d.params import generator as g
+        for why, kw in (("none", {}), ("fixture passes", {"analysis": self.analysis()}),
+                        ("no floor", {"analysis": self.analysis(passes=None, read=None)})):
+            with self.subTest(why), self.assertRaises(ValueError):
+                self.build(fixture=False, cfg=g.VARIANTS["T2"], **kw)
+
+    def test_the_real_reader_and_passes_on_an_enzo_format_dump(self):
+        import dataclasses
+        from experiments.stg04_3d.readers import test_enzo_reader as TR
+        from experiments.stg04_3d.reducer import pipeline, test_reducer as TRD
+        run = dataclasses.replace(TRD.RUN, run_id=TR.IDENT["run_id"], ic_sha256=TR.IDENT["ic_sha256"])
+        d = TR.Dump()
+        path, h5 = d.write(os.path.join(self.out, "native"))
+        a = R.Analysis(TRD.PROVENANCE, run, TR.mode_of(d), TR.IDENT, pipeline.Config(floor=TRD.PROVENANCE, run=run))
+        self.assertFalse(a.digests()["fixture_passes"])
+        proc = R._processor(a, os.path.join(self.out, "an"), h5, "r" * 64)
+        entry = proc.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])
+        self.assertEqual(proc.check(entry, path, None), [])
+        rec = proc.stores["reducer"].read("save0000")["record"]
+        self.assertIn(("chemistry", 0), rec)                      # the reducer's own products
+        other = R._processor(R.Analysis(TRD.PROVENANCE, run, TR.mode_of(d), dict(TR.IDENT, simulation_uuid="x"),
+                                        pipeline.Config(floor=TRD.PROVENANCE, run=run)),
+                             os.path.join(self.out, "an2"), h5, "r" * 64)
+        with self.assertRaises(ValueError):                       # another simulation's dump is refused
+            other.run(0, path, "s" * 64, None, attempt="process-0-1-first", authenticate=lambda: [])

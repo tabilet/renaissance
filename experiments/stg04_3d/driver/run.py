@@ -197,11 +197,75 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                     "readback_approval": readback_approval}
 
 
+class Analysis:
+    """The analysis step's frozen inputs for one run (the Dec 25 design, option A): the floor
+    provenance and the production run (readers/floor), the reader's Mode and the run's
+    write-time identity (readers/enzo.read_snapshot), the reducer's Config and the reference
+    pass's options, the comparison tolerances, the products each dump calls for, the deletion
+    gate's evidence and waiver, and the save indices the run retains beyond the kinds (T2's
+    check dumps). passes / read replace the real ones for fixtures only."""
+
+    def __init__(self, floor, run, mode, write_identity, reducer_cfg, reference_kw=None, tolerances=None,
+                 products=None, product_check=None, evidence=None, waiver=None, retained_saves=(),
+                 passes=None, read=None):
+        self.floor, self.run, self.mode, self.write_identity = floor, run, mode, dict(write_identity or {})
+        self.reducer_cfg, self.reference_kw = reducer_cfg, dict(reference_kw or {})
+        self.tolerances, self.products, self.product_check = tolerances, products, product_check
+        self.evidence, self.waiver, self.retained_saves = evidence, waiver, frozenset(retained_saves)
+        self.passes, self.read = passes, read
+
+    def digests(self):
+        import dataclasses
+        import hashlib
+
+        def d(x):
+            if dataclasses.is_dataclass(x):
+                x = dataclasses.asdict(x)
+            return hashlib.sha256(json.dumps(x, sort_keys=True, default=repr).encode()).hexdigest()
+        return {"reducer": d({"cfg": self.reducer_cfg, "floor": self.floor, "run": self.run}),
+                "reference": d({"kw": self.reference_kw, "floor": self.floor, "run": self.run}),
+                "mode": d(self.mode), "write_identity": d(self.write_identity),
+                "tolerances": d(self.tolerances), "retained_saves": sorted(self.retained_saves),
+                "fixture_passes": self.passes is not None or self.read is not None}
+
+
+def _processor(analysis, root, h5, run_digest):
+    from experiments.stg04_3d.driver import processing
+    if analysis.passes is not None or analysis.read is not None:
+        passes, read = analysis.passes, analysis.read
+    else:
+        from experiments.stg04_3d.readers import enzo as enzo_reader
+        from experiments.stg04_3d.reducer import pipeline
+        from experiments.stg04_3d.reference import record
+        cfg, kw = analysis.reducer_cfg, analysis.reference_kw
+        passes = {"reducer": lambda snap, prev: pipeline.reduce(snap, cfg, prev),
+                  "reference": lambda snap, prev: record.build(snap, floor=analysis.floor, run=analysis.run,
+                                                               prev=prev, **kw)}
+        read = lambda p: enzo_reader.read_snapshot(p, h5, analysis.write_identity, analysis.mode)  # noqa: E731
+    dg = analysis.digests()
+    return processing.PairProcessor(os.path.join(root, "records"), passes, read, run_digest,
+                                    {"reducer": dg["reducer"], "reference": dg["reference"]},
+                                    products=analysis.products, product_check=analysis.product_check,
+                                    tolerances=analysis.tolerances)
+
+
+def _retention(role, analysis):
+    """The run's deletion gate for one save (gates.deletion_allowed: retained kinds never, T2 and
+    T2b ordinary transients, the main run only on T2's evidence or a waiver), with the run's own
+    retained saves held; dense T2b saves are its transients."""
+    def gate(k, kind):
+        if k in analysis.retained_saves:
+            return False, f"save {k} is retained by the run's policy"
+        return gates.deletion_allowed("transient" if kind in ("transient", "dense") else kind, True, True,
+                                      role, analysis.evidence, analysis.waiver)
+    return gate
+
+
 def build_segment2(role, out, binary, ranks, sched, transition, execute, *, write_check,
                    memory_plan, sizes, binary_sha256, phases=None, cfg=None, fixture=False,
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
-                   wall_cap_s=eo.DAY_S, limits=None, source=None):
+                   wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -244,6 +308,16 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
         raise ValueError("segment 2 needs the measured chunk phases for its stop budget")
     if stop_s_for is not None and not fixture:
         raise ValueError("a pinned StopCPUTime is for fixtures only")
+    if not fixture:
+        if analysis is None:
+            raise ValueError("a production segment 2 needs its analysis step (Analysis)")
+        if analysis.passes is not None or analysis.read is not None:
+            raise ValueError("replacement passes or reader are for fixtures only")
+        from experiments.stg04_3d.readers import floor as floor_mod
+        floor_mod.require(analysis.floor)
+        if analysis.run is None:
+            raise ValueError("a production analysis needs the run's identity")
+        analysis.run.check(analysis.floor)
     import math
     if not (isinstance(wall_cap_s, (int, float)) and not isinstance(wall_cap_s, bool)
             and math.isfinite(wall_cap_s) and 0 < wall_cap_s <= eo.DAY_S):
@@ -380,12 +454,17 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                                                        "t2_sparse_journal": bool(source[3:] and source[3])},
                 "phases": None if phases is None else {k: getattr(phases, k) for k in
                                                        ("startup_s", "compute_s", "post_sample_s",
-                                                        "write_s", "verify_s", "basis")}}
+                                                        "write_s", "verify_s", "basis")},
+                "analysis": None if analysis is None else analysis.digests()}
     ident["digest"] = digest(identity)
     runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
                                pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
                                remaining_s=ledger.remaining_s, compare=compare, interval_s=cap,
                                source=None if source is None else tuple(source[:2]))
+    if analysis is not None:
+        runner.processor = _processor(analysis, out, h5, ident["digest"])
+        runner.retention = _retention(role, analysis)
+        runner.free_bytes = lambda: shutil.disk_usage(root).free
     holder.append(runner)
     if os.path.exists(os.path.join(out, "segment2.json")):
         runner.load(read())

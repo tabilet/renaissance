@@ -1109,6 +1109,19 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   holds stopping before the next chunk, an owed release blocking completion until the drain
   makes it, an unmatched pending intent, and confirmed receipts with bare flags, too little
   space or names left.
+- **Analysis step, third increment: the real reader and passes in `build_segment2`:**
+  `run.Analysis` holds the run's frozen analysis inputs (floor provenance, production run, the
+  reader's Mode and write-time identity, the reducer's Config, the reference options, the
+  tolerances and products, the deletion gate's evidence and waiver, and the run's own retained
+  saves); its digests are in the run identity. `build_segment2` builds the pair processor from it
+  (`readers/enzo.read_snapshot`, `reducer/pipeline.reduce`, `reference/record.build`), the run's
+  deletion gate (`gates.deletion_allowed` for the role, dense T2b saves as transients, the run's
+  retained saves held) and a free-space reading of the run's volume. A production segment 2
+  (not a fixture) needs an Analysis with real passes, a complete floor provenance and a run linked
+  to it; replacement passes or readers are for fixtures only. Tested: a fixture run processing
+  every save and reloading without recomputation, the run's gate per role, the production
+  refusals, and the real reader and both real passes on a synthetic Enzo-format dump (labelled
+  as such) agreeing, with another simulation's dump refused.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
