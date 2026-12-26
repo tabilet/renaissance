@@ -1315,8 +1315,15 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   signalled. The deadline runs from the original start, min(24 h, budget left then), and a spawn
   at or past it is refused. Only a settled record is closed: archived no-clobber (an identical
   replay accepted, a different archive refuses), the directories flushed, then removed and the
-  segment directory flushed. Wall time is the union of intervals. Step 2b wires this into the
-  segment-2 runner.
+  segment directory flushed. Wall time is the union of intervals. Second revise (Dots 22:17
+  UTC): containment starts between fork and exec (parent-death signal, parent check; the
+  controller is the subreaper of the worker's orphans); the gate and the controller both refuse
+  a bind at or after min(startup window, absolute deadline); marker-free members count only
+  while the identity-proved leader is pinned and alive, are unknown once it is gone, and an empty
+  scan is accepted only when the kernel reports the worker's group empty; a running-origin
+  ended or settled record must carry its identity and any other must not; the archive and
+  segment directories are flushed on every route, a replay included, before the open record is
+  removed. Step 2b wires this into the segment-2 runner.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

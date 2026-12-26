@@ -138,6 +138,26 @@ class Launch(Base):
             self.o.spawn(SLEEPER)
         self.assertEqual(self.o.record()["state"], "intent")  # nothing was asked for
 
+    def test_a_late_bind_is_refused_and_its_child_stopped(self):
+        for late in ("window", "deadline"):
+            with self.subTest(late=late):
+                flag = os.path.join(self.root, f"flag-{late}")
+                rec = self.o.begin("process-0-1-first", 0, 3600.0 if late == "window" else 30.0)
+
+                def popen(*a, **k):
+                    p = subprocess.Popen(*a, **k)
+                    self.clock.t += w.STARTUP_S if late == "window" else 30.0   # the bind comes late
+                    return p
+                self.o.popen = popen
+                p = self.spawn(gated(flag))
+                self.assertIsNotNone(p.returncode)             # stopped and waited for
+                got = self.o.record()
+                self.assertEqual(got["state"], "spawning")
+                self.assertNotIn("pid", got)
+                self.assertFalse(os.path.exists(flag))
+                os.remove(self.o.path)
+                self.o.popen = subprocess.Popen
+
     def test_a_zero_budget_spawns_nothing(self):
         self.o.begin("process-0-1-first", 0, 0.0)
         with self.assertRaises(RuntimeError):
@@ -228,6 +248,19 @@ class Gate(Base):
         self.o._write(rec)
         self.assertIsNone(self.gate(e))                        # bound to this one: may work
 
+    def test_a_matching_bind_seen_late_gives_no_authority(self):
+        rec = self.o.begin("process-0-1-first", 0, 3600.0)
+        me = os.getpid()
+        rec = self.o._write(dict(rec, state="running", spawning_at=rec["started"], pid=me, sid=me,
+                                 start_identity=w.start_identity(me)))
+        e = self.env(rec)
+        with self.assertRaises(SystemExit):                    # first gated after the window
+            self.gate(e, clock=lambda: rec["spawning_at"] + w.STARTUP_S)
+        rec = self.o._write(dict(rec, deadline=rec["started"] + 30.0))
+        with self.assertRaises(SystemExit):                    # inside the window, past the cap
+            self.gate(e, clock=lambda: rec["started"] + 30.0)
+        self.assertIsNone(self.gate(e, clock=lambda: rec["started"] + 29.0))
+
     def test_the_gate_gives_up_at_the_end_of_the_window(self):
         rec = self.o.begin("process-0-1-first", 0, w.DAY_S)
         rec = self.o._write(dict(rec, state="spawning", spawning_at=rec["started"]))
@@ -239,6 +272,81 @@ class Gate(Base):
         with self.assertRaises(SystemExit):
             self.gate(self.env(rec), clock=clock)
         self.assertGreaterEqual(t[0], rec["spawning_at"] + w.STARTUP_S)
+
+
+class FakePin:
+    def __init__(self, pid, lives):
+        self.pid, self.lives = pid, lives
+
+    def alive(self):
+        return self.lives(self.pid)
+
+    def send(self, sig):
+        raise AssertionError(f"no signal may reach stand-in {self.pid}")
+
+    def close(self):
+        pass
+
+
+class Stale(Base):
+    """Deterministic stand-ins for the leader and session transitions (Dots, 22:17 UTC item 2)."""
+
+    def world(self, procs, anchor_alive=lambda n: True, group_empty=True):
+        d = os.path.join(self.root, "proc")
+        os.makedirs(d, exist_ok=True)
+        for pid in procs:
+            os.makedirs(os.path.join(d, str(pid)), exist_ok=True)
+        rec = self.o.begin("process-0-1-first", 0, w.DAY_S)
+        rec = self.o._write(dict(rec, state="running", spawning_at=rec["started"], pid=100, sid=100,
+                                 start_identity=7))
+
+        def lives(pid):
+            return anchor_alive(pid) if pid == 100 else pid in procs
+        o = self.owner(proc=d, stat=lambda pid, proc: procs.get(pid), environ=lambda pid, proc: [],
+                       pin=lambda pid: FakePin(pid, lives) if pid in procs else None,
+                       listdir=lambda proc: [str(k) for k in procs], group_empty=lambda n: group_empty)
+        return o, rec
+
+    def test_a_marker_free_member_after_the_leader_is_gone_is_unknown_and_unsignalled(self):
+        o, rec = self.world({200: ("S", 100, 100, 9)})           # the leader's pid is free
+        self.assertIsNone(o.owners())
+        self.assertIsNone(o.reap())
+        with self.assertRaises(chain.StopRun):
+            o.reconcile()
+
+    def test_a_new_session_under_the_old_number_with_its_leader_gone_is_unknown(self):
+        # the old session emptied, 100 was reused by a new session leader that then exited,
+        # leaving its own child: nothing proves it is not the worker's, so nothing is assumed
+        o, rec = self.world({300: ("S", 100, 100, 11)})
+        self.assertIsNone(o.owners())
+
+    def test_a_reused_leader_pid_proves_the_old_session_empty(self):
+        o, rec = self.world({100: ("S", 100, 100, 8), 200: ("S", 100, 100, 9)})   # 100 is another process now
+        self.assertEqual(o.owners(), [])
+        self.assertEqual(o.reap(), [])
+
+    def test_a_leader_that_dies_during_classification_makes_members_unknown(self):
+        state = {"n": 0}
+
+        def anchor_alive(pid):
+            state["n"] += 1
+            return state["n"] <= 2                              # alive at the pin, gone later
+        o, rec = self.world({100: ("S", 100, 100, 7), 200: ("S", 100, 100, 9)}, anchor_alive=anchor_alive)
+        self.assertIsNone(o.owners())
+
+    def test_a_live_identity_proved_leader_anchors_its_members(self):
+        o, rec = self.world({100: ("S", 100, 100, 7), 200: ("S", 100, 100, 9)})
+        self.assertEqual(o.owners(), [100, 200])
+
+    def test_an_empty_scan_is_not_trusted_without_the_group_being_empty(self):
+        # a listed process forked after the listing and exited before its read: its child was
+        # never listed; the kernel still sees the group
+        o, rec = self.world({}, group_empty=False)
+        self.assertIsNone(o.owners())
+        with self.assertRaises(chain.StopRun):
+            o.reconcile()
+        o.group_empty = lambda n: True
+        self.assertEqual(o.owners(), [])
 
 
 class Identity(Base):
@@ -325,9 +433,9 @@ class Identity(Base):
         def bad_pin(pid):
             raise PermissionError("pidfd")
 
-        def bad_identity(pid, proc):
+        def bad_stat(pid, proc):
             raise PermissionError("stat")
-        for kw in ({"pin": bad_pin}, {"identity": bad_identity}, {"proc": os.path.join(self.root, "none")}):
+        for kw in ({"pin": bad_pin}, {"stat": bad_stat}, {"proc": os.path.join(self.root, "none")}):
             with self.subTest(kw=sorted(kw)):
                 o = self.owner(**kw)
                 self.assertIsNone(o.owners())
@@ -353,6 +461,11 @@ class Record(Base):
             dict(good, state="running", spawning_at=s),
             dict(good, state="ended", spawning_at=s, state_found="running", reconciled=s + 5, charge_s=4.0),
             dict(good, state="settled", spawning_at=s),
+            dict(good, state="settled", spawning_at=s, state_found="running", reconciled=s + 5, charge_s=5.0),
+            dict(good, state="settled", spawning_at=s, state_found="spawning", reconciled=s + 5, charge_s=5.0,
+                 pid=5, sid=5, start_identity=1),
+            dict(good, state="ended", spawning_at=s + 9, state_found="spawning", reconciled=s + 5, charge_s=5.0),
+            dict(good, state="running", spawning_at=s, pid=5, sid="5", start_identity=1),
             dict(good, extra=1),
             [1],
         ]
@@ -389,7 +502,7 @@ class Record(Base):
         self.clock.t += 50.0
 
     def test_a_finished_worker_is_charged_once_from_its_start_across_every_cut(self):
-        for cut in ("ended", "settled", "archived", "removed"):
+        for cut in ("ended", "settled", "linked", "archived", "removed"):
             with self.subTest(cut=cut):
                 self.tearDown()
                 self.setUp()
@@ -420,6 +533,31 @@ class Record(Base):
                 kept = json.load(open(os.path.join(self.root, "workers", "process-0-1-first.json")))
                 self.assertEqual((kept["state"], kept["charge_s"]), ("settled", 50.0))
                 self.assertIsNone(again.reconcile())
+
+    def test_a_replayed_archive_is_made_durable_before_the_record_goes(self):
+        self.run_to_end()
+        got = self.o.reconcile()
+        self.o.settle(got["key"])
+
+        def hook(point):
+            if point == "linked":
+                raise KeyboardInterrupt("died after the link, before the directory flush")
+        self.o.hook = hook
+        with self.assertRaises(KeyboardInterrupt):
+            self.o.close()
+        seen = []
+        real_fsync, real_remove = w._fsync_dir, os.remove
+        w._fsync_dir = lambda d: (seen.append(("fsync", os.path.realpath(d))), real_fsync(d))
+        os.remove = lambda path: (seen.append(("remove", os.path.realpath(path))), real_remove(path))
+        try:
+            self.assertTrue(self.owner().close())
+        finally:
+            w._fsync_dir, os.remove = real_fsync, real_remove
+        arch, root = os.path.realpath(os.path.join(self.root, "workers")), os.path.realpath(self.root)
+        rm = seen.index(("remove", os.path.realpath(self.o.path)))
+        self.assertIn(("fsync", arch), seen[:rm])
+        self.assertIn(("fsync", root), seen[:rm])
+        self.assertEqual(seen[rm + 1], ("fsync", root))
 
     def test_a_different_archive_for_the_key_refuses_and_keeps_the_record(self):
         self.run_to_end()

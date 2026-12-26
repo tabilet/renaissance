@@ -28,25 +28,28 @@ flushed, then worker.json removed and the segment directory flushed again. A rec
 of its state's exact shape (fields, types, finite times, a deadline within a day of the start,
 positive ids, the key's save) raises, so the caller pauses: it is never taken for no worker.
 
-Startup containment. The child does no work until `gate()` passes, the first thing the worker
-entry calls: it asks the kernel to kill it when its parent dies (PR_SET_PDEATHSIG), checks its
-parent is still the controller that spawned it, then waits for the record to be running with its
-own pid, start identity and nonce, at most until the startup window ends (spawning time plus
-STARTUP_S). Past the window, or with any mismatch, it exits with GATE_RC and touches nothing.
-So a child whose parent died before the bind can never work: either its parent's death kills
-it, or it finds no bind and exits. Reconcile of an unbound spawning record waits until the
-window and a margin have passed and the marker scan is empty.
+Startup containment. Between fork and exec (Popen's preexec hook) the child asks the kernel to
+kill it when its controller dies (PR_SET_PDEATHSIG) and never execs if the controller is already
+gone; the controller is the reaper of its workers' orphans (PR_SET_CHILD_SUBREAPER). The child
+then does no work until `gate()` passes, the first act of the worker entry: the same death
+signal, the controller still its parent, its marker this record's, and the record running with
+its own pid and start identity, all checked against min(the startup window, the absolute
+deadline) immediately before it returns. Past that, or on any mismatch, it exits with GATE_RC
+having touched nothing. The controller refuses a late bind (at or after that time) as authority:
+it kills the child through a pidfd, waits for it, and leaves the record spawning.
 
-Ownership. Every candidate process is pinned by a pidfd before it is examined, and is counted
-only if, after the pin, it still answers a null signal through that pidfd (so the /proc reads
-were of the pinned process, not a reuse of its pid): a process carrying the marker (the record's
-real path and nonce), or a member of the worker's session while the session leader is gone or is
-the bound worker with its start identity (Linux never reuses a pid while it names a live
-process's session or group). An exited process not yet waited for owns nothing. Anything that
-cannot be read or pinned is unknown ownership (None), which pauses. Signals go only through the
-pinned pidfds, re-pinned and re-validated in each round; a group id is never signalled as if it
-were a process. The contract on the worker: its descendants keep the environment (so the marker)
-and stay in its session.
+Ownership. The bound leader is pinned first and its start identity proved; it anchors the
+classification while it holds its pid (a zombie included). Every candidate is pinned by a pidfd
+before its /proc reads and counted only if it still answers a null signal afterwards: a process
+with the marker (the record's real path and nonce), or a member of the worker's group or session
+while the anchor is pinned and alive for the whole classification. With the leader gone,
+marker-free members are ambiguous: unknown, never signalled. When another process holds the
+leader's pid, the old group and session are provably empty (Linux never reuses a pid that names
+a live group or session). An empty scan is accepted only with the kernel's atomic word that the
+worker's group is empty (a null killpg), since one /proc listing cannot see a child forked after
+it. The worker's contract: its descendants stay in its group and keep the environment. Unknown
+ownership (None) pauses. Signals go only through freshly pinned pidfds, re-pinned and
+re-validated in each round; no bare pid or group is ever signalled.
 
 The deadline runs from the original start: the smaller of 24 hours and what is left of the run's
 budget then, so a restart never grants a fresh day. `union_s` measures wall time as the union of
@@ -157,6 +160,50 @@ def pin(pid):
         return None
 
 
+def _subreaper():
+    """Make this controller the reaper of its orphaned descendants (PR_SET_CHILD_SUBREAPER), so a
+    worker's descendants whose parent exits stay below the controller instead of passing to init."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    return libc.prctl(36, 1, 0, 0, 0) == 0
+
+
+def _reap_own_zombies(pgid, proc="/proc"):
+    """Wait for this process's own exited children in the worker's group, so a dead member that
+    reparented here is not taken for a live one. Only our own children are waited for (their pids
+    cannot be reused before we do), never any other child (Enzo's are left to their Popen)."""
+    me = os.getpid()
+    try:
+        names = os.listdir(proc)
+    except OSError:
+        return
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc, name, "stat")) as f:
+                text = f.read()
+        except OSError:
+            continue
+        rest = text[text.rindex(")") + 2:].split()
+        if rest[0] == "Z" and int(rest[1]) == me and int(rest[2]) == pgid:
+            try:
+                os.waitpid(int(name), os.WNOHANG)
+            except ChildProcessError:
+                pass
+
+
+def _group_empty(pgid, _probe=os.killpg):
+    """The kernel's atomic word that no process is in the group (a zombie still counts). A null
+    signal: nothing is delivered."""
+    try:
+        _probe(pgid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
 def union_s(intervals):
     """Seconds covered by the union of (start, end) intervals."""
     total, end = 0.0, None
@@ -187,14 +234,14 @@ def record_problems(rec):
     if state not in STATES:
         return ["state"]
     want = {"key", "save", "nonce", "state", "started", "deadline"}
-    if state in ("spawning", "running") or state in ("ended", "settled") and rec.get("state_found") != "intent":
+    origin = rec.get("state_found") if state in ("ended", "settled") else state
+    if origin in ("spawning", "running"):
         want |= {"spawning_at"}
-    if state == "running":
+    if origin == "running":                    # bound: its identity is part of the record
         want |= {"pid", "sid", "start_identity"}
     if state in ("ended", "settled"):
         want |= {"state_found", "reconciled", "charge_s"}
-    optional = {"pid", "sid", "start_identity"} if state in ("ended", "settled") else set()
-    if not want <= set(rec) or not set(rec) <= want | optional:
+    if set(rec) != want:
         return [f"fields {sorted(rec)}"]
     p = []
     m = _KEY.match(rec["key"]) if isinstance(rec["key"], str) else None
@@ -209,11 +256,12 @@ def record_problems(rec):
     if "spawning_at" in want and not (_num(rec["spawning_at"]) and _num(s) and rec["spawning_at"] >= s):
         p.append("spawning time")
     if "pid" in rec:
-        if not (_pos(rec["pid"]) and rec.get("sid") == rec["pid"] and _pos(rec.get("start_identity"))):
+        if not (_pos(rec["pid"]) and _pos(rec["sid"]) and rec["sid"] == rec["pid"] and _pos(rec["start_identity"])):
             p.append("process identity")
     if state in ("ended", "settled"):
         r, c = rec["reconciled"], rec["charge_s"]
-        if not (_num(r) and _num(c) and _num(s) and r >= s and c == r - s) or rec["state_found"] not in STATES[:3]:
+        if not (_num(r) and _num(c) and _num(s) and r >= s and c == r - s) or rec["state_found"] not in STATES[:3] \
+                or ("spawning_at" in rec and _num(rec["spawning_at"]) and r < rec["spawning_at"]):
             p.append("reconciliation")
     return p
 
@@ -250,8 +298,9 @@ def gate(env=None, clock=time.time, sleep=time.sleep, proc="/proc", exit=os._exi
                 if window is None:
                     window = rec["spawning_at"] + STARTUP_S
                 if rec["state"] == "running":
-                    if rec["pid"] == me and rec["start_identity"] == mine and os.getppid() == parent:
-                        return
+                    if rec["pid"] == me and rec["start_identity"] == mine and os.getppid() == parent \
+                            and clock() < min(window, rec["deadline"]):
+                        return                         # bound in time: may work
                     exit(GATE_RC)
                 if rec["state"] != "spawning":
                     exit(GATE_RC)
@@ -269,9 +318,12 @@ class WorkerOwner:
 
     def __init__(self, root, clock=time.time, proc="/proc", identity=start_identity, stat=_stat,
                  environ=_environ, pin=pin, popen=subprocess.Popen, grace_s=10.0, sleep=time.sleep,
-                 hook=None):
+                 hook=None, listdir=os.listdir, group_empty=None):
         self.root, self.clock, self.proc = root, clock, proc
         self.identity, self.stat, self.environ, self.pin = identity, stat, environ, pin
+        self.listdir = listdir
+        self.group_empty = group_empty or _group_empty
+        self.subreaper = _subreaper
         self.popen, self.grace_s, self.sleep = popen, grace_s, sleep
         self.hook = hook or (lambda point: None)
         self.path = os.path.join(root, RECORD)
@@ -312,8 +364,9 @@ class WorkerOwner:
                             "started": now, "deadline": self.deadline_s(now, budget_left_s)})
 
     def spawn(self, argv, cwd=None, env=None):
-        """Mark the record spawning, start the worker as a new session's leader with the marker,
-        and bind it. Returns the Popen object."""
+        """Mark the record spawning, start the worker as a new session's (and group's) leader with
+        the marker, and bind it. Returns the Popen object. Call it from the controller's main
+        thread: the parent-death signal follows the thread that forked."""
         rec = self.record()
         if rec is None or rec["state"] != "intent":
             raise RuntimeError("no worker intent to spawn under")
@@ -322,41 +375,96 @@ class WorkerOwner:
         rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
         self.hook("spawning-written")
         e = dict(os.environ if env is None else env)
-        e.update({WORKER_ENV: self.marker(rec), PARENT_ENV: str(os.getpid()), RECORD_ENV: self.path})
-        p = self.popen(argv, cwd=cwd, env=e, start_new_session=True)
+        parent = os.getpid()
+        e.update({WORKER_ENV: self.marker(rec), PARENT_ENV: str(parent), RECORD_ENV: self.path})
+
+        def contain():
+            # in the child, after fork and before exec: die with the controller from here on,
+            # and never exec if the controller is already gone (Dots, Dec 26 21:59 UTC item 1)
+            if not _pdeathsig() or os.getppid() != parent:
+                os._exit(GATE_RC)
+        if not self.subreaper():
+            raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
+        p = self.popen(argv, cwd=cwd, env=e, start_new_session=True, preexec_fn=contain)
+        self._child = p
         self.hook("spawned")
-        ident = self.identity(p.pid, self.proc)
-        if ident is None:
-            return p                           # gone already: reconciled from the marker and window
-        self._write(dict(rec, state="running", pid=p.pid, sid=p.pid, start_identity=ident))
+        st = self.stat(p.pid, self.proc)
+        late = self.clock() >= self.authority_ends(rec)
+        if st is None or st[0] in ("Z", "X") or late:
+            if late:                           # a late bind is no authority to work: stop it
+                h = self.pin(p.pid)
+                if h is not None:
+                    h.send(signal.SIGKILL)
+                    h.close()
+                p.wait()
+            return p                           # left spawning: resolved by the scan and window
+        self._write(dict(rec, state="running", pid=p.pid, sid=p.pid, start_identity=st[3]))
         self.hook("bound")
         return p
 
+    @staticmethod
+    def authority_ends(rec):
+        """The end of the window in which a bind gives authority to work: the startup window or
+        the absolute deadline, whichever comes first."""
+        return min(rec["spawning_at"] + STARTUP_S, rec["deadline"])
+
     # -- what may still run --------------------------------------------------------------------
+    def _anchor(self, rec):
+        """The bound leader: ("live", pin) while the process at its pid has its start identity
+        (a zombie included: it still holds the pid, so its session and group); ("reused", None)
+        when another process holds the pid, which proves the old session and group are empty;
+        ("gone", None) when nothing holds it; ("unbound", None) with no pid. Raises OSError when
+        that cannot be told."""
+        n = rec.get("pid")
+        if not n:
+            return "unbound", None
+        h = self.pin(n)
+        if h is None:
+            return "gone", None
+        try:
+            st = self.stat(n, self.proc)
+        except OSError:
+            h.close()
+            raise
+        if not h.alive() or st is None:
+            h.close()
+            return "gone", None
+        if st[3] == rec["start_identity"]:
+            return "live", h
+        h.close()
+        return "reused", None
+
     def _candidates(self, rec):
-        """Pins on every process that may be the worker's, validated after pinning; None when
-        that cannot be told. Each entry: (pin, why)."""
+        """Pins on every process that is the worker's, each validated after pinning; None when
+        that cannot be told. Each entry: (pin, why). Marker-free members of the worker's group or
+        session count only while the bound leader is pinned and identity-proved for the whole
+        classification; with the leader gone they are ambiguous, so unknown. An empty result is
+        accepted only with the kernel's atomic word that the worker's group is empty."""
         if not os.path.isdir(self.proc):
             return None
+        child = getattr(self, "_child", None)
+        if child is not None:
+            child.poll()                       # our own exited child is waited for, not counted
         want = f"{WORKER_ENV}={self.marker(rec)}".encode()
-        leader_ok = True
-        if rec.get("pid"):
-            try:
-                lid = self.identity(rec["pid"], self.proc)
-            except OSError:
-                return None
-            # the session counts while its leader is gone or is still the bound worker
-            leader_ok = lid is None or lid == rec["start_identity"]
-        me, found = os.getuid(), []
+        n = rec.get("pid")
+        if n and self.proc == "/proc":
+            _reap_own_zombies(n)               # members that reparented to us and exited
         try:
-            names = os.listdir(self.proc)
+            anchor, lead = self._anchor(rec)
         except OSError:
             return None
+        me, found = os.getuid(), []
 
         def fail():
             for h, _ in found:
                 h.close()
+            if lead is not None:
+                lead.close()
             return None
+        try:
+            names = self.listdir(self.proc)
+        except OSError:
+            return fail()
         for name in names:
             if not name.isdigit() or name == "1":
                 continue
@@ -390,12 +498,23 @@ class WorkerOwner:
             why = None
             if env is not None and want in env:
                 why = "marker"
-            elif rec.get("sid") and st[2] == rec["sid"] and leader_ok:
-                why = "session"
+            elif n and (st[1] == n or st[2] == n) and anchor != "reused":
+                if anchor == "live" and lead.alive():
+                    why = "group"              # the leader holds n throughout: n is the worker's
+                else:
+                    h.close()
+                    return fail()              # the leader is gone: not provably the worker's
             if why is None:
                 h.close()
             else:
                 found.append((h, why))
+        if lead is not None:
+            still = lead.alive()
+            lead.close()
+            if not still and any(w_ == "group" for _, w_ in found):
+                return fail()                  # the anchor died during the classification
+        if not found and n and anchor != "reused" and not self.group_empty(n):
+            return None                        # something in the group was not seen
         return found
 
     def owners(self, rec=None):
@@ -432,9 +551,9 @@ class WorkerOwner:
                 h.send(sig)
                 h.close()
             waited = 0.0
-            while waited < self.grace_s:
+            while waited < self.grace_s:       # an exiting member can read as unknown for a moment
                 left = self.owners(rec)
-                if left is None or not left:
+                if left == []:
                     return left
                 self.sleep(0.1)
                 waited += 0.1
@@ -460,7 +579,7 @@ class WorkerOwner:
                 raise chain.StopRun(f"the analysis worker of {rec['key']} (processes {left}) is still running")
             if rec["state"] == "spawning" and self.clock() < rec["spawning_at"] + STARTUP_S + MARGIN_S:
                 raise chain.StopRun(f"the analysis worker of {rec['key']} may still be starting")
-        now = max(self.clock(), rec["started"])          # a clock behind the start charges nothing
+        now = max(self.clock(), rec["started"], rec.get("spawning_at", rec["started"]))
         rec = self._write(dict(rec, state_found=rec["state"], state="ended", reconciled=now,
                                charge_s=now - rec["started"]))
         self.hook("ended")
@@ -509,7 +628,11 @@ class WorkerOwner:
                 os.link(tmp, dest)             # fails rather than replace an existing archive
             finally:
                 os.remove(tmp)
-            _fsync_dir(arch)
+            self.hook("linked")
+        # the archive's entry is made durable on every route, a replay included, before the
+        # open record goes (Dots, Dec 26 22:17 UTC item 3)
+        _fsync_dir(arch)
+        _fsync_dir(self.root)
         self.hook("archived")
         os.remove(self.path)
         _fsync_dir(self.root)
