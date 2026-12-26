@@ -562,6 +562,7 @@ def run_segment2(runner):
     """Every save in order, then complete(): returns the done list, or raises."""
     while len(runner.done) < len(runner.sched["saves"]):
         runner.step()
+    runner.drain()
     if not runner.complete():
         raise chain.StopRun("segment 2 is not complete: an attempt or a release is still open")
     return runner.done

@@ -34,7 +34,7 @@ from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as 
 from experiments.stg04_3d.driver import sample_schedule as ss
 
 STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
-         "interrupted", "releasing")
+         "interrupted", "releasing", "processed")
 Z30_TOL = 1e-9
 
 
@@ -61,6 +61,8 @@ class Segment2Runner:
     compare: object = None     # (abs a, abs b) -> [differences]; full state
     interval_s: float = eo.DAY_S
     hook: object = None        # (point) -> None; tests only
+    processor: object = None   # driver/processing.PairProcessor: the analysis step after each save
+    processed: list = field(default_factory=list)   # pair entries for saves 0, 1, 2, ... in order
     done: list = field(default_factory=list)
     resume: dict = None
     pending: list = field(default_factory=list)
@@ -180,7 +182,8 @@ class Segment2Runner:
                 "verified": {k: dict(v) for k, v in self.verified.items()}, "held": list(self.held),
                 "evidence": list(self.evidence), "released": [dict(x) for x in self.released],
                 "interrupted": [dict(x) for x in self.interrupted],
-                "releasing": dict(self.releasing) if self.releasing else None}
+                "releasing": dict(self.releasing) if self.releasing else None,
+                "processed": [dict(x) for x in self.processed]}
 
     def _save(self):
         self.journal(self._state())
@@ -276,7 +279,62 @@ class Segment2Runner:
         self.released = [dict(x) for x in state["released"]]
         self.interrupted = [dict(x) for x in state["interrupted"]]
         self.releasing = dict(state["releasing"]) if state["releasing"] else None
+        self.processed = self._reauthenticated(state["processed"])
         return self
+
+    # -- the analysis step after each save (Dots' design answer of Dec 25: one runner) -----
+    def _reauthenticated(self, entries):
+        """The journaled pairs that still hold, re-checked from their records (never from a
+        flag): a contiguous prefix of the saves done. The first that does not hold, and every
+        later one, is set aside as evidence and replayed from its dump."""
+        if self.processor is None:
+            if entries:
+                raise ValueError("the journal has processed saves but this runner has no processor")
+            return []
+        self.processor.recover()
+        ok = []
+        for n, e in enumerate(entries):
+            if not isinstance(e, dict) or e.get("i") != n or n >= len(self.done) \
+                    or e.get("seal") != self.done[n]["digest"] \
+                    or self.processor.check(e, self._abs(self.done[n]["path"]), ok[-1] if ok else None):
+                for m in range(n, len(entries)):
+                    self.processor.set_aside(m, "unverified")
+                break
+            ok.append(dict(e))
+        return ok
+
+    def _process_through(self, k):
+        """Process saves len(processed) .. k in order, each under the check rule: a pair that
+        fails is set aside as evidence and made once more from the dump; a second miss is a run
+        failure. Each try is charged on the ledger under its own key."""
+        while len(self.processed) <= k:
+            i = len(self.processed)
+            x = self.done[i]
+            prev = self.processed[-1] if self.processed else None
+            why = None
+            for attempt in ("first", "retry"):
+                t0 = self.clock()
+                try:
+                    self.processed.append(self.processor.run(i, self._abs(x["path"]), x["digest"], prev))
+                    why = None
+                except (SimulatedCrash, chain.StopRun):
+                    raise                         # a death charges nothing here; a stop is a stop
+                except Exception as e:
+                    why = str(e) or type(e).__name__
+                    self.processor.set_aside(i, attempt)      # kept in the stores' evidence
+                if self.charge is not None:
+                    self.charge(self.clock() - t0, f"process-{i}-{attempt}-{len(self.interrupted)}")
+                self._save()
+                self._hook("processed")
+                if why is None:
+                    break
+            if why is not None:
+                raise chain.Failure(f"the analysis of save {i} failed twice: {why}")
+
+    def drain(self):
+        """The final drain: every save processed, in order."""
+        if self.processor is not None:
+            self._process_through(len(self.done) - 1)
 
     # -- one launch ------------------------------------------------------------------------
     def _recover(self, a):
@@ -306,7 +364,7 @@ class Segment2Runner:
         a = self.adapter_for(len(self.sched["saves"]) - 1)
         self._recover(a)
         return len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
-            and self.releasing is None
+            and self.releasing is None and (self.processor is None or len(self.processed) == len(self.done))
 
     def step(self):
         """One launch. Returns the save index completed, or None when only a checkpoint moved."""
@@ -315,6 +373,8 @@ class Segment2Runner:
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
         self._recover(a)
+        if self.processor is not None and i >= 2:
+            self._process_through(i - 2)          # condition 2: every save through i - 2
         bad = self._schedule_problems()
         if bad:
             self.pause("segment 2: " + "; ".join(bad))

@@ -1013,6 +1013,25 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   before any link. Tested: a missing out under a linked parent and a linked seal directory are
   refused with nothing made in either target, and the shared seal helper refuses a linked seal
   directory.
+- **Segment-2 analysis step, first increment (Dots' Dec 25 design answer, option A):**
+  `driver/processing.PairProcessor` makes one save's pair (reducer and reference, each from the
+  dump's snapshot and that pass's record for the save before), wraps each record in an identity
+  envelope (run identity digest, save index, seal digest, pass, configuration digest, previous
+  record digest of the same pass), checks product coverage and agreement both ways, commits both
+  through the record store with the containing directories fsynced, reads them back, and returns
+  the pair entry with both digests. `Segment2Runner` owns the order: before chunk j every save
+  through j - 2 is processed, in order (`_process_through`); a pair that fails is set aside as
+  evidence and made once more from the dump, and a second miss is a run failure; `drain()`
+  processes the rest and `complete()` needs every save processed. On reload, interrupted commits
+  are recovered and every journaled pair is re-authenticated from its records (never a flag); the
+  first that does not hold, and every later one, is set aside and replayed from its dump. Tested
+  with synthetic passes: order and drain, a disagreement retried once, a second miss stopping the
+  next chunk, missing products, a death with one record half-committed, a damaged record
+  replayed with every later pair, a pair checked under another run's identity, and a journal
+  with pairs refused by a runner without a processor. Not yet: overlap of processing with the
+  next chunk (supervised worker, combined memory, wall accounting, the 24-hour cap), release of
+  a processed transient under the retention gate, the real reader and passes wired in
+  `build_segment2`, the full replay of chain.Driver's stand-in cases, and the E1 binding.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
