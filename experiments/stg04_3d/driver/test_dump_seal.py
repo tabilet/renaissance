@@ -147,7 +147,8 @@ def runner(a, root, deleted=None):
     def pause(why):
         raise chain.StopRun(why)
 
-    return Segment1Runner(invoke=a.invoke, verify=lambda n: True,
+    return Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt, current_attempt=a.current_attempt,
+                          verify=lambda n: True,
                           delete=lambda n: (deleted.append(n) if deleted is not None else None) or True,
                           gate=lambda: None, pause=pause, clock=clock, charge=lambda s: None,
                           remaining_s=lambda: 36 * 3600.0, scan=a.scan,
