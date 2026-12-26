@@ -583,8 +583,13 @@ class Segment2Runner:
         known = self._known()
         self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
         self._save()
-        if found:
-            a.close_attempt()
+        if found and not a.close_attempt():
+            # a close that does not confirm keeps the marker; nothing launches until it is closed
+            # (Dots, 14:46 UTC)
+            self.pause(f"the attempt {self._rel(found['attempt'])} could not be closed: its processes "
+                       "may still run or cannot all be listed")
+        if a.current_attempt() is not None:
+            self.pause("an attempt's in-flight record is still open")
 
     def complete(self):
         """True once every save is done and nothing is left open: an attempt a crash left after
@@ -637,9 +642,14 @@ class Segment2Runner:
             self.pause("the gate and the resume's checks used up the time left")
         key = None
         crashed = False
+        if a.current_attempt() is not None:           # never launch over an open attempt
+            self.pause("an attempt's in-flight record is still open")
         try:
             try:
                 out = a.invoke(src, max(0.0, deadline - self.clock()))
+            except chain.StopRun:
+                crashed = True                        # nothing was launched: no charge, no close
+                raise
             except Exception as e:
                 key = a.current_attempt()
                 known = self._known()

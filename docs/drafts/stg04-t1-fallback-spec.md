@@ -1233,6 +1233,17 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   first and the second failure is journaled (the marker left open and uncharged, then charged
   exactly once on reload, two failures under two attempts, no third launch, `complete()` false),
   an unsettled last launch, and the killed-pass replay with the reducer and with the reference.
+- **No launch over an open attempt (Dots' Dec 26 14:46 UTC review):** after recovery reconciles
+  and charges an attempt, a close that does not confirm (its processes may still run, or cannot
+  all be listed) pauses the run with the marker kept, and recovery pauses whenever an in-flight
+  record is still open; step() also refuses to launch while one is open, and a refusal from the
+  adapter's launch is neither charged nor followed by a close. On a run that has ended this
+  becomes the second-failure verdict with the unsettled reason. Tested on the retry path and the
+  terminal path: a successful reconciliation followed by a refused close launches nothing, keeps
+  the marker, charges the attempt once under its key, and a later confirmed close lets the retry
+  complete or the terminal verdict stand without the unsettled reason. Segment 1's runner
+  ignores the same return value; a guard inside the adapter's launch is left for a segment-1
+  change, because segment 1's test wiring launches attempts in a row without a close.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

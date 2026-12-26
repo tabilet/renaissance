@@ -445,6 +445,63 @@ class Replay(TP.Retention):
         self.assertEqual(len(self.read()["failures"]), 2)
         self.assertEqual(fake.launched, [])
 
+    def test_a_close_that_does_not_confirm_launches_nothing(self):
+        """Dots, 14:46 UTC: reconcile succeeds, then close_attempt refuses (its processes may still
+        run): the marker stays, nothing launches, the charge is made once under its key, and on the
+        terminal path the second-failure verdict carries the unsettled reason."""
+        from experiments.stg04_3d.driver.test_processing import Ledger
+        for which, plans, n in (("retry path", [["sample"], ["crash"]], 1),
+                                ("terminal path", [["sample"], ["crash"], ["crash"]], 2)):
+            with self.subTest(which):
+                self.tearDown()
+                self.setUp()
+                led = Ledger()
+                r = self.held(self.started_with(FakeEnzo(plans), self.processor(), charge=led,
+                                                hook=self.nth("failure-journaled", n)))
+                for _ in range(n):
+                    r.advance()
+                with self.assertRaises(s2.SimulatedCrash):
+                    r.advance()
+                cut = self.read()["failures"][-1]["attempt"]
+
+                def reload(p, refuse):
+                    fake = FakeEnzo(p)
+                    x = self.held(self.proc_runner(fake, self.processor(), charge=led).load(self.read()))
+                    if refuse:
+                        real = x.adapter_for
+
+                        def stuck(i):
+                            a = real(i)
+                            a.close_attempt = lambda: False      # the marker is kept
+                            return a
+                        x.adapter_for = stuck
+                    return x, fake
+                r2, fake2 = reload([["sample"], ["sample"]], refuse=True)
+                if which == "retry path":
+                    with self.assertRaises(chain.StopRun) as e:
+                        r2.advance()
+                    self.assertIn("could not be closed", str(e.exception))
+                else:
+                    with self.assertRaises(s2.Terminal) as e:
+                        r2.advance()
+                    self.assertIn("not yet settled", str(e.exception))
+                self.assertEqual(fake2.launched, [])                         # no launch over it
+                self.assertEqual(r2.adapter_for(len(r2.done)).current_attempt(), cut)
+                self.assertIn(cut, led.keys)                                 # charged, once
+                self.assertEqual(len(self.read()["failures"]), n)
+                r3, fake3 = reload([["sample"], ["sample"]], refuse=False)   # the close now confirms
+                if which == "retry path":
+                    self.go(r3)
+                    self.assertEqual(len(r3.failures), 1)
+                    self.assertTrue(r3.complete())
+                else:
+                    with self.assertRaises(s2.Terminal) as e:
+                        r3.advance()
+                    self.assertNotIn("not yet settled", str(e.exception))
+                    self.assertEqual(fake3.launched, [])
+                    self.assertIsNone(r3.adapter_for(len(r3.done)).current_attempt())
+                self.assertEqual(len([k for k in led.keys if k == cut]), 1)
+
     def test_a_cut_after_a_promotion_is_no_failure(self):
         r = self.held(self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(),
                                         hook=self.nth("promotion", 2)))
