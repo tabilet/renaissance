@@ -162,3 +162,140 @@ class Processing(Base):
         self.r.drain()
         with self.assertRaises(ValueError):
             self.runner(FakeEnzo([])).load(self.read())
+
+
+class Ledger:
+    """Like run.Ledger.charge: a key is charged once; a repeated key is refused."""
+
+    def __init__(self):
+        self.keys, self.calls = {}, []
+
+    def __call__(self, seconds, key):
+        self.calls.append(key)
+        if key in self.keys:
+            return False
+        self.keys[key] = seconds
+        return True
+
+
+def die_at(point, times=1):
+    left = [times]
+
+    def hook(p):
+        if p == point and left[0] > 0:
+            left[0] -= 1
+            raise s2.SimulatedCrash(p)
+    return hook
+
+
+class DurableChecks(Processing):
+    """Dots, Dec 26 09:57 UTC: durable tries and charges, kept rejections, live seals, byte digests."""
+
+    def test_a_restart_after_the_first_miss_runs_only_the_retry(self):
+        led = Ledger()
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(ref=Pass(fail={0})),
+                                   charge=led, hook=die_at("processed"))
+        self.r.step()
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()                                   # dies just after the first miss is journaled
+        self.r = self.proc_runner(FakeEnzo([["sample"]]), self.processor(ref=Pass(fail={0})), charge=led).load(self.read())
+        with self.assertRaises(chain.Failure):
+            self.r.step()                                   # the retry misses too: terminal
+        self.assertEqual(self.ref.calls, 1)                 # this runner ran only the retry
+        self.assertEqual(sorted(k for k in led.keys if k.startswith("process")), ["process-0-1-first", "process-0-2-retry"])
+        self.assertEqual(len([k for k in led.calls if k.startswith("process")]), 2)   # each asked once
+        self.r = self.proc_runner(FakeEnzo([]), self.processor(), charge=led).load(self.read())
+        with self.assertRaises(chain.Failure):
+            self.r.step()                                   # a terminal failure stays terminal
+        self.assertEqual((self.red.calls, self.ref.calls), (0, 0))
+        self.assertEqual(self.read()["checks"]["0"]["terminal"].count("killed"), 2)
+
+    def test_a_death_between_charge_and_journal_adopts_the_committed_pair(self):
+        led = Ledger()
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(), charge=led,
+                                   hook=die_at("process-charged"))
+        self.r.step()
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.r = self.proc_runner(FakeEnzo([["sample"]]), self.processor(), charge=led).load(self.read())
+        self.r.step()
+        self.assertEqual(self.red.calls, 0)                 # save 0's committed pair adopted, not recomputed
+        self.assertEqual([t["state"] for t in self.read()["checks"]["0"]["tries"]], ["passed"])
+        self.assertEqual(led.calls.count("process-0-1-first"), 2)          # asked twice,
+        self.assertEqual(len([k for k in led.keys if k == "process-0-1-first"]), 1)   # charged once
+
+    def test_a_death_inside_a_pass_is_an_interrupted_try(self):
+        class Dies(Pass):
+            def __call__(self, snap, prev):
+                if self.calls == 0:
+                    self.calls += 1
+                    raise s2.SimulatedCrash("inside the reducer")
+                return super().__call__(snap, prev)
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(red=Dies()))
+        self.r.step()
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.r = self.proc_runner(FakeEnzo([["sample"]]), self.processor()).load(self.read())
+        self.r.step()
+        self.assertEqual([t["state"] for t in self.read()["checks"]["0"]["tries"]], ["interrupted", "passed"])
+
+    def test_a_rejected_pair_is_kept(self):
+        self.r = self.started_with(FakeEnzo([["sample"], ["sample"]]), self.processor(red=Pass(disagree={0, 1})))
+        self.r.step()
+        with self.assertRaises(chain.Failure):
+            self.r.step()
+        att = os.path.join(self.root, "records", "attempts")
+        for a in ("save0000-first", "save0000-retry"):
+            self.assertEqual(sorted(os.listdir(os.path.join(att, a))), ["reducer.json", "reference.json", "verdict.json"])
+            v = json.load(open(os.path.join(att, a, "verdict.json")))
+            self.assertIn("disagree", json.dumps(v))
+        red = json.load(open(os.path.join(att, "save0000-first", "reducer.json")))
+        self.assertIn("1.01", json.dumps(red))              # the rejected record itself
+
+    def test_repeated_cuts_for_one_name_keep_every_copy(self):
+        from experiments.stg04_3d.driver.store import RecordStore
+        st = RecordStore(os.path.join(self.root, "cuts"))
+        for n in range(3):
+            with open(os.path.join(st.root, "save0001.tmp"), "w") as f:
+                f.write(f"cut {n}")
+            st.recover()
+        texts = sorted(open(os.path.join(st.root, "evidence", f)).read() for f in os.listdir(os.path.join(st.root, "evidence")))
+        self.assertEqual(texts, ["cut 0", "cut 1", "cut 2"])
+
+    def test_a_changed_dump_is_not_read_and_stops_the_run(self):
+        for change in ("edit", "extra file"):
+            with self.subTest(change):
+                self.tearDown()
+                self.setUp()
+                ex, seen = self.watched([["sample"], ["sample"]])
+                self.r = self.started_with(ex, self.processor())
+                self.r.step()
+                p = os.path.join(self.root, self.r.done[0]["path"])
+                if change == "edit":
+                    os.chmod(p, 0o644)
+                    with open(p, "a") as f:
+                        f.write("# changed\n")
+                else:
+                    open(os.path.join(os.path.dirname(p), os.path.basename(p) + ".extra"), "w").close()
+                with self.assertRaises(chain.Failure) as e:
+                    self.r.step()
+                self.assertIn("seal", str(e.exception))
+                self.assertEqual(seen, [0])                    # chunk 2 never launched
+                self.assertEqual((self.red.calls, self.ref.calls), (0, 0))
+                self.assertFalse(os.listdir(os.path.join(self.root, "records", "reducer", "evidence")))
+                self.assertFalse(os.path.exists(os.path.join(self.root, "records", "reducer", "save0000.json")))
+
+    def test_a_reformatted_record_is_not_the_journaled_one(self):
+        import hashlib
+        self.r = self.started_with(FakeEnzo([["sample"]]), self.processor())
+        self.r.step()
+        self.r.drain()
+        d = os.path.join(self.root, "records", "reducer")
+        raw = json.load(open(os.path.join(d, "save0000.json")))
+        text = json.dumps(raw, indent=2)                    # the same content, other bytes
+        with open(os.path.join(d, "save0000.json"), "w") as f:
+            f.write(text)
+        with open(os.path.join(d, "save0000.sha256"), "w") as f:
+            f.write(hashlib.sha256(text.encode()).hexdigest())
+        r2 = self.proc_runner(FakeEnzo([]), self.processor()).load(self.read())
+        self.assertEqual(r2.processed, [])                  # set aside and replayed

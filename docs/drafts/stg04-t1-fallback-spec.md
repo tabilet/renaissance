@@ -1032,6 +1032,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   next chunk (supervised worker, combined memory, wall accounting, the 24-hour cap), release of
   a processed transient under the retention gate, the real reader and passes wired in
   `build_segment2`, the full replay of chain.Driver's stand-in cases, and the E1 binding.
+- **Analysis step, durable checks (Dots' Dec 26 09:57 UTC review):** every try is journaled as
+  started, with its own charge key, before it runs, and its outcome with the pair entry after;
+  a save has at most two misses across restarts, and two misses are a terminal failure kept in
+  the journal. A try a death left started is reconciled first: a committed pair that holds is
+  adopted (nothing recomputed, its key charged once by the ledger), otherwise it counts as an
+  interrupted miss. Each candidate record and the verdict are written durably under
+  `records/attempts/<save>-<try>/` before they are judged, so a rejected or partial pair is kept;
+  store evidence and divergence copies never overwrite an earlier one. Before either pass reads a
+  save, its live files are authenticated against its journaled seal; a mismatch stops the run
+  with no records and no next chunk. A journaled digest is the SHA-256 of the stored file's
+  bytes, which must be the canonical form of what they hold. Tested: a restart after the first
+  and after the second miss, a death between charge and journal, a death inside a pass, kept
+  rejections, repeated cuts for one name, an edited dump and an extra file, and a reformatted
+  record.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

@@ -23,13 +23,19 @@ import os
 import shutil
 
 from experiments.stg04_3d.common.compare import compare as compare_records
-from experiments.stg04_3d.driver.store import Divergence, ReadBackMismatch, RecordStore, _canon
+import json
+
+from experiments.stg04_3d.driver.store import Divergence, ReadBackMismatch, RecordStore, _canon, decode, unique
 
 PASSES = ("reducer", "reference")
 
 
 class PairFailed(RuntimeError):
     """The pair for a save could not be made, committed or agreed."""
+
+
+class SourceChanged(PairFailed):
+    """The save's dump no longer matches its seal: nothing is read, and the run stops."""
 
 
 def name(i):
@@ -64,8 +70,28 @@ class PairProcessor:
         self.run_digest, self.config_digest = run_digest, dict(config_digest)
         self.products, self.product_check, self.tolerances = products, product_check, tolerances
         self.stores = {k: RecordStore(os.path.join(root, k)) for k in PASSES}
-        for d in [root] + [s.root for s in self.stores.values()]:
+        self.attempts = os.path.join(root, "attempts")
+        os.makedirs(self.attempts, exist_ok=True)
+        for d in [root, self.attempts] + [s.root for s in self.stores.values()]:
             _fsync_dir(d)
+
+    def _keep(self, i, attempt, what, obj):
+        """A durable copy of one candidate record or verdict for this save's attempt, before it
+        is judged (Dots, Dec 26 09:57 UTC, item 2): kept whatever the verdict, never overwritten."""
+        d = os.path.join(self.attempts, f"{name(i)}-{attempt}")
+        fresh = not os.path.isdir(d)
+        os.makedirs(d, exist_ok=True)
+        if fresh:
+            _fsync_dir(self.attempts)
+        dst = unique(os.path.join(d, what + ".json"))
+        tmp = dst + ".tmp"
+        with open(tmp, "w") as f:
+            f.write(_canon(obj))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, dst)
+        _fsync_dir(d)
+        return os.path.relpath(dst, self.root)
 
     def _identity(self, k, i, seal, prev):
         return {"run_sha256": self.run_digest, "save": i, "seal_sha256": seal, "pass": k,
@@ -99,12 +125,19 @@ class PairProcessor:
                 p.append(f"save {i}: {how} disagree")
         return p
 
-    def run(self, i, path, seal, prev):
+    def run(self, i, path, seal, prev, attempt="first", authenticate=None):
         """Make, commit and check save i's pair; returns the pair entry {i, seal, reducer,
-        reference} (the two records' SHA-256). prev: the pair entry of save i - 1, or None for
-        save 0. Raises PairFailed, leaving whatever was written for recover() or set_aside()."""
+        reference} (the SHA-256 of each committed record's bytes). prev: the pair entry of save
+        i - 1, or None for save 0. authenticate() -> problems: the dump's live files against its
+        seal, checked before either pass reads it. Each candidate record and the verdict are kept
+        under attempts/ first. Raises PairFailed."""
         if (i == 0) != (prev is None) or (prev is not None and prev.get("i") != i - 1):
             raise PairFailed(f"save {i} is processed after the pair of save {i - 1} only")
+        if authenticate is None:
+            raise PairFailed("a dump is read only after its live files are checked against its seal")
+        bad = authenticate()
+        if bad:
+            raise SourceChanged(f"save {i}'s dump no longer matches its seal: " + "; ".join(bad))
         snap = self.read(path)
         prev_recs = {k: None for k in PASSES}
         if prev is not None:
@@ -114,12 +147,20 @@ class PairProcessor:
                     raise PairFailed(f"the {k} record of save {i - 1} is not the journaled one")
                 prev_recs[k] = env["record"]
         envs = {}
-        for k in PASSES:
-            rec = self.passes[k](snap, prev_recs[k])
-            if not isinstance(rec, dict):
-                raise PairFailed(f"the {k} pass returned no record for save {i}")
-            envs[k] = {"identity": self._identity(k, i, seal, prev), "record": rec}
-        bad = self._problems(i, path, seal, prev, envs)
+        try:
+            for k in PASSES:
+                rec = self.passes[k](snap, prev_recs[k])
+                if not isinstance(rec, dict):
+                    raise PairFailed(f"the {k} pass returned no record for save {i}")
+                envs[k] = {"identity": self._identity(k, i, seal, prev), "record": rec}
+                self._keep(i, attempt, k, envs[k])         # a partial result is evidence too
+            bad = self._problems(i, path, seal, prev, envs)
+        except Exception as e:
+            self._keep(i, attempt, "verdict", {"accepted": False, "why": str(e) or type(e).__name__,
+                                               "digests": {k: digest_of(v) for k, v in envs.items()}})
+            raise
+        self._keep(i, attempt, "verdict", {"accepted": not bad, "why": "; ".join(bad),
+                                           "digests": {k: digest_of(v) for k, v in envs.items()}})
         if bad:
             raise PairFailed("; ".join(bad))
         for k in PASSES:
@@ -144,11 +185,10 @@ class PairProcessor:
         i = entry.get("i")
         envs, p = {}, []
         for k in PASSES:
-            st = self.stores[k]
-            if not st.verify(name(i)):
-                p.append(f"the {k} record for save {i} is missing or does not match its hash")
+            env = self._stored(k, i)
+            if env is None:
+                p.append(f"the {k} record for save {i} is missing, not canonical or does not match its hash")
                 continue
-            env = st.read(name(i))
             if digest_of(env) != entry.get(k):
                 p.append(f"the {k} record for save {i} is not the journaled one")
                 continue
@@ -156,6 +196,32 @@ class PairProcessor:
         if p:
             return p
         return self._problems(i, path, entry.get("seal"), prev, envs)
+
+    def _stored(self, k, i):
+        """The stored record when its file's bytes are the canonical form of what they hold and
+        hash to the sidecar, so the journaled digest is the hash of those very bytes; else None."""
+        st = self.stores[k]
+        fin, sha = os.path.join(st.root, name(i) + ".json"), os.path.join(st.root, name(i) + ".sha256")
+        try:
+            with open(fin, "rb") as f:
+                raw = f.read()
+            with open(sha) as f:
+                side = f.read().strip()
+            env = decode(json.loads(raw))
+        except (OSError, ValueError, TypeError):
+            return None
+        if hashlib.sha256(raw).hexdigest() != side or _canon(env).encode() != raw:
+            return None
+        return env
+
+    def adopt(self, i, path, seal, prev):
+        """After a death between a pair's commit and its journal entry: the stored pair, when it
+        holds exactly as check() requires, is the attempt's result (nothing is recomputed)."""
+        envs = {k: self._stored(k, i) for k in PASSES}
+        if any(v is None for v in envs.values()):
+            return None
+        entry = {"i": i, "seal": seal, **{k: digest_of(v) for k, v in envs.items()}}
+        return None if self.check(entry, path, prev) else entry
 
     def set_aside(self, i, tag):
         """Move whatever records save i has to evidence (the first pair before the retry, or a
@@ -166,11 +232,7 @@ class PairProcessor:
             for ext in (".json", ".sha256", ".tmp"):
                 src = os.path.join(st.root, name(i) + ext)
                 if os.path.exists(src):
-                    dst = os.path.join(st.root, "evidence", f"{name(i)}.{tag}{ext}")
-                    n = 1
-                    while os.path.exists(dst):
-                        n += 1
-                        dst = os.path.join(st.root, "evidence", f"{name(i)}.{tag}-{n}{ext}")
+                    dst = unique(os.path.join(st.root, "evidence", f"{name(i)}.{tag}{ext}"))
                     shutil.move(src, dst)
                     moved.append(os.path.relpath(dst, self.root))
             _fsync_dir(st.root)

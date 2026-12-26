@@ -94,6 +94,18 @@ def _canon(rec):
     return json.dumps(encode(rec), sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+def unique(path):
+    """path itself when free, otherwise path with .2, .3, ... before its extension: evidence is
+    never overwritten by a later cut or rejection for the same name (Dots, Dec 26 09:57 UTC)."""
+    if not os.path.lexists(path):
+        return path
+    base, ext = os.path.splitext(path)
+    n = 2
+    while os.path.lexists(f"{base}.{n}{ext}"):
+        n += 1
+    return f"{base}.{n}{ext}"
+
+
 class RecordStore:
     def __init__(self, root):
         self.root = root
@@ -130,7 +142,7 @@ class RecordStore:
         if self.exists(name):
             if _canon(self.read(name)) == text:     # exact: lossless canonical form
                 return "unchanged"
-            with open(os.path.join(self.root, "aside", name + ".json"), "w") as f:
+            with open(unique(os.path.join(self.root, "aside", name + ".json")), "w") as f:
                 f.write(text)
             raise Divergence(name)
         tmp, fin, sha = self._paths(name)
@@ -171,7 +183,7 @@ class RecordStore:
                 continue
             name, ext = os.path.splitext(fn)
             if ext == ".tmp":
-                shutil.move(p, os.path.join(self.root, "evidence", fn))
+                shutil.move(p, unique(os.path.join(self.root, "evidence", fn)))
                 redo.add(name)
             elif ext == ".json":
                 sha = os.path.join(self.root, name + ".sha256")
@@ -180,8 +192,9 @@ class RecordStore:
                     with open(p) as f, open(sha) as g:
                         ok = hashlib.sha256(f.read().encode()).hexdigest() == g.read().strip()
                 if not ok:
-                    shutil.move(p, os.path.join(self.root, "evidence", fn))
+                    dst = unique(os.path.join(self.root, "evidence", fn))
+                    shutil.move(p, dst)
                     if os.path.exists(sha):
-                        shutil.move(sha, os.path.join(self.root, "evidence", name + ".sha256"))
+                        shutil.move(sha, os.path.splitext(dst)[0] + ".sha256")
                     redo.add(name)
         return redo

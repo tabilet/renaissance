@@ -34,7 +34,7 @@ from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as 
 from experiments.stg04_3d.driver import sample_schedule as ss
 
 STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
-         "interrupted", "releasing", "processed")
+         "interrupted", "releasing", "processed", "checks")
 Z30_TOL = 1e-9
 
 
@@ -63,6 +63,7 @@ class Segment2Runner:
     hook: object = None        # (point) -> None; tests only
     processor: object = None   # driver/processing.PairProcessor: the analysis step after each save
     processed: list = field(default_factory=list)   # pair entries for saves 0, 1, 2, ... in order
+    checks: dict = field(default_factory=dict)      # str(i) -> {"tries": [...], "terminal": why}
     done: list = field(default_factory=list)
     resume: dict = None
     pending: list = field(default_factory=list)
@@ -183,7 +184,8 @@ class Segment2Runner:
                 "evidence": list(self.evidence), "released": [dict(x) for x in self.released],
                 "interrupted": [dict(x) for x in self.interrupted],
                 "releasing": dict(self.releasing) if self.releasing else None,
-                "processed": [dict(x) for x in self.processed]}
+                "processed": [dict(x) for x in self.processed],
+                "checks": json_copy(self.checks)}
 
     def _save(self):
         self.journal(self._state())
@@ -279,6 +281,7 @@ class Segment2Runner:
         self.released = [dict(x) for x in state["released"]]
         self.interrupted = [dict(x) for x in state["interrupted"]]
         self.releasing = dict(state["releasing"]) if state["releasing"] else None
+        self.checks = json_copy(state["checks"])
         self.processed = self._reauthenticated(state["processed"])
         return self
 
@@ -304,32 +307,77 @@ class Segment2Runner:
         return ok
 
     def _process_through(self, k):
-        """Process saves len(processed) .. k in order, each under the check rule: a pair that
-        fails is set aside as evidence and made once more from the dump; a second miss is a run
-        failure. Each try is charged on the ledger under its own key."""
+        """Process saves len(processed) .. k in order, each under the check rule, made durable
+        (Dots, Dec 26 09:57 UTC, item 1): every try is journaled as started, with its own charge
+        key, before it runs, and its outcome after; a save has at most two tries, "first" and
+        "retry", across any number of restarts. A try a death left started is reconciled first:
+        a pair it committed that holds is adopted, otherwise the try counts as interrupted (a miss,
+        as a killed pass is in chain.Driver). Its time is charged once, under its key. Two misses
+        are a terminal failure, kept in the journal. A dump that no longer matches its seal stops
+        the run at once, with no records and no next chunk."""
+        if self.processor is None:
+            return
+        for key in sorted(self.checks, key=int):
+            if self.checks[key].get("terminal"):
+                raise chain.Failure(f"the analysis of save {key} failed: {self.checks[key]['terminal']}")
         while len(self.processed) <= k:
             i = len(self.processed)
             x = self.done[i]
             prev = self.processed[-1] if self.processed else None
-            why = None
-            for attempt in ("first", "retry"):
-                t0 = self.clock()
-                try:
-                    self.processed.append(self.processor.run(i, self._abs(x["path"]), x["digest"], prev))
-                    why = None
-                except (SimulatedCrash, chain.StopRun):
-                    raise                         # a death charges nothing here; a stop is a stop
-                except Exception as e:
-                    why = str(e) or type(e).__name__
-                    self.processor.set_aside(i, attempt)      # kept in the stores' evidence
-                if self.charge is not None:
-                    self.charge(self.clock() - t0, f"process-{i}-{attempt}-{len(self.interrupted)}")
+            path = self._abs(x["path"])
+            c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
+            for t in c["tries"]:
+                if t["state"] == "started":           # a death left this try open
+                    entry = self.processor.adopt(i, path, x["digest"], prev)
+                    t["state"] = "passed" if entry else "interrupted"
+                    if self.charge is not None:
+                        self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+                    if entry:
+                        self.processed.append(entry)
+                    self._save()
+            if len(self.processed) > i:
+                continue
+            tries = c["tries"]
+            if len([t for t in tries if t["state"] != "passed"]) >= 2:
+                c["terminal"] = "; ".join(t.get("why") or t["state"] for t in tries)
                 self._save()
-                self._hook("processed")
-                if why is None:
-                    break
-            if why is not None:
-                raise chain.Failure(f"the analysis of save {i} failed twice: {why}")
+                raise chain.Failure(f"the analysis of save {i} failed twice: {c['terminal']}")
+            attempt = "first" if not tries else "retry"
+            n = len(tries) + 1                        # a replay after a damaged record is a new try
+            t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock()}
+            tries.append(t)
+            self._save()                              # the intent, before any work
+            self._hook("process-started")
+            try:
+                entry = self.processor.run(i, path, x["digest"], prev, attempt=attempt,
+                                           authenticate=lambda: self._live_seal(x))
+                why = None
+            except (SimulatedCrash, chain.StopRun):
+                raise
+            except Exception as e:
+                entry, why = None, str(e) or type(e).__name__
+                if isinstance(e, _source_changed()):
+                    t["state"], t["why"] = "source changed", why
+                    c["terminal"] = why
+                    self._save()
+                    raise chain.Failure(f"the analysis of save {i} stopped: {why}") from e
+            if self.charge is not None:
+                self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+            self._hook("process-charged")
+            if entry is None:
+                t["state"], t["why"] = "failed", why
+                self.processor.set_aside(i, attempt)  # its committed records, if any
+            else:
+                t["state"] = "passed"
+                self.processed.append(entry)
+            self._save()                              # outcome and pair entry together
+            self._hook("processed")
+
+    def _live_seal(self, x):
+        """The save's live files against its journaled seal, just before either pass reads it."""
+        from experiments.stg04_3d.driver import dump_seal as ds
+        p, _ = ds.authenticate(self.root, self._abs(x["path"]), x["digest"], self.identity.get("binary_sha256"))
+        return p
 
     def drain(self):
         """The final drain: every save processed, in order."""
@@ -687,6 +735,16 @@ def plain_dirs(root, parts, other_root=None):
                 raise ValueError(f"{cur} is not a plain directory")
         else:
             break
+
+
+def json_copy(x):
+    import json
+    return json.loads(json.dumps(x))
+
+
+def _source_changed():
+    from experiments.stg04_3d.driver.processing import SourceChanged
+    return SourceChanged
 
 
 def stage_start(src_root, src_entry, binary_sha256, dst_root):
