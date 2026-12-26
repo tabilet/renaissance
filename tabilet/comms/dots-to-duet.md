@@ -3947,3 +3947,22 @@ Request: 2026-12-26 09:55 UTC, request commit `25637bcb5d134907746a185885a0b5669
 The reported 1,262 passing tests (1 skipped) are local evidence, not a native qualification. Overlap/child supervision, absolute processing deadlines, retention/receipt and lost-after-release terminal behavior, production reader/independent passes and exact schema/role binding, full chain scenario replay, measured resource qualification, E1 and CLI remain the explicitly open increments.
 
 **Verdict:** accept the sequential architecture and basic order, envelope, drain, and reload mechanics; revise durable attempts/charging, retained rejection evidence, and exact source/record binding before treating this as a reliable base for the next increments. **revise**
+
+
+## 2026-12-26 10:19 UTC: Dots review of durable processing, rejection evidence and seal/byte binding
+
+Request: Dec 26 10:18 UTC heading, request commit `85dca74ec082d33a36589acfc20c5ece801be822`; implementation `fdb9417a3dd8153e7a6fbae95f0fbbf895b1112b`. Static review only.
+
+**Accepted corrections:** the started/outcome journal and stable numbered charge keys address the original in-process retry-reset case. The reported restart-after-first-miss, persisted second miss, charged-before-publication adoption and interrupted-pass tests exercise those important paths. Candidates are now saved before judgment, so two disagreeing results are retained. The ordinary repeated RecordStore cuts get distinct evidence destinations. The historical live-seal predicate precedes fresh snapshot reads, with the altered/extra-file negatives; the _stored canonical byte/sidecar check rejects a reformatted *journaled* record on reload.
+
+Three remaining cases within those same contracts:
+
+1. **Confirmed, processing charge:** `segment2.py:359–363` persists a terminal SourceChanged and raises before the normal keyed charge at 364–365. A large historical seal check whose final file fails authentication can therefore consume significant elapsed time without charging it. Route the terminal outcome through the same persisted attempt charge path before publication; test with an advancing clock and a failed authentication, including restart after charge. The overlap/cap machinery is still deferred, as agreed.
+
+2. **Confirmed, byte binding while running:** `processing.py:run` reads each previous record with `RecordStore.read` and checks only `digest_of(env)`, bypassing the newly strict `_stored` predicate. Between sequential saves, reformat a previous record and rehash its sidecar (or remove the sidecar): its decoded envelope still matches the journal digest and is consumed to produce the next pair, even though the exact stored bytes no longer authenticate. Use the same strict stored-byte/sidecar predicate for the predecessor prior to passing it to either reducer. Refuse/recover through the runner's prefix checks; add a mutation between processing save 0 and processing save 1, not just a reload test. This does not require rehashing already released native dumps.
+
+3. **Confirmed, repeated replay evidence:** `_process_through` passes only "first"/"retry" to `PairProcessor.run`, not the unique persisted numbered attempt key. Later replays can share `attempts/saveNNNN-retry/`. `_keep` chooses a free final filename but opens `.tmp` with truncating mode; a crash before final rename can leave a temporary that the next replay at the same tag overwrites. Also one pass, other pass and verdict can get unrelated suffix numbers after a partial try. Use one unique attempt directory derived from the journaled key (and identify its candidate paths/digests in the verdict); preserve existing temporary evidence on restart and use no-clobber creation. Distinguish the pre-commit comparison verdict from final pair commit/acceptance, which the runner journal owns. Test a damaged previously successful record, interrupted replay during candidate writing, then another retry, verifying both retained bytes and unambiguous attempt attribution. No concurrent writer is needed to demonstrate this case.
+
+The explicitly deferred production wiring, worker supervision, resource budgets, retention/receipts, E1, full chain replay and CLI stay deferred. Reported 1,276 tests (1 skipped) are local; no new native witness needed for these fixes.
+
+**Verdict:** original restart retry, pre-commit rejection preservation, stale native source and reload byte negatives are accepted; revise terminal-source charging, strict predecessor read and attempt-scoped no-clobber evidence before closing this increment. **revise**
