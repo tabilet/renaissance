@@ -459,3 +459,32 @@ coordinator, dual failure and crash recovery are part 3. No cap changes.
 
   A cut at any boundary resumes at the first step not shown done, with the same end. Each
   boundary has a failure test.
+
+### Ledger v3, revised (Dots 09:57 UTC)
+
+- **A settled interval never runs again.** `left_for` gives 0 for a settled key. The new
+  launch gate `admit(key, owner)` refuses a settled, unknown, foreign or exhausted key before
+  any process effect. A replayed begin still returns the receipt.
+- **Caps.** A loaded cap above 24 h is refused. A replay that asks for a smaller cap or an
+  earlier deadline gets the smaller one in what is returned, and the stored interval is not
+  rewritten. A handoff (`after=`) carries the predecessor's fixed deadline, so the preflight's
+  24 h from its own start bounds the attempt too.
+- **One controller.**
+  - Each Ledger holds an exclusive, nonblocking `flock` on `<path>.lock` for its life. The lock
+    file is opened close-on-exec, and its holder's pid, start time and boot are written in it.
+  - Every call checks that the process still holds the lock, so a second controller is refused
+    at construction (the holder is named), a closed controller does nothing, and a forked child
+    is refused.
+  - Refusing a missing ledger when run artifacts exist is the manifest's gate (part 2 A), before
+    any live use.
+- **Across a boot, only a trusted mapping.** A new boot over an existing ledger is anchored only
+  when a `trusted_wall` source vouches for the wall time, and that time is not behind the last
+  accepted time. Without such a source the ledger refuses. Which source on yixin can vouch
+  (for example the time daemon's synchronized state) is a question for Peter before any live
+  use. Until then, a reboot pauses the run.
+- **A real oracle.** The random test now uses integer clocks and counts the unit cells covered
+  by any interval: no ledger code is involved. It closes every open interval in both orders
+  and compares the ledger's endpoints and total. A failed directory flush after the rename
+  leaves the running instance refusing (memory and file disagree). A new controller then reads
+  the renamed file and replays the same interval. The C end-intent and receipt boundaries are
+  tested at wiring.

@@ -14,9 +14,18 @@ part 2; Dots, Dec 27 06:39 UTC answer 5 and 09:39 UTC review).
   returns what was stored, never a larger cap or a fresh end.
 - **The total is the union.** `used_s` is the length of the union of all intervals, the open
   ones clipped to now, recomputed whole on every read; charge order cannot change it.
+- **One controller.** A Ledger takes an exclusive, nonblocking lock on `<path>.lock` (opened
+  close-on-exec, its holder's pid, start time and boot written in it) for its whole life, and
+  every call checks it is still the process that took it, so a second controller, or a forked
+  child, cannot debit or admit anything (Dots, 09:57 UTC, item 2).
+- **Across a boot, only a trusted mapping.** A new boot over an existing ledger is anchored only
+  when `trusted_wall` vouches for the wall time (and it is not behind the last accepted time);
+  without it the ledger refuses, because `wall >= last_seen` alone cannot show that all the
+  downtime is counted (item 3).
 - **No migration.** A ledger of an earlier version is refused: there is no authenticated
   pre-overlap baseline to import, so a run directory from before the manifest is started fresh.
 """
+import fcntl
 import json
 import math
 import os
@@ -61,18 +70,67 @@ def union_s(spans):
 
 
 class Ledger:
-    def __init__(self, path, budget_s, run, wall=time.time, boottime=_boottime, boot_id=_boot_id):
+    def __init__(self, path, budget_s, run, wall=time.time, boottime=_boottime, boot_id=_boot_id,
+                 trusted_wall=None):
         if not (_num(budget_s) and budget_s > 0):
             raise LedgerError("the budget must be a finite, positive number of seconds")
         if not (isinstance(run, dict) and run.get("nonce") and run.get("role")):
             raise LedgerError("the ledger needs the run manifest's nonce and role")
         self.path, self.budget_s, self.run = path, float(budget_s), {"nonce": run["nonce"], "role": run["role"]}
-        self.wall, self.boottime, self.boot_id = wall, boottime, boot_id
+        self.wall, self.boottime, self.boot_id, self.trusted_wall = wall, boottime, boot_id, trusted_wall
+        self._lock()
         if os.path.exists(path):
-            self.st = self._load()
+            try:
+                self.st = self._load()
+            except BaseException:
+                self.close()
+                raise
         else:
             self.st = {"version": VERSION, "run": dict(self.run), "budget_s": self.budget_s,
                        "anchor": None, "last_seen": None, "intervals": {}, "used_s": 0.0}
+
+    # -- the one controller ---------------------------------------------------------------
+    def _lock(self):
+        self.lock_path = self.path + ".lock"
+        fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            os.close(fd)
+            raise LedgerError(f"another controller holds the ledger ({self._holder()})") from e
+        self.lock_fd, self.lock_pid = fd, os.getpid()
+        try:
+            with open(f"/proc/{self.lock_pid}/stat") as f:
+                start = f.read().rsplit(")", 1)[1].split()[19]
+        except OSError:
+            start = None
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, json.dumps({"pid": self.lock_pid, "start": start, "boot": self.boot_id()}).encode(), 0)
+        os.fsync(fd)
+
+    def _holder(self):
+        try:
+            with open(self.lock_path) as f:
+                return f.read().strip() or "unknown"
+        except OSError:
+            return "unknown"
+
+    def _owned(self):
+        if self.lock_fd is None or os.getpid() != self.lock_pid:
+            raise LedgerError("this process does not hold the ledger's lock (closed, or a forked child)")
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    def close(self):
+        """Releases the lock (a controller's end); the instance can do nothing after."""
+        if getattr(self, "lock_fd", None) is not None and os.getpid() == self.lock_pid:
+            fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+            os.close(self.lock_fd)
+        self.lock_fd = None
 
     # -- the file -------------------------------------------------------------------------
     def _load(self):
@@ -112,7 +170,7 @@ class Ledger:
             if not (isinstance(k, str) and k and isinstance(iv, dict) and set(iv) == IV_FIELDS
                     and isinstance(iv["owner"], str) and iv["owner"]
                     and all(_num(iv[f]) for f in ("start", "cap_s", "deadline"))
-                    and iv["cap_s"] >= 0 and iv["deadline"] == iv["start"] + iv["cap_s"]
+                    and 0 <= iv["cap_s"] <= DAY_S and iv["deadline"] == iv["start"] + iv["cap_s"]
                     and (iv["end"] is None or (_num(iv["end"]) and iv["end"] >= iv["start"]))
                     and (seen is not None and iv["start"] <= seen
                          and (iv["end"] is None or iv["end"] <= seen))):
@@ -136,6 +194,7 @@ class Ledger:
         bad = self._problems(st)
         if bad:                                  # never write what would not load
             raise LedgerError("refused to write a ledger that does not hold: " + "; ".join(bad))
+        self._owned()
         tmp = self.path + ".new"
         with open(tmp, "w") as f:
             json.dump(st, f, sort_keys=True)
@@ -151,6 +210,7 @@ class Ledger:
 
     def check(self):
         """The file and this process agree, checked whole; LedgerError otherwise."""
+        self._owned()
         if not os.path.exists(self.path):
             if self.st["intervals"] or self.st["anchor"] is not None:
                 raise LedgerError("the ledger is gone")
@@ -170,6 +230,12 @@ class Ledger:
                 raise LedgerError("the boot clock ran backwards within one boot")
             now = a["wall0"] + (b - a["boot0"])
         else:                                    # a new boot (or the first use): anchor it
+            if a is not None:                    # a boot after the ledger's: only a trusted mapping
+                tw = self.trusted_wall() if self.trusted_wall is not None else None
+                if tw is None or not _num(tw):
+                    raise LedgerError("a new boot since the ledger's last time, and no trusted wall "
+                                      "time: the downtime cannot be shown to be counted")
+                w = tw
             if seen is not None and w < seen:
                 raise LedgerError(f"the wall clock ({w:.3f}) is behind the last accepted time "
                                   f"({seen:.3f}) across a boot: the time cannot be mapped")
@@ -217,7 +283,14 @@ class Ledger:
                 if prev is None or prev["end"] != iv["start"]:
                     raise LedgerError(f"interval {key!r} does not start where {after!r} ended")
             self.now()                           # the clock still moves forward on a replay
-            return dict(self.st["intervals"][key])
+            out = dict(self.st["intervals"][key])
+            # a replay never grants more than its own request: the smaller cap applies to what is
+            # returned, and the stored interval (the receipt) is not rewritten
+            eff = min(out["deadline"], out["start"] + float(cap_s),
+                      deadline if deadline is not None else math.inf)
+            out["deadline"] = max(out["start"], eff)
+            out["cap_s"] = out["deadline"] - out["start"]
+            return out
         if start is not None:
             raise LedgerError(f"interval {key!r} was never begun, so it has no recorded start")
         t = self._now(st)
@@ -227,6 +300,8 @@ class Ledger:
             if prev is None or prev["end"] is None:
                 raise LedgerError(f"interval {after!r} is not settled, so nothing can start at its end")
             s0 = prev["end"]
+            # the predecessor's fixed deadline carries over: a handoff never restarts the cap
+            deadline = prev["deadline"] if deadline is None else min(deadline, prev["deadline"])
         st["intervals"][key] = {"owner": owner, "start": s0, "cap_s": 0.0, "deadline": s0, "end": None}
         left = self.budget_s - self._used(st, t)     # this interval's own span to now counted
         cap = max(0.0, min(float(cap_s), (t + left) - s0,
@@ -290,4 +365,20 @@ class Ledger:
         t = self._now(st)
         st["used_s"] = self._used(st, t)
         self._write(st)
+        if iv["end"] is not None:                # a settled interval gives nothing more
+            return 0.0
         return max(0.0, min(iv["deadline"] - t, self.budget_s - st["used_s"]))
+
+    def admit(self, key, owner):
+        """The launch gate: the open interval of this key and owner, with time left, or a
+        LedgerError before any process effect. A settled key is never admitted again."""
+        self.check()
+        iv = self.st["intervals"].get(key)
+        if iv is None or iv["owner"] != owner:
+            raise LedgerError(f"no open interval {key!r} of {owner!r} to launch under")
+        if iv["end"] is not None:
+            raise LedgerError(f"interval {key!r} is settled; nothing more runs under it")
+        left = self.left_for(key)
+        if left <= 0:
+            raise LedgerError(f"interval {key!r} has no time left")
+        return left

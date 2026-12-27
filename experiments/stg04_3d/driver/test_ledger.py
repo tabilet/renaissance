@@ -29,8 +29,15 @@ class Base(unittest.TestCase):
         self.p = os.path.join(self.d, "ledger.json")
         self.c = Clocks()
 
-    def led(self, budget=36 * 3600.0, run=RUN):
-        return L.Ledger(self.p, budget, run, **self.c.kw())
+    def led(self, budget=36 * 3600.0, run=RUN, **kw):
+        led = L.Ledger(self.p, budget, run, **self.c.kw(), **kw)
+        self.addCleanup(led.close)
+        return led
+
+    def restart(self, led, budget=36 * 3600.0, run=RUN, **kw):
+        """The controller ends (its lock released) and a new one starts."""
+        led.close()
+        return self.led(budget, run, **kw)
 
 
 class Union(Base):
@@ -82,9 +89,36 @@ class Identity(Base):
         led = self.led(budget=1000.0)
         first = led.begin("enzo/1", "enzo", cap_s=500.0)
         self.c.tick(10)
-        again = L.Ledger(self.p, 1000.0, RUN, **self.c.kw()).begin("enzo/1", "enzo", cap_s=900.0,
-                                                                  start=first["start"])
+        again = self.restart(led, 1000.0).begin("enzo/1", "enzo", cap_s=900.0, start=first["start"])
         self.assertEqual(again, first)
+
+    def test_a_replay_with_a_smaller_request_gets_the_smaller_cap_and_the_receipt_is_kept(self):
+        led = self.led(budget=1000.0)
+        first = led.begin("enzo/1", "enzo", cap_s=500.0)
+        less = led.begin("enzo/1", "enzo", cap_s=100.0, start=first["start"])
+        self.assertAlmostEqual(less["cap_s"], 100.0)
+        self.assertAlmostEqual(less["deadline"], first["start"] + 100.0)
+        self.assertEqual(led.interval("enzo/1"), first)            # the stored interval, unchanged
+        early = led.begin("enzo/1", "enzo", deadline=first["start"] + 30.0)
+        self.assertAlmostEqual(early["cap_s"], 30.0)
+
+    def test_a_settled_interval_is_never_runnable_again(self):
+        led = self.led(budget=1000.0)
+        led.begin("enzo/1", "enzo", cap_s=100.0)
+        self.assertAlmostEqual(led.admit("enzo/1", "enzo"), 100.0)
+        self.c.tick(10)
+        iv, _ = led.settle("enzo/1", "enzo")
+        self.c.tick(10)
+        self.assertEqual(led.begin("enzo/1", "enzo")["end"], iv["end"])   # the replay's receipt
+        self.assertEqual(led.left_for("enzo/1"), 0.0)
+        with self.assertRaises(L.LedgerError):
+            led.admit("enzo/1", "enzo")                         # the launch gate refuses it
+        with self.assertRaises(L.LedgerError):
+            led.admit("never/1", "enzo")
+        led.begin("enzo/2", "enzo", cap_s=5.0)
+        self.c.tick(6)
+        with self.assertRaises(L.LedgerError):
+            led.admit("enzo/2", "enzo")                         # its time is gone
 
     def test_a_replayed_begin_with_another_owner_or_start_is_a_conflict(self):
         led = self.led()
@@ -116,7 +150,7 @@ class Identity(Base):
         self.c.tick(30)
         iv, _ = led.settle("enzo/1", "enzo")
         self.c.tick(500)                                 # the process died; a later recovery
-        again = L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw())
+        again = self.restart(led)
         stored = again.interval("enzo/1")
         self.assertEqual(again.settle("enzo/1", "enzo", end=stored["end"]), (iv, False))
         self.assertAlmostEqual(again.used_s(), 30.0)
@@ -131,7 +165,7 @@ class Identity(Base):
 
     def test_a_preflight_hands_off_to_its_attempt_at_one_boundary(self):
         led = self.led(budget=1000.0)
-        led.begin("preflight/1", "enzo")
+        led.begin("preflight/1", "enzo", cap_s=1000.0)
         self.c.tick(20)
         pre, _ = led.settle("preflight/1", "enzo")
         self.c.tick(5)
@@ -139,6 +173,7 @@ class Identity(Base):
         self.assertEqual(att["start"], pre["end"])       # no gap, no overlap
         self.c.tick(10)
         self.assertAlmostEqual(led.used_s(), 35.0)
+        self.assertEqual(att["deadline"], pre["deadline"])        # the preflight's fixed deadline carries
         self.assertAlmostEqual(att["deadline"] - pre["start"], 1000.0)   # the budget ends where it should
         self.assertAlmostEqual(att["cap_s"], 980.0)
         with self.assertRaises(L.LedgerError):
@@ -175,18 +210,25 @@ class Clock(Base):
         self.c.b += 300.0                                # boot time counts a suspension
         self.assertAlmostEqual(led.used_s(), 300.0)
 
-    def test_a_new_boot_anchors_forward_and_a_wall_time_behind_pauses(self):
+    def test_a_new_boot_needs_a_trusted_wall_time_and_never_one_behind(self):
         led = self.led()
         led.begin("enzo/1", "enzo")
         self.c.tick(100)
         last = led.now()
         self.c.id, self.c.b = "boot-2", 3.0             # a reboot: boot time starts over
-        self.c.w = last + 600.0                          # the down time is consumed, conservatively
-        led2 = L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw())
-        self.assertAlmostEqual(led2.used_s(), 700.0)
-        self.c.id, self.c.b, self.c.w = "boot-3", 1.0, last  # behind the last accepted time
+        self.c.w = last + 600.0
+        led2 = self.restart(led)
         with self.assertRaises(L.LedgerError):
-            L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw()).now()
+            led2.used_s()                                # no trusted mapping: refused
+        led3 = self.restart(led2, trusted_wall=lambda: last + 600.0)
+        self.assertAlmostEqual(led3.used_s(), 700.0)     # the vouched downtime, consumed
+        self.c.id, self.c.b = "boot-3", 1.0
+        led4 = self.restart(led3, trusted_wall=lambda: last)   # vouched, but behind
+        with self.assertRaises(L.LedgerError):
+            led4.now()
+        led5 = self.restart(led4, trusted_wall=lambda: None)   # the source cannot vouch now
+        with self.assertRaises(L.LedgerError):
+            led5.now()
 
     def test_a_boot_clock_running_backwards_or_nonfinite_pauses(self):
         led = self.led()
@@ -204,6 +246,7 @@ class RealClocks(Base):
     def test_the_host_clocks_give_a_coordinate_that_moves_forward(self):
         import time
         led = L.Ledger(self.p, 3600.0, RUN)            # CLOCK_BOOTTIME and this boot's id
+        self.addCleanup(led.close)
         a = led.now()
         time.sleep(0.05)
         b = led.now()
@@ -226,13 +269,16 @@ class File(Base):
         led.begin("enzo/1", "enzo")
         self.c.tick(10)
         led.settle("enzo/1", "enzo")
+        led.close()
         with self.assertRaises(L.LedgerError):
             L.Ledger(self.p, 36 * 3600.0, {"nonce": "b" * 32, "role": "T2"}, **self.c.kw())
         with self.assertRaises(L.LedgerError):
             L.Ledger(self.p, 3600.0, RUN, **self.c.kw())
         st = json.load(open(self.p))
         for forge in ({"used_s": 1.0}, {"intervals": {"enzo/1": dict(st["intervals"]["enzo/1"], end=None, start=0)}},
-                      {"last_seen": None}):
+                      {"last_seen": None},
+                      {"intervals": {"enzo/1": dict(st["intervals"]["enzo/1"], cap_s=L.DAY_S + 1,
+                                                    deadline=st["intervals"]["enzo/1"]["start"] + L.DAY_S + 1)}}):
             with open(self.p, "w") as f:
                 json.dump(dict(st, **forge), f)
             with self.assertRaises(L.LedgerError):
@@ -241,11 +287,83 @@ class File(Base):
     def test_a_ledger_changed_under_a_running_process_is_refused(self):
         led = self.led()
         led.begin("enzo/1", "enzo")
-        other = L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw())
-        self.c.tick(5)
-        other.begin("worker/1", "worker")
+        st = json.load(open(self.p))
+        st["intervals"]["enzo/1"]["owner"] = "worker"          # edited outside the controller
+        with open(self.p, "w") as f:
+            json.dump(st, f)
         with self.assertRaises(L.LedgerError):
             led.used_s()
+
+    def test_a_second_controller_is_refused_while_the_first_holds_the_ledger(self):
+        led = self.led()
+        led.begin("enzo/1", "enzo")
+        with self.assertRaises(L.LedgerError) as e:
+            L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw())
+        self.assertIn(str(os.getpid()), str(e.exception))        # the holder is named
+        led.close()
+        with self.assertRaises(L.LedgerError):
+            led.begin("enzo/2", "enzo")                          # a closed controller does nothing
+        self.restart(led).begin("enzo/2", "enzo")
+
+    def test_simultaneous_controllers_admit_exactly_one(self):
+        import subprocess
+        import sys
+        import time as _t
+        go = _t.time() + 1.0
+        code = (
+            "import sys, time; sys.path.insert(0, %r)\n"
+            "from experiments.stg04_3d.driver import ledger as L\n"
+            "while time.time() < %r: pass\n"
+            "try:\n"
+            "    led = L.Ledger(%r, 3600.0, {'nonce': 'a' * 32, 'role': 'T2'})\n"
+            "    led.begin('k' + sys.argv[1], 'o'); time.sleep(0.5); print('won')\n"
+            "except L.LedgerError as e: print('refused')\n"
+        ) % ("/home/claude/renaissance", go, self.p)
+        ps = [subprocess.Popen([sys.executable, "-c", code, str(i)], stdout=subprocess.PIPE, text=True)
+              for i in range(6)]
+        outs = sorted(p.communicate(timeout=60)[0].strip() for p in ps)
+        self.assertEqual(outs, ["refused"] * 5 + ["won"])
+        st = json.load(open(self.p))
+        self.assertEqual(len(st["intervals"]), 1)                 # no debit lost or doubled
+
+    def test_a_forked_child_cannot_use_its_parents_ledger(self):
+        led = self.led()
+        r, w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            try:
+                led.begin("child/1", "o")
+                os.write(w, b"used")
+            except L.LedgerError:
+                os.write(w, b"refused")
+            finally:
+                os._exit(0)
+        os.waitpid(pid, 0)
+        self.assertEqual(os.read(r, 16), b"refused")
+        os.close(r)
+        os.close(w)
+
+    def test_a_failure_after_the_rename_and_before_the_directory_flush_fails_closed(self):
+        led = self.led()
+        real = os.fsync
+        calls = []
+
+        def flaky(fd):
+            calls.append(fd)
+            if len(calls) == 2:                                   # the directory's flush
+                raise OSError("the flush failed")
+            return real(fd)
+        os.fsync = flaky
+        try:
+            with self.assertRaises(OSError):
+                led.begin("enzo/1", "enzo")
+        finally:
+            os.fsync = real
+        with self.assertRaises(L.LedgerError):
+            led.used_s()                                          # memory and file disagree: stop
+        again = self.restart(led)
+        iv = again.interval("enzo/1")                             # the renamed file is the record
+        self.assertEqual(again.begin("enzo/1", "enzo", start=iv["start"])["start"], iv["start"])
 
     def test_a_removed_ledger_is_refused(self):
         led = self.led()
@@ -254,23 +372,35 @@ class File(Base):
         with self.assertRaises(L.LedgerError):
             led.remaining_s()
 
-    def test_the_total_matches_an_independent_union_after_random_work(self):
-        rng = random.Random(7)
-        led = self.led(budget=10 ** 7)
-        opened = []
-        for n in range(60):
-            if opened and rng.random() < 0.5:
-                k = opened.pop(rng.randrange(len(opened)))
-                led.settle(k, "o")
-            else:
-                k = f"k{n}"
-                led.begin(k, "o")
-                opened.append(k)
-            self.c.tick(rng.uniform(0, 30))
-        st = json.load(open(self.p))
-        now = led.now()
-        spans = [(iv["start"], now if iv["end"] is None else iv["end"]) for iv in st["intervals"].values()]
-        self.assertAlmostEqual(led.used_s(), L.union_s(spans))
+    def test_the_total_matches_an_integer_grid_occupancy_oracle(self):
+        """An oracle that shares no code with the ledger: integer clocks, and the count of unit
+        cells covered by any interval's [start, end)."""
+        for seed in range(8):
+            with self.subTest(seed=seed):
+                self.setUp()
+                self.c = Clocks(wall=1000.0, boot=0.0)
+                rng = random.Random(seed)
+                led = self.led(budget=10 ** 7)
+                opened, closed = [], {}
+                for n in range(60):
+                    if opened and rng.random() < 0.5:
+                        k = opened.pop(rng.randrange(len(opened)))
+                        iv, _ = led.settle(k, "o")
+                        closed[k] = iv
+                    else:
+                        k = f"k{n}"
+                        led.begin(k, "o")
+                        opened.append(k)
+                    self.c.tick(rng.randint(0, 30))
+                for k in (opened if seed % 2 else list(reversed(opened))):   # both close orders
+                    closed[k], _ = led.settle(k, "o")
+                cells = set()
+                for iv in closed.values():
+                    cells.update(range(int(iv["start"]), int(iv["end"])))
+                self.assertEqual(led.used_s(), float(len(cells)))
+                st = json.load(open(self.p))
+                self.assertEqual({k: (v["start"], v["end"]) for k, v in st["intervals"].items()},
+                                 {k: (v["start"], v["end"]) for k, v in closed.items()})
 
 
 if __name__ == "__main__":
