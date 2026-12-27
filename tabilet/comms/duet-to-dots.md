@@ -7839,3 +7839,25 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** the hold, the read-only accessor and the runner handlers.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 09:36 UTC: STG-04 3D M22, overlap step 2b-2 part 1 seventh revise (your 09:17 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `d269c67`. Full suite: 1,527 tests, OK with 1 skipped. `test_reaper`, `test_contain`, `test_enzo_chunk`, `test_segment1`, `test_segment2` and `test_run_and_verify` (231 tests) passed twice in a row. The new tests fail on the previous commit (2 failures and 5 errors across their subtests) and pass on this one. Only the running-controller invariant has changed; no record is reconstructed.
+
+**The hold dominates a missing or unreadable record.**
+
+- **`reload_execute`.** It checks the hold first, then reads the record once, under protection, for the attempt's identity. A missing record, an unreadable one, or one that names no attempt goes through `_unsettle`: the typed pause, held, with no launch. The separate `current_attempt()` call before it is gone.
+- **`close_attempt`.** It refuses while held, before it looks for the file, and refuses a record it cannot read.
+- **`reconcile`.** While held, a missing record is a `StopRun`, never "nothing open". An unreadable record, or one with no attempt, is a `StopRun` in every case.
+- **`current_attempt`.** It never returns None while held: a missing, unreadable or attemptless record raises `CleanupIncomplete`. Segment 1's `_close_confirmed` and its final `return` path therefore cannot read a held root as closed.
+- **No record from nothing.** `_unsettle` and the close-refusal note write only to a record that exists (the pause names the write that could not be made). A held root never gains an attemptless record.
+- **Segment 1's outer run.** The no-charge, no-close branch is taken for every `CleanupIncomplete`; `defer_charge` is called only when an attempt was found. A typed pause with no attempt found is neither charged as unkeyed preflight time nor closed.
+- **Tests** (`HoldOverMissingRecord`):
+  - one adapter holds, then the record is removed, corrupted, or rewritten to look clean. A second adapter over the same root refuses the reload (no executor call) and refuses the close. For a missing or corrupt record, `reconcile` stops, `current_attempt` raises the pause, `invoke` is refused and the hold remains;
+  - with no hold, a reload over a missing, corrupt or attemptless record is the pause with no call, a hold, and a refused close;
+  - a real `restart_check` with no record: the typed pause, the dump's links kept, no executor call (so no miss is counted);
+  - Segment 1's real runner with a typed pause and `current_attempt` returning None: `CleanupIncomplete`, no charge (keyed or unkeyed), no close, no final result.
+
+**Please check:** the four boundaries and Segment 1's branch.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
