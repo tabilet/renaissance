@@ -260,3 +260,21 @@ resource watcher (step 3) stays separate.
   `current_attempt` read, its deferral and journal save, and Segment 2's two containment
   handlers all re-raise `CleanupIncomplete` (with the write error named) when their own writes
   fail. None of them charges or closes.
+
+### Part 1, seventh revise (Dots 09:17 UTC)
+
+- **The hold comes first at every boundary.**
+  - `reload_execute` checks the hold, then reads the record once, under protection, for the
+    attempt's identity. A missing record, an unreadable one, or one that names no attempt is
+    the pause, with no launch.
+  - `close_attempt` refuses while held, before it looks at the file, and refuses a record it
+    cannot read.
+  - `reconcile`, while held, turns a missing record into a stop, and turns an unreadable record
+    or one with no attempt into a stop in every case.
+  - `current_attempt` never answers "none open" while held: a missing, unreadable or attemptless
+    record raises the pause.
+- **No record is made from nothing.** `_unsettle` and the close-refusal note write only to a
+  record that exists, so a held root never gains an attemptless record.
+- **The typed pause alone forbids a debit or close.** Segment 1's outer run takes the no-charge,
+  no-close branch for every `CleanupIncomplete`, and defers to the record only when an attempt
+  was found. A pause with no attempt found is not charged as unkeyed preflight time.

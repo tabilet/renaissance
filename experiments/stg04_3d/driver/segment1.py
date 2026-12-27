@@ -131,13 +131,15 @@ class Segment1Runner:
                 if pause:                                 # the pause stands: nothing charged or closed
                     raise chain.CleanupIncomplete(f"{err} (its attempt could not be read: {w})") from err
                 raise
-            if pause and owned is not None:
+            if pause:
                 # containment: nothing is charged or closed now; the record keeps this attempt's
                 # start, and reconcile, once it proves the launch gone, charges the whole interval
                 # once under the attempt's key (Dots, Dec 27 08:12 UTC, item 2). A failed write
                 # here leaves the pause standing, uncharged (Dots, 08:57 UTC)
+                # The typed pause alone prohibits a debit or close: with no attempt found, nothing
+                # is charged unkeyed either (Dots, 09:17 UTC)
                 try:
-                    if self.defer_charge is not None:
+                    if self.defer_charge is not None and owned is not None:
                         self.defer_charge(t0)
                     self._save()
                 except Exception as w:

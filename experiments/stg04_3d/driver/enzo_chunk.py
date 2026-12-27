@@ -541,6 +541,8 @@ class Segment1Enzo:
         pause, and the original error stays its cause (Dots, Dec 27 08:57 UTC)."""
         self.held_unsettled = why
         try:
+            if not os.path.exists(self._inflight_path()):   # never a new record without its attempt
+                raise RuntimeError("there is no record")
             self._inflight(state="unsettled", unsettled=why)
         except Exception as w:
             why = f"{why} (its record could not be written: {w})"
@@ -562,9 +564,19 @@ class Segment1Enzo:
         takes_marker = "marker" in inspect.signature(execute).parameters
 
         def run(argv, cwd, timeout=None, on_start=None):
-            attempt = self.current_attempt()
-            if attempt is None:
-                raise RuntimeError("a reload outside an open attempt")
+            # the hold first, then one protected read for the attempt's identity: a missing or
+            # unreadable record during an active attempt is the pause (Dots, Dec 27 09:17 UTC)
+            if self.held_unsettled:              # held in memory, whatever the record says
+                raise CleanupIncomplete(f"no reload while {self.held_unsettled}")
+            try:
+                if not os.path.exists(self._inflight_path()):
+                    raise RuntimeError("no open attempt record")
+                rec = self._inflight()
+                attempt = rec["attempt"]
+                if not attempt:
+                    raise RuntimeError("the record names no attempt")
+            except Exception as e:
+                self._unsettle("the attempt's record cannot be read before the reload", e)
 
             def started(pid):
                 rec = self._inflight()
@@ -572,12 +584,6 @@ class Segment1Enzo:
                                state="reloading")
                 if on_start is not None:
                     on_start(pid)
-            if self.held_unsettled:              # held in memory, whatever the record says
-                raise CleanupIncomplete(f"no reload while {self.held_unsettled}")
-            try:
-                rec = self._inflight()
-            except Exception as e:
-                self._unsettle("the attempt's record cannot be read before the reload", e)
             if rec.get("unsettled"):             # an earlier launch or reload is not proved gone
                 raise CleanupIncomplete(f"no reload while {rec['unsettled']}")
             self._prove_clear("before the reload")   # nothing of the attempt runs before it
@@ -616,10 +622,21 @@ class Segment1Enzo:
         """The open attempt's id (its directory), the key its charge is made under; None when
         no attempt is open (the chunk was refused before Enzo was set up)."""
         p = self._inflight_path()
-        if not os.path.exists(p):
-            return None
-        with open(p) as f:
-            return json.load(f).get("attempt")
+        held = self.held_unsettled
+        try:
+            if not os.path.exists(p):
+                if held:                         # a hold with no record: never "no attempt open"
+                    raise RuntimeError("the attempt's record is missing")
+                return None
+            with open(p) as f:
+                attempt = json.load(f).get("attempt")
+            if held and not attempt:
+                raise RuntimeError("the attempt's record names no attempt")
+            return attempt
+        except Exception as e:
+            if held:
+                raise CleanupIncomplete(f"{held} (its record cannot be read: {e})") from e
+            raise
 
     def owners(self, rec):
         """What may still run for this attempt: live recorded pids or groups, and processes
@@ -643,12 +660,22 @@ class Segment1Enzo:
         process of the attempt is left (its pids, their groups, its marked workers); otherwise,
         or when that cannot be told, it stays open, so the next start reconciles it first and
         waits (Dots ebd2125 fourth review, item 1). Returns whether it was closed."""
+        if self.held_unsettled:                  # the hold first: no close without its proof,
+            try:                                 # whatever the record says or whether it is there
+                if os.path.exists(self._inflight_path()):
+                    self._inflight(close_refused=self.clock(), close_owners="unsettled")
+            except Exception:
+                pass
+            return False
         p = self._inflight_path()
         if not os.path.exists(p):
             return True
-        with open(p) as f:
-            rec = json.load(f)
-        if rec.get("state") == "unsettled" or self.held_unsettled:   # an unproved cleanup: only
+        try:
+            with open(p) as f:
+                rec = json.load(f)
+        except Exception:                        # a record that cannot be read is no proof
+            return False
+        if rec.get("state") == "unsettled":   # an unproved cleanup: only
             try:                                                     # reconcile, with its proof,
                 self._inflight(close_refused=self.clock(), close_owners="unsettled")   # moves it on
             except Exception:
@@ -671,10 +698,19 @@ class Segment1Enzo:
         second call before the close returns the same figures."""
         from experiments.stg04_3d.driver import chain
         p = self._inflight_path()
+        held = self.held_unsettled
         if not os.path.exists(p):
+            if held:                             # a hold with no record: a stop, never "nothing open"
+                raise chain.StopRun(f"{held}; the attempt's record is missing, so it cannot be "
+                                    "proved gone")
             return None
-        with open(p) as f:
-            rec = json.load(f)
+        try:
+            with open(p) as f:
+                rec = json.load(f)
+            rec["attempt"]
+        except Exception as e:
+            raise chain.StopRun(f"the open attempt's record cannot be read ({e}), so whether its "
+                                "processes still run is unknown") from e
         owners = self.owners(rec)
         if owners is None:
             raise chain.StopRun(f"the processes cannot all be listed, so whether Enzo from "

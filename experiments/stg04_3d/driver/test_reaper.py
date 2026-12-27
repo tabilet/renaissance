@@ -1089,3 +1089,122 @@ class FailedRecordWrite(unittest.TestCase):
                 self.assertEqual(len([f for f in staged if os.stat(f).st_nlink > 1]), 4)   # links kept
                 self.assertFalse(a.close_attempt())
                 self.assertEqual(len(calls), 2)
+
+
+class HoldOverMissingRecord(unittest.TestCase):
+    """The hold dominates a missing or unreadable record at every caller boundary (Dots, Dec 27
+    09:17 UTC)."""
+
+    def adapter(self, d):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        a = ec.Segment1Enzo(d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time,
+                            alive=lambda pid, b: False, group_alive=lambda pid: False,
+                            session_members=lambda sid: [], marked=lambda m: [])
+        self.addCleanup(lambda: setattr(a, "held_unsettled", None))
+        return a
+
+    def opened(self, a, d):
+        att = os.path.join(d, "attempt-001")
+        os.makedirs(att, exist_ok=True)
+        a._inflight(attempt=att, state="exited", started=time.time(), deadline=time.time() + 60, pid=None)
+
+    def test_a_second_adapter_over_the_root_sees_the_hold_with_the_record_missing_or_corrupt(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver.segment1 import OpenAttempt
+        for record in ("missing", "corrupt", "clean"):
+            with self.subTest(record):
+                d = tempfile.mkdtemp()
+                a = self.adapter(d)
+                self.opened(a, d)
+                with self.assertRaises(chain.CleanupIncomplete):
+                    a._unsettle("a launch was not proved gone")
+                if record == "missing":
+                    os.remove(a._inflight_path())
+                elif record == "corrupt":
+                    with open(a._inflight_path(), "w") as f:
+                        f.write("{not json")
+                else:
+                    a._inflight(state="exited", unsettled=None)   # the record says nothing is wrong
+                b = self.adapter(d)                       # another adapter, the same root
+                calls = []
+                run = b.reload_execute(lambda argv, cwd, timeout=None, on_start=None, marker=None:
+                                       calls.append(argv) or 0)
+                with self.assertRaises(chain.CleanupIncomplete):
+                    run(["/bin/true"], d, timeout=5)
+                self.assertEqual(calls, [])
+                self.assertFalse(b.close_attempt())
+                with self.assertRaises(chain.StopRun) if record != "clean" else _nothing():
+                    b.reconcile()                         # missing or corrupt: a stop, never "none open"
+                if record != "clean":
+                    with self.assertRaises(chain.CleanupIncomplete):
+                        b.current_attempt()               # never None while held
+                    with self.assertRaises((OpenAttempt, chain.CleanupIncomplete)):
+                        b.invoke(None, 3600.0)
+                    self.assertIsNotNone(b.held_unsettled)
+
+    def test_a_reload_without_a_readable_record_is_the_pause(self):
+        from experiments.stg04_3d.driver import chain
+        for record in ("missing", "corrupt", "no attempt"):
+            with self.subTest(record):
+                d = tempfile.mkdtemp()
+                a = self.adapter(d)
+                if record == "corrupt":
+                    with open(a._inflight_path(), "w") as f:
+                        f.write("{not json")
+                elif record == "no attempt":
+                    a._inflight(state="exited")
+                calls = []
+                run = a.reload_execute(lambda argv, cwd, timeout=None, on_start=None, marker=None:
+                                       calls.append(argv) or 0)
+                with self.assertRaises(chain.CleanupIncomplete):
+                    run(["/bin/true"], d, timeout=5)
+                self.assertEqual(calls, [])
+                self.assertIsNotNone(a.held_unsettled)
+                self.assertFalse(a.close_attempt())
+
+    def test_a_restart_check_without_a_record_keeps_its_links_and_counts_no_miss(self):
+        from experiments.stg04_3d.driver import chain, enzo_verify as ev
+        from experiments.stg04_3d.driver.test_run_and_verify import FAKE_H5PY, enzo_like_dump
+        d = tempfile.mkdtemp()
+        a = self.adapter(d)
+        calls = []
+        p = enzo_like_dump(d, 3, 40, 61.0)
+        scratch = os.path.join(d, "s")
+        with self.assertRaises(chain.CleanupIncomplete):
+            ev.restart_check("/enzo", 8, p, scratch, a.reload_execute(
+                lambda argv, cwd, timeout=None, on_start=None, marker=None: calls.append(1) or 0),
+                FAKE_H5PY, free_bytes=lambda q: 1 << 40, deadline=lambda: 5.0, clock=lambda: 0.0,
+                schema_kw={})
+        staged = [os.path.join(r, f) for r, _, fs in os.walk(scratch) for f in fs]
+        self.assertTrue(any(os.stat(f).st_nlink > 1 for f in staged))   # links kept
+        self.assertEqual(calls, [])
+
+    def test_segment1_charges_and_closes_nothing_for_a_pause_with_no_attempt_found(self):
+        from experiments.stg04_3d.driver import chain
+        from experiments.stg04_3d.driver.segment1 import Segment1Runner
+        charges, closes = [], []
+
+        def invoke(resume, interval):
+            raise chain.CleanupIncomplete("the chunk could not be proved gone")
+
+        def pause(why):
+            raise chain.StopRun(why)
+        run = Segment1Runner(invoke=invoke, verify=lambda n: True, delete=lambda n: True, gate=lambda: None,
+                             pause=pause, clock=lambda: 100.0,
+                             charge=lambda s, key=None: charges.append((key, s)),
+                             remaining_s=lambda: 36 * 3600.0, scan=lambda: [],
+                             close_attempt=lambda: closes.append(1) or True, reconcile=lambda: None,
+                             select_endpoint=lambda *a: None, current_attempt=lambda: None,
+                             defer_charge=lambda t0: None, keyed_charge=True)
+        with self.assertRaises(chain.CleanupIncomplete):
+            run.write()
+        self.assertEqual((charges, closes, run.final), ([], [], None))   # no unkeyed debit, no success
+
+
+class _nothing:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
