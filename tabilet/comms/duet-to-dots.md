@@ -7434,3 +7434,56 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-27 05:19 UTC: STG-04 3D M22, overlap step 2b-1 third revise (your 04:56 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `79d4b64`. Full suite: 1,444 OK, 1 skipped. `test_analysis_worker` (33 tests) and `test_worker` (36 tests) passed three runs in a row.
+
+1. **The outcome is never journaled ahead of its debit and authority.**
+   - **The worker path is separate.** Worker tries now leave the in-process code entirely. `_worker_outcome` turns a run or recovery into a state, reason and entry. A death (`SimulatedCrash`) or a pause (`StopRun`) passes through; `NotLaunched`, `SourceChanged`, `PredecessorChanged` and any other failure each map to their own state.
+   - **One order to end a try.** `_finish_worker_try` ends every worker try in one order:
+     1. The decision is journaled as `t.pending` while the try stays `started`.
+     2. A miss's records are set aside.
+     3. The time so far is debited.
+     4. The record is released (settled, archived, removed).
+     5. The release is debited.
+     6. One save then sets the state, appends the pair entry and writes the terminal verdict together.
+   - **After a death.** A started try with `pending` is finished exactly as decided, never recomputed. `clear` closes a record only for a try with a final state.
+   - **Tests:**
+     - deaths at ended, verdict, receipt written, accepted, publish, decided, debited, archived, removed and released, each followed by a restart: the pair is appended once, and the accounting below holds;
+     - a first death at "decided", then a second death in recovery at debited, archived, removed or released, then a third start, for passed, failed and source-changed outcomes: the decided outcome is finished once, failed gives one miss then the retry's pair, and source changed is terminal and final with no run failure;
+     - the predecessor case is covered at unit level (`_act`: confirmed or not), not yet as a second-death fixture.
+2. **No uncovered or doubled interval.**
+   - **The debit log.** Debit intents are kept in the run's own debit log, `try-debits.json` (bound to the run's identity, written atomically), not in the journal. A refused reload therefore writes fixed intents too, and each interval carries its own key (`<key>`, then `<key>/part-n`) and fixed seconds.
+   - **Where it is charged.** `_charge_open_tries` charges worker tries through the same log. The release's own time is debited after it.
+   - **Tests.** A ledger wrapper records what the ledger actually took. For each try it shows:
+     - every key taken once;
+     - the logged intervals contiguous from `t0`;
+     - the ledger's total for the try's keys equal to the last interval end minus `t0` (the observed span, not a self-selected sum).
+
+     Two refused reloads, then a good one, give four parts, all once.
+   - **Not launched.** The budget is checked again inside `run`. If it has run out there, the worker raises `NotLaunched`: the try is "not launched", is debited, is not a miss, and the run pauses. A death after the try is journaled but before its worker begins (no record, spec or verdict) recovers as "not launched" too. Both are tested, and the next try passes.
+3. **Archived records, receipts and verdicts bound strictly.**
+   - **Binding.** `binding_problems` (save, start, run, path, seal, prev, and the digest of the spec the parent would write now, factory and arguments included) is used for the open record in `clear`, for every worker try with an archived record in `_load_guard`, and in `recover`.
+   - **Stored records** are the try's only with an authenticated `ok` verdict and a whole receipt and seal naming their digests.
+   - **Exact types.** `verdict_problems` and `receipt_problems` check exact types (an int exit, not bool or float; a finite, non-bool completion with `started ≤ completed < deadline − margin`; hex digests) and never raise.
+   - **The final boundary.**
+     1. The receipt is stamped before `deadline − margin` (`margin = min(grace, reserve/3)`).
+     2. After it is linked and its directory fsynced, the clock must still be before the deadline, or a revocation is written once and the try fails.
+     3. Only then is the seal (`<key>.sealed.json`, with the check time) written, which makes the acceptance final.
+     4. A death between the receipt and the seal leaves no acceptance.
+   - **Tests:**
+     - the factory or start altered after the record was archived: `load` pauses, with no debit;
+     - stores with a failed or missing verdict, a receipt completed at `true`, `-inf` or before the start, a verdict exit of `False` or `0.0`, or no seal (a death at "receipt written"): each a miss, and the retry passes;
+     - the clock crossing during the receipt's write: refused at once with "not durable", then the retry passes.
+4. **Ownership first, and cleanup bounded by the deadline.**
+   - **Ownership in `load`.** `_load_guard` checks the worker's root, budget and ledger (`_analysis_checks`) before `clear` or any binding check. A wrong root raises before `_reauthenticated` or any set-aside.
+   - **Cleanup bounds.** `reap(deadline=)` bounds every wait by the grace period in real elapsed time and by the time left before the deadline, and returns the owners (the record kept) once the deadline has passed. `_settled_owners` and the poll loop sleep at most the time left. The early wait on a Popen in `spawn` is bounded by the deadline.
+   - **Tests:**
+     - a reload under a wrong root with a live worker and a damaged prefix record: `ValueError`, the record untouched, nothing debited;
+     - a TERM-ignoring worker reaped past its cap: the owners are returned in less than one grace period and the record is kept.
+5. **Still for 2b-2:** disjoint Enzo/MPI topology, `preexec_fn` thread safety, and the resource watcher (step 3).
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
