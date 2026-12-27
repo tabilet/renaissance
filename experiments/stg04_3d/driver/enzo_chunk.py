@@ -806,6 +806,7 @@ class Segment1Enzo:
 
 
 LAUNCH = 'read go <&"$0" && [ "$go" = go ] || exit 125; shift; exec "$@"' 
+SH = "/bin/sh"
 
 
 TERM_GRACE_S = 60.0
@@ -821,35 +822,47 @@ def group_gone(pgid):
     return False
 
 
+def launch_gone(p):
+    """Nothing of the launch is left: its group and its whole session. mpirun puts each local
+    rank in a process group of its own inside the launch's session (Open MPI 4.1.6, measured;
+    overlap step 2b-2, part 1), so the group alone does not hold Enzo's ranks."""
+    from experiments.stg04_3d.driver import reaper as rp
+    return group_gone(p.pid) and rp.session_gone(p.pid, skip=(p.pid,) if p.returncode is None else ())
+
+
 def _kill_group(p, grace=None):
-    """TERM to the whole group, then KILL to whatever of the group is left after the grace
-    period, even when the leader has already exited (its workers may not have). True when the
-    group is gone."""
+    """TERM to the whole launch (its group, and every process of its session, each through a
+    pin), then KILL to whatever is left after the grace period, even when the leader has already
+    exited (its ranks may not have). True when the launch is gone."""
+    from experiments.stg04_3d.driver import reaper as rp
     grace = TERM_GRACE_S if grace is None else grace
     import time as _t
     try:
         os.killpg(p.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass
+    rp.stop_session(p.pid, signal.SIGTERM)
     end = _t.time() + grace
-    while _t.time() < end and not group_gone(p.pid):
+    while _t.time() < end and not launch_gone(p):
         try:
             p.wait(timeout=0.1)
         except subprocess.TimeoutExpired:
             pass
-    if not group_gone(p.pid):
+    if not launch_gone(p):
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+        rp.stop_session(p.pid, signal.SIGKILL)
         end = _t.time() + 10.0
-        while _t.time() < end and not group_gone(p.pid):
+        while _t.time() < end and not launch_gone(p):
+            rp.stop_session(p.pid, signal.SIGKILL)
             _t.sleep(0.05)
     try:
         p.wait(timeout=1.0)
     except subprocess.TimeoutExpired:
         pass
-    return group_gone(p.pid)
+    return launch_gone(p)
 
 
 def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
@@ -859,11 +872,16 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
     environment. Launch handshake (Dots ebd2125 third review, item 4): the child waits on a pipe
     and execs Enzo only after `on_start` has recorded its pid; if recording fails, or this
     process dies first, the pipe closes and the child exits without running Enzo."""
-    env = dict(os.environ, **{ATTEMPT_ENV: marker or os.path.realpath(cwd)})
+    from experiments.stg04_3d.driver import worker as wk
+    mark = marker or os.path.realpath(cwd)
+    env = dict(os.environ, **{ATTEMPT_ENV: mark})
+    # through the exec shim (overlap step 2b-2, part 1): the parent-death signal, the
+    # controller's pid and start time, its own session and the marker, then the handshake
+    cmd = wk.shim_argv("enzo", mark, [SH, "-c", LAUNCH, "stg04-launch-gate"], env)
     r, w = os.pipe()
     with open(os.path.join(cwd, "enzo.log"), "a") as log:
         try:
-            p = subprocess.Popen(["sh", "-c", LAUNCH, str(r), "stg04-launch"] + list(argv),
+            p = subprocess.Popen(cmd[:-1] + [str(r), "stg04-launch"] + list(argv),
                                  cwd=cwd, stdout=log, stderr=subprocess.STDOUT, shell=False,
                                  start_new_session=True, env=env, pass_fds=(r,))
         finally:
@@ -887,7 +905,7 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             # what survives is found by close_attempt and reconcile, which keep the attempt open
             _kill_group(p)
             raise
-        if not group_gone(p.pid):                       # the leader left workers behind
+        if not launch_gone(p):                          # the leader left ranks behind
             _kill_group(p)
             return STRAY_RC                             # never a success, whatever the cleanup
         return rc

@@ -63,6 +63,7 @@ import os
 import re
 import secrets
 import signal
+import sys
 import subprocess
 import time
 
@@ -284,6 +285,36 @@ def record_problems(rec):
     return p
 
 
+SHIM = os.path.join(os.path.dirname(os.path.realpath(__file__)), "contain.py")
+
+
+def _sha256(path):
+    import hashlib
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+SHIM_SHA256 = _sha256(SHIM)
+REQUIRE_SINGLE_THREAD = True   # the parent-death signal follows the forking thread; tests that
+                               # drive a launch from a helper thread set this, and only they
+
+
+def shim_argv(role, marker, argv, env):
+    """The command that starts `argv` through the exec shim (driver/contain.py), by absolute,
+    verified paths, from a single-threaded controller; the shim's parent checks go into `env`.
+    Raises RuntimeError, before anything is started, when any of that does not hold."""
+    import threading
+    if REQUIRE_SINGLE_THREAD and threading.active_count() != 1:
+        raise RuntimeError("the controller must be single-threaded when it starts a child")
+    python = os.path.realpath(sys.executable)
+    if not (os.path.isabs(argv[0]) and os.access(python, os.X_OK) and os.path.isfile(SHIM)
+            and _sha256(SHIM) == SHIM_SHA256):
+        raise RuntimeError("the exec shim, its interpreter or the program is not the verified one")
+    me = os.getpid()
+    env.update({"STG04_PARENT_PID": str(me), "STG04_PARENT_START": str(start_identity(me))})
+    return [python, "-I", SHIM, role, marker, "--"] + list(argv)
+
+
 def _pdeathsig():
     libc = ctypes.CDLL(None, use_errno=True)
     return libc.prctl(1, signal.SIGKILL, 0, 0, 0) == 0         # PR_SET_PDEATHSIG
@@ -399,18 +430,17 @@ class WorkerOwner:
         if not self.subreaper():
             raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
         self._reaping = True                   # undone when the record closes (2b-1: no Enzo beside it)
-        rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
-        self.hook("spawning-written")
         e = dict(os.environ if env is None else env)
         parent = os.getpid()
         e.update({WORKER_ENV: self.marker(rec), PARENT_ENV: str(parent), RECORD_ENV: self.path})
-
-        def contain():
-            # in the child, after fork and before exec: die with the controller from here on,
-            # and never exec if the controller is already gone (Dots, Dec 26 21:59 UTC item 1)
-            if not _pdeathsig() or os.getppid() != parent:
-                os._exit(GATE_RC)
-        p = self.popen(argv, cwd=cwd, env=e, start_new_session=True, preexec_fn=contain)
+        # no preexec_fn: the child starts through the exec shim, which sets the parent-death
+        # signal, checks the controller's pid and start time, its own session and marker, and
+        # waits for this record's bind before it execs the worker (Dots, Dec 27 06:39 UTC, item 1);
+        # its paths and the single thread are checked before the record says spawning
+        cmd = shim_argv("worker", self.marker(rec), argv, e)
+        rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
+        self.hook("spawning-written")
+        p = self.popen(cmd, cwd=cwd, env=e, start_new_session=True)
         self._child = p
         self.hook("spawned")
         st = self.stat(p.pid, self.proc)

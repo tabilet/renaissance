@@ -478,11 +478,16 @@ class Adapter(unittest.TestCase):
             th = threading.Thread(target=ec.execute_enzo,
                                   args=(["sh", "-c", "sleep 3 & wait"], d),
                                   kwargs={"timeout": 10, "on_start": pids.append})
-            th.start()
-            import time as _t
-            _t.sleep(0.5)
-            found = ec._marked(os.path.realpath(d))
-            th.join()
+            from experiments.stg04_3d.driver import worker as wk
+            wk.REQUIRE_SINGLE_THREAD = False      # this test drives the launch from a helper thread
+            try:
+                th.start()
+                import time as _t
+                _t.sleep(0.5)
+                found = ec._marked(os.path.realpath(d))
+                th.join()
+            finally:
+                wk.REQUIRE_SINGLE_THREAD = True
             if found is not None:                              # /proc readable here
                 self.assertGreaterEqual(len(found), 2)        # the shell and its child
                 self.assertIn(pids[0], found)
@@ -765,6 +770,9 @@ class LaunchAndOwnership(unittest.TestCase):
             os.makedirs(scratch)
             run = a.reload_execute(ec.execute_enzo)
             th = threading.Thread(target=run, args=(["sleep", "2"], scratch), kwargs={"timeout": 10})
+            from experiments.stg04_3d.driver import worker as wk
+            wk.REQUIRE_SINGLE_THREAD = False      # this test drives the reload from a helper thread
+            self.addCleanup(setattr, wk, "REQUIRE_SINGLE_THREAD", True)
             th.start()
             _t.sleep(0.5)
             try:

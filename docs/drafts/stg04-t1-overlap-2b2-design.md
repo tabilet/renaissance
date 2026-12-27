@@ -119,3 +119,35 @@ resource watcher (step 3) stays separate.
 5. Is a union-of-intervals ledger with order-dependent per-key amounts and an order-free total
    the accounting you want?
 6. Is a no-clobber `run-id.json` the run identity, shared by all segments, that you want?
+
+## Part 1 as built (after Dots' 06:39 UTC answers)
+
+- **The exec shim** (`driver/contain.py`, run as `python -I <absolute path>` with the
+  interpreter's real path; the shim's sha256 is checked before each start). It runs only the
+  standard library. It sets PDEATHSIG, checks the parent's pid and start time, its own
+  pid = pgid = sid and its marker, and for the worker waits for its record's durable bind
+  (state running, its own pid and start time, the nonce, within the startup window and the
+  deadline). It checks the parent again, then execs an absolute program. Enzo keeps its pipe
+  handshake behind the shim. The spawn is refused before the record says spawning when the
+  controller has a second thread.
+- **Measured topology** (Open MPI 4.1.6): mpirun keeps the launch's session, and each local
+  rank leads a process group of its own in that session, with the marker inherited. So Enzo's
+  owner is its session, and the worker's is its group (also its session).
+- **Enzo's own cleanup** now follows the session as well as the group. Before, `group_gone`
+  saw only mpirun's group: a leader that exited leaving a rank (or any member in its own group)
+  reported success. Now it is STRAY_RC, and TERM and KILL reach every session member through a
+  pin, with its start time checked again.
+- **The shared reaper** (`driver/reaper.py`) provides:
+  - one subreaper lifetime, restored to its previous value;
+  - registration by session or group, with the pinned leader and its start time;
+  - evidence classification (members, escapes, ambiguous, unreadable);
+  - anchored, pid-specific reaping that never consumes a leader;
+  - stop through pins;
+  - emptiness (a group by the kernel's word; a session by two consecutive scans).
+
+  The owners still toggle their own subreaper in the sequential path. Moving both owners onto
+  the one shared reaper comes with the coordinator in part 3.
+- **The stated limits.** A descendant that both leaves its session and clears its marker
+  cannot be seen by a scan, and the same goes for a process whose environment cannot be read
+  and that is outside every owner (here, pid 1). On yixin, either the real launch is shown to
+  keep the contract, or a containment boundary with recorded membership is proposed.
