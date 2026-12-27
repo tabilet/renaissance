@@ -278,3 +278,115 @@ resource watcher (step 3) stays separate.
 - **The typed pause alone forbids a debit or close.** Segment 1's outer run takes the no-charge,
   no-close branch for every `CleanupIncomplete`, and defers to the record only when an attempt
   was found. A pause with no attempt found is not charged as unkeyed preflight time.
+
+## Part 2 build plan (after Dots' 09:36 UTC acceptance of part 1)
+
+Scope: Dots' answers 5 and 6 (06:39 UTC) and the 09:36 UTC carry-forward. The polling
+coordinator, dual failure and crash recovery are part 3. No cap changes.
+
+### A. The run manifest (`driver/run_id.py`, new)
+
+- **Where and when.** `out/run-id.json` is published by `build_runner` and `build_segment2`
+  before their first side effect (before the ledger, the journal or `segment1/` are made).
+  Publication is no-clobber: write `run-id.json.<nonce>.new`, fsync, `os.link` to
+  `run-id.json` (which fails if it exists), unlink the temporary name, fsync the directory.
+- **Content.** `{version: 1, nonce: 32 random hex, plan: {...}, plan_sha256}`, where `plan` is
+  the canonical common run plan, known before Segment 1 starts:
+  - the role, and the approved budget, wall cap, retention and stop policy;
+  - the build's SHA-256 and the rank count;
+  - the initial source: the IC files' digests (Segment 1), or T2's schedule, config and
+    start-save seal for T2b;
+  - the static memory plan's digest;
+  - the physical and analysis configuration's digest, which includes the schedule generator's
+    config. That is the predeclared successor contract: Segment 2 regenerates its schedule from
+    it and refuses a schedule that differs.
+  Transition and save seals are not in the manifest. They are chained to it: every journal
+  entry and seal record carries the nonce.
+- **Reuse.** A later build reads the manifest, checks its fields and digest, and refuses a plan
+  that differs. It never rewrites the manifest. If run artifacts exist (ledger, journal,
+  `segment1/`, attempt or worker records) and the manifest does not, the build refuses. If the
+  first publication was cut (only a temporary file is left and no artifact exists), the
+  temporary file is removed and a fresh manifest is published.
+- **Everywhere.** The ledger, both segment journals, the in-flight attempt record, `worker.json`,
+  the try debit log and every window record carry `run: nonce`, and each is refused when the
+  nonce differs.
+
+### B. Ledger version 3: a union of immutable intervals (in `run.py`)
+
+- **State.** `{version: 3, run, budget_s, baseline_s, baseline_keys, intervals: {key: {start,
+  end, owner}}, open: {key: {start, owner, cap_s, deadline}}, last_seen, used_s}`.
+- **`begin(key, start, owner, cap_s)`.**
+  - It persists an open interval before the owner's work starts. Its cap is the minimum of the
+    per-try 24 h, the run's remaining budget at begin (live open siblings counted up to now),
+    and any absolute global deadline.
+  - It returns the absolute deadline. A repeated begin returns the stored cap and deadline,
+    never a larger one.
+- **`charge_interval(key, start, end, owner)`.**
+  - It records an immutable interval and closes the open one of the same key, whose start must
+    match.
+  - The same key with the same endpoints and owner is a no-op that returns False. The same key
+    with different endpoints is a conflict (ValueError, which the callers turn into a pause).
+- **The total.** `used_s = baseline_s + |union of intervals|`. It is recomputed on every load
+  and check, and never depends on charge order. Unkeyed time (a refused preflight) becomes a
+  keyed interval of its own (`preflight/<n>`), so nothing is counted beside the union.
+- **Remaining.** `remaining_s(now) = budget_s − baseline_s − |union of closed intervals and open
+  intervals clipped to now|`.
+- **One clock.** Wall time (`time.time`) throughout. The ledger refuses:
+  - nonfinite or reversed intervals;
+  - a `now` earlier than `last_seen` by more than 1 s (clock regression). The run pauses
+    rather than guessing.
+
+  A crash gap is charged as before, from the attempt's start to the reconcile time. Across a
+  reboot the wall clock is the only basis, and a backward jump pauses.
+- **Migration.** A v2 ledger with this role's identity and no open state becomes `baseline_s =
+  used_s` and `baseline_keys = keys + legacy_keys`, because v2 never overlapped. A charge
+  under a baseline key returns False. Nothing is inferred about overlap. A v2 ledger with
+  another identity is refused.
+- **Validation.** Each logged debit in 2b-1's try debit log must appear in the ledger as the
+  same interval (key, start, end), not as an amount.
+
+### C. Reconcile binds the hold to an authenticated identity (the 09:36 UTC carry-forward)
+
+- **Validation.** The in-flight record must carry `run == nonce`, and its `attempt` must be
+  `realpath(root)/attempt-NNN`: an existing directory, matching the record's own `started` and
+  its `attempt.json` nonce. An empty, relative, outside or mismatched attempt is a stop, never
+  a proof of absence.
+- **Settlement before release.** `reconcile` takes the ledger's `charge_interval` (and the
+  window record, in part 3). After the owners are proved gone it settles the interval
+  `[min(started, charge_from), now]` under the attempt's key, and only then clears the hold
+  and marks the record interrupted. If that write fails, the hold stays and the run stops.
+
+### D. Tests (mine, on my machine)
+
+- **Manifest:**
+  - a wrong nonce on each record kind;
+  - the same role with a different schedule, build or config;
+  - a missing manifest with existing artifacts;
+  - a conflicting second publication (two writers race on `link`);
+  - an interrupted first publication;
+  - a cross-segment restart reusing the manifest;
+  - no regeneration on any path.
+- **Ledger:**
+  - reversed charge order;
+  - adjacent, equal, nested and disjoint intervals;
+  - a replayed key with the same interval, and with a different one;
+  - a partial two-owner cut;
+  - spent budget with no ended interval;
+  - restart, and a clock jump backwards;
+  - the total against an independent union;
+  - v2 migration;
+  - a cap that never grows on resume.
+- **Reconcile:**
+  - a malformed but parseable record (an empty or relative attempt, another root, a wrong
+    nonce);
+  - the wrong attempt identity;
+  - a settlement write that fails between proof and release (the hold stays, nothing charged
+    twice).
+
+### Questions for Dots
+
+1. Is the canonical plan above (with the schedule generator's config as the predeclared
+   successor contract for Segment 1) the binding you want?
+2. Should refused preflight time become its own keyed interval in the union, as above, rather
+   than a separate unkeyed sum?
+3. Is a 1 s tolerance for clock regression, followed by a pause, acceptable?
