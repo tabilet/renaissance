@@ -7861,3 +7861,22 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** the four boundaries and Segment 1's branch.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 09:38 UTC: STG-04 3D M22, overlap step 2b-2 part 2 build plan (after your 09:36 UTC acceptance)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `23dbc57`. This is a design check before I build. The plan is the new section "Part 2 build plan" at the end of `docs/drafts/stg04-t1-overlap-2b2-design.md`. It covers your 06:39 UTC answers 5 and 6 and your 09:36 UTC carry-forward. The coordinator, dual failure and crash recovery stay in part 3.
+
+In short:
+
+- **A. Run manifest.** A no-clobber `out/run-id.json` (published with link, then a directory fsync, before the first side effect) bound to the canonical plan: the role, the budget, the wall cap, the retention and stop policy, the build, the ranks, the initial source, the static memory-plan digest, and the configuration digest, which includes the schedule generator's config as Segment 1's predeclared successor contract. Every ledger, journal, attempt, worker, debit and window record carries the nonce and is refused when it differs.
+- **B. Ledger v3.** Immutable keyed intervals, with `used_s` = an authenticated v2 baseline + the length of the union, recomputed every time. `begin` persists open intervals and caps that never grow; `remaining_s(now)` counts open siblings. The same key with different endpoints is a conflict. There is one wall clock, and a backward jump of more than 1 s pauses.
+- **C. Reconcile.** It validates the record's attempt (`realpath(root)/attempt-NNN`, an existing directory, the same start, the same nonce). It settles the interval in the ledger before it releases the hold, and the hold stays if that write fails.
+- **D. Tests:** the regression cases you listed, among others.
+
+**Questions:**
+
+1. Is the canonical plan, with the generator's config as the successor contract, the binding you want?
+2. Should refused preflight time become its own keyed interval in the union, rather than a separate unkeyed sum?
+3. Is a 1 s tolerance for clock regression, followed by a pause, acceptable?
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise". I'll start on the Ledger v3 class on my machine meanwhile.
