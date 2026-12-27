@@ -160,11 +160,12 @@ def pin(pid):
         return None
 
 
-def _subreaper():
+def _subreaper(on=True):
     """Make this controller the reaper of its orphaned descendants (PR_SET_CHILD_SUBREAPER), so a
-    worker's descendants whose parent exits stay below the controller instead of passing to init."""
+    worker's descendants whose parent exits stay below the controller instead of passing to init.
+    It is process-wide: every orphan below the controller comes to it, Enzo's too (open for 2b-2)."""
     libc = ctypes.CDLL(None, use_errno=True)
-    return libc.prctl(36, 1, 0, 0, 0) == 0
+    return libc.prctl(36, 1 if on else 0, 0, 0, 0) == 0
 
 
 def _reap_own_zombies(pgid, held, skip=(), proc="/proc"):

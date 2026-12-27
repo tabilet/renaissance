@@ -12,6 +12,7 @@ from experiments.stg04_3d.driver import chain, enzo_chunk as ec, processing as p
 from experiments.stg04_3d.driver import worker as w
 from experiments.stg04_3d.driver.test_processing import Ledger, Pass, Processing
 from experiments.stg04_3d.driver.test_segment2 import FakeEnzo
+from experiments.stg04_3d.driver.test_worker import undo_subreaper
 
 FACTORY = "experiments.stg04_3d.driver.test_analysis_worker:factory"
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
@@ -59,6 +60,7 @@ class Worker(Processing):
                 except ProcessLookupError:
                     pass
         super().tearDown()
+        undo_subreaper()
 
     def analysis(self, r, kind="ok", left=lambda: 10 ** 6, **kw):
         owner = w.WorkerOwner(self.root, clock=self.tick, grace_s=3.0, **kw)

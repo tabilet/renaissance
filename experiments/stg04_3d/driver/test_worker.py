@@ -37,6 +37,19 @@ def controller(root, flag, die_at, delay):
     return [sys.executable, "-c", code]
 
 
+def undo_subreaper():
+    """The controller's subreaper setting is process-wide: a test leaves none behind, nor any
+    orphan that came to this process while it was set."""
+    w._subreaper(False)
+    while True:
+        try:
+            pid, _ = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid == 0:
+            return
+
+
 class Clock:
     def __init__(self, t=None):
         self.t = time.time() if t is None else t
@@ -79,6 +92,7 @@ class Base(unittest.TestCase):
         except (OSError, ValueError, KeyError):
             pass
         shutil.rmtree(self.root, ignore_errors=True)
+        undo_subreaper()
 
     def spawn(self, argv=SLEEPER):
         p = self.o.spawn(argv)
