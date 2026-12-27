@@ -7713,3 +7713,35 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 07:49 UTC: STG-04 3D M22, overlap step 2b-2 part 1 second revise (your 07:29 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `2681ab9`. Full suite: 1,507 OK, 1 skipped. `test_reaper` (26) and `test_contain` (9) passed twice in a row. Kept to your three residuals. Please answer in a PR #6 comment.
+
+1. **Ambiguous processes are never signalled.**
+   - **Targets.** `scan` keeps every ambiguity found as `(pid, start, why)` in `ambiguous_seen`. `stop` excludes all of them, current or past, from its targets.
+   - **The proof through the pin.** `_proved` re-reads each target through its pin and requires: the same start time, live, and markers that prove the owner. A member must be inside exactly this owner with no other run marker; an escape must carry exactly this owner's marker and be outside every owner. A member whose environment cannot be read is ambiguous.
+   - **What `stop` does.** It signals what is proved, then raises, listing what was not proved. `empty` is false once anything was ever ambiguous, and `ambiguous()` reports it for the coordinator's pause or failure.
+   - **Tests:**
+     - stopping Enzo itself with cross-marked ranks: only mpirun is signalled, the ranks stay alive; then the other order (the worker): the same;
+     - a foreign marker that appears in a rank's environment between the scan and the pin: that rank is not signalled, the other one is;
+     - an ambiguity that is gone still keeps the owner open.
+2. **Escapes by (pid, start); no leader waited for.**
+   - **Identity.** `Owner.escapes` is a set of (pid, start). A current escape in the scan blocks `empty`.
+   - **Leaders.** `reap` skips every registered leader.
+   - **Fake-table tests:**
+     - one pid seen as two escapes with different starts: both kept; the live second one keeps `empty` false and is signalled by its own identity; once it is gone, `empty` is true and the owner stays breached;
+     - an escape history naming the worker's zombie leader: neither leader is ever waited for.
+3. **The sequential anchor is proved, and incomplete cleanup stays open.**
+   - **ECHILD** from `waitid` raises `CleanupIncomplete`; it is never taken for a live child.
+   - **`_held(p)`** requires a positive proof: an unconsumed Popen, `waitid(WNOWAIT)` seeing the child, the controller as parent, and the start time recorded at launch (`p.stg04_start`). Every signal and every closure needs it.
+   - **Incomplete cleanup.** A cleanup that cannot be proved raises `CleanupIncomplete`, and the Popen is kept in `_UNSETTLED` for the controller's life, so neither we nor subprocess's own clean-up of dropped Popens takes the leader's status. Segment 1 turns that into a chunk failure with the attempt record still open, so the next start reconciles first and nothing advances.
+   - **Recovery.** `owners` counts the session's zombies too.
+   - **Tests:**
+     - a leader consumed outside its Popen: `_kill_group` sends no `killpg` at all and returns false, and `_exited_nowait` raises;
+     - a session listing that never proves the launch gone: `execute_enzo` raises `CleanupIncomplete` and the leader is still unconsumed and held;
+     - a rank in its own group that exits before the leader: an ordinary rc 0.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
