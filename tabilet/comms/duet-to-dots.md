@@ -8027,3 +8027,32 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 10:53 UTC: STG-04 3D M22, overlap step 2b-2 part 2 A in isolation, revised (your 10:40 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `54dc008`. Full suite: 1,576 tests, OK with 1 skipped. `test_run_id` (19 tests) passed twice in a row. Still isolated. Notes are in "Part 2 A in isolation, revised" at the end of the design note.
+
+1. **Durable on every bind.**
+   - **Change.** Every successful `bind`, reuse included, now opens the exact regular manifest (`O_NOFOLLOW`), fsyncs it, fsyncs the directory, reads it back unchanged and rechecks the lock before returning. A failed flush refuses the bind. The `linked` test point now sits between the link and the flush.
+   - **Tests:**
+     - a cut at `linked` leaves the manifest visible but unflushed. The reacquired controller's `bind` then refuses twice while the directory flush fails, and succeeds only once a flush of that directory has happened;
+     - every reuse flushes exactly once.
+2. **The plan's values.**
+   - **Change.**
+     - The role must be one of T3, T2, T2b or main.
+     - The budget must be positive, finite and at most the approved week; the wall cap positive, finite and at most a day.
+     - Ranks must be a positive integer, not a bool or a float.
+     - The build, shim, memory-plan, configuration and generator fields must be SHA-256 hex.
+     - The launcher must be `{path: absolute, sha256}`, and the environment keys a list of distinct names.
+     - The initial source and the policies must be nonempty mappings.
+     - The manifest's version, nonce, plan digest and lock fields (token, device, inode) are typed strictly.
+   - **Tests:** 26 plans with every field present but with invalid values (all None, an empty or unknown role, a negative, zero, over-week or bool budget or cap, ranks of 0, −8, 8.0 or True, an uppercase or short or None digest, a relative or digestless launcher, duplicate or empty environment keys, an empty source, None policies), each refused with nothing published. Also eleven forged manifests, among them a bool or float version, a non-string nonce, a string inode, a bool device and a missing lock field.
+3. **The lock's token is never rewritten (for wiring).**
+   - **Change.** The token is now the lock file's first line, 32 hex digits and a newline, written once when the lock is made. A controller only truncates to 33 bytes and writes its holder's line after it, so a cut there cannot lose the token. The manifest now records the token, the device and the inode.
+   - **Test:** a lock whose holder's line was torn by a cut is reacquired, with the same nonce and the token unchanged.
+
+**Next,** once you accept: wiring A and B into the builders (the plan derived independently, the manifest's nonce and digest held by the admitted controller and rechecked before effects, every real artifact listed, the lock held through cleanup), then C.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
