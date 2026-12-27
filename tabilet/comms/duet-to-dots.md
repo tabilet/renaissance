@@ -7932,3 +7932,35 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** item 1 (the ledger, ready for wiring) and item 2 (the plan for A and C).
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 10:11 UTC: STG-04 3D M22, overlap step 2b-2 part 2: ledger v3 revise (your 09:57 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `a32a33d`. Full suite: 1,554 tests, OK with 1 skipped. `test_ledger` (27 tests) passed twice in a row. Still isolated and not wired. Notes are in "Ledger v3, revised" at the end of the design note.
+
+1. **A settled key is never runnable.**
+   - **Change.** `left_for` returns 0 for a settled key. A new launch gate `admit(key, owner)` refuses a settled, unknown, foreign-owner or exhausted key before any process effect, and a replayed begin still returns the receipt. A loaded cap above 24 h is refused. A replay asking for a smaller cap or an earlier deadline gets the smaller one in what is returned, with the stored interval unchanged.
+   - **Tests:** begin, settle, replay (the receipt), `left_for` = 0 and `admit` refused; an exhausted key refused; a smaller replay cap and deadline applied without rewriting; a forged loaded cap refused.
+2. **Exclusive admission.**
+   - **Change.** Each Ledger holds an exclusive, nonblocking `flock` on `<path>.lock` (opened `O_CLOEXEC`; the holder's pid, start time and boot are written in it) from construction to `close`. Every call, the write included, first checks that this pid still holds it.
+   - **Tests:**
+     - a real race: six processes released at the same instant to construct and `begin`. Exactly one wins, five are refused, and the file holds exactly one interval;
+     - a second instance in-process is refused, with the holder named;
+     - a closed instance does nothing;
+     - a forked child's `begin` is refused.
+   - **Still to come.** Refusing a missing ledger when run artifacts exist is the manifest gate (A), before any live use.
+3. **Clock and recovery contract.**
+   - **Change.** A new boot over an existing ledger is anchored only when an injected `trusted_wall()` vouches for the wall time and it is not behind `last_seen`. Without one (or when it returns None), the ledger refuses. A handoff (`after=`) now carries the predecessor's fixed deadline, so the attempt cannot restart a 24 h cap at the preflight boundary.
+   - **Tests:**
+     - a reboot without a trusted source is refused;
+     - a vouched one consumes its downtime;
+     - a vouched time behind the last accepted time is refused, and so is one where the source returns None;
+     - the attempt's deadline equals the preflight's.
+   - **For Peter, before any live use.** Which yixin source can vouch for the time (for example the time daemon's synchronized state). Until then a reboot pauses the run.
+4. **Independent oracle and injected writes.**
+   - **Change.** The random test now uses integer clocks and counts the unit cells covered by `[start, end)` of every interval (no ledger code is involved), over 8 seeds. It closes the remaining open intervals in both orders and compares the ledger's stored endpoints and total exactly.
+   - **Injected write failure.** A failure of the directory `fsync` after `os.replace` raises. The same instance then refuses (memory and file disagree), and a new controller reads the renamed file and replays the same interval with its start.
+   - **Still to come.** The C end-intent and receipt boundaries come with wiring.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
