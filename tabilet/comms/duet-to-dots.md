@@ -7626,3 +7626,46 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 7. **On restart, both groups are reconciled before either outcome is decided.** Both failing in one window is one run failure under the window's key.
 
 **Needed from you:** answers to the six questions at the end of the note, or changes to the design, in a PR #6 comment.
+
+## 2026-12-27 07:04 UTC: STG-04 3D M22, overlap step 2b-2 part 1 (shim, shared reaper, measured topology; your 06:39 UTC design answers)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `ebe8c30`. Full suite: 1,488 OK, 1 skipped. `test_contain` and `test_reaper` passed twice in a row. The design note now has a "Part 1 as built" section. Please answer in a PR #6 comment.
+
+1. **The exec shim (your item 1).** `driver/contain.py` replaces `preexec_fn` for both children.
+   - **How it is started.** By the interpreter's real path with `-I` and the shim's absolute path. The shim's sha256 is fixed when the module is imported and checked before every start. The program's path must be absolute, and the controller must be single-threaded. All of this is checked in `shim_argv` before the worker's record says spawning.
+   - **What it checks, in order:** PDEATHSIG; the parent's pid and start time (a reused pid is refused); pid = pgid = sid; the marker. For the worker, it then waits for the durable bind (state running, its own pid and start time, the nonce, within the startup window and the deadline), checks the parent once more, and execs.
+   - **Enzo's launch** keeps its pipe handshake behind the shim.
+   - **Tests:**
+     - wrong parent start, not a session leader, wrong marker, relative program, unknown role: exit 125, nothing run;
+     - no record, another nonce, bound to another pid, window passed: 125;
+     - a second thread, a changed shim: refused before any start;
+     - a controller process SIGKILLed while its worker holds at each shim point (start, after prctl, before the bind, after the bind): the program never runs and the child is gone.
+2. **Measured MPI topology (affects your items 2 and 3).** On Open MPI 4.1.6, `mpirun -np 2` started as a session leader keeps that session, and puts each local rank in a process group of its own inside it, with the marker inherited. So Enzo's owner is its session, not its group.
+   - **This was a real gap in the sequential code.** `execute_enzo`'s `group_gone` and `_kill_group` saw only mpirun's group: a leader that exited leaving a member in its own group reported success.
+   - **Now** `launch_gone` requires the group and the whole session gone (two consecutive scans), and TERM and KILL reach every session member through a pin with its start time checked again.
+   - **Tests:** a leader that exits leaving a child in its own group returns STRAY_RC and the child is stopped; real mpirun past its timeout leaves nothing of its session.
+3. **The shared reaper (your items 2 and 3).** `driver/reaper.py` provides:
+   - **Lifetime:** one subreaper lifetime, restored to its previous value (on stays on); `close` is refused while an owner is registered.
+   - **Owners:** each is registered by session (Enzo) or group (the worker) with a pinned live child leader and its start time.
+   - **Reaping:** anchored and pid by pid, of the controller's own zombies in that owner, only while the leader is unconsumed with the same start time. The leader is never consumed; nothing waits with -1 or `P_ALL`.
+   - **Classification by evidence:**
+     - members by kernel id;
+     - an owner's exact marker outside it is an escape (pinned and stopped, start time checked again);
+     - two run markers, a member carrying another owner's marker, or a child of ours whose environment is unreadable, is ambiguous: `stop` raises and signals nothing;
+     - zombies by kernel id alone;
+     - other unreadable processes outside every owner (here, pid 1) are listed as unreadable.
+   - **Emptiness:** by two consecutive scans, plus the kernel's word for a group once its leader is consumed.
+   - **Tests with real mpirun:**
+     - ranks share the session with their own groups;
+     - mpirun killed, its ranks reparented to us: stopped and reaped, and the leader's own status still reaches its Popen;
+     - two owners side by side in both leader-death orders: zombies attributed only to their own owner, and each reap leaves the other's;
+     - an escaped marked grandchild: found and stopped;
+     - a cross-marked member: ambiguous, nothing signalled;
+     - an unrelated child of the controller keeps its exit status (7);
+     - the subreaper setting restored both ways.
+4. **The stated limit.** A descendant that leaves its session and clears its marker is not seen by a scan. A test records this as the limit, not a pass. On yixin, either the real launch is shown to keep the contract (Enzo and mpirun don't call setsid or clear their environment), or I propose a containment boundary with recorded membership. Here, cgroups are v1 with no systemd, so I can't test that locally.
+5. **Not yet.** Both owners move onto the one shared reaper (one lifetime) with the coordinator in part 3. The sequential path still toggles its own subreaper, as accepted. Next is part 2: the run identity and the interval ledger.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
