@@ -56,6 +56,11 @@ SPEC_FIELDS = BODY_FIELDS | {"nonce", "bind"}
 BIND_FIELDS = {"t0", "run", "path", "seal", "prev", "spec"}
 OK, FAILED, BROKEN, SOURCE, PREDECESSOR = 0, 1, 2, 3, 4
 OUTCOMES = {OK: "ok", FAILED: "failed", BROKEN: "broken", SOURCE: "source", PREDECESSOR: "predecessor"}
+class NotLaunched(Exception):
+    """The try was journaled but its worker was never begun (no time was left at the start):
+    not a miss of the check rule."""
+
+
 RESERVE_FRACTION = 0.25
 RESERVE_MAX_S = 3600.0
 VERDICT_FIELDS = {"key", "nonce", "deadline", "spec", "exit", "timed_out", "late", "stray", "outcome"}
@@ -69,37 +74,70 @@ def spec_digest(body):
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def verdict_problems(v):
-    """Whether a verdict is whole and its outcome agrees with its exit and flags."""
+def _int(x):
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _finite(x):
     import math
-    if not isinstance(v, dict) or set(v) != VERDICT_FIELDS:
-        return ["fields"]
-    p = []
-    if not (isinstance(v["deadline"], (int, float)) and not isinstance(v["deadline"], bool)
-            and math.isfinite(v["deadline"])):
-        p.append("deadline")
-    flags = (v["timed_out"], v["late"], v["stray"])
-    if not all(isinstance(f, bool) for f in flags) or sum(flags) > 1:
-        p.append("flags")
-    o, code = v["outcome"], v["exit"]
-    if o in EXIT_OF:
-        if code != EXIT_OF[o] or any(flags):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _hex64(x):
+    return isinstance(x, str) and len(x) == 64 and set(x) <= set("0123456789abcdef")
+
+
+def verdict_problems(v):
+    """Whether a verdict is whole, of exact types, and its outcome agrees with its exit and
+    flags. Never raises."""
+    try:
+        if not isinstance(v, dict) or set(v) != VERDICT_FIELDS:
+            return ["fields"]
+        p = []
+        if not (isinstance(v["key"], str) and isinstance(v["nonce"], str) and _hex64(v["spec"])):
+            p.append("identity")
+        if not _finite(v["deadline"]):
+            p.append("deadline")
+        flags = (v["timed_out"], v["late"], v["stray"])
+        if not all(isinstance(f, bool) for f in flags) or sum(flags) > 1:
+            p.append("flags")
+        o, code = v["outcome"], v["exit"]
+        if not (code is None or _int(code)):
+            p.append("exit")
+        elif o in EXIT_OF:
+            if code != EXIT_OF[o] or any(flags):
+                p.append("outcome")
+        elif o in ("timeout", "late", "stray"):
+            if not v[{"timeout": "timed_out", "late": "late", "stray": "stray"}[o]]:
+                p.append("outcome")
+        elif o == "unknown":
+            if any(flags) or code in EXIT_OF.values():
+                p.append("outcome")
+        else:
             p.append("outcome")
-    elif o == "timeout":
-        if not v["timed_out"]:
-            p.append("outcome")
-    elif o == "late":
-        if not v["late"]:
-            p.append("outcome")
-    elif o == "stray":
-        if not v["stray"]:
-            p.append("outcome")
-    elif o == "unknown":
-        if any(flags) or code in EXIT_OF.values():
-            p.append("outcome")
-    else:
-        p.append("outcome")
-    return p
+        return p
+    except Exception:
+        return ["malformed"]
+
+
+def receipt_problems(r, rec, margin_s):
+    """Whether an acceptance receipt is whole, of exact types, for its record, and stamped inside
+    the try's interval before the acceptance boundary (the deadline less the margin). Never
+    raises."""
+    try:
+        if not isinstance(r, dict) or set(r) != RECEIPT_FIELDS:
+            return ["fields"]
+        if not (r["key"] == rec["key"] and r["nonce"] == rec["nonce"] and r["deadline"] == rec["deadline"]
+                and r["spec"] == rec["bind"].get("spec")):
+            return ["not this record's"]
+        if not (_hex64(r["reducer"]) and _hex64(r["reference"])):
+            return ["digests"]
+        c = r["completed"]
+        if not (_finite(c) and rec["started"] <= c < rec["deadline"] - margin_s):
+            return ["completion time"]
+        return []
+    except Exception:
+        return ["malformed"]
 
 
 def _no_clobber(path, obj):
@@ -213,13 +251,34 @@ class WorkerAnalysis:
         grace periods, else a quarter of the allowance, at most an hour."""
         return max(3 * self.owner.grace_s, min(RESERVE_MAX_S, RESERVE_FRACTION * max(0.0, allowance_s)))
 
+    def margin_s(self, rec):
+        """The acceptance boundary is the deadline less this: a receipt must be stamped before it,
+        and the stamp, the write and its flushes must all finish before the deadline."""
+        return min(self.owner.grace_s, self.reserve_s(rec["deadline"] - rec["started"]) / 3)
+
     def can_start(self, left_s):
         allowance = min(w.DAY_S, left_s)
         return allowance > self.reserve_s(allowance)
 
+    def binding_problems(self, rec, i, path, seal, prev, t0, run):
+        """Whether a record (open or archived) is exactly this journaled try's: its save, start,
+        run, path, seal, predecessors, and the digest of the spec the parent would write now."""
+        try:
+            b = rec["bind"]
+            want = spec_digest(self.body(rec["key"], i, path, seal, prev, t0, run))
+            ok = (rec["save"] == i and set(b) == BIND_FIELDS and rec["started"] == t0 and b["t0"] == t0
+                  and b["run"] == run and b["seal"] == seal and b["path"] == path and b["prev"] == prev
+                  and b["spec"] == want)
+            return [] if ok else [f"the worker record of {rec['key']} is not bound to its journaled try"]
+        except Exception:
+            return ["the worker record is malformed"]
+
     # -- the record, open or archived ----------------------------------------------------------
     def record_of(self, key):
-        rec = self.owner.record()
+        try:
+            rec = self.owner.record()
+        except (OSError, ValueError):
+            return None
         if rec is not None and rec["key"] == key:
             return rec
         p = os.path.join(self.owner.root, "workers", str(key) + ".json")
@@ -230,17 +289,20 @@ class WorkerAnalysis:
             return None
         return rec if not w.record_problems(rec) and rec.get("key") == key else None
 
+    def begun(self, key):
+        """Whether a worker was ever begun for the try: its record, open or archived, or its spec."""
+        return self.record_of(key) is not None or os.path.exists(os.path.join(self.specs, str(key) + ".json"))
+
     # -- the verdict and the acceptance receipt ------------------------------------------------
-    def verdict(self, key):
-        """The parent's verdict on the try's worker, authenticated against the try's own record
-        (open or archived): the same nonce, deadline and spec, and an outcome that agrees with its
-        exit and flags. None when there is no such verdict."""
+    def verdict(self, key, rec=None):
+        """The parent's verdict on the try's worker, authenticated against the try's own record:
+        the same nonce, deadline and spec, and exact types that agree. None when there is none."""
         try:
             with open(os.path.join(self.verdicts, str(key) + ".json")) as f:
                 v = json.load(f)
         except (OSError, ValueError):
             return None
-        rec = self.record_of(key)
+        rec = rec or self.record_of(key)
         if rec is None or verdict_problems(v) or v["key"] != key or v["nonce"] != rec["nonce"] \
                 or v["deadline"] != rec["deadline"] or v["spec"] != rec["bind"].get("spec"):
             return None
@@ -251,33 +313,52 @@ class WorkerAnalysis:
         _no_clobber(os.path.join(self.verdicts, key + ".json"),
                     dict(kw, key=key, nonce=rec["nonce"], deadline=rec["deadline"], spec=rec["bind"]["spec"]))
 
-    def receipt(self, key, entry=None):
-        """The parent's on-time acceptance receipt for the try, authenticated like its verdict
-        and, given an entry, naming that entry's two digests. None when there is none."""
+    def receipt(self, key, entry=None, rec=None):
+        """The on-time acceptance receipt for the try, for its own record, with no revocation and,
+        given an entry, naming that entry's two digests. None when there is none."""
+        rec = rec or self.record_of(key)
+        if rec is None or os.path.exists(os.path.join(self.verdicts, str(key) + ".late.json")):
+            return None
         try:
             with open(os.path.join(self.verdicts, str(key) + ".accepted.json")) as f:
                 r = json.load(f)
         except (OSError, ValueError):
             return None
-        rec = self.record_of(key)
-        if rec is None or not isinstance(r, dict) or set(r) != RECEIPT_FIELDS or r["key"] != key \
-                or r["nonce"] != rec["nonce"] or r["deadline"] != rec["deadline"] \
-                or r["spec"] != rec["bind"].get("spec") or not isinstance(r["completed"], (int, float)) \
-                or not r["completed"] < rec["deadline"]:
+        if receipt_problems(r, rec, self.margin_s(rec)):
+            return None
+        try:
+            with open(os.path.join(self.verdicts, str(key) + ".sealed.json")) as f:
+                sealed = json.load(f)
+            if not (isinstance(sealed, dict) and set(sealed) == {"key", "nonce", "checked"} and sealed["key"] == key
+                    and sealed["nonce"] == rec["nonce"] and _finite(sealed["checked"])
+                    and r["completed"] <= sealed["checked"] < rec["deadline"]):
+                return None
+        except (OSError, ValueError, TypeError):
             return None
         if entry is not None and (r["reducer"] != entry.get("reducer") or r["reference"] != entry.get("reference")):
             return None
         return r
 
     def _accept(self, key, rec, entry):
-        """Record the on-time completion of the pair, or refuse a late one (no receipt)."""
+        """The durable final boundary: the receipt is stamped before the acceptance boundary
+        (deadline less the margin) and its write, link and flushes finish before the deadline;
+        otherwise no acceptance (a revocation is written once if the receipt was already linked)."""
         from experiments.stg04_3d.driver import processing as pr
-        now = self.clock()
-        if not now < rec["deadline"]:
-            raise pr.PairFailed("the try reached its absolute deadline before its pair was accepted")
+        stamp = self.clock()
+        if not stamp < rec["deadline"] - self.margin_s(rec):
+            raise pr.PairFailed("the try reached its acceptance boundary before its pair was accepted")
         _no_clobber(os.path.join(self.verdicts, key + ".accepted.json"),
                     {"key": key, "nonce": rec["nonce"], "deadline": rec["deadline"], "spec": rec["bind"]["spec"],
-                     "reducer": entry["reducer"], "reference": entry["reference"], "completed": now})
+                     "reducer": entry["reducer"], "reference": entry["reference"], "completed": stamp})
+        self.hook("receipt-written")
+        checked = self.clock()
+        if not checked < rec["deadline"]:
+            _no_clobber(os.path.join(self.verdicts, key + ".late.json"), {"key": key, "nonce": rec["nonce"]})
+            raise pr.PairFailed("the try's acceptance receipt was not durable before its absolute deadline")
+        # the seal records that the receipt was already durable before the deadline: acceptance is
+        # final only with it, so a death between the two leaves no acceptance
+        _no_clobber(os.path.join(self.verdicts, key + ".sealed.json"),
+                    {"key": key, "nonce": rec["nonce"], "checked": checked})
         self.hook("accepted")
         return entry
 
@@ -299,16 +380,14 @@ class WorkerAnalysis:
         found = try_of(rec["key"])
         if found is None:
             self._pause(f"the worker record of {rec['key']} names no journaled try")
-        t, b = found["t"], rec["bind"]
-        want = spec_digest(self.body(rec["key"], found["save"], found["path"], found["seal"], found["prev"],
-                                     t.get("t0"), t.get("run", 0)))
-        if found["save"] != rec["save"] or set(b) != BIND_FIELDS or rec["started"] != t.get("t0") \
-                or b["t0"] != t.get("t0") or b["run"] != t.get("run", 0) or b["seal"] != found["seal"] \
-                or b["path"] != found["path"] or b["prev"] != found["prev"] or b["spec"] != want:
-            self._pause(f"the worker record of {rec['key']} is not bound to its journaled try")
+        t = found["t"]
+        bad = self.binding_problems(rec, found["save"], found["path"], found["seal"], found["prev"],
+                                    t.get("t0"), t.get("run", 0))
+        if bad:
+            self._pause("; ".join(bad))
         if t.get("state") == "started":
-            return got                         # the runner settles it once the try is charged
-        self.owner.settle(rec["key"])          # the try has its outcome, so it was charged
+            return got                         # the runner finishes the try, then closes it
+        self.owner.settle(rec["key"])          # the try has its final outcome, so it was debited
         if not self.owner.close():
             self._pause(f"the worker record of {rec['key']} could not be closed")
         return got
@@ -318,7 +397,7 @@ class WorkerAnalysis:
         from experiments.stg04_3d.driver import processing as pr
         left = self.remaining_s()
         if not self.can_start(left):
-            self._pause("too little time left on the run's budget for the analysis worker")
+            raise NotLaunched("too little time left on the run's budget for the analysis worker")
         body = self.body(attempt, i, path, seal, prev, started, run)
         bind = {"t0": started, "run": run, "path": path, "seal": seal, "prev": prev, "spec": spec_digest(body)}
         rec = self.owner.begin(attempt, i, left, started=started, bind=bind)
@@ -346,18 +425,18 @@ class WorkerAnalysis:
             if self.clock() >= work_end:
                 timed_out = True
                 break
-            self.sleep(self.poll_s)
+            self.sleep(min(self.poll_s, max(0.0, work_end - self.clock())))
         late = not timed_out and self.clock() >= work_end
         self.hook("observed")
         rec = self.owner.record()
         stray = False
         if timed_out or late:
-            self.owner.reap()
+            self.owner.reap(deadline=rec["deadline"])
         elif rec["state"] == "running":
             others = self.owner.owners(rec)
             if others is None or [q for q in others if q != rec["pid"]]:
                 stray = True                   # descendants outlived the worker: its contract broke
-                self.owner.reap()
+                self.owner.reap(deadline=rec["deadline"])
         code = seen[1] if seen is not None and seen[0] == os.CLD_EXITED else None
         outcome = ("timeout" if timed_out else "late" if late else "stray" if stray
                    else OUTCOMES.get(code, "unknown"))
@@ -368,7 +447,7 @@ class WorkerAnalysis:
 
     def _settled_owners(self, rec):
         """Reconcile the record, giving members that are still exiting the owner's grace period
-        in real elapsed time, and never past the absolute deadline; then StopRun (the record kept)
+        in real elapsed time and never past the absolute deadline; then StopRun (the record kept)
         if anything may still run."""
         from experiments.stg04_3d.driver import chain
         t0 = self.monotonic()
@@ -376,9 +455,10 @@ class WorkerAnalysis:
             try:
                 return self.owner.reconcile()
             except chain.StopRun:
-                if self.monotonic() - t0 >= self.owner.grace_s or not self.clock() < rec["deadline"]:
+                left = min(self.owner.grace_s - (self.monotonic() - t0), rec["deadline"] - self.clock())
+                if left <= 0:
                     raise
-                self.sleep(0.1)
+                self.sleep(min(0.1, left))
 
     def _act(self, i, path, seal, prev, attempt, authenticate, v):
         """What a verdict means, checked by the parent itself."""
@@ -389,7 +469,7 @@ class WorkerAnalysis:
         if o == "ok":
             rec = self.record_of(attempt)
             entry = self.processor.publish(i, path, seal, prev, attempt, authenticate=authenticate,
-                                           fence=self.fence(v["deadline"]))
+                                           fence=self.fence(v["deadline"] - self.margin_s(rec)))
             return self._accept(attempt, rec, entry)
         if o == "source":
             bad = authenticate() if authenticate is not None else ["no check of the dump"]
@@ -406,22 +486,31 @@ class WorkerAnalysis:
                 "stray": "left processes running after it exited"}.get(o, f"exited with {v['exit']}")
         raise pr.PairFailed(f"the analysis worker of {attempt} {what}")
 
-    def recover(self, i, path, seal, prev, key, authenticate):
-        """A try a death left started. Stored records already there are its result only with its
-        on-time acceptance receipt naming them; otherwise, with an "ok" verdict, the pair is
-        published again under the same fence and accepted; a typed verdict is re-checked; with no
-        authenticated verdict nothing is adopted. Returns the entry or None (interrupted); raises
-        as `_act` does, PairFailed for the try's own failure or for stores with no receipt."""
+    def recover(self, i, path, seal, prev, key, authenticate, t0, run):
+        """A try a death left started, decided from authenticated evidence only. Raises
+        NotLaunched when no worker was ever begun for it. Its record (open or archived) must be
+        bound to this journaled try, or the run pauses. Stored records are its result only with an
+        authenticated "ok" verdict and an on-time receipt naming them; otherwise, with an "ok"
+        verdict and no stores, the pair is published again under the fence and accepted; a typed
+        verdict is re-checked; with no authenticated verdict nothing is adopted (None)."""
         from experiments.stg04_3d.driver import processing as pr
+        if not self.begun(key):
+            raise NotLaunched(f"no worker was begun for {key}")
+        rec = self.record_of(key)
+        if rec is None:
+            return None                        # a spec with no whole record: nothing to stand on
+        bad = self.binding_problems(rec, i, path, seal, prev, t0, run)
+        if bad:
+            self._pause("; ".join(bad))
+        v = self.verdict(key, rec)
         stored = {k: self.processor._stored(k, i) for k in pr.PASSES}
-        if any(v is not None for v in stored.values()):
-            if any(v is None for v in stored.values()):
-                raise pr.PairFailed(f"try {key} left an incomplete pair and no acceptance")
+        if any(x is not None for x in stored.values()):
+            if v is None or v["outcome"] != "ok" or any(x is None for x in stored.values()):
+                raise pr.PairFailed(f"try {key} left stored records with no accepted, on-time result")
             entry = self.processor.adopt(i, path, seal, prev, key, authenticate=authenticate)
-            if entry is None or self.receipt(key, entry) is None:
+            if entry is None or self.receipt(key, entry, rec) is None:
                 raise pr.PairFailed(f"try {key}'s stored pair has no on-time acceptance receipt")
             return entry
-        v = self.verdict(key)
         if v is None:
             return None
         return self._act(i, path, seal, prev, key, authenticate, v)

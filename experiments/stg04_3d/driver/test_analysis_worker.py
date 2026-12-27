@@ -74,6 +74,7 @@ class Worker(Processing):
         super().setUp()
         self.t[0] = time.time()                 # the runner's clock, in step with the worker's
         self.ledger_path = os.path.join(self.root, "ledger.json")
+        self.applied = []
 
     def tearDown(self):
         try:
@@ -97,7 +98,13 @@ class Worker(Processing):
 
     def wire(self, r):
         led = self.ledger()
-        r.charge = led.charge
+
+        def charge(s, key=None):
+            ok = led.charge(s, key)
+            if ok:
+                self.applied.append((key, s))         # what the ledger actually took
+            return ok
+        r.charge = charge
         r.remaining_s = led.remaining_s
         return led
 
@@ -272,14 +279,14 @@ class Runner(Worker):
                 raise dead
         if where in ("ended", "archived", "removed"):
             self.r.analysis.owner.hook = die
-        elif where == "verdict":
+        elif where in ("verdict", "receipt-written", "accepted"):
             self.r.analysis.hook = die
         elif where == "publish":
             def publish(*a, **k):
                 self.tick()
                 raise dead
             self.r.processor.publish = publish
-        elif where == "process-charged":
+        else:                                   # decided, debited, released
             self.r.hook = die
         with self.assertRaises(s2.SimulatedCrash):
             self.r.step()
@@ -288,28 +295,89 @@ class Runner(Worker):
         again.step()
         return again, died_used
 
+    def accounted(self, r, t):
+        """The try's debits: each taken once by the ledger, contiguous from its start, and the
+        ledger's own takings for the try summing to exactly that interval."""
+        ds = r.worker_debits(t["key"])
+        keys = self.ledger().keys
+        for d in ds:
+            self.assertEqual(keys.count(d["key"]), 1)
+        self.assertEqual(ds[0]["key"], t["key"])
+        self.assertAlmostEqual(sum(d["s"] for d in ds), ds[-1]["until"] - t["t0"])
+        took = sum(s for k, s in self.applied if k == t["key"] or k.startswith(t["key"] + "/"))
+        self.assertAlmostEqual(took, ds[-1]["until"] - t["t0"])   # the ledger's total for the try
+        return ds
+
     def test_every_cut_charges_each_interval_of_the_try_once_and_loses_none(self):
-        for where in ("ended", "verdict", "publish", "process-charged", "archived", "removed"):
+        before_debit = ("ended", "verdict", "receipt-written", "accepted", "publish", "decided")
+        after_debit = ("debited", "archived", "removed", "released")
+        for where in before_debit + after_debit:
             with self.subTest(where):
                 self.tearDown()
                 self.setUp()
                 again, died_used = self.cut(where)
                 t = again.checks["0"]["tries"][0]
-                self.assertEqual(t["state"], "passed")
-                ds = t["debits"]
-                keys = self.ledger().keys
-                for d in ds:
-                    self.assertEqual(keys.count(d["key"]), 1)              # each interval once
-                self.assertAlmostEqual(sum(d["s"] for d in ds), ds[-1]["until"] - t["t0"])   # contiguous
-                self.assertEqual(ds[0]["key"], KEY)
-                if where in ("process-charged", "archived", "removed"):    # after the try's own debit
-                    self.assertEqual([d["key"] for d in ds], [KEY, KEY + "/recovery-1"])
-                    self.assertGreater(ds[1]["s"], 0)                      # the recovery is charged too
-                else:
-                    self.assertEqual([d["key"] for d in ds], [KEY])
-                    self.assertGreater(ds[0]["s"], self.archived(KEY)["charge_s"])   # the whole try
+                # a death between the receipt and its seal leaves no acceptance: a miss, and the retry
+                self.assertEqual(t["state"], "failed" if where == "receipt-written" else "passed")
+                self.assertNotIn("pending", t)
+                ds = self.accounted(again, t)
+                n = 2 if where in before_debit else 3            # before and after the release, per finish
+                self.assertEqual([d["key"] for d in ds], [KEY] + [f"{KEY}/part-{k}" for k in range(1, n)])
                 self.assertEqual(self.archived(KEY)["state"], "settled")
                 self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+                self.assertEqual(len(again.processed), 1)       # its pair once, never twice
+
+    def test_a_second_death_in_recovery_finishes_the_decided_outcome_once(self):
+        cases = {"passed": "ok", "failed": "once", "source changed": "source"}
+        for outcome, kind in cases.items():
+            for second in ("debited", "archived", "removed", "released"):
+                with self.subTest(outcome=outcome, second=second):
+                    self.tearDown()
+                    self.setUp()
+                    self.runner_with([["sample"], ["sample"], ["sample"]], kind=kind)
+                    self.r.step()
+                    if outcome == "source changed":
+                        self.r._live_seal = lambda x: ["the parent finds the dump changed too"]
+
+                    def first(point):
+                        if point == "decided":
+                            raise s2.SimulatedCrash("died once the outcome was decided")
+                    self.r.hook = first
+                    with self.assertRaises(s2.SimulatedCrash):
+                        self.r.step()
+                    decided = self.read()["checks"]["0"]["tries"][0]
+                    self.assertEqual((decided["state"], decided["pending"]["state"]), ("started", outcome))
+                    again = self.restarted([["sample"]], kind=kind)   # the same factory: it is bound
+                    if outcome == "source changed":
+                        again._live_seal = lambda x: ["changed"]
+
+                    def die(point):
+                        if point == second:
+                            raise s2.SimulatedCrash(f"died again at {second}")
+                    if second in ("archived", "removed"):
+                        again.analysis.owner.hook = die
+                    else:
+                        again.hook = die
+                    with self.assertRaises(s2.SimulatedCrash):
+                        again.step()
+                    third = self.restarted([["sample"]], kind=kind)
+                    if outcome == "source changed":
+                        third._live_seal = lambda x: ["changed"]
+                        with self.assertRaises(s2.Terminal):
+                            third.step()
+                    else:
+                        third.step()
+                    t = third.checks["0"]["tries"][0]
+                    self.assertEqual(t["state"], outcome)
+                    self.accounted(third, t)
+                    if outcome == "passed":
+                        self.assertEqual(len(third.processed), 1)
+                    elif outcome == "failed":
+                        self.assertEqual(third.checks["0"]["tries"][1]["state"], "passed")
+                        self.assertEqual(len(third.processed), 1)
+                    else:
+                        self.assertTrue(third.checks["0"]["final"])
+                        self.assertEqual(len(third.failures), 0)
 
     def died_at_verdict(self):
         self.runner_with([["sample"], ["sample"], ["sample"]])
@@ -386,7 +454,7 @@ class Runner(Worker):
             proc.check = check
         if crash:
             def die(point):
-                if point == "process-charged" and crossed:
+                if point == "debited" and crossed:
                     raise s2.SimulatedCrash("died after the late commit, before the outcome")
             self.r.hook = die
             with self.assertRaises(s2.SimulatedCrash):
@@ -462,6 +530,188 @@ class Runner(Worker):
             bare.load(self.read())                         # no analysis worker: refused just the same
         self.assertEqual(open(path).read(), before)        # not set aside
         self.assertEqual(self.ledger().used_s, used)
+        os.kill(p.pid, 9)
+        p.wait()
+
+    def test_refused_reloads_then_a_good_one_charge_each_interval_once(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+
+        def die(point):
+            if point == "decided":
+                raise s2.SimulatedCrash("died once the outcome was decided")
+        self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        good = self.read()
+        bad = json.loads(json.dumps(good))
+        bad["resume"]["cycle"] = bad["resume"]["cycle"] + 1        # a journal this run refuses
+        for _ in range(2):                                         # refused twice
+            again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+            self.wire(again)
+            self.analysis(again)
+            with self.assertRaises(ValueError):
+                again.load(bad)
+        again = self.restarted([["sample"]])                       # then the good journal
+        again.step()
+        t = again.checks["0"]["tries"][0]
+        self.assertEqual(t["state"], "passed")
+        ds = self.accounted(again, t)
+        self.assertEqual(len(ds), 4)                               # two refusals, then before and after release
+
+    def test_a_budget_gone_at_the_durable_start_is_no_miss(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        real = self.r.analysis.can_start
+        calls = []
+
+        def can_start(left):
+            calls.append(left)
+            return len(calls) == 1 and real(left)                  # true for the runner, gone for the worker
+        self.r.analysis.can_start = can_start
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        t = self.r.checks["0"]["tries"][0]
+        self.assertEqual(t["state"], "not launched")
+        self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+        self.r.analysis.can_start = real
+        self.r.step()                                              # the next try is the first miss-free one
+        self.assertEqual([x["state"] for x in self.r.checks["0"]["tries"]], ["not launched", "passed"])
+
+    def test_a_death_after_the_try_is_journaled_and_before_its_worker_begins_is_no_miss(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+
+        def die(point):
+            if point == "process-started":
+                raise s2.SimulatedCrash("died after the try was journaled")
+        self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        again = self.restarted([["sample"]])
+        again.step()
+        self.assertEqual([x["state"] for x in again.checks["0"]["tries"]], ["not launched", "passed"])
+
+    def test_an_archived_record_with_altered_inputs_is_not_the_try_s(self):
+        for why in ("factory", "start"):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+
+                def die(point):
+                    if point == "removed":
+                        raise s2.SimulatedCrash("died after the record was archived")
+                self.r.analysis.owner.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+                state = self.read()
+                if why == "start":
+                    state["checks"]["0"]["tries"][0]["t0"] += 1
+                used = self.ledger().used_s
+                again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+                self.wire(again)
+                self.analysis(again, kind="fail" if why == "factory" else "ok")
+                with self.assertRaises(chain.StopRun):
+                    again.load(state)
+                self.assertEqual(self.ledger().used_s, used)
+
+    def test_stored_records_need_an_ok_verdict_and_a_whole_sealed_receipt(self):
+        for why in ("verdict failed", "no verdict", "completed bool", "completed -inf", "completed before start",
+                    "exit False", "exit 0.0", "no seal", "receipt crossed"):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+                point = "receipt-written" if why in ("no seal", "receipt crossed") else "accepted"
+
+                crossed = []
+
+                def die(p, point=point):
+                    if p == point:
+                        if why == "receipt crossed":
+                            if not crossed:            # the receipt's write ran past the deadline, once
+                                crossed.append(1)
+                                self.t[0] += 2 * w.DAY_S
+                            return
+                        raise s2.SimulatedCrash(f"died at {p}")
+                self.r.analysis.hook = die
+                if why == "receipt crossed":
+                    self.r.step()                          # refused at once: a miss, the retry passes
+                    tries = self.r.checks["0"]["tries"]
+                    self.assertEqual(tries[0]["state"], "failed")
+                    self.assertIn("not durable", tries[0]["why"])
+                    continue
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                vd = os.path.join(self.root, "worker-verdicts")
+                vp, rp = os.path.join(vd, KEY + ".json"), os.path.join(vd, KEY + ".accepted.json")
+
+                def edit(path, change):
+                    obj = json.load(open(path))
+                    os.remove(path)
+                    if change is not None:
+                        with open(path, "w") as f:
+                            f.write(json.dumps(change(obj)))
+                if why == "verdict failed":
+                    edit(vp, lambda v: dict(v, outcome="failed", exit=1))
+                elif why == "no verdict":
+                    edit(vp, None)
+                elif why.startswith("completed"):
+                    val = {"completed bool": True, "completed -inf": float("-inf"),
+                           "completed before start": 0.0}[why]
+                    edit(rp, lambda r: dict(r, completed=val))
+                elif why.startswith("exit"):
+                    edit(vp, lambda v: dict(v, exit=False if why == "exit False" else 0.0))
+                again = self.restarted([["sample"]])
+                again.step()
+                tries = again.checks["0"]["tries"]
+                self.assertEqual(tries[0]["state"], "failed")       # the stored pair is not its result
+                self.assertEqual(tries[1]["state"], "passed")
+                self.assertEqual(len(again.processed), 1)
+
+    def test_a_reload_under_a_wrong_root_touches_nothing(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        self.r.step()
+        st = self.r.processor.stores["reducer"]
+        path = os.path.join(st.root, "save0000.json")
+        with open(path, "a") as f:
+            f.write(" ")                                   # a damaged prefix record
+        before = open(path).read()
+        owner = self.r.analysis.owner
+        owner.begin("process-0-9-retry", 0, 10 ** 6)
+        p = owner.spawn(SLEEPER)
+        used = self.ledger().used_s
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+        self.wire(again)
+        a = self.analysis(again)
+        a.owner = w.WorkerOwner(os.path.join(self.root, "elsewhere"), clock=self.tick)
+        os.makedirs(a.owner.root)
+        with self.assertRaises(ValueError):
+            again.load(self.read())
+        self.assertEqual(open(path).read(), before)
+        self.assertEqual(self.ledger().used_s, used)
+        os.kill(p.pid, 9)
+        p.wait()
+
+    def test_cleanup_at_the_cap_keeps_the_record_and_waits_no_longer(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        owner = self.r.analysis.owner
+        owner.begin(KEY, 0, 30.0)
+        p = owner.spawn([sys.executable, "-c", "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                                               "time.sleep(60)"])
+        time.sleep(1.0)                                            # its TERM handler is set
+        self.t[0] += 31.0                                          # the cap has passed
+        t0 = time.monotonic()
+        left = owner.reap()                                        # TERM is ignored; no full grace is waited
+        self.assertLess(time.monotonic() - t0, owner.grace_s)
+        self.assertTrue(left)
+        self.assertTrue(os.path.exists(owner.path))                # unresolved: kept
         os.kill(p.pid, 9)
         p.wait()
 

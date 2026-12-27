@@ -28,6 +28,7 @@ the obsolete checkpoint of the same chunk deleted, after its seal is authenticat
 a receipt (a failed deletion keeps it held). Saves are never released here. All wall time,
 verification and sealing included, is charged once per attempt, before the attempt is closed."""
 from dataclasses import dataclass, field
+import json
 import os
 
 from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo
@@ -335,13 +336,8 @@ class Segment2Runner:
         for c in state["checks"].values():
             for t in (c or {}).get("tries", []):
                 if t.get("state") == "started" and isinstance(t.get("key"), str) and isinstance(t.get("t0"), (int, float)):
-                    if t.get("worker"):           # its journaled debits, then the time since the last
-                        ds = [d for d in t.get("debits", []) if isinstance(d, dict)]
-                        for d in ds:
-                            self.charge(d["s"], d["key"])
-                        until = ds[-1]["until"] if ds else t["t0"]
-                        self.charge(max(0.0, self.clock() - until),
-                                    t["key"] if not ds else f"{t['key']}/recovery-{len(ds)}")
+                    if t.get("worker"):           # through the debit log, which outlives the refusal
+                        self._charge_worker_try(t)
                     else:
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
 
@@ -373,10 +369,19 @@ class Segment2Runner:
             raise ValueError("a released save has no processed record")
         return ok
 
+    def _analysis_checks(self):
+        """A run with an analysis worker: its record lives in the run's root, and the run has its
+        budget and its keyed ledger. Checked before anything else the worker touches."""
+        if os.path.realpath(self.analysis.owner.root) != os.path.realpath(self.root):
+            raise ValueError("the analysis worker's record must live in the run's root")
+        if self.charge is None or self.remaining_s is None:
+            raise ValueError("a run with an analysis worker needs its budget and its keyed ledger")
+
     def _load_guard(self, state):
         """On reload, before any mutation or debit: an open worker record, or a worker's started
-        try, needs this runner's analysis worker; the record must reconcile (nothing of it can
-        run) and be bound to its journaled try (Dots, Dec 27 04:35 UTC, item 4)."""
+        try, needs this runner's analysis worker, in this run's root with its budget and ledger; the
+        open record must reconcile and be bound to its journaled try, and every worker's started
+        try with an archived record must be bound to it too (Dots, Dec 27 04:35 and 04:56 UTC)."""
         from experiments.stg04_3d.driver import worker as wk
         checks = state.get("checks") if isinstance(state.get("checks"), dict) else {}
         worker_tries = [t for c in checks.values() for t in (c or {}).get("tries", [])
@@ -386,29 +391,100 @@ class Segment2Runner:
             return
         if self.analysis is None:
             self.pause("a worker record or a worker's try is open, and this runner has no analysis worker")
+        self._analysis_checks()
+        done = state.get("done") if isinstance(state.get("done"), list) else []
+        processed = state.get("processed") if isinstance(state.get("processed"), list) else []
+        try_of = self._try_of(checks, done, processed)
         if opened:
-            done = state.get("done") if isinstance(state.get("done"), list) else []
-            processed = state.get("processed") if isinstance(state.get("processed"), list) else []
-            self.analysis.clear(self._try_of(checks, done, processed))
+            self.analysis.clear(try_of)
+        for t in worker_tries:
+            rec = self.analysis.record_of(t.get("key"))
+            found = try_of(t.get("key"))
+            if rec is not None and (found is None or self.analysis.binding_problems(
+                    rec, found["save"], found["path"], found["seal"], found["prev"], t.get("t0"), t.get("run", 0))):
+                self.pause(f"the worker record of {t.get('key')} is not bound to its journaled try")
+
+    # -- a worker try's debits: intents kept beside the journal ----------------------------------
+    def _debit_log(self):
+        p = os.path.join(self.root, "try-debits.json")
+        if not os.path.exists(p):
+            return p, {"identity": self.identity, "tries": {}}
+        with open(p) as f:
+            log = json.load(f)
+        if not isinstance(log, dict) or log.get("identity") != self.identity or not isinstance(log.get("tries"), dict):
+            raise ValueError("the try debit log is not this run's")
+        return p, log
 
     def _debit(self, t, end, key):
-        """A worker try's debit: its intent (key, seconds, interval end) journaled first, then the
-        keyed ledger charged, so a replay after any cut charges each interval once and loses none
-        (Dots, Dec 27 04:35 UTC, item 3)."""
-        until = t["debits"][-1]["until"] if t.get("debits") else t["t0"]
+        """A worker try's debit: its intent (key, seconds, interval end) written to the run's
+        debit log first, then the keyed ledger charged. The log stands apart from the journal, so a
+        refused reload keeps its intents too, and a replay after any cut charges each interval once
+        with its own fixed seconds (Dots, Dec 27 04:35 and 04:56 UTC)."""
+        p, log = self._debit_log()
+        ds = log["tries"].setdefault(t["key"], [])
+        until = ds[-1]["until"] if ds else t["t0"]
         d = {"key": key, "s": max(0.0, end - until), "until": max(end, until)}
-        t.setdefault("debits", []).append(d)
-        self._save()
+        ds.append(d)
+        from experiments.stg04_3d.driver import worker as wk
+        wk._atomic_json(p, log)
         self.charge(d["s"], d["key"])
 
+    def worker_debits(self, key):
+        return list(self._debit_log()[1]["tries"].get(key, []))
+
     def _charge_worker_try(self, t):
-        """Everything a worker try has cost up to now: the debits already journaled are replayed
-        (the ledger refuses a key twice), and the time since the last one is debited under the
-        try's key, or under its next recovery key once the try's own key has been debited."""
-        for d in t.get("debits", []):
+        """Everything a worker try has cost up to now: its logged debits replayed (the ledger
+        refuses a key twice), then the time since the last one, under the try's key the first
+        time and under its next part key after that."""
+        ds = self.worker_debits(t["key"])
+        for d in ds:
             self.charge(d["s"], d["key"])
-        n = len(t.get("debits", []))
-        self._debit(t, self.clock(), t["key"] if n == 0 else f"{t['key']}/recovery-{n}")
+        self._debit(t, self.clock(), t["key"] if not ds else f"{t['key']}/part-{len(ds)}")
+
+    def _worker_outcome(self, call):
+        """(state, why, entry) of a worker try's run or recovery; a death or a pause passes on."""
+        from experiments.stg04_3d.driver import analysis_worker as aw
+        pr = _processing()
+        try:
+            entry = call()
+            return ("passed" if entry else "interrupted"), None, entry
+        except (SimulatedCrash, chain.StopRun):
+            raise
+        except aw.NotLaunched as e:
+            return "not launched", str(e), None
+        except pr.SourceChanged as e:
+            return "source changed", str(e), None
+        except pr.PredecessorChanged as e:
+            return "predecessor changed", str(e), None
+        except Exception as e:                 # the try's own failure: one miss
+            return "failed", str(e) or type(e).__name__, None
+
+    def _finish_worker_try(self, i, c, t, state, why, entry):
+        """A worker try's end, in an order every cut can resume: the decision is journaled (the try
+        still started), its records are set aside on a miss, the time so far is debited, the
+        worker's record is settled and closed, the cleanup is debited, and only then the outcome,
+        its pair entry and any terminal verdict are saved together."""
+        if "pending" not in t:
+            t["pending"] = {"state": state, "why": why, "entry": entry}
+            self._save()
+        self._hook("decided")
+        p = t["pending"]
+        if p["state"] in ("failed", "interrupted"):
+            self.processor.set_aside(i, t["key"])      # records with no on-time receipt
+        self._charge_worker_try(t)
+        self._hook("debited")
+        self.analysis.release(t["key"])
+        self._hook("released")
+        self._charge_worker_try(t)                     # the release and archive, charged too
+        t.pop("pending")
+        t["state"] = p["state"]
+        t["why"] = p["why"] or t.get("why")
+        if p["entry"]:
+            self.processed.append(p["entry"])
+        if p["state"] == "source changed":
+            c["terminal"], c["final"] = p["why"], True
+        self._save()                                   # outcome, entry and verdict together
+        self._hook("processed")
 
     def _analysis_clear(self):
         """Before any launch, adoption, release or success: no worker record of the analysis is
@@ -420,11 +496,7 @@ class Segment2Runner:
             if os.path.exists(os.path.join(self.root, wk.RECORD)):
                 self.pause("a worker record is open, and this runner has no analysis worker to resolve it")
             return
-        if os.path.realpath(self.analysis.owner.root) != os.path.realpath(self.root):
-            raise ValueError("the analysis worker's record must live in the run's root")
-        if self.charge is None or self.remaining_s is None:
-            raise ValueError("a run with an analysis worker needs its budget and its keyed ledger")
-
+        self._analysis_checks()
         self.analysis.clear(self._try_of(self.checks, self.done, self.processed))
 
     def _try_of(self, checks, done, processed):
@@ -465,31 +537,33 @@ class Segment2Runner:
             c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
             replay = False
             for t in c["tries"]:
+                if t["state"] == "started" and t.get("worker"):   # a worker's try a death left open
+                    if self.analysis is None:
+                        self.pause(f"try {t['key']} was a worker's, and this runner has no analysis worker")
+                    if "pending" in t:                # decided before the death: finish it as decided
+                        q = t["pending"]
+                        state, why, entry = q["state"], q["why"], q["entry"]
+                    else:                             # eligible only with authenticated evidence
+                        state, why, entry = self._worker_outcome(lambda t=t, x=x: self.analysis.recover(
+                            i, path, x["digest"], prev, t["key"], authenticate=lambda: self._live_seal(x),
+                            t0=t["t0"], run=t.get("run", 0)))
+                    self._finish_worker_try(i, c, t, state, why, entry)
+                    if state == "source changed":
+                        raise Terminal(f"the analysis of save {i} stopped: {why}")
+                    replay = replay or state == "predecessor changed"
+                    continue
                 if t["state"] == "started":           # a death left this try open
                     entry, why = None, None
-                    if t.get("worker") and self.analysis is None:
-                        self.pause(f"try {t['key']} was a worker's, and this runner has no analysis worker")
                     try:
-                        if t.get("worker"):           # eligible only with the parent's "ok" verdict
-                            entry = self.analysis.recover(i, path, x["digest"], prev, t["key"],
-                                                          authenticate=lambda x=x: self._live_seal(x))
-                        else:
-                            entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
-                                                         authenticate=lambda x=x: self._live_seal(x))
+                        entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
+                                                     authenticate=lambda x=x: self._live_seal(x))
                         t["state"] = "passed" if entry else "interrupted"
                     except _processing().SourceChanged as e:
                         t["state"], why = "source changed", str(e)
                     except _processing().PredecessorChanged as e:
                         t["state"], why = "predecessor changed", str(e)
-                    except _processing().PairFailed as e:   # the verdict names the try's own failure
-                        t["state"], why = "failed", str(e)
                     t["why"] = why or t.get("why")
-                    if t.get("worker"):
-                        if t["state"] in ("failed", "interrupted"):
-                            self.processor.set_aside(i, t["key"])   # stores with no on-time receipt
-                        self._charge_worker_try(t)    # the whole try, recovery included, once
-                        self.analysis.release(t["key"])
-                    elif self.charge is not None:     # charged under its key in every outcome
+                    if self.charge is not None:       # charged under its key in every outcome
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
                     if entry:
                         self.processed.append(entry)
@@ -527,14 +601,22 @@ class Segment2Runner:
             tries.append(t)
             self._save()                              # the intent, before any work
             self._hook("process-started")
+            if self.analysis is not None:
+                state, why, entry = self._worker_outcome(lambda: self.analysis.run(
+                    i, path, x["digest"], prev, t["key"], authenticate=lambda: self._live_seal(x),
+                    started=t["t0"], run=run))
+                self._finish_worker_try(i, c, t, state, why, entry)
+                if state == "source changed":
+                    raise Terminal(f"the analysis of save {i} stopped: {why}")
+                if state == "predecessor changed":
+                    self._drop_from(i - 1)
+                elif state == "not launched":     # journaled, never begun: no miss, and nothing runs
+                    self.pause(why)
+                continue
             changed = None
             try:
-                if self.analysis is not None:
-                    entry = self.analysis.run(i, path, x["digest"], prev, t["key"],
-                                              authenticate=lambda: self._live_seal(x), started=t["t0"], run=run)
-                else:
-                    entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
-                                               authenticate=lambda: self._live_seal(x))
+                entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
+                                           authenticate=lambda: self._live_seal(x))
                 why = None
             except (SimulatedCrash, chain.StopRun):
                 raise
@@ -544,13 +626,9 @@ class Segment2Runner:
                     changed = e
                 elif isinstance(e, _processing().PredecessorChanged):
                     t["state"], t["why"] = "predecessor changed", why
-            if self.analysis is not None:
-                self._debit(t, self.clock(), t["key"])   # the whole try, journaled then charged
-            elif self.charge is not None:             # every outcome is charged under its key
+            if self.charge is not None:               # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
-            if self.analysis is not None:             # the worker's record settles under that key
-                self.analysis.release(t["key"])
             if changed is not None:
                 t["state"], t["why"] = "source changed", why
                 c["terminal"], c["final"] = why, True

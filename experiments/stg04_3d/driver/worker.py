@@ -421,8 +421,8 @@ class WorkerOwner:
                 if h is not None:
                     h.send(signal.SIGKILL)
                     h.close()
-            try:
-                p.wait(timeout=self.grace_s)   # collected (it never passed the gate); bounded
+            try:                               # collected (it never passed the gate); bounded
+                p.wait(timeout=max(0.0, min(self.grace_s, rec["deadline"] - self.clock())))
             except subprocess.TimeoutExpired:
                 pass                           # left to the scan
             return p                           # left spawning: resolved by the scan and window
@@ -590,12 +590,15 @@ class WorkerOwner:
         rec = self.record() if rec is None else rec
         return rec is not None and self.clock() >= float(rec["deadline"])
 
-    def reap(self):
+    def reap(self, deadline=None):
         """TERM, then KILL after the grace period, through freshly pinned and validated handles
-        only. Returns what is still left (None when unknown)."""
+        only; each wait is bounded by the grace period in real elapsed time and by `deadline`
+        (the try's absolute deadline). Returns what is still left (None when unknown)."""
         rec = self.record()
         if rec is None:
             return []
+        if deadline is None:
+            deadline = rec["deadline"]
         for sig in (signal.SIGTERM, signal.SIGKILL):
             c = self._candidates(rec)
             if c is None:
@@ -607,11 +610,16 @@ class WorkerOwner:
                 h.send(sig)
                 h.close()
             t0 = self.monotonic()
-            while self.monotonic() - t0 < self.grace_s:   # real elapsed, not counted sleeps
+            while True:                        # real elapsed, and never past the deadline
                 left = self.owners(rec)
                 if left == []:
                     return left
-                self.sleep(0.1)
+                room = min(self.grace_s - (self.monotonic() - t0), deadline - self.clock())
+                if room <= 0:
+                    break
+                self.sleep(min(0.1, room))
+            if not self.clock() < deadline:
+                return self.owners(rec)        # out of time: the record stays, unresolved or not
         return self.owners(rec)
 
     # -- resolution ----------------------------------------------------------------------------

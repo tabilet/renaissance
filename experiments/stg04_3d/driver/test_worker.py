@@ -164,7 +164,9 @@ class Launch(Base):
                     return p
                 self.o.popen = popen
                 p = self.spawn(gated(flag))
-                self.assertIsNotNone(p.returncode)             # stopped and waited for
+                if late == "deadline":                         # past the cap: no wait at all
+                    p.wait(timeout=10)
+                self.assertEqual(p.returncode, -9)             # stopped
                 got = self.o.record()
                 self.assertEqual(got["state"], "spawning")
                 self.assertNotIn("pid", got)

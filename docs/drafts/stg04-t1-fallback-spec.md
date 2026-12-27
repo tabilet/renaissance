@@ -1372,7 +1372,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   settled before any shared record is touched or anything debited; step, drain and complete
   settle it before the launch's own recovery, and no launch is made over a record not yet
   closed. Cleanup waits are bounded in real elapsed time and by the absolute deadline; an early
-  exit before the bind is collected; the undoing of the subreaper is checked.
+  exit before the bind is collected; the undoing of the subreaper is checked. Third revise (Dots
+  04:56 UTC): a worker try ends in one resumable order: the decision is journaled with the try
+  still started, a miss's records are set aside, the time is debited, the record is settled and
+  closed, that cleanup is debited, and only then the outcome, its pair entry and any terminal
+  verdict are saved together; a death anywhere resumes the journaled decision. Debit intents live
+  in the run's try debit log (bound to the run's identity) beside the journal, so a refused
+  reload's debits are fixed too, and every interval is charged once under its own key. A try
+  journaled but never begun (the budget gone at the durable start, or a death before the worker
+  began) is "not launched", not a miss. Archived records are bound to the journaled try and the
+  current spec as open ones are, before any mutation. Stored records are the try's only with an
+  authenticated "ok" verdict and a whole receipt and seal: the receipt is stamped before the
+  acceptance boundary (the deadline less a margin), and the seal, written only after the
+  receipt was durable before the deadline, makes the acceptance final; a death between them
+  leaves none. Verdicts, receipts and seals are checked for exact types and time order, and
+  never raise. Cleanup waits are bounded by the time left before the deadline.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
