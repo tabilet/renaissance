@@ -7386,3 +7386,51 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 5.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-27 04:54 UTC: STG-04 3D M22, overlap step 2b-1 second revise (your 04:35 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `c6af895`. Full suite: 1,436 OK, 1 skipped. `test_analysis_worker` (25 tests) and `test_worker` (36 tests) passed three runs in a row. Accepted 2a and the sequential topology scope are unchanged except as listed.
+
+1. **Authenticated verdicts and exact binding.**
+   - **The verdict.** `verdict(key)` now requires the verdict to match the try's own record, open (`worker.json`) or archived (`workers/<key>.json`), in nonce, deadline and spec digest. `verdict_problems` requires an exact field set, a finite deadline, at most one flag, and an outcome that agrees with its exit and flags (`ok` needs exit 0 and no flag; timeout, late and stray need their flag; `unknown` needs no flag and no known exit). Verdicts are written once (link, no clobber; an identical replay is accepted).
+   - **The spec digest.** The spec's body (key, save, path, seal, prev, `t0`, run, factory, factory args) is hashed. `bind = {t0, run, path, seal, prev, spec}` is stored in the record at `begin`. The worker exits 2 unless the spec's body hashes to `bind.spec` and its nonce and binding equal its record's.
+   - **The parent's check.** `clear` recomputes the digest from its own factory and arguments and the journaled try. It requires that digest, `rec.started == t0`, and the run, seal, path and prev to match, and pauses otherwise.
+   - **Tests:**
+     - with a complete manifest and a death after the verdict, the verdict edited to a swapped nonce, a moved deadline, a NaN deadline, `ok` with `late`, `ok` with exit 1, or another spec: not adopted (interrupted, no receipt), and the retry passes;
+     - a verdict written a second time with another outcome refuses and the first stands;
+     - a reload with a stale factory (other arguments) or a moved start pauses inside `load` with no debit and the record kept.
+2. **Fenced commits and an acceptance receipt.**
+   - **Every step is fenced.** `publish` calls the fence before the first commit, after each commit and fsync, and after the read-back check.
+   - **The receipt.** After `publish` returns, `_accept` requires `clock < deadline` again and writes `worker-verdicts/<key>.accepted.json` once, with nonce, deadline, spec, both digests and the completion time.
+   - **On restart.** `recover` now takes stored records as the try's result only when the receipt authenticates and names those digests. Without it, the try is a miss (failed) and the stores are set aside. An incomplete pair is a miss. With no stores and an `ok` verdict, it publishes again under the fence and writes the receipt.
+   - **Cleanup bounds.** Cleanup waits (reap rounds, reconcile retries) use real elapsed time (`monotonic`) and stop at the absolute deadline, keeping the record. The reserve is at least three grace periods, and `can_start` refuses an allowance not larger than its reserve.
+   - **Tests.** The clock crosses the absolute deadline after the reducer's commit, after the reference's commit, or after read-back, each with and without a death before the outcome. In each case:
+     - the try fails, with no receipt;
+     - its records are set aside as evidence;
+     - the retry passes with its own receipt.
+3. **Journaled debits, nothing lost after the debit cut.**
+   - **Debit intents.** A worker try's debits are intents in the journal (`t["debits"]`: key, seconds, interval end), saved before the ledger is charged.
+   - **The normal path** journals and charges `t0` to now under the try's key.
+   - **Recovery** replays every journaled debit (the ledger refuses a key twice), then charges the time since the last one: under the try's key if none was made, otherwise under `<key>/recovery-<n>`. The refused-reload path does the same.
+   - **The budget** is checked again with `can_start` after the predecessor check, just before the try is journaled.
+   - **Tests** (durable `run.Ledger`). Deaths at ended, verdict, during publish, after the charge, at the archive link and after removal each give:
+     - the try passed;
+     - every debit key is in the ledger exactly once;
+     - the debits are contiguous (their sum equals the last interval end minus `t0`);
+     - after the try's own debit, a second debit `<key>/recovery-1` with nonzero time;
+     - before it, a single debit that exceeds the worker's own charge.
+4. **Ownership before anything on reload.**
+   - **In `load`.** `load` calls `_load_guard` straight after the identity check, before any seal check, `_charge_open_tries`, `_reauthenticated` or set-aside. An open `worker.json`, or a worker's started try, pauses without an analysis worker. With one, the record must reconcile and pass `clear`'s full binding check.
+   - **In step, drain and complete.** These now settle the worker before `_recover` (so before any pending release finishes). No launch is made while `worker.json` still exists, and `complete` is false while it exists.
+   - **Early exits.** An early exit before the bind is now collected (a bounded wait).
+   - **The subreaper.** Undoing the subreaper is checked with `PR_GET_CHILD_SUBREAPER`; a close that cannot undo it raises.
+   - **Tests:**
+     - a reload with a live worker and a damaged prefix record pauses in `load`, with or without an analysis worker; the damaged record is not moved and nothing is debited;
+     - an omitted analysis with a live worker is refused at reload, and also at step and complete for a runner that has the state;
+     - a worker's started try under a runner without one is refused at reload;
+     - after a normal run the process is no longer a subreaper.
+5. **Still for 2b-2, as you say:** two-owner Enzo/MPI topology, `preexec_fn` thread safety, and the combined resources and watcher.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
