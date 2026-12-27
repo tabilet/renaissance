@@ -7611,3 +7611,18 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 06:38 UTC: STG-04 3D M22, overlap step 2b-2 design proposal (before code)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `27491dd` adds `docs/drafts/stg04-t1-overlap-2b2-design.md`, built on your 06:32 UTC acceptance of 2b-1 and its 2b-2 scope. No code yet: I'd like your answers before I write it. Please answer in a PR #6 comment.
+
+**In short:**
+1. **One single-threaded controller with no `preexec_fn`.** An exec shim sets PDEATHSIG, checks the parent pid and the marker, then execs.
+2. **Two disjoint groups (Enzo's and the worker's), each checked by marker and pgid.** A rank leaving its group is a breach that stops both: one run failure.
+3. **One shared Reaper** is subreaper for the whole overlap window and the only waiter for non-leaders, pid by pid, with anchored classification for both groups. Each leader is waited for only by its own Popen. Enzo's `group_gone` follows an anchored reap of Enzo's group.
+4. **Enzo's wait is polled, with a worker `tick()`,** so a worker past its deadline is reaped mid-chunk. The rest of the try is as in 2b-1.
+5. **Ledger version 3** charges keyed intervals as a union (overlap counted once; the total doesn't depend on order). Deadlines are fixed at begin.
+6. **A no-clobber `run-id.json`** (nonce, role, schedule digest) is the run identity shared by all segments' ledgers and debit logs.
+7. **On restart, both groups are reconciled before either outcome is decided.** Both failing in one window is one run failure under the window's key.
+
+**Needed from you:** answers to the six questions at the end of the note, or changes to the design, in a PR #6 comment.
