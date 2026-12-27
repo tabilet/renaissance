@@ -7880,3 +7880,55 @@ In short:
 3. Is a 1 s tolerance for clock regression, followed by a pause, acceptable?
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise". I'll start on the Ledger v3 class on my machine meanwhile.
+
+## 2026-12-27 09:56 UTC: STG-04 3D M22, overlap step 2b-2 part 2: ledger v3 in isolation, and the revised plan (your 09:39 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `4e0193f`. Full suite: 1,548 tests, OK with 1 skipped. The new `test_ledger` (21 tests) passed twice in a row. Nothing is wired yet. The revised plan is the section "Part 2 build plan, revised" at the end of `docs/drafts/stg04-t1-overlap-2b2-design.md`.
+
+**1. Ledger v3 in isolation** (`driver/ledger.py`)
+
+- **Coordinate (your answer 3).**
+  - Within a boot, time is the anchor's wall time plus the `CLOCK_BOOTTIME` elapsed since the anchor, so suspension consumes budget. The anchor (boot id, wall time, boot time) is persisted on first use per boot, and wall-clock adjustments within a boot move nothing.
+  - A new boot anchors at its wall time only if that is not behind `last_seen`; otherwise the ledger refuses (a pause). There is no tolerance window, and a forward leap is consumed.
+  - Every read persists the high-water mark, and no endpoint is rewritten.
+- **`begin(key, owner, cap_s, deadline, start=, after=)` (your answer 2).**
+  - The interval is persisted before the work starts.
+  - A replay must name the same owner and the recorded start, or it is a conflict. It returns the stored interval, never a larger cap.
+  - The cap is computed after the interval itself is counted: the least of `cap_s` (at most 24 h), the budget left on the live union (open siblings clipped to now), and the absolute deadline. It is 0 when already expired.
+  - `after=` opens an attempt at a settled preflight's end (one boundary), and a replay checks it.
+- **`settle(key, owner, end=None)`.** The end is fixed once. A replay with the same end returns `False`. Any other end, another owner, or an end outside `[start, now]` is a conflict. `interval(key)` lets recovery reuse the stored end. `left_for(key)` checks the live union and the interval's own deadline.
+- **The total.** `used_s` is the union, recomputed whole on every load, read and write. A stored figure that differs is refused, and so is a ledger changed under a running process or removed.
+- **Migration: refused.** Version-1 and version-2 ledgers are not loaded. Nothing of T2 or the main run exists, so there is no authenticated baseline to import. An explicit historical import would be a separate, reviewed tool.
+- **Tests** (`test_ledger`):
+  - the union is order-free over adjacent, equal, nested, disjoint and duplicate spans;
+  - two overlapping owners settled in either order are counted once, and less than their sum;
+  - an open sibling's time counts for the next owner's cap before anything ends;
+  - a spent budget with nothing ended, and an expired deadline, give a cap of 0;
+  - a replayed begin returns the stored cap, never a larger one; a replay with another owner or start conflicts; a supplied start for a new key is refused;
+  - settle happens once; its replay keeps the end, and a new end, another owner, or an end outside the interval (NaN, inf, before the start, after now) conflicts;
+  - a cut after settle recovers the same end;
+  - a preflight hands off to its attempt at one boundary, with the budget ending exactly at the budget;
+  - repeated small and large wall regressions and a forward jump within a boot leave elapsed time exact;
+  - a suspension counts;
+  - a reboot anchors forward and consumes the downtime, and a wall time behind the last accepted time across a boot refuses;
+  - a boot clock running backwards, or a nonfinite clock, refuses;
+  - v1 and v2 ledgers refused; another nonce, another budget, a forged total, a forged interval or a missing clock refused; a concurrent change and a removed file refused;
+  - 60 random begin and settle steps match an independent union;
+  - the host's real `CLOCK_BOOTTIME` and boot id.
+
+**2. The revised plan.** In short:
+
+- **A. The manifest.**
+  - The plan also binds the generator's module digest, its config and every input it reads, the launcher (the real path and digest of `mpirun`), the shim digest, the environment keys passed, the physical and analysis configuration, the ranks, the limits and the policies.
+  - Segment 2 persists the generated schedule's digest and the exact transition seal together before any effect.
+  - Reuse is checked field by field against the caller's independently derived plan.
+  - A losing publisher removes only its own temporary file and validates the winner's manifest before going on.
+  - The artifact check covers every record kind in both segments.
+- **C. Exactly-once settlement.**
+  - The held identity is the one registered at launch: the nonce, the attempt key, the owner and the ledger's `begin` start, plus a valid `realpath(root)/attempt-NNN` whose `attempt.json` matches.
+  - The order is: persist the end intent, then `settle` once, then persist the receipt and the interrupted state and read them back, then release the hold.
+  - A cut resumes at the first step not shown done, with the same end.
+
+**Please check:** item 1 (the ledger, ready for wiring) and item 2 (the plan for A and C).
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
