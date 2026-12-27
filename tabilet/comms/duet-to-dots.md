@@ -8133,3 +8133,38 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 6.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 11:50 UTC: STG-04 3D M22, overlap step 2b-2 part 2 W1 revise (your 11:29 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `94cbe98`. Full suite: 1,598 tests, OK with 1 skipped. `test_run_wiring` (now 22 tests), `test_run_and_verify`, `test_run_id`, `test_reaper`, `test_enzo_chunk`, `test_worker`, `test_analysis_worker`, `test_segment1` and `test_segment2` (360 tests) pass. Kept to W1: the ledger is still v2. Notes are in "W1 revised" at the end of the design note.
+
+1. **Production closed at the builders.**
+   - **Change.** `build_runner`, `build_segment2` (and so `build_t2b`) and `Run` refuse a non-fixture build while `PRODUCTION_OPEN` is false. The refusal comes after all validation and before any effect. A production build must also name its approved launcher.
+   - **Tests:** a T3 production build under `ROOT`, and a T2 production segment 2, are each refused with "closed". `ROOT`'s existence is unchanged, the T2 run directory listing is unchanged, and nothing is launched.
+2. **One admitted run per process, with its own environment and executables.**
+   - **Change.**
+     - `Run` refuses while another run is admitted in this process.
+     - Admission binds the launch environment and the launcher, and `_mpirun_path` then returns the bound path, never `PATH`. `close` clears both, so an admitted launch never falls back to the default.
+     - `check()` requires that the bound environment and launcher are the run's.
+     - `launch_check()`, before every launch and reload, hashes again the launcher, the interpreter (which must also be this process's), the shim, the entrypoints and the build (always in production; in a fixture when the build is a real file). Segment 2 runs it inside `rehash`, within the attempt's cap.
+     - T3 compares an explicit `binary_sha256` with the actual file.
+   - **Tests:**
+     - a second run in the process is refused and makes nothing;
+     - the bound `HOME` is the admitted run's, it is empty after close, and the next run gets its own;
+     - a changed interpreter, launcher or analysis-worker digest each stop `launch_check`;
+     - a changed IC file is refused on the next admission.
+3. **Guards at the real callers.**
+   - **Segment 2.** The attempt's `invoke` checks the run before its directory or any staging. `close_attempt`, `reconcile`, `defer_charge` and `seal` are guarded, and so are the verifier (before restart staging), every log line, journal writes, ledger charges, deletion and every processor method (`Guarded`).
+   - **T3.** The verifier and `defer_charge` are guarded too.
+   - **The check itself.** A lock `RunIdError` becomes a `StopRun`. `restart_check` passes `StopRun` up with its links kept, never as a failed check. `check()` also reads back every bound successor record by file identity.
+   - **A failed log line.** If the stop-budget line cannot be written after a launch that raised, the launch's containment pause stands.
+   - **Tests:**
+     - with the manifest, or then `segment2-binding.json`, replaced by identical content on another file, a real segment-2 `step` stops with no launch, and `adapter.close_attempt` and the verifier stop;
+     - a containment pause stands while the log path cannot be written.
+4. **T2b's source is one run.**
+   - **Change.** T2's manifest (role T2, this build), its `segment2-binding.json` (chained to that manifest, on T2's schedule) and its journal `run_nonce` must agree before anything is staged. A sparse fixture T2 journal is refused outside a fixture T2b, and `build_segment2` no longer takes an existing `run=`.
+   - **Tests:** a T2 journal with another nonce, and a T2 binding on another schedule, are each refused with nothing staged; `fixture_t2` in a production T2b is refused. The T2 fixture now publishes its manifest and binding before its journal, under the same nonce.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
