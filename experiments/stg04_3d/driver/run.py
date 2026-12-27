@@ -181,12 +181,14 @@ class Ledger:
     def charged(self, key):
         """What the ledger took under a key: None when it took nothing under it; NaN when it
         took the key but kept no amount (a ledger from before amounts were kept)."""
+        self.check()                                # never from unchecked cached state
         if key in self.amounts:
             return self.amounts[key]
         return float("nan") if key in self.legacy_keys else None
 
     def charged_under(self, prefix):
         """The keys the ledger took for a try: the key itself and its parts."""
+        self.check()
         return [k for k in self.keys + self.legacy_keys if k == prefix or k.startswith(prefix + "/")]
 
 

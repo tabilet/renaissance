@@ -1422,7 +1422,16 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   and budget read: budget, identity (the role), unique keys each with a finite, non-negative
   amount, unkeyed time and an older ledger's keys as an explicit baseline, and the total
   exactly the baseline plus the amounts; the file must equal the process's state; each charge
-  flushes the file and its directory.
+  flushes the file and its directory. Sixth revise (Dots 06:11 UTC): (1) every analysis
+  pass first checks the whole held prefix, also when no new try is due: the earliest pair that
+  does not hold, with everything after it, is dropped and remade, or the run stops before any
+  change when a released save is in that suffix; tries orphaned by the drop end next, keeping
+  their own predecessors, charged and archived. (2) A worker pass's accounting is closed only
+  when authenticated: the whole debit log checked against the ledger as it is on disk (every
+  ledger query re-reads and checks the file), a marker naming the last interval, and every
+  logged interval taken at its amount; anything else pauses, so nothing is released and no
+  success is returned. Binding the ledger to the run's immutable identity, one ledger across
+  segments and the overlap, is the full-chain and 2b-2 gate.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

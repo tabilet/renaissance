@@ -1343,6 +1343,133 @@ class ProofPaths(Worker):
             self.restarted([["sample"]])
 
 
+class HeldPrefix(ProofPaths):
+    """Dots, Dec 27 06:11 UTC: the whole held prefix before any next analysis, and closed
+    accounting authenticated against the ledger on disk at every release and completion gate."""
+    for _n in [n for n in dir(ProofPaths) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def held_runner(self, plans, allow=False):
+        r = self.started_with(FakeEnzo(plans), self.processor(), delete=self.delete)
+        self.led = self.wire(r)
+        self.analysis(r)
+        r.retention = (lambda i, kind: (kind == "transient", kind)) if allow else (lambda i, kind: (False, "held"))
+        r.free_bytes = self.free
+        self.r = r
+        return r
+
+    def test_an_earlier_ancestor_s_lost_proof_is_remade_before_the_next_analysis(self):
+        r = self.held_runner([["sample"]] * 5)
+        for _ in range(3):
+            r.step()
+        self.assertEqual(len(r.processed), 2)
+        key1 = r.checks["1"]["pair_of"]["try"]
+        self.lose("seal")                                  # save 0's proof alone; save 1 holds against it
+        r.drain()                                          # the analysis of saves 2 and 3 is next
+        self.assertNotEqual(r.checks["0"]["pair_of"]["try"], KEY)
+        self.assertNotEqual(r.checks["1"]["pair_of"]["try"], key1)
+        for t in r.checks["2"]["tries"]:
+            self.assertEqual(t["prev"], r.processed[1])    # save 2 ran on the remade pair
+
+    def test_with_every_save_processed_and_none_released_a_lost_proof_is_still_remade(self):
+        r = self.held_runner([["sample"]] * 3)
+        for _ in range(3):
+            r.step()
+        r.drain()
+        n = len(r.processed)
+        self.assertEqual(n, len(r.done))
+        self.lose("seal")
+        r.drain()                                          # no new try is due: the prefix is held anyway
+        self.assertNotEqual(r.checks["0"]["pair_of"]["try"], KEY)
+        self.assertEqual(len(r.processed), n)
+        self.assertTrue(r.complete())
+
+    def test_a_released_ancestor_with_its_proof_lost_stops_the_next_step_before_any_change(self):
+        r = self.held_runner([["sample"]] * 5, allow=True)
+        for _ in range(3):
+            r.step()
+        self.assertEqual(r.done[1]["released"]["state"], "deleted")
+        self.lose("seal", r.checks["1"]["pair_of"]["try"])
+        before = sorted(os.listdir(os.path.join(self.root, "records", "reducer")))
+        with self.assertRaises(s2.Terminal):
+            r.drain()                                      # before save 2's analysis
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "records", "reducer"))), before)
+        self.assertNotIn("2", r.checks)
+
+    def test_a_downstream_try_orphaned_by_an_ancestor_keeps_its_predecessor(self):
+        r = self.held_runner([["sample"]] * 5)
+        for _ in range(3):
+            r.step()
+
+        def die(point):
+            if point == "decided":
+                raise s2.SimulatedCrash("died once save 2's try was decided")
+        r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            r.drain()
+        st = self.read()
+        t2 = st["checks"]["2"]["tries"][0]
+        self.assertEqual(t2["pending"]["state"], "passed")
+        self.lose("seal")                                  # save 0's proof
+        again = self.proc_runner(FakeEnzo([["sample"]] * 3), self.processor(), delete=self.delete)
+        self.wire(again)
+        self.analysis(again)
+        again.retention, again.free_bytes = r.retention, self.free
+        again.load(st)
+        self.assertEqual(again.processed, [])
+        again.drain()
+        t = again.checks["2"]["tries"][0]
+        self.assertEqual(t["state"], "predecessor changed")
+        self.assertEqual(t["prev"], t2["prev"])            # its own predecessor, kept
+        self.assertEqual(self.archived(t["key"])["state"], "settled")
+        self.accounted(again, t)
+        self.assertNotEqual(again.checks["0"]["pair_of"]["try"], KEY)
+
+    def test_damaged_accounting_in_a_live_process_releases_nothing_and_completes_nothing(self):
+        lp = lambda: os.path.join(self.root, "try-debits.json")
+
+        def marker(_):
+            log = json.load(open(lp()))
+            log["closed"][KEY] = KEY
+            json.dump(log, open(lp(), "w"))
+
+        def interval(_):
+            log = json.load(open(lp()))
+            log["tries"][KEY].pop(1)
+            json.dump(log, open(lp(), "w"))
+
+        def no_ledger(_):
+            os.remove(self.ledger_path)
+
+        def aggregate(_):
+            led = json.load(open(self.ledger_path))
+            led["used_s"] += 5.0
+            json.dump(led, open(self.ledger_path, "w"))
+        for damage in (marker, interval, no_ledger, aggregate):
+            with self.subTest(damage.__name__):
+                self.tearDown()
+                self.setUp()
+                r = self.held_runner([["sample"]] * 3)
+                for _ in range(3):
+                    r.step()
+                r.drain()
+                self.assertTrue(r.complete())
+                damage(r)
+                with self.assertRaises(chain.StopRun):
+                    r.complete()                           # no success over it
+                r.retention = lambda i, kind: (kind == "transient", kind)   # deletion now allowed
+                with self.assertRaises(chain.StopRun):
+                    r.drain()
+                try:
+                    done = r.complete()
+                except chain.StopRun:
+                    done = False
+                self.assertFalse(done)
+                self.assertTrue(all("released" not in x for x in r.done))
+                self.assertTrue(all(os.path.exists(os.path.join(self.root, x["path"])) for x in r.done))
+
+
 class LedgerChecks(unittest.TestCase):
     """Dots, Dec 27 05:46 UTC, item 3: the run's ledger checked whole, its total included."""
 

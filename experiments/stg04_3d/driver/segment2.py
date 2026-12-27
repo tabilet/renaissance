@@ -522,6 +522,23 @@ class Segment2Runner:
     def worker_closed(self, key):
         return key in self._debit_log()[1]["closed"]
 
+    def _check_worker_closed(self, t):
+        """A worker try's accounting, authenticated as closed (Dots, Dec 27 06:11 UTC, item 2):
+        the whole debit log checked against the ledger as it is on disk now (every ledger query
+        re-reads and checks the ledger file), a close marker naming the try's last interval, and
+        every logged interval taken by the ledger at exactly its amount. Read-only; anything else
+        pauses the run, so nothing is released and no success is returned over it."""
+        try:
+            _, log = self._debit_log()
+            ds = self._try_debits(t, log)
+            if t["key"] not in log["closed"]:
+                self.pause(f"try {t['key']}'s accounting is not closed")
+            short = [d["key"] for d in ds if self.charged(d["key"]) != d["s"]]
+        except ValueError as e:                    # the ledger on disk does not hold
+            self.pause(f"the run's ledger does not hold: {e}")
+        if short:
+            self.pause(f"try {t['key']}'s interval {short[0]} is logged but not taken by the ledger")
+
     def _worker_outcome(self, call):
         """(state, why, entry) of a worker try's run or recovery; a death or a pause passes on."""
         from experiments.stg04_3d.driver import analysis_worker as aw
@@ -615,6 +632,15 @@ class Segment2Runner:
             if self.checks[key].get("terminal"):
                 kind = Terminal if self.checks[key].get("final") else chain.Failure
                 raise kind(f"the analysis of save {key} failed: {self.checks[key]['terminal']}")
+        # the whole held prefix first, before any recovery or next analysis, also when no new try
+        # is due (Dots, Dec 27 06:11 UTC, item 1): its earliest pair that does not hold, with
+        # everything after it, is dropped and remade from the dumps, or the run stops before any
+        # change when a released save is in that suffix; then tries orphaned by that drop end,
+        # with their own predecessors kept, charged and archived, before anything is remade
+        m = self._prefix_problems(len(self.processed) - 1)
+        if m is not None:
+            self._drop_from(m)
+        self._finish_orphaned_worker_tries()
         while len(self.processed) <= k:
             self._finish_orphaned_worker_tries()
             i = len(self.processed)
@@ -1249,8 +1275,7 @@ class Segment2Runner:
             bad = self._worker_proof_problems(m, self.done[m], prev, t[0], entry)
             if bad:
                 return bad
-            if not self.worker_closed(t[0]["key"]):
-                return ["the worker try's accounting is not closed"]
+            self._check_worker_closed(t[0])       # pauses: accounting is not a property of the pair
         return []
 
     def _release_save(self, k):
