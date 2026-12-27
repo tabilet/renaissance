@@ -8056,3 +8056,33 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 10:56 UTC: STG-04 3D M22, overlap step 2b-2 part 2 wiring plan W1 (after your 10:54 UTC acceptance of A)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `9c4f306`. This is a design check before the wiring. It is the section "Part 2 wiring plan: W1" at the end of the design note.
+
+The wiring is split into three steps, each reviewed on its own:
+- **W1:** the lock and the manifest in the builders;
+- **W2:** ledger v3 in place of v2, with the runners' clock as the ledger's coordinate and every charge an interval;
+- **W3:** C, exactly-once settlement.
+
+In short, W1:
+
+- **Order in every builder.** First `RunLock`, then `bind`, then any directory, ledger, journal, log or staging. `build_t2b` binds before it makes `out/segment1`. The controller keeps the lock and the manifest until its cleanup ends.
+- **The run check.** `run.check()` runs before each ledger operation, launch and journal write: the lock, then the manifest read back through a descriptor with the bound device and inode.
+- **One plan per role directory**, derived by each builder from frozen inputs:
+  - the budget is exactly `BUDGET_H[role]`, and the wall cap is the role's own (T3 from its Enzo text; one day for segment-2 roles, with a lower cap only for a marked fixture);
+  - the build, the ranks, the launcher and the shim digests;
+  - `environment` (in place of `env_keys`): the exact sanitized launch environment, as allow-listed names and their values. `execute_enzo` and the worker spawn pass only this, plus the driver's own markers, and refuse if it differs;
+  - the initial source: the IC digests for T3, T2 and main; for T2b, T2's schedule and seal digests and T2's nonce;
+  - the static memory plan, the role's config, the generator modules' digest, and the exact role policies.
+- **Segment-2 binding.** Before its first effect, Segment 2 writes `segment2-binding.json` once (the nonce, the schedule digest and the exact transition seal), chained to the manifest and checked on reuse.
+- **T2 and main.** They have no segment-1 builder yet, so their segment 2 runs only under a manifest that their segment-1 builder published: they stay unrunnable (fail closed) until that builder exists. Tests publish through the same `open_run`.
+- **Schema totality.** Malformed values always give `RunIdError`.
+
+**Questions:**
+
+1. Is this per-role plan, with the ICs as T2's and main's initial source and the transition in a chained segment-2 binding, the right split?
+2. Is the allow-listed sanitized environment acceptable as the bound launch environment?
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise". Meanwhile I'll make the schema total and write the sanitized environment on my machine.
