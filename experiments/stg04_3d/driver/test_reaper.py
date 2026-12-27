@@ -856,3 +856,98 @@ class DeferredCharge(unittest.TestCase):
             self.assertEqual(done["charge_s"], done["reconciled"] - done["charge_from"])
         finally:
             c.tearDown()
+
+class ReloadProof(unittest.TestCase):
+    """A reload's ordinary error proves its owners gone before anything is unlinked or retried,
+    and no reload starts while the attempt is not proved clear (Dots, Dec 27 08:36 UTC, item 1)."""
+
+    def test_an_ordinary_reload_error_proves_its_owners_before_the_check_unlinks(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_verify as ev
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        from experiments.stg04_3d.driver.test_run_and_verify import FAKE_H5PY, enzo_like_dump
+        for after in ([4243], None):                       # a marked survivor, or a scan that fails
+            with self.subTest(after=after):
+                d = tempfile.mkdtemp()
+                seen = {"now": []}
+                a = ec.Segment1Enzo(d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time,
+                                    alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                    session_members=lambda sid: [], marked=lambda m: seen["now"])
+                att = os.path.join(d, "attempt-001")
+                os.makedirs(att)
+                a._inflight(attempt=att, state="exited", started=time.time(), deadline=time.time() + 60,
+                            pid=None)
+                calls = []
+
+                def failing(argv, cwd, timeout=None, on_start=None, marker=None):
+                    calls.append(argv)
+                    seen["now"] = after
+                    raise RuntimeError("the reload failed")
+                p = enzo_like_dump(d, 3, 40, 61.0)
+                scratch = os.path.join(d, "s")
+                with self.assertRaises(chain.CleanupIncomplete) as e:
+                    ev.restart_check("/enzo", 8, p, scratch, a.reload_execute(failing), FAKE_H5PY,
+                                     free_bytes=lambda q: 1 << 40, deadline=lambda: 5.0,
+                                     clock=lambda: 0.0, schema_kw={})
+                self.assertIsInstance(e.exception.__cause__, RuntimeError)   # the original cause
+                self.assertEqual(a._inflight()["state"], "unsettled")
+                staged = [os.path.join(r, f) for r, _, fs in os.walk(scratch) for f in fs]
+                self.assertTrue(any(os.stat(f).st_nlink > 1 for f in staged))   # links kept
+                self.assertEqual(len(calls), 1)            # no retry
+                self.assertFalse(a.close_attempt())
+
+    def test_a_reload_is_refused_while_the_attempt_is_not_proved_clear(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        for before in ([4242], None):                      # a live process of the attempt, or no list
+            with self.subTest(before=before):
+                d = tempfile.mkdtemp()
+                a = ec.Segment1Enzo(d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time,
+                                    alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                    session_members=lambda sid: [], marked=lambda m: before)
+                att = os.path.join(d, "attempt-001")
+                os.makedirs(att)
+                a._inflight(attempt=att, state="exited", started=time.time(), deadline=time.time() + 60,
+                            pid=None)
+                calls = []
+                run = a.reload_execute(lambda argv, cwd, timeout=None, on_start=None, marker=None:
+                                       calls.append(argv) or 0)
+                with self.assertRaises(chain.CleanupIncomplete):
+                    run(["/bin/true"], d, timeout=5)
+                self.assertEqual((calls, a._inflight()["state"]), ([], "unsettled"))
+
+
+class FailedDeferral(unittest.TestCase):
+    """A failed write while deferring the charge leaves the attempt uncharged and open (Dots,
+    Dec 27 08:36 UTC, item 2)."""
+
+    def test_segment2_neither_charges_nor_closes_when_the_deferral_cannot_be_written(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver import test_segment2 as ts
+        charges, closes = [], []
+
+        class Case(ts.Base):
+            def runTest(self):
+                pass
+        c = Case()
+        c.setUp()
+        real_defer, real_close = ec.Segment1Enzo.defer_charge, ec.Segment1Enzo.close_attempt
+
+        def broken(self, t0):
+            raise OSError("the record could not be written")
+
+        def close(self):
+            closes.append(1)
+            return real_close(self)
+        try:
+            def verify(p):
+                raise chain.CleanupIncomplete("a reload under the verifier could not be proved gone")
+            r = c.started(ts.FakeEnzo([["sample"]]), verify=verify,
+                          charge=lambda s, key: charges.append((key, s)) or True)
+            ec.Segment1Enzo.defer_charge, ec.Segment1Enzo.close_attempt = broken, close
+            with self.assertRaises(OSError):
+                r.step()
+            self.assertEqual((charges, closes), ([], []))  # no charge, no close
+            self.assertIsNotNone(r.adapter_for(len(r.done)).current_attempt())   # still open
+        finally:
+            ec.Segment1Enzo.defer_charge, ec.Segment1Enzo.close_attempt = real_defer, real_close
+            c.tearDown()

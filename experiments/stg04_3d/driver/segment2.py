@@ -1064,9 +1064,10 @@ class Segment2Runner:
             # verifier): nothing charged or closed now; the record keeps the attempt's start, and
             # reconcile, once it proves the launch gone, charges the whole interval once
             # (Dots, Dec 27 08:12 UTC, item 2)
-            if not crashed and hasattr(a, "defer_charge"):
+            # no charge or close from here on, whatever the writes below do (Dots, 08:36 UTC, item 2)
+            first, crashed = not crashed, True
+            if first and hasattr(a, "defer_charge"):
                 a.defer_charge(t0)
-            crashed = True
             self._save()
             raise
         except chain.Failure as e:

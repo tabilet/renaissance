@@ -548,24 +548,36 @@ class Segment1Enzo:
             rec = self._inflight()
             if rec.get("unsettled"):             # an earlier launch or reload is not proved gone
                 raise CleanupIncomplete(f"no reload while {rec['unsettled']}")
+            self._prove_clear(rec, "before the reload")   # nothing of the attempt runs before it
             kw = {"marker": os.path.realpath(attempt)} if takes_marker else {}
+            err = None
             try:
                 rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
             except CleanupIncomplete as e:
                 self._inflight(state="unsettled", unsettled=f"a reload's cleanup is unproved: {e}")
                 raise
-            self._inflight(state="reloaded")
-            try:
-                left = self.owners(self._inflight())
-            except Exception:
-                left = None
-            if left is None or left:             # the same pause as any unproved cleanup
-                why = (f"the reload's processes may still run ({left})" if left
-                       else "the reload's processes cannot all be listed")
-                self._inflight(state="unsettled", unsettled=why)
-                raise CleanupIncomplete(why)
+            except Exception as e:               # an ordinary error: owners proved gone first
+                err = e                          # (Dots, Dec 27 08:36 UTC, item 1)
+            if err is None:
+                self._inflight(state="reloaded")
+            self._prove_clear(self._inflight(), "after the reload", err)
+            if err is not None:
+                raise err
             return rc
         return run
+
+    def _prove_clear(self, rec, when, cause=None):
+        """No process of the attempt may run: unknown or nonempty owners mark the record
+        unsettled and raise the containment pause, chained from `cause` where there is one."""
+        try:
+            left = self.owners(rec)
+        except Exception:
+            left = None
+        if left is None or left:             # the same pause as any unproved cleanup
+            why = (f"the attempt's processes may still run {when} ({left})" if left
+                   else f"the attempt's processes cannot all be listed {when}")
+            self._inflight(state="unsettled", unsettled=why)
+            raise CleanupIncomplete(why) from cause
 
     def current_attempt(self):
         """The open attempt's id (its directory), the key its charge is made under; None when

@@ -233,3 +233,14 @@ resource watcher (step 3) stays separate.
   (`charge_from`, preflight included). `reconcile`, once it proves the launch gone, charges
   `now - min(started, charge_from)` once, under the attempt's key. The journal, the evidence and
   the failure policy are unchanged.
+
+### Part 1, fifth revise (Dots 08:36 UTC)
+
+- **A reload's ordinary error.** `reload_execute` now keeps an ordinary error from its executor
+  and proves the attempt's owners gone (`_prove_clear`) before re-raising it. Unknown or
+  nonempty owners mark the record `unsettled` and raise `CleanupIncomplete` chained from that
+  error, so `restart_check` keeps its staged links and nothing is retried. The same proof runs
+  before every reload, so no reload starts while anything of the attempt may still run.
+- **A failed deferral write.** Segment 2's outer containment handler sets its no-charge/no-close
+  state before `defer_charge` and the journal save. A failure in either write then leaves the
+  attempt uncharged and open for reconcile, as the inner handler already did.
