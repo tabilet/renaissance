@@ -786,12 +786,12 @@ def t3_memory(**kw):
 
 class T3(unittest.TestCase):
     def tearDown(self):
-        from experiments.stg04_3d.driver import launch_env
-        launch_env.unbind()                              # no bound environment outlives its test
+        R.close_admitted()                               # no admitted run outlives its test
 
     SIZES = gates.Sizes(transient=1.0, retained=1.0)
 
     def _run(self, measure, chunks, write_check="fletcher32", memory=None, **kw):
+        R.close_admitted()                               # each call is a new controller
         with tempfile.TemporaryDirectory() as out:
             ics = out + "-ics"                       # beside the run directory, not inside it
             os.makedirs(ics)
@@ -1014,8 +1014,7 @@ class Segment2Wiring(unittest.TestCase):
 
     def tearDown(self):
         self.end_runs()
-        from experiments.stg04_3d.driver import launch_env
-        launch_env.unbind()                              # no bound environment outlives its test
+        R.close_admitted()                               # no admitted run outlives its test
         for dp, dn, fn in os.walk(self.out):
             for x in dn + fn:
                 os.chmod(os.path.join(dp, x), 0o755)
@@ -1324,21 +1323,25 @@ class T2bWiring(Segment2Wiring):
                                             "CosmologyFinalRedshift": z, "ParallelRootGridIO": "1"}))
             self.history.append({"i": k, "path": os.path.relpath(q, self.t2root),
                                  "digest": ds.seal(self.t2root, q, self.B, ec.hashes(q)), "cycle": c, "time": repr(t)})
-        self.write_t2()
-        # T2's own manifest, as T2's run published it (a fixture: it stands beside T2's records)
+        # T2's own manifest and segment-2 binding, as T2's run published them (a fixture: they stand
+        # beside T2's records), then its journal under the same nonce
         from experiments.stg04_3d.driver import run_id
         lk = run_id.RunLock(self.t2out, adopt=True)
-        run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0, {"ics": {}, "fixture": True},
-                                      {}, {}, {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}),
-                    adopt=True)
+        m = run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0, {"ics": {}, "fixture": True},
+                                          {}, {}, {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}),
+                        adopt=True)
+        run_id.bind_successor(lk, m, "segment2-binding.json", {"schedule_digest": self.t2["digest"]})
         lk.close()
+        self.t2nonce = m["nonce"]
+        self.write_t2()
 
     def write_t2(self, done=None, **ident):
         write, _ = self.s2.journal_file(os.path.join(self.t2out, "segment2.json"))
         done = self.history + [self.entry] if done is None else done
         identity = {"run": "T2", "schedule_digest": self.t2["digest"], "binary_sha256": self.B,
                     "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]},
-                    "fixture_schedule": False, "stop_pinned": False, **ident}
+                    "fixture_schedule": False, "stop_pinned": False,
+                    "run_nonce": getattr(self, "t2nonce", None), **ident}
         st = {k: [] for k in self.s2.STATE}
         st.update(identity=identity, done=done, resume=dict(done[-1], kind="save") if done else None,
                   verified={}, releasing=None)

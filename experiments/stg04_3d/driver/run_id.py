@@ -417,3 +417,27 @@ def bind_successor(lock, manifest, name, record, hook=None):
         raise RunIdError(f"{name} binds another record or another run (it is never rewritten)")
     lock.check()
     return have
+
+
+def read_successor(out, name, manifest):
+    """Another run's successor record, only read: a regular file chained to that run's manifest
+    (its nonce and plan digest). Returns its record; RunIdError otherwise."""
+    p = os.path.join(os.path.realpath(out), name)
+    try:
+        st = os.lstat(p)
+        if not stat.S_ISREG(st.st_mode):
+            raise RunIdError(f"{name} is not a regular file")
+        fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        with os.fdopen(fd) as f:
+            have = json.load(f)
+    except FileNotFoundError as e:
+        raise RunIdError(f"{name} is missing") from e
+    except RunIdError:
+        raise
+    except (OSError, ValueError) as e:
+        raise RunIdError(f"{name} cannot be read: {e}") from e
+    if not (isinstance(have, dict) and set(have) == {"version", "nonce", "plan_sha256", "record"}
+            and have["version"] == VERSION and have["nonce"] == manifest["nonce"]
+            and have["plan_sha256"] == manifest["plan_sha256"] and isinstance(have["record"], dict)):
+        raise RunIdError(f"{name} is not chained to that run's manifest")
+    return have["record"]

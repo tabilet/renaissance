@@ -211,21 +211,30 @@ def _digest(x):
     return hashlib.sha256(json.dumps(x, sort_keys=True, default=repr).encode()).hexdigest()
 
 
-class Run:
-    """An admitted controller of one run directory: its lock, its bound manifest, and its bound
-    launch environment, held until close() (after all cleanup). check() before every protected
-    effect: the lock, and the manifest read back through the same regular file it bound."""
+_ADMITTED = []                  # the one admitted run of this process
 
-    def __init__(self, out, plan, *, create, fixture, adopt=False):
+
+class Run:
+    """The one admitted controller of one run directory in this process: its lock, its bound
+    manifest and successor records, its bound launch environment and launcher, held until
+    close() (after all cleanup). check() before every protected effect; launch_check() before
+    every launch and reload also hashes the bound executables and code again."""
+
+    def __init__(self, out, plan, *, create, fixture, adopt=False, binary=None):
         from experiments.stg04_3d.driver import launch_env, run_id
+        if _ADMITTED:
+            raise ValueError("another run is admitted in this process: one controller, one run")
         self.out = os.path.realpath(out)
         under = self.out == os.path.realpath(ROOT) or self.out.startswith(os.path.realpath(ROOT) + os.sep)
         if fixture and under:
             raise ValueError("a fixture cannot open a production run directory")
         if not fixture and not under:
             raise ValueError(f"a production run lives under {ROOT}")
+        if not fixture and not PRODUCTION_OPEN:
+            raise ValueError("production runs are closed until the overlap integration is accepted")
         if adopt and not (fixture and plan["policies"].get("fixture_adopted")):
             raise ValueError("only a fixture, marked in its plan, adopts records made before its manifest")
+        self.fixture, self.binary, self.successors = bool(fixture), binary, {}
         os.makedirs(self.out, exist_ok=True)
         self.lock = run_id.RunLock(self.out, adopt=adopt)
         try:
@@ -236,14 +245,25 @@ class Run:
             for d in (plan["environment"]["HOME"], plan["environment"]["TMPDIR"]):
                 os.makedirs(d, exist_ok=True)
             launch_env.bind(plan["environment"])
+            enzo_chunk.BOUND_LAUNCHER[:] = [plan["launcher"]["path"]]
         except BaseException:
+            launch_env.unbind()
+            enzo_chunk.BOUND_LAUNCHER[:] = []
             self.lock.close()
             raise
         self.nonce = self.manifest["nonce"]
+        _ADMITTED.append(self)
 
     def check(self):
-        from experiments.stg04_3d.driver import run_id
-        self.lock.check()
+        """The lock, the manifest read back through the very file bound, each bound successor
+        record, and the bound environment and launcher: a StopRun otherwise."""
+        from experiments.stg04_3d.driver import launch_env, run_id
+        if self not in _ADMITTED:
+            raise chain.StopRun("this run is no longer admitted")
+        try:
+            self.lock.check()
+        except run_id.RunIdError as e:
+            raise chain.StopRun(f"the run's lock no longer holds: {e}") from e
         p = os.path.join(self.out, run_id.MANIFEST)
         try:
             fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
@@ -257,11 +277,51 @@ class Run:
             raise chain.StopRun(f"the run's manifest cannot be read back: {e}") from e
         if (st.st_dev, st.st_ino) != self.manifest_id or m != self.manifest:
             raise chain.StopRun("the run's manifest is not the one this controller bound")
+        for name, (ident, rec) in self.successors.items():
+            q = os.path.join(self.out, name)
+            try:
+                fd = os.open(q, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                try:
+                    st = os.fstat(fd)
+                    with os.fdopen(os.dup(fd)) as f:
+                        have = json.load(f)
+                finally:
+                    os.close(fd)
+            except (OSError, ValueError) as e:
+                raise chain.StopRun(f"{name} cannot be read back: {e}") from e
+            if (st.st_dev, st.st_ino) != ident or have != rec:
+                raise chain.StopRun(f"{name} is not the record this controller bound")
+        if launch_env._BOUND != self.manifest["plan"]["environment"]:
+            raise chain.StopRun("the bound launch environment is not this run's")
+        if enzo_chunk.BOUND_LAUNCHER != [self.manifest["plan"]["launcher"]["path"]]:
+            raise chain.StopRun("the bound launcher is not this run's")
 
-    def guard(self, fn):
-        """fn, with the run checked before each call."""
+    def launch_check(self):
+        """check(), then the bound launcher, interpreter, shim, entrypoints and (when it is a real
+        file, and always for a production run) the build hashed again: a StopRun otherwise."""
+        from experiments.stg04_3d.driver import worker as wk
+        self.check()
+        plan = self.manifest["plan"]
+        want = [(plan["launcher"]["path"], plan["launcher"]["sha256"]),
+                (plan["interpreter"]["path"], plan["interpreter"]["sha256"]),
+                (wk.SHIM, plan["shim_sha256"])]
+        want += [(os.path.join(PKG, r), h) for r, h in plan["entrypoints"].items()]
+        if self.binary is not None and (os.path.isfile(self.binary) or not self.fixture):
+            want.append((self.binary, plan["binary_sha256"]))
+        for path, h in want:
+            try:
+                got = enzo_chunk.sha256(path)
+            except OSError as e:
+                raise chain.StopRun(f"{path} cannot be hashed before a launch: {e}") from e
+            if got != h:
+                raise chain.StopRun(f"{path} is not the one this run bound (its SHA-256)")
+        if os.path.realpath(sys.executable) != plan["interpreter"]["path"]:
+            raise chain.StopRun("this controller's interpreter is not the run's bound one")
+
+    def guard(self, fn, launch=False):
+        """fn, with the run checked (and, for a launch, its executables hashed) before each call."""
         def guarded(*a, **k):
-            self.check()
+            (self.launch_check if launch else self.check)()
             return fn(*a, **k)
         guarded.__wrapped__ = fn
         return guarded
@@ -269,12 +329,35 @@ class Run:
     def bind_segment(self, name, record):
         from experiments.stg04_3d.driver import run_id
         self.check()
-        return run_id.bind_successor(self.lock, self.manifest, name, record)
+        have = run_id.bind_successor(self.lock, self.manifest, name, record)
+        st = os.lstat(os.path.join(self.out, name))
+        self.successors[name] = ((st.st_dev, st.st_ino), have)
+        return have
 
     def close(self):
         from experiments.stg04_3d.driver import launch_env
-        launch_env.unbind()
+        if self in _ADMITTED:
+            _ADMITTED.remove(self)
+            launch_env.unbind()
+            enzo_chunk.BOUND_LAUNCHER[:] = []
         self.lock.close()
+
+
+class Guarded:
+    """An object whose methods run only after the run's check (the analysis processor)."""
+
+    def __init__(self, run, obj):
+        self._run, self._obj = run, obj
+
+    def __getattr__(self, name):
+        v = getattr(self._obj, name)
+        return self._run.guard(v) if callable(v) else v
+
+
+def close_admitted():
+    """Ends every admitted run of this process (a test's tear-down)."""
+    for r in list(_ADMITTED):
+        r.close()
 
 
 def close_run(ctx):
@@ -285,7 +368,7 @@ def close_run(ctx):
 
 
 def common_plan(role, out, binary_sha256, ranks, wall_cap_s, initial_source, memory_static, config,
-                policies):
+                policies, launcher=None):
     """The run's plan, derived from frozen inputs by the builder itself (never read back from
     the manifest): the role's exact budget, the build, ranks, the verified launcher, interpreter,
     shim and entrypoints, the bound launch environment, the initial source, the static memory
@@ -293,7 +376,8 @@ def common_plan(role, out, binary_sha256, ranks, wall_cap_s, initial_source, mem
     from experiments.stg04_3d.driver import launch_env
     from experiments.stg04_3d.driver import worker as wk
     out = os.path.realpath(out)
-    launcher = enzo_chunk._mpirun_path()
+    # the launcher by the approved path given (production names it); a fixture may resolve it
+    launcher = os.path.realpath(launcher) if launcher else enzo_chunk._mpirun_path()
     interp = os.path.realpath(sys.executable)
     if not os.path.isabs(launcher) or not os.path.isfile(launcher):
         raise ValueError("mpirun cannot be found by its real path")
@@ -338,7 +422,7 @@ def segment1_gate(sizes, stops, measure=free_gb, path=ROOT):
 def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
                  measure=free_gb, clock=time.time, ic_dir=None, h5py=None, *, write_check,
                  readback_approval=None, schema_kw=None, free_bytes=None, alive=None,
-                 binary_sha256=None, memory_plan=None, fixture=False):
+                 binary_sha256=None, memory_plan=None, fixture=False, launcher=None):
     if role != "T3":
         raise ValueError(f"{role} needs the driver's full write gate and segment 2 (not written)")
     if memory_plan is None:
@@ -353,7 +437,13 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
         raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
     # the run is admitted before anything is made in its directory: its lock, then its manifest
     # bound to the plan this builder derives itself (overlap step 2b-2 part 2 W1)
+    if not fixture and not PRODUCTION_OPEN:
+        raise ValueError("production runs are closed until the overlap integration is accepted")
+    if not fixture and not launcher:
+        raise ValueError("a production run names its approved launcher")
     bsha = binary_sha256 or enzo_chunk.sha256(binary)
+    if (os.path.isfile(binary) or not fixture) and enzo_chunk.sha256(binary) != bsha:
+        raise ValueError("the executable is not the build named (its SHA-256)")
     ics = ic_digests(ic_dir)
     if not ics and not fixture:
         raise ValueError("T3 needs its initial-condition files")
@@ -364,8 +454,9 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
         {"enzo_text_sha256": _digest(enzo_text), "write_check": write_check, "schema": schema_kw,
          "sizes": {"transient": sizes.transient, "retained": sizes.retained}, "cpu_dumps": cpu_dumps,
          "phases": phases, "readback_approval": readback_approval},
-        {"segments": ["segment1"], "one_chunk": True, "deletes": False, "fixture": bool(fixture)})
-    run = Run(out, plan, create=True, fixture=fixture)
+        {"segments": ["segment1"], "one_chunk": True, "deletes": False, "fixture": bool(fixture)},
+        launcher=launcher)
+    run = Run(out, plan, create=True, fixture=fixture, binary=binary)
     try:
         return _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
                          measure, clock, ic_dir, h5py, write_check, readback_approval, schema_kw,
@@ -378,7 +469,7 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
 def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text, measure,
               clock, ic_dir, h5py, write_check, readback_approval, schema_kw, free_bytes, alive,
               binary_sha256, memory_plan):
-    execute = run.guard(execute)                  # every launch and reload, the run checked first
+    execute = run.guard(execute, launch=True)     # every launch and reload: the run, its executables
     h5 = h5py or _h5py()
     verdicts = []
     seg = os.path.join(out, "segment1")
@@ -450,13 +541,13 @@ def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, 
 
     adapter.run_nonce = run.nonce
     g_ = run.guard
-    runner = Segment1Runner(invoke=g_(adapter.invoke), verify=verify_and_keep, delete=g_(delete), gate=gate,
+    runner = Segment1Runner(invoke=g_(adapter.invoke), verify=g_(verify_and_keep), delete=g_(delete), gate=gate,
                             pause=pause, clock=clock, charge=g_(ledger.charge),
                             remaining_s=ledger.remaining_s, scan=adapter.scan,
                             journal=g_(enzo_chunk.journal_writer(seg)), limit_s=limit,
                             one_chunk=True, reconcile=g_(adapter.reconcile),
                             close_attempt=g_(adapter.close_attempt),
-                            current_attempt=adapter.current_attempt, defer_charge=adapter.defer_charge,
+                            current_attempt=adapter.current_attempt, defer_charge=g_(adapter.defer_charge),
                             keyed_charge=True,
                             select_endpoint=adapter.select_endpoint,
                             seal=g_(lambda n: adapter.seal(n, verified_hashes.get(n))),
@@ -951,7 +1042,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
                    wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None,
-                   launch_sha256=None, ic_digests=None, run=None, t2_nonce=None):
+                   launch_sha256=None, ic_digests=None, t2_nonce=None, launcher=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -1023,6 +1114,10 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     # the run is admitted before anything of segment 2 is made: its lock, then its manifest bound
     # to the plan this builder derives itself (overlap step 2b-2 part 2 W1; Dots, Dec 27 10:57 UTC)
     from experiments.stg04_3d.driver import run_id
+    if not fixture and not PRODUCTION_OPEN:
+        raise ValueError("production runs are closed until the overlap integration is accepted")
+    if not fixture and not launcher:
+        raise ValueError("a production run names its approved launcher")
     if not fixture and cap != eo.DAY_S:
         raise ValueError("a production segment 2 uses the approved one-day wall cap")
     if role == "T2b":
@@ -1035,7 +1130,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
             raise ValueError(f"{role} needs the IC digests its segment-1 run was bound to")
         init = {"ics": dict(ic_digests or {}), **({"fixture": True} if fixture else {})}
     adopted = []
-    if fixture and run is None and role != "T2b":   # a fixture's stand-in for its segment-1 run, recorded once
+    if fixture and role != "T2b":   # a fixture's stand-in for its segment-1 run, recorded once
         old = run_id._read_manifest(os.path.join(os.path.realpath(out), run_id.MANIFEST)) \
             if os.path.isdir(out) else None
         adopted = old["plan"]["policies"].get("fixture_adopted", []) if old else run_id.artifacts(out)
@@ -1046,13 +1141,12 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
          "analysis": None if analysis is None else analysis.digests(), "readback_approval": readback_approval,
          "limits": limits},
         {"segments": ["segment2"] if role == "T2b" else ["segment1", "segment2"], "retention": role,
-         "fixture": bool(fixture), **({"fixture_adopted": adopted} if adopted else {})})
-    own = run is None
-    if own:
-        # T2 and main: their segment-1 run publishes the manifest; production never creates it here
-        run = Run(out, plan, create=bool(fixture) or role == "T2b", fixture=fixture, adopt=bool(adopted))
-    else:
-        run_id.bind(run.lock, plan, create=False)
+         "fixture": bool(fixture), **({"fixture_adopted": adopted} if adopted else {})},
+        launcher=launcher)
+    # T2 and main: their segment-1 run publishes the manifest; production never creates it here
+    run = Run(out, plan, create=bool(fixture) or role == "T2b", fixture=fixture, adopt=bool(adopted),
+              binary=binary)
+    own = True
     try:
         if callable(transition):                  # T2b: T2's save staged only now, under the admitted run
             transition = run.guard(transition)()
@@ -1079,6 +1173,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
         ident = {}
 
         def log(kind, rec):
+            run.check()                           # a log line is a protected write too
             fresh = not os.path.exists(log_path)
             with open(log_path, "a") as f:
                 f.write(json.dumps({"kind": kind, "identity_sha256": ident.get("digest"), **rec},
@@ -1095,6 +1190,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
         def rehash(timeout):
             """The executable's bytes, then what is left of the attempt's deadline after hashing them:
             the timeout given was computed before the hash (Dots' 15:47 UTC review, item 3)."""
+            run.launch_check()                    # the run, its executables and code, inside the cap
             if enzo_chunk.sha256(binary) != binary_sha256:
                 raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
             d = deadline()
@@ -1121,15 +1217,27 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
             for k, v in extra.items():
                 setattr(a, k, v)
             inv = a.invoke
+            for name in ("close_attempt", "reconcile", "defer_charge", "seal"):
+                if hasattr(a, name):              # every state write of the attempt, the run checked first
+                    setattr(a, name, run.guard(getattr(a, name)))
 
             def invoke(resume, interval):
+                run.check()                       # before the attempt directory or any staging
+                err = None
                 try:
                     return inv(resume, interval)
+                except BaseException as e:
+                    err = e
+                    raise
                 finally:
                     if a.budgets:
-                        att = a.current_attempt() if hasattr(a, "current_attempt") else None
-                        log("stop_budget", {"chunk": i, "attempt": att and os.path.basename(str(att)),
-                                            **a.budgets[-1]})
+                        try:
+                            att = a.current_attempt() if hasattr(a, "current_attempt") else None
+                            log("stop_budget", {"chunk": i, "attempt": att and os.path.basename(str(att)),
+                                                **a.budgets[-1]})
+                        except Exception as w:    # the launch's own outcome (a containment pause) stands
+                            if err is None:
+                                raise chain.StopRun(f"the stop budget could not be logged: {w}") from w
             a.invoke = invoke
             return a
         reload_exec = adapter_for(1).reload_execute(checked)
@@ -1139,6 +1247,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                                             free_bytes=free_bytes, clock=clock, deadline=deadline,
                                             limits=limits)
 
+        @run.guard
         def verify(p):
             v = verify0(p)
             rel = os.path.relpath(p, root)
@@ -1197,7 +1306,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                                    charged_under=ledger.charged_under, compare=compare, interval_s=cap,
                                    source=None if source is None else tuple(source[:2]))
         if analysis is not None:
-            runner.processor = _processor(analysis, out, h5, ident["digest"])
+            runner.processor = Guarded(run, _processor(analysis, out, h5, ident["digest"]))
             runner.retention = _retention(role, analysis)
             runner.free_bytes = lambda: shutil.disk_usage(root).free
         holder.append(runner)
@@ -1370,15 +1479,30 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
     for x in (out, root):                          # plain directories (only read here)
         if os.path.lexists(x) and (os.path.islink(x) or not os.path.isdir(x)):
             raise ValueError(f"{x} is not a plain directory")
-    # T2's own manifest, read only: its nonce is bound in T2b's initial source
+    # T2's own manifest, segment-2 binding and journal, only read, must be one run: the same nonce
+    # in all three, the manifest T2's and on this build, the binding on T2's schedule (Dots, Dec 27
+    # 11:29 UTC, item 4). A sparse fixture T2 may lack them, only in a fixture.
+    if fixture_t2 and not kw.get("fixture"):
+        raise ValueError("a fixture T2 journal is for a fixture T2b only")
     try:
         t2m = run_id._read_manifest(os.path.join(out_t2, run_id.MANIFEST))
+        t2b_ = None if t2m is None else run_id.read_successor(out_t2, "segment2-binding.json", t2m)
     except run_id.RunIdError as e:
-        raise ValueError(f"T2's manifest: {e}") from e
+        raise ValueError(f"T2's run records: {e}") from e
     if t2m is None and not fixture_t2:
         raise ValueError("T2 has no run manifest")
-    if t2m is not None and t2m["plan"]["role"] != "T2":
-        raise ValueError("T2's manifest is another role's")
+    if t2m is not None:
+        bad = []
+        if t2m["plan"]["role"] != "T2":
+            bad.append("the manifest is another role's")
+        if t2m["plan"]["binary_sha256"] != kw.get("binary_sha256"):
+            bad.append("the manifest names another build")
+        if st.get("identity", {}).get("run_nonce") != t2m["nonce"]:
+            bad.append("the journal is not the manifest's run (its nonce)")
+        if t2b_.get("schedule_digest") != t2_sched["digest"]:
+            bad.append("the segment-2 binding is on another schedule")
+        if bad:
+            raise ValueError("T2's run records are not one run: " + "; ".join(bad))
 
     def stage():                                   # under T2b's admitted run, before its binding
         os.makedirs(root, exist_ok=True)

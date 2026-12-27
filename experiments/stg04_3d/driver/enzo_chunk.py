@@ -967,12 +967,17 @@ def _mpirun_path():
     """mpirun by its real, absolute path: the launch contract runs only an absolute program,
     resolved once here (overlap step 2b-2, part 1). Unresolved, it stays "mpirun", and the real
     launch then refuses it."""
+    if BOUND_LAUNCHER:                    # the admitted run's bound launcher, never PATH again
+        return BOUND_LAUNCHER[0]
     import shutil
     found = shutil.which("mpirun")
     return os.path.realpath(found) if found else "mpirun"
 
 
-from experiments.stg04_3d.driver.chain import CleanupIncomplete   # noqa: E402 (shared by the runners)
+BOUND_LAUNCHER = []        # [path]: set by the admitted run (run.Run), cleared at its close
+
+
+from experiments.stg04_3d.driver.chain import CleanupIncomplete, StopRun   # noqa: E402 (shared by the runners)
 
 
 def _exited_nowait(pid):

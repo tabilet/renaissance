@@ -627,6 +627,11 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
         # stay and the pause goes up unchanged (no rehash, no verdict, no retry)
         links = []
         raise
+    except ec.StopRun:
+        # the run itself stopped (its lock or manifest no longer holds): not a failed check, and
+        # nothing more is touched (Dots, Dec 27 11:29 UTC, item 3)
+        links = []
+        raise
     except Exception as e:
         problems.append(f"restart check: {e}")
     finally:

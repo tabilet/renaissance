@@ -24,7 +24,7 @@ class T3Order(unittest.TestCase):
         self.ph = eo.Phases(300.0, 30.0, 10.0, 60.0, 120.0)
 
     def tearDown(self):
-        le.unbind()
+        R.close_admitted()
         shutil.rmtree(self.top)
 
     def build(self, **kw):
@@ -46,8 +46,11 @@ class T3Order(unittest.TestCase):
         self.assertEqual((m["plan"]["role"], m["plan"]["budget_s"]), ("T3", 2 * 3600.0))
         self.assertEqual(m["plan"]["initial_source"]["ics"]["GridDensity"], ec.sha256(os.path.join(self.ics, "GridDensity")))
         self.assertEqual(ctx["run"].nonce, m["nonce"])
-        with self.assertRaises(run_id.RunIdError):          # a second controller, while this one lives
+        with self.assertRaises(ValueError):                 # a second controller, while this one lives
             self.build()
+        lk = None
+        with self.assertRaises(run_id.RunIdError):          # in another process too: the lock
+            lk = run_id.RunLock(self.out)
         R.close_run(ctx)
         runner, ctx = self.build()                           # the next controller binds the same run
         self.assertEqual(ctx["run"].nonce, m["nonce"])
@@ -95,8 +98,50 @@ class T3Order(unittest.TestCase):
         self.assertEqual(self.calls, [])
         R.close_run(ctx)
 
-    def test_the_production_entry_point_stays_closed(self):
+    def test_the_production_builders_refuse_before_any_effect_while_closed(self):
         self.assertFalse(R.PRODUCTION_OPEN)
+        existed = os.path.exists(R.ROOT)
+        with self.assertRaises(ValueError) as e:
+            self.build(fixture=False, out=os.path.join(R.ROOT, "t3"), launcher="/usr/bin/env")
+        self.assertIn("closed", str(e.exception))
+        self.assertEqual(os.path.exists(R.ROOT), existed)    # the production host is not touched
+        self.assertEqual(self.calls, [])
+
+    def test_one_admitted_run_per_process_and_its_own_environment(self):
+        runner, ctx = self.build()
+        other = os.path.join(self.top, "other")
+        with self.assertRaises(ValueError):
+            self.build(out=other)                            # a second run in this process
+        self.assertFalse(os.path.exists(other))
+        self.assertEqual(le._BOUND, ctx["run"].manifest["plan"]["environment"])
+        self.assertTrue(le._BOUND["HOME"].startswith(os.path.realpath(self.out)))
+        R.close_run(ctx)
+        self.assertEqual(le._BOUND, {})                      # closed: nothing bound
+        runner, ctx = self.build(out=other)
+        self.assertTrue(le._BOUND["HOME"].startswith(os.path.realpath(other)))
+
+    def test_a_changed_executable_or_code_stops_the_launch(self):
+        runner, ctx = self.build()
+        plan = ctx["run"].manifest["plan"]
+        real = ec.sha256
+        for path in (plan["interpreter"]["path"], plan["launcher"]["path"],
+                     os.path.join(R.PKG, "driver/analysis_worker.py")):
+            with self.subTest(path):
+                ec.sha256 = lambda p, _x=path: "0" * 64 if p == _x else real(p)
+                try:
+                    with self.assertRaises(chain.StopRun):
+                        ctx["run"].launch_check()
+                finally:
+                    ec.sha256 = real
+        ctx["run"].launch_check()                            # unchanged: it passes
+
+    def test_a_changed_initial_condition_is_refused_on_the_next_admission(self):
+        runner, ctx = self.build()
+        R.close_run(ctx)
+        with open(os.path.join(self.ics, "GridDensity"), "w") as f:
+            f.write("y")
+        with self.assertRaises(run_id.RunIdError):
+            self.build()
 
 
 class Segment2Admission(tv.Segment2Wiring):
@@ -133,6 +178,48 @@ class Segment2Admission(tv.Segment2Wiring):
         self.assertEqual(self.launches, [])
 
 
+    def test_a_production_segment2_is_closed_before_any_effect(self):
+        from experiments.stg04_3d.params import generator as g
+        before = sorted(os.listdir(self.out))
+        with self.assertRaises(ValueError) as e:
+            self.build(fixture=False, cfg=g.VARIANTS["T2"], ic_digests={"GridDensity": "a" * 64},
+                       launcher="/usr/bin/env")
+        self.assertEqual(sorted(os.listdir(self.out)), before)
+
+    def test_a_changed_manifest_or_binding_stops_a_step_and_an_attempt_close(self):
+        for name in (run_id.MANIFEST, "segment2-binding.json"):
+            with self.subTest(name):
+                self.end_runs()
+                runner, ctx = self.build()
+                p = os.path.join(self.out, name)
+                body = open(p).read()
+                os.rename(p, p + ".old")
+                with open(p, "w") as f:                      # identical content, another file
+                    f.write(body)
+                n = len(self.launches)
+                with self.assertRaises(chain.StopRun):
+                    runner.step()
+                self.assertEqual(len(self.launches), n)
+                with self.assertRaises(chain.StopRun):
+                    runner.adapter_for(1).close_attempt()
+                with self.assertRaises(chain.StopRun):
+                    runner.verify(os.path.join(self.root, self.src))   # the reload path's entry
+                os.remove(p)
+                os.rename(p + ".old", p)
+
+    def test_a_containment_pause_stands_when_its_log_line_cannot_be_written(self):
+        def unproved(argv, cwd, timeout=None, on_start=None):
+            raise chain.CleanupIncomplete("the chunk could not be proved gone")
+        self.ex = unproved
+        runner, ctx = self.build()
+        log = os.path.join(self.out, "segment2-log.jsonl")
+        if os.path.exists(log):
+            os.remove(log)
+        os.mkdir(log)                                        # the log cannot be written
+        with self.assertRaises(chain.CleanupIncomplete):
+            runner.step()
+
+
 class T2bAdmission(tv.T2bWiring):
     def test_t2b_binds_t2s_nonce_and_stages_only_after_its_admission(self):
         runner, ctx = self.t2b()
@@ -152,6 +239,30 @@ class T2bAdmission(tv.T2bWiring):
         with self.assertRaises(ValueError):
             self.t2b()
         self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
+
+    def test_t2s_records_must_be_one_run(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        cases = []
+        cases.append(("journal nonce", lambda: self.write_t2(run_nonce="f" * 32)))
+
+        def other_schedule():
+            p = os.path.join(self.t2out, "segment2-binding.json")
+            b = json.load(open(p))
+            b["record"]["schedule_digest"] = "0" * 64
+            os.chmod(p, 0o600)
+            with open(p, "w") as f:
+                json.dump(b, f)
+        cases.append(("binding schedule", other_schedule))
+        for name, spoil in cases:
+            with self.subTest(name):
+                self.setUp()
+                spoil()
+                with self.assertRaises(ValueError):
+                    self.t2b()
+                self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
+        self.setUp()
+        with self.assertRaises(ValueError):                  # a sparse T2 journal outside a fixture
+            self.t2b(fixture=False, fixture_t2=True, launcher="/usr/bin/env")
 
     def test_a_refused_t2b_admission_stages_nothing(self):
         out = os.path.join(self.out, "t2b")

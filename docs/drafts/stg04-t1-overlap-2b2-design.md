@@ -672,3 +672,37 @@ The wiring is in three steps, each reviewed on its own:
   values) in place of `env_keys`.
 - **Production stays closed.** `PRODUCTION_OPEN = False`: `main` refuses to execute until W2, W3,
   part 3 and step 3 are accepted.
+
+### W1 revised (Dots 11:29 UTC)
+
+1. **Production closed at the builders.** `build_runner`, `build_segment2` (and so `build_t2b`)
+   and `Run` refuse a non-fixture build while `PRODUCTION_OPEN` is false. The refusal comes
+   after every validation and before any effect, so the production host is not touched, and
+   the dry run and fixtures still work. A production build must also name its approved
+   launcher.
+2. **One admitted run per process, with its own environment and executables.**
+   - `Run` refuses while another run is admitted in this process.
+   - At admission it binds the launch environment and the launcher path (`_mpirun_path` then
+     returns the bound path and never searches `PATH`). At close it clears both, so an admitted
+     launch never falls back to the default.
+   - `check()` also requires that the bound environment and launcher are the run's own.
+   - `launch_check()` runs before every launch and reload. It hashes again the launcher, the
+     interpreter (which must also be this process's), the shim, the entrypoints and the build:
+     always for a production run, and for a fixture when the build is a real file. Segment 2
+     runs it inside `rehash`, within the attempt's cap.
+   - T3 compares an explicit `binary_sha256` with the actual file.
+3. **Guards at the real callers.**
+   - **Segment 2:** the attempt's `invoke` checks the run before its directory or any staging,
+     and `close_attempt`, `reconcile`, `defer_charge` and `seal` are guarded. So are the
+     verifier (before its restart staging), every log line, the journal writes, the ledger
+     charge, the deletion and every processor method (`Guarded`).
+   - **T3:** the verifier and `defer_charge` are guarded too.
+   - **The check itself.** A lock that no longer holds becomes a `StopRun`. `restart_check`
+     passes a `StopRun` up with its links kept, never as a failed check. `check()` also reads
+     back every bound successor record by the same file identity.
+   - **A failed log line.** When the stop-budget line cannot be written after a launch that
+     raised (a containment pause), the pause stands.
+4. **T2b's source is one run.** T2's manifest (role T2, this build), its
+   `segment2-binding.json` (chained to that manifest, on T2's schedule) and its journal
+   (`run_nonce`) must agree before anything is staged. A sparse fixture T2 journal is refused
+   outside a fixture T2b, and `build_segment2` no longer takes an existing run.
