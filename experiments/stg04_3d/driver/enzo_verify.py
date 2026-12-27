@@ -597,7 +597,7 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
             raise RuntimeError("no time left before the attempt's deadline after setting up the reload")
         rec["timeout_s"] = limit
         t_reload = clock()
-        rc = execute(["mpirun", "-np", str(ranks), binary, "-r", p], d, timeout=limit)
+        rc = execute([ec._mpirun_path(), "-np", str(ranks), binary, "-r", p], d, timeout=limit)
         rec["reload_s"] = clock() - t_reload
         if sample is not None:            # while Enzo's reloaded output still exists (HS-23)
             rec["sample"] = sample(d)

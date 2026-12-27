@@ -24,6 +24,7 @@ STG04_SHIM_HOLD = "point:path") make the shim wait at a point while `path` exist
 kill the controller there; never set outside tests."""
 import ctypes
 import json
+import math
 import os
 import signal
 import sys
@@ -58,35 +59,54 @@ def _hold(point):
         time.sleep(0.02)
 
 
+def _num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
+def _binds_me(rec, env, me, mine):
+    """The record binds this very process, now: running, its pid and start time, the marker's
+    nonce, finite times, and before both the startup window and the absolute deadline."""
+    marker = env[WORKER_ENV]
+    return (rec.get("state") == "running" and isinstance(rec.get("nonce"), str)
+            and marker == f"{os.path.realpath(env[RECORD_ENV])}#{rec['nonce']}"
+            and rec.get("pid") == me and rec.get("start_identity") == mine
+            and _num(rec.get("spawning_at")) and _num(rec.get("deadline"))
+            and time.time() < min(rec["spawning_at"] + STARTUP_S, rec["deadline"]))
+
+
 def _bound(env):
-    """The worker's record binds this process in time (see the module notes, step 5)."""
+    """The worker's record binds this process in time (see the module notes, step 5); the
+    record bound, or None."""
     path, marker = env[RECORD_ENV], env[WORKER_ENV]
     me = os.getpid()
     mine = _start_time(me)[1]
     window = None
     while True:
-        try:
-            with open(path) as f:
-                rec = json.load(f)
-        except (OSError, ValueError):
-            rec = None
-        if isinstance(rec, dict) and isinstance(rec.get("nonce"), str):
+        rec = _read(path)
+        if rec is not None and isinstance(rec.get("nonce"), str):
             if marker != f"{os.path.realpath(path)}#{rec['nonce']}":
-                return False                 # another record's child
+                return None                  # another record's child
             if window is None:
-                if not isinstance(rec.get("spawning_at"), (int, float)):
-                    return False
+                if not _num(rec.get("spawning_at")):
+                    return None
                 window = rec["spawning_at"] + STARTUP_S
             if rec.get("state") == "running":
-                return (rec.get("pid") == me and rec.get("start_identity") == mine
-                        and isinstance(rec.get("deadline"), (int, float))
-                        and time.time() < min(window, rec["deadline"]))
+                return rec if _binds_me(rec, env, me, mine) else None
             if rec.get("state") != "spawning":
-                return False
+                return None
         elif window is None:
-            return False
+            return None
         if time.time() >= window:
-            return False
+            return None
         time.sleep(0.05)
 
 
@@ -114,7 +134,8 @@ def main(argv):
             if env.get(WORKER_ENV) != want:
                 return GATE_RC
             _hold("before-bind")
-            if not _bound(env):
+            bound = _bound(env)
+            if bound is None:
                 return GATE_RC
             _hold("after-bind")
         elif role == "enzo":
@@ -124,6 +145,11 @@ def main(argv):
             return GATE_RC
         if os.getppid() != parent:           # the controller died since: nothing runs
             return GATE_RC
+        if role == "worker":                 # the same bind, still in time, just before exec
+            again = _read(env[RECORD_ENV])
+            me = os.getpid()
+            if again != bound or not _binds_me(again, env, me, _start_time(me)[1]):
+                return GATE_RC
         os.execv(prog[0], prog)
     except Exception:
         return GATE_RC

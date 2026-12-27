@@ -110,7 +110,7 @@ class Adapter(unittest.TestCase):
             kinds = [k for _, k, _ in out.dumps]
             self.assertEqual(sorted(kinds), ["cpu", "cpu", "redshift"])
             self.assertTrue(fake.calls[0][1].endswith("attempt-001"))
-            self.assertEqual(fake.calls[0][0][:4], ["mpirun", "-np", "8", "/opt/enzo"])
+            self.assertEqual(fake.calls[0][0][:4], [ec._mpirun_path(), "-np", "8", "/opt/enzo"])
             self.assertEqual(a.budgets[0]["interval_s"], 86400.0)
             self.assertLess(a.budgets[0]["stop_s"], 86400)
 
@@ -470,13 +470,13 @@ class Adapter(unittest.TestCase):
 
     def test_marker_reaches_every_process(self):
         with tempfile.TemporaryDirectory() as d:
-            ec.execute_enzo(["sh", "-c", f"echo ${ec.ATTEMPT_ENV}"], d, timeout=10)
+            ec.execute_enzo(["/bin/sh", "-c", f"echo ${ec.ATTEMPT_ENV}"], d, timeout=10)
             with open(os.path.join(d, "enzo.log")) as f:
                 self.assertEqual(f.read().strip(), os.path.realpath(d))
             pids = []
             import threading
             th = threading.Thread(target=ec.execute_enzo,
-                                  args=(["sh", "-c", "sleep 3 & wait"], d),
+                                  args=(["/bin/sh", "-c", "sleep 3 & wait"], d),
                                   kwargs={"timeout": 10, "on_start": pids.append})
             from experiments.stg04_3d.driver import worker as wk
             wk.REQUIRE_SINGLE_THREAD = False      # this test drives the launch from a helper thread
@@ -513,10 +513,10 @@ class Adapter(unittest.TestCase):
     def test_execute_enzo_wall_timeout(self):
         with tempfile.TemporaryDirectory() as d:
             pids = []
-            rc = ec.execute_enzo(["sleep", "30"], d, timeout=0.5, on_start=pids.append)
+            rc = ec.execute_enzo(["/bin/sleep", "30"], d, timeout=0.5, on_start=pids.append)
             self.assertEqual(rc, ec.TIMEOUT_RC)
             self.assertTrue(pids)
-            self.assertEqual(ec.execute_enzo(["true"], d, timeout=10), 0)
+            self.assertEqual(ec.execute_enzo(["/bin/true"], d, timeout=10), 0)
 
     def test_set_params(self):
         t = ec.set_params("A = 1\n# StopCPUTime = 3\nStopCPUTime = 5\n", {"StopCPUTime": "7", "B": "2"})
@@ -736,7 +736,7 @@ class LaunchAndOwnership(unittest.TestCase):
             def record(pid):
                 _t.sleep(0.3)
                 self.assertFalse(os.path.exists(ran))          # nothing ran before this returned
-            self.assertEqual(ec.execute_enzo(["sh", "-c", f"touch {ran}"], d, timeout=10,
+            self.assertEqual(ec.execute_enzo(["/bin/sh", "-c", f"touch {ran}"], d, timeout=10,
                                              on_start=record), 0)
             self.assertTrue(os.path.exists(ran))
 
@@ -750,7 +750,7 @@ class LaunchAndOwnership(unittest.TestCase):
                 pids.append(pid)
                 raise OSError("disk full")
             with self.assertRaises(OSError):
-                ec.execute_enzo(["sh", "-c", f"touch {ran}"], d, timeout=10, on_start=fail)
+                ec.execute_enzo(["/bin/sh", "-c", f"touch {ran}"], d, timeout=10, on_start=fail)
             _t.sleep(0.3)
             self.assertFalse(os.path.exists(ran))
             with self.assertRaises(ProcessLookupError):
@@ -769,7 +769,7 @@ class LaunchAndOwnership(unittest.TestCase):
             scratch = os.path.join(root, "evidence", "restart-check-0001")
             os.makedirs(scratch)
             run = a.reload_execute(ec.execute_enzo)
-            th = threading.Thread(target=run, args=(["sleep", "2"], scratch), kwargs={"timeout": 10})
+            th = threading.Thread(target=run, args=(["/bin/sleep", "2"], scratch), kwargs={"timeout": 10})
             from experiments.stg04_3d.driver import worker as wk
             wk.REQUIRE_SINGLE_THREAD = False      # this test drives the reload from a helper thread
             self.addCleanup(setattr, wk, "REQUIRE_SINGLE_THREAD", True)
@@ -849,7 +849,7 @@ class AfterRelease(unittest.TestCase):
             _s.setitimer(_s.ITIMER_REAL, 0.5)
             try:
                 with self.assertRaises(KeyboardInterrupt):
-                    ec.execute_enzo(["sh", "-c", "sleep 30 & sleep 30"], d, timeout=60,
+                    ec.execute_enzo(["/bin/sh", "-c", "sleep 30 & sleep 30"], d, timeout=60,
                                     on_start=pids.append)
             finally:
                 _s.setitimer(_s.ITIMER_REAL, 0)
@@ -861,7 +861,7 @@ class AfterRelease(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(ec, "TERM_GRACE_S", 0.5):
             pids = []
             # the leader exits on TERM; its worker ignores TERM
-            rc = ec.execute_enzo(["sh", "-c", "(trap '' TERM; sleep 30) & exec sleep 30"], d,
+            rc = ec.execute_enzo(["/bin/sh", "-c", "(trap '' TERM; sleep 30) & exec sleep 30"], d,
                                  timeout=0.5, on_start=pids.append)
             self.assertEqual(rc, ec.TIMEOUT_RC)
             self.assertTrue(ec.group_gone(pids[0]))
@@ -896,7 +896,7 @@ class StrayWorkers(unittest.TestCase):
         from unittest import mock
         with tempfile.TemporaryDirectory() as d, mock.patch.object(ec, "TERM_GRACE_S", 0.5):
             pids = []
-            rc = ec.execute_enzo(["sh", "-c", "sleep 30 & exit 0"], d, timeout=10,
+            rc = ec.execute_enzo(["/bin/sh", "-c", "sleep 30 & exit 0"], d, timeout=10,
                                  on_start=pids.append)
             self.assertEqual(rc, ec.STRAY_RC)
             self.assertTrue(ec.group_gone(pids[0]))

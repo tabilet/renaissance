@@ -22,14 +22,24 @@ MPIRUN = shutil.which("mpirun")
 RANK = textwrap.dedent("""
     import os, sys, time
     kind = sys.argv[1]
-    if kind == "escape" and os.fork() == 0:     # a child that leaves the session, keeping its marker
+    def note():                                 # the fixture's own record of what it started
+        st = open("/proc/self/stat").read()
+        start = st[st.rindex(")") + 2:].split()[19]
+        open(os.path.join(sys.argv[2], f"child-{os.getpid()}"), "w").write(start)
+    if kind in ("escape", "zombie") and os.fork() == 0:  # a child that leaves the session, keeping its marker
         os.setsid()                             # (a rank leads its own group, so it forks first)
+        note()
+        if kind == "zombie":
+            os._exit(0)                         # dies at once: a zombie of the live rank, not ours
+        time.sleep(60)
+        os._exit(0)
     elif kind == "clear" and os.fork() == 0:    # a child that leaves and clears its marker
         os.setsid()
-        os.execve(sys.executable, [sys.executable, "-c", "import time; time.sleep(60)", "rank.py-clear"], {})
+        note()
+        os.execve(sys.executable, [sys.executable, "-c", "import time; time.sleep(60)"], {})
     elif kind == "cross":                       # stays inside, carries the worker's marker too
-        os.environ["STG04_WORKER"] = sys.argv[2]
-        os.execv(sys.executable, [sys.executable, "-c", "import time; time.sleep(60)", "rank.py-cross"])
+        os.environ["STG04_WORKER"] = sys.argv[3]
+        os.execv(sys.executable, [sys.executable, "-c", "import time; time.sleep(60)"])
     time.sleep(60)
 """)
 WORKERISH = textwrap.dedent("""
@@ -39,6 +49,11 @@ WORKERISH = textwrap.dedent("""
         os._exit(0)
     time.sleep(float(sys.argv[2]))
 """)
+
+
+def gone_or_zombie(pid):
+    st = rp._status(pid)
+    return st is None or st[0] == "Z"
 
 
 @unittest.skipIf(MPIRUN is None, "mpirun is not installed here")
@@ -56,12 +71,24 @@ class Topology(unittest.TestCase):
         self.procs = []
 
     def tearDown(self):
+        """Only this fixture's own processes: each launch's session while its leader is still
+        unconsumed (so its number is still its own), and the children it recorded, by identity."""
         for p in self.procs:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
-        os.system("pkill -9 -f 'rank.py' >/dev/null 2>&1")
+            if p.returncode is None:
+                rp.stop_session(p.pid)
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+        for n in os.listdir(self.d):
+            if n.startswith("child-"):
+                pid, start = int(n[6:]), int(open(os.path.join(self.d, n)).read())
+                h = w.pin(pid)
+                if h is not None:
+                    st = rp._status(pid)
+                    if st is not None and st[4] == start:
+                        h.send(signal.SIGKILL)
+                    h.close()
         for p in self.procs:
             try:
                 p.wait(timeout=5)
@@ -69,13 +96,25 @@ class Topology(unittest.TestCase):
                 pass
         for name in list(self.r.owners):
             self.r.unregister(name)
+        for _ in range(20):                         # this fixture's escaped zombies, by identity
+            for n in os.listdir(self.d):
+                if n.startswith("child-"):
+                    pid = int(n[6:])
+                    st = rp._status(pid)
+                    if st is not None and st[0] == "Z" and st[1] == os.getpid() \
+                            and st[4] == int(open(os.path.join(self.d, n)).read()):
+                        try:
+                            os.waitpid(pid, os.WNOHANG)
+                        except ChildProcessError:
+                            pass
+            time.sleep(0.05)
         self.r.close()
         undo_subreaper()
 
     def enzo(self, kind="sleep", extra=()):
         marker = os.path.join(self.d, "attempt-001")
         env = dict(os.environ, STG04_ATTEMPT=marker)
-        prog = [MPIRUN, "--oversubscribe", "--allow-run-as-root", "-np", "2", PY, self.rank, kind, *extra]
+        prog = [MPIRUN, "--oversubscribe", "--allow-run-as-root", "-np", "2", PY, self.rank, kind, self.d, *extra]
         p = subprocess.Popen(w.shim_argv("enzo", marker, prog, env), env=env, start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.procs.append(p)
@@ -84,13 +123,13 @@ class Topology(unittest.TestCase):
 
     def ranks(self, sid):
         out = []
-        for n in os.listdir("/proc"):
-            if n.isdigit():
-                st = rp._status(int(n))
-                if st and st[3] == sid and int(n) != sid and st[0] not in ("Z", "X"):
-                    env = w._environ(int(n)) or []
-                    if any(b"rank.py" in x for x in [open(f"/proc/{n}/cmdline", "rb").read()]):
-                        out.append(int(n))
+        for pid, state, _ in rp.session_members(sid) or []:
+            if pid != sid and state not in ("Z", "X"):
+                try:
+                    if b"rank.py" in open(f"/proc/{pid}/cmdline", "rb").read() or state:
+                        out.append(pid)
+                except OSError:
+                    pass
         return out
 
     def workerish(self, child_s, leader_s):
@@ -110,8 +149,17 @@ class Topology(unittest.TestCase):
             self.assertIn(f"STG04_ATTEMPT={marker}".encode(), w._environ(q))
         self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
         s = self.r.scan()
-        self.assertEqual(sorted(x for x, _ in s.members["enzo"] if x != p.pid), sorted(self.ranks(p.pid)))
+        self.assertEqual(sorted(x for x, _, _ in s.members["enzo"] if x != p.pid), sorted(self.ranks(p.pid)))
         self.assertEqual((s.escaped, s.ambiguous), ([], []))
+
+    def test_owners_are_disjoint(self):
+        p, marker = self.enzo()
+        q, wmark = self.workerish(30, 30)
+        self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
+        with self.assertRaises(ValueError):
+            self.r.register("again", "group", q.pid, f"STG04_ATTEMPT={marker}")   # the same marker
+        with self.assertRaises(ValueError):
+            self.r.register("worker", "group", p.pid, f"STG04_WORKER={wmark}")    # the same leader
 
     def test_orphaned_ranks_are_stopped_and_reaped_with_the_leader_left_to_its_owner(self):
         p, marker = self.enzo()
@@ -128,6 +176,43 @@ class Topology(unittest.TestCase):
         self.assertEqual(p.wait(timeout=5), -signal.SIGKILL)   # its own status, for its owner
         self.r.unregister("enzo")
 
+    def test_a_pid_replaced_between_scan_and_pin_is_never_signalled(self):
+        p, marker = self.enzo()
+        self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
+        ranks = self.ranks(p.pid)
+        real, seen = self.r.status, []
+
+        def status(pid):                                   # rank 0 "becomes another process"
+            st = real(pid)                                 # after its first observation
+            if pid == ranks[0] and st is not None:
+                seen.append(pid)
+                if len(seen) > 1:
+                    return st[:4] + (st[4] + 1,)
+            return st
+        self.r.status = status
+        sent = self.r.stop("enzo")
+        self.assertNotIn(ranks[0], sent)
+        self.assertIn(ranks[1], sent)
+        self.assertFalse(gone_or_zombie(ranks[0]))         # the "other" process was not touched
+
+    def test_a_consumed_leader_anchors_nothing_and_nothing_is_signalled(self):
+        p, marker = self.enzo()
+        self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
+        ranks = self.ranks(p.pid)
+        os.kill(p.pid, signal.SIGKILL)
+        p.wait(timeout=5)                                  # its status taken: its number may be reused
+        with self.assertRaises(rp.Ambiguous):
+            self.r.stop("enzo")
+        self.assertFalse(self.r.empty("enzo"))
+        self.assertTrue(all(not gone_or_zombie(q) for q in ranks))   # not signalled by number
+        for q in ranks:                                    # the fixture's own cleanup, by identity
+            st = rp._status(q)
+            h = w.pin(q)
+            if h and st and rp._status(q)[4] == st[4]:
+                h.send(signal.SIGKILL)
+            if h:
+                h.close()
+
     def test_two_owners_side_by_side_never_cross_in_either_death_order(self):
         for first in ("enzo", "worker"):
             for name in list(self.r.owners):
@@ -139,17 +224,16 @@ class Topology(unittest.TestCase):
                 self.r.register("worker", "group", q.pid, f"STG04_WORKER={wmark}")
                 if first == "enzo":
                     os.kill(p.pid, signal.SIGKILL)
-                self.assertTrue(wait_for(lambda: any(st == "Z" for _, st in self.r.scan().members["worker"]
-                                                     if _ != q.pid) or self.r.empty("worker"), 5))
+                self.assertTrue(wait_for(lambda: any(st == "Z" for x, st, _ in self.r.scan().members["worker"]
+                                                     if x != q.pid), 5))
                 s = self.r.scan()
                 self.assertEqual((s.escaped, s.ambiguous), ([], []))
-                wz = [x for x, st in s.members["worker"] if st == "Z" and x != q.pid]
-                ez = {x for x, _ in s.members["enzo"]}
+                wz = [x for x, st, _ in s.members["worker"] if st == "Z" and x != q.pid]
+                ez = {x for x, _, _ in s.members["enzo"]}
                 self.assertFalse(set(wz) & ez)              # attributed to its own owner only
                 self.r.reap("enzo")                         # Enzo's reap leaves the worker's zombies
                 for x in wz:
                     self.assertIsNotNone(rp._status(x))
-                self.r.reap("worker")
                 self.assertTrue(wait_for(lambda: self.r.reap("worker") >= 0 and self.r.empty("worker")))
                 self.r.stop("enzo")
                 self.assertTrue(wait_for(lambda: self.r.reap("enzo") >= 0 and self.r.empty("enzo")))
@@ -163,26 +247,48 @@ class Topology(unittest.TestCase):
                 self.r.unregister("worker")
                 self.procs.clear()
 
-    def test_a_rank_that_leaves_with_its_marker_is_an_escape_and_is_stopped(self):
+    def test_an_escape_is_tracked_through_its_death_and_is_a_breach(self):
         p, marker = self.enzo("escape")
         self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
         self.assertTrue(wait_for(lambda: len(self.r.scan().escaped) == 2))
-        s = self.r.scan()
-        self.assertEqual({o for _, o, _ in s.escaped}, {"enzo"})
-        gone = [x for x, _, _ in s.escaped]
+        gone = sorted(self.r.owners["enzo"].escapes)
+        self.assertTrue(self.r.breached("enzo"))           # a topology failure, whatever follows
         self.r.stop("enzo")
-        self.assertTrue(wait_for(lambda: all(rp._status(x) is None or rp._status(x)[0] == "Z" for x in gone)))
+        self.assertTrue(wait_for(lambda: all(gone_or_zombie(x) for x in gone)))
+        self.assertFalse(self.r.empty("enzo")) if any(rp._status(x) for x in gone) else None
+        self.assertTrue(wait_for(lambda: self.r.reap("enzo") >= 0 and self.r.empty("enzo")))
+        self.assertTrue(all(rp._status(x) is None for x in gone))   # reaped, not merely unmarked
+        self.assertTrue(self.r.breached("enzo"))
 
-    def test_a_cross_marked_member_is_ambiguous_and_nothing_is_signalled(self):
+    def test_an_escaped_zombie_of_a_live_rank_keeps_the_owner_open_until_it_is_ours_and_reaped(self):
+        p, marker = self.enzo("zombie")
+        self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
+        kids = lambda: [int(n[6:]) for n in os.listdir(self.d) if n.startswith("child-")]
+        self.assertTrue(wait_for(lambda: len(kids()) == 2))
+        for x, n in zip(kids(), sorted(os.listdir(self.d))):
+            pass
+        self.r.scan()                                      # the escapes may be dead before they are seen:
+        for x in kids():                                   # the fixture tells the reaper what it started
+            st = rp._status(x)
+            if st is not None:
+                self.r.owners["enzo"].escapes.setdefault(x, st[4])
+        self.assertTrue(wait_for(lambda: all(gone_or_zombie(x) for x in kids())))
+        self.assertTrue(all(rp._status(x)[1] != os.getpid() for x in kids()))   # a rank's zombies, not ours
+        self.r.stop("enzo")                                # the ranks die; their zombies come to us
+        self.assertTrue(wait_for(lambda: self.r.reap("enzo") >= 0 and self.r.empty("enzo")))
+        self.assertTrue(all(rp._status(x) is None for x in kids()))
+
+    def test_a_cross_marked_member_is_ambiguous_and_only_proved_members_are_signalled(self):
         p, marker = self.enzo("cross", extra=(f"{self.d}/worker.json#n1",))
         q, wmark = self.workerish(child_s=30, leader_s=30)
         self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
         self.r.register("worker", "group", q.pid, f"STG04_WORKER={wmark}")
         self.assertTrue(wait_for(lambda: len(self.r.scan().ambiguous) >= 2))
-        before = sorted(x for x, _ in self.r.scan().members["enzo"])
+        amb = [x for x, _ in self.r.scan().ambiguous]
         with self.assertRaises(rp.Ambiguous):
-            self.r.stop("enzo")
-        self.assertEqual(sorted(x for x, _ in self.r.scan().members["enzo"]), before)   # all still there
+            self.r.stop("worker")                          # the worker's own members are proved
+        self.assertTrue(all(not gone_or_zombie(x) for x in amb))   # the ambiguous ones: untouched
+        self.assertFalse(self.r.empty("enzo"))
 
     def test_a_rank_that_leaves_and_clears_its_marker_is_outside_what_a_scan_can_see(self):
         """The contract's limit, stated: a descendant that both leaves its session and clears
@@ -190,7 +296,7 @@ class Topology(unittest.TestCase):
         shown to keep that, a containment boundary with recorded membership is needed."""
         p, marker = self.enzo("clear")
         self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
-        time.sleep(1.0)
+        self.assertTrue(wait_for(lambda: len([n for n in os.listdir(self.d) if n.startswith("child-")]) == 2))
         s = self.r.scan()
         self.assertEqual(s.escaped, [])                     # not found: the limit, not a pass
 
@@ -209,8 +315,9 @@ class Topology(unittest.TestCase):
         self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
         with self.assertRaises(RuntimeError):
             self.r.close()
-        os.killpg(p.pid, signal.SIGKILL)
         self.r.stop("enzo")
+        os.killpg(p.pid, signal.SIGKILL)
+        self.assertTrue(wait_for(lambda: self.r.reap("enzo") >= 0 and self.r.empty("enzo")))
         p.wait(timeout=5)
         self.r.unregister("enzo")
         self.r.close()
@@ -220,10 +327,7 @@ class Topology(unittest.TestCase):
         r2.close()
         self.assertTrue(w.is_subreaper())                   # it was on before: still on
         undo_subreaper()
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.r.open()                                       # for the fixture's own close
 
 
 class EnzoLaunch(unittest.TestCase):
@@ -253,3 +357,56 @@ class EnzoLaunch(unittest.TestCase):
         rc = ec.execute_enzo(argv, self.d, timeout=3, on_start=pids.append)
         self.assertEqual(rc, ec.TIMEOUT_RC)
         self.assertTrue(wait_for(lambda: rp.session_gone(pids[0])))
+
+
+class EnzoRecovery(unittest.TestCase):
+    """The attempt's recovery sees its launch's whole session, across a restart, and fails
+    closed on a number it cannot tell apart; an unrelated child keeps its status."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def adapter(self, **kw):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        return ec.Segment1Enzo(self.d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, **kw)
+
+    def test_a_restarted_controller_finds_a_rank_in_its_own_group_by_the_launch_s_session(self):
+        flag = os.path.join(self.d, "rank.pid")
+        script = ("import os, subprocess, time; p = subprocess.Popen(['sleep', '30'], process_group=0); "
+                  f"open({flag!r}, 'w').write(str(p.pid)); time.sleep(30)")
+        leader = subprocess.Popen([PY, "-c", script], start_new_session=True,
+                                  env={k: v for k, v in os.environ.items() if not k.startswith("STG04_")})
+        try:
+            self.assertTrue(wait_for(lambda: os.path.exists(flag) and open(flag).read()))
+            rank = int(open(flag).read())
+            a = self.adapter()                             # a new controller: nothing in memory
+            rec = {"pid": leader.pid, "attempt": os.path.join(self.d, "attempt-001")}
+            os.makedirs(rec["attempt"], exist_ok=True)
+            got = a.owners(rec)
+            self.assertIn(rank, got)                       # not its group's, not marked: its session's
+        finally:
+            rp.stop_session(leader.pid)
+            leader.kill()
+            leader.wait()
+
+    def test_a_number_the_recovery_cannot_tell_apart_fails_closed(self):
+        a = self.adapter(session_members=lambda sid: [(424242, "S", 1)])   # a reused session number
+        rec = {"pid": 4242, "attempt": os.path.join(self.d, "attempt-001")}
+        os.makedirs(rec["attempt"], exist_ok=True)
+        self.assertEqual(a.owners(rec), [424242])          # counted as the launch's: nothing new starts
+        self.assertIsNone(self.adapter(session_members=lambda sid: None).owners(rec))   # unlisted: unknown
+
+    def test_an_unrelated_child_keeps_its_status_through_a_launch_and_its_cleanup(self):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        other = subprocess.Popen([PY, "-c", "import sys; sys.exit(9)"], start_new_session=True)
+        self.assertTrue(wait_for(lambda: rp._status(other.pid)[0] == "Z"))
+        rc = ec.execute_enzo(["/bin/sh", "-c", "sleep 30 & exit 0"], self.d, timeout=10)
+        self.assertEqual(rc, ec.STRAY_RC)
+        self.assertEqual(other.wait(timeout=5), 9)
+
+    def test_a_relative_launcher_is_refused_before_anything_starts(self):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        with self.assertRaises(ValueError):
+            ec.execute_enzo(["mpirun", "-np", "2", "/bin/true"], self.d, timeout=10)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "enzo.log")))

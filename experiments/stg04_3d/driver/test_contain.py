@@ -66,7 +66,8 @@ class Shim(unittest.TestCase):
                           "bound to another pid": {"nonce": "a", "state": "running", "pid": 1,
                                                    "start_identity": 1, "deadline": time.time() + 99,
                                                    "spawning_at": time.time()},
-                          "past its deadline": None}.items():
+                          "its startup window passed": {"nonce": "a", "state": "spawning",
+                                                        "spawning_at": time.time() - 120}}.items():
             with self.subTest(why):
                 if os.path.exists(rec):
                     os.remove(rec)
@@ -93,6 +94,44 @@ class Shim(unittest.TestCase):
                 w.shim_argv("enzo", "m", ["/bin/true"], {})
         finally:
             w.SHIM_SHA256 = real
+
+
+class BoundCaps(unittest.TestCase):
+    """A worker correctly bound, and then out of time: never exec'd."""
+
+    def tearDown(self):
+        undo_subreaper()
+
+    def spawn(self, clock, budget, hold_point=None, hold_s=0.0):
+        root = tempfile.mkdtemp()
+        flag, hold = os.path.join(root, "ran"), os.path.join(root, "hold")
+        env = dict(os.environ)
+        if hold_point:
+            open(hold, "w").close()
+            env["STG04_SHIM_HOLD"] = f"{hold_point}:{hold}"
+        owner = w.WorkerOwner(root, clock=clock)
+        owner.begin("process-0-1-first", 0, budget)
+        p = owner.spawn([PY, "-c", f"open({flag!r}, 'w').write('x')"], env=env)
+        if hold_point:
+            self.assertTrue(wait_for(lambda: os.path.exists(hold + ".at")))
+            time.sleep(hold_s)
+            os.remove(hold)
+        rc = p.wait(timeout=30)
+        return rc, os.path.exists(flag), owner
+
+    def test_a_bound_worker_held_past_its_deadline_is_not_execd(self):
+        rc, ran, _ = self.spawn(time.time, budget=1.5, hold_point="after-bind", hold_s=2.0)
+        self.assertEqual((rc, ran), (125, False))
+
+    def test_a_worker_bound_after_its_startup_window_is_not_released(self):
+        shift = [0.0]
+        rc, ran, owner = self.spawn(lambda: time.time() - 59.5 + shift[0], budget=10 ** 4,
+                                    hold_point="before-bind", hold_s=1.0)
+        self.assertEqual((rc, ran), (125, False))
+
+    def test_a_bound_worker_in_time_runs(self):
+        rc, ran, _ = self.spawn(time.time, budget=10 ** 4, hold_point="after-bind", hold_s=0.2)
+        self.assertEqual((rc, ran), (0, True))
 
 
 CONTROLLER = textwrap.dedent("""

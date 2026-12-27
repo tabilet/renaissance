@@ -447,7 +447,7 @@ class Segment1Enzo:
                  redshift_per_cycle_max=1, clock=time.time, ic_dir=None, compare=None,
                  alive=_alive, file_time=None, group_alive=_group_alive, marked=_marked,
                  deadline=None, stop_s_for=None, require_seal=False, binary_sha256=None,
-                 restart_edits=None, launch_check=None):
+                 restart_edits=None, launch_check=None, session_members=None):
         self.root, self.binary, self.ranks = root, binary, int(ranks)
         self.enzo_text, self.phases, self.final_z = enzo_text, phases, float(final_z)
         self.r = redshift_per_cycle_max
@@ -459,6 +459,10 @@ class Segment1Enzo:
         self.alive = alive
         self.file_time = file_time or (lambda d, default: _newest_mtime(d, default))
         self.group_alive, self.marked = group_alive, marked
+        if session_members is None:           # the real probe with the real probes; a fixture's
+            from experiments.stg04_3d.driver import reaper as rp          # fake probes get none
+            session_members = rp.session_members if marked is _marked else (lambda sid: [])
+        self.session_members = session_members
         self.deadline = deadline      # () -> the attempt's absolute deadline, or None
         # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
         # T1's HS-23 split legs only (source notes §34)
@@ -558,6 +562,12 @@ class Segment1Enzo:
         if marked is None:
             return None
         live = [q for q in pids if self.alive(q, self.binary) or self.group_alive(q)]
+        # the whole session of each launch (its ranks lead groups of their own): while any
+        # process holds the number it is that launch's; a reused number fails this closed
+        sessions = [self.session_members(q) for q in pids]
+        if any(x is None for x in sessions):
+            return None
+        live += [m for x in sessions for m, state, _ in x if state not in ("Z", "X")]
         return sorted(set(live) | set(marked))
 
     def close_attempt(self):
@@ -665,7 +675,7 @@ class Segment1Enzo:
                     os.remove(p)
                 os.remove(param)
                 raise RuntimeError(f"the first chunk's parameter file {param} as written does not pass")
-            argv = ["mpirun", "-np", str(self.ranks), self.binary, param]
+            argv = [_mpirun_path(), "-np", str(self.ranks), self.binary, param]
         else:
             src_dir, name = os.path.split(resume)
             with open(resume) as f:
@@ -731,7 +741,7 @@ class Segment1Enzo:
                 os.rmdir(here)
                 raise RuntimeError(f"the restart's parameter copy {param} does not pass the staging "
                                    f"guard: {'; '.join(left_bad) or again}")
-            argv = ["mpirun", "-np", str(self.ranks), self.binary, "-r", param]
+            argv = [_mpirun_path(), "-np", str(self.ranks), self.binary, "-r", param]
         self._inflight(argv=argv)
         left = end - self.clock()                      # setup (links, hashes) came out of it
         if left <= 0:
@@ -822,47 +832,73 @@ def group_gone(pgid):
     return False
 
 
-def launch_gone(p):
-    """Nothing of the launch is left: its group and its whole session. mpirun puts each local
-    rank in a process group of its own inside the launch's session (Open MPI 4.1.6, measured;
+def _mpirun_path():
+    """mpirun by its real, absolute path: the launch contract runs only an absolute program,
+    resolved once here (overlap step 2b-2, part 1). Unresolved, it stays "mpirun", and the real
+    launch then refuses it."""
+    import shutil
+    found = shutil.which("mpirun")
+    return os.path.realpath(found) if found else "mpirun"
+
+
+def _exited_nowait(pid):
+    """The leader's exit, observed and not consumed (waitid WNOWAIT): its pid, and so its
+    group and session numbers, stay its own until its Popen takes the status. None while it
+    runs."""
+    try:
+        return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    except ChildProcessError:
+        return None
+
+
+def _others_gone(p):
+    """Nothing of the launch but its unconsumed leader: no other process of its session (which
+    holds its group too: a group never spans sessions) in two consecutive listings. mpirun puts
+    each local rank in a group of its own inside the launch's session (Open MPI 4.1.6, measured;
     overlap step 2b-2, part 1), so the group alone does not hold Enzo's ranks."""
     from experiments.stg04_3d.driver import reaper as rp
-    return group_gone(p.pid) and rp.session_gone(p.pid, skip=(p.pid,) if p.returncode is None else ())
+    return p.returncode is None and rp.session_gone(p.pid, skip=(p.pid,))
+
+
+def launch_gone(p):
+    """The leader has exited (observed, not consumed) and nothing else of its launch is left."""
+    return p.returncode is None and _exited_nowait(p.pid) is not None and _others_gone(p)
 
 
 def _kill_group(p, grace=None):
     """TERM to the whole launch (its group, and every process of its session, each through a
-    pin), then KILL to whatever is left after the grace period, even when the leader has already
-    exited (its ranks may not have). True when the launch is gone."""
+    pin with its start time checked again), then KILL to whatever is left after the grace
+    period, even when the leader has already exited (its ranks may not have). Every signal is
+    sent while the leader's status is still unconsumed, so no number signalled can be another
+    process's; the status is taken only once nothing else of the launch is left. True when the
+    launch is gone (and the leader consumed); False leaves the leader unconsumed and the attempt
+    open for reconcile."""
     from experiments.stg04_3d.driver import reaper as rp
-    grace = TERM_GRACE_S if grace is None else grace
     import time as _t
-    try:
-        os.killpg(p.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    rp.stop_session(p.pid, signal.SIGTERM)
-    end = _t.time() + grace
-    while _t.time() < end and not launch_gone(p):
+    grace = TERM_GRACE_S if grace is None else grace
+    if p.returncode is not None:
+        return False                           # consumed elsewhere: its numbers prove nothing now
+
+    def send(sig):
         try:
-            p.wait(timeout=0.1)
-        except subprocess.TimeoutExpired:
-            pass
-    if not launch_gone(p):
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
+            os.killpg(p.pid, sig)
         except ProcessLookupError:
             pass
-        rp.stop_session(p.pid, signal.SIGKILL)
-        end = _t.time() + 10.0
-        while _t.time() < end and not launch_gone(p):
-            rp.stop_session(p.pid, signal.SIGKILL)
+        rp.stop_session(p.pid, sig)
+    send(signal.SIGTERM)
+    end = _t.monotonic() + grace
+    while _t.monotonic() < end and not launch_gone(p):
+        _t.sleep(0.1)
+    if not launch_gone(p):
+        send(signal.SIGKILL)
+        end = _t.monotonic() + 10.0
+        while _t.monotonic() < end and not launch_gone(p):
+            send(signal.SIGKILL)               # members found since are proved, then signalled
             _t.sleep(0.05)
-    try:
-        p.wait(timeout=1.0)
-    except subprocess.TimeoutExpired:
-        pass
-    return launch_gone(p)
+    if not launch_gone(p):
+        return False
+    p.wait()
+    return True
 
 
 def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
@@ -873,6 +909,8 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
     and execs Enzo only after `on_start` has recorded its pid; if recording fails, or this
     process dies first, the pipe closes and the child exits without running Enzo."""
     from experiments.stg04_3d.driver import worker as wk
+    if not (argv and os.path.isabs(argv[0]) and os.access(argv[0], os.X_OK)):
+        raise ValueError(f"the launch runs only an absolute, executable program, not {argv[:1]}")
     mark = marker or os.path.realpath(cwd)
     env = dict(os.environ, **{ATTEMPT_ENV: mark})
     # through the exec shim (overlap step 2b-2, part 1): the parent-death signal, the
@@ -895,20 +933,26 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             _kill_group(p, grace=5.0)
             raise
         os.close(w)
+        import time as _t
+        t0 = _t.monotonic()
         try:
-            rc = p.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            _kill_group(p)
-            return TIMEOUT_RC
+            # a polled wait that observes the leader's exit without consuming it (WNOWAIT), so
+            # its group and session numbers stay its own through the cleanup
+            while _exited_nowait(p.pid) is None:
+                if timeout is not None and _t.monotonic() - t0 >= timeout:
+                    _kill_group(p)
+                    return TIMEOUT_RC
+                left = None if timeout is None else timeout - (_t.monotonic() - t0)
+                _t.sleep(0.1 if left is None else max(0.0, min(0.1, left)))
         except BaseException:
             # the driver interrupted while Enzo runs: stop the group before passing it on;
             # what survives is found by close_attempt and reconcile, which keep the attempt open
             _kill_group(p)
             raise
-        if not launch_gone(p):                          # the leader left ranks behind
+        if not _others_gone(p):                         # the leader left ranks behind
             _kill_group(p)
             return STRAY_RC                             # never a success, whatever the cleanup
-        return rc
+        return p.wait()                                 # the status, taken last
 
 
 def journal_writer(root):

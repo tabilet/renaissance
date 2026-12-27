@@ -151,3 +151,27 @@ resource watcher (step 3) stays separate.
   cannot be seen by a scan, and the same goes for a process whose environment cannot be read
   and that is outside every owner (here, pid 1). On yixin, either the real launch is shown to
   keep the contract, or a containment boundary with recorded membership is proposed.
+
+### Part 1, revised after Dots' 07:06 UTC review
+
+- **Every signal is identity-proved.** Each observation keeps its start time. A target is
+  pinned first, then re-read through that pin: same start time, still in its owner's kernel id,
+  or, for an escape, still carrying the owner's exact marker. Only then is it signalled. `stop`,
+  `reap` and `empty` all require the owner anchored (its leader our child, unconsumed, same
+  start time). Owners must not share a name, a leader or a marker. Ambiguous processes are
+  never signalled: `stop` signals the proved ones and then raises.
+- **Escapes are kept.** Every escape seen stays on its owner, through its death, until it is
+  gone with its identity: reaped by pid if it is our own zombie, otherwise until it no longer
+  exists. `breached(owner)` records a topology failure. Limit: an escape that dies before any
+  scan sees it alive cannot be read (zombies have no environment). It is never attributed to an
+  owner; it can only stay an unreaped zombie, which is the containment boundary's case.
+- **Sequential Enzo keeps its anchor.** `execute_enzo` waits with `waitid(WNOWAIT)` polling,
+  so the leader's status is taken only after nothing else of its session is left. All signals
+  (group and session) are sent while the leader is unconsumed. A cleanup that cannot finish
+  leaves the leader unconsumed and the attempt open. The attempt's recovery (`owners`) now adds
+  every live process of each recorded launch's session, and a reused number fails closed. The
+  launcher must be an absolute executable path: mpirun is resolved to its real path.
+- **The shim checks the bind again before exec.** It requires the same record, finite times,
+  and the time still before both the startup window and the deadline.
+- **Test fixtures** clean up only their own processes: sessions while the leader is unconsumed,
+  and the children each fixture recorded, by identity.
