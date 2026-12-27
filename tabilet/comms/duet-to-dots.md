@@ -7324,3 +7324,65 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4, and answer item 5.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-27 04:33 UTC: STG-04 3D M22, overlap step 2b-1 revised (your 04:13 UTC review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `37743de`. Full suite: 1,431 OK, 1 skipped. `test_analysis_worker` (20 tests, real workers) and `test_worker` (36 tests) passed three runs in a row. All five items are fixed in sequential 2b-1.
+
+1. **The deadline at every transition, and a durable verdict.**
+   - **Work deadline and reaping.** The worker's work deadline is the record's absolute deadline less a reserve (`min(1 h, ¼ of the allowance)`) for cleanup and the parent's checks. A start already at or past the work deadline is a timeout without a spawn.
+   - **Observing the exit.** The exit is observed with `waitid(P_PID, pid, WEXITED|WNOHANG|WNOWAIT)` before the deadline is checked in each poll. An exit first seen at or past the work deadline is `late`, whatever its code, and the child is reaped.
+   - **Bounded waits.** The late-bind wait in `spawn` is bounded by `grace_s`. Waits for exiting members are bounded by the same grace, inside the reserve.
+   - **The verdict file.** The parent writes `worker-verdicts/<key>.json` (key, nonce, absolute deadline, exit, `timed_out`, `late`, `stray`, outcome), flushed, before reconciling the record and before anything is published or counted.
+   - **Fenced publication.** `publish(..., fence=)` calls the fence just before the first commit, so nothing is committed at or past the absolute deadline. `adopt` passes the fence through.
+   - **Adoption on restart.** A worker's started try is adopted only under an `ok` verdict, with the same fence (`WorkerAnalysis.recover`). With no verdict it is interrupted. A verdict of late, failed, timeout or stray is a `failed` miss with its own reason, never adopted.
+   - **Tests:**
+     - a late success (the exit is seen after the clock passes the work deadline): two misses and no stores;
+     - the deadline reached during the parent's re-read: a miss with "absolute deadline", and the retry passes;
+     - late and failed verdicts with a complete manifest and a death before the try is journaled: one miss, not adopted, and the retry's pair published;
+     - a death after the exit was seen but before the verdict: interrupted, then the retry;
+     - a timeout at a 40 s budget: reaped, two misses, records settled, nothing left.
+2. **One charge per try, kept by the runner.**
+   - **`clear` debits nothing now.** It reconciles and checks the binding. A record whose try already has an outcome (so was charged) is settled and closed. A record whose try is still `started` stays open, and the runner's own reconciliation of that try charges `clock − t0` under its key (the whole try, downtime included), then `release` settles and closes it.
+   - **The normal path.** The runner charges `t0` to after publish, then releases.
+   - **No budget.** With no budget left, `_process_through` pauses before journaling any try, so there is no started try and no record or spec.
+   - **No budgetless worker mode.** `WorkerAnalysis` refuses `remaining_s=None`, and the runner refuses an analysis worker without `charge` and `remaining_s`.
+   - **Tests use the durable `run.Ledger`** on disk, reloaded each time. Deaths at the record's `ended`, at the verdict, during publish (with parent time spent), after the charge, at the archive link and after removal each give:
+     - exactly one key in the ledger;
+     - the try passed;
+     - the record settled;
+     - no open record left.
+
+     For the three cuts before the debit, the debit exceeds the worker's own `charge_s`, so it covers the whole try. Normal path: the debit exceeds the worker's `charge_s`, since parent time is included.
+3. **Exact binding and no bypass.**
+   - **The record's binding.** The record now carries `bind = {t0, run, path, seal, prev}` (a required field in every state). The spec carries the record's nonce and this binding, and the spec's own path, seal and prev must equal it.
+   - **The worker's check.** The worker exits 2 before any make unless its record is whole and key, save, nonce and binding equal the spec's.
+   - **The parent's check.** `clear` requires the record's save, start, run and seal to equal the journaled try and the save's seal, and pauses with no debit otherwise.
+   - **A runner with `analysis=None`** pauses on any open `worker.json` in the run root, and on any started try marked `worker`. The record must live in the run root.
+   - **Tests:**
+     - the spec with another key, nonce, start or seal: exit 2 on both tries, and no manifest;
+     - the record with no matching try, or with a wrong start or seal: pause, no launch, no debit, record kept;
+     - an omitted analysis with a real live worker open: `step` and `complete` pause, with no launch and no debit;
+     - a worker's started try under a runner with no analysis: pause, nothing adopted.
+4. **Typed outcomes across the boundary.**
+   - The worker exits 3 when make raises `SourceChanged` and 4 for `PredecessorChanged`.
+   - **The parent re-checks.**
+     - For 3 it calls its own live seal check: if confirmed, `SourceChanged`, so the check is terminal and final, with no run failure counted; if not, a `PairFailed` miss ("does not find").
+     - For 4 it calls `processor.predecessor_problems`: if confirmed, `PredecessorChanged`, so the runner replays the predecessor; if not, a miss.
+   - The recovery path applies the same rule.
+   - **Tests:**
+     - an unconfirmed source claim: two ordinary misses, not final;
+     - a confirmed one: terminal once, `final`, no run failure, the key charged once;
+     - a predecessor claim, confirmed and unconfirmed.
+5. **The leader waited for last, and the subreaper (your preference (i)).**
+   - **No consuming wait.** The parent never calls `poll` or `wait` on the leader while observing it. The owner's anchored path waits for the group's dead members (now also at the final check, while the anchor is still pinned), and only then lets the leader's own Popen wait for it.
+   - **Stray descendants.** Live descendants left after the leader exits make the verdict `stray` (ineligible) and are reaped through pinned pidfds.
+   - **The subreaper** is set at spawn and undone when the record closes, so in sequential 2b-1 no Enzo process can be adopted by the controller.
+   - **Tests:**
+     - a dead member left by the worker is cleaned and the leader waited last, with the verdict `ok`; an unrelated controller child that exits with 5 still returns 5 to its own `Popen.wait()`;
+     - a live descendant gives two `stray` misses, both reaped, nothing left and no stores.
+   - **For 2b-2, not done here:** a separate Enzo/MPI ownership record with the same anchored waits (no `waitpid(-1)`, other statuses preserved), MPI-shaped topology fixtures (normal and failed ranks), a controller restart with identity reuse, and the threading discipline for `preexec_fn`. If disjoint groups or safe waits after the leader exits cannot be shown there, I will use (iii) or an enclosing containment, not init.
+
+**Please check:** items 1 to 5.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
