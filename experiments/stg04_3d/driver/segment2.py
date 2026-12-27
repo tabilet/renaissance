@@ -985,6 +985,8 @@ class Segment2Runner:
                 raise
             except chain.CleanupIncomplete:           # containment: a pause, the attempt left open,
                 crashed = True                        # nothing charged, closed or promoted here
+                if hasattr(a, "defer_charge"):
+                    a.defer_charge(t0)
                 known = self._known()
                 self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
                 self._save()
@@ -1056,6 +1058,16 @@ class Segment2Runner:
             return i if new["kind"] == "save" else None
         except SimulatedCrash:
             crashed = True
+            raise
+        except chain.CleanupIncomplete:
+            # containment from anywhere in the attempt (its launch, or a reload under the
+            # verifier): nothing charged or closed now; the record keeps the attempt's start, and
+            # reconcile, once it proves the launch gone, charges the whole interval once
+            # (Dots, Dec 27 08:12 UTC, item 2)
+            if not crashed and hasattr(a, "defer_charge"):
+                a.defer_charge(t0)
+            crashed = True
+            self._save()
             raise
         except chain.Failure as e:
             self._hold_verified()

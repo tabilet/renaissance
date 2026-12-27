@@ -2,6 +2,7 @@
 Open MPI's mpirun with two ranks for Enzo's side, a worker-shaped group for the other, both
 started through the exec shim. Ranks are synthetic (Python sleepers), labelled as such; the
 launcher is the real mpirun. Dots' design answers of Dec 27 06:39 UTC, items 2 and 3."""
+import json
 import os
 import shutil
 import signal
@@ -697,25 +698,161 @@ class Containment(unittest.TestCase):
         finally:
             c.tearDown()
 
-    def test_an_invoke_whose_cleanup_is_unproved_keeps_its_links_and_its_record(self):
+    def staged(self, root, second):
+        """A first chunk to restart from, then a second (restart) call that does `second`."""
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver import test_enzo_chunk as te
+        fake = te.FakeEnzo([[(3, 40, 61.0, "data")]])
+        calls, marks = [], []
+
+        def execute(argv, cwd, timeout=None, on_start=None):
+            calls.append(cwd)
+            if len(calls) == 1:
+                return fake(argv, cwd, timeout=timeout, on_start=on_start)
+            on_start(4243)
+            return second(marks)
+        a = ec.Segment1Enzo(root, "/opt/enzo", 8, te.seg1_text(), te.PH, final_z=30.0, execute=execute,
+                            clock=lambda: 100.0, alive=lambda pid, b: False, group_alive=lambda pid: False,
+                            marked=lambda m: list(marks))
+        first = a.invoke(None, 86400.0)
+        self.assertTrue(a.close_attempt())
+        return a, first.dumps[0][2], calls
+
+    def test_an_unproved_restart_keeps_its_staged_links_and_launches_nothing_more(self):
+        from experiments.stg04_3d.driver import chain
+
+        def typed(marks):
+            raise chain.CleanupIncomplete("the restart could not be proved gone")
+
+        def owners_left(marks):
+            marks.append(4243)                             # Enzo exits 0, a marked process remains
+            return 0
+        for second in (typed, owners_left):
+            with self.subTest(second.__name__):
+                root = tempfile.mkdtemp()
+                a, resume, calls = self.staged(root, second)
+                with self.assertRaises(chain.CleanupIncomplete):
+                    a.invoke(resume, 3600.0)
+                d2 = calls[1]
+                staged = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(d2, "DD0003")) for f in fs]
+                linked = [f for f in staged if os.stat(f).st_nlink > 1]
+                self.assertEqual(len(linked), 4)           # the dump's data files: still linked in place
+                self.assertTrue(os.path.exists(os.path.join(d2, "DD0003", "DD0003")))   # and its parameter copy
+                self.assertEqual(a._inflight()["state"], "unsettled")
+                with self.assertRaises(Exception):
+                    a.invoke(resume, 3600.0)               # refused: an attempt is open
+                self.assertEqual(len(calls), 2)
+                self.assertFalse(a.close_attempt())
+
+    def test_a_cleanup_that_fails_during_a_launch_error_is_the_pause_and_keeps_the_handle(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        real = ec._kill_group
+
+        def broken(p, grace=None):
+            raise OSError("the scan failed")
+        pids = []
+
+        def fail(pid):
+            pids.append(pid)
+            raise RuntimeError("recording the pid failed")
+        ec._kill_group = broken
+        try:
+            with self.assertRaises(chain.CleanupIncomplete) as e:
+                ec.execute_enzo(["/bin/sleep", "30"], self.d, timeout=10, on_start=fail)
+        finally:
+            ec._kill_group = real
+        self.assertIsInstance(e.exception.__cause__, RuntimeError)   # the original cause, chained
+        held = [x for x in ec._UNSETTLED if x.pid == pids[0]]
+        self.assertEqual(len(held), 1)
+        held[0].kill()                                     # the fixture's own process, by its handle
+        held[0].wait()
+        ec._UNSETTLED.remove(held[0])
+
+
+class DeferredCharge(unittest.TestCase):
+    """A containment pause defers the attempt's charge and close to reconcile, which charges the
+    whole interval once (Dots, Dec 27 08:12 UTC, item 2)."""
+
+    def test_segment1_charges_an_unproved_attempt_once_at_reconcile(self):
         from experiments.stg04_3d.driver import chain, enzo_chunk as ec
         from experiments.stg04_3d.driver import test_enzo_chunk as te
-        launched = []
+        from experiments.stg04_3d.driver.segment1 import Segment1Runner
+        root = tempfile.mkdtemp()
+        t, marks, charges, closes = [100.0], [], [], []
+        fake = te.FakeEnzo([[(2, 90, 30.0, "data")]])
+        n = [0]
 
-        def unproved(argv, cwd, timeout=None, on_start=None):
-            launched.append(argv)
-            on_start(4242)
-            raise chain.CleanupIncomplete("the chunk could not be proved gone")
-        a = ec.Segment1Enzo(self.d, "/opt/enzo", 2, te.seg1_text(), te.PH, final_z=30.0,
-                            execute=unproved, clock=time.time, ic_dir=te.make_ics(self.d)
-                            if hasattr(te, "make_ics") else None)
-        try:
-            with self.assertRaises(chain.CleanupIncomplete):
-                a.invoke(None, 3600.0)
-        except TypeError:
-            self.skipTest("this adapter needs its fixture's own inputs")
+        def execute(argv, cwd, timeout=None, on_start=None):
+            n[0] += 1
+            if n[0] == 1:
+                on_start(4242)
+                marks.append(4242)
+                t[0] += 50.0
+                raise chain.CleanupIncomplete("the chunk could not be proved gone")
+            return fake(argv, cwd, timeout=timeout, on_start=on_start)
+        a = ec.Segment1Enzo(root, "/opt/enzo", 8, te.seg1_text(), te.PH, final_z=30.0, execute=execute,
+                            clock=lambda: t[0], alive=lambda pid, b: False, group_alive=lambda pid: False,
+                            marked=lambda m: list(marks))
+
+        def close():
+            closes.append(t[0])
+            return a.close_attempt()
+
+        def pause(why):
+            raise chain.StopRun(why)
+        run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True, gate=lambda: None,
+                             pause=pause, clock=lambda: t[0], charge=lambda s, key=None: charges.append((key, s)),
+                             remaining_s=lambda: 36 * 3600.0, scan=a.scan, close_attempt=close,
+                             reconcile=a.reconcile, select_endpoint=a.select_endpoint,
+                             current_attempt=a.current_attempt, defer_charge=a.defer_charge, keyed_charge=True)
+        with self.assertRaises(chain.CleanupIncomplete):
+            run.write()
+        self.assertEqual((charges, closes), ([], []))      # nothing charged or closed at the pause
         rec = a._inflight()
-        self.assertEqual(rec["state"], "unsettled")
-        with self.assertRaises(Exception):                  # no second launch over it
-            a.invoke(None, 3600.0)
-        self.assertEqual(len(launched), 1)
+        self.assertEqual((rec["state"], rec["charge_from"]), ("unsettled", 100.0))
+        t[0] = 900.0                                       # later: the launch is proved gone
+        marks.clear()
+        try:
+            run.write()
+        except chain.StopRun:
+            pass
+        att = os.path.join(root, "attempt-001")
+        keyed = [(k, s) for k, s in charges if k == att]
+        self.assertEqual(keyed, [(att, 800.0)])            # the whole interval, from the runner's start, once
+
+    def test_segment2_defers_a_pause_raised_under_its_verifier(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver import test_segment2 as ts
+        charges = []
+
+        class Case(ts.Base):
+            def runTest(self):
+                pass
+        c = Case()
+        c.setUp()
+        try:
+            state = {"pause": True}
+
+            def verify(p):
+                if state["pause"]:
+                    raise chain.CleanupIncomplete("a reload under the verifier could not be proved gone")
+                return ec.hashes(p)
+            r = c.started(ts.FakeEnzo([["sample"], ["sample"]]), verify=verify,
+                          charge=lambda s, key: charges.append((key, s)) or True)
+            with self.assertRaises(chain.CleanupIncomplete):
+                r.step()
+            att = r.adapter_for(len(r.done)).current_attempt()
+            self.assertIsNotNone(att)                      # not closed
+            self.assertEqual([k for k, _ in charges if k == att], [])   # not charged
+            state["pause"] = False
+            try:
+                r.step()                                   # reconcile first, then onwards
+            except chain.StopRun:
+                pass
+            keyed = [s for k, s in charges if k == att]
+            self.assertEqual(len(keyed), 1)                # once
+            done = json.load(open(os.path.join(att, "attempt.json")))
+            self.assertEqual(keyed[0], done["charge_s"])
+            self.assertEqual(done["charge_s"], done["reconciled"] - done["charge_from"])
+        finally:
+            c.tearDown()

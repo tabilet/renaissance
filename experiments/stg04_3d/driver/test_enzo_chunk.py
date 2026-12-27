@@ -915,8 +915,8 @@ class StrayWorkers(unittest.TestCase):
                                  charge=lambda s: None, remaining_s=lambda: 36 * 3600.0,
                                  scan=a.scan, close_attempt=a.close_attempt,
                                  reconcile=a.reconcile, select_endpoint=a.select_endpoint)
-            with self.assertRaises(chain.Failure):
-                run.write()
+            with self.assertRaises(chain.StopRun):              # containment: a pause, not a failure
+                run.write()                                     # (overlap step 2b-2, part 1)
             self.assertIsNone(run.final)
             self.assertIsNone(run.resume)
             self.assertEqual(run.held, [])
@@ -933,8 +933,9 @@ class StrayWorkers(unittest.TestCase):
             att = os.path.join(root, "attempt-001")
             os.makedirs(att)
             a._inflight(attempt=att, state="exited", started=10.0, deadline=1e9, pid=None)
-            rc = a.reload_execute(lambda argv, cwd, timeout=None, on_start=None: 0)(["x"], att)
-            self.assertEqual(rc, ec.STRAY_RC)
+            with self.assertRaises(chain.CleanupIncomplete):    # the same pause as any unproved cleanup
+                a.reload_execute(lambda argv, cwd, timeout=None, on_start=None: 0)(["x"], att)
+            self.assertEqual(a._inflight()["state"], "unsettled")
 
 
 if __name__ == "__main__":

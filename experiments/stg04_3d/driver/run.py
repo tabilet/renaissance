@@ -302,7 +302,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
                             journal=enzo_chunk.journal_writer(seg), limit_s=limit,
                             one_chunk=True, reconcile=adapter.reconcile,
                             close_attempt=adapter.close_attempt,
-                            current_attempt=adapter.current_attempt, keyed_charge=True,
+                            current_attempt=adapter.current_attempt, defer_charge=adapter.defer_charge,
+                            keyed_charge=True,
                             select_endpoint=adapter.select_endpoint,
                             seal=lambda n: adapter.seal(n, verified_hashes.get(n)),
                             check_seal=adapter.check_seal)

@@ -519,6 +519,15 @@ class Segment1Enzo:
         _atomic_json(p, rec)
         return rec
 
+    def defer_charge(self, t0):
+        """A runner's containment pause: its attempt is not charged or closed now; its own start
+        (preflight included) is kept on the open record, so reconcile charges the whole interval
+        once, under the attempt's key (Dots, Dec 27 08:12 UTC, item 2)."""
+        p = self._inflight_path()
+        if os.path.exists(p):
+            rec = self._inflight()
+            self._inflight(charge_from=min(float(t0), float(rec.get("charge_from", t0))))
+
     def reload_execute(self, execute):
         """The verifier's executor for this adapter: every reload runs under the open attempt's
         identity (its marker in the environment, its pids in the in-flight record), so a reload
@@ -546,9 +555,15 @@ class Segment1Enzo:
                 self._inflight(state="unsettled", unsettled=f"a reload's cleanup is unproved: {e}")
                 raise
             self._inflight(state="reloaded")
-            left = self.owners(self._inflight())
-            if left is None or left:
-                return STRAY_RC                  # the reload fails; the record stays open
+            try:
+                left = self.owners(self._inflight())
+            except Exception:
+                left = None
+            if left is None or left:             # the same pause as any unproved cleanup
+                why = (f"the reload's processes may still run ({left})" if left
+                       else "the reload's processes cannot all be listed")
+                self._inflight(state="unsettled", unsettled=why)
+                raise CleanupIncomplete(why)
             return rc
         return run
 
@@ -621,10 +636,13 @@ class Segment1Enzo:
         if rec.get("state") != "interrupted":
             now = self.clock()
             started = float(rec["started"])
+            # a runner that deferred its own charge (a containment pause) gave its own start, its
+            # preflight included: the whole interval is charged here, once, under the attempt
+            begun = min(started, float(rec.get("charge_from", started)))
             last = max(started, self.file_time(rec["attempt"], started))
             rec.update(state_found=rec.get("state"), state="interrupted", reconciled=now,
                        ran_s=max(0.0, last - started), down_s=max(0.0, now - last),
-                       charge_s=max(0.0, now - started))
+                       charge_s=max(0.0, now - begun))
             _atomic_json(p, rec)
         return {k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")}
 
@@ -756,7 +774,7 @@ class Segment1Enzo:
         left = end - self.clock()                      # setup (links, hashes) came out of it
         if left <= 0:
             raise RuntimeError(f"the attempt's deadline passed during setup in {d}")
-        unsettled = False
+        err = None
         try:
             rc = self.execute(argv, d, timeout=min(interval, left),
                               on_start=lambda pid: self._inflight(pid=pid, state="running"))
@@ -764,24 +782,30 @@ class Segment1Enzo:
         except CleanupIncomplete as e:
             # the launch is not proved gone: its record says so, and its staged inputs stay in
             # place for it; nothing is unlinked, adopted or launched until reconcile proves it
-            unsettled = True
             self._inflight(state="unsettled", unsettled=f"the launch's cleanup is unproved: {e}")
             raise
-        finally:
-            for p in ([] if unsettled else links):
-                if os.path.exists(p):
-                    os.remove(p)
-            if resume is not None and not unsettled:
-                try:
-                    os.rmdir(here)                       # empty once the links are gone
-                except OSError:
-                    pass
-        left = self.owners(self._inflight())
-        if left is None or left:
-            # the current leg fails before any output is adopted; the record stays open until
-            # reconcile finds nothing left (Dots ebd2125 fifth review, item 1)
-            raise RuntimeError(f"Enzo's processes from {d} may still run ({left}); its output "
-                               "is not adopted")
+        except BaseException as e:                     # an ordinary failure: proved below or not
+            err = e
+        # the owners are proved gone before anything staged is touched (Dots, Dec 27 08:12 UTC)
+        try:
+            owners = self.owners(self._inflight())
+        except Exception:
+            owners = None
+        if owners is None or owners:
+            why = (f"Enzo's processes from {d} may still run ({owners})" if owners
+                   else f"Enzo's processes from {d} cannot all be listed")
+            self._inflight(state="unsettled", unsettled=why)
+            raise CleanupIncomplete(f"{why}; its output is not adopted") from err
+        for p in links:
+            if os.path.exists(p):
+                os.remove(p)
+        if resume is not None:
+            try:
+                os.rmdir(here)                       # empty once the links are gone
+            except OSError:
+                pass
+        if err is not None:
+            raise err
         if rc == STRAY_RC:
             raise RuntimeError(f"Enzo exited in {d} leaving processes of its group running")
         if before is not None and hashes(resume) != before:
@@ -995,9 +1019,11 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             if on_start is not None:
                 on_start(p.pid)
             os.write(w, b"go\n")
-        except BaseException:
+        except BaseException as e:
             os.close(w)
-            _settle(p, grace=5.0)              # a failed cleanup leaves it unconsumed; the error stands
+            if not _settle(p, grace=5.0):      # an unproved cleanup is the pause, whatever the cause
+                raise CleanupIncomplete(f"the launch failed to start ({e}) and could not be proved "
+                                        "gone") from e
             raise
         os.close(w)
         import time as _t
@@ -1014,15 +1040,23 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
         except CleanupIncomplete:
             _UNSETTLED.append(p)
             raise
-        except BaseException:
+        except BaseException as e:
             # the driver interrupted while Enzo runs: stop the group before passing it on;
             # what survives is found by close_attempt and reconcile, which keep the attempt open
-            _settle(p)
+            if not _settle(p):
+                raise CleanupIncomplete(f"the launch was interrupted ({e}) and could not be proved "
+                                        "gone") from e
             raise
-        if not _held(p):
+        try:
+            held = _held(p)
+            gone = held and _others_gone(p)
+        except Exception as e:                         # the final check itself failed: unproved
+            _stop_or_raise(p, f"the launch's final check failed ({e})")
+            raise CleanupIncomplete("the launch's final check failed") from e
+        if not held:
             _UNSETTLED.append(p)
             raise CleanupIncomplete(f"launch {p.pid}'s leader cannot be proved held after it exited")
-        if not _others_gone(p):                         # the leader left ranks behind
+        if not gone:                                    # the leader left ranks behind
             _stop_or_raise(p, "the launch's leader left processes behind")
             return STRAY_RC                             # never a success, whatever the cleanup
         return p.wait()                                 # the status, taken last

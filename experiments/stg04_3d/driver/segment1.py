@@ -82,6 +82,8 @@ class Segment1Runner:
     reconcile: object = None   # () -> None or {"charge_s", ...}: an attempt left open by a crash
     close_attempt: object = None   # () -> None, once an attempt is recorded and charged
     current_attempt: object = None  # () -> the open attempt's id, the key of its charge
+    defer_charge: object = None    # (t0) -> None: keep the runner's start on the open record when
+                                   # a containment pause defers the charge to reconcile
     keyed_charge: bool = False     # charge(seconds, key=...) -> False when that key was charged
     select_endpoint: object = None  # (verified names at the final z) -> the canonical one
     seal: object = None        # (name) -> the dump's immutable seal digest (driver/dump_seal)
@@ -123,6 +125,14 @@ class Segment1Runner:
                 err = e
             # this attempt's own record, if it got as far as making one (none was open before it)
             owned = self.current_attempt() if self.current_attempt is not None else None
+            if isinstance(err, chain.CleanupIncomplete) and owned is not None:
+                # containment: nothing is charged or closed now; the record keeps this attempt's
+                # start, and reconcile, once it proves the launch gone, charges the whole interval
+                # once under the attempt's key (Dots, Dec 27 08:12 UTC, item 2)
+                if self.defer_charge is not None:
+                    self.defer_charge(t0)
+                self._save()
+                raise err
             self._charge(t0, owned)                       # once, in every path; preflight alone unkeyed
             closed = self._close() if (owned is not None or self.current_attempt is None) else True
             if not closed:

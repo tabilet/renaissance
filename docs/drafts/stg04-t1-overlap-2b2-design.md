@@ -214,3 +214,22 @@ resource watcher (step 3) stays separate.
     of the attempt is left, moves it on to interrupted.
   - Errors from the cleanup itself (a scan or a signal) count as unproved, and the handle is
     kept.
+
+### Part 1, fourth revise (Dots 08:12 UTC)
+
+- **One pause for every unproved path.** Each of these now marks the record `unsettled` and
+  raises `CleanupIncomplete`, with the cause chained:
+  - a reload whose owner probe after exit is unknown or not empty;
+  - a chunk whose owners are unknown or not empty after Enzo returns (checked before any staged
+    input is unlinked);
+  - an ordinary launch error whose cleanup cannot be proved;
+  - a failed final check.
+
+  Staged inputs are unlinked only once the owners are proved gone. An ordinary failure whose
+  cleanup is proved keeps its old handling.
+- **The attempt's time is held until it is settled.** Segment 1's outer run and Segment 2
+  (from its launch or from a reload under its verifier) neither charge nor close an attempt
+  that ends in `CleanupIncomplete`. Each instead records its own start on the open record
+  (`charge_from`, preflight included). `reconcile`, once it proves the launch gone, charges
+  `now - min(started, charge_from)` once, under the attempt's key. The journal, the evidence and
+  the failure policy are unchanged.
