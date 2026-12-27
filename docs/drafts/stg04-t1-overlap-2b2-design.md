@@ -175,3 +175,24 @@ resource watcher (step 3) stays separate.
   and the time still before both the startup window and the deadline.
 - **Test fixtures** clean up only their own processes: sessions while the leader is unconsumed,
   and the children each fixture recorded, by identity.
+
+### Part 1, second revise (Dots 07:29 UTC)
+
+- **Ambiguous processes are never signalled.** A process ambiguous now, or ever (kept as
+  `(pid, start, why)`), is excluded from `stop`'s targets. Every target is proved again through
+  its pin: the same start time, live, and markers that prove its owner (a member inside the
+  owner's kernel id with no other owner's marker; an escape carrying exactly the owner's marker,
+  outside every owner). A member whose environment cannot be read is ambiguous. `stop` signals
+  what is proved, then raises. `empty` is false once anything was ever ambiguous, and
+  `ambiguous()` reports it for the coordinator, which treats it as a pause or failure.
+- **Escapes are kept by (pid, start).** A pid reused by a second escape is its own identity. A
+  current escape in the scan blocks `empty`. `reap` never waits for any registered leader.
+- **The sequential anchor is proved.**
+  - ECHILD from `waitid` is uncertainty and raises; it is never taken for a live child.
+  - `_held` requires a positive proof: an unconsumed Popen, a `waitid(WNOWAIT)` that sees the
+    child, the controller as parent, and the start time recorded at launch.
+  - No signal is sent without that proof.
+  - A cleanup that cannot be proved raises `CleanupIncomplete`. The Popen is held for the
+    controller's life, so nothing takes the leader's status, and the attempt stays open for
+    reconcile.
+  - The recovery's `owners` counts the session's zombies too.

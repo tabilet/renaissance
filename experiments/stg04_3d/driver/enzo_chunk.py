@@ -567,7 +567,7 @@ class Segment1Enzo:
         sessions = [self.session_members(q) for q in pids]
         if any(x is None for x in sessions):
             return None
-        live += [m for x in sessions for m, state, _ in x if state not in ("Z", "X")]
+        live += [m for x in sessions for m, state, _ in x]    # zombies too: the session is not closed
         return sorted(set(live) | set(marked))
 
     def close_attempt(self):
@@ -841,64 +841,104 @@ def _mpirun_path():
     return os.path.realpath(found) if found else "mpirun"
 
 
+class CleanupIncomplete(RuntimeError):
+    """The launch could not be proved gone: its leader is left unconsumed and the attempt open,
+    so nothing advances and the next start reconciles it first."""
+
+
 def _exited_nowait(pid):
-    """The leader's exit, observed and not consumed (waitid WNOWAIT): its pid, and so its
-    group and session numbers, stay its own until its Popen takes the status. None while it
-    runs."""
+    """The leader's exit, observed and not consumed (waitid WNOWAIT); None while it runs. ECHILD
+    (its status already taken, by anyone) is not a live child: it raises CleanupIncomplete."""
     try:
         return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    except ChildProcessError as e:
+        raise CleanupIncomplete(f"launch {pid} is no longer this controller's child to prove") from e
+
+
+def _held(p):
+    """A positive proof that the leader still holds its pid, and so its group and session
+    numbers: our child (waitid sees it, running or exited and unconsumed), its status not taken
+    by its Popen, its parent us and its start time the one recorded at launch."""
+    from experiments.stg04_3d.driver import reaper as rp
+    if p.returncode is not None or getattr(p, "stg04_start", None) is None:
+        return False
+    try:
+        os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
     except ChildProcessError:
-        return None
+        return False
+    st = rp._status(p.pid)
+    return st is not None and st[1] == os.getpid() and st[4] == p.stg04_start
 
 
 def _others_gone(p):
-    """Nothing of the launch but its unconsumed leader: no other process of its session (which
-    holds its group too: a group never spans sessions) in two consecutive listings. mpirun puts
-    each local rank in a group of its own inside the launch's session (Open MPI 4.1.6, measured;
-    overlap step 2b-2, part 1), so the group alone does not hold Enzo's ranks."""
+    """Nothing of the launch but its held leader: no other process of its session (which holds
+    its group too: a group never spans sessions) in two consecutive listings, zombies included.
+    mpirun puts each local rank in a group of its own inside the launch's session (Open MPI
+    4.1.6, measured; overlap step 2b-2, part 1), so the group alone does not hold Enzo's ranks."""
     from experiments.stg04_3d.driver import reaper as rp
-    return p.returncode is None and rp.session_gone(p.pid, skip=(p.pid,))
+    return _held(p) and rp.session_gone(p.pid, skip=(p.pid,)) and _held(p)
 
 
 def launch_gone(p):
-    """The leader has exited (observed, not consumed) and nothing else of its launch is left."""
-    return p.returncode is None and _exited_nowait(p.pid) is not None and _others_gone(p)
+    """The held leader has exited (observed, not consumed) and nothing else of its launch is left."""
+    return _held(p) and _exited_nowait(p.pid) is not None and _others_gone(p)
 
 
 def _kill_group(p, grace=None):
     """TERM to the whole launch (its group, and every process of its session, each through a
     pin with its start time checked again), then KILL to whatever is left after the grace
-    period, even when the leader has already exited (its ranks may not have). Every signal is
-    sent while the leader's status is still unconsumed, so no number signalled can be another
+    period, even when the leader has already exited (its ranks may not have). No signal is sent
+    unless the leader is first proved held (`_held`), so no number signalled can be another
     process's; the status is taken only once nothing else of the launch is left. True when the
     launch is gone (and the leader consumed); False leaves the leader unconsumed and the attempt
     open for reconcile."""
     from experiments.stg04_3d.driver import reaper as rp
     import time as _t
     grace = TERM_GRACE_S if grace is None else grace
-    if p.returncode is not None:
-        return False                           # consumed elsewhere: its numbers prove nothing now
 
     def send(sig):
+        if not _held(p):
+            return False
         try:
             os.killpg(p.pid, sig)
         except ProcessLookupError:
             pass
         rp.stop_session(p.pid, sig)
-    send(signal.SIGTERM)
+        return True
+
+    def gone():
+        try:
+            return launch_gone(p)
+        except CleanupIncomplete:
+            return False
+    if not send(signal.SIGTERM):
+        return False
     end = _t.monotonic() + grace
-    while _t.monotonic() < end and not launch_gone(p):
+    while _t.monotonic() < end and not gone():
         _t.sleep(0.1)
-    if not launch_gone(p):
-        send(signal.SIGKILL)
+    if not gone():
+        if not send(signal.SIGKILL):
+            return False
         end = _t.monotonic() + 10.0
-        while _t.monotonic() < end and not launch_gone(p):
-            send(signal.SIGKILL)               # members found since are proved, then signalled
+        while _t.monotonic() < end and not gone():
+            if not send(signal.SIGKILL):       # members found since are proved, then signalled
+                return False
             _t.sleep(0.05)
-    if not launch_gone(p):
+    if not gone():
         return False
     p.wait()
     return True
+
+
+_UNSETTLED = []   # launches whose cleanup could not be proved: held for the controller's life, so
+                  # neither this code nor subprocess's own clean-up of dropped Popens takes the
+                  # leader's status (which would free its numbers); the next start reconciles
+
+
+def _stop_or_raise(p, why, grace=None):
+    if not _kill_group(p, grace):
+        _UNSETTLED.append(p)
+        raise CleanupIncomplete(f"{why}; the launch could not be proved gone, so its attempt stays open")
 
 
 def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
@@ -924,13 +964,15 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
                                  start_new_session=True, env=env, pass_fds=(r,))
         finally:
             os.close(r)
+        p.stg04_start = wk.start_identity(p.pid)   # its identity, for every later proof
         try:
             if on_start is not None:
                 on_start(p.pid)
             os.write(w, b"go\n")
         except BaseException:
             os.close(w)
-            _kill_group(p, grace=5.0)
+            if not _kill_group(p, grace=5.0):  # a failed cleanup leaves it unconsumed; the error stands
+                _UNSETTLED.append(p)
             raise
         os.close(w)
         import time as _t
@@ -940,17 +982,24 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             # its group and session numbers stay its own through the cleanup
             while _exited_nowait(p.pid) is None:
                 if timeout is not None and _t.monotonic() - t0 >= timeout:
-                    _kill_group(p)
+                    _stop_or_raise(p, "Enzo ran past its timeout")
                     return TIMEOUT_RC
                 left = None if timeout is None else timeout - (_t.monotonic() - t0)
                 _t.sleep(0.1 if left is None else max(0.0, min(0.1, left)))
+        except CleanupIncomplete:
+            _UNSETTLED.append(p)
+            raise
         except BaseException:
             # the driver interrupted while Enzo runs: stop the group before passing it on;
             # what survives is found by close_attempt and reconcile, which keep the attempt open
-            _kill_group(p)
+            if not _kill_group(p):
+                _UNSETTLED.append(p)
             raise
+        if not _held(p):
+            _UNSETTLED.append(p)
+            raise CleanupIncomplete(f"launch {p.pid}'s leader cannot be proved held after it exited")
         if not _others_gone(p):                         # the leader left ranks behind
-            _kill_group(p)
+            _stop_or_raise(p, "the launch's leader left processes behind")
             return STRAY_RC                             # never a success, whatever the cleanup
         return p.wait()                                 # the status, taken last
 

@@ -110,7 +110,7 @@ class Owner:
     def __init__(self, name, kind, leader, marker, pin, start):
         self.name, self.kind, self.leader, self.marker = name, kind, leader, marker
         self.pin, self.start = pin, start
-        self.escapes = {}                      # pid -> start: every escape ever observed, kept
+        self.escapes = set()                   # (pid, start): every escape ever observed, kept
 
     @property
     def id(self):
@@ -129,12 +129,15 @@ class Scan:
 
 
 class Reaper:
-    def __init__(self, proc="/proc", subreaper=None, is_subreaper=None, sleep=time.sleep, status=None):
+    def __init__(self, proc="/proc", subreaper=None, is_subreaper=None, sleep=time.sleep, status=None,
+                 environ=None):
         self.proc, self.sleep = proc, sleep
         self._set = subreaper or w._subreaper
         self._get = is_subreaper or w.is_subreaper
         self.status = status or (lambda pid: _status(pid, self.proc))
+        self.environ = environ or (lambda pid: w._environ(pid, self.proc))
         self.owners, self.prev, self.open_ = {}, None, False
+        self.ambiguous_seen = set()            # (pid, start, why): kept; the run pauses on any
 
     # -- one lifetime ------------------------------------------------------------------------
     def open(self):
@@ -215,11 +218,13 @@ class Reaper:
             if st[0] in ("Z", "X"):
                 continue                       # no environment to read: kernel ids alone
             try:
-                env = w._environ(pid, self.proc)
+                env = self.environ(pid)
             except OSError:                    # its environment cannot be read
-                if not inside and st[1] == os.getpid():
-                    out.ambiguous.append((pid, "a child of this controller whose marker cannot be read"))
-                elif not inside:
+                if inside or st[1] == os.getpid():
+                    out.ambiguous.append((pid, "an owner's member, or a child of this controller, "
+                                               "whose marker cannot be read"))
+                    self.ambiguous_seen.add((pid, st[4], "unreadable"))
+                else:
                     out.unreadable.append(pid)  # not ours by any kernel id; the stated limit
                 continue
             if env is None:
@@ -228,14 +233,32 @@ class Reaper:
             known = [marks[x] for x in mine if x in marks]
             if not (inside or known):
                 continue                       # another run's or nobody's: not ours to judge
-            if len(mine) > 1:
-                out.ambiguous.append((pid, "it carries more than one run marker"))
-            elif inside and mine and (not known or known[0] not in inside):
-                out.ambiguous.append((pid, "it is inside one owner and carries another's marker"))
+            why = self._marker_problem(st, mine, inside)
+            if why:
+                out.ambiguous.append((pid, why))
+                self.ambiguous_seen.add((pid, st[4], why))
             elif known and not inside:
                 out.escaped.append((pid, known[0].name, st[4]))
-                known[0].escapes.setdefault(pid, st[4])
+                known[0].escapes.add((pid, st[4]))
+        out.ambiguous_pids = {p for p, _ in out.ambiguous}
         return out
+
+    def _marker_problem(self, st, mine, inside):
+        """Why a process's run markers do not prove one owner, or None."""
+        marks = {o.marker: o for o in self.owners.values()}
+        known = [marks[x] for x in mine if x in marks]
+        if len(mine) > 1:
+            return "it carries more than one run marker"
+        if inside and mine and (not known or known[0] not in inside):
+            return "it is inside one owner and carries another's marker"
+        if len(inside) > 1:
+            return "it is inside more than one owner"
+        return None
+
+    def ambiguous(self):
+        """Whether any process was ever found whose owner could not be proved: the run pauses
+        (and, for the coordinator, fails) even after it is gone."""
+        return bool(self.ambiguous_seen)
 
     def breached(self, name):
         """Whether any process of this owner was ever seen outside it: a topology failure,
@@ -249,21 +272,24 @@ class Reaper:
     # -- one waiter ------------------------------------------------------------------------
     def reap(self, name):
         """Wait, pid by pid, for this owner's zombies that are this controller's own children,
-        except its leader, while the owner is anchored: its members by kernel id, and its
-        escapes by the identity they were seen with. Returns how many were waited for."""
+        never any registered leader, while the owner is anchored: its members by kernel id, and
+        its escapes by the identity they were seen with. Returns how many were waited for."""
         o, me, n = self.owners[name], os.getpid(), 0
+        leaders = {x.leader for x in self.owners.values()}
         s = self.scan()
         if s is None:
             return 0
-        cands = [(p, start) for p, state, start in s.members[name] if state == "Z" and p != o.leader]
-        cands += [(p, start) for p, start in o.escapes.items()]
+        cands = [(p, start) for p, state, start in s.members[name] if state == "Z"]
+        cands += sorted(o.escapes)
         for p, start in cands:
+            if p in leaders:
+                continue
             if not self.anchored(o):
                 return n                       # the owner is no longer provably this one
             st = self._same(p, start)
             if st is None or st[0] != "Z" or st[1] != me:
                 continue                       # not our own zombie with that identity
-            if p not in o.escapes and not o.holds(st):
+            if (p, start) not in o.escapes and not o.holds(st):
                 continue
             try:
                 os.waitpid(p, os.WNOHANG)
@@ -272,57 +298,79 @@ class Reaper:
                 pass
         return n
 
+    def _proved(self, o, p, start, escape):
+        """Read through the pin just taken: the same process (start time), live, and still
+        proving this owner: a member inside its kernel id with no other owner's marker, an
+        escape with exactly this owner's marker; None when any of that fails or is unknown."""
+        st = self._same(p, start)
+        if st is None or st[0] in ("Z", "X"):
+            return None
+        try:
+            env = self.environ(p)
+        except OSError:
+            return None
+        if env is None:
+            return None
+        mine = [x for x in env if x.startswith(RUN_MARKERS)]
+        inside = [x for x in self.owners.values() if x.holds(st)]
+        if self._marker_problem(st, mine, inside):
+            return None
+        if escape:
+            return st if mine == [o.marker] and not inside else None
+        return st if inside == [o] else None
+
     def stop(self, name, sig=signal.SIGKILL):
-        """Signal every live member of the anchored owner and every escape of it, each only
-        after it is pinned and its identity (start time and, for a member, its owner's kernel id;
-        for an escape, its marker) is read again through that pin. Unknown or ambiguous
-        processes are never signalled: the proved ones are, and then Ambiguous is raised."""
+        """Signal every proved live member of the anchored owner and every proved escape of it.
+        Each is pinned first and proved again through that pin (`_proved`); anything ambiguous,
+        now or before, is never signalled. The proved ones are signalled, and then Ambiguous is
+        raised if anything was not proved."""
         o = self.owners[name]
         if not self.anchored(o):
             raise Ambiguous(f"{name}'s leader no longer anchors it: nothing is signalled")
         s = self.scan()
         if s is None:
             raise Ambiguous("the processes cannot all be listed")
+        bad = {(p, start) for p, start, _ in self.ambiguous_seen}
         targets = [(p, start, False) for p, state, start in s.members[name] if state not in ("Z", "X")]
-        targets += [(p, start, True) for p, start in o.escapes.items()]
-        sent = []
+        targets += [(p, start, True) for p, start in sorted(o.escapes)]
+        sent, refused = [], []
         for p, start, escape in targets:
+            if (p, start) in bad or p in s.ambiguous_pids:
+                refused.append(p)
+                continue
             h = w.pin(p)
             if h is None:
                 continue
             try:
-                st = self._same(p, start)
-                if st is None or st[0] in ("Z", "X"):
-                    continue
-                if escape:
-                    try:
-                        env = w._environ(p, self.proc) or []
-                    except OSError:
-                        continue
-                    if o.marker not in env:
-                        continue
-                elif not o.holds(st):
+                if self._proved(o, p, start, escape) is None:
+                    st = self._same(p, start)
+                    if st is not None and st[0] not in ("Z", "X"):
+                        refused.append(p)      # still running, no longer proved: never signalled
                     continue
                 if h.send(sig):
                     sent.append(p)
             finally:
                 h.close()
-        if s.ambiguous:
-            raise Ambiguous("; ".join(f"process {p}: {why}" for p, why in s.ambiguous))
+        if refused or s.ambiguous:
+            raise Ambiguous(f"not proved, so not signalled: {sorted(set(refused) | s.ambiguous_pids)}; "
+                            f"signalled: {sent}")
         return sent
 
     def empty(self, name, scans=2):
-        """Nothing of the anchored owner left but its leader: no member in `scans` consecutive
-        listings, no escape ever seen still present with its identity, nothing ambiguous."""
+        """Nothing of the anchored owner left but its leader: no member and no current escape in
+        `scans` consecutive listings, no escape ever seen still present with its identity, and
+        nothing ever found ambiguous."""
         o = self.owners[name]
         for _ in range(scans):
-            if not self.anchored(o):
+            if not self.anchored(o) or self.ambiguous_seen:
                 return False
             s = self.scan()
             if s is None or s.ambiguous:
                 return False
             if [p for p, _, _ in s.members[name] if p != o.leader]:
                 return False
-            if [p for p, start in o.escapes.items() if self._same(p, start) is not None]:
+            if [p for p, owner, _ in s.escaped if owner == name]:
+                return False
+            if [p for p, start in o.escapes if self._same(p, start) is not None]:
                 return False
         return True
