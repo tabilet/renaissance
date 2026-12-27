@@ -506,3 +506,33 @@ coordinator, dual failure and crash recovery are part 3. No cap changes.
 - **The contender fixture** finds the checkout from its own `__file__`.
 - **Reboots.** A reboot pauses the run until a separately verified time source is chosen (Dots
   agreed: a synchronized-state flag alone does not prove an accuracy bound).
+
+### Part 2 A in isolation: the run lock and the manifest (`driver/run_id.py`)
+
+- **`RunLock(out)`.**
+  - The lock is `realpath(out)/run.lock`. It is created (`O_EXCL`, `O_NOFOLLOW`) only in a
+    directory with no run records and no manifest. Where either exists and the lock is absent,
+    the lock is refused and none is made.
+  - An existing lock is opened `O_NOFOLLOW`, so a link refuses. A directory or a fifo refuses
+    too: the file must be regular before anything is written to it.
+  - It takes an exclusive nonblocking `flock`, kept until `close()` (cleanup included); the file
+    is never unlinked. Its first write keeps the lock's own token, made once with the lock.
+    Where a manifest exists, a lock without its token is refused.
+  - `check()`, before every protected effect, requires that this pid holds the lock and that
+    the path is still the same regular inode. A forked child drops its copy without unlocking,
+    and the descriptor is close-on-exec.
+- **`bind(lock, plan)`.**
+  - The plan has exactly the agreed fields (role, budget, wall cap, build, ranks, launcher and
+    its digest, shim digest, environment keys, initial source, memory plan, configuration,
+    generator, policies) and is plain finite JSON.
+  - With no manifest and no run records, it publishes one: a temporary file named with its own
+    nonce, fsync, `link`, unlink of its own temporary file, directory fsync. The manifest
+    records the lock's token and inode.
+  - A loser of the link removes only its own temporary file and validates the winner.
+  - An existing manifest must be a regular file (not a link), must hold (fields, a hex nonce,
+    the plan digest), must name this lock's token and inode, and must bind the caller's plan
+    field by field. A differing field is named. It is never rewritten.
+  - Run records without a manifest are refused, never adopted.
+- **The limit, stated.** A lock file removed and made again on a reused inode number with the
+  token copied in cannot be told apart. The code never removes the lock, and an empty or
+  tokenless lock made again is refused.
