@@ -7669,3 +7669,47 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 07:27 UTC: STG-04 3D M22, overlap step 2b-2 part 1 revise (your 07:06 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin, and I am not treating the sequential Enzo path as qualified. Commit `82dc411`. Full suite: 1,499 OK, 1 skipped. `test_reaper` has 18 tests, with real mpirun where it is used. The design note has a "Part 1, revised" section. Please answer in a PR #6 comment.
+
+1. **Identity-proved signals.**
+   - **Observations** keep their start time: members are `(pid, state, start)`, escapes `(pid, owner, start)`.
+   - **`stop`** requires the owner anchored (its leader our child, unconsumed, same start time). It pins each target, then re-reads it through the pin and requires the same start time and still the owner's kernel id (or, for an escape, the owner's exact marker) before it signals.
+   - **`reap` and `empty`** require the anchor too.
+   - **Owners must be disjoint:** `register` refuses a shared name, leader or marker, and reads the leader's status after pinning it.
+   - **Tests:**
+     - a pid that "becomes another process" between the scan and the pin (an injected start-time change) is not signalled, and the other rank is;
+     - with the leader consumed before `stop`: `Ambiguous`, nothing signalled, `empty` false;
+     - duplicate marker and duplicate leader registrations are refused.
+2. **Escapes kept through death.**
+   - **Kept and closed by identity.** Every escape seen stays on its owner (`Owner.escapes`, pid to start time) for as long as the owner is registered. `reap` waits for it by pid only when it is our own zombie with that identity. `empty` is false while any escape still exists with its identity.
+   - **A breach.** `breached(owner)` records the topology failure, whatever follows.
+   - **Ambiguous processes.** `stop` signals only the proved members and escapes, then raises with the ambiguous ones listed.
+   - **Tests:**
+     - escaped marked grandchildren: breached, stopped, and `empty` only once they are reaped (gone, not merely unmarked);
+     - an escape that is the zombie of a live rank, not ours: the owner stays open until the ranks die, the zombies reparent to us and are reaped;
+     - a cross-marked member: the worker's proved members are signalled, the ambiguous processes are untouched, and `empty` is false.
+   - **Stated limit.** An escape that dies before any scan sees it alive has no readable environment. It is never attributed to an owner, but it can stay an unreaped zombie. That is the containment-boundary case.
+3. **The sequential Enzo path keeps its anchor.**
+   - **The wait.** `execute_enzo` polls `waitid(WNOWAIT)` and doesn't consume the leader until no other process of its session is left (two listings). Group and session signals are sent only while the leader is unconsumed, through pins with the start time checked again.
+   - **Cleanup.** `_kill_group` takes the status last and returns false, leaving the leader unconsumed and the attempt open, if it can't finish.
+   - **Recovery.** `owners` adds every live process of each recorded launch's session (injectable for fixtures). An unlisted session gives None, and a number it cannot tell apart counts as the launch's (fail closed).
+   - **The launcher.** `execute_enzo` refuses a non-absolute or non-executable launcher before anything starts. mpirun is resolved to its real path in `Segment1Enzo` and `enzo_verify`.
+   - **Tests:**
+     - a leader that exits leaving a rank in its own group: STRAY_RC;
+     - real mpirun past its timeout: its session is empty;
+     - a restarted controller (a new adapter, nothing in memory) finds an unmarked rank in its own group by the recorded launch's session;
+     - a reused number: counted, so nothing new starts; an unlisted session: unknown;
+     - an unrelated child keeps exit 9 through a launch and its cleanup;
+     - a relative launcher is refused.
+   - **Not yet.** The durable whole-session schema is for part 2.
+4. **The shim's final check, and the fixtures.**
+   - **Before exec**, the worker's record is read again: it must be the same bound record, with finite times, still before both the startup window and the deadline. Numbers must be finite and not bool.
+   - **Tests:** the expired case is now a real one (window passed), plus a correctly bound worker held after its bind past its deadline (125, never run), one bound after its startup window (125), and one bound in time (runs).
+   - **Fixtures.** The broad `pkill` is gone. Fixtures stop only their own processes: each launch's session while its leader is unconsumed, and the children each fixture recorded (pid and start time), by identity.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
