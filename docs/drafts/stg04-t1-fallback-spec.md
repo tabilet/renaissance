@@ -1328,6 +1328,20 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   leader pinned and alive, re-checked before each wait; the leader itself left to its Popen, or
   waited directly only when it is an orphan of this controller), so no other child's exit status
   is ever taken. Step 2b wires this into the segment-2 runner.
+- **The gated analysis worker (overlap step 2b-1):** with `analysis` set, the segment-2 runner
+  makes each pair in a worker process (driver/analysis_worker.py) instead of in-process: the
+  worker program's first act is the gate, then it checks the spec against its own record (key and
+  save), builds the processor from the spec's factory, and runs only `make` (exit 0; a failed
+  make 1; an unusable spec, record or factory 2, before any make). The parent begins the record
+  from the try's own start (so the charge and the deadline run from it), refuses with no budget
+  left, waits for the worker, reaps it at its absolute deadline, and once the record reconciles
+  publishes with every check made again; a failed or timed-out worker is one check miss under the
+  existing rule. The try is charged under its key once and the record is then settled and
+  closed. Before any launch, adoption, release or success (step, drain, complete, the analysis
+  loop and every release), an open record must reconcile and be bound to a journaled try of its
+  own save; its fixed charge is debited under that try's key (a key already charged is not
+  charged again), then it is settled and closed; anything else pauses. In 2b-1 the parent waits
+  for the worker; 2b-2 runs it beside the next Enzo chunk.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

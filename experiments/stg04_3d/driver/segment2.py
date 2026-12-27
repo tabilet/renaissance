@@ -68,6 +68,8 @@ class Segment2Runner:
     interval_s: float = eo.DAY_S
     hook: object = None        # (point) -> None; tests only
     processor: object = None   # driver/processing.PairProcessor: the analysis step after each save
+    analysis: object = None    # driver/analysis_worker.WorkerAnalysis: the gated worker in place of
+                               # the in-process run (overlap step 2b-1); None: in-process
     processed: list = field(default_factory=list)   # pair entries for saves 0, 1, 2, ... in order
     checks: dict = field(default_factory=dict)      # str(i) -> {"tries": [...], "terminal": why}
     failures: list = field(default_factory=list)    # the run's failures: one retry, then the end
@@ -362,6 +364,20 @@ class Segment2Runner:
             raise ValueError("a released save has no processed record")
         return ok
 
+    def _analysis_clear(self):
+        """Before any launch, adoption, release or success: no worker record of the analysis is
+        left unresolved (overlap step 2b-1; Dots' Crosswalk answers, Dec 26 16:12 and 16:25 UTC)."""
+        if self.analysis is None:
+            return
+
+        def try_of(key):
+            for save, c in self.checks.items():
+                for t in c.get("tries", []):
+                    if t.get("key") == key:
+                        return int(save), t
+            return None
+        self.analysis.clear(self.charge, try_of)
+
     def _process_through(self, k):
         """Process saves len(processed) .. k in order, each under the check rule, made durable
         (Dots, Dec 26 09:57 UTC, item 1): every try is journaled as started, with its own charge
@@ -373,6 +389,7 @@ class Segment2Runner:
         the run at once, with no records and no next chunk."""
         if self.processor is None:
             return
+        self._analysis_clear()                    # no adoption or new try over an unresolved worker
         for key in sorted(self.checks, key=int):
             if self.checks[key].get("terminal"):
                 kind = Terminal if self.checks[key].get("final") else chain.Failure
@@ -431,8 +448,12 @@ class Segment2Runner:
             self._hook("process-started")
             changed = None
             try:
-                entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
-                                           authenticate=lambda: self._live_seal(x))
+                if self.analysis is not None:
+                    entry = self.analysis.run(i, path, x["digest"], prev, t["key"],
+                                              authenticate=lambda: self._live_seal(x), started=t["t0"])
+                else:
+                    entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
+                                               authenticate=lambda: self._live_seal(x))
                 why = None
             except (SimulatedCrash, chain.StopRun):
                 raise
@@ -445,6 +466,8 @@ class Segment2Runner:
             if self.charge is not None:               # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
+            if self.analysis is not None:             # the worker's record settles under that key
+                self.analysis.release(t["key"])
             if changed is not None:
                 t["state"], t["why"] = "source changed", why
                 c["terminal"], c["final"] = why, True
@@ -557,6 +580,7 @@ class Segment2Runner:
         """The final drain: every save processed, in order."""
         if self.processor is not None:
             self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
+            self._analysis_clear()
             self._ended()
             bad3 = self._condition3_problems()
             if bad3:
@@ -614,6 +638,7 @@ class Segment2Runner:
         the last promotion is reconciled, charged once and closed, and the volume inventoried."""
         a = self.adapter_for(len(self.sched["saves"]) - 1)
         self._recover(a)
+        self._analysis_clear()                    # no success over an unresolved worker
         return len(self.failures) < 2 and len(self.done) == len(self.sched["saves"]) and a.current_attempt() is None \
             and self.releasing is None and not self._condition3_problems() \
             and not self._eligible_unreleased(len(self.done) - 1) \
@@ -627,6 +652,7 @@ class Segment2Runner:
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
         self._recover(a)
+        self._analysis_clear()
         self._ended()                             # a third launch is never made
         bad3 = self._condition3_problems()
         if bad3:
@@ -896,6 +922,7 @@ class Segment2Runner:
         allocation on the volume, bytes free before) is journaled first, then the deletion, then
         the receipt with a fresh free-space observation against that same baseline. Anything but a
         confirmed deletion is an unresolved condition 3, which stops the run."""
+        self._analysis_clear()                    # no release over an unresolved worker
         from experiments.stg04_3d.driver import dump_seal as ds
         x = self.done[k]
         if (x.get("released") or self._retained(k) or self.retention is None or self.free_bytes is None

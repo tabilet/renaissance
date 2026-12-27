@@ -362,13 +362,16 @@ class WorkerOwner:
         """From the original start, the smaller of a day and what was left of the budget then."""
         return float(started) + max(0.0, min(DAY_S, float(budget_left_s)))
 
-    def begin(self, key, save, budget_left_s):
-        """Write the intent before anything is spawned. Refused over an open record."""
+    def begin(self, key, save, budget_left_s, started=None):
+        """Write the intent before anything is spawned. Refused over an open record. `started`:
+        the try's own start, when the parent began the try earlier (its charge and deadline then
+        run from there); never later than now."""
         if os.path.exists(self.path):
             raise RuntimeError("a worker record is already open; it must be reconciled and closed first")
         now = self.clock()
+        t0 = now if started is None else min(float(started), now)
         return self._write({"key": key, "save": int(save), "nonce": secrets.token_hex(16), "state": "intent",
-                            "started": now, "deadline": self.deadline_s(now, budget_left_s)})
+                            "started": t0, "deadline": self.deadline_s(t0, budget_left_s)})
 
     def spawn(self, argv, cwd=None, env=None):
         """Mark the record spawning, start the worker as a new session's (and group's) leader with
@@ -379,6 +382,8 @@ class WorkerOwner:
             raise RuntimeError("no worker intent to spawn under")
         if self.clock() >= rec["deadline"]:
             raise RuntimeError("the worker's deadline has passed; nothing is spawned")
+        if not self.subreaper():
+            raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
         rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
         self.hook("spawning-written")
         e = dict(os.environ if env is None else env)
@@ -390,8 +395,6 @@ class WorkerOwner:
             # and never exec if the controller is already gone (Dots, Dec 26 21:59 UTC item 1)
             if not _pdeathsig() or os.getppid() != parent:
                 os._exit(GATE_RC)
-        if not self.subreaper():
-            raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
         p = self.popen(argv, cwd=cwd, env=e, start_new_session=True, preexec_fn=contain)
         self._child = p
         self.hook("spawned")
