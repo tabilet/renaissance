@@ -26,6 +26,7 @@ import weakref
 
 MANIFEST = "run-id.json"
 LOCK = "run.lock"
+TOKEN_LEN = 33                  # the lock's token (32 hex) and a newline, written once
 VERSION = 1
 # every record a run leaves in its directory: one of them without the manifest and the lock is
 # a run this code cannot bind, so it is refused rather than adopted (Dots, 09:39 UTC)
@@ -77,17 +78,56 @@ def artifacts(out):
     return sorted(n for n in names if n in ARTIFACTS or n.startswith(ARTIFACT_PREFIXES))
 
 
+ROLES = {"T3", "T2", "T2b", "main"}
+MAX_BUDGET_S = 7 * 24 * 3600.0           # the longest approved budget (the main run's week)
+DAY_S = 86400.0
+SHA_FIELDS = ("binary_sha256", "shim_sha256", "memory_plan_sha256", "config_sha256", "generator_sha256")
+
+
+def _hex(x, n=64):
+    return isinstance(x, str) and len(x) == n and all(c in "0123456789abcdef" for c in x)
+
+
+def _pos(x, top):
+    import math
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and 0 < x <= top
+
+
 def plan_problems(plan):
+    """The plan's fields, each with a value of its kind (Dots, 10:40 UTC, item 2). The exact
+    approved values come from the real builders; this refuses what no builder could mean."""
     if not isinstance(plan, dict):
         return ["the plan is not a mapping"]
     p = []
     if set(plan) != PLAN_KEYS:
-        p.append(f"the plan's fields: missing {sorted(PLAN_KEYS - set(plan))}, "
-                 f"extra {sorted(set(plan) - PLAN_KEYS)}")
+        return [f"the plan's fields: missing {sorted(PLAN_KEYS - set(plan))}, "
+                f"extra {sorted(set(plan) - PLAN_KEYS)}"]
     try:
         canonical(plan)
     except (TypeError, ValueError) as e:
-        p.append(f"the plan is not plain finite JSON: {e}")
+        return [f"the plan is not plain finite JSON: {e}"]
+    if plan["role"] not in ROLES:
+        p.append(f"role {plan['role']!r}")
+    if not _pos(plan["budget_s"], MAX_BUDGET_S):
+        p.append("budget_s is not a positive number of seconds within the approved week")
+    if not _pos(plan["wall_cap_s"], DAY_S):
+        p.append("wall_cap_s is not a positive number of seconds within a day")
+    r = plan["ranks"]
+    if not (isinstance(r, int) and not isinstance(r, bool) and r >= 1):
+        p.append("ranks is not a positive integer")
+    for k in SHA_FIELDS:
+        if not _hex(plan[k]):
+            p.append(f"{k} is not a SHA-256 digest")
+    ln = plan["launcher"]
+    if not (isinstance(ln, dict) and set(ln) == {"path", "sha256"} and isinstance(ln["path"], str)
+            and os.path.isabs(ln["path"]) and _hex(ln["sha256"])):
+        p.append("launcher is not an absolute path with its SHA-256")
+    ek = plan["env_keys"]
+    if not (isinstance(ek, list) and all(isinstance(k, str) and k for k in ek) and len(set(ek)) == len(ek)):
+        p.append("env_keys is not a list of distinct names")
+    for k in ("initial_source", "policies"):
+        if not (isinstance(plan[k], dict) and plan[k]):
+            p.append(f"{k} is not a nonempty mapping")
     return p
 
 
@@ -130,34 +170,35 @@ class RunLock:
         self.fd, self.pid, self.id = fd, os.getpid(), (st.st_dev, st.st_ino)
         _LIVE.add(self)
         self.check()                                   # the path is still this regular inode
-        # the lock's own token, made once with it and kept: the manifest records it with the
-        # inode, so a lock file made again over this run never matches (Dots, 10:24 UTC)
-        token = None
-        try:
-            old = json.loads(os.pread(fd, 4096, 0).decode() or "null")
-            token = old.get("token") if isinstance(old, dict) else None
-        except ValueError:
-            token = None
-        if not (isinstance(token, str) and len(token) == 32):
+        # the lock's own token, made once with it in its first line and never written again: the
+        # manifest records it with the device and inode, so a lock made again never matches, and
+        # the holder's line after it is the only part rewritten (a cut there cannot lose the
+        # token; Dots, 10:24 and 10:40 UTC)
+        head = os.pread(fd, TOKEN_LEN, 0).decode(errors="replace")
+        token = head[:32] if (len(head) == TOKEN_LEN and head[32] == "\n" and _hex(head[:32], 32)) else None
+        if token is None:
             if has_manifest:
                 self.close()
                 raise RunIdError("the run's lock has lost its token: it is not the run's lock")
             token = secrets.token_hex(16)
+            os.ftruncate(fd, 0)
+            os.pwrite(fd, (token + "\n").encode(), 0)
+            os.fsync(fd)
         self.token = token
-        os.ftruncate(fd, 0)
-        os.pwrite(fd, canonical({"token": token, "pid": self.pid, "start": _start(self.pid)}).encode(), 0)
+        os.ftruncate(fd, TOKEN_LEN)                    # the holder's line only
+        os.pwrite(fd, canonical({"pid": self.pid, "start": _start(self.pid)}).encode(), TOKEN_LEN)
         os.fsync(fd)
         if created:
             _fsync_dir(self.out)
 
     def identity(self):
-        """What the manifest records of this lock: its token and inode."""
-        return {"token": self.token, "ino": self.id[1]}
+        """What the manifest records of this lock: its token, device and inode."""
+        return {"token": self.token, "dev": self.id[0], "ino": self.id[1]}
 
     @staticmethod
     def _holder(fd):
         try:
-            return os.pread(fd, 256, 0).decode(errors="replace") or "unknown"
+            return os.pread(fd, 256, TOKEN_LEN).decode(errors="replace") or "unknown"
         except OSError:
             return "unknown"
 
@@ -222,12 +263,14 @@ def _read_manifest(path):
     except (OSError, ValueError) as e:
         raise RunIdError(f"the run's manifest cannot be read: {e}") from e
     if not (isinstance(m, dict) and set(m) == {"version", "nonce", "plan", "plan_sha256", "lock"}
-            and isinstance(m.get("lock"), dict) and set(m["lock"]) == {"token", "ino"}
-            and m["version"] == VERSION and isinstance(m["nonce"], str) and len(m["nonce"]) == 32
+            and isinstance(m.get("lock"), dict) and set(m["lock"]) == {"token", "dev", "ino"}
+            and _hex(m["lock"]["token"], 32)
+            and all(isinstance(m["lock"][k], int) and not isinstance(m["lock"][k], bool) for k in ("dev", "ino"))
+            and type(m["version"]) is int and m["version"] == VERSION and isinstance(m["nonce"], str) and len(m["nonce"]) == 32
             and all(c in "0123456789abcdef" for c in m["nonce"])):
         raise RunIdError("the run's manifest does not hold")
     bad = plan_problems(m["plan"])
-    if bad or digest(m["plan"]) != m["plan_sha256"]:
+    if bad or not _hex(m["plan_sha256"]) or digest(m["plan"]) != m["plan_sha256"]:
         raise RunIdError("the run's manifest does not hold: " + "; ".join(bad or ["its plan digest"]))
     return m
 
@@ -273,8 +316,7 @@ def bind(lock, plan, hook=None):
             pass                                   # another publisher won: validated below
         finally:
             os.unlink(tmp)                         # only this publisher's own temporary file
-        _fsync_dir(out)
-        hook("linked")
+        hook("linked")                             # visible, not yet flushed: a cut here is covered below
         m = _read_manifest(final)
         if m is None:
             raise RunIdError("the run's manifest vanished after its publication")
@@ -284,5 +326,23 @@ def bind(lock, plan, hook=None):
     diff = _differences(m["plan"], plan)
     if diff:
         raise RunIdError(f"the run's manifest binds another plan (differs in {diff})")
+    # durable before anything is admitted, on every bind, reuse included: a manifest a cut left
+    # visible but unflushed is flushed here, or the bind refuses (Dots, 10:40 UTC, item 1)
+    try:
+        fd = os.open(final, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise RunIdError("the run's manifest is not a regular file")
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        _fsync_dir(out)
+    except RunIdError:
+        raise
+    except OSError as e:
+        raise RunIdError(f"the run's manifest cannot be made durable: {e}") from e
+    if _read_manifest(final) != m:
+        raise RunIdError("the run's manifest changed while it was bound")
     lock.check()
     return m

@@ -74,6 +74,9 @@ class Manifest(Base):
         m = R.bind(lk, plan())
         p = os.path.join(self.out, R.MANIFEST)
         for forged in (dict(m, plan_sha256="0" * 64), dict(m, nonce="zz"), dict(m, version=2),
+                       dict(m, version=True), dict(m, version=1.0), dict(m, nonce=1),
+                       dict(m, lock=dict(m["lock"], ino=str(m["lock"]["ino"]))),
+                       dict(m, lock=dict(m["lock"], dev=True)), dict(m, lock={"token": m["lock"]["token"]}),
                        {k: v for k, v in m.items() if k != "lock"}, "not json"):
             with self.subTest(str(forged)[:30]):
                 os.chmod(p, 0o600)
@@ -135,10 +138,61 @@ class Manifest(Base):
 
     def test_a_plan_that_does_not_hold_is_refused(self):
         lk = self.lock()
-        for bad in ({k: v for k, v in plan().items() if k != "ranks"}, plan(extra=1),
-                    plan(budget_s=float("nan"))):
-            with self.assertRaises(R.RunIdError):
-                R.bind(lk, bad)
+        bads = [{k: v for k, v in plan().items() if k != "ranks"}, plan(extra=1), plan(budget_s=float("nan")),
+                {k: None for k in R.PLAN_KEYS},                       # every field present, none meant
+                plan(role=""), plan(role="T9"), plan(budget_s=-1.0), plan(budget_s=0),
+                plan(budget_s=R.MAX_BUDGET_S + 1), plan(wall_cap_s=86401.0), plan(wall_cap_s=True),
+                plan(ranks=0), plan(ranks=-8), plan(ranks=8.0), plan(ranks=True),
+                plan(binary_sha256="B" * 64), plan(shim_sha256="d" * 63), plan(config_sha256=None),
+                plan(launcher={"path": "mpirun", "sha256": "c" * 64}), plan(launcher={"path": "/usr/bin/mpirun"}),
+                plan(launcher="/usr/bin/mpirun"), plan(env_keys=["A", "A"]), plan(env_keys=[""]),
+                plan(env_keys="OMP"), plan(initial_source={}), plan(policies=None)]
+        for bad in bads:
+            with self.subTest(str(bad)[:60]):
+                with self.assertRaises(R.RunIdError):
+                    R.bind(lk, bad)
+        self.assertFalse(os.path.exists(os.path.join(self.out, R.MANIFEST)))   # nothing published
+
+    def test_a_cut_between_the_link_and_the_directory_flush_is_flushed_before_any_bind(self):
+        lk = self.lock()
+
+        def cut(point):
+            if point == "linked":
+                raise KeyboardInterrupt("the process died after the link, before the flush")
+        with self.assertRaises(KeyboardInterrupt):
+            R.bind(lk, plan(), hook=cut)
+        self.assertTrue(os.path.exists(os.path.join(self.out, R.MANIFEST)))   # visible, unflushed
+        lk.close()
+        again = self.lock()
+        real, flushed = R._fsync_dir, []
+
+        def failing(d):
+            raise OSError("the directory flush failed")
+        R._fsync_dir = failing
+        try:
+            for _ in range(2):                                  # a repeated failure keeps refusing
+                with self.assertRaises(R.RunIdError):
+                    R.bind(again, plan())
+        finally:
+            R._fsync_dir = real
+        R._fsync_dir = lambda d: (flushed.append(d), real(d))[1]
+        try:
+            m = R.bind(again, plan())                           # the reuse path flushes first
+        finally:
+            R._fsync_dir = real
+        self.assertEqual(flushed, [os.path.realpath(self.out)])
+        self.assertTrue(m["nonce"])
+
+    def test_every_reuse_flushes_the_manifest_and_its_directory(self):
+        lk = self.lock()
+        R.bind(lk, plan())
+        real, flushed = R._fsync_dir, []
+        R._fsync_dir = lambda d: (flushed.append(d), real(d))[1]
+        try:
+            R.bind(lk, plan())
+        finally:
+            R._fsync_dir = real
+        self.assertEqual(len(flushed), 1)
 
 
 class Lock(Base):
@@ -168,11 +222,23 @@ class Lock(Base):
         os.remove(p)
         open(os.path.join(self.out, "decoy"), "w").close()   # the freed inode number goes elsewhere
         with open(p, "w") as f:                          # even with the token copied in
-            json.dump({"token": tok}, f)
+            f.write(tok + "\n")
         self.assertNotEqual(os.stat(p).st_ino, lk.id[1])
         lk2 = self.lock()
         with self.assertRaises(R.RunIdError):
             R.bind(lk2, plan())                          # another inode: refused
+
+    def test_a_cut_while_the_holder_line_is_rewritten_keeps_the_token(self):
+        lk = self.lock()
+        m = R.bind(lk, plan())
+        lk.close()
+        p = os.path.join(self.out, R.LOCK)
+        with open(p, "r+") as f:                            # a cut mid-rewrite: the holder's line torn
+            f.truncate(R.TOKEN_LEN + 3)
+        again = self.lock()
+        self.assertEqual(R.bind(again, plan())["nonce"], m["nonce"])
+        with open(p) as f:
+            self.assertEqual(f.read(R.TOKEN_LEN), m["lock"]["token"] + "\n")
 
     def test_a_lock_made_again_without_its_token_is_refused(self):
         lk = self.lock()

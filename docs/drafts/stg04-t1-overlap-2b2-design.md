@@ -536,3 +536,29 @@ coordinator, dual failure and crash recovery are part 3. No cap changes.
 - **The limit, stated.** A lock file removed and made again on a reused inode number with the
   token copied in cannot be told apart. The code never removes the lock, and an empty or
   tokenless lock made again is refused.
+
+### Part 2 A in isolation, revised (Dots 10:40 UTC)
+
+- **Durable on every bind.** Every successful `bind` makes the manifest durable before it
+  returns, whether the bind published the manifest or reused it. It opens the exact regular
+  file (`O_NOFOLLOW`), fsyncs it, fsyncs the directory, reads it back unchanged and rechecks
+  the lock. A failed flush refuses the bind. The `linked` test point now sits between the link
+  and the flush.
+- **The plan's values.**
+  - **Role** is one of T3, T2, T2b and main.
+  - **Budget** is positive, finite, and at most the approved week.
+  - **Wall cap** is positive, finite, and at most a day.
+  - **Ranks** is a positive integer (not a bool or a float).
+  - **Five fields are SHA-256 digests:** the build, the shim, the memory plan, the
+    configuration and the generator.
+  - **Launcher** is `{path: absolute, sha256}`.
+  - **Environment keys** are a list of distinct names.
+  - **Initial source and policies** are nonempty mappings.
+  - **The manifest's own fields are typed strictly:** version, nonce, plan digest, and the
+    lock's token, device and inode.
+- **The lock's token is never rewritten.**
+  - It is the file's first line (32 hex digits and a newline), written once when the lock is
+    made.
+  - Each controller rewrites only the holder's line after it (truncate to 33 bytes, then
+    write), so a cut there cannot lose the token.
+  - The manifest now records the token, the device and the inode.
